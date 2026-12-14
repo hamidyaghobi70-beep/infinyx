@@ -54,9 +54,27 @@ const CATEGORY_EVIDENCE: readonly {
 export function buildMarketingStrategy(input: MarketingStrategyInput): MarketingStrategy {
   const category = input.evidence.category?.trim() ?? "";
   const rule = CATEGORY_EVIDENCE.find(item => item.pattern.test(category));
-  const supplied = input.evidence.facts.map(value => value.trim().toLocaleLowerCase("fa-IR")).filter(Boolean);
+  const supplied = input.evidence.facts
+    .filter((value): value is string => typeof value === "string")
+    .map(value => value.trim().toLocaleLowerCase("fa-IR"))
+    .filter(Boolean);
+  const evidenceAliases: Readonly<Record<string, readonly string[]>> = {
+    "اندازه یا سایز": ["اندازه", "سایز", "ابعاد"],
+    "رنگ یا مدل": ["رنگ", "مدل"],
+    "ابعاد یا وزن": ["ابعاد", "وزن"],
+    "وزن یا حجم": ["وزن", "حجم"],
+    "تاریخ و شرایط نگهداری": ["تاریخ", "نگهداری", "ماندگاری"],
+    "روش مصرف و هشدارهای سازنده": ["روش مصرف", "نحوه مصرف", "هشدار"],
+    "ابعاد یا ظرفیت": ["ابعاد", "ظرفیت"],
+    "نویسنده یا ناشر": ["نویسنده", "ناشر"],
+    "نسخه یا زبان": ["نسخه", "زبان"],
+    "تعداد صفحات یا برگ": ["صفحات", "برگ"]
+  };
   const missing = (rule?.required ?? ["جنس یا مشخصات اصلی", "اندازه یا ظرفیت", "شرایط استفاده"])
-    .filter(required => !supplied.some(fact => fact.includes(required.toLocaleLowerCase("fa-IR"))));
+    .filter(required => {
+      const aliases = evidenceAliases[required] ?? [required];
+      return !supplied.some(fact => aliases.some(alias => fact.includes(alias)));
+    });
   const focus = rule?.focus ?? "هویت محصول و مشخصات قابل‌بررسی";
   const channelMap: Record<MarketingChannel, { objective: string; creative: string; metric: FunnelEventType }> = {
     instagram: { objective: "هدایت مخاطب علاقه‌مند به صفحه رسمی محصول", creative: "یک تصویر واقعی محصول و یک نکته مستند؛ بدون ادعای اثبات‌نشده", metric: "storefront_visit" },
@@ -164,11 +182,13 @@ export function evaluateMarketingExperiment(
   minimumRelativeLift = 0.1
 ): ExperimentDecision {
   if (variants.length < 2 || !Number.isInteger(minimumVisits) || minimumVisits < 1 ||
-      !Number.isFinite(minimumRelativeLift) || minimumRelativeLift < 0) {
-    return { status: "insufficient_data", recommendedVariantId: null, reason: "برای مقایسه معتبر، دست‌کم دو نسخه و حداقل داده لازم است.", requiresOwnerReview: true };
+      !Number.isFinite(minimumRelativeLift) || minimumRelativeLift < 0 ||
+      new Set(variants.map(v => v.variantId)).size !== variants.length) {
+    return { status: "insufficient_data", recommendedVariantId: null, reason: "برای مقایسه معتبر، دست‌کم دو نسخه با شناسه یکتا و حداقل داده لازم است.", requiresOwnerReview: true };
   }
   if (variants.some(v => !v.variantId || !Number.isFinite(v.eligibleVisits) ||
-      !Number.isFinite(v.purchaseInquiries) || v.eligibleVisits < 0 ||
+      !Number.isFinite(v.purchaseInquiries) || !Number.isInteger(v.eligibleVisits) ||
+      !Number.isInteger(v.purchaseInquiries) || v.eligibleVisits < 0 ||
       v.purchaseInquiries < 0 || v.purchaseInquiries > v.eligibleVisits)) {
     return { status: "insufficient_data", recommendedVariantId: null, reason: "داده‌های ورودی ناقص یا ناسازگارند.", requiresOwnerReview: true };
   }
@@ -182,14 +202,26 @@ export function evaluateMarketingExperiment(
   const second = ranked[1]!;
   const firstRate = first.purchaseInquiries / first.eligibleVisits;
   const secondRate = second.purchaseInquiries / second.eligibleVisits;
-  const lift = secondRate === 0 ? (firstRate > 0 ? 1 : 0) : (firstRate - secondRate) / secondRate;
-  if (lift < minimumRelativeLift || firstRate === secondRate) {
-    return { status: "no_clear_winner", recommendedVariantId: null, reason: "برتری نسبی به آستانه از پیش تعیین‌شده نرسیده است؛ آزمایش را ادامه بده.", requiresOwnerReview: true };
+  const lift = secondRate === 0 ? (firstRate > 0 ? Number.POSITIVE_INFINITY : 0) : (firstRate - secondRate) / secondRate;
+  const pooledRate = (first.purchaseInquiries + second.purchaseInquiries) /
+    (first.eligibleVisits + second.eligibleVisits);
+  const standardError = Math.sqrt(
+    pooledRate * (1 - pooledRate) *
+    (1 / first.eligibleVisits + 1 / second.eligibleVisits)
+  );
+  const zScore = standardError === 0 ? 0 : (firstRate - secondRate) / standardError;
+  if (lift < minimumRelativeLift || !Number.isFinite(zScore) || zScore < 1.96) {
+    return {
+      status: "no_clear_winner",
+      recommendedVariantId: null,
+      reason: "برتری نسخه برتر هنوز هم‌زمان از آستانه اثر عملی و آزمون تقریبی دو نسبت در سطح ۹۵٪ عبور نکرده است؛ آزمایش را ادامه بده.",
+      requiresOwnerReview: true
+    };
   }
   return {
     status: "candidate_winner",
     recommendedVariantId: first.variantId,
-    reason: "این نسخه فقط نامزد برتری بر اساس نرخ درخواست خرید ثبت‌شده است؛ پیش از هر تغییر، کیفیت داده، بازه زمانی و تفاوت مخاطبان باید بررسی شود.",
+    reason: "این نسخه فقط نامزد برتری است؛ نتیجه بر پایه آزمون تقریبی دو نسبت در سطح ۹۵٪ و آستانه اثر عملی است. کیفیت داده، تصادفی‌سازی و بازه زمانی باید پیش از هر تغییر بررسی شود.",
     requiresOwnerReview: true
   };
 }
