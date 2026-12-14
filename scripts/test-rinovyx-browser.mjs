@@ -939,6 +939,13 @@ try {
     await menu.click();
     assert.equal(await menu.getAttribute("aria-expanded"), "true");
     await page.locator("#seller-primary-nav.is-open").waitFor();
+    await page.keyboard.press("Escape");
+    assert.equal(await menu.getAttribute("aria-expanded"), "false",
+      "Escape must close the mobile seller navigation");
+    assert.equal(await page.evaluate(() => document.activeElement?.classList.contains("seller-mobile-menu")), true,
+      "closing the mobile seller navigation must restore focus to its toggle");
+    await menu.click();
+    assert.equal(await menu.getAttribute("aria-expanded"), "true");
     await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /سفارش‌ها/ }).click();
     assert.equal(await page.locator("#seller-primary-nav").evaluate(node => node.classList.contains("is-open")), false);
     assert.equal(await page.locator('#seller-primary-nav a[href="#order-workflow"]').getAttribute("aria-current"), "location");
