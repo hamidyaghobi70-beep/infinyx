@@ -220,7 +220,7 @@ export class PostgresRacTaskRepository {
               lease_expires_at = $7::timestamptz,
               last_error_code = $8
         WHERE tenant_id = $9 AND task_id = $10::uuid AND version = $11
-        RETURNING task_id, tenant_id, task_type, input_ref, idempotency_key, status,
+        RETURNING task_id, tenant_id, task_type, input_ref, payload_version, idempotency_key, status,
                   version, attempt_count, max_attempts, available_at, worker_id,
                   lease_token, lease_expires_at, last_error_code, created_at, updated_at`,
       [next.status, next.version, next.attemptCount, next.availableAt,
