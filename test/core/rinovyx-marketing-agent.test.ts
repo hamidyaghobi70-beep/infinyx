@@ -107,7 +107,9 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       { productName: "کرم مرطوب‌کننده", productDescription: "حجم ۵۰ میلی‌لیتر؛ بافت کرمی.", productCategory: "مراقبت شخصی" },
       { productName: "عروسک پارچه‌ای", productDescription: "پارچه نخی؛ ارتفاع ۲۵ سانتی‌متر.", productCategory: "اسباب‌بازی" },
       { productName: "دفتر یادداشت", productDescription: "۸۰ برگ؛ جلد مقوایی.", productCategory: "لوازم‌التحریر" },
-      { productName: "تابلو دست‌ساز", productDescription: "چوب طبیعی؛ عرض ۳۰ سانتی‌متر.", productCategory: "صنایع‌دستی" }
+      { productName: "تابلو دست‌ساز", productDescription: "چوب طبیعی؛ عرض ۳۰ سانتی‌متر.", productCategory: "صنایع‌دستی" },
+      { productName: "شارژر دیواری", productDescription: "توان خروجی ۲۰ وات؛ درگاه USB-C.", productCategory: "موبایل و لوازم الکترونیکی" },
+      { productName: "آچار فرانسه", productDescription: "طول ۲۵ سانتی‌متر؛ بدنه فولادی.", productCategory: "ابزار و قطعات" }
     ] as const;
     const channels = ["instagram", "website", "referral", "offline"] as const;
     const characters = ["ario", "rina"] as const;
