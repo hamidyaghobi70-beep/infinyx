@@ -487,10 +487,12 @@ describe("RINOVYX conversational brand voice", () => {
   it("creates fact-led, question-led, and decision-led variants without inventing product benefits", () => {
     const draft = createRinovyxMarketingDraft({
       ...base,
-      productDescription: "پارچه کتان؛ قد ۷۰ سانتی‌متر؛ شست‌وشو با آب سرد."
+      productDescription: "پارچه کتان؛ قد ۷۰ سانتی‌متر؛ شست‌وشو با آب سرد.",
+      productCategory: "پوشاک"
     });
     expect(draft.variants[0]).toContain("پارچه کتان");
     expect(draft.variants[1]).toContain("قد ۷۰ سانتی‌متر");
+    expect(draft.variants[1]).toContain("جنس و ترکیب پارچه یا متریال");
     expect(draft.variants[2]).toContain("ویترین رسمی");
     expect(draft.variants.join(" ")).not.toMatch(/بهترین|فوق‌العاده|تضمینی|ماندگاری بالا/u);
     expect(new Set(draft.variants).size).toBe(3);
