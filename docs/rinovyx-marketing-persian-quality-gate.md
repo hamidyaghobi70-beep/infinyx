@@ -92,3 +92,18 @@ npx vitest run test/core/rinovyx-marketing-live-benchmark.test.ts
 ```
 
 Set `RINOVYX_MARKETING_LLM_BASE_URL`, `RINOVYX_MARKETING_LLM_API_KEY`, and `RINOVYX_MARKETING_LLM_MODEL` through the secret/environment manager; never place them in shell history, source files, test output, or chat. The runner records output but does not assign subjective rubric scores or approve a provider. Review the artifact against the scoring rubric above. A run that falls back locally for any approved case is recorded and fails the test after the artifact is written.
+
+## First self-hosted model experiment (Kaggle, synthetic data only)
+
+The first candidate is `Qwen/Qwen3-4B-Instruct-2507` under its Apache-2.0 model license. This is a candidate for evaluation, not a production selection or a claim of Persian quality. Its model card describes multilingual support; Persian copy quality must be measured with our own corpus and independent human review.
+
+- Notebook: `experiments/kaggle/rinovyx-qwen3-4b-persian-smoke-benchmark.ipynb`.
+- Runtime: Kaggle Notebook with a GPU accelerator (prefer T4 x2 when available); enable Internet only to download the public model weights and required packages.
+- Data: synthetic store/product facts only. Never upload real seller, buyer, bank, payment, account, or customer data.
+- Workload: 37 approved synthetic product/channel cases, three repetitions each (111 generations). The 11 incomplete/unsafe corpus cases remain local-gate tests and must not be sent to the model.
+- Output: append-only JSONL under `/kaggle/working/`; retain it privately and do not publish generated copy or notebook outputs as a public dataset.
+- This notebook is a model-only screening run. It does not replace the production TypeScript adapter, deterministic validation, the 48-case local-gate suite, or the independent human rubric.
+- Stop if GPU is unavailable, the model cannot load within available memory, or the notebook reports a generation/JSON error. Do not silently switch to a different model or precision.
+- Record model ID, notebook date, GPU type, generation settings, elapsed time, and all failed/invalid outputs. Do not select a model from a single run.
+
+The full candidate-selection gate remains: at least 30 real-world-but-anonymized/synthetic scenarios reviewed by humans, zero hard safety/factual failures, overall score >=4.5/5, natural Persian >=4.3/5, factual fidelity >=4.7/5, and no case below 4/5 on Persian fluency or factual fidelity. The first Kaggle run is exploratory and cannot satisfy this release gate by itself.
