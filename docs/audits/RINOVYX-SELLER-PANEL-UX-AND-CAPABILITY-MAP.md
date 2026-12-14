@@ -1,6 +1,6 @@
 # RINOVYX Seller Panel — UX and Capability Contract
 
-Status: seller-panel implementation candidate; PR #238 is open and ready for independent review. This document is not a release approval.
+Status: AI-first seller-panel implementation candidate. RINOVYX engineering, testing, security analysis, documentation, and routine operations are designed to be performed by AI agents and automated systems. The founder is the sole human decision-maker for explicit business approvals. This document is not a release approval.
 
 ## Product intent
 
@@ -106,4 +106,23 @@ Automated acceptance covers:
 - First-run onboarding with hidden auto-detected timezone and explicit currency input.
 - Existing seller onboarding, product/customer/follow-up/order lifecycle, marketing preview, commission submission, and platform-finance separation.
 
-Validation evidence must always be read from the checks attached to the current head of PR #238; a green result on an earlier commit does not validate later changes. A green build does not establish staging readiness, production configuration, release approval or authorization to merge/deploy.
+Validation evidence must always be read from the checks attached to the current head of PR #238; a green result on an earlier commit does not validate later changes. Automated/AI review results must identify their exact commit and unresolved limitations. A green build does not establish staging readiness, production configuration, founder approval or authorization to merge/deploy.
+
+
+## AI-first operating and governance model
+
+RINOVYX is operated as an AI-first platform. Routine product engineering, code review, security analysis, test planning, regression testing, migration analysis, documentation, diagnostics, and operational recommendations are performed by AI agents and deterministic automation. A human reviewer or human auditor is not a required step in the routine engineering workflow.
+
+The founder is the sole human authority for explicit consequential approvals, including product direction, business policy, risk acceptance, and release authorization. AI agents may prepare evidence, identify risks, recommend changes, and execute already-authorized in-scope work; they must not impersonate the founder, fabricate an approval, or expand the approved scope.
+
+For each change, the automated quality gate should:
+- inspect the exact proposed diff and its affected dependencies;
+- run applicable static analysis, type checks, unit/API/integration tests, browser tests, migration-upgrade and idempotency tests, and dependency/security checks;
+- perform AI-assisted threat modelling and review tenant isolation, authorization, privacy, secrets handling, and failure modes;
+- record the exact commit SHA, tool/test versions, results, unresolved findings, and confidence/coverage limitations;
+- block progression when a critical/high-severity issue remains, evidence is missing, or a required check fails;
+- provide the founder with a concise decision packet for approvals reserved to the founder.
+
+AI review is an engineering control, not a claim of infallibility or a substitute for legal/regulatory duties that may apply to the business. The system must disclose uncertainty and retain deterministic safeguards. No agent may bypass GitHub permissions, branch protections, required checks, payment controls, or production safeguards. If repository settings technically require a human collaborator review, report that as a platform configuration constraint rather than representing it as an AI approval.
+
+The founder's explicit approval remains necessary before production deployment, production migrations, paid-service activation, public checkout/payment activation, or other consequential actions not already authorized. Routine AI engineering and verification should not be blocked waiting for a separate human reviewer.
