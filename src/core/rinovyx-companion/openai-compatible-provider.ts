@@ -123,6 +123,12 @@ export class OpenAiCompatibleCompanionProvider implements RinovyxCompanionModelP
     if (endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
       throw new TypeError("The model endpoint must not contain credentials, query parameters, or fragments.");
     }
+    const isLoopbackHost = endpoint.hostname === "localhost"
+      || endpoint.hostname === "127.0.0.1"
+      || endpoint.hostname === "[::1]";
+    if (options.apiKey && endpoint.protocol !== "https:" && !isLoopbackHost) {
+      throw new TypeError("Bearer credentials require HTTPS unless the endpoint is loopback.");
+    }
     if (!options.modelByTier.efficient.trim() || !options.modelByTier.advanced.trim()) {
       throw new TypeError("Both model tiers must be configured.");
     }
