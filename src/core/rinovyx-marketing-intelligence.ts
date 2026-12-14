@@ -138,12 +138,12 @@ export function summarizeMarketingFunnel(
     storefront_visit: 0, product_view: 0, purchase_inquiry: 0, order_completed: 0, order_refunded: 0
   };
   const seen = new Set<string>();
-  const sources: Record<string, number> = {};
-  const variants: Record<string, Record<FunnelEventType, number>> = {};
+  const sources = Object.create(null) as Record<string, number>;
+  const variants = Object.create(null) as Record<string, Record<FunnelEventType, number>>;
   let uniqueEvents = 0;
   for (const event of events) {
     if (event.campaignId !== campaignId || !event.eventId || event.eventId.length > 128 ||
-        !event.variantId || event.variantId.length > 64 || seen.has(event.eventId) ||
+        !event.variantId || event.variantId.trim() !== event.variantId || event.variantId.length > 64 ||\n        /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(event.variantId) || seen.has(event.eventId) ||
         !EVENT_TYPES.includes(event.type) || !Number.isFinite(Date.parse(event.occurredAt))) continue;
     seen.add(event.eventId);
     uniqueEvents += 1;
