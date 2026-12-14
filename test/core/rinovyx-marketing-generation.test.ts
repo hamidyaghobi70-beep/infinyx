@@ -31,7 +31,7 @@ describe("RINOVYX grounded marketing generation", () => {
     let captured: ModelCompletionRequest | undefined;
     const model = modelReturning([
       "مانتو با پارچه کتان؛ جزئیات جنس را پیش از انتخاب بررسی کن.",
-      "قد ۷۰ سانتی‌متر برای انتخابت مهمه؟",
+      "مانتو با قد ۷۰ سانتی‌متر برات مهمه؟",
       "مانتو با پارچه کتان؛ اگر اندازه برایت مهم است، جزئیات ثبت‌شده را ببین."
     ], request => { captured = request; });
     const result = await new RinovyxMarketingGeneration(model).createDraft(context);
@@ -56,7 +56,7 @@ describe("RINOVYX grounded marketing generation", () => {
     const hanaContext = { ...context, character: "rina" as const, channel: "referral" as const };
     const model = modelReturning([
       "مانتو با پارچه کتان؛ جزئیات جنس را پیش از انتخاب بررسی کن.",
-      "قد ۷۰ سانتی‌متر برای انتخابت مهمه؟",
+      "مانتو با قد ۷۰ سانتی‌متر برات مهمه؟",
       "مانتو با پارچه کتان؛ اگر اندازه برایت مهم است، جزئیات ثبت‌شده را ببین."
     ], request => { captured = request; });
     const result = await new RinovyxMarketingGeneration(model).createDraft(hanaContext);
@@ -75,7 +75,7 @@ describe("RINOVYX grounded marketing generation", () => {
     };
     const model = modelReturning([
       "مانتو با پارچه کتان؛ جنس را پیش از انتخاب بررسی کن.",
-      "قد ۷۰ سانتی‌متر برای انتخابت مهمه؟",
+      "مانتو با قد ۷۰ سانتی‌متر برات مهمه؟",
       "مانتو با پارچه کتان؛ اگر اندازه مهم است، جزئیات ثبت‌شده را بررسی کن."
     ], request => { captured = request; });
     const result = await new RinovyxMarketingGeneration(model).createDraft(privateContext);
@@ -116,7 +116,7 @@ describe("RINOVYX grounded marketing generation", () => {
   it("rejects unsupported numbers even when they contain a source number as a substring", async () => {
     const model = modelReturning([
       "مانتو با پارچه کتان؛ شماره مدل ۱۷۰ را بررسی کن.",
-      "قد ۷۰ سانتی‌متر برای انتخابت مهمه؟",
+      "مانتو با قد ۷۰ سانتی‌متر برات مهمه؟",
       "مانتو با پارچه کتان؛ جزئیات ثبت‌شده را ببین."
     ]);
     const result = await new RinovyxMarketingGeneration(model).createDraft(context);
