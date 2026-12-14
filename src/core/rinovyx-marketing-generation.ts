@@ -73,7 +73,7 @@ function buildPrompt(context: RinovyxMarketingProductContext, facts: readonly st
 function variantsHaveDistinctAngles(bodies: readonly string[]): boolean {
   const tokenSets = bodies.map(body => new Set(
     normalizeForSafety(body)
-      .split(/[^\\p{L}\\p{N}]+/u)
+      .split(/[^\p{L}\p{N}]+/u)
       .filter(token => token.length > 1)
   ));
   for (let left = 0; left < tokenSets.length; left += 1) {
