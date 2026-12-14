@@ -171,6 +171,7 @@ export function createRinovyxBuyerConversationRouter(
           body.message.trim().length < 1 || body.message.length > MAX_BUYER_MESSAGE) {
         response.status(400).json({ error: "invalid_buyer_conversation_message" }); return;
       }
+      const buyerMessage = body.message;
       const token = getCookieToken(request);
       const digest = token ? digestRinovyxBuyerSessionToken(token) : null;
       if (!digest) { response.status(404).json({ error: "buyer_conversation_not_found" }); return; }
@@ -187,7 +188,7 @@ export function createRinovyxBuyerConversationRouter(
           `SELECT * FROM public.rinovyx_append_buyer_conversation_message(
             $1::uuid, $2::bytea, $3::uuid, $4::uuid, 'buyer', $5::text
           )`,
-          [sessionId, tokenDigest, randomUUID(), turnId, body.message]
+          [sessionId, tokenDigest, randomUUID(), turnId, buyerMessage]
         );
         const historyResult = await pool.query<BuyerMessageRow>(
           `SELECT * FROM public.rinovyx_read_buyer_conversation_messages($1::uuid, $2::bytea)`,
@@ -204,7 +205,7 @@ export function createRinovyxBuyerConversationRouter(
           }));
         const result = await conversation.respond({
           context: mapContext(contextRow),
-          customerMessage: body.message,
+          customerMessage: buyerMessage,
           recentHistory,
           isFirstTurn: historyRows.length <= 1
         });
