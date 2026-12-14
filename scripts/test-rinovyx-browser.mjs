@@ -464,6 +464,9 @@ try {
       return button instanceof HTMLButtonElement && !button.disabled;
     });
     // The seller workflow uses authenticated API calls and CSRF for every write.
+    const optionalProductFields=page.locator("#product-form .seller-product-optional-fields");
+    assert.equal(await optionalProductFields.getAttribute("open"), null, "optional product fields must be collapsed on first view");
+    await optionalProductFields.locator("summary").click();
     await page.locator("#product-form [name=name]").fill("محصول آزمایشی");
     await page.locator("#product-form [name=sku]").fill("SKU-TEST");
     await page.locator("#product-form [name=price]").fill("19.95");
