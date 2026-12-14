@@ -5,7 +5,7 @@ import {
 } from "../persistence/tenant-transaction.js";
 
 export type RacTaskEventType =
-  | "enqueued" | "leased" | "started" | "lease_requeued" | "retry_scheduled"
+  | "enqueued" | "leased" | "lease_renewed" | "started" | "lease_requeued" | "retry_scheduled"
   | "cancel_requested" | "succeeded" | "failed" | "cancelled"
   | "dead_letter" | "reconciliation_required";
 

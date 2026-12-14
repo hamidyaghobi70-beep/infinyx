@@ -59,6 +59,37 @@ describe("RAC deterministic task state machine", () => {
     })).toThrow(/does not match/);
   });
 
+
+  it("renews an active lease only for its current worker and fencing token", () => {
+    const result = transitionRacTask(leased("running"), {
+      type: "renew_lease",
+      workerId: "worker-01",
+      leaseToken: token,
+      leaseExpiresAt: "2026-12-14T12:02:00.000Z",
+      now
+    });
+    expect(result.status).toBe("running");
+    expect(result.lease?.leaseExpiresAt).toBe("2026-12-14T12:02:00.000Z");
+    expect(result.attemptCount).toBe(1);
+  });
+
+  it("rejects lease renewal by another worker or beyond the maximum horizon", () => {
+    expect(() => transitionRacTask(leased("running"), {
+      type: "renew_lease",
+      workerId: "worker-02",
+      leaseToken: token,
+      leaseExpiresAt: "2026-12-14T12:02:00.000Z",
+      now
+    })).toThrow(/worker identity/);
+    expect(() => transitionRacTask(leased("running"), {
+      type: "renew_lease",
+      workerId: "worker-01",
+      leaseToken: token,
+      leaseExpiresAt: "2026-12-14T12:16:00.000Z",
+      now
+    })).toThrow(/no more than 900 seconds/);
+  });
+
   it("completes only running work and releases its lease", () => {
     const result = transitionRacTask(leased("running"), { type: "complete", leaseToken: token, now });
     expect(result.status).toBe("succeeded");
