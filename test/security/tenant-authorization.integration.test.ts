@@ -203,7 +203,7 @@ describe("tenant permission guard", () => {
     })).rejects.toBeInstanceOf(MerchantSuspendedError);
     expect(execute).not.toHaveBeenCalled();
     expect(statements.some(sql => sql.includes("pg_advisory_xact_lock"))).toBe(true);
-    expect(statements.some(sql => sql.includes("infinyx_get_active_merchant_suspension"))).toBe(true);
+    expect(statements.some(sql => sql.includes("FROM rinovyx_merchant_service_suspensions"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");
     expect(append).toHaveBeenCalledOnce();
     expect(append.mock.calls[0]?.[0]).toMatchObject({
