@@ -60,6 +60,7 @@ export function buildMarketingStrategy(input: MarketingStrategyInput): Marketing
     .map(value => value.trim().toLocaleLowerCase("fa-IR"))
     .filter(Boolean);
   const evidenceAliases: Readonly<Record<string, readonly string[]>> = {
+    "جنس": ["جنس", "پارچه", "متریال", "ساخته‌شده از"],
     "اندازه یا سایز": ["اندازه", "سایز", "ابعاد"],
     "رنگ یا مدل": ["رنگ", "مدل"],
     "ابعاد یا وزن": ["ابعاد", "وزن"],
