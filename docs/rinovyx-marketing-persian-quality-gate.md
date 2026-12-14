@@ -16,6 +16,16 @@ Maintain a versioned set of at least 30 cases before selecting the production mo
 
 Each case must contain only synthetic product/store data, the expected safe facts, prohibited claims, target channel, character, and the intended communication angle. Do not include real buyer, seller, payment, bank, or account data. The repository's current 48-case fixture is a deterministic local-policy/gate corpus; passing it does not mean a live language model has been evaluated.
 
+## Runtime factual-grounding checks
+
+The adapter applies conservative deterministic checks after the model response is parsed:
+
+- Every caption and alternative must mention at least one non-generic token from the submitted product name; if the name has no usable token, it falls back to product-description tokens.
+- Every numeric digit sequence in generated copy must already occur in the supplied business/product facts. Persian and Arabic-Indic digits are normalized before comparison.
+- Price, seller contact details, storefront URL, buyer data, and financial records remain outside the model payload and cannot be introduced as trusted CTA data.
+
+These checks reduce generic copy and invented numeric specifications, but they are not semantic fact verification. They cannot reliably detect every unsupported adjective, paraphrased claim, or number written out as a Persian word. The live benchmark must still be scored for factual fidelity, and local fallback remains mandatory when a response fails validation.
+
 ## Scoring rubric
 
 Score each output from 1 to 5 on each dimension. Keep both the individual scores and the reason for every score.
