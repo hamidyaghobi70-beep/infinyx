@@ -64,14 +64,16 @@ function fail(response: Response, error: unknown): void {
 }
 
 /** Tenant-protected marketing planning endpoint. It never publishes or spends. */
-export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
+export function createRinovyxMarketingAgentRouter(
+  pool: Pool,
+  orchestrator = new RinovyxLocalAgentOrchestrator()
+): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
-  const orchestrator = new RinovyxLocalAgentOrchestrator();
   const marketingOperationGateway = new RinovyxAgentOperationGateway({
     execute: async (agentId, operation, payload) => {
       if (agentId !== "marketing" || operation !== "marketing.content_draft" ||
