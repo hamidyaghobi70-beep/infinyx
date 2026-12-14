@@ -113,11 +113,11 @@ describe("RINOVYX marketing language model adapter", () => {
     const latinProductContext = { ...context, productName: "کابل USB-C" };
     const output = {
       ...validOutput,
-      caption: "سلام دوست عزیزم\\n\\nاین کابل USB-C برای اتصال دستگاه‌های سازگار معرفی شده است.",
+      caption: "سلام دوست عزیزم\n\nاین کابل USB-C برای اتصال دستگاه‌های سازگار معرفی شده است.",
       variants: [
-        "سلام دوست عزیزم\\n\\nطول و مشخصات ثبت‌شده این کابل USB-C را بررسی کن.",
-        "سلام دوست عزیزم\\n\\nبرای آشنایی با کابل USB-C توضیحات محصول را بخوان.",
-        "سلام دوست عزیزم\\n\\nپیش از انتخاب، مشخصات کابل USB-C را مرور کن."
+        "سلام دوست عزیزم\n\nطول و مشخصات ثبت‌شده این کابل USB-C را بررسی کن.",
+        "سلام دوست عزیزم\n\nبرای آشنایی با کابل USB-C توضیحات محصول را بخوان.",
+        "سلام دوست عزیزم\n\nپیش از انتخاب، مشخصات کابل USB-C را مرور کن."
       ]
     };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
@@ -131,13 +131,13 @@ describe("RINOVYX marketing language model adapter", () => {
     configureProvider();
     mockProviderOutput({
       ...validOutput,
-      caption: "سلام دوست عزیزم\\n\\nاین کیف چرمی برای استفاده روزمره معرفی شده است."
+      caption: "سلام دوست عزیزم\n\nاین کیف چرمی برای استفاده روزمره معرفی شده است."
     });
     await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
 
     mockProviderOutput({
       ...validOutput,
-      caption: "سلام دوست عزیزم\\n\\nاین مانتو با قد ۱۲۰ سانتی‌متر برای استفاده روزمره معرفی شده است."
+      caption: "سلام دوست عزیزم\n\nاین مانتو با قد ۱۲۰ سانتی‌متر برای استفاده روزمره معرفی شده است."
     });
     await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
   });
