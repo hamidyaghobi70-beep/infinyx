@@ -91,7 +91,30 @@ describe("RINOVYX buyer conversation hardening", () => {
     });
   });
 
-  it("drops invalid history roles and bounds oversized prior messages before model invocation", async () => {
+
+  it("does not let one recorded benefit authorize a different unsupported benefit", async () => {
+    const model: ModelPort = {
+      complete: vi.fn(async () =>
+        "سلام دوست عزیزم\\n\\nکیف پارچه‌ای سبک است و بادوام هم هست."
+      )
+    };
+    const service = new RinovyxMarketingBuyerConversation({ model });
+
+    const result = await service.respond({
+      context: {
+        ...context,
+        productDescription: "جنس پارچه‌ای؛ رنگ آبی؛ محصول سبک."
+      },
+      customerMessage: "درباره ویژگی‌ها بگو",
+      isFirstTurn: true
+    });
+
+    expect(result).toMatchObject({
+      mode: "safe_fallback",
+      status: "unsafe_model_output"
+    });
+  });
+\n  it("drops invalid history roles and bounds oversized prior messages before model invocation", async () => {
     const complete = vi.fn(async () =>
       "رنگ ثبت‌شده برای کیف آبی است؛ همین رنگ مدنظرت بود؟"
     );
