@@ -90,6 +90,11 @@ export function buildMarketingStrategy(input: MarketingStrategyInput): Marketing
   };
   const channel = channelMap[input.channel];
   const goal = input.sellerGoal ?? "consideration";
+  const goalCreative: Record<NonNullable<MarketingStrategyInput["sellerGoal"]>, string> = {
+    awareness: channel.creative + " هدف آگاهی: نام محصول و یک ویژگی متمایزِ مستند را در نگاه اول روشن کن؛ دعوت به مشاهده ویترین را ساده نگه دار.",
+    consideration: channel.creative + " هدف ارزیابی: اطلاعات ناقص و پرسش‌های پیش از خرید را روشن کن تا مخاطب بتواند تناسب محصول را بررسی کند.",
+    purchase_intent: channel.creative + " هدف درخواست خرید: مخاطب را به مشاهده شرایط واقعی، موجودی و ثبت درخواست از مسیر رسمی هدایت کن؛ فوریت یا تخفیف نساز."
+  };
   const objective = goal === "awareness"
     ? "افزایش بازدید مرتبط از مسیر " + input.channel
     : goal === "purchase_intent"
@@ -98,7 +103,7 @@ export function buildMarketingStrategy(input: MarketingStrategyInput): Marketing
   return {
     objective,
     messagePillar: focus,
-    recommendedCreative: channel.creative,
+    recommendedCreative: goalCreative[goal],
     requiredEvidence: missing,
     primaryMetric: goal === "purchase_intent" ? "purchase_inquiry" : channel.metric,
     metricAvailability: "requires_instrumentation",
