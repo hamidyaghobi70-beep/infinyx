@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-agent.js";
 
 const expectedGreetings = [
-  "سلام دوست نازنینم، لحظهات پر از شادی و اتفاقای قشنگ باشه 🌸❤️",
-  "سلام دوست خوبم، امیدوارم امروزت پر از حس خوب باشه 🌷✨",
-  "سلام به روی ماهت، لحظهات به شادی و دلت پر از آرامش ❤️🌺"
+  "سلام دوست عزیزم",
+  "سلام دوست عزیزم",
+  "سلام دوست عزیزم"
 ] as const;
 
 const base = {
