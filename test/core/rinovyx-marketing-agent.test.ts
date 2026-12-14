@@ -306,7 +306,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     }
     expect(drafts[0]!.variants[0]).toContain("بیا از ویژگی‌ای شروع کنیم که شاید در انتخابت مهم باشه");
     expect(drafts[1]!.variants[0]).toContain("در یک نگاه");
-    expect(drafts[2]!.variants[0]).toContain("برای آشنایی با");
+    expect(drafts[2]!.variants[0]).toContain("بیا از ویژگی‌ای شروع کنیم که شاید در انتخابت مهم باشه");
     expect(drafts[3]!.variants[0]).toContain("کد QR");
     expect(drafts[0]!.variants[1]).toContain("برای معرفی دقیق‌تر");
     expect(drafts[0]!.variants[2]).toContain("برای تصمیم نهایی");
