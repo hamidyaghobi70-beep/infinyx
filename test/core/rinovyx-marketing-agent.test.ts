@@ -456,6 +456,23 @@ describe("RINOVYX single Smart Marketing Agent", () => {
 });
 
 
+describe("canonical RINOVYX marketing personas", () => {
+  it("supports Hana and Hamid as first-class identities while preserving legacy aliases", () => {
+    const hana = createRinovyxMarketingDraft({ ...base, character: "hana" });
+    const hamid = createRinovyxMarketingDraft({ ...base, character: "hamid" });
+    expect(hana.character).toBe("hana");
+    expect(hana.characterName).toBe("هانا");
+    expect(hana.variants.map(variant => variant.split("\\n\\n")[0])).toEqual(expectedGreetings);
+    expect(hamid.character).toBe("hamid");
+    expect(hamid.characterName).toBe("حمید");
+    expect(hamid.variants[0]).toContain("مشخصات ثبت‌شده");
+    expect(hamid.variants[1]).toContain("شواهد محصول را از حدس جدا می‌کنیم");
+    expect(hamid.variants.every(variant => variant.startsWith("سلام دوست عزیزم"))).toBe(true);
+    expect(createRinovyxMarketingDraft({ ...base, character: "rina" }).characterName).toBe("هانا");
+    expect(createRinovyxMarketingDraft({ ...base, character: "ario" }).characterName).toBe("حمید");
+  });
+});
+
 describe("RINOVYX conversational brand voice", () => {
 
   it("keeps Hana and Hamid distinct, explicitly attributed, deterministic, and grounded", () => {
