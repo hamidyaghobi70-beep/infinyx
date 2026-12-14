@@ -480,10 +480,10 @@ describe("RINOVYX conversational brand voice", () => {
   it("keeps Hana and Hamid distinct, explicitly attributed, deterministic, and grounded", () => {
     const rina = createRinovyxMarketingDraft({ ...base, character: "rina" });
     const ario = createRinovyxMarketingDraft({ ...base, character: "ario" });
-    expect(rina.character).toBe("rina");
+    expect(rina.character).toBe("hana");
     expect(rina.characterName).toBe("هانا");
     expect(rina.variants.map(variant => variant.split("\n\n")[0])).toEqual(expectedGreetings);
-    expect(ario.character).toBe("ario");
+    expect(ario.character).toBe("hamid");
     expect(ario.characterName).toBe("حمید");
     expect(ario.variants.every(variant => variant.startsWith("سلام دوست عزیزم"))).toBe(true);
     expect(ario.variants[0]).toContain("مشخصات ثبت‌شده");
