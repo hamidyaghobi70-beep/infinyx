@@ -13,6 +13,20 @@ import {
   RinovyxMarketingContentGenerator
 } from "./rinovyx-marketing-content-generation.js";
 import type { RinovyxMarketingLanguageProvider, RinovyxMarketingUsageGuard } from "./rinovyx-marketing-language-provider.js";
+import {
+  evaluateMarketingExperiment,
+  summarizeMarketingFunnel,
+  type ExperimentDecision,
+  type FunnelSummary,
+  type MarketingFunnelEvent,
+  type VariantPerformance
+} from "./rinovyx-marketing-analytics.js";
+import {
+  evaluateRinovyxLearningCandidate,
+  type RinovyxLearningCandidate,
+  type RinovyxLearningDecision,
+  type RinovyxLearningEvidence
+} from "./rinovyx-controlled-learning.js";
 
 export interface RinovyxLocalAgentRequest {
   readonly agent: "marketing";
@@ -25,6 +39,7 @@ export interface RinovyxLocalAgentRequest {
 export type RinovyxLocalAgentResult = Awaited<ReturnType<RinovyxMarketingContentGenerator["generate"]>>["draft"] & {
   readonly marketingIntelligence: MarketingStrategy;
   readonly productEvidence: RinovyxProductEvidenceRecord | null;
+  readonly contentGeneration: "local_rules" | "provider_assisted" | "safe_fallback";
 };
 
 /**
@@ -75,7 +90,28 @@ export class RinovyxLocalAgentOrchestrator {
     return {
       ...content.draft,
       marketingIntelligence,
-      productEvidence
+      productEvidence,
+      contentGeneration: content.generation
     };
+  }
+
+  summarizePerformance(campaignId: string, events: readonly MarketingFunnelEvent[]): FunnelSummary {
+    return summarizeMarketingFunnel(campaignId, events);
+  }
+
+  evaluateExperiment(
+    variants: readonly VariantPerformance[],
+    minimumVisits?: number,
+    minimumRelativeLift?: number
+  ): ExperimentDecision {
+    return evaluateMarketingExperiment(variants, minimumVisits, minimumRelativeLift);
+  }
+
+  evaluateLearning(
+    candidate: RinovyxLearningCandidate,
+    feedback: readonly RinovyxLearningEvidence[],
+    options?: { readonly minimumFeedback?: number; readonly now?: string }
+  ): RinovyxLearningDecision {
+    return evaluateRinovyxLearningCandidate(candidate, feedback, options);
   }
 }
