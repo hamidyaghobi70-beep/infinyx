@@ -472,7 +472,7 @@ export function createRinovyxMarketingDraft(
 
   const channelBodies: Record<RinovyxMarketingChannel, [string, string, string]> = {
     instagram: [
-      characterFactLead + (firstProductFact ? "؛ فروشگاه «" + marketingStoreName + "» این ویژگی را در توضیحات محصول ثبت کرده." : ""),
+      characterFactLead + (firstProductFact ? "؛ این ویژگی درباره «" + marketingProductName + "» در توضیحات فروشگاه «" + marketingStoreName + "» ثبت شده." : ""),
       secondProductFact
         ? characterQuestionLead + "؛ یک مورد دیگر برای بررسی: " + categoryReviewHint + "؛ آیا این مورد با نیازت هماهنگ است؟"
         : missingFactPrompt,
