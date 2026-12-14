@@ -66,10 +66,11 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(complete.qualityChecks.every(check => check.status === "pass")).toBe(true);
     expect(complete.qualityChecks.find(check => check.key === "copy_variation")?.status).toBe("pass");
     expect(complete.qualityChecks.find(check => check.key === "evidence_density")?.status).toBe("pass");
-    expect(complete.recommendedActions.join(" ")).toContain("مشخصه مستقل دیگر");
+
     const thinFacts = createRinovyxMarketingDraft(base);
     expect(thinFacts.reviewStatus).toBe("needs_input");
     expect(thinFacts.qualityChecks.find(check => check.key === "evidence_density")?.status).toBe("needs_attention");
+    expect(thinFacts.recommendedActions.join(" ")).toContain("مشخصه مستقل دیگر");
 
     const missingInputs = createRinovyxMarketingDraft({
       ...base,
