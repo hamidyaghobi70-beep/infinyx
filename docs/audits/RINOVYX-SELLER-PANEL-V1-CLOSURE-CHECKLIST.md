@@ -62,6 +62,7 @@ For every code change:
 4. Confirm the results belong to the exact candidate SHA; prior green checks do not carry forward.
 5. Record skipped checks and their reasons. The unrelated accidental Cloudflare build check previously identified by the founder is not used as a seller-panel acceptance signal.
 6. Keep the PR unmerged and do not deploy until the founder separately authorizes those actions.
+7. Ensure the CI and seller-browser E2E `pull_request.branches` filters include this workstream's base branch (`feat/rinovyx-seller-panel-complete-v1-20261213`); the base branch workflow definitions were updated to cover it.
 
 ## Current baseline
 
