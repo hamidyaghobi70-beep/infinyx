@@ -521,12 +521,12 @@ export function createRinovyxMarketingDraft(
     if (index === 0) return "";
     if (index === 1) {
       return selectVariation(selectedCharacter === "ario"
-        ? ["پیش از انتخاب:", "یک پرسش برای بررسی:", "برای سنجش دقیق‌تر:"]
-        : ["یه سؤال کوچیک:", "قبل از انتخاب:", "برای روشن‌تر شدن انتخابت:"], index);
+        ? ["پیش از انتخاب:", "یک پرسش برای بررسی:", "برای سنجش دقیق‌تر:", "یک معیار مهم دیگر:"]
+        : ["یه سؤال کوچیک:", "قبل از انتخاب:", "برای روشن‌تر شدن انتخابت:", "یه نکته برای انتخابت:"], index);
     }
     return selectVariation(selectedCharacter === "ario"
-      ? ["جمع‌بندی:", "برای تصمیم:", "در نهایت:"]
-      : ["حالا با هم مرور کنیم:", "برای انتخاب راحت‌تر:", "در یک جمع‌بندی کوتاه:"], index);
+      ? ["جمع‌بندی:", "برای تصمیم:", "در نهایت:", "حرف آخر از نگاه حمید:"]
+      : ["حالا با هم مرور کنیم:", "برای انتخاب راحت‌تر:", "در یک جمع‌بندی کوتاه:", "بذار نتیجه رو کنار هم ببینیم:"], index);
   };
 
   const decisionProductFact = thirdProductFact || secondProductFact;
@@ -543,9 +543,19 @@ export function createRinovyxMarketingDraft(
     ? buildFactLedHook(character, marketingProductName, firstProductFact, context.variationKey)
     : factLedHook;
   const characterQuestionLead = secondProductFact
-    ? (character === "ario"
-      ? "این مشخصه درباره «" + marketingProductName + "» را با نیازت مقایسه کن: " + secondProductFact
-      : "این جزئیات درباره «" + marketingProductName + "» هم می‌تونه به انتخابت کمک کنه: " + secondProductFact)
+    ? selectVariation(character === "ario"
+      ? [
+          "این مشخصه درباره «" + marketingProductName + "» را با نیازت مقایسه کن: " + secondProductFact,
+          "برای ارزیابی «" + marketingProductName + "»، این مشخصه رو با اولویتت بسنج: " + secondProductFact,
+          "یک معیار روشن برای انتخاب «" + marketingProductName + "»: " + secondProductFact,
+          "در بررسی «" + marketingProductName + "»، این داده رو کنار نیازت بگذار: " + secondProductFact
+        ]
+      : [
+          "این جزئیات درباره «" + marketingProductName + "» هم می‌تونه به انتخابت کمک کنه: " + secondProductFact,
+          "یه نکته دیگه درباره «" + marketingProductName + "» که بد نیست ببینی: " + secondProductFact,
+          "برای اینکه انتخابت روشن‌تر بشه، این نکته درباره «" + marketingProductName + "» رو ببین: " + secondProductFact,
+          "شاید این مشخصه از «" + marketingProductName + "» انتخاب رو برات روشن‌تر کنه: " + secondProductFact
+        ], 1)
     : (character === "ario"
       ? "سؤال اصلی: " + categoryReviewHint + " چیست؟"
       : "قبل از انتخاب، " + categoryReviewHint + " رو از فروشگاه بپرس.");
@@ -554,9 +564,19 @@ export function createRinovyxMarketingDraft(
     : categoryReviewHint + " هم برات مهمه؟ جزئیاتش رو توی صفحه رسمی ببین.";
 
   const characterDecisionLead = decisionProductFact
-    ? (character === "ario"
-      ? decisionFactCountLabel + " ثبت‌شده درباره «" + marketingProductName + "»: " + decisionFactSummary + "؛ معیار تصمیم: " + categoryReviewHint
-      : decisionFactCountLabel + " درباره «" + marketingProductName + "» رو با چیزی که دنبالش هستی مقایسه کن: " + decisionFactSummary)
+    ? selectVariation(character === "ario"
+      ? [
+          decisionFactCountLabel + " ثبت‌شده درباره «" + marketingProductName + "»: " + decisionFactSummary + "؛ معیار تصمیم: " + categoryReviewHint,
+          "برای تصمیم درباره «" + marketingProductName + "»، " + decisionFactCountLabel + " رو کنار نیازت بگذار: " + decisionFactSummary,
+          "جمع‌بندی داده‌های «" + marketingProductName + "»: " + decisionFactSummary + "؛ معیار بررسی: " + categoryReviewHint,
+          "از نظر اطلاعات ثبت‌شده، «" + marketingProductName + "» این مشخصات رو داره: " + decisionFactSummary + "؛ حالا با اولویتت تطبیق بده."
+        ]
+      : [
+          decisionFactCountLabel + " درباره «" + marketingProductName + "» رو با چیزی که دنبالش هستی مقایسه کن: " + decisionFactSummary,
+          "بیا این " + decisionFactCountLabel + " درباره «" + marketingProductName + "» رو با هم مرور کنیم: " + decisionFactSummary,
+          "برای اینکه راحت‌تر تصمیم بگیری، این اطلاعات «" + marketingProductName + "» رو کنار اولویتت ببین: " + decisionFactSummary,
+          "این " + decisionFactCountLabel + " درباره «" + marketingProductName + "» رو ببین و با سلیقه‌ات مقایسه کن: " + decisionFactSummary
+        ], 2)
     : (character === "ario"
       ? "برای «" + marketingProductName + "»، " + categoryReviewHint + " را هم از فروشگاه بپرس."
       : "یه نگاه هم به " + categoryReviewHint + " بنداز تا انتخابت درباره «" + marketingProductName + "» کامل‌تر بشه.");
