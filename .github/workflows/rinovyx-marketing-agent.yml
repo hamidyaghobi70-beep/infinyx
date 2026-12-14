@@ -31,6 +31,7 @@ on:
       - "src/agent/postgres-ai-provider-usage-ledger.ts"
       - "migrations/095_rinovyx_ai_provider_usage_ledger.cjs"
       - "test/agent/postgres-ai-provider-usage-ledger.test.ts"
+      - "test/security/rinovyx-ai-provider-usage-ledger-migration.test.ts"
       - "test/core/rinovyx-marketing-agent.test.ts"
       - "test/core/rinovyx-local-agent-orchestrator.test.ts"
       - "test/core/rinovyx-marketing-language-model.test.ts"
@@ -68,4 +69,4 @@ jobs:
       - name: Type check application
         run: npm run typecheck
       - name: Run focused marketing agent tests
-        run: npx vitest run test/core/rinovyx-marketing-agent.test.ts test/core/rinovyx-local-agent-orchestrator.test.ts test/core/rinovyx-marketing-language-model.test.ts test/core/rinovyx-marketing-live-benchmark.test.ts test/core/rinovyx-marketing-intelligence.test.ts test/api/rinovyx-marketing-agent-router.test.ts test/agent/postgres-ai-provider-usage-ledger.test.ts
+        run: npx vitest run test/core/rinovyx-marketing-agent.test.ts test/core/rinovyx-local-agent-orchestrator.test.ts test/core/rinovyx-marketing-language-model.test.ts test/core/rinovyx-marketing-live-benchmark.test.ts test/core/rinovyx-marketing-intelligence.test.ts test/api/rinovyx-marketing-agent-router.test.ts test/agent/postgres-ai-provider-usage-ledger.test.ts test/security/rinovyx-ai-provider-usage-ledger-migration.test.ts
