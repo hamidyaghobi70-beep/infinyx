@@ -471,8 +471,10 @@ describe("RINOVYX conversational brand voice", () => {
     expect(ario.variants[0]).toContain("یک نکته مشخص درباره");
     expect(ario.variants[1]).toContain("قبل از انتخاب");
     expect(ario.variants[0]).toContain("کرم مرطوب‌کننده بافت سبک برای استفاده روزانه");
-    expect(ario.variants[1]).toContain("کرم مرطوب‌کننده بافت سبک برای استفاده روزانه");
-    expect(ario.variants[2]).toContain("کرم مرطوب‌کننده بافت سبک برای استفاده روزانه");
+    expect(ario.variants[1]).toContain("فهرست ترکیبات");
+    expect(ario.variants[1]).not.toContain("کرم مرطوب‌کننده بافت سبک برای استفاده روزانه");
+    expect(ario.variants[2]).toContain("کرم مرطوب‌کننده");
+    expect(ario.variants[2]).not.toContain("کرم مرطوب‌کننده بافت سبک برای استفاده روزانه");
     expect(ario.variants[0]).toContain("مبنای این معرفی فقط همین اطلاعات ثبت‌شده است");
     expect(ario.variants[1]).toContain("پیش از انتخاب باید از فروشگاه اطلاعات بیشتری خواست");
     expect(ario.variants[2]).toContain("تطبیق مشخصات و شرایط صفحه رسمی");
@@ -482,6 +484,19 @@ describe("RINOVYX conversational brand voice", () => {
     expect(ario.variants.join(" ")).not.toMatch(/تضمین|بهترین|پرفروش|ارسال رایگان/u);
     expect(createRinovyxMarketingDraft({ ...base, character: "ario" })).toEqual(ario);
     expect(new Set([...ario.variants, ...rina.variants]).size).toBe(6);
+  });
+
+  it("does not repeat a single seller fact as if it were multiple product details", () => {
+    const draft = createRinovyxMarketingDraft({
+      ...base,
+      productDescription: "پارچه کتان با رنگ سرمه‌ای.",
+      productCategory: "پوشاک"
+    });
+    expect(draft.variants[0]).toContain("پارچه کتان با رنگ سرمه‌ای");
+    expect(draft.variants[1]).toContain("جنس و ترکیب پارچه یا متریال");
+    expect(draft.variants[1]).not.toContain("جزئیات دیگری که فروشگاه ثبت کرده");
+    expect(draft.variants[2]).toContain("اطلاعات ثبت‌شده فعلی برای معرفی کامل کافی نیست");
+    expect(draft.variants[2]).not.toContain("دو نکته ثبت‌شده");
   });
 
   it("creates fact-led, question-led, and decision-led variants without inventing product benefits", () => {
