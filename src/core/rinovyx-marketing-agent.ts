@@ -177,6 +177,23 @@ function extractMarketingFacts(description: string): string[] {
   return unique.slice(0, 3).map(part => part.length > 180 ? part.slice(0, 177).trimEnd() + "…" : part);
 }
 
+function buildFactLedHook(productName: string, fact: string): string {
+  const normalized = normalizeSellerClaimText(fact);
+  if (/(سانتی.?متر|میلی.?متر|ابعاد|اندازه|سایز|ظرفیت|وزن|حجم|\\d)/u.test(normalized)) {
+    return "قبل از انتخاب، این مشخصه دقیق را ببین: " + fact;
+  }
+  if (/(جنس|متریال|پارچه|چرم|فلز|چوب|سرامیک|پنبه|پلی.?استر)/u.test(normalized)) {
+    return "جنس و متریال محصول را از روی اطلاعات ثبت‌شده بشناس: " + fact;
+  }
+  if (/(ترکیبات|مواد اولیه|ترکیب|حساسیت.?زا)/u.test(normalized)) {
+    return "ترکیبات ثبت‌شده را پیش از انتخاب بررسی کن: " + fact;
+  }
+  if (/(رنگ|مدل|طرح|نقش)/u.test(normalized)) {
+    return "اگر رنگ و مدل در انتخابت مهم است، این جزئیات ثبت شده: " + fact;
+  }
+  return "یک نکته واقعی درباره «" + productName + "»: " + fact;
+}
+
 function selectProductSticker(category: string, productName: string): string {
   const signal = (category + " " + productName).toLocaleLowerCase("fa-IR");
   if (/(پوست|زیبایی|آرایشی|بهداشتی|کرم|عطر|شامپو|مراقبت)/u.test(signal)) return "🧴";
@@ -403,12 +420,13 @@ export function createRinovyxMarketingDraft(
   const decisionProductFact = thirdProductFact || secondProductFact;
   const categoryReviewHint = categoryGuidance.detailsToClarify[0] || "مشخصات و شرایط ثبت‌شده محصول";
   const missingFactPrompt = "برای معرفی دقیق‌تر، " + categoryReviewHint + " را از فروشگاه بپرس و بعد در صفحه محصول بررسی کن.";
+  const factLedHook = firstProductFact
+    ? buildFactLedHook(marketingProductName, firstProductFact)
+    : "برای معرفی دقیق «" + marketingProductName + "»، هنوز یک مشخصه روشن از توضیحات فروشگاه در دسترس نیست.";
   const summaryPrompt = "اطلاعات ثبت‌شده فعلی برای معرفی کامل کافی نیست؛ پیش از تصمیم، مشخصات و شرایط خرید را در صفحه رسمی بررسی کن.";
   const channelBodies: Record<RinovyxMarketingChannel, [string, string, string]> = {
     instagram: [
-      firstProductFact
-        ? "یک نکته مشخص درباره «" + marketingProductName + "»: " + firstProductFact + "؛ این مورد در توضیحات فروشگاه ثبت شده."
-        : "برای معرفی دقیق «" + marketingProductName + "»، هنوز یک مشخصه روشن از توضیحات فروشگاه در دسترس نیست.",
+      factLedHook + (firstProductFact ? "؛ این مورد در توضیحات فروشگاه ثبت شده." : ""),
       secondProductFact
         ? "جزئیات دیگری که فروشگاه ثبت کرده: " + secondProductFact + " یک نکته مهم برای بررسی: " + categoryReviewHint + "؛ آیا این مورد با نیازت هماهنگ است؟"
         : missingFactPrompt,
