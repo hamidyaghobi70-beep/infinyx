@@ -2,6 +2,7 @@ import type { TenantTransaction } from "../persistence/tenant-transaction.js";
 
 export interface DurableAiUsageReservation {
   readonly reservationId: string;
+  readonly state: "RESERVED" | "DISPATCHED" | "SETTLED" | "RELEASED" | "UNKNOWN_OUTCOME" | "RECONCILIATION_REQUIRED";
   readonly providerId: string;
   readonly modelId: string;
   readonly pricingVersion: string;
@@ -44,7 +45,7 @@ export async function reserveDurableAiProviderUsage(
   const rows = await transaction.query<ReservationRow>(
     `SELECT reservation_id::text, provider_id, model_id, pricing_version, currency_code,
             maximum_input_tokens::text, maximum_output_tokens::text,
-            reserved_maximum_minor_units::text
+            reserved_maximum_minor_units::text, state
        FROM public.rinovyx_reserve_ai_provider_usage($1, $2, $3, $4, $5::uuid)`,
     [input.tenantId, input.operationClass, input.idempotencyKey, input.requestFingerprint, input.reservationId]
   );
@@ -52,6 +53,7 @@ export async function reserveDurableAiProviderUsage(
   if (!row) return null;
   return Object.freeze({
     reservationId: row.reservation_id,
+    state: row.state,
     providerId: row.provider_id,
     modelId: row.model_id,
     pricingVersion: row.pricing_version,
@@ -64,11 +66,12 @@ export async function reserveDurableAiProviderUsage(
 
 export async function markDurableAiProviderUsageDispatched(
   transaction: TenantTransaction, tenantId: string, reservationId: string
-): Promise<void> {
-  await transaction.query(
-    "SELECT public.rinovyx_mark_ai_provider_usage_dispatched($1, $2::uuid)",
+): Promise<boolean> {
+  const rows = await transaction.query<{ dispatched: boolean }>(
+    "SELECT public.rinovyx_mark_ai_provider_usage_dispatched($1, $2::uuid) AS dispatched",
     [tenantId, reservationId]
   );
+  return rows[0]?.dispatched === true;
 }
 
 export async function markDurableAiProviderUsageUnknown(
