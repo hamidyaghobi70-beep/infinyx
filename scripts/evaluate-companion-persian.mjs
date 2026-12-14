@@ -4,6 +4,11 @@ import { performance } from "node:perf_hooks";
 
 const DEFAULT_EVALUATION_FILE = new URL("../infra/companion-local/persian-evaluation.json", import.meta.url);
 const MAX_RESPONSE_BYTES = 1_048_576;
+const MAX_EVALUATION_CASES = 30;
+const MAX_TURNS_PER_CASE = 8;
+const MAX_TOTAL_USER_TURNS = 80;
+const MAX_INPUT_CHARS_PER_TURN = 8_000;
+const MAX_TOTAL_INPUT_CHARS_PER_CASE = 32_000;
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
 function validateEndpoint(value) {
@@ -58,7 +63,26 @@ export async function runEvaluation({
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 180_000) {
     throw new TypeError("Timeout must be between 100 and 180000 milliseconds.");
   }
-  if (!Array.isArray(cases) || cases.length === 0) throw new TypeError("Evaluation cases are required.");
+  if (!Array.isArray(cases) || cases.length === 0 || cases.length > MAX_EVALUATION_CASES) {
+    throw new TypeError(`Evaluation must contain between 1 and ${MAX_EVALUATION_CASES} cases.`);
+  }
+  let totalUserTurns = 0;
+  for (const testCase of cases) {
+    if (!Array.isArray(testCase.turns) || testCase.turns.length === 0 || testCase.turns.length > MAX_TURNS_PER_CASE) {
+      throw new TypeError(`Case ${testCase.id} has an invalid turn count.`);
+    }
+    const userTurns = testCase.turns.filter(turn => turn.role === "user");
+    totalUserTurns += userTurns.length;
+    if (userTurns.some(turn => typeof turn.content !== "string" || turn.content.length === 0 || turn.content.length > MAX_INPUT_CHARS_PER_TURN)) {
+      throw new TypeError(`Case ${testCase.id} contains an invalid or oversized user turn.`);
+    }
+    if (userTurns.reduce((sum, turn) => sum + turn.content.length, 0) > MAX_TOTAL_INPUT_CHARS_PER_CASE) {
+      throw new TypeError(`Case ${testCase.id} exceeds the total input size limit.`);
+    }
+  }
+  if (totalUserTurns > MAX_TOTAL_USER_TURNS) {
+    throw new TypeError(`Evaluation exceeds the limit of ${MAX_TOTAL_USER_TURNS} user turns.`);
+  }
 
   const results = [];
   for (const testCase of cases) {
