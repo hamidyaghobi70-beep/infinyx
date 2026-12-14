@@ -19,6 +19,15 @@ describe("RINOVYX marketing intelligence", () => {
     expect(result.confidence).toBe("low");
   });
 
+  it("recognizes natural product-fact aliases instead of falsely flagging missing evidence", () => {
+    const result = buildMarketingStrategy({
+      channel: "instagram",
+      productName: "پیراهن",
+      evidence: { category: "پوشاک", facts: ["جنس نخ پنبه", "سایز ۳۸ تا ۴۴", "رنگ آبی"] }
+    });
+    expect(result.requiredEvidence).toEqual([]);
+  });
+
   it("uses a purchase-intent goal without claiming sales causality", () => {
     const result = buildMarketingStrategy({
       channel: "referral",
@@ -56,6 +65,23 @@ describe("RINOVYX marketing intelligence", () => {
     expect(result.status).toBe("insufficient_data");
     expect(result.recommendedVariantId).toBeNull();
     expect(result.requiresOwnerReview).toBe(true);
+  });
+
+  it("does not call a tiny observed difference a winner without statistical evidence", () => {
+    const result = evaluateMarketingExperiment([
+      { variantId: "a", eligibleVisits: 30, purchaseInquiries: 1 },
+      { variantId: "b", eligibleVisits: 30, purchaseInquiries: 0 }
+    ]);
+    expect(result.status).toBe("no_clear_winner");
+    expect(result.recommendedVariantId).toBeNull();
+  });
+
+  it("rejects duplicate variant identifiers", () => {
+    const result = evaluateMarketingExperiment([
+      { variantId: "same", eligibleVisits: 50, purchaseInquiries: 15 },
+      { variantId: "same", eligibleVisits: 50, purchaseInquiries: 5 }
+    ]);
+    expect(result.status).toBe("insufficient_data");
   });
 
   it("only reports a candidate winner after minimum sample and uplift gates", () => {
