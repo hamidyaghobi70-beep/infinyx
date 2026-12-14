@@ -48,13 +48,18 @@ describe("OpenAI-compatible marketing model transport", () => {
       }
     });
     const output = await model.complete({
-      prompt: "Generate JSON.",
+      systemPrompt: "Trusted policy.",
+      prompt: JSON.stringify({ productName: "item" }),
       signal: new AbortController().signal,
       deadlineAt: Date.now() + 5_000,
       maxOutputTokens: 900
     });
     const body = JSON.parse(String(captured?.body)) as Record<string, unknown>;
     expect(output).toBe(JSON.stringify({ bodies: ["one", "two", "three"] }));
+    expect(body.messages).toEqual([
+      { role: "system", content: "Trusted policy." },
+      { role: "user", content: JSON.stringify({ productName: "item" }) }
+    ]);
     expect(body.max_tokens).toBe(900);
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(new Headers(captured?.headers).get("authorization")).toBe("Bearer secret");
