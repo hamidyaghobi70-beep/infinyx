@@ -15,7 +15,7 @@ describe("RINOVYX anonymous buyer session token", () => {
     const first = issueRinovyxBuyerSession(now);
     const second = issueRinovyxBuyerSession(now);
 
-    expect(first.token).toMatch(/^[A-Za-z0-9_-]{43}$/u);
+    expect(first.token).toMatch(/^[a-f0-9]{64}$/u);
     expect(first.token).not.toBe(second.token);
     expect(first.tokenDigest).toMatch(/^[a-f0-9]{64}$/u);
     expect(first.tokenDigest).toBe(digestRinovyxBuyerSessionToken(first.token));
