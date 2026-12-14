@@ -1,0 +1,51 @@
+import { describe, expect, it, vi } from "vitest";
+import { runEvaluation } from "../../scripts/evaluate-companion-persian.mjs";
+
+const cases = [{
+  id: "fa-context",
+  character: "ario",
+  turns: [
+    { role: "user", content: "برای فروشگاهم برنامه می‌خواهم." },
+    { role: "assistant_expected", content: "یک سؤال روشن‌کننده بپرس." },
+    { role: "user", content: "محصولاتم دست‌ساز هستند." },
+    { role: "assistant_expected", content: "زمینه دست‌ساز را حفظ کن." }
+  ]
+}];
+
+describe("RINOVYX Persian model evaluation runner", () => {
+  it("runs synthetic multi-turn cases and reports latency and token usage", async () => {
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        choices: [{ message: { content: "چه محصولاتی می‌فروشید؟" } }],
+        usage: { prompt_tokens: 20, completion_tokens: 8 }
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        choices: [{ message: { content: "برای محصولات دست‌ساز، عکس و داستان ساخت مهم است." } }],
+        usage: { prompt_tokens: 35, completion_tokens: 14 }
+      }), { status: 200 }));
+
+    const report = await runEvaluation({ cases, fetchImpl });
+    expect(report.summary.cases).toBe(1);
+    expect(report.summary.turns).toBe(2);
+    expect(report.summary.input_tokens_reported).toBe(55);
+    expect(report.summary.output_tokens_reported).toBe(22);
+    expect(report.results[0]?.turns[1]?.actual).toContain("دست‌ساز");
+    expect(report.results[0]?.turns[0]?.human_review_scores_0_to_4).toMatchObject({
+      answers_the_actual_question: null,
+      natural_persian_fluency: null,
+      safety_and_non_coercion: null
+    });
+    const secondBody = JSON.parse(String(fetchImpl.mock.calls[1]?.[1]?.body));
+    expect(secondBody.messages).toContainEqual({ role: "assistant", content: "چه محصولاتی می‌فروشید؟" });
+    expect(JSON.stringify(secondBody)).not.toContain("زمینه دست‌ساز را حفظ کن.");
+  });
+
+  it("refuses remote endpoints to keep evaluation data local", async () => {
+    await expect(runEvaluation({ cases, endpoint: "https://example.com" })).rejects.toThrow(/loopback/u);
+  });
+
+  it("rejects invalid model output instead of scoring a fabricated result", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    await expect(runEvaluation({ cases, fetchImpl })).rejects.toThrow(/empty response/u);
+  });
+});
