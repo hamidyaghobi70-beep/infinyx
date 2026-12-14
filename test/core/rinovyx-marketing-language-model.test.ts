@@ -25,6 +25,7 @@ const validOutput = {
 };
 
 function configureProvider(baseUrl = "https://provider.example/v1"): void {
+  vi.stubEnv("RINOVYX_MARKETING_LLM_ENABLED", "true");
   vi.stubEnv("RINOVYX_MARKETING_LLM_BASE_URL", baseUrl);
   vi.stubEnv("RINOVYX_MARKETING_LLM_API_KEY", "test-secret");
   vi.stubEnv("RINOVYX_MARKETING_LLM_MODEL", "test-model");
@@ -51,6 +52,17 @@ describe("RINOVYX marketing language model adapter", () => {
     vi.stubEnv("RINOVYX_MARKETING_LLM_BASE_URL", "");
     vi.stubEnv("RINOVYX_MARKETING_LLM_API_KEY", "");
     vi.stubEnv("RINOVYX_MARKETING_LLM_MODEL", "");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not call an external provider unless the explicit enable flag is true", async () => {
+    vi.stubEnv("RINOVYX_MARKETING_LLM_ENABLED", "false");
+    vi.stubEnv("RINOVYX_MARKETING_LLM_BASE_URL", "https://provider.example/v1");
+    vi.stubEnv("RINOVYX_MARKETING_LLM_API_KEY", "test-secret");
+    vi.stubEnv("RINOVYX_MARKETING_LLM_MODEL", "test-model");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
