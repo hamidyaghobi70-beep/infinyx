@@ -400,10 +400,8 @@ export function createRinovyxMarketingDraft(
     ])
   ];
   const productNameHasClaim = productNameReviewReasons.length > 0;
-  const storeNameHasClaim = storeNameReviewReasons.length > 0;
   const productCategoryHasClaim = categoryReviewReasons.length > 0;
   const marketingProductName = productNameHasClaim ? "این محصول" : productName;
-  const marketingStoreName = storeNameHasClaim ? "فروشگاه" : storeName;
   const marketingProductCategory = productCategoryHasClaim ? "" : productCategory;
   const approvedProductDescription = productDescriptionReviewReasons.length === 0 ? productDescription : "";
   const approvedBusinessDescription = businessDescriptionReviewReasons.length === 0 ? businessDescription : "";
