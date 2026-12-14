@@ -137,6 +137,15 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(unclassified.recommendedActions.join(" ")).toContain("دسته‌بندی محصول");
   });
 
+  it("keeps offline customer-facing copy free of the platform brand name", () => {
+    const draft = createRinovyxMarketingDraft({ ...base, channel: "offline" });
+    expect(draft.variants).toHaveLength(3);
+    expect(draft.variants.every(text => text.startsWith("سلام دوست عزیزم"))).toBe(true);
+    expect(draft.variants.join(" ")).not.toMatch(/rinovyx/iu);
+    expect(draft.variants[0]).toContain("کد QR کنار این متن");
+    expect(draft.variants[2]).toContain("کد QR کنار محصول");
+  });
+
   it("uses only seller-supplied category as a clearly labeled audience hypothesis", () => {
     const draft = createRinovyxMarketingDraft({ ...base, productCategory: "مراقبت پوست" });
     expect(draft.audienceHypotheses[0]).toContain("مراقبت پوست");
