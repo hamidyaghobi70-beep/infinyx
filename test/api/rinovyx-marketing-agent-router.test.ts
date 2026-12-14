@@ -170,11 +170,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(response.body.draft.character).toBe("ario");
     expect(response.body.draft.characterName).toBe("حمید");
     expect(response.body.draft.caption.startsWith("سلام دوست عزیزم\n\n")).toBe(true);
-    expect([
-      "اول از نکته‌ای شروع کنیم که در اطلاعات محصول ثبت شده:",
-      "یک مشخصه ثبت‌شده را اول بررسی کنیم:",
-      "بیاییم از واقعیتی شروع کنیم که فروشگاه درباره محصول ثبت کرده:"
-    ].some(frame => response.body.draft.caption.includes(frame))).toBe(true);
+    expect(response.body.draft.caption).toContain("نکته قابل اتکا درباره «محصول آزمایشی»");
     expect(response.body.draft.mode).toBe("local_rules_no_external_ai");
     expect(response.body.draft.caption).toContain("محصول آزمایشی");
     expect(response.body.draft.variants).toHaveLength(3);
@@ -194,11 +190,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(hanaResponse.status).toBe(200);
     expect(hanaResponse.body.draft.characterName).toBe("هانا");
     expect(hanaResponse.body.draft.caption.startsWith("سلام دوست عزیزم\n\n")).toBe(true);
-    expect([
-      "بیا از ویژگی‌ای شروع کنیم که فروشگاه درباره محصول گفته:",
-      "اول این مشخصه‌ای رو ببینیم که برای محصول ثبت شده:",
-      "از همون جزئیاتی شروع کنیم که فروشگاه درباره محصول نوشته:"
-    ].some(frame => hanaResponse.body.draft.caption.includes(frame))).toBe(true);
+    expect(hanaResponse.body.draft.caption).toContain("بیا از این ویژگی ثبت‌شده درباره «محصول آزمایشی» شروع کنیم");
     expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(true);
     expect(statements.some(sql => sql.includes("p.availability_status = 'active'"))).toBe(true);
     expect(statements.some(sql => sql.includes("p.stock_quantity IS NULL OR p.stock_quantity > 0"))).toBe(true);
