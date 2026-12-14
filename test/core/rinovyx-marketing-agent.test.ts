@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-agent.js";
 
 const expectedGreetings = [
-  "رینا: سلام دوست نازنینم، لحظهات پر از شادی و اتفاقای قشنگ باشه 🌸❤️",
-  "رینا: سلام دوست خوبم، امیدوارم امروزت پر از حس خوب باشه 🌷✨",
-  "رینا: سلام به روی ماهت، لحظهات به شادی و دلت پر از آرامش ❤️🌺"
+  "سلام دوست عزیزم",
+  "سلام دوست عزیزم",
+  "سلام دوست عزیزم"
 ] as const;
 
 const base = {
@@ -23,7 +23,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("creates three distinct local promotional drafts without inventing product claims", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.agent).toBe("RINOVYX Smart Marketing Agent");
-    expect(draft.version).toBe("0.12.0");
+    expect(draft.version).toBe("0.13.0");
     expect(draft.caption).toContain(base.productName);
     expect(draft.caption).toContain(base.productDescription);
     expect(draft.variants).toHaveLength(3);
@@ -435,15 +435,17 @@ describe("RINOVYX single Smart Marketing Agent", () => {
 
 describe("RINOVYX conversational brand voice", () => {
 
-  it("keeps Rina and Ario distinct, explicitly attributed, deterministic, and grounded", () => {
+  it("keeps Hana and Hamid distinct, explicitly attributed, deterministic, and grounded", () => {
     const rina = createRinovyxMarketingDraft({ ...base, character: "rina" });
     const ario = createRinovyxMarketingDraft({ ...base, character: "ario" });
     expect(rina.character).toBe("rina");
-    expect(rina.characterName).toBe("رینا");
+    expect(rina.characterName).toBe("هانا");
     expect(rina.variants.map(variant => variant.split("\n\n")[0])).toEqual(expectedGreetings);
     expect(ario.character).toBe("ario");
-    expect(ario.characterName).toBe("آریو");
-    expect(ario.variants.every(variant => variant.startsWith("آریو:"))).toBe(true);
+    expect(ario.characterName).toBe("حمید");
+    expect(ario.variants.every(variant => variant.startsWith("سلام دوست عزیزم\\n\\n"))).toBe(true);
+    expect(ario.variants.every(variant => variant.includes("بیاییم دقیق و روشن"))).toBe(true);
+    expect(rina.variants.every(variant => variant.includes("معرفی صمیمی و دلنشین"))).toBe(true);
     expect(ario.variants[0]).toContain("حاشیه‌ها");
     expect(ario.variants[1]).toContain("اطلاعات واقعی");
     expect(ario.variants.every(variant => variant.includes(base.productDescription))).toBe(true);
