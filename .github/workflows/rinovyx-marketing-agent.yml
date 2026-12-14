@@ -5,11 +5,13 @@ on:
     branches:
       - feat/rinovyx-marketing-agent-quality-20261213
       - feat/rinovyx-marketing-agent-strategy-engine-20261213
+      - feat/rinovyx-marketing-agent-plain-persian-20261214
       - fix/rinovyx-marketing-contact-filter-20261214
   pull_request:
     branches:
       - integration/rinovyx-v1-technical-candidate-20261213
       - feat/rinovyx-marketing-agent-quality-20261213
+      - feat/rinovyx-marketing-agent-plain-persian-20261214
     paths:
       - "src/core/rinovyx-marketing-agent.ts"
       - "src/core/rinovyx-local-agent-orchestrator.ts"
