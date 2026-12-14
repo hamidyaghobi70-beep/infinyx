@@ -276,7 +276,10 @@ exports.up = pgm => {
           USING ERRCODE = 'P0002';
       END IF;
 
-      IF session_row.message_count >= 80 THEN
+      -- A buyer turn reserves two message slots so the assistant response
+      -- can be persisted without leaving a half-written final turn.
+      IF session_row.message_count >= 80
+         OR (normalized_role = 'buyer' AND session_row.message_count >= 79) THEN
         RAISE EXCEPTION 'Buyer conversation message limit reached'
           USING ERRCODE = '54000';
       END IF;
