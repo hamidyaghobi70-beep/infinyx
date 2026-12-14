@@ -623,6 +623,9 @@ try {
     await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
 
+    const productManagement=page.locator("#product-list .seller-product-manage").first();
+    assert.equal(await productManagement.getAttribute("open"), null, "product management controls must be collapsed by default");
+    await productManagement.locator("summary").click();
     await page.locator("#product-list").getByRole("button", { name: "بایگانی" }).click();
     await page.locator("#product-list").getByText("محصولی ثبت نشده است").waitFor();
     assert.equal(apiState.products.length, 0);
