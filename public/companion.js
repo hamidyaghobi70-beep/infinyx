@@ -29,7 +29,7 @@
       const source = "data:image/jpeg;base64," + encoded;
       for (const image of portraitImages) {
         image.src = source;
-        image.addEventListener("error", () => { image.hidden = true; }, { once: true });
+        image.addEventListener("error", () => { image.hidden = true; const fallback = image.parentElement?.querySelector(".avatar-fallback"); if (fallback) fallback.style.display = "grid"; }, { once: true });
       }
     } catch {
       for (const image of portraitImages) image.hidden = true;
