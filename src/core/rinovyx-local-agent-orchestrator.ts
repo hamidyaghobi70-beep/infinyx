@@ -1,7 +1,7 @@
 import {
   createRinovyxMarketingDraft,
   type RinovyxMarketingProductContext
-} from "./rinovyx-marketing-agent.js";
+} from "./rinovyx-marketing-engine.js";
 import { generateRinovyxMarketingLanguage } from "./rinovyx-marketing-language-model.js";
 
 export interface RinovyxLocalAgentRequest {
