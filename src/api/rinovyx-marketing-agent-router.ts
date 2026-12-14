@@ -142,28 +142,42 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           channel,
           character
         };
-        const operationResult = await marketingOperationGateway.run({
-          agentId: "marketing",
-          operation: "marketing.content_draft",
-          payload: context
-        });
-        if (operationResult.status !== "completed") {
-          throw new Error("Marketing agent operation was not authorized.");
-        }
-        const draft = operationResult.value;
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action",
-          outcome: "succeeded",
-          correlationId,
-          actorUserId: principal.userId,
-          tenantId,
-          resourceType: "rinovyx.marketing_agent_draft",
-          resourceId: productId
-        }, tx);
-        return draft;
+        return context;
       }
-    }).then(draft => {
-      if (!draft) { response.status(404).json({ error: "active_product_not_found" }); return; }
+    }).then(async context => {
+      if (!context) { response.status(404).json({ error: "active_product_not_found" }); return; }
+
+      // Never hold a tenant database transaction open across model/network work.
+      const operationResult = await marketingOperationGateway.run({
+        agentId: "marketing",
+        operation: "marketing.content_draft",
+        payload: context
+      });
+      if (operationResult.status !== "completed") {
+        throw new Error("Marketing agent operation was not authorized.");
+      }
+      const draft = operationResult.value;
+
+      // Persist the successful operation audit in a short, fresh authorized transaction.
+      await runAuthorizedTenantOperation({
+        pool: tenantPool,
+        principal,
+        tenantId,
+        resourceTenantId: tenantId,
+        permission: "marketing.manage",
+        audit: { sink: auditSink, correlationId },
+        execute: async tx => {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action",
+            outcome: "succeeded",
+            correlationId,
+            actorUserId: principal.userId,
+            tenantId,
+            resourceType: "rinovyx.marketing_agent_draft",
+            resourceId: productId
+          }, tx);
+        }
+      });
       response.status(200).json({ draft });
     }).catch(error => fail(response, error));
   });
