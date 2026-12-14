@@ -110,6 +110,12 @@ describe("RINOVYX marketing language model adapter", () => {
     await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
   });
 
+  it("rejects English variant-angle labels", async () => {
+    configureProvider();
+    mockProviderOutput({ ...validOutput, variantAngles: ["Product facts", "Details", "Selection guide"] });
+    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+  });
+
   it("rejects Arabic-only prose that is not Persian-language output", async () => {
     configureProvider();
     const arabicOutput = {
