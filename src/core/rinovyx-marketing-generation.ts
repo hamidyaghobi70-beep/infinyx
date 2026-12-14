@@ -171,6 +171,7 @@ export class RinovyxMarketingGeneration {
     if (!this.model) return fallback;
     const facts = sourceFacts(context);
     if (facts.length === 0 || !context.productName.trim() ||
+        UNTRUSTED_INSTRUCTION_PATTERN.test(normalizeForSafety(context.productName)) ||
         CONTACT_OR_EXTERNAL_LINK.test(normalizeForSafety(context.productName)) ||
         BLOCKED_CLAIMS.test(normalizeForSafety(context.productName))) return fallback;
 
