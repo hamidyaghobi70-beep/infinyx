@@ -73,6 +73,28 @@ describe("OpenAI-compatible companion provider adapter", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it("rejects excessive output budgets before making a network request", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    await expect(provider(fetchImpl).generate({ ...request, maxOutputTokens: 100_000 })).rejects.toThrow(/token limit/u);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("rejects oversized conversation context before making a network request", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    await expect(provider(fetchImpl).generate({
+      ...request,
+      messages: [{ role: "user", content: "x".repeat(8_001) }]
+    })).rejects.toThrow(/per-message size limit/u);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("rejects too many conversation messages before making a network request", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    const messages = Array.from({ length: 25 }, () => ({ role: "user" as const, content: "سلام" }));
+    await expect(provider(fetchImpl).generate({ ...request, messages })).rejects.toThrow(/between 1 and 24/u);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("does not expose provider response bodies on HTTP errors", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => new Response("private-provider-detail", { status: 503 }));
     await expect(provider(fetchImpl).generate(request)).rejects.toThrow("status 503");
