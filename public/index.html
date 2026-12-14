@@ -302,8 +302,9 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         <p class="panel-sub">فروشگاه و عضویت مالک در یک تراکنش امن ساخته می‌شوند. ارز را آگاهانه انتخاب کنید؛ پس از ثبت محصول یا سفارش، تغییر ارز قفل می‌شود.</p>
         <form class="mvp-form" id="workspace-create-form">
           <label>نام فروشگاه<input name="name" maxlength="160" required autocomplete="organization"></label>
-          <label>منطقه زمانی<select name="timezone"><option value="UTC" selected>UTC</option><option value="Asia/Tehran">تهران (Asia/Tehran)</option><option value="Europe/London">لندن (Europe/London)</option><option value="Europe/Istanbul">استانبول (Europe/Istanbul)</option><option value="Asia/Dubai">دبی (Asia/Dubai)</option></select></label>
-          <label>کد ارز ISO 4217<input name="currencyCode" maxlength="3" minlength="3" pattern="[A-Za-z]{3}" placeholder="IRR" required autocapitalize="characters"></label>
+          <input type="hidden" name="timezone" value="UTC">
+          <label>واحد پول فروشگاه<input name="currencyCode" maxlength="3" minlength="3" pattern="[A-Za-z]{3}" placeholder="مثلاً IRR، EUR یا USD" required autocapitalize="characters" aria-describedby="workspace-currency-help"></label>
+          <p class="form-hint wide" id="workspace-currency-help">واحد پولی را انتخاب کن که با آن از مشتری‌ها قیمت می‌گیری. بعداً با ثبت اولین محصول یا سفارش، تغییر آن محدود می‌شود.</p>
           <div class="wide"><button class="action-button" type="submit">ایجاد فروشگاه</button><p class="form-status" id="workspace-create-status" role="status"></p></div>
         </form>
       </section>
@@ -1709,6 +1710,8 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const form = $("workspace-create-form");
     const button = form.querySelector('button[type="submit"]');
     const data = new FormData(form);
+    try { data.set("timezone", Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"); }
+    catch { data.set("timezone", "UTC"); }
     button.disabled = true;
     setFormStatus("workspace-create-status", "در حال ایجاد فروشگاه…");
     try {
