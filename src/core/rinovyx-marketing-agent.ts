@@ -56,7 +56,7 @@ export interface RinovyxMarketingDraft {
   readonly version: "0.12.0";
   readonly character: RinovyxCharacter;
   readonly characterName: "حمید" | "هانا";
-  readonly mode: "local_rules_no_external_ai";
+  readonly mode: "local_rules_no_external_ai" | "openai_compatible_llm";
   readonly productName: string;
   readonly channel: RinovyxMarketingChannel;
   readonly caption: string;
