@@ -37,7 +37,7 @@ const BLOCKED_CLAIMS = /درمان|درمانی|شفابخش|معالجه|تضم
 const CONTACT_OR_LINK = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:t\.me|telegram\.me)\/|@[a-z0-9_]{4,}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9})/iu;
 const NUMBER = /[0-9]+(?:[.,٫][0-9]+)?/gu;
 const UNRECORDED_SIGNAL = /ثبت نشده|ثبت نگردیده|در اطلاعات .* نیست|اطلاعاتی .* ندارم|اطلاعات .* موجود نیست|نمی\s*(?:توانم|تونم) تأیید|قابل تأیید نیست|باید در ویترین رسمی بررسی|در ویترین رسمی قابل بررسی/iu;
-const UNSUPPORTED_BENEFIT = /کیفیت|ماندگار|بادوام|مناسب|راحت|سبک|ایده.?آل|بی.?نظیر|عالی|حرفه.?ای|کاربردی|ضد.?آب|ضد.?خش|کم.?مصرف|دوام|زیبا|شیک|خاص|ارسال|تخفیف|رایگان|موجود|طبیعی|ارگانیک|ضد.?حساسیت|سازگار|مقاوم/iu;
+const UNSUPPORTED_BENEFIT = /کیفیت|ماندگار|بادوام|مناسب|راحت|سبک|ایده.?آل|بی.?نظیر|عالی|حرفه.?ای|کاربردی|ضد.?آب|ضد.?خش|کم.?مصرف|دوام|زیبا|شیک|خاص|ارسال|تخفیف|رایگان|موجود|طبیعی|ارگانیک|ضد.?حساسیت|سازگار|مقاوم/giu;
 
 function normalize(value: string): string {
   return value.normalize("NFKC")
@@ -93,7 +93,9 @@ function validateReply(reply: string, context: RinovyxMarketingProductContext, f
   if (firstTurn ? !value.startsWith(GREETING) : value.startsWith(GREETING)) return false;
   const normalized = normalize(value);
   if (INSTRUCTION_ATTACK.test(normalized) || BLOCKED_CLAIMS.test(normalized) || CONTACT_OR_LINK.test(normalized)) return false;
-  if (UNSUPPORTED_BENEFIT.test(normalized) && !UNSUPPORTED_BENEFIT.test(normalize(facts.join(" ")))) return false;
+  const sourceBenefits = new Set([...normalize(facts.join(" ")).matchAll(UNSUPPORTED_BENEFIT)].map(match => match[0]));
+  const outputBenefits = [...normalized.matchAll(UNSUPPORTED_BENEFIT)].map(match => match[0]);
+  if (outputBenefits.some(benefit => !sourceBenefits.has(benefit))) return false;
   const factAnchored = facts.some(fact => {
     const tokens = normalize(fact).split(/\s+/u).filter(token => token.length > 1);
     const matched = tokens.filter(token => normalized.includes(token)).length;
