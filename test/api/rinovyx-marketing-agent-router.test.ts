@@ -357,6 +357,8 @@ describe("RINOVYX marketing agent API boundary", () => {
       metrics: { leads: 4, customers: 2, convertedLeads: 2, attributedOrders: 3 }
     });
     expect(response.body.analysis.findings).toHaveLength(1);
+    expect(response.body.analysis.findings[0]).toContain("برای این برنامه تبلیغاتی، هم تبدیل ثبت‌شده و هم سفارش منتسب وجود دارد");
+    expect(response.body.analysis.findings[0]).not.toContain("مسیر جذب مشتری تا ثبت سفارش");
     expect(response.body.recovery).toMatchObject({
       capability: "recovery",
       mode: "local_rules_no_external_ai",
