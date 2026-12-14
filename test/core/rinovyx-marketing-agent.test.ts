@@ -140,15 +140,12 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     }
   });
 
-  it("uses decorative product stickers only on social-friendly channels", () => {
-    const instagram = createRinovyxMarketingDraft({ ...base, channel: "instagram" });
-    const referral = createRinovyxMarketingDraft({ ...base, channel: "referral" });
-    const website = createRinovyxMarketingDraft({ ...base, channel: "website" });
-    const offline = createRinovyxMarketingDraft({ ...base, channel: "offline" });
-    expect(instagram.variants.join(" ")).toContain("🧴");
-    expect(referral.variants.join(" ")).toContain("🧴");
-    expect(website.variants.join(" ")).not.toContain("🧴");
-    expect(offline.variants.join(" ")).not.toContain("🧴");
+  it("keeps all channel copy free of decorative product stickers and emoji", () => {
+    const channels = ["instagram", "referral", "website", "offline"] as const;
+    for (const channel of channels) {
+      const draft = createRinovyxMarketingDraft({ ...base, channel });
+      expect(draft.variants.join(" ")).not.toMatch(/[🧴👗🍽️📚💍🖼️🧸✨]/u);
+    }
   });
 
   it("provides explicit heuristic audience hypotheses and channel guidance", () => {
