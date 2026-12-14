@@ -144,7 +144,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.audienceHypotheses.join(" ")).not.toMatch(/سن مخاطب|جنسیت مخاطب|درآمد مخاطب/u);
   });
 
-  it("flags medical, guarantee and authenticity claims for evidence review", () => {
+  it("automatically blocks medical, guarantee and authenticity claims without verified evidence", () => {
     const draft = createRinovyxMarketingDraft({
       ...base,
       productDescription: "درمان قطعی مشکلات پوستی، تضمین صددرصد و محصول اورجینال."
@@ -383,7 +383,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("keeps publishing and paid advertising outside the agent", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.safetyNotes.join(" ")).toContain("انتشار");
-    expect(draft.safetyNotes.join(" ")).toContain("اجازه صریح صاحب فروشگاه");
+    expect(draft.safetyNotes.join(" ")).toContain("انتشار، ارسال پیام و اجرای تبلیغات در این عامل هنوز پیاده‌سازی نشده است");
     expect(draft.safetyNotes.join(" ")).toContain("هزینه‌ای");
     expect(draft.campaignBrief.executionMode).toBe("draft_only");
   });
