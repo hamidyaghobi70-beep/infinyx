@@ -25,6 +25,7 @@ on:
       - "test/core/rinovyx-marketing-agent.test.ts"
       - "test/core/rinovyx-local-agent-orchestrator.test.ts"
       - "test/core/rinovyx-marketing-language-model.test.ts"
+      - "test/core/rinovyx-marketing-live-benchmark.test.ts"
       - "test/core/rinovyx-marketing-persian-golden-corpus.test.ts"
       - "test/fixtures/rinovyx-marketing-persian-golden-corpus.ts"
       - "test/api/rinovyx-marketing-agent-router.test.ts"
@@ -58,4 +59,4 @@ jobs:
       - name: Type check application
         run: npm run typecheck
       - name: Run focused marketing agent tests
-        run: npx vitest run test/core/rinovyx-marketing-agent.test.ts test/core/rinovyx-local-agent-orchestrator.test.ts test/core/rinovyx-marketing-language-model.test.ts test/api/rinovyx-marketing-agent-router.test.ts
+        run: npx vitest run test/core/rinovyx-marketing-agent.test.ts test/core/rinovyx-local-agent-orchestrator.test.ts test/core/rinovyx-marketing-language-model.test.ts test/core/rinovyx-marketing-live-benchmark.test.ts test/api/rinovyx-marketing-agent-router.test.ts
