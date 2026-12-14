@@ -18,10 +18,10 @@ describe("RINOVYX durable AI provider usage ledger migration 095", () => {
     expect(sql).toContain("rinovyx_ai_provider_cost_observations");
     expect(sql).toContain("UNIQUE (tenant_id, operation_class, idempotency_key)");
     expect(sql).toContain("UNIQUE (tenant_id, reservation_id)");
-    const functions = sql.match(/CREATE FUNCTION public\\.(rinovyx_[a-z0-9_]+)/gu) ?? [];
+    const functions = sql.match(/CREATE FUNCTION public[.](rinovyx_[a-z0-9_]+)/gu) ?? [];
     expect(functions).toHaveLength(5);
     expect(new Set(functions)).toHaveSize(5);
-    expect(sql).not.toContain("\\n\\n THEN\\n");
+    expect(sql).not.toMatch(/\n\n THEN\n/);
   });
 
   it("seeds provider spending disabled and requires complete explicit budget configuration", () => {
