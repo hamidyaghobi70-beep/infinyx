@@ -11,6 +11,7 @@
   let characterId = "rina";
   let csrfToken = "";
   let busy = false;
+  let recentHistory = [];
   const names = { ario: "حمید", rina: "هانا" };
 
   function addMessage(kind, label, value) {
@@ -30,6 +31,7 @@
     for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.dataset.character === next));
     title.textContent = "گفت‌وگو با " + names[next];
     messages.replaceChildren();
+    recentHistory = [];
     addMessage("assistant", names[next] + " · همراه مجازی", next === "rina"
       ? "سلام دوست عزیزم. دوست داری درباره چی صحبت کنیم؟"
       : "سلام! بگو ببینم امروز چه موضوعی برای بررسی داریم؟");
@@ -62,6 +64,8 @@
     chat.setAttribute("aria-busy", "true");
     status.textContent = "در حال پاسخ‌گویی";
     addMessage("user", "شما", message);
+    recentHistory.push({ role: "user", content: message });
+    recentHistory = recentHistory.slice(-12);
     input.value = "";
     try {
       const response = await fetch("/api/companion/turn", {
@@ -69,7 +73,7 @@
         credentials: "same-origin",
         cache: "no-store",
         headers: { "Content-Type": "application/json", "X-Infinyx-CSRF": csrfToken },
-        body: JSON.stringify({ characterId, message })
+        body: JSON.stringify({ characterId, message, recentHistory: recentHistory.slice(0, -1) })
       });
       const result = await response.json().catch(() => ({}));
       if (response.status === 401 || response.status === 403) {
@@ -84,8 +88,11 @@
           : "فعلاً امکان پاسخ‌گویی وجود ندارد. دوباره تلاش کن.");
       }
       addMessage("assistant", names[characterId] + " · همراه مجازی", result.reply);
+      recentHistory.push({ role: "assistant", content: result.reply });
+      recentHistory = recentHistory.slice(-12);
       status.textContent = "آماده گفت‌وگو";
     } catch (error) {
+      recentHistory = recentHistory.filter((item, index) => !(item.role === "user" && index === recentHistory.length - 1));
       if (!input.value) input.value = message;
       status.textContent = "ارسال ناموفق";
       addMessage("assistant", "پیام سامانه", error instanceof Error ? error.message : "خطای نامشخص");
