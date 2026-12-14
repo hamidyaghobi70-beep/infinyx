@@ -3,7 +3,7 @@ import { RinovyxMarketingContentGenerator } from "../../src/core/rinovyx-marketi
 import type { RinovyxMarketingLanguageOutput, RinovyxMarketingUsageGuard } from "../../src/core/rinovyx-marketing-language-provider.js";
 
 const context = {
-  storeName: "فروشگاه نمونه", businessDescription: "فروش پوشاک",
+  storeName: "فروشگاه نمونه", businessDescription: "فروش پوشاک زنانه و محصولات روزمره",
   websiteUrl: "https://sample.rinovyx.ir/", productName: "مانتو",
   productDescription: "مانتو با پارچه نخی و دوخت روزمره، مناسب استفاده در موقعیت‌های معمول.",
   productCategory: "پوشاک", priceMinorUnits: "1250000", currencyCode: "IRR",
