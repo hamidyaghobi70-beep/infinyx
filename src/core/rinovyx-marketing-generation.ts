@@ -79,8 +79,11 @@ function validateBodies(
 ): boolean {
   const productName = context.productName.trim();
   if (!productName) return false;
+  const source = facts.join(" ");
   return bodies.every(body =>
-    body.includes(productName) && facts.some(fact => body.includes(fact))
+    body.includes(productName) &&
+    facts.some(fact => body.includes(fact)) &&
+    (!UNSUPPORTED_BENEFIT.test(body) || UNSUPPORTED_BENEFIT.test(source))
   );
 }
 
