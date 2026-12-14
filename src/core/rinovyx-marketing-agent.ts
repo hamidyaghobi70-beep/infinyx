@@ -97,7 +97,7 @@ const MEDICAL_CLAIM_PATTERN = /درمان|درمانی|شفابخش|معالجه
 const GUARANTEE_CLAIM_PATTERN = /تضمین|تضمینی|صد\s*درصد|۱۰۰\s*(?:درصد|[%٪])|100\s*(?:%|٪)|ضمانت|بدون\s*ریسک|guarantee|guaranteed|risk[- ]free/iu;
 const AUTHENTICITY_CLAIM_PATTERN = /(?:^|[^\p{L}\p{N}])(?:اصل(?:ی)?|اورجینال|اصالت|اصل بودن|authentic|genuine|original)(?=$|[^\p{L}\p{N}])/iu;
 
-const DIRECT_CONTACT_OR_EXTERNAL_LINK_PATTERN = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:t\.me|telegram\.me)\/|@[a-z0-9_]{4,}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9})/iu;
+const DIRECT_CONTACT_OR_EXTERNAL_LINK_PATTERN = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:t\.me|telegram\.me|wa\.me|api\.whatsapp\.com|instagram\.com|facebook\.com|fb\.com|tiktok\.com|twitter\.com|x\.com|linkedin\.com|youtube\.com|rubika\.(?:ir|com)|eitaa\.(?:ir|com)|ble\.ir|bale\.ai|aparat\.com|gap\.im)(?:\/|(?=\b))|@[a-z0-9_]{4,}|(?:اینستاگرام|instagram|تلگرام|telegram|واتساپ|whatsapp|روبیکا|rubika|ایتا|eitaa|بله|bale|گپ|gap|تیک.?تاک|tiktok|توییتر|twitter|ایکس|\bx\b|لینکدین|linkedin|آپارات|aparat)\s*(?:آیدی|شناسه|نام\s*کاربری|id|username)?\s*[:：]\s*@?[a-z0-9._-]{3,}|(?:\+|00)\s*\d(?:[\s().-]*\d){6,14}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9})/iu;
 
 function hasDirectContactOrExternalLink(value: string): boolean {
   return DIRECT_CONTACT_OR_EXTERNAL_LINK_PATTERN.test(normalizeSellerClaimText(value));
