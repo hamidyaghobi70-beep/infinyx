@@ -128,6 +128,7 @@ describe("RINOVYX marketing language model adapter", () => {
 
   it("aborts a slow provider request and safely returns null", async () => {
     configureProvider();
+    vi.useFakeTimers();
     vi.stubEnv("RINOVYX_MARKETING_LLM_TIMEOUT_MS", "5000");
     const fetchMock = vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
       init.signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
