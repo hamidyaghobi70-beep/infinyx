@@ -68,6 +68,16 @@ describe("RINOVYX grounded marketing generation", () => {
     expect(result.mode).toBe("local_rules_no_external_ai");
   });
 
+  it("rejects three unique strings that still repeat the same marketing angle", async () => {
+    const model = modelReturning([
+      "مانتو با پارچه کتان؛ این ویژگی را برای انتخاب مانتو بررسی کن.",
+      "مانتو با پارچه کتان؛ این نکته را برای انتخاب مانتو در نظر بگیر.",
+      "مانتو با پارچه کتان؛ این مورد را پیش از خرید مانتو ببین."
+    ]);
+    const result = await new RinovyxMarketingGeneration(model).createDraft(context);
+    expect(result.mode).toBe("local_rules_no_external_ai");
+  });
+
   it("rejects prohibited claims even when zero-width characters are inserted", async () => {
     const model = modelReturning([
       "مانتو با پارچه کتان؛ تضمین\u200bشده برای همه.",
