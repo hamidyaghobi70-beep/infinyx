@@ -24,9 +24,9 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
     const issued = issueDigest();
     const sessionId = randomUUID();
     const result = await appPool.query(
-      \`SELECT * FROM public.rinovyx_create_buyer_conversation_session(
+      `SELECT * FROM public.rinovyx_create_buyer_conversation_session(
         $1::text, $2::uuid, $3::uuid, $4::bytea, 'hana'
-      )\`,
+      )`,
       [targetSlug, targetProductId, sessionId, issued.digest]
     );
     return { ...issued, sessionId, row: result.rows[0] };
@@ -34,36 +34,36 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
 
   beforeAll(async () => {
     adminPool = new Pool({ connectionString: databaseUrl, ssl: false });
-    roleName = \`buyer_conversation_\${randomUUID().replaceAll("-", "")}\`;
+    roleName = `buyer_conversation_\${randomUUID().replaceAll("-", "")}`;
     const password = randomBytes(32).toString("hex");
-    tenantId = \`buyer-conversation-\${randomUUID()}\`;
-    foreignTenantId = \`buyer-conversation-foreign-\${randomUUID()}\`;
+    tenantId = `buyer-conversation-\${randomUUID()}`;
+    foreignTenantId = `buyer-conversation-foreign-\${randomUUID()}`;
     productId = randomUUID();
     foreignProductId = randomUUID();
-    slug = \`buyer-\${randomUUID().replaceAll("-", "").slice(0, 10)}\`;
-    foreignSlug = \`other-\${randomUUID().replaceAll("-", "").slice(0, 10)}\`;
+    slug = `buyer-\${randomUUID().replaceAll("-", "").slice(0, 10)}`;
+    foreignSlug = `other-\${randomUUID().replaceAll("-", "").slice(0, 10)}`;
 
     await adminPool.query(
-      \`CREATE ROLE \${roleName} LOGIN PASSWORD '\${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE\`
+      `CREATE ROLE \${roleName} LOGIN PASSWORD '\${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`
     );
-    await adminPool.query(\`GRANT USAGE ON SCHEMA public TO \${roleName}\`);
-    await adminPool.query(\`GRANT infinyx_app TO \${roleName}\`);
+    await adminPool.query(`GRANT USAGE ON SCHEMA public TO \${roleName}`);
+    await adminPool.query(`GRANT infinyx_app TO \${roleName}`);
 
     await adminPool.query(
-      \`INSERT INTO public.tenants
+      `INSERT INTO public.tenants
         (id, name, currency_code, currency_minor_unit_exponent,
          storefront_slug, storefront_status, storefront_published_at)
        VALUES
         ($1, 'Buyer Conversation Store', 'IRR', 0, $3, 'published', clock_timestamp()),
-        ($2, 'Foreign Buyer Conversation Store', 'IRR', 0, $4, 'published', clock_timestamp())\`,
+        ($2, 'Foreign Buyer Conversation Store', 'IRR', 0, $4, 'published', clock_timestamp())`,
       [tenantId, foreignTenantId, slug, foreignSlug]
     );
     await adminPool.query(
-      \`INSERT INTO public.products
+      `INSERT INTO public.products
         (product_id, tenant_id, name, description, price_minor_units, availability_status, stock_quantity)
        VALUES
         ($1::uuid, $2, 'Conversation Product', 'پارچه کتان؛ سبک', 1200000, 'active', NULL),
-        ($3::uuid, $4, 'Foreign Product', 'Foreign product description', 900000, 'active', NULL)\`,
+        ($3::uuid, $4, 'Foreign Product', 'Foreign product description', 900000, 'active', NULL)`,
       [productId, tenantId, foreignProductId, foreignTenantId]
     );
 
@@ -78,8 +78,8 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
     if (adminPool) {
       if (tenantId) await adminPool.query("DELETE FROM public.tenants WHERE id IN ($1, $2)", [tenantId, foreignTenantId]);
       if (roleName) {
-        await adminPool.query(\`DROP OWNED BY \${roleName}\`);
-        await adminPool.query(\`DROP ROLE \${roleName}\`);
+        await adminPool.query(`DROP OWNED BY \${roleName}`);
+        await adminPool.query(`DROP ROLE \${roleName}`);
       }
       await adminPool.end();
     }
@@ -89,9 +89,9 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
     const issued = issueDigest();
     const sessionId = randomUUID();
     const result = await appPool.query(
-      \`SELECT * FROM public.rinovyx_create_buyer_conversation_session(
+      `SELECT * FROM public.rinovyx_create_buyer_conversation_session(
         $1::text, $2::uuid, $3::uuid, $4::bytea, 'hamid'
-      )\`,
+      )`,
       [slug, productId, sessionId, issued.digest]
     );
     expect(result.rows[0]).toMatchObject({
@@ -127,21 +127,21 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
     const session = await createSession(slug, productId);
     const firstTurn = randomUUID();
     await appPool.query(
-      \`SELECT * FROM public.rinovyx_append_buyer_conversation_message(
+      `SELECT * FROM public.rinovyx_append_buyer_conversation_message(
         $1::uuid, $2::bytea, $3::uuid, $4::uuid, 'buyer', $5::text
-      )\`,
+      )`,
       [session.sessionId, session.digest, randomUUID(), firstTurn, "جنسش چیه؟"]
     );
     await expect(appPool.query(
-      \`SELECT * FROM public.rinovyx_append_buyer_conversation_message(
+      `SELECT * FROM public.rinovyx_append_buyer_conversation_message(
         $1::uuid, $2::bytea, $3::uuid, $4::uuid, 'buyer', $5::text
-      )\`,
+      )`,
       [session.sessionId, session.digest, randomUUID(), randomUUID(), "پیام هم‌زمان"]
     )).rejects.toMatchObject({ code: "55P03" });
     await appPool.query(
-      \`SELECT * FROM public.rinovyx_append_buyer_conversation_message(
+      `SELECT * FROM public.rinovyx_append_buyer_conversation_message(
         $1::uuid, $2::bytea, $3::uuid, $4::uuid, 'assistant', $5::text
-      )\`,
+      )`,
       [session.sessionId, session.digest, randomUUID(), firstTurn, "پارچه کتان در مشخصات ثبت شده است."]
     );
     const history = await appPool.query(
@@ -158,22 +158,22 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
     for (let index = 0; index < 10; index += 1) {
       const turnId = randomUUID();
       await appPool.query(
-        \`SELECT * FROM public.rinovyx_append_buyer_conversation_message(
+        `SELECT * FROM public.rinovyx_append_buyer_conversation_message(
           $1::uuid, $2::bytea, $3::uuid, $4::uuid, 'buyer', $5::text
-        )\`,
+        )`,
         [session.sessionId, session.digest, randomUUID(), turnId, "پیام خریدار " + index]
       );
       await appPool.query(
-        \`SELECT * FROM public.rinovyx_append_buyer_conversation_message(
+        `SELECT * FROM public.rinovyx_append_buyer_conversation_message(
           $1::uuid, $2::bytea, $3::uuid, $4::uuid, 'assistant', $5::text
-        )\`,
+        )`,
         [session.sessionId, session.digest, randomUUID(), turnId, "پاسخ ثبت‌شده " + index]
       );
     }
     await expect(appPool.query(
-      \`SELECT * FROM public.rinovyx_append_buyer_conversation_message(
+      `SELECT * FROM public.rinovyx_append_buyer_conversation_message(
         $1::uuid, $2::bytea, $3::uuid, $4::uuid, 'buyer', $5::text
-      )\`,
+      )`,
       [session.sessionId, session.digest, randomUUID(), randomUUID(), "پیام یازدهم"]
     )).rejects.toMatchObject({ code: "P0001" });
   });
@@ -202,9 +202,9 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
     );
     expect(afterClose.rows).toHaveLength(0);
     await expect(appPool.query(
-      \`SELECT * FROM public.rinovyx_append_buyer_conversation_message(
+      `SELECT * FROM public.rinovyx_append_buyer_conversation_message(
         $1::uuid, $2::bytea, $3::uuid, $4::uuid, 'buyer', 'closed'
-      )\`,
+      )`,
       [session.sessionId, session.digest, randomUUID(), randomUUID()]
     )).rejects.toMatchObject({ code: "P0002" });
     expect(foreign.row.session_id).toBe(foreign.sessionId);
@@ -216,9 +216,9 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
       [tenantId, productId]
     );
     await expect(appPool.query(
-      \`SELECT * FROM public.rinovyx_create_buyer_conversation_session(
+      `SELECT * FROM public.rinovyx_create_buyer_conversation_session(
         $1::text, $2::uuid, $3::uuid, $4::bytea, 'hana'
-      )\`,
+      )`,
       [slug, productId, randomUUID(), issueDigest().digest]
     )).rejects.toMatchObject({ code: "P0002" });
     await adminPool.query(
@@ -230,22 +230,22 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
       [tenantId]
     );
     await expect(appPool.query(
-      \`SELECT * FROM public.rinovyx_create_buyer_conversation_session(
+      `SELECT * FROM public.rinovyx_create_buyer_conversation_session(
         $1::text, $2::uuid, $3::uuid, $4::bytea, 'hana'
-      )\`,
+      )`,
       [slug, productId, randomUUID(), issueDigest().digest]
     )).rejects.toMatchObject({ code: "P0002" });
   });
 
   it("does not grant the runtime role direct table access", async () => {
     const privileges = await adminPool.query(
-      \`SELECT
+      `SELECT
          has_table_privilege('infinyx_app', 'public.rinovyx_buyer_conversation_sessions', 'SELECT') AS sessions_select,
          has_table_privilege('infinyx_app', 'public.rinovyx_buyer_conversation_sessions', 'INSERT') AS sessions_insert,
          has_table_privilege('infinyx_app', 'public.rinovyx_buyer_conversation_messages', 'SELECT') AS messages_select,
          has_table_privilege('infinyx_app', 'public.rinovyx_buyer_conversation_messages', 'INSERT') AS messages_insert,
          has_function_privilege('infinyx_app', 'public.rinovyx_create_buyer_conversation_session(text,uuid,uuid,bytea,text)', 'EXECUTE') AS create_function,
-         has_function_privilege('infinyx_app', 'public.rinovyx_append_buyer_conversation_message(uuid,bytea,uuid,uuid,text,text)', 'EXECUTE') AS append_function\`
+         has_function_privilege('infinyx_app', 'public.rinovyx_append_buyer_conversation_message(uuid,bytea,uuid,uuid,text,text)', 'EXECUTE') AS append_function`
     );
     expect(privileges.rows[0]).toEqual({
       sessions_select: false, sessions_insert: false,
