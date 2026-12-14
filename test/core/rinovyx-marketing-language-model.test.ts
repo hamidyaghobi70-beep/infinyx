@@ -122,6 +122,22 @@ describe("RINOVYX marketing language model adapter", () => {
     await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
   });
 
+  it("rejects unsupported promotions, scarcity, social proof, authenticity, and phone numbers", async () => {
+    configureProvider();
+    const unsafeCaptions = [
+      "سلام دوست عزیزم\n\nاین محصول با تخفیف ۵۰ درصد عرضه می‌شود.",
+      "سلام دوست عزیزم\n\nفقط دو عدد از این محصول باقی مانده است.",
+      "سلام دوست عزیزم\n\nهمه مشتریان از این محصول رضایت دارند.",
+      "سلام دوست عزیزم\n\nاین محصول اورجینال و دارای اصالت تضمین‌شده است.",
+      "سلام دوست عزیزم\n\nبرای سفارش با شماره ۰۲۱ ۱۲۳۴۵۶۷۸ تماس بگیرید."
+    ];
+
+    for (const caption of unsafeCaptions) {
+      mockProviderOutput({ ...validOutput, caption });
+      await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    }
+  });
+
   it("rejects English variant-angle labels", async () => {
     configureProvider();
     mockProviderOutput({ ...validOutput, variantAngles: ["Product facts", "Details", "Selection guide"] });
