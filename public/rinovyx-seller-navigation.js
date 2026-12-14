@@ -247,6 +247,10 @@
   const clearProfileFields = () => {
     profileForm?.reset();
     if (!profileForm) return;
+    // HTMLFormElement.reset() restores the first option (UTC), so reapply the
+    // validated browser default until a persisted store timezone is hydrated.
+    const timezoneField = profileForm.elements.namedItem("timezone");
+    if (timezoneField) timezoneField.value = detectedTimezone;
     profileForm.querySelectorAll("input,select,textarea").forEach(control => { control.disabled = true; });
     const save = profileForm.querySelector('button[type="submit"]');
     if (save) save.disabled = true;
