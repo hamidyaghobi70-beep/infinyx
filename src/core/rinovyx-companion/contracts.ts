@@ -54,7 +54,7 @@ export interface RinovyxCompanionUsageSink {
 
 export interface RinovyxCompanionTurnResult {
   readonly characterId: RinovyxCompanionCharacterId;
-  readonly characterName: "آریو" | "رینا";
+  readonly characterName: "حمید" | "هانا";
   readonly reply: string;
   readonly modelTier: RinovyxModelTier | null;
   readonly status: "completed" | "provider_unavailable" | "budget_protected";
