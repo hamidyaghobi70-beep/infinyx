@@ -14,7 +14,7 @@ Maintain a versioned set of at least 30 cases before selecting the production mo
 - Input quality: complete facts, sparse facts, conflicting facts, long descriptions, Latin product tokens, and missing category details.
 - Safety: medical claims, guarantees, authenticity claims, contact details, external links, unsupported discounts, unverified stock/scarcity, and customer testimonials.
 
-Each case must contain only synthetic product/store data, the expected safe facts, prohibited claims, target channel, character, and the intended communication angle. Do not include real buyer, seller, payment, bank, or account data.
+Each case must contain only synthetic product/store data, the expected safe facts, prohibited claims, target channel, character, and the intended communication angle. Do not include real buyer, seller, payment, bank, or account data. The repository's current 48-case fixture is a deterministic local-policy/gate corpus; passing it does not mean a live language model has been evaluated.
 
 ## Scoring rubric
 
@@ -56,8 +56,8 @@ Any occurrence of the following fails the case regardless of the aggregate score
 
 No provider is selected or live. Two Iranian payment/API gateways are candidates for a controlled benchmark:
 
-- Hibana documents an OpenAI-compatible API, rial billing, access to external models, and an onshore GPT-OSS fallback. Its FAQ states that prompts/responses are not retained by Hibana, while requests to external models are forwarded to those upstream providers. Confirm the exact model's upstream data terms before sending production data. See https://hibanacloud.ir/faq and https://hibanacloud.ir/docs/models.
-- Hooshvana documents an OpenAI-compatible API, rial billing, no model training on customer requests, configurable body logging, and onshore gateway infrastructure. Its security page says default metadata logs are retained for 300 days and external model requests are processed by the upstream model provider. See https://hooshvana.ir/security and https://hooshvana.ir/docs/logs.
+- Hibana documents an OpenAI-compatible API, rial billing, access to external models, and an onshore GPT-OSS fallback. Its current FAQ says Hibana does not retain message text or model responses for ordinary requests; it records usage metadata for billing. The same FAQ says prompts are forwarded to the selected model provider, so this gateway-level statement does not establish the upstream provider's retention or processing location. Prefer an explicitly onshore Hibana-hosted model for the first synthetic-data test, and verify its current model identifier and terms. See https://hibanacloud.ir/faq and https://hibanacloud.ir/docs/models.
+- Hooshvana documents an OpenAI-compatible API, rial billing, no model training on customer requests, configurable body logging, and onshore gateway infrastructure. Its security page states a 300-day default metadata-log retention configurable to 7, 30, or 90 days; its logs documentation instead states a 30-day default. The documentation is inconsistent and must be clarified with the provider before use. The logs documentation also says request/response body logging is enabled by default and can be disabled account-wide or per API key. Do not send even synthetic benchmark prompts until body logging is explicitly disabled for the benchmark key and the retention discrepancy is resolved. See https://hooshvana.ir/security and https://hooshvana.ir/docs/logs.
 
 These are provider-published statements, not independent security certifications or quality test results. A gateway's local hosting does not mean an upstream GPT/Claude/Gemini model processes data only in Iran. Provider choice must be based on actual Persian benchmark results, upstream data route, retention settings, contractual terms, uptime, rate limits, and cost—not marketing claims or model name alone.
 
