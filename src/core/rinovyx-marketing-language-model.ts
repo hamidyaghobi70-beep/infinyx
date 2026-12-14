@@ -111,8 +111,7 @@ function areMeaningfullyDistinct(variants: readonly string[]): boolean {
 function hasPersianAngleLabel(value: string): boolean {
   const normalized = normalizeText(value);
   const persianLetters = normalized.match(PERSIAN_LETTER)?.length ?? 0;
-  const distinctivePersianLetters = normalized.match(PERSIAN_DISTINCTIVE_LETTER)?.length ?? 0;
-  return persianLetters >= 3 && distinctivePersianLetters >= 1 && (normalized.match(LATIN_TOKEN)?.length ?? 0) === 0;
+  return persianLetters >= 3 && (normalized.match(LATIN_TOKEN)?.length ?? 0) === 0;
 }
 
 function parseOutput(value: unknown, context: RinovyxMarketingProductContext): RinovyxMarketingLanguageOutput | null {
