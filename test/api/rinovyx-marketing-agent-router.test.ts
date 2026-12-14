@@ -15,7 +15,7 @@ const unavailablePool = {
   query: async () => { throw new Error("Database is intentionally unavailable in this boundary test."); }
 };
 
-function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId) {
+function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId, productDescription = "توضیحات معتبر و کافی برای معرفی محصول آزمایشی") {
   const statements: string[] = [];
   const client = {
     query: async (sql: string, values?: readonly unknown[]) => {
@@ -37,9 +37,10 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
           rows: [{
             store_name: "فروشگاه آزمایشی",
             business_description: "فروش محصولات کاربردی",
-            website_url: null,
+            website_url: "https://shop.rinovyx.ir/",
             product_name: "محصول آزمایشی",
-            product_description: "توضیحات معتبر و کافی برای معرفی محصول آزمایشی",
+            product_description: productDescription,
+            category_code: "cosmetics_personal_care",
             price_minor_units: "1250000",
             currency_code: "IRR"
           }],
@@ -170,6 +171,9 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(response.body.draft.characterName).toBe("حمید");
     expect(response.body.draft.caption).toContain("سلام دوست عزیزم");
     expect(response.body.draft.mode).toBe("local_rules_no_external_ai");
+    expect(response.body.draft.reviewStatus).toBe("approved");
+    expect(response.body.draft.campaignBrief.executionMode).toBe("draft_only");
+    expect(response.body.draft.agentReviewChecklist.every((item: { status: string }) => item.status === "check")).toBe(true);
     expect(response.body.draft.caption).toContain("محصول آزمایشی");
     expect(response.body.draft.variants).toHaveLength(3);
     expect(new Set(response.body.draft.variants).size).toBe(3);
@@ -178,7 +182,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     )).toBe(true);
     expect(response.body.draft.callToAction).toBeTruthy();
     expect(response.body.draft.safetyNotes).toEqual(expect.arrayContaining([
-      expect.stringContaining("پیش‌نویس"),
+      expect.stringContaining("تأیید خودکار کیفیت توسط عامل به معنی اجازه انتشار نیست"),
       expect.stringContaining("هیچ درخواست یا هزینه‌ای")
     ]));
     expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(true);
@@ -186,6 +190,21 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(statements.some(sql => sql.includes("p.stock_quantity IS NULL OR p.stock_quantity > 0"))).toBe(true);
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");
+  });
+
+  it("keeps risky marketing claims blocked by the API despite automatic approval of ordinary content", async () => {
+    const { pool } = createMarketingPool("manager", tenantId, "درمان قطعی مشکلات پوستی با تضمین صددرصد.");
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .send({ productId, channel: "instagram", character: "ario" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.draft.reviewStatus).toBe("blocked");
+    expect(response.body.draft.qualityChecks.find((check: { key: string }) => check.key === "claim_and_contact_safety")?.status)
+      .toBe("blocked");
+    expect(response.body.draft.variants.join(" ")).not.toMatch(/درمان قطعی|تضمین صددرصد/u);
+    expect(response.body.draft.campaignBrief.executionMode).toBe("draft_only");
   });
 
   it("denies a viewer permission to generate plans and does not read product data", async () => {
