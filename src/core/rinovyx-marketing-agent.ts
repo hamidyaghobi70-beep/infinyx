@@ -298,17 +298,6 @@ function buildFactLedHook(
         "اول این نکته درباره «" + productName + "» رو با هم ببینیم: " + fact
       ], variationKey);
 }
-function selectProductSticker(category: string, productName: string): string {
-  const signal = (category + " " + productName).toLocaleLowerCase("fa-IR");
-  if (/(پوست|زیبایی|آرایشی|بهداشتی|کرم|عطر|شامپو|مراقبت)/u.test(signal)) return "🧴";
-  if (/(پوشاک|لباس|مانتو|پیراهن|کیف|کفش|شال|روسری)/u.test(signal)) return "👗";
-  if (/(غذا|خوراک|مواد غذایی|عسل|مربا|شیرینی|نان|آشپزی)/u.test(signal)) return "🍽️";
-  if (/(کتاب|نوشت‌افزار|لوازم‌التحریر|دفتر)/u.test(signal)) return "📚";
-  if (/(زیور|جواهر|طلا|نقره|بدلیجات|اکسسوری)/u.test(signal)) return "💍";
-  if (/(تابلو|دکور|دکوراسیون|هنری|صنایع دستی|خانه|آشپزخانه)/u.test(signal)) return "🖼️";
-  if (/(اسباب‌بازی|بازی کودک|کودک|نوزاد)/u.test(signal)) return "🧸";
-  return "✨";
-}
 
 function getCategoryMarketingGuidance(productCategory: string): RinovyxMarketingCategoryGuidance {
   const normalized = normalizeSellerClaimText(productCategory);
@@ -497,7 +486,6 @@ export function createRinovyxMarketingDraft(
   // Character-specific framing changes the way each role is communicated.
   const selectVariation = (options: readonly string[], roleIndex: number): string =>
     selectDeterministicVariation(options, context.variationKey, roleIndex);
-  const productSticker = selectProductSticker(marketingProductCategory, marketingProductName);
   const categoryGuidance = getCategoryMarketingGuidance(marketingProductCategory);
   const callToAction = buildCallToAction(destinationUrl, marketingProductName);
   const verifiedPriceLabel = hasValidPrice
@@ -638,13 +626,11 @@ export function createRinovyxMarketingDraft(
       "امیدوارم این معرفی شروع ساده‌ای برای بررسی آگاهانه‌تر محصول باشه."
     ]
   };
-  const variantSticker = context.channel === "instagram" || context.channel === "referral"
-    ? productSticker
-    : "";
+  // Keep the marketing copy clean: no product-name stickers or decorative emoji.
   const variants = channelBodies[context.channel].map((body, index) => {
     const frame = getCharacterFrame(character, index);
     return greetings[index] + "\n\n" + (frame ? frame + " " : "") + body + " " +
-      characterClosers[character][index] + (variantSticker ? " " + variantSticker : "");
+      characterClosers[character][index];
   }) as [string, string, string];
 
 
