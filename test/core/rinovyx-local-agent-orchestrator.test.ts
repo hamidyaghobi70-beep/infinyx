@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { RinovyxMarketingLanguageOutput } from "../../src/core/rinovyx-marketing-language-provider.js";
+import type { RinovyxMarketingLanguageOutput, RinovyxMarketingUsageGuard } from "../../src/core/rinovyx-marketing-language-provider.js";
 import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-agent.js";
 import { RinovyxLocalAgentOrchestrator } from "../../src/core/rinovyx-local-agent-orchestrator.js";
 
@@ -8,6 +8,7 @@ describe("RinovyxLocalAgentOrchestrator", () => {
     generate: vi.fn(async (): Promise<RinovyxMarketingLanguageOutput | null> => null)
   };
   const orchestrator = new RinovyxLocalAgentOrchestrator(languageProvider);
+  const usageGuard: RinovyxMarketingUsageGuard = { reserve: async () => null };
 
   afterEach(() => {
     languageProvider.generate.mockReset();
@@ -107,9 +108,13 @@ describe("RinovyxLocalAgentOrchestrator", () => {
       ] as const,
       variantAngles: ["مشخصات محصول", "راهنمای انتخاب", "مرور اطلاعات"] as const
     };
-    const provider = languageProvider.generate.mockResolvedValue(languageOutput);
+    const provider = languageProvider.generate;
+    const noGuardFallback = await orchestrator.run({ agent: "marketing", context });
+    expect(noGuardFallback.mode).toBe("local_rules_no_external_ai");
+    expect(provider).not.toHaveBeenCalled();
 
-    const result = await orchestrator.run({ agent: "marketing", context });
+    provider.mockResolvedValue(languageOutput);
+    const result = await orchestrator.run({ agent: "marketing", context }, usageGuard);
     expect(provider).toHaveBeenCalledOnce();
     expect(result.mode).toBe("provider_assisted");
     expect(result.caption).toBe(languageOutput.caption);
@@ -118,7 +123,7 @@ describe("RinovyxLocalAgentOrchestrator", () => {
     expect(result.destinationUrl).toBe(localDraft.destinationUrl);
 
     provider.mockResolvedValue(null);
-    const fallback = await orchestrator.run({ agent: "marketing", context });
+    const fallback = await orchestrator.run({ agent: "marketing", context }, usageGuard);
     expect(provider).toHaveBeenCalledTimes(2);
     expect(fallback.mode).toBe("local_rules_no_external_ai");
     expect(fallback.caption).toBe(localDraft.caption);
