@@ -43,7 +43,7 @@ describe("OpenAI-compatible marketing model transport", () => {
       fetchImplementation: async (_input, init) => {
         captured = init;
         return new Response(JSON.stringify({
-          choices: [{ message: { content: "{\\"bodies\\":[\\"one\\",\\"two\\",\\"three\\"]}" } }]
+          choices: [{ message: { content: JSON.stringify({ bodies: ["one", "two", "three"] }) } }]
         }), { status: 200, headers: { "content-type": "application/json" } });
       }
     });
@@ -54,7 +54,7 @@ describe("OpenAI-compatible marketing model transport", () => {
       maxOutputTokens: 900
     });
     const body = JSON.parse(String(captured?.body)) as Record<string, unknown>;
-    expect(output).toBe('{"bodies":["one","two","three"]}');
+    expect(output).toBe(JSON.stringify({ bodies: ["one", "two", "three"] }));
     expect(body.max_tokens).toBe(900);
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(new Headers(captured?.headers).get("authorization")).toBe("Bearer secret");
