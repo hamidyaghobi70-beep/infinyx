@@ -1074,6 +1074,9 @@ try {
     });
     await page.goto(origin + "/companion");
     await page.locator("#chat").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#chatTitle").textContent(), "گفت‌وگو با هانا");
+    assert.equal(await page.locator('[data-character="ario"] b').textContent(), "حمید");
+    assert.equal(await page.locator('[data-character="rina"] b').textContent(), "هانا");
     assert.equal(await page.locator('[data-character="rina"]').getAttribute("aria-pressed"), "true");
     await page.locator('[data-character="ario"]').click();
     assert.equal(await page.locator("#chatTitle").textContent(), "گفت‌وگو با حمید");
