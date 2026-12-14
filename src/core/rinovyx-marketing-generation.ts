@@ -13,7 +13,9 @@ const CONTACT_OR_EXTERNAL_LINK = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2
 const UNSUPPORTED_BENEFIT_PATTERNS = [
   /کیفیت/iu, /ماندگار/iu, /بادوام/iu, /مناسب/iu, /راحت/iu, /سبک/iu,
   /ایده.?آل/iu, /بی.?نظیر/iu, /عالی/iu, /حرفه.?ای/iu, /کاربردی/iu,
-  /ضد.?آب/iu, /ضد.?خش/iu, /کم.?مصرف/iu, /دوام/iu, /زیبا/iu, /شیک/iu, /خاص/iu
+  /ضد.?آب/iu, /ضد.?خش/iu, /کم.?مصرف/iu, /دوام/iu, /زیبا/iu, /شیک/iu, /خاص/iu,
+  /ارسال/iu, /تخفیف/iu, /رایگان/iu, /موجود/iu, /طبیعی/iu, /ارگانیک/iu,
+  /ضد.?حساسیت/iu, /سازگار/iu, /مقاوم/iu
 ] as const;
 
 function sourceFacts(context: RinovyxMarketingProductContext): string[] {
@@ -81,10 +83,12 @@ function validateBodies(
 ): boolean {
   const productName = context.productName.trim();
   if (!productName) return false;
-  const source = facts.join(" ");
+  const source = productName + " " + facts.join(" ");
+  const numberPattern = /[0-9۰-۹٠-٩]+(?:[.,٫][0-9۰-۹٠-٩]+)?/gu;
   return bodies.every(body =>
     body.includes(productName) &&
     facts.some(fact => body.includes(fact)) &&
+    ![...body.matchAll(numberPattern)].some(match => !source.includes(match[0])) &&
     !UNSUPPORTED_BENEFIT_PATTERNS.some(pattern => pattern.test(body) && !pattern.test(source))
   );
 }
