@@ -6,6 +6,7 @@ import { isRinovyxHamidPersona } from "./rinovyx-marketing-persona.js";
 
 import type { RinovyxMarketingLanguageOutput, RinovyxMarketingUsageGuard, RinovyxMarketingUsageReservation } from "./rinovyx-marketing-language-provider.js";
 const MAX_OUTPUT_CHARS = 12_000;
+const MAX_PROVIDER_RESPONSE_BYTES = 64 * 1024;
 const MAX_COMPLETION_TOKENS = 2_048;
 const DEFAULT_TIMEOUT_MS = 60_000;
 const MIN_TIMEOUT_MS = 5_000;
@@ -69,6 +70,44 @@ function containsPhoneNumber(value: string): boolean {
 function normalizeText(value: string): string {
   return value.normalize("NFC").replace(/^\uFEFF/u, "").replace(/^[\u200B-\u200D\u2060]+/u, "").trim();
 }
+
+async function readBoundedProviderJson(response: Response): Promise<unknown> {
+  const declaredLength = response.headers.get("content-length");
+  if (declaredLength !== null) {
+    const parsedLength = Number(declaredLength);
+    if (!Number.isSafeInteger(parsedLength) || parsedLength < 0 ||
+        parsedLength > MAX_PROVIDER_RESPONSE_BYTES) {
+      throw new RangeError("Provider response exceeds the configured byte limit.");
+    }
+  }
+  if (!response.body) throw new TypeError("Provider response body is unavailable.");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      totalBytes += part.value.byteLength;
+      if (totalBytes > MAX_PROVIDER_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new RangeError("Provider response exceeds the configured byte limit.");
+      }
+      chunks.push(part.value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  return JSON.parse(decoded) as unknown;
+}
+
 
 function hasPersianNaturalLanguage(text: string, context: RinovyxMarketingProductContext): boolean {
   const normalized = normalizeText(text);
@@ -323,7 +362,7 @@ export async function generateRinovyxMarketingLanguage(
       await reservation.markUnknownOutcome();
       return null;
     }
-    const payload: unknown = await response.json();
+    const payload: unknown = await readBoundedProviderJson(response);
     if (!payload || typeof payload !== "object") {
       await reservation.markUnknownOutcome();
       return null;
