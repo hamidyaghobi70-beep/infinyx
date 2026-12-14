@@ -51,6 +51,22 @@ describe("RINOVYX grounded marketing generation", () => {
     expect(result.safetyNotes.join(" ")).toContain("فقط نام محصول، ویژگی‌های ثبت‌شده محصول و کانال انتخاب‌شده");
   });
 
+  it("does not send seller contact details embedded in product descriptions to the model", async () => {
+    let captured: ModelCompletionRequest | undefined;
+    const privateContext = {
+      ...context,
+      productDescription: "پارچه کتان؛ تماس 09121234567؛ قد ۷۰ سانتی‌متر."
+    };
+    const model = modelReturning([
+      "مانتو با پارچه کتان؛ جنس را پیش از انتخاب بررسی کن.",
+      "برای انتخاب مانتو، قد ۷۰ سانتی‌متر را با نیازت مقایسه کن.",
+      "مانتو با پارچه کتان؛ جزئیات ثبت‌شده را ببین."
+    ], request => { captured = request; });
+    const result = await new RinovyxMarketingGeneration(model).createDraft(privateContext);
+    expect(result.mode).toBe("model_generated_with_local_safety");
+    expect(captured?.prompt).not.toContain("09121234567");
+  });
+
   it("falls back locally when generated copy contains a prohibited claim", async () => {
     const model = modelReturning([
       "مانتو با پارچه کتان؛ خریدی تضمینی برای همه.",
