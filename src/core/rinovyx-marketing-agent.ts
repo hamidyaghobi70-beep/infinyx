@@ -409,17 +409,47 @@ export function createRinovyxMarketingDraft(
   ];
   // Variant roles are deliberately different: fact-led, question-led, and decision-led.
   // Character-specific framing changes the way each role is communicated.
-  const characterFrames: Record<RinovyxCharacter, readonly [string, string, string]> = {
+  const characterFrames: Record<RinovyxCharacter, readonly [readonly string[], readonly string[], readonly string[]]> = {
     ario: [
-      "اول از نکته‌ای شروع کنیم که در اطلاعات محصول ثبت شده:",
-      "قبل از انتخاب، این سؤال را دقیق بررسی کنیم:",
-      "برای جمع‌بندی، سه چیز را کنار هم بگذار:"
+      [
+        "اول از نکته‌ای شروع کنیم که در اطلاعات محصول ثبت شده:",
+        "یک مشخصه ثبت‌شده را اول بررسی کنیم:",
+        "بیاییم از واقعیتی شروع کنیم که فروشگاه درباره محصول ثبت کرده:"
+      ],
+      [
+        "قبل از انتخاب، این سؤال را دقیق بررسی کنیم:",
+        "یک سؤال دقیق می‌تواند انتخاب را روشن‌تر کند:",
+        "پیش از تصمیم، این سؤال را از خودت بپرس:"
+      ],
+      [
+        "برای جمع‌بندی، سه چیز را کنار هم بگذار:",
+        "حالا مشخصات ثبت‌شده را با نیازت تطبیق بده:",
+        "برای تصمیم بهتر، نکته‌های واقعی را کنار هم بسنج:"
+      ]
     ],
     rina: [
-      "بیا از ویژگی‌ای شروع کنیم که فروشگاه درباره محصول گفته:",
-      "شاید این سؤال به انتخابت کمک کنه:",
-      "برای یک انتخاب راحت‌تر، این موارد رو کنار هم ببین:"
+      [
+        "بیا از ویژگی‌ای شروع کنیم که فروشگاه درباره محصول گفته:",
+        "اول این مشخصه‌ای رو ببینیم که برای محصول ثبت شده:",
+        "از همون جزئیاتی شروع کنیم که فروشگاه درباره محصول نوشته:"
+      ],
+      [
+        "شاید این سؤال به انتخابت کمک کنه:",
+        "یه سؤال کوچیک که می‌تونه انتخاب رو روشن‌تر کنه:",
+        "قبل از انتخاب، بد نیست این سؤال رو از خودت بپرسی:"
+      ],
+      [
+        "برای یک انتخاب راحت‌تر، این موارد رو کنار هم ببین:",
+        "حالا این جزئیات رو با چیزی که دنبالش هستی مقایسه کن:",
+        "بیا نکته‌های ثبت‌شده رو کنار هم بذاریم تا انتخاب روشن‌تر بشه:"
+      ]
     ]
+  };
+  const selectVariation = (options: readonly string[], roleIndex: number): string => {
+    const key = context.variationKey;
+    if (!key) return options[0] ?? "";
+    const hash = [...key].reduce((sum, character) => sum + character.charCodeAt(0), roleIndex * 37);
+    return options[hash % options.length] ?? options[0] ?? "";
   };
   const productSticker = selectProductSticker(marketingProductCategory, marketingProductName);
   const categoryGuidance = getCategoryMarketingGuidance(marketingProductCategory);
@@ -442,17 +472,17 @@ export function createRinovyxMarketingDraft(
   const secondProductFact = productFacts[1] ?? "";
   const thirdProductFact = productFacts[2] ?? "";
   const getCharacterFrame = (selectedCharacter: RinovyxCharacter, index: number): string => {
-    if (index !== 2) return characterFrames[selectedCharacter][index] ?? characterFrames[selectedCharacter][0];
+    if (index !== 2) return selectVariation(characterFrames[selectedCharacter][index] ?? characterFrames[selectedCharacter][0], index);
     if (selectedCharacter === "ario") {
-      if (productFacts.length >= 3) return "برای جمع‌بندی، سه نکته را کنار هم بگذار:";
-      if (productFacts.length === 2) return "برای جمع‌بندی، دو نکته را کنار هم بگذار:";
-      if (productFacts.length === 1) return "برای تصمیم نهایی، این نکته را با شرایط خرید بسنج:";
-      return "برای تصمیم‌گیری، اول اطلاعات ناقص محصول را تکمیل کنیم:";
+      if (productFacts.length >= 3) return selectVariation(["برای جمع‌بندی، سه نکته را کنار هم بگذار:", "سه مشخصه ثبت‌شده را یک‌جا با نیازت بسنج:", "برای تصمیم دقیق‌تر، این سه نکته را مقایسه کن:"], index);
+      if (productFacts.length === 2) return selectVariation(["برای جمع‌بندی، دو نکته را کنار هم بگذار:", "این دو مشخصه را پیش از انتخاب با هم بسنج:", "برای تصمیم بهتر، هر دو نکته را بررسی کن:"], index);
+      if (productFacts.length === 1) return selectVariation(["برای تصمیم نهایی، این نکته را با شرایط خرید بسنج:", "این مشخصه را با نیازت تطبیق بده:", "پیش از انتخاب، این نکته را در کنار شرایط خرید بررسی کن:"], index);
+      return selectVariation(["برای تصمیم‌گیری، اول اطلاعات ناقص محصول را تکمیل کنیم:", "هنوز برای جمع‌بندی، مشخصات بیشتری لازم است:", "پیش از تصمیم، اطلاعات ثبت‌نشده را از فروشگاه بپرس:"], index);
     }
-    if (productFacts.length >= 3) return "برای یک انتخاب راحت‌تر، این سه نکته رو کنار هم ببین:";
-    if (productFacts.length === 2) return "برای یک انتخاب راحت‌تر، این دو نکته رو کنار هم ببین:";
-    if (productFacts.length === 1) return "برای انتخاب راحت‌تر، این نکته رو با شرایط خرید مقایسه کن:";
-    return "برای انتخاب دقیق‌تر، اول مشخصات محصول رو کامل کنیم:";
+    if (productFacts.length >= 3) return selectVariation(["برای یک انتخاب راحت‌تر، این سه نکته رو کنار هم ببین:", "این سه مشخصه رو با چیزی که دنبالش هستی مقایسه کن:", "بیا این سه نکته ثبت‌شده رو با هم مرور کنیم:"], index);
+    if (productFacts.length === 2) return selectVariation(["برای یک انتخاب راحت‌تر، این دو نکته رو کنار هم ببین:", "این دو مشخصه رو با نیازت مقایسه کن:", "بیا این دو نکته رو قبل از انتخاب با هم مرور کنیم:"], index);
+    if (productFacts.length === 1) return selectVariation(["برای انتخاب راحت‌تر، این نکته رو با شرایط خرید مقایسه کن:", "این مشخصه رو با چیزی که لازم داری بسنج:", "قبل از انتخاب، این نکته رو کنار شرایط خرید ببین:"], index);
+    return selectVariation(["برای انتخاب دقیق‌تر، اول مشخصات محصول رو کامل کنیم:", "برای معرفی بهتر، چند مشخصه دیگه هم لازمه:", "بیا اول اطلاعات ناقص محصول رو از فروشگاه بپرسیم:"], index);
   };
 
   const decisionProductFact = thirdProductFact || secondProductFact;
