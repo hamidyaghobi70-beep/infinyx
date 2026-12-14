@@ -93,11 +93,6 @@ for (const agent of agents) {
   agent.outcome = agent.outcomes.every(item => item.status === "passed") ? "passed" : "failed";
 }
 
-const aiProviderEnabled = process.env.RINOVYX_AI_PROVIDER_ENABLED === "true"
-  && Boolean(process.env.RINOVYX_AI_BASE_URL)
-  && Boolean(process.env.RINOVYX_AI_API_KEY)
-  && Boolean(process.env.RINOVYX_AI_MODEL);
-
 const report = {
   schemaVersion: 1,
   runId,
@@ -106,10 +101,8 @@ const report = {
   startedAt,
   completedAt: new Date().toISOString(),
   status: passed ? "passed" : "failed",
-  mode: aiProviderEnabled ? "deterministic-plus-configured-llm" : "deterministic-no-external-llm",
-  note: aiProviderEnabled
-    ? "LLM configuration is present; this version records deterministic gates only and does not transmit repository data to the configured endpoint."
-    : "No external model was called. Deterministic agents and repository test gates ran without an AI inference service.",
+  mode: "deterministic-no-external-llm",
+  note: "No model was called. Deterministic specialist agents and repository test gates ran without an external AI inference service.",
   changedFiles,
   agents,
   checks: results
