@@ -179,7 +179,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         ...(operationPayload.sellerGoal === undefined ? {} : {
           sellerGoal: operationPayload.sellerGoal as "awareness" | "consideration" | "purchase_intent"
         }),
-        evidenceScope: operationPayload.evidenceScope as { readonly tenantId: string; readonly productId: string }
+        evidenceScope: operationPayload.evidenceScope as { readonly tenantId: string; readonly productId: string; readonly observedAt: string }
       }, operationPayload.usageGuard as RinovyxMarketingUsageGuard);
     }
   });
