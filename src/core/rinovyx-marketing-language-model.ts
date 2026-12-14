@@ -108,6 +108,13 @@ function areMeaningfullyDistinct(variants: readonly string[]): boolean {
   return true;
 }
 
+function hasPersianAngleLabel(value: string): boolean {
+  const normalized = normalizeText(value);
+  const persianLetters = normalized.match(PERSIAN_LETTER)?.length ?? 0;
+  const distinctivePersianLetters = normalized.match(PERSIAN_DISTINCTIVE_LETTER)?.length ?? 0;
+  return persianLetters >= 3 && distinctivePersianLetters >= 1 && (normalized.match(LATIN_TOKEN)?.length ?? 0) === 0;
+}
+
 function parseOutput(value: unknown, context: RinovyxMarketingProductContext): RinovyxMarketingLanguageOutput | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
@@ -125,11 +132,12 @@ function parseOutput(value: unknown, context: RinovyxMarketingProductContext): R
 
   const normalizedVariants = variants.map(item => normalizeText(item as string)) as [string, string, string];
   const normalizedAngles = angles.map(item => normalizeText(item as string)) as [string, string, string];
-  const allText = [caption, ...normalizedVariants].join("\n");
+  const allText = [caption, ...normalizedVariants, ...normalizedAngles].join("\n");
   if (allText.length > MAX_OUTPUT_CHARS ||
       /rinovyx/iu.test(allText) ||
       UNSAFE_OUTPUT.test(allText) ||
       new Set(normalizedAngles.map(angle => angle.toLocaleLowerCase("fa-IR"))).size !== 3 ||
+      !normalizedAngles.every(hasPersianAngleLabel) ||
       !areMeaningfullyDistinct(normalizedVariants) ||
       ![caption, ...normalizedVariants].every(item =>
         item.startsWith("سلام دوست عزیزم") && hasPersianNaturalLanguage(item, context))) {
