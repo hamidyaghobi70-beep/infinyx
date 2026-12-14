@@ -112,7 +112,8 @@ function hasSensitiveSellerClaim(value: string): boolean {
   const normalized = normalizeSellerClaimText(value);
   return MEDICAL_CLAIM_PATTERN.test(normalized) ||
     GUARANTEE_CLAIM_PATTERN.test(normalized) ||
-    AUTHENTICITY_CLAIM_PATTERN.test(normalized);
+    AUTHENTICITY_CLAIM_PATTERN.test(normalized) ||
+    UNVERIFIED_PROMOTION_OR_SOCIAL_PROOF_PATTERN.test(normalized);
 }
 
 function collectClaimReviewReasons(value: string): string[] {
@@ -126,6 +127,9 @@ function collectClaimReviewReasons(value: string): string[] {
   }
   if (AUTHENTICITY_CLAIM_PATTERN.test(normalized)) {
     reasons.push("عامل ادعای اصالت یا اصل‌بودن را بدون شواهد قابل راستی‌آزمایی از محتوای تبلیغاتی حذف می‌کند.");
+  }
+  if (UNVERIFIED_PROMOTION_OR_SOCIAL_PROOF_PATTERN.test(normalized)) {
+    reasons.push("عامل تخفیف، قیمت‌ویژه، کمیابی، پرفروش‌بودن یا رضایت مشتری را بدون داده معتبر و قابل اتصال به سامانه از محتوای تبلیغاتی حذف و خروجی وابسته را مسدود می‌کند.");
   }
   if (hasDirectContactOrExternalLink(value)) {
     reasons.push("متن ثبت‌شده حاوی راه ارتباطی مستقیم یا پیوند خارج از مسیر رسمی RINOVYX است؛ این بخش نباید در محتوای تبلیغاتی بازنشر شود.");
