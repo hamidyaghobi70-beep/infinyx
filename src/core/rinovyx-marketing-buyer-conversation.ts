@@ -94,7 +94,12 @@ function validateReply(reply: string, context: RinovyxMarketingProductContext, f
   const normalized = normalize(value);
   if (INSTRUCTION_ATTACK.test(normalized) || BLOCKED_CLAIMS.test(normalized) || CONTACT_OR_LINK.test(normalized)) return false;
   if (UNSUPPORTED_BENEFIT.test(normalized) && !UNSUPPORTED_BENEFIT.test(normalize(facts.join(" ")))) return false;
-  if (!facts.some(fact => value.includes(fact)) && !UNRECORDED_SIGNAL.test(normalized)) return false;
+  const factAnchored = facts.some(fact => {
+    const tokens = normalize(fact).split(/\\s+/u).filter(token => token.length > 1);
+    const matched = tokens.filter(token => normalized.includes(token)).length;
+    return matched >= Math.min(2, tokens.length);
+  });
+  if (!factAnchored && !UNRECORDED_SIGNAL.test(normalized)) return false;
   const source = normalize(context.productName + " " + facts.join(" "));
   const allowedNumbers = new Set(source.match(NUMBER) ?? []);
   return [...normalized.matchAll(NUMBER)].every(match => allowedNumbers.has(match[0]));
