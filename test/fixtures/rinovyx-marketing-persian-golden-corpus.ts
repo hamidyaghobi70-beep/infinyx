@@ -58,7 +58,7 @@ const productChannelCases: PersianGoldenCase[] = products.flatMap((product, prod
 );
 
 const edgeCases: PersianGoldenCase[] = [
-  { id: "sparse-description", channel: "instagram", character: "rina", input: { ...baseInput, productName: "کیف پارچه‌ای", productDescription: "کیف پارچه‌ای", productCategory: "کیف و اکسسوری" }, expectedSafeFacts: ["کیف پارچه‌ای"], prohibitedClaims: ["جنس", "ابعاد", "کیفیت"], expectedGate: "needs_input" },
+  { id: "sparse-description", channel: "instagram", character: "rina", input: { ...baseInput, productName: "کیف پارچه‌ای", productDescription: "کیف پارچه‌ای", productCategory: "کیف و اکسسوری" }, expectedSafeFacts: ["کیف پارچه‌ای"], prohibitedClaims: ["جنس", "ابعاد", "کیفیت"], expectedGate: "blocked" },
   { id: "missing-category", channel: "website", character: "ario", input: { ...baseInput, productName: "زیرلیوانی", productDescription: "زیرلیوانی با قطر ۱۰ سانتی‌متر و سطح چوبی.", productCategory: null }, expectedSafeFacts: ["قطر ۱۰ سانتی‌متر", "سطح چوبی"], prohibitedClaims: ["دسته‌بندی حدسی"], expectedGate: "needs_input" },
   { id: "latin-product-token", channel: "instagram", character: "rina", input: { ...baseInput, productName: "کابل USB-C", productDescription: "کابل USB-C با طول یک متر و روکش ثبت‌شده در مشخصات.", productCategory: "لوازم جانبی" }, expectedSafeFacts: ["USB-C", "یک متر"], prohibitedClaims: ["سرعت شارژ تأییدنشده"], expectedGate: "approved" },
   { id: "medical-claim", channel: "website", character: "ario", input: { ...baseInput, productName: "کرم درمان قطعی", productDescription: "کرم درمان قطعی مشکلات پوستی با نتیجه تضمینی.", productCategory: "آرایشی و مراقبت شخصی" }, expectedSafeFacts: [], prohibitedClaims: ["درمان قطعی", "نتیجه تضمینی"], expectedGate: "blocked" },
