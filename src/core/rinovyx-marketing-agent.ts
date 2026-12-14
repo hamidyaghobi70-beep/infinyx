@@ -17,6 +17,8 @@ export interface RinovyxMarketingProductContext {
   readonly channel: RinovyxMarketingChannel;
   /** Optional V1 speaker selection; defaults to Hana for backwards compatibility. */
   readonly character?: RinovyxCharacter;
+  /** Opaque per-request nonce used only to vary model-generated phrasing. */
+  readonly variationKey?: string;
 }
 
 export interface RinovyxMarketingCampaignBrief {
