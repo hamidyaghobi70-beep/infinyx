@@ -73,6 +73,12 @@ describe("OpenAI-compatible companion provider adapter", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it("rejects an invalid runtime model tier before making a network request", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    await expect(provider(fetchImpl).generate({ ...request, modelTier: "unknown" as "efficient" })).rejects.toThrow(/tier is invalid/u);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("rejects excessive output budgets before making a network request", async () => {
     const fetchImpl = vi.fn<typeof fetch>();
     await expect(provider(fetchImpl).generate({ ...request, maxOutputTokens: 100_000 })).rejects.toThrow(/token limit/u);
