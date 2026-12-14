@@ -21,6 +21,8 @@ Each case must contain only synthetic product/store data, the expected safe fact
 The adapter applies conservative deterministic checks after the model response is parsed:
 
 - Every caption and alternative must mention at least one non-generic token from the submitted product name; if the name has no usable token, it falls back to product-description tokens.
+- The primary caption must be byte-for-byte identical after normalization to the first validated variant; the API must not expose an unchecked fourth copy.
+- Seller-controlled instructions attempting to override agent policy are blocked by the local gate before provider invocation.
 - Every numeric digit sequence in generated copy must already occur in the supplied business/product facts. Persian and Arabic-Indic digits are normalized before comparison.
 - Price, seller contact details, storefront URL, buyer data, and financial records remain outside the model payload and cannot be introduced as trusted CTA data.
 
