@@ -452,15 +452,6 @@ export function createRinovyxMarketingDraft(
   const secondProductFact = productFacts[1] ?? "";
   const thirdProductFact = productFacts[2] ?? "";
   const getCharacterFrame = (selectedCharacter: RinovyxCharacter, index: number): string => {
-    if (index !== 2) return selectVariation(characterFrames[selectedCharacter][index] ?? characterFrames[selectedCharacter][0], index);
-    if (selectedCharacter === "ario") {
-      if (productFacts.length >= 3) return selectVariation(["برای جمع‌بندی، سه نکته را کنار هم بگذار:", "سه مشخصه ثبت‌شده را یک‌جا با نیازت بسنج:", "برای تصمیم دقیق‌تر، این سه نکته را مقایسه کن:"], index);
-      if (productFacts.length === 2) return selectVariation(["برای جمع‌بندی، دو نکته را کنار هم بگذار:", "این دو مشخصه را پیش از انتخاب با هم بسنج:", "برای تصمیم بهتر، هر دو نکته را بررسی کن:"], index);
-      if (productFacts.length === 1) return selectVariation(["برای تصمیم نهایی، این نکته را با شرایط خرید بسنج:", "این مشخصه را با نیازت تطبیق بده:", "پیش از انتخاب، این نکته را در کنار شرایط خرید بررسی کن:"], index);
-      return selectVariation(["برای تصمیم‌گیری، اول اطلاعات ناقص محصول را تکمیل کنیم:", "هنوز برای جمع‌بندی، مشخصات بیشتری لازم است:", "پیش از تصمیم، اطلاعات ثبت‌نشده را از فروشگاه بپرس:"], index);
-    }
-    if (productFacts.length >= 3) return selectVariation(["برای یک انتخاب راحت‌تر، این سه نکته رو کنار هم ببین:", "این سه مشخصه رو با چیزی که دنبالش هستی مقایسه کن:", "بیا این سه نکته ثبت‌شده رو با هم مرور کنیم:"], index);
-    if  const getCharacterFrame = (selectedCharacter: RinovyxCharacter, index: number): string => {
     if (index === 0) return "";
     if (index === 1) {
       return selectVariation(selectedCharacter === "ario"
@@ -470,7 +461,25 @@ export function createRinovyxMarketingDraft(
     return selectVariation(selectedCharacter === "ario"
       ? ["جمع‌بندی:", "برای تصمیم:", "در نهایت:"]
       : ["حالا با هم مرور کنیم:", "برای انتخاب راحت‌تر:", "در یک جمع‌بندی کوتاه:"], index);
-  };ین جزئیات درباره «" + marketingProductName + "» هم می‌تونه به انتخابت کمک کنه: " + secondProductFact)
+  };
+
+  const decisionProductFact = thirdProductFact || secondProductFact;
+  const decisionFactSummary = productFacts.length >= 3
+    ? [firstProductFact, secondProductFact, thirdProductFact].join("؛ ")
+    : [firstProductFact, decisionProductFact].filter(Boolean).join("؛ ");
+  const decisionFactCountLabel = productFacts.length >= 3 ? "سه نکته ثبت‌شده" : "دو نکته ثبت‌شده";
+  const categoryReviewHint = categoryGuidance.detailsToClarify[0] || "مشخصات و شرایط ثبت‌شده محصول";
+  const missingFactPrompt = "برای معرفی دقیق‌تر «" + marketingProductName + "»، " + categoryReviewHint + " را از فروشگاه بپرس و بعد در صفحه محصول بررسی کن.";
+  const factLedHook = "برای معرفی دقیق «" + marketingProductName + "»، هنوز یک مشخصه روشن از توضیحات فروشگاه در دسترس نیست.";
+  const summaryPrompt = "برای معرفی قابل اتکای «" + marketingProductName + "»، توضیحات محصول هنوز کامل نیست؛ مشخصات و شرایط خرید را در صفحه رسمی تکمیل کن.";
+  // Character identity shapes the reasoning and invitation, not only the opening line.
+  const characterFactLead = firstProductFact
+    ? buildFactLedHook(character, marketingProductName, firstProductFact)
+    : factLedHook;
+  const characterQuestionLead = secondProductFact
+    ? (character === "ario"
+      ? "این مشخصه درباره «" + marketingProductName + "» را با نیازت مقایسه کن: " + secondProductFact
+      : "این جزئیات درباره «" + marketingProductName + "» هم می‌تونه به انتخابت کمک کنه: " + secondProductFact)
     : (character === "ario"
       ? "سؤال اصلی: " + categoryReviewHint + " چیست؟"
       : "قبل از انتخاب، " + categoryReviewHint + " رو از فروشگاه بپرس.");
