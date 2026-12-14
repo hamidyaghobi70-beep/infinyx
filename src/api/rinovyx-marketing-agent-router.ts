@@ -3,7 +3,7 @@ import { Router, type Request, type Response } from "express";
 import { RinovyxAgentOperationGateway } from "../agent/index.js";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
-import { type RinovyxCharacter, type RinovyxMarketingChannel, type RinovyxMarketingProductContext } from "../core/rinovyx-marketing-agent.js";
+import { type RinovyxCharacter, type RinovyxMarketingChannel, type RinovyxMarketingDraft, type RinovyxMarketingProductContext } from "../core/rinovyx-marketing-agent.js";
 import { RinovyxLocalAgentOrchestrator } from "../core/rinovyx-local-agent-orchestrator.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
@@ -184,8 +184,9 @@ export function createRinovyxMarketingAgentRouter(
             resourceId: productId
           }, tx)
         });
-        const publicCharacter = operationResult.value.character === "ario" ? "hamid" : "hana";
-        response.status(200).json({ draft: { ...operationResult.value, character: publicCharacter } });
+        const draft = operationResult.value as RinovyxMarketingDraft;
+        const publicCharacter = draft.character === "ario" ? "hamid" : "hana";
+        response.status(200).json({ draft: { ...draft, character: publicCharacter } });
       } catch (error) {
         fail(response, error);
       }
