@@ -242,7 +242,11 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
   it("rejects reads and writes after the absolute session expiry", async () => {
     const session = await createSession(slug, productId);
     await adminPool.query(
-      "UPDATE public.rinovyx_buyer_conversation_sessions SET expires_at = clock_timestamp() - interval '1 second' WHERE session_id = $1::uuid",
+      `UPDATE public.rinovyx_buyer_conversation_sessions
+          SET created_at = cutoff.expiry_at - interval '24 hours',
+              expires_at = cutoff.expiry_at
+         FROM (SELECT clock_timestamp() - interval '1 second' AS expiry_at) AS cutoff
+        WHERE session_id = $1::uuid`,
       [session.sessionId]
     );
     const context = await appPool.query(
