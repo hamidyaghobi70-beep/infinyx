@@ -89,7 +89,7 @@ describe("RINOVYX marketing language model adapter", () => {
     expect(userPrompt).toContain("هانا");
     const userPayload = JSON.parse(userPrompt) as Record<string, unknown>;
     expect(Object.keys(userPayload).sort()).toEqual([
-      "businessDescription", "character", "channel", "productCategory", "productDescription", "productName"
+      "businessDescription", "channel", "character", "productCategory", "productDescription", "productName"
     ]);
     expect(userPrompt).not.toContain(context.priceMinorUnits);
     expect(userPrompt).not.toContain(context.currencyCode);
