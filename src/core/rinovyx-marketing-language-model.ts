@@ -96,6 +96,7 @@ function areMeaningfullyDistinct(variants: readonly string[]): boolean {
     for (let right = left + 1; right < tokenSets.length; right += 1) {
       const a = tokenSets[left];
       const b = tokenSets[right];
+      if (!a || !b) return false;
       const union = new Set([...a, ...b]);
       if (union.size < 3) return false;
       const intersectionSize = [...a].filter(token => b.has(token)).length;
