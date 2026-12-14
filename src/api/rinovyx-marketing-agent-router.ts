@@ -102,14 +102,14 @@ export function createRinovyxMarketingAgentRouter(
     if (Object.keys(input).some(key => !["productId", "channel", "character"].includes(key)) ||
         typeof input.productId !== "string" || !UUID.test(input.productId) ||
         typeof input.channel !== "string" || !CHANNELS.has(input.channel as RinovyxMarketingChannel) ||
-        (input.character !== undefined && input.character !== "ario" && input.character !== "rina")) {
+        (input.character !== undefined && input.character !== "hamid" && input.character !== "hana" && input.character !== "ario" && input.character !== "rina")) {
       response.status(400).json({ error: "invalid_marketing_agent_fields" });
       return;
     }
 
     const productId = input.productId as string;
     const channel = input.channel as RinovyxMarketingChannel;
-    const character = (input.character ?? "rina") as RinovyxCharacter;
+    // Public API uses the canonical companion names. Legacy identifiers remain accepted during V1 migration.\n    const character = (input.character === "hamid" || input.character === "ario" ? "ario" : "rina") as RinovyxCharacter;
     const correlationId = randomUUID();
     void (async () => {
       try {
@@ -183,7 +183,7 @@ export function createRinovyxMarketingAgentRouter(
             resourceId: productId
           }, tx)
         });
-        response.status(200).json({ draft: operationResult.value });
+        const publicCharacter = operationResult.value.character === "ario" ? "hamid" : "hana";\n        response.status(200).json({ draft: { ...operationResult.value, character: publicCharacter } });
       } catch (error) {
         fail(response, error);
       }
