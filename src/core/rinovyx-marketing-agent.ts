@@ -88,11 +88,21 @@ function removeDecorativeEmoji(value: string): string {
     .trim();
 }
 
+const DOMAIN_CONFUSABLES: Readonly<Record<string, string>> = {
+  "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x",
+  "у": "y", "і": "i", "ј": "j", "к": "k", "м": "m", "т": "t",
+  "в": "b", "н": "h", "г": "r", "ѕ": "s", "ӏ": "l",
+  "α": "a", "ε": "e", "ο": "o", "ρ": "p", "χ": "x",
+  "ι": "i", "κ": "k", "μ": "m", "τ": "t", "ν": "v", "υ": "y"
+};
+
 function normalizeSellerClaimText(value: string): string {
   return value.normalize("NFKC")
-    .replace(/\u200c/gu, " ")
-    .replace(/\p{Default_Ignorable_Code_Point}/gu, "")
-    .replace(/[\u064b-\u065f\u0670]/gu, "")
+    .replace(/[\\u3002\\uff0e\\uff61]/gu, ".")
+    .replace(/[\\u200c]/gu, " ")
+    .replace(/\\p{Default_Ignorable_Code_Point}/gu, "")
+    .replace(/[\\u064b-\\u065f\\u0670]/gu, "")
+    .replace(/[аероcхуіјкмтвнгѕӏαεορχυικμτν]/gu, character => DOMAIN_CONFUSABLES[character] ?? character)
     .replace(/ي/gu, "ی")
     .replace(/ك/gu, "ک")
     .replace(/[۰-۹]/gu, digit => String(digit.charCodeAt(0) - 0x06f0))
