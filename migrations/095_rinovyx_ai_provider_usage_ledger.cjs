@@ -355,13 +355,110 @@ exports.up = pgm => {
     SET search_path = pg_catalog, public SET row_security = off
     AS $function$
     DECLARE r public.rinovyx_ai_provider_usage_reservations%ROWTYPE;
+      prior_observation public.rinovyx_ai_provider_cost_observations%ROWTYPE;
       actual_cost numeric;
       next_state varchar(32);
     BEGIN
       IF current_setting('app.tenant_id', true) IS DISTINCT FROM requested_tenant_id OR
          NULLIF(current_setting('app.user_id', true), '') IS NULL OR
+         requested_input_tokens IS NULL OR requested_output_tokens IS NULL OR
          requested_input_tokens < 0 OR requested_output_tokens < 0 OR
+         requested_evidence_hash IS NULL OR requested_evidence_hash !~ '^[a-f0-9]{64}
+        RAISE EXCEPTION 'AI usage settlement authorization or evidence invalid' USING ERRCODE = '42501';
+      END IF;
+      SELECT * INTO r FROM public.rinovyx_ai_provider_usage_reservations
+       WHERE tenant_id=requested_tenant_id AND reservation_id=requested_reservation_id FOR UPDATE;
+      IF NOT FOUND THEN RAISE EXCEPTION 'AI reservation not found' USING ERRCODE = 'P0002'; END IF;
+      IF r.state IN ('SETTLED','RECONCILIATION_REQUIRED') THEN
+        SELECT * INTO prior_observation
+          FROM public.rinovyx_ai_provider_cost_observations
+         WHERE tenant_id=requested_tenant_id AND reservation_id=requested_reservation_id;
+        IF NOT FOUND OR
+           prior_observation.input_tokens IS DISTINCT FROM requested_input_tokens OR
+           prior_observation.output_tokens IS DISTINCT FROM requested_output_tokens OR
+           prior_observation.provider_request_id IS DISTINCT FROM requested_provider_request_id OR
+           prior_observation.evidence_hash IS DISTINCT FROM requested_evidence_hash OR
+           r.actual_input_tokens IS DISTINCT FROM requested_input_tokens OR
+           r.actual_output_tokens IS DISTINCT FROM requested_output_tokens THEN
+          RAISE EXCEPTION 'Conflicting duplicate AI settlement evidence' USING ERRCODE = '23505';
+        END IF;
+        RETURN r.state;
+      END IF;
+      IF r.state NOT IN ('DISPATCHED','UNKNOWN_OUTCOME','RECONCILIATION_REQUIRED') THEN
+        RAISE EXCEPTION 'AI reservation cannot be settled from current state' USING ERRCODE = '55000';
+      END IF;
+      IF requested_input_tokens > r.maximum_input_tokens OR requested_output_tokens > r.maximum_output_tokens THEN
+        RAISE EXCEPTION 'Provider usage exceeds configured token ceiling' USING ERRCODE = '22003';
+      END IF;
+      actual_cost :=
+        ceil((requested_input_tokens::numeric * r.input_price_minor_units_per_million::numeric) / 1000000) +
+        ceil((requested_output_tokens::numeric * r.output_price_minor_units_per_million::numeric) / 1000000);
+      next_state := CASE WHEN actual_cost <= r.reserved_maximum_minor_units THEN 'SETTLED' ELSE 'RECONCILIATION_REQUIRED' END;
+      UPDATE public.rinovyx_ai_provider_usage_reservations
+         SET actual_input_tokens=requested_input_tokens, actual_output_tokens=requested_output_tokens,
+             actual_cost_minor_units=actual_cost::bigint, state=next_state, updated_at=clock_timestamp()
+       WHERE tenant_id=requested_tenant_id AND reservation_id=requested_reservation_id;
+      INSERT INTO public.rinovyx_ai_provider_cost_observations(
+        observation_id,tenant_id,reservation_id,provider_id,model_id,pricing_version,currency_code,
+        input_tokens,output_tokens,actual_cost_minor_units,reconciliation_state,provider_request_id,evidence_hash
+      ) VALUES (
+        gen_random_uuid(),r.tenant_id,r.reservation_id,r.provider_id,r.model_id,r.pricing_version,r.currency_code,
+        requested_input_tokens,requested_output_tokens,actual_cost::bigint,
+        CASE WHEN next_state='SETTLED' THEN 'MATCHED' ELSE 'VARIANCE_OPEN' END,
+        requested_provider_request_id,requested_evidence_hash
+      ) ON CONFLICT (tenant_id,reservation_id) DO NOTHING;
+      INSERT INTO public.rinovyx_ai_provider_usage_events(
+        event_id,tenant_id,reservation_id,event_type,reserved_amount_minor_units,actual_amount_minor_units,evidence_hash
+      ) VALUES (
+        gen_random_uuid(),r.tenant_id,r.reservation_id,next_state,r.reserved_maximum_minor_units,actual_cost::bigint,requested_evidence_hash
+      );
+      RETURN next_state;
+    END;
+    $function$;
+
+    CREATE FUNCTION public.rinovyx_release_ai_provider_usage(
+      requested_tenant_id text, requested_reservation_id uuid, requested_evidence_hash varchar(64)
+    ) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path = pg_catalog, public SET row_security = off
+    AS $function$
+    DECLARE r public.rinovyx_ai_provider_usage_reservations%ROWTYPE;
+    BEGIN
+      IF current_setting('app.tenant_id', true) IS DISTINCT FROM requested_tenant_id OR
+         NULLIF(current_setting('app.user_id', true), '') IS NULL OR
          requested_evidence_hash !~ '^[a-f0-9]{64}$' THEN
+        RAISE EXCEPTION 'AI usage release authorization or evidence invalid' USING ERRCODE = '42501';
+      END IF;
+      SELECT * INTO r FROM public.rinovyx_ai_provider_usage_reservations
+       WHERE tenant_id=requested_tenant_id AND reservation_id=requested_reservation_id FOR UPDATE;
+      IF NOT FOUND THEN RAISE EXCEPTION 'AI reservation not found' USING ERRCODE = 'P0002'; END IF;
+      IF r.state = 'RELEASED' THEN RETURN; END IF;
+      IF r.state <> 'RESERVED' THEN RAISE EXCEPTION 'Only a proven pre-dispatch reservation may be released' USING ERRCODE = '55000'; END IF;
+      UPDATE public.rinovyx_ai_provider_usage_reservations SET state='RELEASED', updated_at=clock_timestamp()
+       WHERE tenant_id=requested_tenant_id AND reservation_id=requested_reservation_id;
+      INSERT INTO public.rinovyx_ai_provider_usage_events(
+        event_id,tenant_id,reservation_id,event_type,reserved_amount_minor_units,actual_amount_minor_units,evidence_hash
+      ) VALUES (gen_random_uuid(),r.tenant_id,r.reservation_id,'RELEASED',r.reserved_maximum_minor_units,0,requested_evidence_hash);
+    END;
+    $function$;
+
+    REVOKE ALL ON FUNCTION public.rinovyx_reserve_ai_provider_usage(text,varchar,varchar,varchar,uuid) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.rinovyx_mark_ai_provider_usage_dispatched(text,uuid) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.rinovyx_mark_ai_provider_usage_unknown(text,uuid) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.rinovyx_settle_ai_provider_usage(text,uuid,bigint,bigint,varchar,varchar) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.rinovyx_release_ai_provider_usage(text,uuid,varchar) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_reserve_ai_provider_usage(text,varchar,varchar,varchar,uuid) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_mark_ai_provider_usage_dispatched(text,uuid) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_mark_ai_provider_usage_unknown(text,uuid) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_settle_ai_provider_usage(text,uuid,bigint,bigint,varchar,varchar) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_release_ai_provider_usage(text,uuid,varchar) TO infinyx_app;
+  `);
+};
+
+exports.down = () => {
+  throw new Error('Migration 095 is forward-only to preserve AI usage reservations and provider-cost evidence.');
+};
+ THEN
         RAISE EXCEPTION 'AI usage settlement authorization or evidence invalid' USING ERRCODE = '42501';
       END IF;
       SELECT * INTO r FROM public.rinovyx_ai_provider_usage_reservations
