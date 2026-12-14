@@ -462,7 +462,7 @@ describe("canonical RINOVYX marketing personas", () => {
     const hamid = createRinovyxMarketingDraft({ ...base, character: "hamid" });
     expect(hana.character).toBe("hana");
     expect(hana.characterName).toBe("هانا");
-    expect(hana.variants.map(variant => variant.split("\\n\\n")[0])).toEqual(expectedGreetings);
+    expect(hana.variants.map(variant => variant.split("\n\n")[0])).toEqual(expectedGreetings);
     expect(hamid.character).toBe("hamid");
     expect(hamid.characterName).toBe("حمید");
     expect(hamid.variants[0]).toContain("مشخصات ثبت‌شده");
