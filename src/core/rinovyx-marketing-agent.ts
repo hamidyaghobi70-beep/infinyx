@@ -400,6 +400,7 @@ export function createRinovyxMarketingDraft(
   const firstProductFact = productFacts[0] ?? "";
   const secondProductFact = productFacts[1] ?? "";
   const thirdProductFact = productFacts[2] ?? "";
+  const decisionProductFact = thirdProductFact || secondProductFact;
   const categoryReviewHint = categoryGuidance.detailsToClarify[0] || "مشخصات و شرایط ثبت‌شده محصول";
   const missingFactPrompt = "برای معرفی دقیق‌تر، " + categoryReviewHint + " را از فروشگاه بپرس و بعد در صفحه محصول بررسی کن.";
   const summaryPrompt = "اطلاعات ثبت‌شده فعلی برای معرفی کامل کافی نیست؛ پیش از تصمیم، مشخصات و شرایط خرید را در صفحه رسمی بررسی کن.";
@@ -411,8 +412,8 @@ export function createRinovyxMarketingDraft(
       secondProductFact
         ? "جزئیات دیگری که فروشگاه ثبت کرده: " + secondProductFact + " یک نکته مهم برای بررسی: " + categoryReviewHint + "؛ آیا این مورد با نیازت هماهنگ است؟"
         : missingFactPrompt,
-      firstProductFact && thirdProductFact
-        ? "دو نکته ثبت‌شده درباره «" + marketingProductName + "»: " + firstProductFact + "؛ " + thirdProductFact + " برای بررسی شرایط و جزئیات، ویترین رسمی RINOVYX را ببین: " + callToAction
+      firstProductFact && decisionProductFact
+        ? "دو نکته ثبت‌شده درباره «" + marketingProductName + "»: " + firstProductFact + "؛ " + decisionProductFact + " برای بررسی شرایط و جزئیات، ویترین رسمی RINOVYX را ببین: " + callToAction
         : summaryPrompt + " " + callToAction
     ],
     website: [
@@ -422,8 +423,8 @@ export function createRinovyxMarketingDraft(
       secondProductFact
         ? "جزئیات بیشتر برای ارزیابی «" + marketingProductName + "»:\n" + secondProductFact + "\n\nاین ویژگی را با نیاز و اولویت خودت تطبیق بده. برای بررسی دقیق‌تر، " + categoryReviewHint + " را هم در صفحه محصول ببین."
         : missingFactPrompt,
-      firstProductFact && thirdProductFact
-        ? "جمع‌بندی مشخصات ثبت‌شده:\n" + firstProductFact + "\n" + thirdProductFact + "\n\nپیش از خرید، قیمت و شرایط روز را در صفحه رسمی بررسی کن. " + callToAction
+      firstProductFact && decisionProductFact
+        ? "جمع‌بندی مشخصات ثبت‌شده:\n" + firstProductFact + "\n" + decisionProductFact + "\n\nپیش از خرید، قیمت و شرایط روز را در صفحه رسمی بررسی کن. " + callToAction
         : summaryPrompt + " " + callToAction
     ],
     referral: [
@@ -433,8 +434,8 @@ export function createRinovyxMarketingDraft(
       secondProductFact
         ? "شاید این جزئیات هم برایت مهم باشد: " + secondProductFact + " هنگام بررسی، " + categoryReviewHint + " را هم در صفحه رسمی ببین."
         : missingFactPrompt,
-      firstProductFact && thirdProductFact
-        ? "اگر این مشخصات به نیازت نزدیک است، جزئیات و شرایط را خودت بررسی کن: " + firstProductFact + "؛ " + thirdProductFact + " " + callToAction
+      firstProductFact && decisionProductFact
+        ? "اگر این مشخصات به نیازت نزدیک است، جزئیات و شرایط را خودت بررسی کن: " + firstProductFact + "؛ " + decisionProductFact + " " + callToAction
         : summaryPrompt + " " + callToAction
     ],
     offline: [
@@ -444,8 +445,8 @@ export function createRinovyxMarketingDraft(
       secondProductFact
         ? "یک مشخصه دیگر برای بررسی: " + secondProductFact + "\nدر صفحه رسمی، " + categoryReviewHint + " را هم بررسی کن."
         : missingFactPrompt,
-      firstProductFact && thirdProductFact
-        ? "دو نکته ثبت‌شده درباره محصول: " + firstProductFact + "؛ " + thirdProductFact + "\nبرای بررسی شرایط روز، کد QR را اسکن کن."
+      firstProductFact && decisionProductFact
+        ? "دو نکته ثبت‌شده درباره محصول: " + firstProductFact + "؛ " + decisionProductFact + "\nبرای بررسی شرایط روز، کد QR را اسکن کن."
         : summaryPrompt + " برای مشاهده صفحه رسمی، کد QR را اسکن کن."
     ]
   };
