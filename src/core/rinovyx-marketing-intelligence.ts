@@ -32,6 +32,7 @@ export interface MarketingStrategy {
   readonly recommendedCreative: string;
   readonly requiredEvidence: readonly string[];
   readonly primaryMetric: FunnelEventType;
+  readonly metricAvailability: "requires_instrumentation";
   readonly hypothesis: string;
   readonly confidence: "low";
   readonly publishMode: "draft_only";
@@ -100,6 +101,7 @@ export function buildMarketingStrategy(input: MarketingStrategyInput): Marketing
     recommendedCreative: channel.creative,
     requiredEvidence: missing,
     primaryMetric: goal === "purchase_intent" ? "purchase_inquiry" : channel.metric,
+    metricAvailability: "requires_instrumentation",
     hypothesis: missing.length
       ? "پس از تکمیل مشخصات ناقص، یک پیام متمرکز بر «" + focus + "» را با پیام فعلی مقایسه کن."
       : "نسخه متمرکز بر «" + focus + "» را با نسخه عمومی در همان کانال مقایسه کن.",
