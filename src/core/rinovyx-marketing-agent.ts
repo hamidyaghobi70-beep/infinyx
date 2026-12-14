@@ -407,7 +407,7 @@ export function createRinovyxMarketingDraft(
     ]
   };
   const variants = channelBodies[context.channel].map((body, index) =>
-    greetings[index] + "\\n\\n" + characterFrames[character][index] + " " + body + " " +
+    greetings[index] + "\n\n" + characterFrames[character][index] + " " + body + " " +
     characterClosers[character][index] + " " + productSticker
   ) as [string, string, string];
 
