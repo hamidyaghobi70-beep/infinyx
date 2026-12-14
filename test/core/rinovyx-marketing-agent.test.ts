@@ -629,6 +629,16 @@ describe("RINOVYX conversational brand voice", () => {
     expect(draft.variants[2]).toContain("قیمت و شرایط روز را در صفحه رسمی بررسی کن");
   });
 
+  it("includes the official storefront call to action only once in the Instagram decision variant", () => {
+    const draft = createRinovyxMarketingDraft({
+      ...base,
+      productName: "مانتو",
+      productDescription: "پارچه کتان؛ قد ۷۰ سانتی‌متر.",
+      productCategory: "پوشاک"
+    });
+    expect(draft.variants[2].match(/https:\/\/shop\.rinovyx\.ir\//gu) ?? []).toHaveLength(1);
+  });
+
   it("does not repeat a single seller fact as if it were multiple product details", () => {
     const draft = createRinovyxMarketingDraft({
       ...base,
