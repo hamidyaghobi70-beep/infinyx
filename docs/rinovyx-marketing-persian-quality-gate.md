@@ -64,3 +64,21 @@ These are provider-published statements, not independent security certifications
 ## Release gate
 
 The language-model component cannot receive final engineering sign-off until the code checks pass, the 30-case corpus is executed against the selected live provider, every hard-fail is zero, all score thresholds are met, fallback and spend limits are verified in staging, and the evidence is attached to the component's engineering sign-off record.
+
+## Controlled live benchmark runner
+
+The opt-in runner is `test/core/rinovyx-marketing-live-benchmark.test.ts`. It is skipped during ordinary test runs unless `RINOVYX_MARKETING_LLM_BENCHMARK=true` is explicitly set. It uses synthetic fixture data only.
+
+The current corpus has 48 cases: 37 are expected to pass the local gate and are sent to the configured model three times each (111 maximum provider calls); the remaining 11 must remain blocked or incomplete and must not be sent to the model. The runner requires an explicit `RINOVYX_MARKETING_LLM_BENCHMARK_MAX_CALLS=111` acknowledgement, the existing explicit provider-enable flag, provider credentials from the secure environment, and a new private output path. It writes the model outputs and expected/prohibited facts to that path for independent rubric scoring. It never writes credentials into the artifact.
+
+Example invocation after the provider's logging/retention terms have been verified and a wallet/spend ceiling has been set in the provider account:
+
+```sh
+RINOVYX_MARKETING_LLM_BENCHMARK=true \
+RINOVYX_MARKETING_LLM_ENABLED=true \
+RINOVYX_MARKETING_LLM_BENCHMARK_MAX_CALLS=111 \
+RINOVYX_MARKETING_LLM_BENCHMARK_OUTPUT=/secure/private/path/rinovyx-persian-benchmark.json \
+npx vitest run test/core/rinovyx-marketing-live-benchmark.test.ts
+```
+
+Set `RINOVYX_MARKETING_LLM_BASE_URL`, `RINOVYX_MARKETING_LLM_API_KEY`, and `RINOVYX_MARKETING_LLM_MODEL` through the secret/environment manager; never place them in shell history, source files, test output, or chat. The runner records output but does not assign subjective rubric scores or approve a provider. Review the artifact against the scoring rubric above. A run that falls back locally for any approved case is recorded and fails the test after the artifact is written.
