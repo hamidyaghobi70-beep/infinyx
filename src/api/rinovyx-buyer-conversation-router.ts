@@ -2,7 +2,6 @@ import { Router, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
-import type { ModelPort } from "../agent/model-port.js";
 import {
   RinovyxMarketingBuyerConversation,
 } from "../core/rinovyx-marketing-buyer-conversation.js";
@@ -43,7 +42,6 @@ interface BuyerMessageRow {
   readonly created_at: Date | string;
 }
 interface BuyerConversationRouterOptions {
-  readonly model?: ModelPort;
   readonly now?: () => Date;
 }
 
@@ -108,7 +106,7 @@ export function createRinovyxBuyerConversationRouter(
 ): Router {
   if (!pool || typeof pool.query !== "function") throw new TypeError("A PostgreSQL pool is required.");
   const router = Router();
-  const conversation = new RinovyxMarketingBuyerConversation({ ...(options.model ? { model: options.model } : {}) });
+  const conversation = new RinovyxMarketingBuyerConversation();
   const now = options.now ?? (() => new Date());
   const createLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
