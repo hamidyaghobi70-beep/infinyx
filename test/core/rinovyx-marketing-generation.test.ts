@@ -68,6 +68,16 @@ describe("RINOVYX grounded marketing generation", () => {
     expect(result.mode).toBe("local_rules_no_external_ai");
   });
 
+  it("rejects prohibited claims even when zero-width characters are inserted", async () => {
+    const model = modelReturning([
+      "مانتو با پارچه کتان؛ تضمین\\u200bشده برای همه.",
+      "برای انتخاب مانتو، قد ۷۰ سانتی‌متر را بررسی کن.",
+      "مانتو با پارچه کتان؛ جزئیات ثبت‌شده را ببین."
+    ]);
+    const result = await new RinovyxMarketingGeneration(model).createDraft(context);
+    expect(result.mode).toBe("local_rules_no_external_ai");
+  });
+
   it("keeps the zero-cost local mode when no model is configured", async () => {
     const result = await new RinovyxMarketingGeneration().createDraft(context);
     expect(result.mode).toBe("local_rules_no_external_ai");
