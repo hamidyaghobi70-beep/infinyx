@@ -339,7 +339,7 @@ describe("RINOVYX marketing agent API boundary", () => {
       taskCreated: false,
       messageSent: false
     });
-    expect(response.body.recovery.suggestionEndpoint).toBe("/marketing/agent/recovery/suggest");
+    expect(response.body.recovery).not.toHaveProperty("suggestionEndpoint");
     expect(response.body.limitations.join(" ")).toContain("پرداخت قطعی");
     expect(statements.some(sql => sql.includes("WITH campaign_scope AS"))).toBe(true);
     const performanceQuery = statements.find(sql => sql.includes("WITH campaign_scope AS")) ?? "";
