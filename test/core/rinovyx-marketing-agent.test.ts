@@ -41,7 +41,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("provides explicit heuristic audience hypotheses and channel guidance", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.audienceHypotheses.length).toBeGreaterThanOrEqual(2);
-    expect(draft.audienceHypotheses.join(" ")).toContain("فرضیه");
+    expect(draft.audienceHypotheses.join(" ")).toContain("پیشنهاد اولیه");
     expect(draft.audienceHypotheses.join(" ")).toContain(base.productName);
     expect(draft.claimReviewReasons).toHaveLength(0);
     expect(draft.campaignBrief.messagePillar).toContain(base.productDescription.slice(0, 40));
@@ -49,7 +49,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.campaignBrief.objective).toContain("ویترین رسمی");
     expect(draft.campaignBrief.metricAvailability).toBe("requires_instrumentation");
     expect(draft.campaignBrief.executionMode).toBe("manual_review_only");
-    expect(draft.campaignBrief.experimentHypothesis).toContain("فرضیه");
+    expect(draft.campaignBrief.experimentHypothesis).toContain("پیشنهاد اولیه");
     expect(draft.readinessScore).toBe(100);
     expect(draft.recommendedActions.join(" ")).toContain("داده‌های واقعی");
   });
@@ -58,7 +58,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     const complete = createRinovyxMarketingDraft(base);
     expect(complete.reviewStatus).toBe("ready_for_seller_review");
     expect(complete.primaryMarketingAngle).toBe("product_facts");
-    expect(complete.strategyRationale).toContain("مستقلاً راستی‌آزمایی نشده");
+    expect(complete.strategyRationale).toContain("به‌صورت جداگانه بررسی نشده");
     expect(complete.qualityChecks.every(check => check.status === "pass")).toBe(true);
 
     const missingInputs = createRinovyxMarketingDraft({
@@ -140,7 +140,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("uses only seller-supplied category as a clearly labeled audience hypothesis", () => {
     const draft = createRinovyxMarketingDraft({ ...base, productCategory: "مراقبت پوست" });
     expect(draft.audienceHypotheses[0]).toContain("مراقبت پوست");
-    expect(draft.audienceHypotheses[0]).toContain("فرضیه");
+    expect(draft.audienceHypotheses[0]).toContain("پیشنهاد اولیه");
     expect(draft.audienceHypotheses.join(" ")).not.toMatch(/سن مخاطب|جنسیت مخاطب|درآمد مخاطب/u);
   });
 
