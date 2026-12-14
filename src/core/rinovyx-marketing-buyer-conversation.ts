@@ -95,7 +95,7 @@ function validateReply(reply: string, context: RinovyxMarketingProductContext, f
   if (INSTRUCTION_ATTACK.test(normalized) || BLOCKED_CLAIMS.test(normalized) || CONTACT_OR_LINK.test(normalized)) return false;
   if (UNSUPPORTED_BENEFIT.test(normalized) && !UNSUPPORTED_BENEFIT.test(normalize(facts.join(" ")))) return false;
   const factAnchored = facts.some(fact => {
-    const tokens = normalize(fact).split(/\\s+/u).filter(token => token.length > 1);
+    const tokens = normalize(fact).split(/\s+/u).filter(token => token.length > 1);
     const matched = tokens.filter(token => normalized.includes(token)).length;
     return matched >= Math.min(2, tokens.length);
   });
