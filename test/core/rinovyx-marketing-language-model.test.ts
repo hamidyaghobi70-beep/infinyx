@@ -33,11 +33,12 @@ function configureProvider(baseUrl = "https://provider.example/v1"): void {
 
 function testUsageGuard() {
   const reservation = {
+    state: "RESERVED" as const,
     providerId: "openai-compatible",
     modelId: "test-model",
     maximumInputTokens: 1_000_000,
     maximumOutputTokens: 2_048,
-    markDispatched: vi.fn(async () => undefined),
+    markDispatched: vi.fn(async () => true),
     markUnknownOutcome: vi.fn(async () => undefined),
     settle: vi.fn(async () => "SETTLED" as const),
     releaseBeforeDispatch: vi.fn(async () => undefined)
