@@ -10,12 +10,13 @@ This adapter drafts Persian copy only. It does not publish content, send message
 
 Configure these secrets/environment variables in the deployment environment (for example, Render); never commit API keys:
 
+- RINOVYX_MARKETING_LLM_ENABLED: must be exactly `true` to permit external model calls; keep unset or false until provider, privacy terms, and staging evaluation are approved. This is an independent kill switch.
 - RINOVYX_MARKETING_LLM_BASE_URL: HTTPS provider base URL, commonly ending in /v1, or the full /v1/chat/completions endpoint.
 - RINOVYX_MARKETING_LLM_API_KEY: provider API key.
 - RINOVYX_MARKETING_LLM_MODEL: exact model identifier supported by that provider.
 - RINOVYX_MARKETING_LLM_TIMEOUT_MS: optional timeout; defaults to 60000 ms and is clamped to 5000–90000 ms.
 
-All three required values must be present before any outbound request is made. HTTPS is required except for localhost development. URLs containing credentials, query strings, or fragments are rejected. HTTP redirects are rejected so the bearer credential cannot be forwarded to a redirect destination.
+The explicit enable flag and all three required connection values must be present before any outbound request is made. HTTPS is required except for localhost development. URLs containing credentials, query strings, or fragments are rejected. HTTP redirects are rejected so the bearer credential cannot be forwarded to a redirect destination.
 
 The timeout is deliberately quality-oriented rather than optimized for the shortest response time. It remains bounded to prevent an unresponsive provider from occupying application resources indefinitely.
 
@@ -44,4 +45,4 @@ The provider must support the OpenAI Chat Completions request/response shape and
 5. Test unsupported claims, malformed responses, timeout, provider outage, and local fallback.
 6. Keep production fallback enabled and monitor request volume and token spend before considering any expansion.
 
-No live provider is active merely because this adapter exists. A valid provider credential and an explicitly configured runtime are still required.
+No live provider is active merely because this adapter exists. A valid provider credential, the explicit enable flag, and an explicitly configured runtime are all required.
