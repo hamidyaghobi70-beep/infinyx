@@ -16,6 +16,7 @@ on:
       - feat/rinovyx-marketing-agent-final-copy-20261214
       - feat/rinovyx-marketing-agent-auto-review-20261214
       - feat/rinovyx-marketing-llm-provider-20261214
+      - integration/rinovyx-v1-staging-*
     paths:
       - "src/core/rinovyx-marketing-agent.ts"
       - "src/core/rinovyx-local-agent-orchestrator.ts"
@@ -24,6 +25,8 @@ on:
       - "test/core/rinovyx-marketing-agent.test.ts"
       - "test/core/rinovyx-local-agent-orchestrator.test.ts"
       - "test/core/rinovyx-marketing-language-model.test.ts"
+      - "test/core/rinovyx-marketing-persian-golden-corpus.test.ts"
+      - "test/fixtures/rinovyx-marketing-persian-golden-corpus.ts"
       - "test/api/rinovyx-marketing-agent-router.test.ts"
       - ".github/workflows/rinovyx-marketing-agent.yml"
       - "package.json"
