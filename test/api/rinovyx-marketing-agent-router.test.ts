@@ -15,7 +15,12 @@ const unavailablePool = {
   query: async () => { throw new Error("Database is intentionally unavailable in this boundary test."); }
 };
 
-function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId, categoryCode: string | null = "apparel") {
+function createMarketingPool(
+  role: "owner" | "manager" | "viewer" = "manager",
+  allowedTenantId = tenantId,
+  categoryCode: string | null = "apparel",
+  attributedOrderCounts: readonly [number, number] = [1, 2]
+) {
   const statements: string[] = [];
   const client = {
     query: async (sql: string, values?: readonly unknown[]) => {
@@ -58,7 +63,7 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             lead_count: "4",
             customer_count: "2",
             converted_lead_count: "2",
-            order_count: "1",
+            order_count: String(attributedOrderCounts[0]),
             recorded_order_value: "1250000",
             currency_code: "IRR",
             currency_minor_unit_exponent: 0
@@ -70,7 +75,7 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             source_code: "ABC12345",
             lead_count: "4",
             customer_count: "2",
-            order_count: "2",
+            order_count: String(attributedOrderCounts[1]),
             recorded_order_value: "2500",
             currency_code: "USD",
             currency_minor_unit_exponent: 2
@@ -282,6 +287,22 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(false);
     expect(statements.some(sql => sql === "ROLLBACK")).toBe(true);
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
+  it("does not describe a recorded lead conversion as a completed purchase", async () => {
+    const { pool } = createMarketingPool("manager", tenantId, "apparel", [0, 0]);
+    const app = await createApp(pool);
+    const response = await request(app).get("/marketing/agent/performance").query({ tenantId });
+
+    expect(response.status).toBe(200);
+    expect(response.body.analysis.metrics).toMatchObject({
+      convertedLeads: 2,
+      attributedOrders: 0
+    });
+    expect(response.body.analysis.findings[0]).toContain("تبدیل مشتریان بالقوه به مشتری ثبت شده");
+    expect(response.body.analysis.findings[0]).toContain("سفارشی به این برنامه تبلیغاتی نسبت داده نشده");
+    expect(response.body.analysis.findings[0]).not.toContain("مشتری خرید کرده");
+    expect(response.body.recovery.suggestedAction).toContain("به مشتری تبدیل نشده‌اند");
   });
 
   it("returns tenant-scoped campaign attribution metrics without claiming paid revenue", async () => {
