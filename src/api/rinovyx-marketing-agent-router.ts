@@ -279,7 +279,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       }), { leads: 0, customers: 0, convertedLeads: 0, attributedOrders: 0 });
       const findings: string[] = [];
       if (totals.leads === 0) {
-        findings.push("برای ارزیابی جذب، هنوز مشتری بالقوه‌ای که از این برنامه آمده در برنامه تبلیغاتی‌های بررسی‌شده ثبت نشده است.");
+        findings.push("برای ارزیابی جذب، هنوز در برنامه‌های تبلیغاتی بررسی‌شده، هنوز هیچ مشتری احتمالی ثبت نشده است.");
       } else if (totals.convertedLeads === 0) {
         findings.push("مشتری بالقوه ثبت شده، اما خریدی ثبت نشده؛ مناسب‌بودن مشتریان احتمالی و پیگیری آن‌ها بررسی شود.");
       } else if (totals.attributedOrders === 0) {
@@ -303,7 +303,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           unconvertedLeadCount: unconvertedLeads,
           suggestedAction: unconvertedLeads > 0
             ? "مشتریانی که هنوز خرید نکرده‌اند را بررسی و برای هر مورد از پیشنهاد پیگیری استفاده کنید."
-            : "در داده برنامه تبلیغاتی‌های بررسی‌شده، مشتری بالقوه‌ای که هنوز خرید نکرده‌ای ثبت نشده است.",
+            : "در داده برنامه‌های تبلیغاتی بررسی‌شده، هیچ مشتری احتمالی که هنوز خرید نکرده باشد ثبت نشده است.",
           suggestionEndpoint: "/marketing/agent/recovery/suggest",
           taskCreated: false,
           messageSent: false
