@@ -39,7 +39,7 @@ Required constraints and controls:
 - Append function verifies digest, expiry, closed state, message count/size limits, and role before inserting.
 - Read function verifies the same digest and returns only messages belonging to that exact session, ordered by sequence.
 - No function accepts a client-supplied tenant ID or arbitrary history.
-- Retention cleanup removes expired sessions and their messages after a documented retention window; deletion must not be triggered by an untrusted client.
+- Expired or closed sessions and their messages are opportunistically purged 30 days after expiry or closure during a later session-creation operation; the database fixes the retention boundary and buyers cannot select records for deletion.
 
 ## HTTP contract
 
