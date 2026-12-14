@@ -19,7 +19,8 @@ function createMarketingPool(
   role: "owner" | "manager" | "viewer" = "manager",
   allowedTenantId = tenantId,
   categoryCode: string | null = "apparel",
-  attributedOrderCounts: readonly [number, number] = [1, 2]
+  attributedOrderCounts: readonly [number, number] = [1, 2],
+  convertedLeadCount = 2
 ) {
   const statements: string[] = [];
   const client = {
@@ -62,7 +63,7 @@ function createMarketingPool(
             source_code: "ABC12345",
             lead_count: "4",
             customer_count: "2",
-            converted_lead_count: "2",
+            converted_lead_count: String(convertedLeadCount),
             order_count: String(attributedOrderCounts[0]),
             recorded_order_value: "1250000",
             currency_code: "IRR",
@@ -302,6 +303,21 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(response.body.analysis.findings[0]).toContain("تبدیل مشتریان بالقوه به مشتری ثبت شده");
     expect(response.body.analysis.findings[0]).toContain("سفارشی به این برنامه تبلیغاتی نسبت داده نشده");
     expect(response.body.analysis.findings[0]).not.toContain("مشتری خرید کرده");
+    expect(response.body.recovery.suggestedAction).toContain("به مشتری تبدیل نشده‌اند");
+  });
+
+  it("does not describe unconverted leads as customers who have not purchased", async () => {
+    const { pool } = createMarketingPool("manager", tenantId, "apparel", [0, 0], 0);
+    const app = await createApp(pool);
+    const response = await request(app).get("/marketing/agent/performance").query({ tenantId });
+
+    expect(response.status).toBe(200);
+    expect(response.body.analysis.metrics).toMatchObject({
+      convertedLeads: 0,
+      attributedOrders: 0
+    });
+    expect(response.body.analysis.findings[0]).toContain("تبدیل آن به مشتری ثبت نشده است");
+    expect(response.body.analysis.findings[0]).not.toContain("خریدی ثبت نشده");
     expect(response.body.recovery.suggestedAction).toContain("به مشتری تبدیل نشده‌اند");
   });
 
