@@ -14,7 +14,7 @@ const cases = [{
 
 describe("RINOVYX Persian model evaluation runner", () => {
   it("runs synthetic multi-turn cases and reports latency and token usage", async () => {
-    const fetchImpl = vi.fn()
+    const fetchImpl = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(new Response(JSON.stringify({
         choices: [{ message: { content: "چه محصولاتی می‌فروشید؟" } }],
         usage: { prompt_tokens: 20, completion_tokens: 8 }
@@ -44,8 +44,30 @@ describe("RINOVYX Persian model evaluation runner", () => {
     await expect(runEvaluation({ cases, endpoint: "https://example.com" })).rejects.toThrow(/loopback/u);
   });
 
+  it("rejects oversized evaluation suites before contacting the model", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    const tooManyCases = Array.from({ length: 31 }, (_, index) => ({
+      id: `case-${index}`,
+      character: "ario",
+      turns: [{ role: "user", content: "سلام" }]
+    }));
+    await expect(runEvaluation({ cases: tooManyCases, fetchImpl })).rejects.toThrow(/between 1 and 30/u);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("rejects an oversized user turn before contacting the model", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    const oversizedCases = [{
+      id: "too-long",
+      character: "ario",
+      turns: [{ role: "user", content: "x".repeat(8_001) }]
+    }];
+    await expect(runEvaluation({ cases: oversizedCases, fetchImpl })).rejects.toThrow(/oversized user turn/u);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("rejects invalid model output instead of scoring a fabricated result", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response("{}", { status: 200 }));
     await expect(runEvaluation({ cases, fetchImpl })).rejects.toThrow(/empty response/u);
   });
 });
