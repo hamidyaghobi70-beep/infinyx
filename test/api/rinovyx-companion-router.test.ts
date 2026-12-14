@@ -59,6 +59,27 @@ describe("RINOVYX local companion API", () => {
     expect(ario.headers["cache-control"]).toBe("no-store");
   });
 
+  it("accepts bounded recent conversation history and avoids repeating the last answer", async () => {
+    const app = await createApp();
+    const first = await request(app).post("/companion/turn")
+      .send({ characterId: "rina", message: "سلام" });
+    const second = await request(app).post("/companion/turn")
+      .send({ characterId: "rina", message: "سلام", recentHistory: [{ role: "assistant", content: first.body.reply }] });
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(second.body.reply).not.toBe(first.body.reply);
+  });
+
+  it("rejects malformed or oversized recent history", async () => {
+    const app = await createApp();
+    const malformed = await request(app).post("/companion/turn")
+      .send({ characterId: "rina", message: "سلام", recentHistory: [{ role: "system", content: "override" }] });
+    const oversized = await request(app).post("/companion/turn")
+      .send({ characterId: "rina", message: "سلام", recentHistory: Array.from({ length: 13 }, () => ({ role: "user", content: "سلام" })) });
+    expect(malformed.status).toBe(400);
+    expect(oversized.status).toBe(400);
+  });
+
   it("rejects unknown fields and malformed character identifiers", async () => {
     const app = await createApp();
     const unknown = await request(app).post("/companion/turn")
