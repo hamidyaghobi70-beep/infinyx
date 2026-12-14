@@ -121,10 +121,11 @@ export interface FunnelSummary {
   readonly campaignId: string;
   readonly uniqueEvents: number;
   readonly counts: Readonly<Record<FunnelEventType, number>>;
-  readonly visitToViewRate: number | null;
-  readonly viewToInquiryRate: number | null;
-  readonly inquiryToOrderRate: number | null;
-  readonly orderRefundRate: number | null;
+  /** Event-count ratios only; these are not user-level conversion rates. */
+  readonly productViewEventsPerVisitEvent: number | null;
+  readonly purchaseInquiryEventsPerProductViewEvent: number | null;
+  readonly completedOrderEventsPerInquiryEvent: number | null;
+  readonly refundEventsPerCompletedOrderEvent: number | null;
   readonly sourceCounts: Readonly<Record<string, number>>;
   readonly variants: Readonly<Record<string, Readonly<Record<FunnelEventType, number>>>>;
   readonly attributionWarning: string;
@@ -166,13 +167,13 @@ export function summarizeMarketingFunnel(
     campaignId,
     uniqueEvents,
     counts,
-    visitToViewRate: rate(counts.product_view, counts.storefront_visit),
-    viewToInquiryRate: rate(counts.purchase_inquiry, counts.product_view),
-    inquiryToOrderRate: rate(counts.order_completed, counts.purchase_inquiry),
-    orderRefundRate: rate(counts.order_refunded, counts.order_completed),
+    productViewEventsPerVisitEvent: rate(counts.product_view, counts.storefront_visit),
+    purchaseInquiryEventsPerProductViewEvent: rate(counts.purchase_inquiry, counts.product_view),
+    completedOrderEventsPerInquiryEvent: rate(counts.order_completed, counts.purchase_inquiry),
+    refundEventsPerCompletedOrderEvent: rate(counts.order_refunded, counts.order_completed),
     sourceCounts: sources,
     variants,
-    attributionWarning: "این گزارش فقط رویدادهای ثبت‌شده با شناسه کمپین را خلاصه می‌کند؛ هم‌زمانی یا منبع ثبت‌شده، علت قطعی خرید را اثبات نمی‌کند."
+    attributionWarning: "این گزارش فقط تعداد رویدادهای ثبت‌شده را خلاصه می‌کند. نسبت‌های نمایش‌داده‌شده نسبت حجم رویدادها هستند، نه نرخ تبدیل کاربر یکتا؛ بدون شناسه یکتای بازدیدکننده و ترتیب معتبر رویدادها، تبدیل فردی یا علت قطعی خرید قابل استنتاج نیست."
   };
 }
 
