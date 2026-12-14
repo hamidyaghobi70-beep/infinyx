@@ -31,7 +31,7 @@ describe("RINOVYX grounded marketing generation", () => {
     let captured: ModelCompletionRequest | undefined;
     const model = modelReturning([
       "مانتو با پارچه کتان؛ جزئیات جنس را پیش از انتخاب بررسی کن.",
-      "برای انتخاب مانتو، قد ۷۰ سانتی‌متر را با نیازت مقایسه کن.",
+      "قد ۷۰ سانتی‌متر برای انتخابت مهمه؟",
       "مانتو با پارچه کتان؛ اگر اندازه برایت مهم است، جزئیات ثبت‌شده را ببین."
     ], request => { captured = request; });
     const result = await new RinovyxMarketingGeneration(model).createDraft(context);
@@ -56,7 +56,7 @@ describe("RINOVYX grounded marketing generation", () => {
     const hanaContext = { ...context, character: "rina" as const, channel: "referral" as const };
     const model = modelReturning([
       "مانتو با پارچه کتان؛ جزئیات جنس را پیش از انتخاب بررسی کن.",
-      "برای انتخاب مانتو، قد ۷۰ سانتی‌متر را با نیازت مقایسه کن.",
+      "قد ۷۰ سانتی‌متر برای انتخابت مهمه؟",
       "مانتو با پارچه کتان؛ اگر اندازه برایت مهم است، جزئیات ثبت‌شده را ببین."
     ], request => { captured = request; });
     const result = await new RinovyxMarketingGeneration(model).createDraft(hanaContext);
@@ -75,7 +75,7 @@ describe("RINOVYX grounded marketing generation", () => {
     };
     const model = modelReturning([
       "مانتو با پارچه کتان؛ جنس را پیش از انتخاب بررسی کن.",
-      "برای انتخاب مانتو، قد ۷۰ سانتی‌متر را با نیازت مقایسه کن.",
+      "قد ۷۰ سانتی‌متر برای انتخابت مهمه؟",
       "مانتو با پارچه کتان؛ جزئیات ثبت‌شده را ببین."
     ], request => { captured = request; });
     const result = await new RinovyxMarketingGeneration(model).createDraft(privateContext);
@@ -103,10 +103,20 @@ describe("RINOVYX grounded marketing generation", () => {
     expect(result.mode).toBe("local_rules_no_external_ai");
   });
 
+  it("rejects a second variant that does not use a question angle", async () => {
+    const model = modelReturning([
+      "مانتو با پارچه کتان؛ جزئیات جنس را پیش از انتخاب بررسی کن.",
+      "قد ۷۰ سانتی‌متر را با نیازت مقایسه کن.",
+      "مانتو با پارچه کتان؛ اگر اندازه برایت مهم است، جزئیات ثبت‌شده را ببین."
+    ]);
+    const result = await new RinovyxMarketingGeneration(model).createDraft(context);
+    expect(result.mode).toBe("local_rules_no_external_ai");
+  });
+
   it("rejects unsupported numbers even when they contain a source number as a substring", async () => {
     const model = modelReturning([
       "مانتو با پارچه کتان؛ شماره مدل ۱۷۰ را بررسی کن.",
-      "برای انتخاب مانتو، قد ۷۰ سانتی‌متر را با نیازت مقایسه کن.",
+      "قد ۷۰ سانتی‌متر برای انتخابت مهمه؟",
       "مانتو با پارچه کتان؛ جزئیات ثبت‌شده را ببین."
     ]);
     const result = await new RinovyxMarketingGeneration(model).createDraft(context);
