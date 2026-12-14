@@ -30,7 +30,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).toContain("@media(max-width:820px)");
     expect(response.text).toContain("prefers-reduced-motion:reduce");
     expect(response.text).toContain("color:#08090a!important");
-    expect(response.text).toContain("#product-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))");
+    expect(response.text).toContain("#product-list{display:grid;grid-template-columns:minmax(0,1fr)");
     expect(response.text).toContain(".seller-product-manage summary");
     expect(response.text).toContain(".seller-product-management-controls");
     expect(response.text).toContain("@media(max-width:520px)");
