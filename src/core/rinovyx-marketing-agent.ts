@@ -539,7 +539,7 @@ export function createRinovyxMarketingDraft(
     ],
     website: [
       firstProductFact
-        ? characterFactLead + "\n\nمشخصات ثبت‌شده را در صفحه محصول با کالای واقعی تطبیق بده."
+        ? "در یک نگاه:\n" + characterFactLead + "\n\nمشخصات ثبت‌شده را در صفحه محصول با کالای واقعی تطبیق بده."
         : "اطلاعات محصول «" + marketingProductName + "» هنوز برای معرفی دقیق کافی نیست و باید تکمیل شود.",
       secondProductFact
         ? "جزئیات بیشتر برای ارزیابی «" + marketingProductName + "»:\n" + characterQuestionLead + "\n\nاین ویژگی را با نیاز و اولویت خودت تطبیق بده. همچنین " + categoryReviewHint + " را هم در صفحه محصول ببین."
