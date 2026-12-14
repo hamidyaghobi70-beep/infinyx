@@ -169,6 +169,14 @@ function safeDestination(value: string | null): string | null {
   }
 }
 
+function removeUntrustedInstructionSegments(value: string): string {
+  return value
+    .split(/[؛;.!؟\\n]+/u)
+    .filter(segment => !UNTRUSTED_INSTRUCTION_PATTERN.test(normalizeSellerClaimText(segment)))
+    .join("؛")
+    .trim();
+}
+
 function extractMarketingFacts(description: string): string[] {
   const normalized = description
     .replace(/[•●▪︎]/gu, ";")
@@ -354,7 +362,8 @@ export function createRinovyxMarketingDraft(
 ): RinovyxMarketingDraft {
   const storeName = clean(context.storeName, 160) || "فروشگاه";
   const productName = clean(context.productName, 160) || "محصول";
-  const productDescription = cleanMultiline(context.productDescription, 1000);
+  const rawProductDescription = cleanMultiline(context.productDescription, 1000);
+  const productDescription = removeUntrustedInstructionSegments(rawProductDescription);
   const businessDescription = clean(context.businessDescription, 500);
   const productCategory = clean(context.productCategory ?? null, 80);
   const destinationUrl = safeDestination(context.websiteUrl);
@@ -377,6 +386,7 @@ export function createRinovyxMarketingDraft(
   const productNameReviewReasons = collectClaimReviewReasons(productName);
   const storeNameReviewReasons = collectClaimReviewReasons(storeName);
   const productDescriptionReviewReasons = collectClaimReviewReasons(productDescription);
+  const productDescriptionContainsInstruction = UNTRUSTED_INSTRUCTION_PATTERN.test(normalizeSellerClaimText(rawProductDescription));
   const businessDescriptionReviewReasons = collectClaimReviewReasons(businessDescription);
   const categoryReviewReasons = collectClaimReviewReasons(productCategory);
   const claimReviewReasons = [
@@ -384,6 +394,7 @@ export function createRinovyxMarketingDraft(
       ...productNameReviewReasons,
       ...storeNameReviewReasons,
       ...productDescriptionReviewReasons,
+      ...(productDescriptionContainsInstruction ? ["توضیحات محصول شامل دستور نامرتبط بود؛ فقط بخش‌های مستقل و غیرمخرب برای پیش‌نویس نگه داشته شدند."] : []),
       ...businessDescriptionReviewReasons,
       ...categoryReviewReasons
     ])
