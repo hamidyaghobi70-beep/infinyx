@@ -20,7 +20,7 @@ describe("RINOVYX durable AI provider usage ledger migration 095", () => {
     expect(sql).toContain("UNIQUE (tenant_id, reservation_id)");
     const functions = sql.match(/CREATE FUNCTION public[.](rinovyx_[a-z0-9_]+)/gu) ?? [];
     expect(functions).toHaveLength(5);
-    expect(new Set(functions)).toHaveSize(5);
+    expect(new Set(functions).size).toBe(5);
     expect(sql).not.toMatch(/\n\n THEN\n/);
   });
 
