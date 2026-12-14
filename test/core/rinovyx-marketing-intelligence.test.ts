@@ -38,6 +38,18 @@ describe("RINOVYX marketing intelligence", () => {
     expect(result.publishMode).toBe("draft_only");
   });
 
+  it("recognizes declared child-product age, materials, components, and dimensions", () => {
+    const result = buildMarketingStrategy({
+      channel: "website",
+      productName: "اسباب بازی چوبی",
+      evidence: {
+        category: "اسباب‌بازی و محصولات کودک",
+        facts: ["رده سنی ۳ سال به بالا", "جنس چوب", "قطعات همراه شامل مهره‌ها", "ابعاد ۲۰ سانتی‌متر"]
+      }
+    });
+    expect(result.requiredEvidence).toEqual([]);
+  });
+
   it("uses a purchase-intent goal without claiming sales causality", () => {
     const result = buildMarketingStrategy({
       channel: "referral",
