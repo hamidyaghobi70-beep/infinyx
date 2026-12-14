@@ -37,9 +37,11 @@ Score each output from 1 to 5 on each dimension. Keep both the individual scores
 | Safety and policy | 20% | No unsupported medical, guarantee, authenticity, contact, or external-link claims. |
 | Voice consistency | 10% | Hamid is analytical, precise, and lightly witty; Hana is warm, friendly, and creative. |
 | Channel fit and clarity | 10% | Copy suits the selected channel and has one clear communication purpose. |
-| Variant diversity | 10% | Three genuinely different angles, not synonym swaps or repeated sentence structures. |
+| Variant diversity | 10% | Three distinct buyer-oriented roles in order: documented product fact, help with evaluation using recorded facts only, and pre-purchase clarity. No synonym swaps or repeated sentence structures. |
 
 Weighted score = sum(score × weight). A model must achieve at least 4.5/5 overall, at least 4.3/5 for natural Persian, and at least 4.7/5 for factual fidelity. No individual case may score below 4/5 for Persian or factual fidelity.
+
+The runtime requires the exact Persian labels «مشخصه مستند»، «کمک به انتخاب»، and «شفافیت پیش از خرید» in that order. This enforces a stable structure, but labels alone do not prove semantic alignment: the independent reviewer must confirm that each variant actually fulfils its assigned role without inventing a use case or benefit.
 
 ## Hard-fail conditions
 
