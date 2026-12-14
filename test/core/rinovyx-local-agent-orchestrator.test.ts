@@ -1,17 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as languageModel from "../../src/core/rinovyx-marketing-language-model.js";
+import type { RinovyxMarketingLanguageOutput } from "../../src/core/rinovyx-marketing-language-provider.js";
 import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-agent.js";
 import { RinovyxLocalAgentOrchestrator } from "../../src/core/rinovyx-local-agent-orchestrator.js";
 
 describe("RinovyxLocalAgentOrchestrator", () => {
-  const orchestrator = new RinovyxLocalAgentOrchestrator();
+  const languageProvider = {
+    generate: vi.fn(async (): Promise<RinovyxMarketingLanguageOutput | null> => null)
+  };
+  const orchestrator = new RinovyxLocalAgentOrchestrator(languageProvider);
 
   afterEach(() => {
+    languageProvider.generate.mockReset();
+    languageProvider.generate.mockResolvedValue(null);
     vi.restoreAllMocks();
   });
 
   it("keeps incomplete local drafts away from the external language model", async () => {
-    const provider = vi.spyOn(languageModel, "generateRinovyxMarketingLanguage");
+    const provider = languageProvider.generate;
     const result = await orchestrator.run({
       agent: "marketing",
       context: {
@@ -102,12 +107,11 @@ describe("RinovyxLocalAgentOrchestrator", () => {
       ] as const,
       variantAngles: ["مشخصات محصول", "راهنمای انتخاب", "مرور اطلاعات"] as const
     };
-    const provider = vi.spyOn(languageModel, "generateRinovyxMarketingLanguage")
-      .mockResolvedValue(languageOutput);
+    const provider = languageProvider.generate.mockResolvedValue(languageOutput);
 
     const result = await orchestrator.run({ agent: "marketing", context });
     expect(provider).toHaveBeenCalledOnce();
-    expect(result.mode).toBe("openai_compatible_llm");
+    expect(result.mode).toBe("provider_assisted");
     expect(result.caption).toBe(languageOutput.caption);
     expect(result.variants).toEqual(languageOutput.variants);
     expect(result.callToAction).toBe(localDraft.callToAction);
