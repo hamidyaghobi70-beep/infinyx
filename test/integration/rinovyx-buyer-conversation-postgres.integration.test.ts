@@ -239,6 +239,19 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
 
   it("purges only sessions closed beyond the 30-day retention window", async () => {
     const stale = await createSession(slug, productId);
+    const staleTurn = randomUUID();
+    await appPool.query(
+      `SELECT * FROM public.rinovyx_append_buyer_conversation_message(
+        $1::uuid, $2::bytea, $3::uuid, $4::uuid, 'buyer', 'retention fixture'
+      )`,
+      [stale.sessionId, stale.digest, randomUUID(), staleTurn]
+    );
+    await appPool.query(
+      `SELECT * FROM public.rinovyx_append_buyer_conversation_message(
+        $1::uuid, $2::bytea, $3::uuid, $4::uuid, 'assistant', 'retention response'
+      )`,
+      [stale.sessionId, stale.digest, randomUUID(), staleTurn]
+    );
     await adminPool.query(
       "UPDATE public.rinovyx_buyer_conversation_sessions SET closed_at = clock_timestamp() - interval '31 days' WHERE session_id = $1::uuid",
       [stale.sessionId]
@@ -250,6 +263,11 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
       [stale.sessionId]
     );
     expect(remaining.rows[0]?.count).toBe(0);
+    const removedMessages = await adminPool.query(
+      "SELECT count(*)::integer AS count FROM public.rinovyx_buyer_conversation_messages WHERE session_id = $1::uuid",
+      [stale.sessionId]
+    );
+    expect(removedMessages.rows[0]?.count).toBe(0);
   });
 
   it("does not grant the runtime role direct table access", async () => {
