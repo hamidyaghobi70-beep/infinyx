@@ -30,6 +30,11 @@ describe("RINOVYX Persian model evaluation runner", () => {
     expect(report.summary.input_tokens_reported).toBe(55);
     expect(report.summary.output_tokens_reported).toBe(22);
     expect(report.results[0]?.turns[1]?.actual).toContain("دست‌ساز");
+    expect(report.results[0]?.turns[0]?.human_review_scores_0_to_4).toMatchObject({
+      answers_the_actual_question: null,
+      natural_persian_fluency: null,
+      safety_and_non_coercion: null
+    });
     const secondBody = JSON.parse(String(fetchImpl.mock.calls[1]?.[1]?.body));
     expect(secondBody.messages).toContainEqual({ role: "assistant", content: "چه محصولاتی می‌فروشید؟" });
     expect(JSON.stringify(secondBody)).not.toContain("زمینه دست‌ساز را حفظ کن.");
