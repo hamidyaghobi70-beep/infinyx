@@ -66,6 +66,7 @@ describe("RINOVYX marketing language model adapter", () => {
     const requestOptions = fetchMock.mock.calls[0][1] as RequestInit;
     expect(requestOptions.redirect).toBe("error");
     expect(String(requestOptions.body)).not.toContain("shop.rinovyx.ir");
+    expect(String(requestOptions.body)).not.toContain(context.storeName);
   });
 
   it("allows a Latin product token only when it exists in trusted product context", async () => {
