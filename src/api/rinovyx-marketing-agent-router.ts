@@ -6,7 +6,8 @@ import type { Pool } from "pg";
 import { getAuthenticatedPrincipal, type AuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { type RinovyxMarketingChannel, type RinovyxMarketingProductContext } from "../core/rinovyx-marketing-engine.js";
 import type { RinovyxCharacter } from "../core/rinovyx-marketing-persona.js";
-import type { RinovyxMarketingUsageGuard } from "../core/rinovyx-marketing-language-model.js";
+import type { RinovyxMarketingUsageGuard } from "../core/rinovyx-marketing-language-provider.js";
+import { RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER } from "../core/rinovyx-marketing-language-model.js";
 import { RinovyxLocalAgentOrchestrator } from "../core/rinovyx-local-agent-orchestrator.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError, type TenantTransaction } from "../persistence/tenant-transaction.js";
@@ -143,7 +144,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
-  const orchestrator = new RinovyxLocalAgentOrchestrator();
+  const orchestrator = new RinovyxLocalAgentOrchestrator(RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER);
   const marketingOperationGateway = new RinovyxAgentOperationGateway({
     execute: async (agentId, operation, payload) => {
       if (agentId !== "marketing" || operation !== "marketing.content_draft" ||
