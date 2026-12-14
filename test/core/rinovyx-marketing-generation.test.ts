@@ -76,7 +76,7 @@ describe("RINOVYX grounded marketing generation", () => {
     const model = modelReturning([
       "مانتو با پارچه کتان؛ جنس را پیش از انتخاب بررسی کن.",
       "قد ۷۰ سانتی‌متر برای انتخابت مهمه؟",
-      "مانتو با پارچه کتان؛ جزئیات ثبت‌شده را ببین."
+      "مانتو با پارچه کتان؛ اگر اندازه مهم است، جزئیات ثبت‌شده را بررسی کن."
     ], request => { captured = request; });
     const result = await new RinovyxMarketingGeneration(model).createDraft(privateContext);
     expect(result.mode).toBe("model_generated_with_local_safety");
