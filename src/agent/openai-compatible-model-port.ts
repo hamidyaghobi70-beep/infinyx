@@ -50,7 +50,7 @@ export class OpenAiCompatibleModelPort implements ModelPort {
     if (endpoint.protocol !== "https:") {
       throw new TypeError("The model endpoint must be a valid HTTPS URL.");
     }
-    if (endpoint.username || endpoint.password || endpoint.hash ||
+    if (endpoint.username || endpoint.password || endpoint.hash || endpoint.search ||
         !options.model.trim() || options.model.length > 160 ||
         !options.apiKey.trim() || options.apiKey.length > 4096) {
       throw new TypeError("The model provider configuration is invalid.");
