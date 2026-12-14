@@ -346,9 +346,18 @@ export function createRinovyxMarketingDraft(
     "سلام دوست عزیزم",
     "سلام دوست عزیزم"
   ];
-  const characterVoiceLine = character === "ario"
-    ? "بیاییم دقیق و روشن، فقط بر پایه اطلاعات ثبت‌شده پیش برویم."
-    : "با هم یک معرفی صمیمی و دلنشین، بر پایه اطلاعات ثبت‌شده آماده کنیم.";
+  // Distinct voice cues keep each variant recognizably in character without repeating one preamble.
+  const characterVoiceLines: readonly [string, string, string] = character === "ario"
+    ? [
+        "اول واقعیت محصول را روشن کنیم؛ متن خوب باید دقیق و قابل دفاع باشد.",
+        "برای انتخاب بهتر، روی مشخصات ثبت‌شده تمرکز کنیم و چیزی را حدس نزنیم.",
+        "بیاییم پیام را کوتاه، شفاف و متناسب با اطلاعات واقعی محصول نگه داریم."
+      ]
+    : [
+        "بیاییم این محصول را با زبانی روان و دلنشین، همان‌طور که هست معرفی کنیم.",
+        "گاهی یک توضیح روشن و خوش‌خوان، انتخاب را برای مخاطب ساده‌تر می‌کند.",
+        "می‌خواهم معرفی محصول هم صمیمی باشد و هم به جزئیات واقعی وفادار بماند."
+      ];
   const productSticker = selectProductSticker(marketingProductCategory, marketingProductName);
   const categoryGuidance = getCategoryMarketingGuidance(marketingProductCategory);
   const callToAction = buildCallToAction(destinationUrl, marketingProductName);
@@ -384,7 +393,7 @@ export function createRinovyxMarketingDraft(
   };
   const variantAngles = variantAnglesByChannel[context.channel];
   const variants = channelBodies[context.channel].map((body, index) =>
-    greetings[index] + "\n\n" + characterVoiceLine + " " + body + " " + productSticker
+    greetings[index] + "\n\n" + characterVoiceLines[index] + " " + body + " " + productSticker
   ) as [string, string, string];
 
 
