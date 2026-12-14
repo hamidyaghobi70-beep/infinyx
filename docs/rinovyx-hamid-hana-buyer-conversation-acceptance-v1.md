@@ -92,4 +92,4 @@ For every character/scenario pair, record:
 
 ## Current status
 
-**Not yet accepted.** The conversation core and unit-level safety tests are being added. The authenticated buyer-facing API, durable conversation/session handling, approved model-provider activation, full 60-transcript execution, and independent human review remain separate acceptance gates. No live provider access or paid model call is enabled by this document.
+**Not yet accepted.** The buyer conversation core, durable PostgreSQL sessions/messages, public API, gated storefront client, unit tests, PostgreSQL integration coverage, and browser cookie/isolation checks are implemented or under CI verification. The live model provider remains deliberately disabled until tenant-aware usage reservation, spend caps, token settlement, and unknown-outcome reconciliation exist. The 60 paired multi-turn transcripts and two independent human reviews have not been executed. No live provider access or paid model call is enabled by this document.
