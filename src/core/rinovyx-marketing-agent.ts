@@ -177,21 +177,40 @@ function extractMarketingFacts(description: string): string[] {
   return unique.slice(0, 3).map(part => part.length > 180 ? part.slice(0, 177).trimEnd() + "…" : part);
 }
 
-function buildFactLedHook(productName: string, fact: string): string {
+function buildFactLedHook(
+  character: RinovyxCharacter,
+  productName: string,
+  fact: string
+): string {
   const normalized = normalizeSellerClaimText(fact);
-  if (/(سانتی.?متر|میلی.?متر|ابعاد|اندازه|سایز|ظرفیت|وزن|حجم|\d|[۰-۹٠-٩])/u.test(normalized)) {
-    return "قبل از انتخاب، این مشخصه دقیق را ببین: " + fact;
+  if (/(سانتی.?متر|میلی.?متر|ابعاد|اندازه|سایز|ظرفیت|وزن|حجم|\\d|[۰-۹٠-٩])/u.test(normalized)) {
+    return character === "ario"
+      ? "مشخصه قابل‌اندازه‌گیری: " + fact
+      : "اگه اندازه و مقدار برات مهمه، این مشخصه رو ببین: " + fact;
   }
   if (/(جنس|متریال|پارچه|چرم|فلز|چوب|سرامیک|پنبه|پلی.?استر)/u.test(normalized)) {
-    return "جنس و متریال محصول را از روی اطلاعات ثبت‌شده بشناس: " + fact;
+    return character === "ario"
+      ? "جنس و متریال ثبت‌شده: " + fact
+      : "بیا جنس محصول رو از روی توضیح فروشگاه بشناسیم: " + fact;
   }
   if (/(ترکیبات|مواد اولیه|ترکیب|حساسیت.?زا)/u.test(normalized)) {
-    return "ترکیبات ثبت‌شده را پیش از انتخاب بررسی کن: " + fact;
+    return character === "ario"
+      ? "ترکیبات ثبت‌شده برای بررسی: " + fact
+      : "قبل از انتخاب، بیا ترکیباتی رو ببینیم که فروشگاه ثبت کرده: " + fact;
   }
   if (/(رنگ|مدل|طرح|نقش)/u.test(normalized)) {
-    return "اگر رنگ و مدل در انتخابت مهم است، این جزئیات ثبت شده: " + fact;
+    return character === "ario"
+      ? "جزئیات ظاهری ثبت‌شده: " + fact
+      : "اگه رنگ و مدل برات مهمه، این جزئیات رو ببین: " + fact;
   }
-  return "یک نکته واقعی درباره «" + productName + "»: " + fact;
+  if (/(بافت|سبک|نرم|روزانه)/u.test(normalized)) {
+    return character === "ario"
+      ? "ویژگی ثبت‌شده برای شناخت محصول: " + fact
+      : "بیا از ویژگی‌ای شروع کنیم که شاید در انتخابت مهم باشه: " + fact;
+  }
+  return character === "ario"
+    ? "نکته قابل اتکا درباره «" + productName + "»: " + fact
+    : "بیا از این ویژگی ثبت‌شده درباره «" + productName + "» شروع کنیم: " + fact;
 }
 
 function selectProductSticker(category: string, productName: string): string {
@@ -428,11 +447,10 @@ export function createRinovyxMarketingDraft(
     ? buildFactLedHook(marketingProductName, firstProductFact)
     : "برای معرفی دقیق «" + marketingProductName + "»، هنوز یک مشخصه روشن از توضیحات فروشگاه در دسترس نیست.";
   const summaryPrompt = "اطلاعات ثبت‌شده فعلی برای معرفی کامل کافی نیست؛ پیش از تصمیم، مشخصات و شرایط خرید را در صفحه رسمی بررسی کن.";
-  const decisionPrompt = "برای تصمیم نهایی، " + categoryReviewHint + " را با نیازت تطبیق بده و قیمت و شرایط روز را در صفحه رسمی بررسی کن.";
   // Character identity shapes the reasoning and invitation, not only the opening line.
-  const characterFactLead = character === "ario"
-    ? (firstProductFact ? "نکته قابل اتکا: " + firstProductFact : factLedHook)
-    : (firstProductFact ? "بیا اول این ویژگی ثبت‌شده رو ببینیم: " + firstProductFact : factLedHook);
+  const characterFactLead = firstProductFact
+    ? buildFactLedHook(character, marketingProductName, firstProductFact)
+    : factLedHook;
   const characterQuestionLead = secondProductFact
     ? (character === "ario"
       ? "برای بررسی دقیق‌تر، این مشخصه را با نیازت مقایسه کن: " + secondProductFact
@@ -456,7 +474,7 @@ export function createRinovyxMarketingDraft(
         : missingFactPrompt,
       firstProductFact && decisionProductFact
         ? characterDecisionLead + " برای بررسی شرایط و جزئیات، ویترین رسمی RINOVYX را ببین: " + callToAction
-        : (firstProductFact ? decisionPrompt : summaryPrompt) + " " + callToAction
+        : (firstProductFact ? characterDecisionLead : summaryPrompt) + " " + callToAction
     ],
     website: [
       firstProductFact
@@ -467,7 +485,7 @@ export function createRinovyxMarketingDraft(
         : missingFactPrompt,
       firstProductFact && decisionProductFact
         ? characterDecisionLead + "\n\nپیش از خرید، قیمت و شرایط روز را در صفحه رسمی بررسی کن. " + callToAction
-        : (firstProductFact ? decisionPrompt : summaryPrompt) + " " + callToAction
+        : (firstProductFact ? characterDecisionLead : summaryPrompt) + " " + callToAction
     ],
     referral: [
       firstProductFact
@@ -478,7 +496,7 @@ export function createRinovyxMarketingDraft(
         : missingFactPrompt,
       firstProductFact && decisionProductFact
         ? characterDecisionLead + " " + callToAction
-        : (firstProductFact ? decisionPrompt : summaryPrompt) + " " + callToAction
+        : (firstProductFact ? characterDecisionLead : summaryPrompt) + " " + callToAction
     ],
     offline: [
       firstProductFact
@@ -489,7 +507,7 @@ export function createRinovyxMarketingDraft(
         : missingFactPrompt,
       firstProductFact && decisionProductFact
         ? characterDecisionLead + "\nبرای بررسی شرایط روز، کد QR را اسکن کن."
-        : (firstProductFact ? decisionPrompt : summaryPrompt) + " برای مشاهده صفحه رسمی، کد QR را اسکن کن."
+        : (firstProductFact ? characterDecisionLead : summaryPrompt) + " برای مشاهده صفحه رسمی، کد QR را اسکن کن."
     ]
   };
   const variantAngles = variantAnglesByChannel[context.channel];
