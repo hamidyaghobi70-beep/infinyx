@@ -98,10 +98,10 @@ const DOMAIN_CONFUSABLES: Readonly<Record<string, string>> = {
 
 function normalizeSellerClaimText(value: string): string {
   return value.normalize("NFKC")
-    .replace(/[\\u3002\\uff0e\\uff61]/gu, ".")
-    .replace(/[\\u200c]/gu, " ")
-    .replace(/\\p{Default_Ignorable_Code_Point}/gu, "")
-    .replace(/[\\u064b-\\u065f\\u0670]/gu, "")
+    .replace(/[\u3002\uff0e\uff61]/gu, ".")
+    .replace(/\u200c/gu, " ")
+    .replace(/\p{Default_Ignorable_Code_Point}/gu, "")
+    .replace(/[\u064b-\u065f\u0670]/gu, "")
     .replace(/[аероcхуіјкмтвнгѕӏαεορχυικμτν]/gu, character => DOMAIN_CONFUSABLES[character] ?? character)
     .replace(/ي/gu, "ی")
     .replace(/ك/gu, "ک")
