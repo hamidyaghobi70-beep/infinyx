@@ -126,8 +126,8 @@ export class OpenAiCompatibleCompanionProvider implements RinovyxCompanionModelP
     const isLoopbackHost = endpoint.hostname === "localhost"
       || endpoint.hostname === "127.0.0.1"
       || endpoint.hostname === "[::1]";
-    if (options.apiKey && endpoint.protocol !== "https:" && !isLoopbackHost) {
-      throw new TypeError("Bearer credentials require HTTPS unless the endpoint is loopback.");
+    if (endpoint.protocol !== "https:" && !isLoopbackHost) {
+      throw new TypeError("Remote inference endpoints require HTTPS; HTTP is permitted only for loopback.");
     }
     if (!options.modelByTier.efficient.trim() || !options.modelByTier.advanced.trim()) {
       throw new TypeError("Both model tiers must be configured.");
