@@ -223,7 +223,8 @@ export class PostgresRacTaskRepository {
         lease?.leaseExpiresAt ?? null, next.lastErrorCode ?? null,
         context.tenantId, taskId, expectedVersion]
     );
-    if (updated.length !== 1) throw new RacTaskConflictError();
-    return mapRacTaskRow(updated[0]);
+    const persisted = updated[0];
+    if (updated.length !== 1 || !persisted) throw new RacTaskConflictError();
+    return mapRacTaskRow(persisted);
   }
 }
