@@ -18,6 +18,26 @@
   const names = { ario: "حمید", rina: "هانا" };
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
+  async function loadCompanionPortraits() {
+    const portraitImages = [...document.querySelectorAll("[data-companion-portrait]")];
+    if (!portraitImages.length) return;
+    try {
+      const response = await fetch("/images/rinovyx-hamid-hana.jpg.base64", { cache: "force-cache", credentials: "same-origin" });
+      if (!response.ok) throw new Error("portrait_unavailable");
+      const encoded = (await response.text()).trim();
+      if (!/^[A-Za-z0-9+/]+={0,2}$/u.test(encoded)) throw new Error("portrait_invalid");
+      const source = "data:image/jpeg;base64," + encoded;
+      for (const image of portraitImages) {
+        image.src = source;
+        image.addEventListener("error", () => { image.hidden = true; }, { once: true });
+      }
+    } catch {
+      for (const image of portraitImages) image.hidden = true;
+      for (const fallback of document.querySelectorAll(".avatar-fallback")) fallback.style.display = "grid";
+    }
+  }
+  loadCompanionPortraits();
+
   function speak(value) {
     if (!voiceOutput.checked || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
