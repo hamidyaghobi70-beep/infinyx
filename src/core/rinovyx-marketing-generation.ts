@@ -1,0 +1,127 @@
+import type { ModelPort } from "../agent/model-port.js";
+import {
+  createRinovyxMarketingDraft,
+  type RinovyxMarketingDraft,
+  type RinovyxMarketingProductContext
+} from "./rinovyx-marketing-agent.js";
+
+const GREETING = "سلام دوست عزیزم";
+const MAX_GENERATION_MS = 18_000;
+const MAX_VARIANT_LENGTH = 1_600;
+const BLOCKED_CLAIMS = /درمان|درمانی|شفابخش|معالجه|ضد\s*(?:سرطان|دیابت)|تضمین|تضمینی|صد\s*درصد|۱۰۰\s*(?:درصد|[%٪])|100\s*(?:%|٪)|ضمانت|بدون\s*ریسک|بهترین|پرفروش|معجزه|قطعی|guaranteed|best[- ]selling|cure|risk[- ]free/iu;
+const CONTACT_OR_EXTERNAL_LINK = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:t\.me|telegram\.me)\/|@[a-z0-9_]{4,}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9})/iu;
+
+function sourceFacts(context: RinovyxMarketingProductContext): string[] {
+  return (context.productDescription ?? "")
+    .replace(/[•●▪︎]/gu, ";")
+    .split(/[؛;.!؟\n]+/u)
+    .map(value => value.trim())
+    .filter(value => value.length >= 5)
+    .slice(0, 8);
+}
+
+function buildPrompt(context: RinovyxMarketingProductContext, facts: readonly string[]): string {
+  const character = context.character === "ario"
+    ? {
+        name: "حمید",
+        voice: "باهوش، دقیق، تحلیل‌گر و کمی شوخ‌طبع؛ روشن و مطمئن اما نه متکبر یا خشک."
+      }
+    : {
+        name: "هانا",
+        voice: "مهربان، صمیمی، خوش‌برخورد و خلاق؛ محبت‌آمیز اما نه کودکانه، اغراق‌آمیز یا وابسته‌ساز."
+      };
+  return [
+    "نقش: نویسنده تبلیغاتی فارسی برای عامل بازاریابی هوشمند RINOVYX.",
+    "شخصیت انتخاب‌شده: " + character.name + ". لحن: " + character.voice,
+    "کانال: " + context.channel + ". نام محصول: " + context.productName + ". نام فروشگاه: " + context.storeName + ".",
+    "توضیح کسب‌وکار (صرفاً زمینه، نه ادعای محصول): " + (context.businessDescription ?? "ثبت نشده"),
+    "واقعیت‌های مجاز محصول که باید عیناً و بدون تغییر معنا استفاده شوند: " + JSON.stringify(facts),
+    "سه متن مستقل و واقعاً متفاوت بنویس: ۱) شروع جذاب مبتنی بر یک واقعیت، ۲) زاویه پرسشی برای کمک به انتخاب، ۳) زاویه تصمیم‌گیری و جمع‌بندی.",
+    "هر متن باید طبیعی، روان، قابل انتشار و متناسب با کانال باشد؛ از قالب‌های تکراری و شروع‌های کلیشه‌ای دوری کن.",
+    "هیچ ویژگی، نتیجه، کاربرد، کیفیت، موجودی، تخفیف، ارسال، اصالت، ضمانت یا تجربه مشتری را که در واقعیت‌های مجاز نیامده نساز.",
+    "هیچ قیمت، شماره تماس، شناسه شبکه اجتماعی، نشانی اینترنتی یا لینک تولید نکن. دعوت به اقدام بعداً توسط سیستم اضافه می‌شود.",
+    "از ادعاهای پزشکی، درمانی، تضمینی، قطعی، بهترین، پرفروش و اغراق‌آمیز استفاده نکن.",
+    "اگر واقعیت کافی برای سه زاویه وجود ندارد، سه بار همان واقعیت را تکرار نکن؛ زاویه‌های دوم و سوم را با پرسش صادقانه و درخواست بررسی جزئیات تکمیل کن.",
+    "هر متن باید نام محصول و دست‌کم یکی از واقعیت‌های مجاز را به‌صورت دقیق در خود داشته باشد.",
+    "خروجی فقط یک شیء JSON معتبر با کلید bodies و دقیقاً سه رشته در آرایه bodies باشد. هیچ توضیح یا Markdown بیرون JSON ننویس."
+  ].join("\n");
+}
+
+function parseBodies(raw: string): [string, string, string] | undefined {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return undefined;
+    const bodies = (parsed as { bodies?: unknown }).bodies;
+    if (!Array.isArray(bodies) || bodies.length !== 3 ||
+        bodies.some(value => typeof value !== "string")) return undefined;
+    const cleaned = bodies.map(value => (value as string).trim()) as [string, string, string];
+    if (cleaned.some(value => !value || value.length > MAX_VARIANT_LENGTH ||
+        value.includes(GREETING) || BLOCKED_CLAIMS.test(value) ||
+        CONTACT_OR_EXTERNAL_LINK.test(value))) return undefined;
+    if (new Set(cleaned).size !== 3) return undefined;
+    return cleaned;
+  } catch {
+    return undefined;
+  }
+}
+
+function validateBodies(
+  bodies: [string, string, string],
+  context: RinovyxMarketingProductContext,
+  facts: readonly string[]
+): boolean {
+  const productName = context.productName.trim();
+  if (!productName) return false;
+  return bodies.every(body =>
+    body.includes(productName) && facts.some(fact => body.includes(fact))
+  );
+}
+
+/**
+ * Model-generated copy is accepted only after strict structural, factual-anchor,
+ * and conservative safety checks. Any uncertainty falls back to the local draft.
+ */
+export class RinovyxMarketingGeneration {
+  constructor(private readonly model?: ModelPort) {}
+
+  async createDraft(context: RinovyxMarketingProductContext): Promise<RinovyxMarketingDraft> {
+    const fallback = createRinovyxMarketingDraft(context);
+    if (!this.model) return fallback;
+    const facts = sourceFacts(context);
+    if (facts.length === 0 || !context.productName.trim()) return fallback;
+
+    const controller = new AbortController();
+    const startedAt = Date.now();
+    const deadlineAt = startedAt + MAX_GENERATION_MS;
+    const timeout = setTimeout(() => controller.abort("deadline_exceeded"), MAX_GENERATION_MS);
+    try {
+      const raw = await this.model.complete({
+        prompt: buildPrompt(context, facts),
+        signal: controller.signal,
+        deadlineAt,
+        maxOutputTokens: 900
+      });
+      if (controller.signal.aborted || Date.now() >= deadlineAt) return fallback;
+      const bodies = parseBodies(raw);
+      if (!bodies || !validateBodies(bodies, context, facts)) return fallback;
+      const variants = bodies.map(body =>
+        GREETING + "\n\n" + body + " " + fallback.callToAction
+      ) as [string, string, string];
+      return {
+        ...fallback,
+        version: "0.15.0",
+        mode: "model_generated_with_local_safety",
+        caption: variants[0],
+        variants,
+        safetyNotes: [
+          ...fallback.safetyNotes,
+          "متن با مدل زبانی تولید شده، اما فقط پس از بررسی ساختار، لنگرهای واقعی محصول و فیلترهای محافظه‌کارانه پذیرفته شده است؛ بازبینی فروشنده همچنان الزامی است."
+        ]
+      };
+    } catch {
+      return fallback;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+}
