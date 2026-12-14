@@ -97,16 +97,21 @@ const DOMAIN_CONFUSABLES: Readonly<Record<string, string>> = {
 };
 
 function normalizeSellerClaimText(value: string): string {
-  return value.normalize("NFKC").toLocaleLowerCase("fa-IR")
-    .replace(/[\u3002\uff0e\uff61]/gu, ".")
+  return value.normalize("NFKC")
     .replace(/\u200c/gu, " ")
     .replace(/\p{Default_Ignorable_Code_Point}/gu, "")
     .replace(/[\u064b-\u065f\u0670]/gu, "")
-    .replace(/[аероcхуіјкмтвнгѕӏαεορχυικμτν]/gu, character => DOMAIN_CONFUSABLES[character] ?? character)
     .replace(/ي/gu, "ی")
     .replace(/ك/gu, "ک")
     .replace(/[۰-۹]/gu, digit => String(digit.charCodeAt(0) - 0x06f0))
-    .replace(/[٠-٩]/gu, digit => String(digit.charCodeAt(0) - 0x0660));
+    .replace(/[٠-٩]/gu, digit => String(digit.charCodeAt(0) - 0x0660))
+    .toLocaleLowerCase("fa-IR");
+}
+
+function normalizeContactDetectionText(value: string): string {
+  return normalizeSellerClaimText(value)
+    .replace(/[\u3002\uff0e\uff61]/gu, ".")
+    .replace(/[аероcхуіјкмтвнгѕӏαεορχυικμτν]/gu, character => DOMAIN_CONFUSABLES[character] ?? character);
 }
 
 const MEDICAL_CLAIM_PATTERN = /درمان|درمانی|شفابخش|معالجه|ضد\s*(?:سرطان|دیابت)|رفع\s*(?:بیماری|سرطان|دیابت)|cure|treats?\s+disease|medical\s+claim/iu;
@@ -116,7 +121,7 @@ const AUTHENTICITY_CLAIM_PATTERN = /(?:^|[^\p{L}\p{N}])(?:اصل(?:ی)?|اورج
 const DIRECT_CONTACT_OR_EXTERNAL_LINK_PATTERN = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:[a-z0-9-]+\.)*(?:t\.me|telegram\.me|wa\.me|whatsapp\.com|instagram\.com|facebook\.com|fb\.com|tiktok\.com|twitter\.com|x\.com|linkedin\.com|youtube\.com|youtu\.be|rubika\.(?:ir|com)|eitaa\.(?:ir|com)|ble\.ir|bale\.ai|aparat\.com|gap\.im)(?:\/|(?=\b))|@[a-z0-9_]{4,}|(?:اینستاگرام|instagram|تلگرام|telegram|واتساپ|whatsapp|روبیکا|rubika|ایتا|eitaa|بله|bale|گپ|gap|تیک.?تاک|tiktok|توییتر|twitter|ایکس|\bx\b|لینکدین|linkedin|آپارات|aparat)\s*(?:آیدی|شناسه|نام\s*کاربری|id|username)?\s*[:：]\s*@?[a-z0-9._-]{3,}|(?:\+|00)\s*\d(?:[\s().-]*\d){6,14}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9})/iu;
 
 function hasDirectContactOrExternalLink(value: string): boolean {
-  return DIRECT_CONTACT_OR_EXTERNAL_LINK_PATTERN.test(normalizeSellerClaimText(value));
+  return DIRECT_CONTACT_OR_EXTERNAL_LINK_PATTERN.test(normalizeContactDetectionText(value));
 }
 
 function hasSensitiveSellerClaim(value: string): boolean {
