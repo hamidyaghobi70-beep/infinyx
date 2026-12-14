@@ -435,7 +435,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
 
 describe("RINOVYX conversational brand voice", () => {
 
-  it("uses a restrained category-appropriate sticker without replacing the actual product name", () => {
+  it("keeps promotional copy plain without decorative product stickers", () => {
     const decor = createRinovyxMarketingDraft({
       ...base,
       productName: "تابلو عکس",
@@ -443,12 +443,11 @@ describe("RINOVYX conversational brand voice", () => {
       productDescription: "تابلو عکس با طرح ثبت‌شده در مشخصات فروشگاه."
     });
     expect(decor.variants.map(variant => variant.split("\n\n")[0])).toEqual(expectedGreetings);
-    expect(decor.variants[0]).toContain("🖼️");
     expect(decor.variants[0]).toContain("تابلو عکس");
-    expect(decor.variants.join(" ")).not.toContain("✨ تابلو عکس");
+    expect(decor.variants.join(" ")).not.toMatch(/[🧴👗🍽️📚💍🖼️🧸✨]/u);
     const beauty = createRinovyxMarketingDraft(base);
-    expect(beauty.variants[0]).toContain("🧴");
     expect(beauty.variants[0]).toContain("کرم مرطوب‌کننده");
+    expect(beauty.variants.join(" ")).not.toMatch(/[🧴👗🍽️📚💍🖼️🧸✨]/u);
   });
 
   it("always opens every generated promotional variant with the required greeting", () => {
