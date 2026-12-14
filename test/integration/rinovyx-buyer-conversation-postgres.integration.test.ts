@@ -237,6 +237,21 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
     )).rejects.toMatchObject({ code: "P0002" });
   });
 
+  it("purges only sessions closed beyond the 30-day retention window", async () => {
+    const stale = await createSession(slug, productId);
+    await adminPool.query(
+      "UPDATE public.rinovyx_buyer_conversation_sessions SET closed_at = clock_timestamp() - interval '31 days' WHERE session_id = $1::uuid",
+      [stale.sessionId]
+    );
+    const currentSession = await createSession(slug, productId);
+    expect(currentSession.row.session_id).toBe(currentSession.sessionId);
+    const remaining = await adminPool.query(
+      "SELECT count(*)::integer AS count FROM public.rinovyx_buyer_conversation_sessions WHERE session_id = $1::uuid",
+      [stale.sessionId]
+    );
+    expect(remaining.rows[0]?.count).toBe(0);
+  });
+
   it("does not grant the runtime role direct table access", async () => {
     const privileges = await adminPool.query(
       `SELECT
