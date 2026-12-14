@@ -26,10 +26,6 @@ function makeApp(query: ReturnType<typeof vi.fn>) {
     publicRouter: createRinovyxBuyerConversationRouter({ query } as unknown as Pool)
   });
 }
-function requestOrigin() {
-  return request.agent(makeApp(vi.fn()));
-}
-
 describe("RINOVYX public buyer conversation router", () => {
   it("creates an anonymous session bound to the host storefront and product", async () => {
     const query = vi.fn().mockResolvedValue({
