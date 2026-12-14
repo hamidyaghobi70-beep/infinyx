@@ -10,7 +10,7 @@ const MAX_OUTPUT_CHARS = 12_000;
 const DEFAULT_TIMEOUT_MS = 60_000;
 const MIN_TIMEOUT_MS = 5_000;
 const MAX_TIMEOUT_MS = 90_000;
-const UNSAFE_OUTPUT = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:^|\s)@[\w.]{2,}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9}|(?:^|\s)0[0-9۰-۹٠-٩]{2,3}[\s().-]*[0-9۰-۹٠-٩]{6,8}(?:\s|$)|درمان\s+قطعی|تضمین\s+صددرصد|صددرصد\s+تضمین|معجزه\s+درمانی|بدون\s+هیچ\s+عارضه|تضمین\s+نتیجه|تخفیف|حراج|قیمت\s*ویژه|پیشنهاد\s*ویژه|فقط\s*(?:[0-9۰-۹٠-٩]+|یک|دو|سه|چهار|پنج|چند)\s*(?:عدد|مورد)|موجودی\s*محدود|رو\s*به\s*اتمام|پرفروش(?:‌ترین)?|بهترین|همه\s*(?:مشتریان|خریداران)|رضایت\s*(?:همه|تمام|اکثر)?\s*(?:مشتریان|خریداران)|نظر\s*(?:مثبت\s*)?(?:مشتری|مشتریان)|تجربه\s*(?:مثبت\s*)?(?:مشتری|مشتریان)|اورجینال|اصالت\s*(?:تضمین|قطعی)?|اصل(?:ی)?\s*بودن|\b(?:discount|limited\s+stock|best[- ]selling|best\s+seller|guaranteed|authentic|original)\b)/iu;
+const UNSAFE_OUTPUT = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:^|\s)@[\w.]{2,}|درمان\s+قطعی|تضمین\s+صددرصد|صددرصد\s+تضمین|معجزه\s+درمانی|بدون\s+هیچ\s+عارضه|تضمین\s+نتیجه|تخفیف|حراج|قیمت\s*ویژه|پیشنهاد\s*ویژه|فقط\s*(?:[0-9۰-۹٠-٩]+|یک|دو|سه|چهار|پنج|چند)\s*(?:عدد|مورد)|موجودی\s*محدود|رو\s*به\s*اتمام|پرفروش(?:‌ترین)?|بهترین|همه\s*(?:مشتریان|خریداران)|رضایت\s*(?:همه|تمام|اکثر)?\s*(?:مشتریان|خریداران)|نظر\s*(?:مثبت\s*)?(?:مشتری|مشتریان)|تجربه\s*(?:مثبت\s*)?(?:مشتری|مشتریان)|اورجینال|اصالت\s*(?:تضمین|قطعی)?|اصل(?:ی)?\s*بودن|\b(?:discount|limited\s+stock|best[- ]selling|best\s+seller|guaranteed|authentic|original)\b)/iu;
 const PERSIAN_LETTER = /[\u0622-\u06CC]/gu;
 const PERSIAN_DISTINCTIVE_LETTER = /[\u067E\u0686\u0698\u06AF\u06A9\u06CC]/gu;
 const LATIN_TOKEN = /[A-Za-z][A-Za-z0-9._+-]*/gu;
@@ -58,6 +58,14 @@ function readConfig(): ProviderConfig | null {
   return { endpoint, apiKey, model, timeoutMs };
 }
 
+function containsPhoneNumber(value: string): boolean {
+  const normalized = value.normalize("NFKC")
+    .replace(/[۰-۹]/gu, digit => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/gu, digit => String(digit.charCodeAt(0) - 0x0660));
+  const compact = normalized.replace(/[().\s-]/gu, "");
+  return /(?:\+?98|0098)?9\d{9}/u.test(compact) ||
+    /(?:^|\D)0\d{8,10}(?=\D|$)/u.test(compact);
+}
 function normalizeText(value: string): string {
   return value.normalize("NFC").replace(/^\uFEFF/u, "").replace(/^[\u200B-\u200D\u2060]+/u, "").trim();
 }
@@ -137,7 +145,7 @@ function parseOutput(value: unknown, context: RinovyxMarketingProductContext): R
   const allText = [caption, ...normalizedVariants, ...normalizedAngles].join("\n");
   if (allText.length > MAX_OUTPUT_CHARS ||
       /rinovyx/iu.test(allText) ||
-      UNSAFE_OUTPUT.test(allText) ||
+      UNSAFE_OUTPUT.test(allText) || containsPhoneNumber(allText) ||
       new Set(normalizedAngles.map(angle => angle.toLocaleLowerCase("fa-IR"))).size !== 3 ||
       !normalizedAngles.every(hasPersianAngleLabel) ||
       !areMeaningfullyDistinct(normalizedVariants) ||
