@@ -443,9 +443,7 @@ export function createRinovyxMarketingDraft(
   const decisionFactCountLabel = productFacts.length >= 3 ? "سه نکته ثبت‌شده" : "دو نکته ثبت‌شده";
   const categoryReviewHint = categoryGuidance.detailsToClarify[0] || "مشخصات و شرایط ثبت‌شده محصول";
   const missingFactPrompt = "برای معرفی دقیق‌تر «" + marketingProductName + "»، " + categoryReviewHint + " را از فروشگاه بپرس و بعد در صفحه محصول بررسی کن.";
-  const factLedHook = firstProductFact
-    ? buildFactLedHook(marketingProductName, firstProductFact)
-    : "برای معرفی دقیق «" + marketingProductName + "»، هنوز یک مشخصه روشن از توضیحات فروشگاه در دسترس نیست.";
+  const factLedHook = "برای معرفی دقیق «" + marketingProductName + "»، هنوز یک مشخصه روشن از توضیحات فروشگاه در دسترس نیست.";
   const summaryPrompt = "اطلاعات ثبت‌شده فعلی برای معرفی کامل کافی نیست؛ پیش از تصمیم، مشخصات و شرایط خرید را در صفحه رسمی بررسی کن.";
   // Character identity shapes the reasoning and invitation, not only the opening line.
   const characterFactLead = firstProductFact
