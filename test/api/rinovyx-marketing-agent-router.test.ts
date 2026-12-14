@@ -163,11 +163,11 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = await createApp(pool);
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
-      .send({ productId, channel: "instagram", character: "ario" });
+      .send({ productId, channel: "instagram", character: "hamid" });
 
     expect(response.status).toBe(200);
     expect(response.body.draft.agent).toBe("RINOVYX Smart Marketing Agent");
-    expect(response.body.draft.character).toBe("ario");
+    expect(response.body.draft.character).toBe("hamid");
     expect(response.body.draft.characterName).toBe("حمید");
     expect(response.body.draft.caption.startsWith("سلام دوست عزیزم\n\n")).toBe(true);
     expect(response.body.draft.caption).toContain("من از روی حدس چیزی به محصول اضافه نمی‌کنم");
@@ -186,8 +186,9 @@ describe("RINOVYX marketing agent API boundary", () => {
 
     const hanaResponse = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
-      .send({ productId, channel: "instagram", character: "rina" });
+      .send({ productId, channel: "instagram", character: "hana" });
     expect(hanaResponse.status).toBe(200);
+    expect(hanaResponse.body.draft.character).toBe("hana");
     expect(hanaResponse.body.draft.characterName).toBe("هانا");
     expect(hanaResponse.body.draft.caption.startsWith("سلام دوست عزیزم\n\n")).toBe(true);
     expect(hanaResponse.body.draft.caption).toContain("امیدوارم این نکته، انتخاب رو برات روشن‌تر کنه");
