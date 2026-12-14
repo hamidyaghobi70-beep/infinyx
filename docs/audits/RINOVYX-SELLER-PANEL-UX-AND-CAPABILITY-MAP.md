@@ -43,7 +43,7 @@ The storefront address is suggested automatically from the Persian or Latin stor
 | Workspace | List workspaces and require explicit selection when there is more than one | Authenticated GET /workspaces; dashboard requests remain tenant-scoped |
 | Store profile | View and update public business profile, description, website, phone, email and timezone | GET/PATCH /store/profile; tenant.settings.manage |
 | Team | View member role/status. Individual lifecycle actions stay hidden until every member has a verified seller-facing identity label. | GET /tenant/members; lifecycle API remains server-authorized but is not exposed as an ambiguous seller-panel action. |
-| Products | Create, edit name/SKU/description/price/category, update inventory, archive. Price entry exposes a decimal mobile keyboard and explicitly associates currency guidance with the field. | Existing product and inventory endpoints; product.create/update |
+| Products | Create, edit name/SKU/description/price/category, update inventory, archive. The product list uses calm responsive cards with the name and price prominent; edit and inventory controls are collapsed until requested. Price entry exposes a decimal mobile keyboard and explicitly associates currency guidance with the field. | Existing product and inventory endpoints; product.create/update |
 | Customers | Create a lead/customer; convert leads and archive customer records | Existing customer endpoints; customer.create/update |
 | Follow-ups | Add, complete and cancel internal reminders | Existing follow-up endpoints; customer.followup.manage |
 | Orders | Create drafts, confirm, advance fulfilment, respond to buyer cases and cancel where allowed | Existing order and fulfilment APIs; order.create/update/cancel |
@@ -68,6 +68,7 @@ When product-image support is implemented, it must meet all of these criteria be
 - Product tiles use a consistent 1:1 media stage with `object-fit: contain` on a quiet neutral graphite surface so the complete product remains visible rather than being cropped. Keep source proportions, use responsive derivatives and `srcset`/sizes, lazy-load below-the-fold images, reserve intrinsic dimensions to prevent layout shift, and provide meaningful alt text.
 - On desktop, product cards flow into a balanced responsive grid; on tablet and mobile, collapse columns without horizontal overflow. Keep image, title, price and stock status visually distinct; never let controls overlay or distort the image.
 - Provide a deliberate empty-image placeholder and clear upload/replace/remove states. A selected local preview must never be represented as saved until the server confirms the asset is verified and attached.
+- Product-list browser acceptance also covers collapsed-by-default edit/inventory controls and no horizontal overflow at a 375px viewport.
 - Browser acceptance must cover portrait, landscape and square inputs; transparent backgrounds; EXIF orientation; oversized and corrupt files; unsupported formats; slow/failing upload; tenant switching during upload; keyboard-only operation; narrow viewports; and no layout shift after image load.
 
 Until private storage, image verification, derivative generation, delivery authorization and cleanup are implemented and tested in private staging, image upload remains disabled. No mock upload or externally hosted seller image is permitted.
@@ -99,7 +100,7 @@ The following are intentionally not represented as working features in this pane
 ## Validation
 
 Automated acceptance covers:
-- Dashboard and asset serving, including the orange seller design tokens.
+- Dashboard and asset serving, including the orange seller design tokens and responsive product-card layout.
 - RTL navigation grouping, active-route state, mobile menu behavior and responsive browser E2E.
 - Profile settings, CSRF/session recovery, read-only roles, member identity redaction, and the safe read-only team state.
 - First-run onboarding with hidden auto-detected timezone and explicit currency input.
