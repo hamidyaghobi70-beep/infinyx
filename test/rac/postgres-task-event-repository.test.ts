@@ -26,6 +26,17 @@ describe("RAC task audit event mapping", () => {
     });
   });
 
+
+  it("supports the lease-renewed event type", () => {
+    const renewed = mapRacTaskEventRow({
+      ...event,
+      event_type: "lease_renewed",
+      error_code: null
+    });
+    expect(renewed.eventType).toBe("lease_renewed");
+    expect(renewed.errorCode).toBeUndefined();
+  });
+
   it("rejects unsafe event versions", () => {
     expect(() => mapRacTaskEventRow({ ...event, task_version: "9007199254740992" }))
       .toThrow(RacTaskEventRepositoryError);
