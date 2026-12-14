@@ -161,6 +161,24 @@ describe("RINOVYX marketing language model adapter", () => {
     await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
   });
 
+  it("rejects price and currency details even when they appear in seller-supplied descriptions", async () => {
+    configureProvider();
+    const priceOutput = {
+      ...validOutput,
+      caption: "سلام دوست عزیزم\n\nقیمت این مانتو ۱۲۵۰۰۰ تومان است.",
+      variants: [
+        "سلام دوست عزیزم\n\nقیمت این مانتو ۱۲۵۰۰۰ تومان است.",
+        validOutput.variants[1],
+        validOutput.variants[2]
+      ]
+    };
+    mockProviderOutput(priceOutput);
+    await expect(generateRinovyxMarketingLanguage({
+      ...context,
+      productDescription: "مانتو با پارچه نخی و قیمت ۱۲۵۰۰۰ تومان."
+    })).resolves.toBeNull();
+  });
+
   it("rejects ungrounded product copy and invented numeric specifications", async () => {
     configureProvider();
     mockProviderOutput({
