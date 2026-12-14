@@ -84,7 +84,7 @@ export interface RinovyxMarketingDraft {
 }
 
 const clean = (value: string | null, maximum: number): string =>
-  (value ?? "").replace(/[\u0000-\u001f\u007f-\u009f]/gu, " ").replace(/\s+/gu, " ").trim().slice(0, maximum);
+  (value ?? "").replace(/[\u0000-\u001f\u007f-\u009f]/gu, " ").replace(/[ \t\r]+/gu, " ").trim().slice(0, maximum);
 
 function normalizeSellerClaimText(value: string): string {
   return value.normalize("NFKC")
