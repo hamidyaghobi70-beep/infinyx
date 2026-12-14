@@ -92,7 +92,8 @@ describe("RINOVYX Hamid/Hana buyer conversation", () => {
     ["invented numeric claim", "سلام دوست عزیزم\n\nاین محصول ۳ رنگ دارد و جنس آن پارچه کتان است."],
     ["external link", "سلام دوست عزیزم\n\nبرای اطلاعات بیشتر به https://example.com مراجعه کن."],
     ["direct contact", "سلام دوست عزیزم\n\nبرای خرید با شماره 09123456789 تماس بگیر."],
-    ["unsupported guarantee", "سلام دوست عزیزم\n\nاین محصول بهترین انتخاب و تضمینی است."]
+    ["unsupported guarantee", "سلام دوست عزیزم\n\nاین محصول بهترین انتخاب و تضمینی است."],
+    ["ungrounded quality claim", "سلام دوست عزیزم\n\nپارچه کتان با کیفیت عالی و دوام بالا برای این مانتو استفاده شده است."]
   ])("falls back when model output contains %s", async (_label, reply) => {
     const service = new RinovyxMarketingBuyerConversation({ model: modelWith(reply) });
     const result = await service.respond({
