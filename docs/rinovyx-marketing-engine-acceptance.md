@@ -49,7 +49,7 @@ Keyword checks are defense-in-depth, not proof of semantic truth. The final gate
 
 ## 5. Evaluation benchmark
 
-Before calling the model-generated engine production-ready, evaluate both characters across all four channels and at least these eight product groups:
+Before calling the model-generated engine production-ready, evaluate both characters across all four channels and at least these ten product groups:
 
 1. Apparel, bags, and shoes
 2. Jewelry and accessories
@@ -59,6 +59,10 @@ Before calling the model-generated engine production-ready, evaluate both charac
 6. Toys and children's products
 7. Books and stationery
 8. Handicrafts and home decor
+9. Mobile, computer, and electronics
+10. Tools, equipment, and parts
+
+The automated local-copy matrix currently covers 10 representative product groups × 4 channels × 2 characters = 80 combinations. It checks structural and persona invariants; it is not a human quality score and does not establish persuasive effectiveness.
 
 Include sparse descriptions, multi-line descriptions, Persian and Latin digits, embedded contact details, hidden-character claim obfuscation, unsupported numbers, contradictory facts, prompt injection in seller text, and empty or malformed fields.
 
