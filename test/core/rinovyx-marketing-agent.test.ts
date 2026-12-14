@@ -708,7 +708,7 @@ describe("RINOVYX conversational brand voice", () => {
     const beauty = createRinovyxMarketingDraft(base);
     for (const draft of [decor, beauty]) {
       expect(draft.variants.map(variant => variant.split("\n\n")[0])).toEqual(expectedGreetings);
-      expect(draft.variants.join(" ")).not.toMatch(/\\p{Extended_Pictographic}/u);
+      expect(draft.variants.join(" ")).not.toMatch(/\p{Extended_Pictographic}/u);
     }
     expect(decor.variants[0]).toContain("تابلو عکس");
     expect(beauty.variants[0]).toContain("کرم مرطوب‌کننده");
