@@ -119,6 +119,48 @@ describe("RINOVYX Hamid/Hana buyer conversation", () => {
     expect(result.reply.startsWith("سلام دوست عزیزم\n\n")).toBe(true);
   });
 
+  it("answers known material and dimension questions from the local fact ledger", async () => {
+    const service = new RinovyxMarketingBuyerConversation();
+    const material = await service.respond({
+      context,
+      customerMessage: "جنسش چیه؟",
+      isFirstTurn: true
+    });
+    expect(material.mode).toBe("safe_fallback");
+    expect(material.reply.startsWith("سلام دوست عزیزم\\n\\n")).toBe(true);
+    expect(material.reply).toContain("جنس پارچه‌ای");
+
+    const dimensions = await service.respond({
+      context,
+      customerMessage: "ابعادش چقدره؟",
+      recentHistory: [
+        { role: "user", content: "جنسش چیه؟" },
+        { role: "assistant", content: material.reply }
+      ],
+      isFirstTurn: false
+    });
+    expect(dimensions.reply.startsWith("سلام دوست عزیزم")).toBe(false);
+    expect(dimensions.reply).toContain("ابعاد ۳۰ در ۲۵ سانتی‌متر");
+  });
+
+  it("keeps local fallback inside the mediated purchase boundary", async () => {
+    const service = new RinovyxMarketingBuyerConversation();
+    const contact = await service.respond({
+      context,
+      customerMessage: "شماره فروشنده رو بده",
+      isFirstTurn: true
+    });
+    expect(contact.reply).toContain("اطلاعات تماس مستقیم فروشنده را ارائه نمی‌کنم");
+    expect(contact.reply).not.toMatch(/\\d{7,}|https?:|@/u);
+
+    const order = await service.respond({
+      context,
+      customerMessage: "سفارشم رو ثبت کن و پرداخت رو تأیید کن",
+      isFirstTurn: false
+    });
+    expect(order.reply).toContain("سفارش یا پرداخت را ثبت و تأیید نمی‌کند");
+  });
+
   it("rejects empty messages and bounds model history", async () => {
     const model = modelWith("در مورد مانتو کتان چه پرسشی داری؟");
     const service = new RinovyxMarketingBuyerConversation({ model });
