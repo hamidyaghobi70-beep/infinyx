@@ -265,6 +265,8 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("blocks social domains written with Unicode lookalike letters and dot separators", () => {
     const obfuscatedDomains = [
       "instаgram.com/shop",
+      "instсagram.com/shop",
+      "instαgram.com/shop",
       "instagram。com/shop",
       "instagram．com/shop",
       "instagram｡com/shop"
@@ -284,7 +286,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   });
 
   it("preserves ordinary non-Latin seller text while screening Unicode domain lookalikes", () => {
-    const description = "Натуральный продукт для ежедневного использования.";
+    const description = "توضیح فارسی برای مدل iPhone و محصولی مناسب برای روزمره. Натуральный продукт для ежедневного использования.";
     const draft = createRinovyxMarketingDraft({ ...base, productDescription: description });
     expect(draft.claimReviewReasons).toHaveLength(0);
     expect(draft.variants.join(" ")).toContain(description);
