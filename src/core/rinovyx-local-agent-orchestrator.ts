@@ -6,23 +6,30 @@ import {
   buildMarketingStrategy,
   type MarketingStrategy
 } from "./rinovyx-marketing-intelligence.js";
+import {
+  buildRinovyxProductEvidence,
+  type RinovyxProductEvidenceRecord
+} from "./rinovyx-product-evidence.js";
 import type { RinovyxMarketingLanguageProvider, RinovyxMarketingUsageGuard } from "./rinovyx-marketing-language-provider.js";
 
 export interface RinovyxLocalAgentRequest {
   readonly agent: "marketing";
   readonly context: RinovyxMarketingProductContext;
   readonly sellerGoal?: "awareness" | "consideration" | "purchase_intent";
+  /** Supplied only by the tenant-authorized API composition boundary. */
+  readonly evidenceScope?: { readonly tenantId: string; readonly productId: string };
 }
 
 export type RinovyxLocalAgentResult = ReturnType<typeof createRinovyxMarketingDraft> & {
   readonly marketingIntelligence: MarketingStrategy;
+  readonly productEvidence: RinovyxProductEvidenceRecord | null;
 };
 
 /**
  * RINOVYX V1 exposes one centrally operated Smart Marketing Agent.
- * The deterministic policy engine remains authoritative; the intelligence
- * layer supplies an evidence-led strategy, while an optional LLM only drafts
- * copy after local safety and completeness gates pass.
+ * The deterministic policy engine remains authoritative. Product evidence is
+ * tenant-scoped and provenance-aware; an optional LLM only drafts copy after
+ * local safety/completeness gates and durable usage admission pass.
  */
 export class RinovyxLocalAgentOrchestrator {
   constructor(private readonly languageProvider: RinovyxMarketingLanguageProvider | null = null) {}
@@ -32,27 +39,47 @@ export class RinovyxLocalAgentOrchestrator {
       throw new TypeError("Only the RINOVYX Smart Marketing Agent is available.");
     }
     const localDraft = createRinovyxMarketingDraft(request.context);
+    const productEvidence = request.evidenceScope
+      ? buildRinovyxProductEvidence({
+          tenantId: request.evidenceScope.tenantId,
+          productId: request.evidenceScope.productId,
+          category: request.context.productCategory ?? null,
+          facts: request.context.productDescription?.trim()
+            ? [{
+                key: "توضیحات محصول",
+                value: request.context.productDescription,
+                source: "seller_description",
+                sourceId: "product:" + request.evidenceScope.productId,
+                verification: "seller_declared",
+                observedAt: new Date().toISOString()
+              }]
+            : []
+        })
+      : null;
     const marketingIntelligence = buildMarketingStrategy({
       channel: request.context.channel,
       productName: request.context.productName,
       ...(request.sellerGoal ? { sellerGoal: request.sellerGoal } : {}),
       evidence: {
         category: request.context.productCategory ?? null,
-        facts: [request.context.productDescription ?? ""]
+        facts: productEvidence
+          ? productEvidence.facts.map(fact => fact.value)
+          : [request.context.productDescription ?? ""]
       }
     });
     if (localDraft.reviewStatus !== "approved") {
-      return { ...localDraft, marketingIntelligence };
+      return { ...localDraft, marketingIntelligence, productEvidence };
     }
 
     const language = this.languageProvider && usageGuard
       ? await this.languageProvider.generate(request.context, usageGuard)
       : null;
-    if (!language) return { ...localDraft, marketingIntelligence };
+    if (!language) return { ...localDraft, marketingIntelligence, productEvidence };
 
     return {
       ...localDraft,
       marketingIntelligence,
+      productEvidence,
       mode: "provider_assisted",
       caption: language.caption,
       variants: language.variants,
