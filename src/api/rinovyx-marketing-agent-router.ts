@@ -3,7 +3,8 @@ import { Router, type Request, type Response } from "express";
 import { RinovyxAgentOperationGateway } from "../agent/index.js";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
-import { type RinovyxCharacter, type RinovyxMarketingChannel, type RinovyxMarketingProductContext } from "../core/rinovyx-marketing-agent.js";
+import { type RinovyxMarketingChannel, type RinovyxMarketingProductContext } from "../core/rinovyx-marketing-engine.js";
+import type { RinovyxCharacter } from "../core/rinovyx-marketing-persona.js";
 import { RinovyxLocalAgentOrchestrator } from "../core/rinovyx-local-agent-orchestrator.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
@@ -100,14 +101,14 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
     if (Object.keys(input).some(key => !["productId", "channel", "character"].includes(key)) ||
         typeof input.productId !== "string" || !UUID.test(input.productId) ||
         typeof input.channel !== "string" || !CHANNELS.has(input.channel as RinovyxMarketingChannel) ||
-        (input.character !== undefined && input.character !== "ario" && input.character !== "rina")) {
+        (input.character !== undefined && !["hamid", "hana", "ario", "rina"].includes(String(input.character)))) {
       response.status(400).json({ error: "invalid_marketing_agent_fields" });
       return;
     }
 
     const productId = input.productId as string;
     const channel = input.channel as RinovyxMarketingChannel;
-    const character = (input.character ?? "rina") as RinovyxCharacter;
+    const character = (input.character ?? "hana") as RinovyxCharacter;
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool,
