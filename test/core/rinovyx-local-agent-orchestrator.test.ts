@@ -1,10 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as languageModel from "../../src/core/rinovyx-marketing-language-model.js";
+import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-agent.js";
 import { RinovyxLocalAgentOrchestrator } from "../../src/core/rinovyx-local-agent-orchestrator.js";
 
 describe("RinovyxLocalAgentOrchestrator", () => {
   const orchestrator = new RinovyxLocalAgentOrchestrator();
 
-  it("routes the single Smart Marketing Agent to the local marketing draft generator", async () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps incomplete local drafts away from the external language model", async () => {
+    const provider = vi.spyOn(languageModel, "generateRinovyxMarketingLanguage");
     const result = await orchestrator.run({
       agent: "marketing",
       context: {
@@ -22,6 +29,44 @@ describe("RinovyxLocalAgentOrchestrator", () => {
       agent: "RINOVYX Smart Marketing Agent",
       mode: "local_rules_no_external_ai"
     });
+    expect(provider).not.toHaveBeenCalled();
+  });
+
+  it("uses validated model copy only after every local approval gate passes", async () => {
+    const context = {
+      storeName: "فروشگاه نمونه",
+      businessDescription: "فروش پوشاک زنانه و محصولات روزمره",
+      websiteUrl: "https://sample.rinovyx.ir/",
+      productName: "مانتو",
+      productDescription: "مانتو با پارچه نخی و دوخت روزمره، مناسب استفاده در موقعیت‌های معمول.",
+      productCategory: "پوشاک",
+      priceMinorUnits: "1250000",
+      currencyCode: "IRR",
+      channel: "instagram" as const,
+      character: "ario" as const
+    };
+    const localDraft = createRinovyxMarketingDraft(context);
+    expect(localDraft.reviewStatus).toBe("approved");
+
+    const languageOutput = {
+      caption: "سلام دوست عزیزم\n\nاین مانتو با مشخصات ثبت‌شده برای بررسی بیشتر معرفی شده است.",
+      variants: [
+        "سلام دوست عزیزم\n\nجزئیات پارچه و دوخت این مانتو را مرور کن.",
+        "سلام دوست عزیزم\n\nپیش از انتخاب، توضیحات ثبت‌شده محصول را بخوان.",
+        "سلام دوست عزیزم\n\nبرای آشنایی با محصول، مشخصات فروشگاه را بررسی کن."
+      ] as const,
+      variantAngles: ["مشخصات محصول", "راهنمای انتخاب", "مرور اطلاعات"] as const
+    };
+    const provider = vi.spyOn(languageModel, "generateRinovyxMarketingLanguage")
+      .mockResolvedValue(languageOutput);
+
+    const result = await orchestrator.run({ agent: "marketing", context });
+    expect(provider).toHaveBeenCalledOnce();
+    expect(result.mode).toBe("openai_compatible_llm");
+    expect(result.caption).toBe(languageOutput.caption);
+    expect(result.variants).toEqual(languageOutput.variants);
+    expect(result.callToAction).toBe(localDraft.callToAction);
+    expect(result.destinationUrl).toBe(localDraft.destinationUrl);
   });
 
   it("rejects legacy specialist-agent dispatch requests", async () => {
