@@ -410,9 +410,10 @@ export function createRinovyxMarketingDraft(
   const audienceBasis = marketingProductCategory
     ? "دسته ثبت‌شده «" + marketingProductCategory + "»"
     : "محصول «" + marketingProductName + "» و موضوعی که در توضیحات آن آمده است";
+  const decisionFactors = categoryGuidance.detailsToClarify.slice(0, 2).join(" و ");
   const audienceHypotheses = [
-    "فرضیه مخاطب: افرادی که به " + audienceBasis + " علاقه دارند؛ این فقط نقطه شروع آزمون است و بخش واقعی بازار اثبات‌شده نیست.",
-    "فرضیه رفتاری: بازدیدکنندگانی که پیش از تصمیم خرید، توضیحات و شرایط ثبت‌شده " + marketingProductName + " را بررسی می‌کنند؛ نیازمند اعتبارسنجی با داده واقعی است."
+    "فرضیه مخاطب: افرادی که به " + audienceBasis + " علاقه دارند و پیش از انتخاب، " + decisionFactors + " را بررسی می‌کنند؛ این فقط فرضیه شروع آزمون است، نه بخش بازار اثبات‌شده.",
+    "فرضیه رفتاری: بازدیدکنندگانی که پیش از ثبت درخواست خرید «" + marketingProductName + "»، " + decisionFactors + " را در صفحه رسمی محصول تطبیق می‌دهند؛ این الگو باید با رفتار واقعی بازدیدکنندگان اعتبارسنجی شود."
   ];
   const recommendedActions = missingInformation.map(item => "تکمیل " + item);
   if (claimReviewReasons.length > 0) {
