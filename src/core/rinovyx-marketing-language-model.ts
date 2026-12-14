@@ -11,11 +11,12 @@ export interface RinovyxMarketingLanguageOutput {
 }
 
 export interface RinovyxMarketingUsageReservation {
+  readonly state: "RESERVED" | "DISPATCHED" | "SETTLED" | "RELEASED" | "UNKNOWN_OUTCOME" | "RECONCILIATION_REQUIRED";
   readonly providerId: string;
   readonly modelId: string;
   readonly maximumInputTokens: number;
   readonly maximumOutputTokens: number;
-  markDispatched(): Promise<void>;
+  markDispatched(): Promise<boolean>;
   markUnknownOutcome(): Promise<void>;
   settle(input: { inputTokens: number; outputTokens: number; providerRequestId: string | null; evidenceHash: string }): Promise<"SETTLED" | "RECONCILIATION_REQUIRED">;
   releaseBeforeDispatch(evidenceHash: string): Promise<void>;
@@ -306,6 +307,7 @@ export async function generateRinovyxMarketingLanguage(
     const evidenceHash = createHash("sha256").update(reason).digest("hex");
     try { await reservation!.releaseBeforeDispatch(evidenceHash); } catch { /* fail closed; reservation remains held */ }
   };
+  if (reservation.state !== "RESERVED") return null;
   if (reservation.providerId !== "openai-compatible" || reservation.modelId !== config.model ||
       reservation.maximumOutputTokens < MAX_COMPLETION_TOKENS) {
     await releaseWithEvidence("provider-or-model-policy-mismatch");
@@ -325,7 +327,8 @@ export async function generateRinovyxMarketingLanguage(
     // Mark before network handoff. A process/connection failure from this point
     // is ambiguous and must retain the reservation as UNKNOWN_OUTCOME.
     dispatchMayHaveOccurred = true;
-    await reservation.markDispatched();
+    const dispatchClaimed = await reservation.markDispatched();
+    if (!dispatchClaimed) return null;
     const response = await fetch(config.endpoint, {
       method: "POST",
       redirect: "error",
