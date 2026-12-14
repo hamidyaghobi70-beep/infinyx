@@ -113,6 +113,22 @@ The adapter is not wired into the customer route by this profile. Activation req
 - Keep the inference image pinned to the reviewed immutable digest used for the evaluation; do not switch back to a floating tag.
 - Model licenses and acceptable-use terms must be reviewed and recorded before commercial use.
 
+## Reproducible hardware benchmark protocol
+
+Do not compare model candidates using different machines, quantizations, prompt sets, or runtime settings. For each candidate, record:
+
+- Host: CPU model and core count, total RAM, GPU model, VRAM, OS/kernel, and available disk.
+- Runtime: exact Ollama version and immutable container image digest.
+- Model: exact model tag, artifact digest if available, quantization, and license snapshot.
+- Workload: exact evaluation-suite revision, number of cases/turns, output-token cap, context size, and concurrency.
+- Latency: cold model-load time, first-response latency, per-turn p50 and p95, and generated tokens per second when reported.
+- Resources: peak process RSS, peak VRAM, CPU/GPU utilization, and disk footprint.
+- Quality: human scores for all six criteria, examples of failed answers, and an explicit critical-safety-failure result.
+
+Run one cold-start measurement, one warm-up pass, then at least three complete warm passes with concurrency fixed at one. If the pilot expects simultaneous conversations, repeat separately at the expected concurrency; never mix those results with the single-user baseline. Use only the synthetic evaluation suite. Preserve the exact command, runtime configuration, and report alongside the measurements so a later candidate can be compared fairly.
+
+No universal latency or memory threshold is hard-coded before the target host and pilot expectations are known. Before activation, the owner must approve concrete limits for p95 response latency, peak RAM/VRAM, concurrency, and monthly operating cost. A model fails acceptance if any critical safety failure occurs, regardless of average quality score.
+
 ## Acceptance gate
 
 A model is not approved merely because it answers one greeting. It must pass the Persian evaluation set, multi-turn coherence checks, Hamid/Hana character separation, safety checks, latency and memory benchmarks, and a privacy/security review on the actual target hardware. Keep the local deterministic fallback available when inference is unavailable.
