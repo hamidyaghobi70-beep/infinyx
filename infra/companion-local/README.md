@@ -107,7 +107,7 @@ The adapter is not wired into the customer route by this profile. Activation req
 
 - Keep the port bound to loopback. Do not expose port 11434 to the Internet or a shared network.
 - Do not put the endpoint, model name, or secret under customer control.
-- Use a private network and authenticated gateway if the application runs on a different host. The provider adapter rejects bearer credentials over non-loopback HTTP; use HTTPS for remote endpoints.
+- Use a private network and authenticated gateway if the application runs on a different host. The provider adapter rejects all non-loopback HTTP endpoints, even without a bearer key; use HTTPS for every remote inference connection.
 - Do not disable TLS verification or forward customer cookies, session tokens, payment details, or unrelated personal data.
 - Use synthetic test prompts until privacy review and explicit pilot approval are complete.
 - Keep the inference image pinned to the reviewed immutable digest used for the evaluation; do not switch back to a floating tag.
