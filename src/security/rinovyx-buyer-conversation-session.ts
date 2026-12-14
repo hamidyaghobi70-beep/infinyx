@@ -4,7 +4,7 @@ export const RINOVYX_BUYER_SESSION_COOKIE = "__Host-rinovyx_buyer_session";
 export const RINOVYX_BUYER_SESSION_TTL_SECONDS = 24 * 60 * 60;
 
 const TOKEN_BYTES = 32;
-const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/u;
+const TOKEN_SHAPE = /^[a-f0-9]{64}$/u;
 const DIGEST_SHAPE = /^[a-f0-9]{64}$/u;
 
 export interface IssuedRinovyxBuyerSession {
@@ -18,8 +18,8 @@ export interface IssuedRinovyxBuyerSession {
 export function digestRinovyxBuyerSessionToken(token: unknown): string | null {
   if (typeof token !== "string" || !TOKEN_SHAPE.test(token)) return null;
   try {
-    const bytes = Buffer.from(token, "base64url");
-    if (bytes.length !== TOKEN_BYTES || bytes.toString("base64url") !== token) return null;
+    const bytes = Buffer.from(token, "hex");
+    if (bytes.length !== TOKEN_BYTES || bytes.toString("hex") !== token) return null;
     return createHash("sha256").update(bytes).digest("hex");
   } catch {
     return null;
@@ -30,7 +30,7 @@ export function issueRinovyxBuyerSession(now: Date = new Date()): IssuedRinovyxB
   if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
     throw new TypeError("A valid session issuance time is required.");
   }
-  const token = randomBytes(TOKEN_BYTES).toString("base64url");
+  const token = randomBytes(TOKEN_BYTES).toString("hex");
   const tokenDigest = digestRinovyxBuyerSessionToken(token);
   if (!tokenDigest) throw new Error("Unable to create a valid buyer session token.");
   return Object.freeze({
