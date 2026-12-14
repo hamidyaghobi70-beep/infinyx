@@ -66,6 +66,7 @@ export class OpenAiCompatibleModelPort implements ModelPort {
     const controller = new AbortController();
     const abortFromCaller = (): void => controller.abort(request.signal.reason);
     request.signal.addEventListener("abort", abortFromCaller, { once: true });
+    if (request.signal.aborted) controller.abort(request.signal.reason);
     const timeout = setTimeout(() => controller.abort("deadline_exceeded"), remainingMs);
     try {
       const response = await this.fetchImplementation(this.endpoint, {
