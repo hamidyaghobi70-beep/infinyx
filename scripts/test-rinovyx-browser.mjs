@@ -626,6 +626,8 @@ try {
     const productManagement=page.locator("#product-list .seller-product-manage").first();
     assert.equal(await productManagement.getAttribute("open"), null, "product management controls must be collapsed by default");
     await productManagement.locator("summary").click();
+    await page.waitForFunction(() => document.querySelector("#product-list .seller-product-manage")?.open === true);
+    await page.locator("#product-list").getByRole("button", { name: "بایگانی" }).waitFor({ state: "visible" });
     await page.locator("#product-list").getByRole("button", { name: "بایگانی" }).click();
     await page.locator("#product-list").getByText("محصولی ثبت نشده است").waitFor();
     assert.equal(apiState.products.length, 0);
