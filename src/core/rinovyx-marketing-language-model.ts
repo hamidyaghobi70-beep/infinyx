@@ -12,6 +12,7 @@ const MIN_TIMEOUT_MS = 5_000;
 const MAX_TIMEOUT_MS = 90_000;
 const UNSAFE_OUTPUT = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:^|\s)@[\w.]{2,}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9}|درمان\s+قطعی|تضمین\s+صددرصد|صددرصد\s+تضمین|معجزه\s+درمانی|بدون\s+هیچ\s+عارضه|تضمین\s+نتیجه)/iu;
 const PERSIAN_LETTER = /[\u0622-\u06CC]/gu;
+const PERSIAN_DISTINCTIVE_LETTER = /[\u067E\u0686\u0698\u06AF\u06A9\u06CC]/gu;
 const LATIN_TOKEN = /[A-Za-z][A-Za-z0-9._+-]*/gu;
 
 interface ProviderConfig {
@@ -61,7 +62,9 @@ function normalizeText(value: string): string {
 function hasPersianNaturalLanguage(text: string, context: RinovyxMarketingProductContext): boolean {
   const normalized = normalizeText(text);
   const persianLetters = normalized.match(PERSIAN_LETTER)?.length ?? 0;
-  if (persianLetters < 12) return false;
+  const body = normalized.replace(/^سلام دوست عزیزم/u, "");
+  const distinctivePersianLetters = body.match(PERSIAN_DISTINCTIVE_LETTER)?.length ?? 0;
+  if (persianLetters < 12 || distinctivePersianLetters < 2) return false;
 
   const knownLatinTokens = new Set<string>();
   const sourceFacts = [
