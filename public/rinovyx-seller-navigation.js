@@ -60,6 +60,23 @@
       option.value = value;
       timezone.append(option);
     }
+    let detectedTimezone = "UTC";
+    try {
+      const candidate = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (typeof candidate === "string" && candidate.length > 0 && candidate.length <= 64) {
+        // Validate the browser-provided IANA zone before using it as a form default.
+        new Intl.DateTimeFormat("en", { timeZone: candidate });
+        detectedTimezone = candidate;
+      }
+    } catch {
+      // Keep the explicit UTC fallback when timezone detection is unavailable.
+    }
+    if (!Array.from(timezone.options).some(option => option.value === detectedTimezone)) {
+      const option = create("option", "", detectedTimezone);
+      option.value = detectedTimezone;
+      timezone.append(option);
+    }
+    timezone.value = detectedTimezone;
     timezoneLabel.append(timezone);
     profileForm.append(timezoneLabel);
     const profileActions = create("div", "wide");
