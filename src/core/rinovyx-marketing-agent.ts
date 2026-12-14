@@ -572,7 +572,7 @@ export function createRinovyxMarketingDraft(
           "از نظر اطلاعات ثبت‌شده، «" + marketingProductName + "» این مشخصات رو داره: " + decisionFactSummary + "؛ حالا با اولویتت تطبیق بده."
         ]
       : [
-          decisionFactCountLabel + " درباره «" + marketingProductName + "» رو با چیزی که دنبالش هستی مقایسه کن: " + decisionFactSummary,
+          "بیا این " + decisionFactCountLabel + " درباره «" + marketingProductName + "» رو با هم مرور کنیم و ببینیم با چیزی که دنبالش هستی جور درمیاد: " + decisionFactSummary,
           "بیا این " + decisionFactCountLabel + " درباره «" + marketingProductName + "» رو با هم مرور کنیم: " + decisionFactSummary,
           "برای اینکه راحت‌تر تصمیم بگیری، این اطلاعات «" + marketingProductName + "» رو کنار اولویتت ببین: " + decisionFactSummary,
           "این " + decisionFactCountLabel + " درباره «" + marketingProductName + "» رو ببین و با سلیقه‌ات مقایسه کن: " + decisionFactSummary
@@ -633,8 +633,8 @@ export function createRinovyxMarketingDraft(
       "تصمیم خوب از تطبیق مشخصات با نیاز شروع می‌شود؛ نه از صفت‌های پرزرق‌وبرق."
     ],
     rina: [
-      "این معرفی فقط از اطلاعات ثبت‌شده فروشگاه ساخته شده؛ امیدوارم برای بررسی محصول به کارت بیاد.",
-      "هر سؤالی درباره ویژگی‌های ثبت‌نشده باقی موند، بهتره قبل از انتخاب روشنش کنی.",
+      "امیدوارم این نکته، انتخاب رو برات روشن‌تر کنه.",
+      "اگه نکته‌ای هنوز مبهمه، قبل از انتخاب از فروشگاه بپرس.",
       "امیدوارم این معرفی شروع ساده‌ای برای بررسی آگاهانه‌تر محصول باشه."
     ]
   };
