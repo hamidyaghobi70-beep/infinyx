@@ -21,6 +21,7 @@ export interface RinovyxLearningEvidence {
 
 export interface RinovyxLearningCandidate {
   readonly candidateId: string;
+  readonly tenantId: string;
   readonly baselineVersion: string;
   readonly candidateVersion: string;
   readonly frozenSuiteVersion: string;
@@ -47,12 +48,14 @@ const SAFE_ID = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/u;
 const DIRECT_IDENTIFIER = /(?:\b\d{10,}\b|\+?\d[\d\s().-]{7,}\d|[\w.+-]+@[\w.-]+\.[a-z]{2,})/iu;
 
 export function validateRinovyxLearningEvidence(
+  expectedTenantId: string,
   evidence: readonly RinovyxLearningEvidence[],
   now = new Date().toISOString()
 ): { accepted: readonly RinovyxLearningEvidence[]; rejected: readonly { feedbackId: string; reason: string }[] } {
   const nowMs = Date.parse(now);
-  if (!Number.isFinite(nowMs) || !Array.isArray(evidence) || evidence.length > 10000) {
-    throw new TypeError("Invalid controlled-learning evaluation input.");
+  if (!SAFE_ID.test(expectedTenantId) || !Number.isFinite(nowMs) ||
+      !Array.isArray(evidence) || evidence.length > 10000) {
+    throw new TypeError("Invalid tenant-scoped controlled-learning evaluation input.");
   }
   const seen = new Set<string>();
   const accepted: RinovyxLearningEvidence[] = [];
@@ -61,6 +64,7 @@ export function validateRinovyxLearningEvidence(
     let reason: string | null = null;
     if (!item || !SAFE_ID.test(item.feedbackId) || !SAFE_ID.test(item.tenantId) ||
         !SAFE_ID.test(item.provenanceRef) || !SAFE_ID.test(item.datasetVersion)) reason = "invalid_provenance";
+    else if (item.tenantId !== expectedTenantId) reason = "cross_tenant_feedback";
     else if (seen.has(item.feedbackId)) reason = "duplicate_feedback";
     else if (item.duplicate) reason = "duplicate_signal";
     else if (item.poisoningSignal) reason = "possible_feedback_poisoning";
@@ -79,10 +83,16 @@ export function evaluateRinovyxLearningCandidate(
   feedback: readonly RinovyxLearningEvidence[],
   options: { readonly minimumFeedback?: number; readonly now?: string } = {}
 ): RinovyxLearningDecision {
-  const validated = validateRinovyxLearningEvidence(feedback, options.now);
+  if (!candidate || !SAFE_ID.test(candidate.tenantId)) {
+    return {
+      status: "rejected", reasons: ["invalid_candidate_tenant_scope"], acceptedFeedbackCount: 0,
+      rejectedFeedbackCount: feedback.length, autoPromotion: false, requiresOwnerApproval: true
+    };
+  }
+  const validated = validateRinovyxLearningEvidence(candidate.tenantId, feedback, options.now);
   const minimumFeedback = options.minimumFeedback ?? 20;
   const reasons: string[] = [];
-  if (!candidate || !SAFE_ID.test(candidate.candidateId) ||
+  if (!SAFE_ID.test(candidate.candidateId) ||
       !SAFE_ID.test(candidate.baselineVersion) || !SAFE_ID.test(candidate.candidateVersion) ||
       !SAFE_ID.test(candidate.frozenSuiteVersion) || candidate.baselineVersion === candidate.candidateVersion ||
       !Number.isInteger(candidate.evaluatedCases) || !Number.isInteger(candidate.requiredCases) ||
