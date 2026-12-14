@@ -10,6 +10,7 @@
   nav.setAttribute("aria-label", "مسیرهای پنل فروشندگان");
 
   const main = document.querySelector("main");
+  let detectedTimezone = "UTC";
   const create = (tag, className, text) => {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -60,7 +61,7 @@
       option.value = value;
       timezone.append(option);
     }
-    let detectedTimezone = "UTC";
+    detectedTimezone = "UTC";
     try {
       const candidate = Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (typeof candidate === "string" && candidate.length > 0 && candidate.length <= 64) {
@@ -247,6 +248,9 @@
   const clearProfileFields = () => {
     profileForm?.reset();
     if (!profileForm) return;
+    // Form reset restores the first option; keep the validated browser default.
+    const timezoneField = profileForm.elements.namedItem("timezone");
+    if (timezoneField) timezoneField.value = detectedTimezone;
     // HTMLFormElement.reset() restores the first option (UTC), so reapply the
     // validated browser default until a persisted store timezone is hydrated.
     const timezoneField = profileForm.elements.namedItem("timezone");
