@@ -8,6 +8,8 @@ import {
 const GREETING = "سلام دوست عزیزم";
 const MAX_GENERATION_MS = 18_000;
 const MAX_VARIANT_LENGTH = 1_600;
+const QUESTION_ANGLE = /[؟?]|آیا|چطور|چگونه|کدام|کدوم|چه کسی|چه چیزی|برات|برای تو/iu;
+const DECISION_ANGLE = /اگر|مقایسه|انتخاب|بررسی|تصمیم|پیش از خرید|پیش از انتخاب/iu;
 const BLOCKED_CLAIMS = /درمان|درمانی|شفابخش|معالجه|ضد\s*(?:سرطان|دیابت)|تضمین|تضمینی|صد\s*درصد|۱۰۰\s*(?:درصد|[%٪])|100\s*(?:%|٪)|ضمانت|بدون\s*ریسک|بهترین|پرفروش|معجزه|قطعی|اصل(?:ی)?|اورجینال|اصالت|guaranteed|best[- ]selling|cure|risk[- ]free/iu;
 const CONTACT_OR_EXTERNAL_LINK = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:t\.me|telegram\.me)\/|@[a-z0-9_]{4,}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9})/iu;
 function normalizeForSafety(value: string): string {
@@ -143,6 +145,7 @@ function validateBodies(
 ): boolean {
   const productName = context.productName.trim();
   if (!productName) return false;
+  if (!QUESTION_ANGLE.test(bodies[1]) || !DECISION_ANGLE.test(bodies[2])) return false;
   const source = normalizeForSafety(productName + " " + facts.join(" "));
   const numberPattern = /[0-9]+(?:[.,٫][0-9]+)?/gu;
   const sourceNumbers = new Set(source.match(numberPattern) ?? []);
