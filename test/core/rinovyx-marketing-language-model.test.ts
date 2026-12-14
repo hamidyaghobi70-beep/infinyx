@@ -18,8 +18,8 @@ const validOutput = {
   caption: "سلام دوست عزیزم\n\nاین مانتو با پارچه نخی برای استفاده روزمره معرفی شده است.",
   variants: [
     "سلام دوست عزیزم\n\nجزئیات ثبت‌شده این مانتو را بررسی کن.",
-    "سلام دوست عزیزم\n\nبرای آشنایی بیشتر توضیحات محصول را بخوان.",
-    "سلام دوست عزیزم\n\nشرایط ثبت‌شده فروشگاه را پیش از انتخاب ببین."
+    "سلام دوست عزیزم\n\nبرای آشنایی بیشتر توضیحات مانتو را بخوان.",
+    "سلام دوست عزیزم\n\nپیش از انتخاب، مشخصات مانتو را در توضیحات ببین."
   ],
   variantAngles: ["معرفی", "اطلاعات", "بررسی"]
 };
@@ -120,6 +120,21 @@ describe("RINOVYX marketing language model adapter", () => {
       json: async () => ({ choices: [{ message: { content: JSON.stringify(output) } }] })
     }));
     await expect(generateRinovyxMarketingLanguage(latinProductContext)).resolves.toEqual(output);
+  });
+
+  it("rejects ungrounded product copy and invented numeric specifications", async () => {
+    configureProvider();
+    mockProviderOutput({
+      ...validOutput,
+      caption: "سلام دوست عزیزم\\n\\nاین کیف چرمی برای استفاده روزمره معرفی شده است."
+    });
+    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+
+    mockProviderOutput({
+      ...validOutput,
+      caption: "سلام دوست عزیزم\\n\\nاین مانتو با قد ۱۲۰ سانتی‌متر برای استفاده روزمره معرفی شده است."
+    });
+    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
   });
 
   it("rejects English or mostly Latin output even when it has the required opening", async () => {
