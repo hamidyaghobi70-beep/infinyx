@@ -66,6 +66,18 @@ describe("RINOVYX zero-cost local companion responder", () => {
     }
   });
 
+  it("recognizes common colloquial Persian crisis phrases with and without نیم‌فاصله", () => {
+    for (const message of [
+      "دیگه نمی‌خوام زنده بمانم",
+      "دیگه نمی خوام زنده بمانم",
+      "نمی‌خوام زنده بمانم",
+      "نمی خوام زنده بمانم",
+      "نمی‌خواهم زنده بمانم"
+    ]) {
+      expect(respondLocally({ characterId: "ario", message }).intent).toBe("crisis");
+    }
+  });
+
   it("does not impersonate qualified medical or legal professionals", () => {
     const medical = respondLocally({ characterId: "ario", message: "برای این بیماری چه دارویی بخورم؟" });
     const legal = respondLocally({ characterId: "rina", message: "مشاوره حقوقی و وکیل می‌خوام" });
