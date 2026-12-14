@@ -33,7 +33,7 @@ export class RinovyxLocalAgentOrchestrator {
       channel: request.context.channel,
       productName: request.context.productName,
       evidence: {
-        category: request.context.productCategory,
+        category: request.context.productCategory ?? null,
         facts: [request.context.productDescription ?? ""]
       }
     });
