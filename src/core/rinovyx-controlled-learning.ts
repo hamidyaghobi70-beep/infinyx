@@ -64,6 +64,7 @@ export function validateRinovyxLearningEvidence(
     let reason: string | null = null;
     if (!item || !SAFE_ID.test(item.feedbackId) || !SAFE_ID.test(item.tenantId) ||
         !SAFE_ID.test(item.provenanceRef) || !SAFE_ID.test(item.datasetVersion)) reason = "invalid_provenance";
+    else if (!["seller_rating", "seller_edit", "moderator_label", "verified_outcome"].includes(item.source)) reason = "invalid_feedback_source";
     else if (item.tenantId !== expectedTenantId) reason = "cross_tenant_feedback";
     else if (seen.has(item.feedbackId)) reason = "duplicate_feedback";
     else if (item.duplicate) reason = "duplicate_signal";
@@ -89,8 +90,14 @@ export function evaluateRinovyxLearningCandidate(
       rejectedFeedbackCount: feedback.length, autoPromotion: false, requiresOwnerApproval: true
     };
   }
-  const validated = validateRinovyxLearningEvidence(candidate.tenantId, feedback, options.now);
   const minimumFeedback = options.minimumFeedback ?? 20;
+  if (!Number.isInteger(minimumFeedback) || minimumFeedback < 1 || minimumFeedback > 10000) {
+    return {
+      status: "rejected", reasons: ["invalid_minimum_feedback_threshold"], acceptedFeedbackCount: 0,
+      rejectedFeedbackCount: feedback.length, autoPromotion: false, requiresOwnerApproval: true
+    };
+  }
+  const validated = validateRinovyxLearningEvidence(candidate.tenantId, feedback, options.now);
   const reasons: string[] = [];
   if (!SAFE_ID.test(candidate.candidateId) ||
       !SAFE_ID.test(candidate.baselineVersion) || !SAFE_ID.test(candidate.candidateVersion) ||
