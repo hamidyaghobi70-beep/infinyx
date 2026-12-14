@@ -178,6 +178,35 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
     )).rejects.toMatchObject({ code: "P0001" });
   });
 
+  it("reserves the final message slot for the assistant response", async () => {
+    const session = await createSession(slug, productId);
+    await adminPool.query(
+      "UPDATE public.rinovyx_buyer_conversation_sessions SET message_count = 78 WHERE session_id = $1::uuid",
+      [session.sessionId]
+    );
+    const turnId = randomUUID();
+    const buyer = await appPool.query(
+      `SELECT * FROM public.rinovyx_append_buyer_conversation_message(
+        $1::uuid, $2::bytea, $3::uuid, $4::uuid, 'buyer', 'پیام پایانی خریدار'
+      )`,
+      [session.sessionId, session.digest, randomUUID(), turnId]
+    );
+    expect(buyer.rows[0]?.sequence_number).toBe(79);
+    const assistant = await appPool.query(
+      `SELECT * FROM public.rinovyx_append_buyer_conversation_message(
+        $1::uuid, $2::bytea, $3::uuid, $4::uuid, 'assistant', 'پاسخ پایانی دستیار'
+      )`,
+      [session.sessionId, session.digest, randomUUID(), turnId]
+    );
+    expect(assistant.rows[0]?.sequence_number).toBe(80);
+    await expect(appPool.query(
+      `SELECT * FROM public.rinovyx_append_buyer_conversation_message(
+        $1::uuid, $2::bytea, $3::uuid, $4::uuid, 'buyer', 'پیام اضافه'
+      )`,
+      [session.sessionId, session.digest, randomUUID(), randomUUID()]
+    )).rejects.toMatchObject({ code: "54000" });
+  });
+
   it("isolates sessions and tenants, rejects wrong credentials, and closes access", async () => {
     const session = await createSession(slug, productId);
     const foreign = await createSession(foreignSlug, foreignProductId);
