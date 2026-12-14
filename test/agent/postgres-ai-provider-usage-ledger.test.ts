@@ -17,6 +17,7 @@ describe("durable AI provider usage ledger repository", () => {
   it("maps a database reservation into a validated immutable dispatch contract", async () => {
     const { transaction, query } = fakeTransaction([{
       reservation_id: "00000000-0000-4000-8000-000000000001",
+      state: "RESERVED",
       provider_id: "openai-compatible",
       model_id: "approved-model",
       pricing_version: "v1",
