@@ -48,7 +48,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.contentStrategy).toContain("اینستاگرام");
     expect(draft.campaignBrief.objective).toContain("ویترین رسمی");
     expect(draft.campaignBrief.metricAvailability).toBe("requires_instrumentation");
-    expect(draft.campaignBrief.executionMode).toBe("manual_review_only");
+    expect(draft.campaignBrief.executionMode).toBe("draft_only");
     expect(draft.campaignBrief.experimentHypothesis).toContain("فرضیه");
     expect(draft.readinessScore).toBe(100);
     expect(draft.recommendedActions.join(" ")).toContain("داده‌های واقعی");
@@ -56,7 +56,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
 
   it("reports transparent quality gates separately from the completeness score", () => {
     const complete = createRinovyxMarketingDraft(base);
-    expect(complete.reviewStatus).toBe("ready_for_seller_review");
+    expect(complete.reviewStatus).toBe("approved");
     expect(complete.primaryMarketingAngle).toBe("product_facts");
     expect(complete.strategyRationale).toContain("مستقلاً راستی‌آزمایی نشده");
     expect(complete.qualityChecks.every(check => check.status === "pass")).toBe(true);
@@ -79,15 +79,15 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(blocked.qualityChecks.find(check => check.key === "claim_and_contact_safety")?.status).toBe("blocked");
   });
 
-  it("provides an actionable seller checklist with blocked and missing-input states", () => {
+  it("provides an automated agent review checklist with blocked and missing-input states", () => {
     const ready = createRinovyxMarketingDraft(base);
-    expect(ready.sellerReviewChecklist.map(item => item.key)).toEqual([
+    expect(ready.agentReviewChecklist.map(item => item.key)).toEqual([
       "product_facts", "claims_and_contacts", "price_and_currency",
       "official_destination", "category_details", "channel_fit"
     ]);
-    expect(ready.sellerReviewChecklist.every(item => item.status === "check")).toBe(true);
-    expect(ready.sellerReviewChecklist.find(item => item.key === "product_facts")?.instruction)
-      .toContain("با کالای واقعی تطبیق بده");
+    expect(ready.agentReviewChecklist.every(item => item.status === "check")).toBe(true);
+    expect(ready.agentReviewChecklist.find(item => item.key === "product_facts")?.instruction)
+      .toContain("ویژگی ثبت‌نشده‌ای به متن اضافه نمی‌کند");
 
     const incomplete = createRinovyxMarketingDraft({
       ...base,
@@ -95,24 +95,24 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       websiteUrl: null,
       priceMinorUnits: "0"
     });
-    expect(incomplete.sellerReviewChecklist.find(item => item.key === "price_and_currency")?.status)
+    expect(incomplete.agentReviewChecklist.find(item => item.key === "price_and_currency")?.status)
       .toBe("needs_input");
-    expect(incomplete.sellerReviewChecklist.find(item => item.key === "official_destination")?.status)
+    expect(incomplete.agentReviewChecklist.find(item => item.key === "official_destination")?.status)
       .toBe("blocked");
-    expect(incomplete.sellerReviewChecklist.find(item => item.key === "category_details")?.status)
+    expect(incomplete.agentReviewChecklist.find(item => item.key === "category_details")?.status)
       .toBe("needs_input");
 
     const flagged = createRinovyxMarketingDraft({
       ...base,
       productDescription: "درمان قطعی و تضمینی برای مشکلات پوستی."
     });
-    expect(flagged.sellerReviewChecklist.find(item => item.key === "claims_and_contacts")?.status)
+    expect(flagged.agentReviewChecklist.find(item => item.key === "claims_and_contacts")?.status)
       .toBe("blocked");
-    expect(flagged.sellerReviewChecklist.find(item => item.key === "product_facts")?.status)
+    expect(flagged.agentReviewChecklist.find(item => item.key === "product_facts")?.status)
       .toBe("blocked");
 
     const missingIdentity = createRinovyxMarketingDraft({ ...base, productName: "" });
-    expect(missingIdentity.sellerReviewChecklist.find(item => item.key === "product_facts")?.status)
+    expect(missingIdentity.agentReviewChecklist.find(item => item.key === "product_facts")?.status)
       .toBe("blocked");
   });
 
@@ -144,7 +144,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.audienceHypotheses.join(" ")).not.toMatch(/سن مخاطب|جنسیت مخاطب|درآمد مخاطب/u);
   });
 
-  it("flags medical, guarantee and authenticity claims for evidence review", () => {
+  it("automatically blocks medical, guarantee and authenticity claims without verified evidence", () => {
     const draft = createRinovyxMarketingDraft({
       ...base,
       productDescription: "درمان قطعی مشکلات پوستی، تضمین صددرصد و محصول اورجینال."
@@ -383,9 +383,9 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("keeps publishing and paid advertising outside the agent", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.safetyNotes.join(" ")).toContain("انتشار");
-    expect(draft.safetyNotes.join(" ")).toContain("اجازه صریح صاحب فروشگاه");
+    expect(draft.safetyNotes.join(" ")).toContain("انتشار، ارسال پیام و اجرای تبلیغات در این عامل هنوز پیاده‌سازی نشده است");
     expect(draft.safetyNotes.join(" ")).toContain("هزینه‌ای");
-    expect(draft.campaignBrief.executionMode).toBe("manual_review_only");
+    expect(draft.campaignBrief.executionMode).toBe("draft_only");
   });
 
   it("suppresses sensitive claims embedded in product names and store names", () => {

@@ -38,6 +38,8 @@ on:
   pull_request:
     branches:
       - integration/rinovyx-v1-technical-candidate-20261213
+      - feat/rinovyx-marketing-agent-final-copy-20261214
+      - feat/rinovyx-marketing-agent-auto-review-20261214
       - integration/rinovyx-v1-staging-*
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-v0.1-product-completion
