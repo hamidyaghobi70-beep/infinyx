@@ -74,8 +74,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       ...base,
       productName: "مانتو",
       productDescription: "پارچه کتان؛ قد ۷۰ سانتی‌متر.",
-      productCategory: "پوشاک",
-      variationKey: "persona-acceptance"
+      productCategory: "پوشاک"
     };
     const hamid = createRinovyxMarketingDraft({ ...shared, character: "ario" });
     const hana = createRinovyxMarketingDraft({ ...shared, character: "rina" });
