@@ -74,6 +74,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       ...base,
       productName: "مانتو",
       productDescription: "پارچه کتان؛ قد ۷۰ سانتی‌متر.",
+      productCategory: "پوشاک",
       variationKey: "persona-acceptance"
     };
     const hamid = createRinovyxMarketingDraft({ ...shared, character: "ario" });
@@ -85,6 +86,8 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(hana.characterName).toBe("هانا");
     expect(hamidCopy).toContain("جنس ثبت‌شده");
     expect(hamidCopy).toContain("معیار تصمیم");
+    expect(hamid.variants[1]).toContain("با اولویتت چقدر هماهنگه؟");
+    expect(hana.variants[1]).toContain("هم برات مهمه؟");
     expect(hanaCopy).toContain("اگه جنس «مانتو» برات مهمه");
     expect(hanaCopy).toContain("دو نکته ثبت‌شده");
     expect(hamidCopy).not.toBe(hanaCopy);
