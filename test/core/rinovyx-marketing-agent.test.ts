@@ -240,7 +240,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     for (const productDescription of riskyDescriptions) {
       const draft = createRinovyxMarketingDraft({ ...base, productDescription });
       expect(draft.claimReviewReasons.join(" ")).toContain("راه ارتباطی مستقیم");
-      expect(draft.variants.join(" ")).not.toMatch(/09121234567|seller\\.example|seller_support|seller_store|instagram\\.com|wa\\.me|447911123456/u);
+      expect(draft.variants.join(" ")).not.toMatch(/09121234567|seller\.example|seller_support|seller_store|instagram\.com|wa\.me|447911123456/u);
       expect(draft.callToAction).toContain("https://shop.rinovyx.ir/");
     }
   });
