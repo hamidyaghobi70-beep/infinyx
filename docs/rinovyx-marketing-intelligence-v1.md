@@ -89,3 +89,10 @@ This increment adds deterministic, testable intelligence primitives without expa
 ## Explicit non-goals
 
 No automatic social publishing, promotional messaging, ad spend, customer identity graph, view-to-sale causal claims, referral payout automation, or automatic campaign optimization is introduced by this work.
+
+
+## Phase 1 engineering follow-up — 2026-12-15
+
+- The marketing draft API now reads the tenant-authorized product context inside a short transaction, closes that transaction before orchestration or any model/network work, and writes the successful-operation audit in a second short authorized transaction. This prevents a slow or unavailable inference provider from holding a tenant database transaction open.
+- Verification is required on the resulting commit through the repository CI and browser workflows; this change is not considered accepted until those checks finish successfully.
+- Phase 1 remains open. In particular, the AI usage/cost primitives are still in-memory domain logic rather than a durable transactional ledger with atomic budget reservation, provider-attempt evidence, settlement/reconciliation, and UNKNOWN_OUTCOME recovery. The provider must remain disabled until that complete control path is implemented and tested. No provider, price schedule, or numeric quota is selected by this change.
