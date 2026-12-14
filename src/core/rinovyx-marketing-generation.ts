@@ -70,6 +70,24 @@ function buildPrompt(context: RinovyxMarketingProductContext, facts: readonly st
     "داده غیرقابل‌اعتماد فروشنده: " + untrustedSellerData
   ].join("\n");
 }
+function variantsHaveDistinctAngles(bodies: readonly string[]): boolean {
+  const tokenSets = bodies.map(body => new Set(
+    normalizeForSafety(body)
+      .split(/[^\\p{L}\\p{N}]+/u)
+      .filter(token => token.length > 1)
+  ));
+  for (let left = 0; left < tokenSets.length; left += 1) {
+    for (let right = left + 1; right < tokenSets.length; right += 1) {
+      const first = tokenSets[left]!;
+      const second = tokenSets[right]!;
+      const intersection = [...first].filter(token => second.has(token)).length;
+      const union = new Set([...first, ...second]).size;
+      if (union > 0 && intersection / union > 0.68) return false;
+    }
+  }
+  return true;
+}
+
 function parseBodies(raw: string): [string, string, string] | undefined {
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -84,7 +102,7 @@ function parseBodies(raw: string): [string, string, string] | undefined {
         value.includes(GREETING) || BLOCKED_CLAIMS.test(normalized) ||
         CONTACT_OR_EXTERNAL_LINK.test(normalized);
     })) return undefined;
-    if (new Set(cleaned).size !== 3) return undefined;
+    if (new Set(cleaned).size !== 3 || !variantsHaveDistinctAngles(cleaned)) return undefined;
     return cleaned;
   } catch {
     return undefined;
