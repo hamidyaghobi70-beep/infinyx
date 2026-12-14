@@ -56,6 +56,39 @@ function validateModelRequest(request: RinovyxModelRequest): void {
   }
 }
 
+async function readBoundedResponse(response: Response, maxBytes: number): Promise<string> {
+  const declaredLength = Number(response.headers.get("content-length") ?? 0);
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    await response.body?.cancel();
+    throw new Error("Model provider response exceeded the size limit.");
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        throw new Error("Model provider response exceeded the size limit.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const combined = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(combined);
+}
+
 function responseText(payload: ChatCompletionPayload): string {
   const value = payload.choices?.[0]?.message?.content;
   if (typeof value !== "string" || !value.trim()) {
@@ -130,12 +163,7 @@ export class OpenAiCompatibleCompanionProvider implements RinovyxCompanionModelP
         throw new Error(`Model provider request failed with status ${response.status}.`);
       }
 
-      const declaredLength = Number(response.headers.get("content-length") ?? 0);
-      if (declaredLength > 1_048_576) throw new Error("Model provider response exceeded the size limit.");
-      const responseBody = await response.text();
-      if (new TextEncoder().encode(responseBody).byteLength > 1_048_576) {
-        throw new Error("Model provider response exceeded the size limit.");
-      }
+      const responseBody = await readBoundedResponse(response, 1_048_576);
       let payload: ChatCompletionPayload;
       try {
         payload = JSON.parse(responseBody) as ChatCompletionPayload;
