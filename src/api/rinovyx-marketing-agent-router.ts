@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { RinovyxAgentOperationGateway } from "../agent/index.js";
+import { markDurableAiProviderUsageDispatched, markDurableAiProviderUsageUnknown, releaseDurableAiProviderUsageBeforeDispatch, reserveDurableAiProviderUsage, settleDurableAiProviderUsage } from "../agent/postgres-ai-provider-usage-ledger.js";
 import type { Pool } from "pg";
-import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { getAuthenticatedPrincipal, type AuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { type RinovyxMarketingChannel, type RinovyxMarketingProductContext } from "../core/rinovyx-marketing-engine.js";
 import type { RinovyxCharacter } from "../core/rinovyx-marketing-persona.js";
+import type { RinovyxMarketingUsageGuard } from "../core/rinovyx-marketing-language-model.js";
 import { RinovyxLocalAgentOrchestrator } from "../core/rinovyx-local-agent-orchestrator.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
-import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
+import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError, type TenantTransaction } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
@@ -79,10 +81,18 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           !payload || typeof payload !== "object" || Array.isArray(payload)) {
         throw new TypeError("Invalid marketing agent operation.");
       }
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+        throw new TypeError("Invalid marketing operation payload.");
+      }
+      const operationPayload = payload as { readonly context?: unknown; readonly usageGuard?: unknown };
+      if (!operationPayload.context || typeof operationPayload.context !== "object" ||
+          !operationPayload.usageGuard || typeof operationPayload.usageGuard !== "object") {
+        throw new TypeError("Marketing context and durable usage guard are required.");
+      }
       return orchestrator.run({
         agent: "marketing",
-        context: payload as RinovyxMarketingProductContext
-      });
+        context: operationPayload.context as RinovyxMarketingProductContext
+      }, operationPayload.usageGuard as RinovyxMarketingUsageGuard);
     }
   });
 
