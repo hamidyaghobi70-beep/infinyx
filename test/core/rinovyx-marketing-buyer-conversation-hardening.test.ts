@@ -40,7 +40,7 @@ describe("RINOVYX buyer conversation hardening", () => {
       status: "model_unavailable"
     });
     expect(complete).not.toHaveBeenCalled();
-    expect(result.reply).toContain("فقط اطلاعات ثبت‌شده");
+    expect(result.reply).toContain("مشخصات ثبت‌شده");
   });
 
   it("aborts a provider that exceeds the configured deadline and returns a safe fallback", async () => {
