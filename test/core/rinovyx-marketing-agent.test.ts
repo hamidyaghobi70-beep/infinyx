@@ -88,6 +88,10 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(hanaCopy).toContain("اگه جنس «مانتو» برات مهمه");
     expect(hanaCopy).toContain("دو نکته ثبت‌شده");
     expect(hamidCopy).not.toBe(hanaCopy);
+    expect(hamidCopy).toContain("نه از صفت‌های پرزرق‌وبرق");
+    expect(hamidCopy).not.toContain("اگه جنس");
+    expect(hanaCopy).toContain("اگه جنس «مانتو» برات مهمه");
+    expect(hanaCopy).not.toContain("از روی حدس چیزی به محصول اضافه نمی‌کنم");
     expect(hamid.variants.every(value => value.startsWith("سلام دوست عزیزم\n\n"))).toBe(true);
     expect(hana.variants.every(value => value.startsWith("سلام دوست عزیزم\n\n"))).toBe(true);
   });
