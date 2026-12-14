@@ -78,6 +78,22 @@ describe("RINOVYX marketing intelligence", () => {
     expect(result.objective).toContain("درخواست خرید");
   });
 
+  it("changes creative execution guidance to match awareness, consideration, and purchase-intent goals", () => {
+    const base = {
+      channel: "instagram" as const,
+      productName: "کیف دست‌دوز",
+      evidence: { category: "کیف و پوشاک", facts: ["جنس چرم مصنوعی", "ابعاد ۲۰ در ۱۵", "رنگ قهوه‌ای"] }
+    };
+    const awareness = buildMarketingStrategy({ ...base, sellerGoal: "awareness" });
+    const consideration = buildMarketingStrategy({ ...base, sellerGoal: "consideration" });
+    const purchase = buildMarketingStrategy({ ...base, sellerGoal: "purchase_intent" });
+    expect(new Set([awareness.recommendedCreative, consideration.recommendedCreative, purchase.recommendedCreative]).size).toBe(3);
+    expect(awareness.recommendedCreative).toContain("هدف آگاهی");
+    expect(consideration.recommendedCreative).toContain("هدف ارزیابی");
+    expect(purchase.recommendedCreative).toContain("هدف درخواست خرید");
+    expect(purchase.recommendedCreative).toContain("فوریت یا تخفیف نساز");
+  });
+
   it("deduplicates funnel events and excludes malformed or other-campaign events", () => {
     const events = [
       { eventId: "1", campaignId: "c1", variantId: "a", type: "storefront_visit" as const, occurredAt: "2026-12-15T10:00:00Z", source: "qr" },
