@@ -41,7 +41,7 @@ const server = createServer((request, response) => {
   if (pathname === "/companion") {
     headers["referrer-policy"] = "no-referrer";
     headers["x-content-type-options"] = "nosniff";
-    headers["content-security-policy"] = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+    headers["content-security-policy"] = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
   }
   response.writeHead(200, headers);
   response.end(content);
