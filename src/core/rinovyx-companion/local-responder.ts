@@ -126,7 +126,7 @@ const REPLY_VARIANTS: Partial<Record<RinovyxLocalReply["intent"], { readonly ari
 };
 
 function normalizeForRepeat(value: string): string {
-  return normalizePersian(value).replace(/[^\\p{L}\\p{N} ]/gu, "").trim();
+  return normalizePersian(value).replace(/[^\p{L}\p{N} ]/gu, "").trim();
 }
 
 function chooseNonRepeatedReply(
