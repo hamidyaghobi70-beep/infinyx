@@ -215,6 +215,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(response.body.draft.marketingIntelligence).toMatchObject({
       objective: expect.stringContaining("درخواست خرید"),
       primaryMetric: "purchase_inquiry",
+      metricAvailability: "requires_instrumentation",
       publishMode: "draft_only"
     });
   });
