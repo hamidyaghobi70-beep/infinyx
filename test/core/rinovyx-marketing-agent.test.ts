@@ -505,6 +505,16 @@ describe("RINOVYX conversational brand voice", () => {
     expect(draft.variants[2]).not.toContain("دو نکته ثبت‌شده");
   });
 
+  it("uses a measurement-led hook when the seller records dimensions in Persian numerals", () => {
+    const draft = createRinovyxMarketingDraft({
+      ...base,
+      productDescription: "ابعاد ۳۰ در ۲۰ سانتی‌متر؛ بدنه فلزی.",
+      productCategory: "خانه و روشنایی"
+    });
+    expect(draft.variants[0]).toContain("قبل از انتخاب، این مشخصه دقیق را ببین");
+    expect(draft.variants[0]).toContain("ابعاد ۳۰ در ۲۰ سانتی‌متر");
+  });
+
   it("creates fact-led, question-led, and decision-led variants without inventing product benefits", () => {
     const draft = createRinovyxMarketingDraft({
       ...base,
