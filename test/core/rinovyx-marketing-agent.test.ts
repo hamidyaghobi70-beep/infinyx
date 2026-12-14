@@ -424,6 +424,22 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(obfuscatedDescription.variants.join(" ")).not.toContain("۱۰۰٪");
   });
 
+  it("blocks obfuscated guarantees and direct contact details in seller copy", () => {
+    const guarantee = createRinovyxMarketingDraft({
+      ...base,
+      productDescription: "این محصول با نتیجه تضمین\u200bی و قطعی معرفی شده است."
+    });
+    expect(guarantee.claimReviewReasons.join(" ")).toContain("تضمین");
+    expect(guarantee.variants.join(" ")).not.toContain("تضمینی");
+
+    const contact = createRinovyxMarketingDraft({
+      ...base,
+      productDescription: "برای سفارش با شماره ۰۹۱۲۱۲۳۴۵۶۷ تماس بگیرید؛ توضیحات کامل محصول."
+    });
+    expect(contact.claimReviewReasons.join(" ")).toContain("راه ارتباطی مستقیم");
+    expect(contact.variants.join(" ")).not.toContain("۰۹۱۲۱۲۳۴۵۶۷");
+  });
+
   it("removes control characters from untrusted product text", () => {
     const draft = createRinovyxMarketingDraft({
       ...base, productName: "محصول\u0000 تست"
