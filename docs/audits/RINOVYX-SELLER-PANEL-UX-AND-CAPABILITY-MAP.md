@@ -85,4 +85,4 @@ Automated acceptance covers:
 - First-run onboarding with hidden auto-detected timezone and explicit currency input.
 - Existing seller onboarding, product/customer/follow-up/order lifecycle, marketing preview, commission submission, and platform-finance separation.
 
-Latest verified PR head: `c80c79326cc71001f5d828d16d45015a587c2796`. Pull Request CI passed all 10 jobs (Node 22/24 across Linux, Windows and macOS; PostgreSQL RLS; historical migration upgrade; Keycloak/BFF interoperability; dependency security audit). Browser E2E passed on both Push and Pull Request events. A green build does not establish staging readiness, production configuration, release approval or authorization to merge/deploy.
+Validation evidence must always be read from the checks attached to the current head of PR #238; a green result on an earlier commit does not validate later changes. A green build does not establish staging readiness, production configuration, release approval or authorization to merge/deploy.
