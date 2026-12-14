@@ -384,6 +384,8 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.safetyNotes.join(" ")).toContain("انتشار");
     expect(draft.safetyNotes.join(" ")).toContain("اجازه صریح صاحب فروشگاه");
+    expect(draft.safetyNotes.join(" ")).toContain("دعوت به بازدید فقط به ویترین رسمی RINOVYX");
+    expect(draft.safetyNotes.join(" ")).not.toContain("CTA");
     expect(draft.safetyNotes.join(" ")).toContain("هزینه‌ای");
     expect(draft.campaignBrief.executionMode).toBe("manual_review_only");
   });
