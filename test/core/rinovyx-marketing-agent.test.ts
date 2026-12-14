@@ -249,8 +249,8 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس بین‌المللی: ٠٠٤٤ ٧٩١١ ١٢٣٤٥٦",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: chat.whatsapp.com/invite/example",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: youtu.be/example",
-      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: insta\\u00adgram.com/shop",
-      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: insta\\u034fgram.com/shop"
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: insta\u00adgram.com/shop",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: insta\u034fgram.com/shop"
     ];
     for (const productDescription of riskyDescriptions) {
       const draft = createRinovyxMarketingDraft({ ...base, productDescription });
@@ -266,7 +266,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       const unsafe = createRinovyxMarketingDraft({
         ...base,
         channel,
-        productDescription: "محصول برای استفاده روزانه مناسب است. نشانی: insta\\u00adgram.com/shop"
+        productDescription: "محصول برای استفاده روزانه مناسب است. نشانی: insta\u00adgram.com/shop"
       });
       expect(unsafe.claimReviewReasons.join(" ")).toContain("راه ارتباطی مستقیم");
       expect(JSON.stringify(unsafe)).not.toContain("insta");
