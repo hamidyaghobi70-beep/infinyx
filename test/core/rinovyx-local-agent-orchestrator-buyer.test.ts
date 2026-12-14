@@ -38,6 +38,6 @@ describe("single marketing agent buyer conversation composition", () => {
       isFirstTurn: true
     });
     expect(result).toMatchObject({ mode: "safe_fallback", status: "model_unavailable" });
-    expect(result.reply).toContain("قیمت، موجودی یا ارسال");
+    expect(result.reply).toContain("قیمت روی کارت همین محصول در ویترین");
   });
 });
