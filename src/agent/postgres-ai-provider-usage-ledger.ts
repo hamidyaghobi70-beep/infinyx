@@ -21,6 +21,7 @@ interface ReservationRow {
   maximum_input_tokens: string | number;
   maximum_output_tokens: string | number;
   reserved_maximum_minor_units: string | number;
+  state: DurableAiUsageReservation["state"];
 }
 
 function safePositiveInteger(value: string | number, field: string): number {
