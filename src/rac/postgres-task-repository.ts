@@ -204,7 +204,7 @@ export class PostgresRacTaskRepository {
     if (current.version !== expectedVersion) throw new RacTaskConflictError();
     const next = transitionRacTask(current, command);
     const lease = next.lease;
-    const updated = await transaction.query<{ task_id: string }>(
+    const updated = await transaction.query<RacTaskDbRow>(
       `UPDATE public.rac_tasks
           SET status = $1,
               version = $2,
@@ -215,13 +215,15 @@ export class PostgresRacTaskRepository {
               lease_expires_at = $7::timestamptz,
               last_error_code = $8
         WHERE tenant_id = $9 AND task_id = $10::uuid AND version = $11
-        RETURNING task_id`,
+        RETURNING task_id, tenant_id, task_type, input_ref, idempotency_key, status,
+                  version, attempt_count, max_attempts, available_at, worker_id,
+                  lease_token, lease_expires_at, last_error_code, created_at, updated_at`,
       [next.status, next.version, next.attemptCount, next.availableAt,
         lease?.workerId ?? null, lease?.leaseToken ?? null,
         lease?.leaseExpiresAt ?? null, next.lastErrorCode ?? null,
         context.tenantId, taskId, expectedVersion]
     );
     if (updated.length !== 1) throw new RacTaskConflictError();
-    return next;
+    return mapRacTaskRow(updated[0]);
   }
 }
