@@ -332,14 +332,7 @@ describe("RINOVYX marketing agent API boundary", () => {
       metrics: { leads: 4, customers: 2, convertedLeads: 2, attributedOrders: 3 }
     });
     expect(response.body.analysis.findings).toHaveLength(1);
-    expect(response.body.recovery).toMatchObject({
-      capability: "recovery",
-      mode: "local_rules_no_external_ai",
-      unconvertedLeadCount: 2,
-      taskCreated: false,
-      messageSent: false
-    });
-    expect(response.body.recovery).not.toHaveProperty("suggestionEndpoint");
+    expect(response.body).not.toHaveProperty("recovery");
     expect(response.body.limitations.join(" ")).toContain("پرداخت قطعی");
     expect(statements.some(sql => sql.includes("WITH campaign_scope AS"))).toBe(true);
     const performanceQuery = statements.find(sql => sql.includes("WITH campaign_scope AS")) ?? "";
