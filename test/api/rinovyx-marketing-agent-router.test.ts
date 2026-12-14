@@ -50,7 +50,7 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
         return {
           rows: [{
             campaign_id: "00000000-0000-4000-8000-000000000030",
-            name: "کمپین آزمایشی",
+            name: "برنامه تبلیغاتی آزمایشی",
             channel: "instagram",
             status: "active",
             source_code: "ABC12345",
@@ -63,7 +63,7 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             currency_minor_unit_exponent: 0
           }, {
             campaign_id: "00000000-0000-4000-8000-000000000030",
-            name: "کمپین آزمایشی",
+            name: "برنامه تبلیغاتی آزمایشی",
             channel: "instagram",
             status: "active",
             source_code: "ABC12345",
@@ -260,7 +260,7 @@ describe("RINOVYX marketing agent API boundary", () => {
       messageSent: false
     });
     expect(response.body.recovery.suggestionEndpoint).toBe("/marketing/agent/recovery/suggest");
-    expect(response.body.limitations.join(" ")).toContain("not proof of payment");
+    expect(response.body.limitations.join(" ")).toContain("پرداخت قطعی");
     expect(statements.some(sql => sql.includes("WITH campaign_scope AS"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");
   });
