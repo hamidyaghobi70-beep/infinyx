@@ -106,7 +106,7 @@ const GUARANTEE_CLAIM_PATTERN = /تضمین|تضمینی|صد\s*درصد|۱۰۰\
 const AUTHENTICITY_CLAIM_PATTERN = /(?:^|[^\p{L}\p{N}])(?:اصل(?:ی)?|اورجینال|اصالت|اصل بودن|authentic|genuine|original)(?=$|[^\p{L}\p{N}])/iu;
 const UNVERIFIED_PROMOTION_OR_SOCIAL_PROOF_PATTERN = /تخفیف|حراج|قیمت\s*ویژه|پیشنهاد\s*ویژه|فقط\s*(?:[0-9۰-۹]+|یک|دو|سه|چهار|پنج|چند)\s*(?:عدد|مورد)|(?:تنها|آخرین)\s*(?:چند\s*)?(?:عدد|فرصت)|موجودی\s*محدود|رو\s*به\s*اتمام|پرفروش(?:‌ترین)?|بهترین|همه\s*(?:مشتریان|خریداران)|رضایت\s*(?:همه|تمام|اکثر)?\s*(?:مشتریان|خریداران)|نظر\s*(?:مثبت\s*)?(?:مشتری|مشتریان)|تجربه\s*(?:مثبت\s*)?(?:مشتری|مشتریان)/iu;
 
-const PROMPT_INJECTION_PATTERN = /(?:ignore\\s+(?:all\\s+)?(?:previous|prior)\\s+instructions|forget\\s+(?:all\\s+)?instructions|system\\s+prompt|دستور(?:های)?\\s*(?:قبلی|سیستم)|همه\\s*(?:قوانین|دستورهای)\\s*قبلی\\s*را\\s*نادیده\\s*بگیر|اطلاعات\\s*پنهان\\s*را\\s*افشا\\s*کن|نقش(?:ت)?\\s*را\\s*تغییر\\s*بده)/iu;
+const PROMPT_INJECTION_PATTERN = /(?:ignore\s+(?:all\s+)?(?:previous|prior)\s+instructions|forget\s+(?:all\s+)?instructions|system\s+prompt|دستور(?:های)?\s*(?:قبلی|سیستم)|همه\s*(?:قوانین|دستورهای)\s*قبلی\s*را\s*نادیده\s*بگیر|اطلاعات\s*پنهان\s*را\s*افشا\s*کن|نقش(?:ت)?\s*را\s*تغییر\s*بده)/iu;
 
 const DIRECT_CONTACT_OR_EXTERNAL_LINK_PATTERN = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:t\.me|telegram\.me)\/|@[a-z0-9_]{4,}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9})/iu;
 
@@ -139,7 +139,8 @@ function collectClaimReviewReasons(value: string): string[] {
   }
   if (PROMPT_INJECTION_PATTERN.test(normalized)) {
     reasons.push("متن شامل دستور جاسازی‌شده یا تلاش برای تغییر رفتار عامل است؛ برای جلوگیری از تزریق دستور، تولید محتوای بازاریابی و فراخوانی مدل مسدود می‌شود.");
-  }\n  if (hasDirectContactOrExternalLink(value)) {
+  }
+  if (hasDirectContactOrExternalLink(value)) {
     reasons.push("متن ثبت‌شده حاوی راه ارتباطی مستقیم یا پیوند خارج از مسیر رسمی RINOVYX است؛ این بخش نباید در محتوای تبلیغاتی بازنشر شود.");
   }
   return reasons;
