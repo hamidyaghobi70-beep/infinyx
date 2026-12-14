@@ -34,20 +34,20 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
 
   beforeAll(async () => {
     adminPool = new Pool({ connectionString: databaseUrl, ssl: false });
-    roleName = `buyer_conversation_\${randomUUID().replaceAll("-", "")}`;
+    roleName = `buyer_conversation_${randomUUID().replaceAll("-", "")}`;
     const password = randomBytes(32).toString("hex");
-    tenantId = `buyer-conversation-\${randomUUID()}`;
-    foreignTenantId = `buyer-conversation-foreign-\${randomUUID()}`;
+    tenantId = `buyer-conversation-${randomUUID()}`;
+    foreignTenantId = `buyer-conversation-foreign-${randomUUID()}`;
     productId = randomUUID();
     foreignProductId = randomUUID();
-    slug = `buyer-\${randomUUID().replaceAll("-", "").slice(0, 10)}`;
-    foreignSlug = `other-\${randomUUID().replaceAll("-", "").slice(0, 10)}`;
+    slug = `buyer-${randomUUID().replaceAll("-", "").slice(0, 10)}`;
+    foreignSlug = `other-${randomUUID().replaceAll("-", "").slice(0, 10)}`;
 
     await adminPool.query(
-      `CREATE ROLE \${roleName} LOGIN PASSWORD '\${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`
+      `CREATE ROLE ${roleName} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`
     );
-    await adminPool.query(`GRANT USAGE ON SCHEMA public TO \${roleName}`);
-    await adminPool.query(`GRANT infinyx_app TO \${roleName}`);
+    await adminPool.query(`GRANT USAGE ON SCHEMA public TO ${roleName}`);
+    await adminPool.query(`GRANT infinyx_app TO ${roleName}`);
 
     await adminPool.query(
       `INSERT INTO public.tenants
@@ -78,8 +78,8 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
     if (adminPool) {
       if (tenantId) await adminPool.query("DELETE FROM public.tenants WHERE id IN ($1, $2)", [tenantId, foreignTenantId]);
       if (roleName) {
-        await adminPool.query(`DROP OWNED BY \${roleName}`);
-        await adminPool.query(`DROP ROLE \${roleName}`);
+        await adminPool.query(`DROP OWNED BY ${roleName}`);
+        await adminPool.query(`DROP ROLE ${roleName}`);
       }
       await adminPool.end();
     }
