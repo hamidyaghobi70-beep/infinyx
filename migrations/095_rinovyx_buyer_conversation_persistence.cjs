@@ -269,8 +269,7 @@ exports.up = pgm => {
          AND p.archived_at IS NULL
          AND p.availability_status = 'active'
          AND (p.stock_quantity IS NULL OR p.stock_quantity > 0)
-       FOR UPDATE OF s
-       FOR SHARE OF t, p;
+       FOR UPDATE OF s, t, p;
 
       IF NOT FOUND THEN
         RAISE EXCEPTION 'Buyer conversation session unavailable'
