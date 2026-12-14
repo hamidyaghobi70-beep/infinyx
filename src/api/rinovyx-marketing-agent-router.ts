@@ -109,7 +109,8 @@ export function createRinovyxMarketingAgentRouter(
 
     const productId = input.productId as string;
     const channel = input.channel as RinovyxMarketingChannel;
-    // Public API uses the canonical companion names. Legacy identifiers remain accepted during V1 migration.\n    const character = (input.character === "hamid" || input.character === "ario" ? "ario" : "rina") as RinovyxCharacter;
+    // Public API uses the canonical companion names. Legacy identifiers remain accepted during V1 migration.
+    const character = (input.character === "hamid" || input.character === "ario" ? "ario" : "rina") as RinovyxCharacter;
     const correlationId = randomUUID();
     void (async () => {
       try {
@@ -183,7 +184,8 @@ export function createRinovyxMarketingAgentRouter(
             resourceId: productId
           }, tx)
         });
-        const publicCharacter = operationResult.value.character === "ario" ? "hamid" : "hana";\n        response.status(200).json({ draft: { ...operationResult.value, character: publicCharacter } });
+        const publicCharacter = operationResult.value.character === "ario" ? "hamid" : "hana";
+        response.status(200).json({ draft: { ...operationResult.value, character: publicCharacter } });
       } catch (error) {
         fail(response, error);
       }
