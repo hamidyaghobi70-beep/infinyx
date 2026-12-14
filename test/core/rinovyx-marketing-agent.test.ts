@@ -383,7 +383,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("keeps publishing and paid advertising outside the agent", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.safetyNotes.join(" ")).toContain("انتشار");
-    expect(draft.safetyNotes.join(" ")).toContain("اجازه صریح فروشنده");
+    expect(draft.safetyNotes.join(" ")).toContain("اجازه صریح صاحب فروشگاه");
     expect(draft.safetyNotes.join(" ")).toContain("هزینه‌ای");
     expect(draft.campaignBrief.executionMode).toBe("manual_review_only");
   });
