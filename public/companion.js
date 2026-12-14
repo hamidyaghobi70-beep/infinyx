@@ -124,12 +124,15 @@
     status.textContent = "در حال پاسخ‌گویی";
     addMessage("user", "شما", message);
     input.value = "";
+    const requestController = new AbortController();
+    const requestTimeout = window.setTimeout(() => requestController.abort(), 45_000);
     try {
       const response = await fetch("/api/companion/turn", {
         method: "POST",
         credentials: "same-origin",
         cache: "no-store",
         headers: { "Content-Type": "application/json", "X-Infinyx-CSRF": csrfToken },
+        signal: requestController.signal,
         body: JSON.stringify({ characterId, message })
       });
       const result = await response.json().catch(() => ({}));
@@ -150,8 +153,12 @@
     } catch (error) {
       if (!input.value) input.value = message;
       status.textContent = "ارسال ناموفق";
-      addMessage("assistant", "پیام سامانه", error instanceof Error ? error.message : "خطای نامشخص");
+      const messageText = error instanceof DOMException && error.name === "AbortError"
+        ? "پاسخ‌گویی بیش از ۴۵ ثانیه طول کشید. پیام حفظ شده؛ دوباره تلاش کن."
+        : error instanceof Error ? error.message : "خطای نامشخص";
+      addMessage("assistant", "پیام سامانه", messageText);
     } finally {
+      window.clearTimeout(requestTimeout);
       busy = false;
       send.disabled = false;
       for (const choice of choices) choice.disabled = false;
