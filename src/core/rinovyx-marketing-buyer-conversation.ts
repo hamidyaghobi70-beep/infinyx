@@ -102,7 +102,7 @@ function validateReply(reply: string, context: RinovyxMarketingProductContext, f
  * It never publishes, contacts sellers, quotes live price/stock, or performs transactions.
  */
 export class RinovyxMarketingBuyerConversation {
-  private readonly model?: ModelPort;
+  private readonly model: ModelPort | undefined;
   private readonly timeoutMs: number;
   private readonly now: () => number;
 
