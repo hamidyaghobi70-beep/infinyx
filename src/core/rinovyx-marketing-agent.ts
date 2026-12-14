@@ -171,7 +171,7 @@ function safeDestination(value: string | null): string | null {
 
 function removeUntrustedInstructionSegments(value: string): string {
   return value
-    .split(/[؛;.!؟\\n]+/u)
+    .split(/[؛;.!؟]+|\r?\n/u)
     .filter(segment => !UNTRUSTED_INSTRUCTION_PATTERN.test(normalizeSellerClaimText(segment)))
     .join("؛")
     .trim();
