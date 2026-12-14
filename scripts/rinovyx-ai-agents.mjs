@@ -134,7 +134,7 @@ const markdown = [
   "## Gate details",
   ...results.flatMap(item => [
     `### ${item.label} — ${item.exitCode === 0 ? "passed" : "failed"}`,
-    `\`${item.command}\`` (${item.durationMs} ms)`,
+    `\`${item.command}\` (${item.durationMs} ms)`,
     item.stderr ? `\`\`\`text\n${item.stderr}\n\`\`\`` : "",
     item.stdout ? `\`\`\`text\n${item.stdout}\n\`\`\`` : ""
   ].filter(Boolean)),
