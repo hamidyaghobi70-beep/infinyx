@@ -1,5 +1,4 @@
 import type { ModelPort } from "../agent/model-port.js";
-import { createConfiguredMarketingModelPort } from "../agent/openai-compatible-model-port.js";
 import {
   RinovyxMarketingGeneration
 } from "./rinovyx-marketing-generation.js";
@@ -12,16 +11,16 @@ export interface RinovyxLocalAgentRequest {
 
 /**
  * RINOVYX V1 exposes one centrally operated Smart Marketing Agent.
- * Model generation is opt-in; without explicit provider configuration the
- * evidence-bounded local generator remains the zero-cost fallback.
+ * Provider injection is intentionally not wired from environment variables.
+ * A live provider may be injected only by a composition root that enforces
+ * durable tenant-aware usage reservation and budget limits. The default path
+ * remains local-only and creates no external requests or provider charges.
  */
 export class RinovyxLocalAgentOrchestrator {
   private readonly generation: RinovyxMarketingGeneration;
 
   constructor(modelPort?: ModelPort) {
-    this.generation = new RinovyxMarketingGeneration(
-      modelPort ?? createConfiguredMarketingModelPort()
-    );
+    this.generation = new RinovyxMarketingGeneration(modelPort);
   }
 
   async run(request: RinovyxLocalAgentRequest) {
