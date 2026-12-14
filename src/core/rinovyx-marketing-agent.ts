@@ -450,25 +450,25 @@ export function createRinovyxMarketingDraft(
   const categoryReviewHint = categoryGuidance.detailsToClarify[0] || "مشخصات و شرایط ثبت‌شده محصول";
   const missingFactPrompt = "برای معرفی دقیق‌تر «" + marketingProductName + "»، " + categoryReviewHint + " را از فروشگاه بپرس و بعد در صفحه محصول بررسی کن.";
   const factLedHook = "برای معرفی دقیق «" + marketingProductName + "»، هنوز یک مشخصه روشن از توضیحات فروشگاه در دسترس نیست.";
-  const summaryPrompt = "اطلاعات ثبت‌شده فعلی برای معرفی کامل کافی نیست؛ پیش از تصمیم، مشخصات و شرایط خرید را در صفحه رسمی بررسی کن.";
+  const summaryPrompt = "اطلاعات ثبت‌شده فعلی درباره «" + marketingProductName + "» برای معرفی کامل کافی نیست؛ پیش از تصمیم، مشخصات و شرایط خرید را در صفحه رسمی بررسی کن.";
   // Character identity shapes the reasoning and invitation, not only the opening line.
   const characterFactLead = firstProductFact
     ? buildFactLedHook(character, marketingProductName, firstProductFact)
     : factLedHook;
   const characterQuestionLead = secondProductFact
     ? (character === "ario"
-      ? "برای بررسی دقیق‌تر، این مشخصه را با نیازت مقایسه کن: " + secondProductFact
-      : "شاید این جزئیات هم به کارت بیاد: " + secondProductFact)
+      ? "برای بررسی دقیق‌تر «" + marketingProductName + "»، این مشخصه را با نیازت مقایسه کن: " + secondProductFact
+      : "شاید این جزئیات درباره «" + marketingProductName + "» هم به کارت بیاد: " + secondProductFact)
     : (character === "ario"
       ? "پرسش ضروری پیش از انتخاب: " + categoryReviewHint
       : "یه نکته رو قبل از انتخاب روشن کنیم: " + categoryReviewHint);
   const characterDecisionLead = decisionProductFact
     ? (character === "ario"
-      ? "برای جمع‌بندی، " + decisionFactCountLabel + " را کنار هم بگذار: " + decisionFactSummary
-      : "حالا " + decisionFactCountLabel + " رو با چیزی که دنبالش هستی مقایسه کن: " + decisionFactSummary)
+      ? "برای جمع‌بندی «" + marketingProductName + "»، " + decisionFactCountLabel + " را کنار هم بگذار: " + decisionFactSummary
+      : "حالا " + decisionFactCountLabel + " درباره «" + marketingProductName + "» رو با چیزی که دنبالش هستی مقایسه کن: " + decisionFactSummary)
     : (character === "ario"
-      ? "معیار تصمیم را بر اساس " + categoryReviewHint + " و شرایط رسمی خرید مشخص کن."
-      : "برای اینکه با خیال روشن‌تری انتخاب کنی، " + categoryReviewHint + " رو هم بررسی کن.");
+      ? "برای تصمیم‌گیری درباره «" + marketingProductName + "»، معیار را بر اساس " + categoryReviewHint + " و شرایط رسمی خرید مشخص کن."
+      : "برای اینکه درباره «" + marketingProductName + "» با خیال روشن‌تری انتخاب کنی، " + categoryReviewHint + " رو هم بررسی کن.");
 
   const channelBodies: Record<RinovyxMarketingChannel, [string, string, string]> = {
     instagram: [
