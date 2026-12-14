@@ -31,12 +31,21 @@ const UNSUPPORTED_BENEFIT_PATTERNS = [
 ] as const;
 
 function sourceFacts(context: RinovyxMarketingProductContext): string[] {
-  return (context.productDescription ?? "")
+  const selected: string[] = [];
+  let totalLength = 0;
+  for (const value of (context.productDescription ?? "")
     .replace(/[•●▪︎]/gu, ";")
-    .split(/[؛;.!؟\n]+/u)
-    .map(value => value.trim())
-    .filter(value => value.length >= 5)
-    .slice(0, 8);
+    .split(/[؛;.!؟\n]+/u)) {
+    const fact = value.trim().slice(0, 240);
+    const normalized = normalizeForSafety(fact);
+    if (fact.length < 5 || BLOCKED_CLAIMS.test(normalized) ||
+        CONTACT_OR_EXTERNAL_LINK.test(normalized)) continue;
+    if (totalLength + fact.length > 1_600) break;
+    selected.push(fact);
+    totalLength += fact.length;
+    if (selected.length === 8) break;
+  }
+  return selected;
 }
 
 function buildPrompt(context: RinovyxMarketingProductContext, facts: readonly string[]): string {
@@ -53,7 +62,8 @@ function buildPrompt(context: RinovyxMarketingProductContext, facts: readonly st
     productName: context.productName,
     productFacts: facts,
     channel: context.channel,
-    variationKey: context.variationKey ?? "default"
+    variationKey: typeof context.variationKey === "string" && /^[a-zA-Z0-9_-]{1,64}$/u.test(context.variationKey)
+      ? context.variationKey : "default"
   });
   return [
     "نقش: نویسنده تبلیغاتی فارسی برای عامل بازاریابی هوشمند RINOVYX.",
@@ -144,7 +154,9 @@ export class RinovyxMarketingGeneration {
     const fallback = createRinovyxMarketingDraft(context);
     if (!this.model) return fallback;
     const facts = sourceFacts(context);
-    if (facts.length === 0 || !context.productName.trim()) return fallback;
+    if (facts.length === 0 || !context.productName.trim() ||
+        CONTACT_OR_EXTERNAL_LINK.test(normalizeForSafety(context.productName)) ||
+        BLOCKED_CLAIMS.test(normalizeForSafety(context.productName))) return fallback;
 
     const controller = new AbortController();
     const startedAt = Date.now();
