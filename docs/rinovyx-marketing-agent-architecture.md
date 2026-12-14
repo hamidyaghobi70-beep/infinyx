@@ -70,7 +70,7 @@ Identity: warm, kind, affectionate, friendly, and creative. Her voice should mak
 
 Implementation: `src/core/rinovyx-hamid-marketing-agent.ts`.
 
-Identity: witty, intelligent, precise, and analytical. His voice should distinguish evidence from assumptions, clarify ambiguity, and use restrained humor only when it does not reduce clarity or factuality.
+Identity: witty, intelligent, precise, and analytical. His voice should distinguish evidence from assumptions, clarify ambiguity, and use restrained humor only when it does not reduce clarity or factuality. Canonical persona IDs are `hana` and `hamid`; `rina` and `ario` are accepted only as backend compatibility aliases. Hana is the default persona.
 
 ### D. Provider Adapter
 
