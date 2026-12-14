@@ -483,6 +483,10 @@ export function createRinovyxMarketingDraft(
     : (character === "ario"
       ? "سؤال اصلی: " + categoryReviewHint + " چیست؟"
       : "قبل از انتخاب، " + categoryReviewHint + " رو از فروشگاه بپرس.");
+  const characterQuestionFollowUp = character === "ario"
+    ? categoryReviewHint + " با اولویتت چقدر هماهنگه؟"
+    : categoryReviewHint + " هم برات مهمه؟ جزئیاتش رو توی صفحه رسمی ببین.";
+
   const characterDecisionLead = decisionProductFact
     ? (character === "ario"
       ? decisionFactCountLabel + " ثبت‌شده درباره «" + marketingProductName + "»: " + decisionFactSummary + "؛ معیار تصمیم: " + categoryReviewHint
@@ -495,7 +499,7 @@ export function createRinovyxMarketingDraft(
     instagram: [
       characterFactLead + " اطلاعات این معرفی از فروشگاه «" + marketingStoreName + "» گرفته شده.",
       secondProductFact
-        ? characterQuestionLead + "؛ یک مورد دیگر برای بررسی: " + categoryReviewHint + "؛ آیا این مورد با نیازت هماهنگ است؟"
+        ? characterQuestionLead + "؛ " + characterQuestionFollowUp"
         : missingFactPrompt,
       firstProductFact && decisionProductFact
         ? characterDecisionLead + " " + priceContext + " برای بررسی شرایط و جزئیات، ویترین رسمی RINOVYX را ببین: " + callToAction
@@ -506,7 +510,7 @@ export function createRinovyxMarketingDraft(
         ? "در یک نگاه:\n" + characterFactLead + "\n\nمشخصات ثبت‌شده را در صفحه محصول با کالای واقعی تطبیق بده."
         : "اطلاعات محصول «" + marketingProductName + "» هنوز برای معرفی دقیق کافی نیست و باید تکمیل شود.",
       secondProductFact
-        ? "جزئیات بیشتر برای ارزیابی «" + marketingProductName + "»:\n" + characterQuestionLead + "\n\nاین ویژگی را با نیاز و اولویت خودت تطبیق بده. همچنین " + categoryReviewHint + " را هم در صفحه محصول ببین."
+        ? "جزئیات بیشتر برای ارزیابی «" + marketingProductName + "»:\n" + characterQuestionLead + "\n\n" + characterQuestionFollowUp"
         : missingFactPrompt,
       firstProductFact && decisionProductFact
         ? characterDecisionLead + "\n\n" + priceContext + " " + callToAction
@@ -517,7 +521,7 @@ export function createRinovyxMarketingDraft(
         ? characterFactLead + " " + callToAction
         : "اگر می‌خواهی «" + marketingProductName + "» را معرفی کنی، اول مشخصات دقیق ثبت‌شده‌اش را از فروشگاه بگیر.",
       secondProductFact
-        ? characterQuestionLead + "؛ برای بررسی کامل‌تر، " + categoryReviewHint + " را هم در صفحه رسمی ببین."
+        ? characterQuestionLead + "؛ " + characterQuestionFollowUp"
         : missingFactPrompt,
       firstProductFact && decisionProductFact
         ? characterDecisionLead + " " + priceContext + " " + callToAction
@@ -528,7 +532,7 @@ export function createRinovyxMarketingDraft(
         ? characterFactLead + "\nبرای دیدن جزئیات و شرایط خرید، کد QR را اسکن کن."
         : "برای معرفی دقیق «" + marketingProductName + "»، مشخصات ثبت‌شده محصول باید تکمیل شود.",
       secondProductFact
-        ? characterQuestionLead + "\nدر صفحه رسمی، " + categoryReviewHint + " را هم بررسی کن."
+        ? characterQuestionLead + "\n" + characterQuestionFollowUp"
         : missingFactPrompt,
       firstProductFact && decisionProductFact
         ? characterDecisionLead + "\n" + priceContext + " برای بررسی شرایط روز، کد QR را اسکن کن."
