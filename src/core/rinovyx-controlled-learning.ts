@@ -62,7 +62,8 @@ export function validateRinovyxLearningEvidence(
   const rejected: { feedbackId: string; reason: string }[] = [];
   for (const item of evidence) {
     let reason: string | null = null;
-    if (!item || !SAFE_ID.test(item.feedbackId) || !SAFE_ID.test(item.tenantId) ||
+    if (item && typeof item.provenanceRef === "string" && DIRECT_IDENTIFIER.test(item.provenanceRef)) reason = "direct_identifier_detected";
+    else if (!item || !SAFE_ID.test(item.feedbackId) || !SAFE_ID.test(item.tenantId) ||
         !SAFE_ID.test(item.provenanceRef) || !SAFE_ID.test(item.datasetVersion)) reason = "invalid_provenance";
     else if (!["seller_rating", "seller_edit", "moderator_label", "verified_outcome"].includes(item.source)) reason = "invalid_feedback_source";
     else if (item.tenantId !== expectedTenantId) reason = "cross_tenant_feedback";
