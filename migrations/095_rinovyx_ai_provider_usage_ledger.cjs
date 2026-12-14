@@ -359,6 +359,7 @@ exports.up = pgm => {
       prior_observation public.rinovyx_ai_provider_cost_observations%ROWTYPE;
       actual_cost numeric;
       next_state varchar(32);
+      next_reconciliation_state varchar(32);
     BEGIN
       IF current_setting('app.tenant_id', true) IS DISTINCT FROM requested_tenant_id OR
          NULLIF(current_setting('app.user_id', true), '') IS NULL OR
@@ -399,13 +400,14 @@ exports.up = pgm => {
          SET actual_input_tokens=requested_input_tokens, actual_output_tokens=requested_output_tokens,
              actual_cost_minor_units=actual_cost::bigint, state=next_state, updated_at=clock_timestamp()
        WHERE tenant_id=requested_tenant_id AND reservation_id=requested_reservation_id;
+      next_reconciliation_state := CASE WHEN next_state = 'SETTLED' THEN 'MATCHED' ELSE 'VARIANCE_OPEN' END;
       INSERT INTO public.rinovyx_ai_provider_cost_observations(
         observation_id,tenant_id,reservation_id,provider_id,model_id,pricing_version,currency_code,
         input_tokens,output_tokens,actual_cost_minor_units,reconciliation_state,provider_request_id,evidence_hash
       ) VALUES (
         gen_random_uuid(),r.tenant_id,r.reservation_id,r.provider_id,r.model_id,r.pricing_version,r.currency_code,
         requested_input_tokens,requested_output_tokens,actual_cost::bigint,
-        CASE WHEN next_state='SETTLED' THEN 'MATCHED' ELSE 'VARIANCE_OPEN' END,
+        next_reconciliation_state,
         requested_provider_request_id,requested_evidence_hash
       ) ON CONFLICT (tenant_id,reservation_id) DO NOTHING;
       INSERT INTO public.rinovyx_ai_provider_usage_events(
