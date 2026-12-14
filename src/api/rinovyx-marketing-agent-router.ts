@@ -59,7 +59,7 @@ function createMarketingUsageGuard(input: {
 }): RinovyxMarketingUsageGuard {
   const authorized = <Result>(
     execute: (transaction: TenantTransaction) => Promise<Result>,
-    permission: "marketing.manage" | "marketing.read" = "marketing.read"
+    permission: "marketing.manage" = "marketing.manage"
   ) => runAuthorizedTenantOperation({
       pool: input.pool,
       principal: input.principal,
