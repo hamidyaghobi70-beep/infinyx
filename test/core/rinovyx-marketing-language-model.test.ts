@@ -113,7 +113,12 @@ describe("RINOVYX marketing language model adapter", () => {
     const latinProductContext = { ...context, productName: "کابل USB-C" };
     const output = {
       ...validOutput,
-      caption: "سلام دوست عزیزم\n\nاین کابل USB-C برای اتصال دستگاه‌های سازگار معرفی شده است."
+      caption: "سلام دوست عزیزم\\n\\nاین کابل USB-C برای اتصال دستگاه‌های سازگار معرفی شده است.",
+      variants: [
+        "سلام دوست عزیزم\\n\\nطول و مشخصات ثبت‌شده این کابل USB-C را بررسی کن.",
+        "سلام دوست عزیزم\\n\\nبرای آشنایی با کابل USB-C توضیحات محصول را بخوان.",
+        "سلام دوست عزیزم\\n\\nپیش از انتخاب، مشخصات کابل USB-C را مرور کن."
+      ]
     };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
       ok: true,
