@@ -92,9 +92,13 @@ function createMarketingUsageGuard(input: {
           markDurableAiProviderUsageDispatched(transaction, input.tenantId, reservation.reservationId),
           "marketing.manage"
         ),
+        // Accounting transitions must remain possible if the merchant is
+        // suspended after dispatch. Read permission preserves tenant membership
+        // and RLS while avoiding the commercial-write suspension gate.
         markUnknownOutcome: async () => {
           await authorized(transaction =>
-            markDurableAiProviderUsageUnknown(transaction, input.tenantId, reservation.reservationId)
+            markDurableAiProviderUsageUnknown(transaction, input.tenantId, reservation.reservationId),
+            "marketing.read"
           );
         },
         settle: usage => authorized(transaction =>
@@ -105,13 +109,15 @@ function createMarketingUsageGuard(input: {
             outputTokens: usage.outputTokens,
             providerRequestId: usage.providerRequestId,
             evidenceHash: usage.evidenceHash
-          })
+          }),
+          "marketing.read"
         ),
         releaseBeforeDispatch: async evidenceHash => {
           await authorized(transaction =>
             releaseDurableAiProviderUsageBeforeDispatch(
               transaction, input.tenantId, reservation.reservationId, evidenceHash
-            )
+            ),
+            "marketing.read"
           );
         }
       };
