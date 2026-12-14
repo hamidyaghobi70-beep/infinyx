@@ -220,6 +220,42 @@ describe("RINOVYX marketing language model adapter", () => {
     }
   });
 
+  it("rejects variants whose content does not match their assigned semantic angle", async () => {
+    configureProvider();
+    const wrongFirstAngle = {
+      ...validOutput,
+      variants: [
+        "سلام دوست عزیزم\n\nبرای انتخاب این مانتو، توضیحات محصول را با نیازت تطبیق بده.",
+        validOutput.variants[1],
+        validOutput.variants[2]
+      ]
+    };
+    mockProviderOutput(wrongFirstAngle);
+    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+
+    const wrongSecondAngle = {
+      ...validOutput,
+      variants: [
+        validOutput.variants[0],
+        "سلام دوست عزیزم\n\nاین مانتو با پارچه نخی و دوخت روزمره معرفی شده است.",
+        validOutput.variants[2]
+      ]
+    };
+    mockProviderOutput(wrongSecondAngle);
+    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+
+    const wrongThirdAngle = {
+      ...validOutput,
+      variants: [
+        validOutput.variants[0],
+        validOutput.variants[1],
+        "سلام دوست عزیزم\n\nپارچه نخی و دوخت روزمره، دو مشخصه ثبت‌شده این مانتو هستند."
+      ]
+    };
+    mockProviderOutput(wrongThirdAngle);
+    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+  });
+
   it("rejects English variant-angle labels", async () => {
     configureProvider();
     mockProviderOutput({ ...validOutput, variantAngles: ["Product facts", "Details", "Selection guide"] });
