@@ -446,7 +446,6 @@ export function createRinovyxMarketingDraft(
   const decisionFactSummary = productFacts.length >= 3
     ? [firstProductFact, secondProductFact, thirdProductFact].join("؛ ")
     : [firstProductFact, decisionProductFact].filter(Boolean).join("؛ ");
-  const decisionFactCountLabel = productFacts.length >= 3 ? "سه نکته ثبت‌شده" : "دو نکته ثبت‌شده";
   const categoryReviewHint = categoryGuidance.detailsToClarify[0] || "مشخصات و شرایط ثبت‌شده محصول";
   const missingFactPrompt = "برای معرفی دقیق‌تر «" + marketingProductName + "»، " + categoryReviewHint + " را از فروشگاه بپرس و بعد در صفحه محصول بررسی کن.";
   const factLedHook = "برای معرفی دقیق «" + marketingProductName + "»، هنوز یک مشخصه روشن از توضیحات فروشگاه در دسترس نیست.";
@@ -478,7 +477,7 @@ export function createRinovyxMarketingDraft(
         : missingFactPrompt,
       firstProductFact && decisionProductFact
         ? characterDecisionLead + " " + priceContext + " برای بررسی شرایط و جزئیات، ویترین رسمی RINOVYX را ببین: " + callToAction
-        : (firstProductFact ? characterDecisionLead : summaryPrompt) + " " + callToAction
+        : (firstProductFact ? characterDecisionLead + " " + priceContext : summaryPrompt) + " " + callToAction
     ],
     website: [
       firstProductFact
@@ -489,7 +488,7 @@ export function createRinovyxMarketingDraft(
         : missingFactPrompt,
       firstProductFact && decisionProductFact
         ? characterDecisionLead + "\n\n" + priceContext + " " + callToAction
-        : (firstProductFact ? characterDecisionLead : summaryPrompt) + " " + callToAction
+        : (firstProductFact ? characterDecisionLead + " " + priceContext : summaryPrompt) + " " + callToAction
     ],
     referral: [
       firstProductFact
@@ -500,7 +499,7 @@ export function createRinovyxMarketingDraft(
         : missingFactPrompt,
       firstProductFact && decisionProductFact
         ? characterDecisionLead + " " + priceContext + " " + callToAction
-        : (firstProductFact ? characterDecisionLead : summaryPrompt) + " " + callToAction
+        : (firstProductFact ? characterDecisionLead + " " + priceContext : summaryPrompt) + " " + callToAction
     ],
     offline: [
       firstProductFact
@@ -511,7 +510,7 @@ export function createRinovyxMarketingDraft(
         : missingFactPrompt,
       firstProductFact && decisionProductFact
         ? characterDecisionLead + "\n" + priceContext + " برای بررسی شرایط روز، کد QR را اسکن کن."
-        : (firstProductFact ? characterDecisionLead : summaryPrompt) + " برای مشاهده صفحه رسمی، کد QR را اسکن کن."
+        : (firstProductFact ? characterDecisionLead + " " + priceContext : summaryPrompt) + " برای مشاهده صفحه رسمی، کد QR را اسکن کن."
     ]
   };
   const variantAngles = variantAnglesByChannel[context.channel];
