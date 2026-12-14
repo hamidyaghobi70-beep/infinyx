@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-agent.js";
 
 const expectedGreetings = [
-  "سلام دوست عزیزم، امیدوارم روزت پر از اتفاق‌های خوب باشه.",
-  "سلام دوست عزیزم، بیا با هم یک معرفی ساده و دلنشین برای محصولت آماده کنیم.",
-  "سلام دوست عزیزم، با هم ویژگی‌های محصولت رو روشن و خلاقانه معرفی می‌کنیم."
+  "سلام دوست عزیزم، بیا ویژگی‌های ثبت‌شده محصولت رو با هم مرور کنیم.",
+  "سلام دوست عزیزم، می‌تونیم معرفی محصولت رو ساده، گرم و روشن بنویسیم.",
+  "سلام دوست عزیزم، دوست داری اول جزئیات واقعی محصول رو ببینیم؟"
 ] as const;
 
 const base = {
@@ -467,8 +467,8 @@ describe("RINOVYX conversational brand voice", () => {
     expect(ario.character).toBe("ario");
     expect(ario.characterName).toBe("حمید");
     expect(ario.variants.every(variant => variant.startsWith("سلام دوست عزیزم"))).toBe(true);
-    expect(ario.variants[0]).toContain("نکته‌های مهم محصول");
-    expect(ario.variants[1]).toContain("اطلاعات واقعی");
+    expect(ario.variants[0]).toContain("مشخصات ثبت‌شده");
+    expect(ario.variants[1]).toContain("شواهد محصول را از حدس جدا می‌کنیم");
     expect(ario.variants.every(variant => variant.includes(base.productDescription))).toBe(true);
     expect(ario.variants.join(" ")).not.toMatch(/تضمین|بهترین|پرفروش|ارسال رایگان/u);
     expect(createRinovyxMarketingDraft({ ...base, character: "ario" })).toEqual(ario);
