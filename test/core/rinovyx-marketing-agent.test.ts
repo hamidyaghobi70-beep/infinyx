@@ -443,7 +443,7 @@ describe("RINOVYX conversational brand voice", () => {
     expect(rina.variants.map(variant => variant.split("\n\n")[0])).toEqual(expectedGreetings);
     expect(ario.character).toBe("ario");
     expect(ario.characterName).toBe("حمید");
-    expect(ario.variants.every(variant => variant.startsWith("سلام دوست عزیزم\\n\\n"))).toBe(true);
+    expect(ario.variants.every(variant => variant.startsWith("سلام دوست عزیزم\n\n"))).toBe(true);
     expect(ario.variants.every(variant => variant.includes("بیاییم دقیق و روشن"))).toBe(true);
     expect(rina.variants.every(variant => variant.includes("معرفی صمیمی و دلنشین"))).toBe(true);
     expect(ario.variants[0]).toContain("حاشیه‌ها");
