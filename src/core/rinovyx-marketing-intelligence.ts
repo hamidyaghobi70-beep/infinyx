@@ -1,8 +1,8 @@
 /**
  * Deterministic marketing intelligence primitives for RINOVYX V1.
  *
- * This module makes strategy selection, funnel reporting, experiment decisions,
- * and experiment decisions explicit and testable. It does not infer causality,
+ * This module makes strategy selection, funnel reporting, and experiment decisions
+ * explicit and testable. It does not infer causality,
  * create customer identities, publish content, or mutate campaign settings.
  */
 
