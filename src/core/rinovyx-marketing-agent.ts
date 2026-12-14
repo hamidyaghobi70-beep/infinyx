@@ -472,7 +472,7 @@ export function createRinovyxMarketingDraft(
 
   const channelBodies: Record<RinovyxMarketingChannel, [string, string, string]> = {
     instagram: [
-      characterFactLead + (firstProductFact ? "؛ این مورد در توضیحات فروشگاه ثبت شده." : ""),
+      characterFactLead + (firstProductFact ? "؛ فروشگاه «" + marketingStoreName + "» این ویژگی را در توضیحات محصول ثبت کرده." : ""),
       secondProductFact
         ? characterQuestionLead + "؛ یک مورد دیگر برای بررسی: " + categoryReviewHint + "؛ آیا این مورد با نیازت هماهنگ است؟"
         : missingFactPrompt,
@@ -482,7 +482,7 @@ export function createRinovyxMarketingDraft(
     ],
     website: [
       firstProductFact
-        ? "«" + marketingProductName + "» در یک نگاه\n" + characterFactLead + "\n\nاین مشخصه از توضیحات ثبت‌شده فروشگاه برداشته شده است."
+        ? "«" + marketingProductName + "» در یک نگاه\n" + characterFactLead + "\n\nاین مشخصه از توضیحات ثبت‌شده فروشگاه «" + marketingStoreName + "» برداشته شده است."
         : "«" + marketingProductName + "»\n\nتوضیحات محصول هنوز برای معرفی دقیق کافی نیست و باید تکمیل شود.",
       secondProductFact
         ? "جزئیات بیشتر برای ارزیابی «" + marketingProductName + "»:\n" + characterQuestionLead + "\n\nاین ویژگی را با نیاز و اولویت خودت تطبیق بده. همچنین " + categoryReviewHint + " را هم در صفحه محصول ببین."
@@ -493,7 +493,7 @@ export function createRinovyxMarketingDraft(
     ],
     referral: [
       firstProductFact
-        ? characterFactLead + " " + callToAction
+        ? characterFactLead + " این توضیح در فروشگاه «" + marketingStoreName + "» ثبت شده. " + callToAction
         : "اگر می‌خواهی «" + marketingProductName + "» را معرفی کنی، اول مشخصات دقیق ثبت‌شده‌اش را از فروشگاه بگیر.",
       secondProductFact
         ? characterQuestionLead + "؛ برای بررسی کامل‌تر، " + categoryReviewHint + " را هم در صفحه رسمی ببین."
@@ -504,7 +504,7 @@ export function createRinovyxMarketingDraft(
     ],
     offline: [
       firstProductFact
-        ? "«" + marketingProductName + "»\n" + characterFactLead + "\nبرای دیدن جزئیات، کد QR ویترین RINOVYX را اسکن کن."
+        ? "«" + marketingProductName + "»\n" + characterFactLead + "\nبرای دیدن جزئیات در ویترین «" + marketingStoreName + "»، کد QR را اسکن کن."
         : "برای معرفی دقیق «" + marketingProductName + "»، مشخصات ثبت‌شده محصول باید تکمیل شود.",
       secondProductFact
         ? characterQuestionLead + "\nدر صفحه رسمی، " + categoryReviewHint + " را هم بررسی کن."
