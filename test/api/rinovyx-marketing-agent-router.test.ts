@@ -188,7 +188,7 @@ describe("RINOVYX marketing agent API boundary", () => {
       .send({ productId, channel: "instagram", character: "rina" });
     expect(hanaResponse.status).toBe(200);
     expect(hanaResponse.body.draft.characterName).toBe("هانا");
-    expect(hanaResponse.body.draft.caption.startsWith("سلام دوست عزیزم\\n\\n")).toBe(true);
+    expect(hanaResponse.body.draft.caption.startsWith("سلام دوست عزیزم\n\n")).toBe(true);
     expect(hanaResponse.body.draft.caption).toContain("معرفی صمیمی و دلنشین");
     expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(true);
     expect(statements.some(sql => sql.includes("p.availability_status = 'active'"))).toBe(true);
