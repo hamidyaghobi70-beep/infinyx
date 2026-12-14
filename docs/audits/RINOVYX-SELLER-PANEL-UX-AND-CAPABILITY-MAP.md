@@ -34,7 +34,7 @@ The two separate assets are served by src/api/app.ts with Cache-Control: no-stor
 
 The first screen presents one clear primary action: «ساخت فروشگاه من». The first-run copy is honest about the two required inputs: store name and currency. The seller does not choose a technical timezone; the browser's local timezone is submitted automatically with UTC as a safe fallback. The flow then loads the newly created workspace and hides the first-run prompt. Currency is never guessed because it affects product pricing and order accounting.
 
-The next usability target is to reduce the remaining steps between creating the workspace, adding the first product, saving a storefront address, and copying the shareable link. Publishing still respects the server's currency, commission-policy, active-product and category prerequisites.
+The storefront address is suggested automatically from the Persian or Latin store name, remains editable, and is saved before the resulting shareable URL is shown. If the suggested address is already taken, the seller can adjust it. Publishing still respects the server's currency, commission-policy, active-product and category prerequisites; public checkout remains disabled.
 
 ## Current seller workflows
 
