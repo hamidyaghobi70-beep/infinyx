@@ -27,10 +27,10 @@ export interface RinovyxMarketingCampaignBrief {
   readonly recommendedMetric: string;
   readonly metricAvailability: "requires_instrumentation";
   readonly experimentHypothesis: string;
-  readonly executionMode: "manual_review_only";
+  readonly executionMode: "draft_only";
 }
 
-export type RinovyxMarketingReviewStatus = "blocked" | "needs_input" | "ready_for_seller_review";
+export type RinovyxMarketingReviewStatus = "blocked" | "needs_input" | "approved";
 export type RinovyxMarketingQualityStatus = "pass" | "needs_attention" | "blocked";
 
 export interface RinovyxMarketingCategoryGuidance {
@@ -45,7 +45,7 @@ export interface RinovyxMarketingQualityCheck {
   readonly explanation: string;
 }
 
-export interface RinovyxMarketingSellerReviewItem {
+export interface RinovyxMarketingAgentReviewItem {
   readonly key: string;
   readonly status: "check" | "needs_input" | "blocked";
   readonly instruction: string;
@@ -67,7 +67,7 @@ export interface RinovyxMarketingDraft {
   readonly missingInformation: readonly string[];
   /** Heuristic suggestions only; these are not measured customer segments. */
   readonly audienceHypotheses: readonly string[];
-  /** Claims detected by conservative keyword rules and requiring human evidence review. */
+  /** Claims detected by conservative local policy screening; flagged text is suppressed or blocked. */
   readonly claimReviewReasons: readonly string[];
   /** Channel-specific execution guidance; no publishing is performed. */
   readonly contentStrategy: string;
@@ -77,7 +77,7 @@ export interface RinovyxMarketingDraft {
   readonly primaryMarketingAngle: "product_facts" | "information_completion";
   readonly strategyRationale: string;
   readonly qualityChecks: readonly RinovyxMarketingQualityCheck[];
-  readonly sellerReviewChecklist: readonly RinovyxMarketingSellerReviewItem[];
+  readonly agentReviewChecklist: readonly RinovyxMarketingAgentReviewItem[];
   readonly categoryGuidance: RinovyxMarketingCategoryGuidance;
   readonly recommendedActions: readonly string[];
   readonly safetyNotes: readonly string[];
@@ -472,48 +472,20 @@ export function createRinovyxMarketingDraft(
     ? "blocked"
     : qualityChecks.some(check => check.status === "needs_attention")
       ? "needs_input"
-      : "ready_for_seller_review";
+      : "approved";
   const primaryMarketingAngle = approvedProductDescription.length >= 20
     ? "product_facts" as const
     : "information_completion" as const;
   const strategyRationale = primaryMarketingAngle === "product_facts"
     ? "زاویه اصلی بر توضیحات ثبت‌شده محصول تکیه دارد؛ این اطلاعات از صاحب فروشگاه دریافت شده و مستقلاً راستی‌آزمایی نشده است."
     : "به دلیل نبود توضیحات کافی و قابل استفاده، هنوز زاویه بازاریابی محصول قابل انتخاب نیست؛ اولویت با تکمیل اطلاعات است.";
-  const sellerReviewChecklist: RinovyxMarketingSellerReviewItem[] = [
-    {
-      key: "product_facts",
-      status: hasProductName && approvedProductDescription.length >= 20 ? "check" : "blocked",
-      instruction: "نام، توضیحات و مشخصات محصول را با کالای واقعی تطبیق بده؛ هیچ ویژگی ثبت‌نشده‌ای را به متن اضافه نکن."
-    },
-    {
-      key: "claims_and_contacts",
-      status: claimReviewReasons.length === 0 ? "check" : "blocked",
-      instruction: claimReviewReasons.length === 0
-        ? "پیش از استفاده، ادعاهای متن را با مدارک صاحب فروشگاه تطبیق بده."
-        : "تا بررسی و رفع موارد علامت‌گذاری‌شده، ادعاها یا اطلاعات تماس را در متن تبلیغاتی منتشر نکن."
-    },
-    {
-      key: "price_and_currency",
-      status: hasValidPrice ? "check" : "needs_input",
-      instruction: "قیمت و واحد پول را در صفحه محصول کنترل کن؛ این پیش‌نویس عمداً قیمت را حدس نمی‌زند یا نمایش نمی‌دهد."
-    },
-    {
-      key: "official_destination",
-      status: destinationUrl ? "check" : "blocked",
-      instruction: "مطمئن شو پیوند نهایی به ویترین رسمی و مسیر ثبت درخواست خرید RINOVYX هدایت می‌کند."
-    },
-    {
-      key: "category_details",
-      status: marketingProductCategory ? "check" : "needs_input",
-      instruction: marketingProductCategory
-        ? "در صورت ثبت‌نشدن این موارد، اطلاعات تکمیلی دسته محصول را بررسی کن: " + categoryGuidance.detailsToClarify.join("، ") + "."
-        : "دسته محصول را در پنل صاحب فروشگاه مشخص کن؛ تا آن زمان از پیشنهادهای عمومی استفاده کن."
-    },
-    {
-      key: "channel_fit",
-      status: "check",
-      instruction: "قالب، طول، تصویر یا کد QR و لحن متن را با روش تبلیغ انتخاب‌شده تطبیق بده."
-    }
+  const agentReviewChecklist: RinovyxMarketingAgentReviewItem[] = [
+    { key: "product_facts", status: hasProductName && approvedProductDescription.length >= 20 ? "check" : "blocked", instruction: "عامل فقط نام و مشخصات ثبت‌شده و قابل استفاده را به کار می‌برد؛ ویژگی ثبت‌نشده‌ای به متن اضافه نمی‌کند." },
+    { key: "claims_and_contacts", status: claimReviewReasons.length === 0 ? "check" : "blocked", instruction: claimReviewReasons.length === 0 ? "غربالگری خودکار، ادعای حساس یا راه ارتباطی مستقیمِ قابل تشخیص پیدا نکرده است." : "عامل بخش‌های پرخطر یا راه‌های ارتباط مستقیم را از متن حذف می‌کند و تا رفع مورد، خروجی را تأیید نمی‌کند." },
+    { key: "price_and_currency", status: hasValidPrice ? "check" : "needs_input", instruction: "عامل قیمت را حدس نمی‌زند و فقط قالب و واحد پول ثبت‌شده را بررسی می‌کند." },
+    { key: "official_destination", status: destinationUrl ? "check" : "blocked", instruction: "عامل مقصد را به ویترین رسمی و معتبر RINOVYX محدود می‌کند." },
+    { key: "category_details", status: marketingProductCategory ? "check" : "needs_input", instruction: marketingProductCategory ? "عامل پیشنهادها را با دسته ثبت‌شده محصول هماهنگ می‌کند: " + categoryGuidance.detailsToClarify.join("، ") + "." : "عامل به دلیل نبود دسته‌بندی، پیشنهادهای دسته‌محور را محدود نگه می‌دارد." },
+    { key: "channel_fit", status: "check", instruction: "عامل قالب، طول و لحن متن را با روش تبلیغ انتخاب‌شده هماهنگ می‌کند." }
   ];
 
   return {
@@ -538,24 +510,24 @@ export function createRinovyxMarketingDraft(
       messagePillar: approvedProductDescription
         ? "محور پیام باید به این اطلاعات ثبت‌شده محدود بماند: " + approvedProductDescription.slice(0, 120)
         : "ابتدا اطلاعات واقعی و قابل بررسی محصول تکمیل شود.",
-      executionMode: "manual_review_only"
+      executionMode: "draft_only"
     },
     readinessScore,
     reviewStatus,
     primaryMarketingAngle,
     strategyRationale,
     qualityChecks,
-    sellerReviewChecklist,
+    agentReviewChecklist,
     categoryGuidance,
     recommendedActions,
     safetyNotes: [
-      "متن فقط از اطلاعات ثبت‌شده فروشگاه ساخته شده؛ صحت ادعاهای واردشده همچنان مسئولیت صاحب فروشگاه است و باید پیش از انتشار بررسی شود.",
-      "توضیحات صاحب فروشگاه به‌عنوان داده تأییدشده مستقل تلقی نمی‌شود؛ ادعاهای حساس، پزشکی، اصالت، ضمانت و عملکرد باید جداگانه مستند شوند.",
+      "متن فقط از اطلاعات ثبت‌شده فروشگاه ساخته شده؛ غربالگری خودکار، صحت واقعی ادعاهای ثبت‌شده را مستقلاً اثبات نمی‌کند.",
+      "توضیحات صاحب فروشگاه به‌عنوان واقعیت مستقلاً اثبات‌شده تلقی نمی‌شود؛ ادعاهای حساس، پزشکی، اصالت، ضمانت و عملکردِ فاقد مدرک از محتوای تبلیغاتی حذف یا مسدود می‌شوند.",
       "شناخت مخاطب در این نسخه صرفاً فرضیه قاعده‌محور است و نباید به‌عنوان داده یا تحلیل واقعی مشتری معرفی شود.",
       "شماره تماس، ایمیل، شناسه شبکه اجتماعی و پیوند خارج از RINOVYX از محتوای تبلیغاتی حذف یا برای بازبینی مسدود می‌شود؛ CTA فقط از ویترین رسمی استفاده می‌کند.",
       "پیوند مقصد فقط به دامنه رسمی RINOVYX محدود است تا مسیر خرید میانجی حفظ شود و ارتباط مستقیم خریدار و صاحب فروشگاه شکل نگیرد.",
       "قیمت تا زمان مشخص‌بودن واحد پول و دقت اعشاری معتبر، در متن تبلیغاتی نمایش داده نمی‌شود.",
-      "این خروجی پیش‌نویس است؛ انتشار یا ارسال فقط با اتصال معتبر و اجازه صریح صاحب فروشگاه مجاز است.",
+      "تأیید خودکار کیفیت توسط عامل به معنی اجازه انتشار نیست؛ انتشار یا ارسال همچنان فقط با اتصال معتبر و اجازه صریح صاحب فروشگاه مجاز است.",
       "پردازش این نسخه با قواعد محلی انجام می‌شود و هیچ درخواست یا هزینه‌ای برای API هوش مصنوعی خارجی ایجاد نمی‌کند."
     ]
   };
