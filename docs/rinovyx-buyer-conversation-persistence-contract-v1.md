@@ -20,7 +20,7 @@ Implementation contract and status record for the buyer-facing conversation API.
 3. Set the raw token in a Secure, HttpOnly, SameSite=Lax cookie with Path=/ and no Domain attribute. The cookie is host-only and must be cleared on explicit session close.
 4. Session expiry is absolute and bounded (initial V1 policy: 24 hours). Expired sessions are rejected; a new session is required.
 5. Rotate/revoke by marking the old session closed; do not extend expiry indefinitely on activity.
-6. Apply per-IP and per-session rate limits. The in-memory limiter is acceptable only for the existing single-instance private pilot; multi-instance deployment requires a shared store before public launch.
+6. Apply per-IP and per-session rate limits. The mounted public API uses PostgreSQL-backed HMAC-keyed IP counters, while the session table enforces a separate database-backed per-session message window; raw IP addresses and raw session tokens are not persisted.
 
 ## Persistence model
 
