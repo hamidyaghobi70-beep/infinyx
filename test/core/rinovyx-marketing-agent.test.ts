@@ -472,10 +472,10 @@ describe("RINOVYX conversational brand voice", () => {
     expect(ario.variants.every(variant => variant.startsWith("سلام دوست عزیزم\n\n"))).toBe(true);
     expect(ario.variants[0]).toContain("اول از نکته‌ای شروع کنیم که در اطلاعات محصول ثبت شده");
     expect(ario.variants[1]).toContain("قبل از انتخاب، این سؤال را دقیق بررسی کنیم");
-    expect(ario.variants[2]).toContain("برای جمع‌بندی، سه چیز را کنار هم بگذار");
+    expect(ario.variants[2]).toContain("برای تصمیم نهایی، این نکته را با شرایط خرید بسنج");
     expect(rina.variants[0]).toContain("بیا از ویژگی‌ای شروع کنیم که فروشگاه درباره محصول گفته");
     expect(rina.variants[1]).toContain("شاید این سؤال به انتخابت کمک کنه");
-    expect(rina.variants[2]).toContain("برای یک انتخاب راحت‌تر، این موارد رو کنار هم ببین");
+    expect(rina.variants[2]).toContain("برای انتخاب راحت‌تر، این نکته رو با شرایط خرید مقایسه کن");
     expect(new Set(ario.variants.map(variant => variant.split("\n\n")[1]?.split(" ").slice(0, 9).join(" "))).size).toBe(3);
     expect(new Set(rina.variants.map(variant => variant.split("\n\n")[1]?.split(" ").slice(0, 9).join(" "))).size).toBe(3);
     expect(ario.variants[0]).toContain("ویژگی ثبت‌شده برای «کرم مرطوب‌کننده»");
@@ -541,6 +541,7 @@ describe("RINOVYX conversational brand voice", () => {
       productCategory: "پوشاک"
     });
     expect(draft.variants[2]).toContain("دو نکته ثبت‌شده");
+    expect(draft.variants[2]).toContain("برای یک انتخاب راحت‌تر، این دو نکته رو کنار هم ببین");
     expect(draft.variants[2]).toContain("جنس پنبه");
     expect(draft.variants[2]).toContain("رنگ سرمه‌ای");
     expect(draft.variants[2]).not.toContain("سه نکته ثبت‌شده");
@@ -559,6 +560,7 @@ describe("RINOVYX conversational brand voice", () => {
     expect(draft.variants[2]).toContain("ویترین رسمی");
     expect(draft.variants[2]).toContain("شست‌وشو با آب سرد");
     expect(draft.variants[2]).toContain("سه نکته ثبت‌شده");
+    expect(draft.variants[2]).toContain("برای یک انتخاب راحت‌تر، این سه نکته رو کنار هم ببین");
     expect(draft.variants.join(" ")).not.toMatch(/بهترین|فوق‌العاده|تضمینی|ماندگاری بالا/u);
     expect(new Set(draft.variants).size).toBe(3);
   });
