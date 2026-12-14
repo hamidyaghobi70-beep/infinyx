@@ -12,9 +12,9 @@ const BLOCKED_CLAIMS = /درمان|درمانی|شفابخش|معالجه|ضد\s
 const CONTACT_OR_EXTERNAL_LINK = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:t\.me|telegram\.me)\/|@[a-z0-9_]{4,}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9})/iu;
 function normalizeForSafety(value: string): string {
   return value.normalize("NFKC")
-    .replace(/[\\u200b\\u200d\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u206f\\ufeff]/giu, "")
-    .replace(/\\u200c/gu, " ")
-    .replace(/[\\u064b-\\u065f\\u0670]/gu, "")
+    .replace(/[\u200b\u200d\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/giu, "")
+    .replace(/\u200c/gu, " ")
+    .replace(/[\u064b-\u065f\u0670]/gu, "")
     .replace(/ي/gu, "ی")
     .replace(/ك/gu, "ک")
     .replace(/[۰-۹]/gu, digit => String(digit.charCodeAt(0) - 0x06f0))
