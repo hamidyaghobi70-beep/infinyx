@@ -172,7 +172,9 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       return orchestrator.run({
         agent: "marketing",
         context: operationPayload.context as RinovyxMarketingProductContext,
-        sellerGoal: operationPayload.sellerGoal as "awareness" | "consideration" | "purchase_intent" | undefined
+        ...(operationPayload.sellerGoal === undefined ? {} : {
+          sellerGoal: operationPayload.sellerGoal as "awareness" | "consideration" | "purchase_intent"
+        })
       }, operationPayload.usageGuard as RinovyxMarketingUsageGuard);
     }
   });
