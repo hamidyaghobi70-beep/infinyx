@@ -127,6 +127,11 @@ describe("RINOVYX single Smart Marketing Agent", () => {
           expect(new Set(draft.variants).size).toBe(3);
           expect(draft.variants.every(value => value.startsWith("سلام دوست عزیزم\n\n"))).toBe(true);
           expect(draft.variants.every(value => value.includes(product.productName))).toBe(true);
+          if (character === "ario") {
+            expect(draft.variants[1]).toContain("با اولویتت چقدر هماهنگه؟");
+          } else {
+            expect(draft.variants[1]).toContain("هم برات مهمه؟");
+          }
           expect(draft.mode).toBe("local_rules_no_external_ai");
           expect(draft.variants.join(" ")).not.toMatch(/تخفیف|تضمین|بهترین|درمان قطعی/u);
         }
