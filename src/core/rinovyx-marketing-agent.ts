@@ -192,42 +192,112 @@ function extractMarketingFacts(description: string): string[] {
   return unique.slice(0, 3).map(part => part.length > 180 ? part.slice(0, 177).trimEnd() + "…" : part);
 }
 
+function selectDeterministicVariation(options: readonly string[], key: string | undefined, roleIndex = 0): string {
+  if (!key) return options[0] ?? "";
+  let hash = 2_166_136_261;
+  for (const character of key) {
+    hash = Math.imul(hash ^ character.charCodeAt(0), 16_777_619) >>> 0;
+  }
+  const mixed = (hash + Math.imul(roleIndex, 2_654_435_761)) >>> 0;
+  return options[mixed % options.length] ?? options[0] ?? "";
+}
+
 function buildFactLedHook(
   character: RinovyxCharacter,
   productName: string,
-  fact: string
+  fact: string,
+  variationKey?: string
 ): string {
   const normalized = normalizeSellerClaimText(fact);
   if (/(سانتی.?متر|میلی.?متر|ابعاد|اندازه|سایز|ظرفیت|وزن|حجم|(?:\d|[۰-۹٠-٩])+\s*(?:در|×|x)\s*(?:\d|[۰-۹٠-٩])+)/u.test(normalized)) {
-    return character === "ario"
-      ? "اندازه ثبت‌شده برای «" + productName + "»: " + fact
-      : "دنبال اندازه دقیق «" + productName + "» هستی؟ این مشخصه رو ببین: " + fact;
+    return selectDeterministicVariation(character === "ario"
+      ? [
+          "اندازه ثبت‌شده برای «" + productName + "»: " + fact,
+          "عدد دقیق درباره «" + productName + "» اینجاست: " + fact,
+          "اگر اندازه معیار انتخابته، ثبت فروشگاه برای «" + productName + "» اینه: " + fact,
+          "برای سنجش اندازه «" + productName + "»، این مشخصه ثبت شده: " + fact
+        ]
+      : [
+          "دنبال اندازه دقیق «" + productName + "» هستی؟ این مشخصه رو ببین: " + fact,
+          "اندازه «" + productName + "» رو می‌خوای دقیق بدونی؟ فروشگاه این مقدار رو ثبت کرده: " + fact,
+          "برای اینکه اندازه «" + productName + "» برات روشن باشه، این مقدار ثبت شده: " + fact,
+          "یه نگاه به اندازه ثبت‌شده «" + productName + "» بنداز: " + fact
+        ], variationKey);
   }
   if (/(جنس|متریال|پارچه|چرم|فلز|چوب|سرامیک|پنبه|پلی.?استر)/u.test(normalized)) {
-    return character === "ario"
-      ? "جنس ثبت‌شده برای «" + productName + "»: " + fact
-      : "اگه جنس «" + productName + "» برات مهمه، این نکته رو ببین: " + fact;
+    return selectDeterministicVariation(character === "ario"
+      ? [
+          "جنس ثبت‌شده برای «" + productName + "»: " + fact,
+          "در مورد متریال «" + productName + "»، فروشگاه این رو ثبت کرده: " + fact,
+          "اگر جنس معیار انتخابته، مشخصات ثبت‌شده «" + productName + "» اینه: " + fact,
+          "برای بررسی جنس «" + productName + "»، به این داده ثبت‌شده توجه کن: " + fact
+        ]
+      : [
+          "اگه جنس «" + productName + "» برات مهمه، این نکته رو ببین: " + fact,
+          "جنس «" + productName + "» رو می‌خوای بدونی؟ فروشگاه نوشته: " + fact,
+          "برای انتخاب راحت‌تر، جنس ثبت‌شده «" + productName + "» اینه: " + fact,
+          "بذار اول جنس «" + productName + "» رو با هم ببینیم: " + fact
+        ], variationKey);
   }
   if (/(ترکیبات|مواد اولیه|ترکیب|حساسیت.?زا)/u.test(normalized)) {
-    return character === "ario"
-      ? "ترکیبات ثبت‌شده برای «" + productName + "»: " + fact
-      : "ترکیبات «" + productName + "» برات مهمه؟ فروشگاه این موارد رو ثبت کرده: " + fact;
+    return selectDeterministicVariation(character === "ario"
+      ? [
+          "ترکیبات ثبت‌شده برای «" + productName + "»: " + fact,
+          "ترکیبات «" + productName + "» طبق اطلاعات فروشگاه: " + fact,
+          "برای بررسی ترکیبات «" + productName + "»، این موارد ثبت شده: " + fact,
+          "داده قابل بررسی درباره ترکیبات «" + productName + "»: " + fact
+        ]
+      : [
+          "ترکیبات «" + productName + "» برات مهمه؟ فروشگاه این موارد رو ثبت کرده: " + fact,
+          "اگه ترکیبات «" + productName + "» رو می‌خوای بدونی، این اطلاعات ثبت شده: " + fact,
+          "بیا ترکیبات ثبت‌شده «" + productName + "» رو با هم ببینیم: " + fact,
+          "این هم جزئیات ترکیبات «" + productName + "» که فروشگاه نوشته: " + fact
+        ], variationKey);
   }
   if (/(رنگ|مدل|طرح|نقش)/u.test(normalized)) {
-    return character === "ario"
-      ? "رنگ و مدل ثبت‌شده برای «" + productName + "»: " + fact
-      : "اگه رنگ و مدل «" + productName + "» برات مهمه، این مشخصات رو ببین: " + fact;
+    return selectDeterministicVariation(character === "ario"
+      ? [
+          "رنگ و مدل ثبت‌شده برای «" + productName + "»: " + fact,
+          "برای بررسی مدل «" + productName + "»، این مشخصات ثبت شده: " + fact,
+          "اطلاعات ثبت‌شده درباره رنگ و مدل «" + productName + "»: " + fact,
+          "این داده را در انتخاب مدل «" + productName + "» در نظر بگیر: " + fact
+        ]
+      : [
+          "اگه رنگ و مدل «" + productName + "» برات مهمه، این مشخصات رو ببین: " + fact,
+          "رنگ و مدل «" + productName + "» رو ببین؛ فروشگاه این رو ثبت کرده: " + fact,
+          "برای انتخاب رنگ و مدل «" + productName + "»، این جزئیات رو داری: " + fact,
+          "این هم مشخصات رنگ و مدل «" + productName + "» برای بررسی تو: " + fact
+        ], variationKey);
   }
   if (/(بافت|سبک|نرم|روزانه)/u.test(normalized)) {
-    return character === "ario"
-      ? "ویژگی ثبت‌شده برای «" + productName + "»: " + fact
-      : "بافت «" + productName + "» برات مهمه؟ این توضیح ثبت‌شده رو ببین: " + fact;
+    return selectDeterministicVariation(character === "ario"
+      ? [
+          "ویژگی ثبت‌شده برای «" + productName + "»: " + fact,
+          "این ویژگی درباره «" + productName + "» در اطلاعات فروشگاه آمده: " + fact,
+          "برای بررسی «" + productName + "»، به این مشخصه ثبت‌شده توجه کن: " + fact,
+          "نکته قابل اتکا درباره «" + productName + "»: " + fact
+        ]
+      : [
+          "بافت «" + productName + "» برات مهمه؟ این توضیح ثبت‌شده رو ببین: " + fact,
+          "اگه بافت «" + productName + "» برات مهمه، فروشگاه این رو نوشته: " + fact,
+          "بیا این ویژگی ثبت‌شده درباره «" + productName + "» رو ببین: " + fact,
+          "این جزئیات درباره «" + productName + "» شاید به انتخابت کمک کنه: " + fact
+        ], variationKey);
   }
-  return character === "ario"
-    ? "نکته قابل اتکا درباره «" + productName + "»: " + fact
-    : "بیا از این ویژگی ثبت‌شده درباره «" + productName + "» شروع کنیم: " + fact;
+  return selectDeterministicVariation(character === "ario"
+    ? [
+        "نکته قابل اتکا درباره «" + productName + "»: " + fact,
+        "واقعیت ثبت‌شده درباره «" + productName + "»: " + fact,
+        "برای معرفی دقیق «" + productName + "»، این مشخصه ثبت شده: " + fact,
+        "یک داده روشن درباره «" + productName + "»: " + fact
+      ]
+    : [
+        "بیا از این ویژگی ثبت‌شده درباره «" + productName + "» شروع کنیم: " + fact,
+        "یه ویژگی از «" + productName + "» که فروشگاه ثبت کرده: " + fact,
+        "این جزئیات درباره «" + productName + "» می‌تونه به انتخابت کمک کنه: " + fact,
+        "اول این نکته درباره «" + productName + "» رو با هم ببینیم: " + fact
+      ], variationKey);
 }
-
 function selectProductSticker(category: string, productName: string): string {
   const signal = (category + " " + productName).toLocaleLowerCase("fa-IR");
   if (/(پوست|زیبایی|آرایشی|بهداشتی|کرم|عطر|شامپو|مراقبت)/u.test(signal)) return "🧴";
@@ -425,12 +495,8 @@ export function createRinovyxMarketingDraft(
   ];
   // Variant roles are deliberately different: fact-led, question-led, and decision-led.
   // Character-specific framing changes the way each role is communicated.
-  const selectVariation = (options: readonly string[], roleIndex: number): string => {
-    const key = context.variationKey;
-    if (!key) return options[0] ?? "";
-    const hash = [...key].reduce((sum, character) => sum + character.charCodeAt(0), roleIndex * 37);
-    return options[hash % options.length] ?? options[0] ?? "";
-  };
+  const selectVariation = (options: readonly string[], roleIndex: number): string =>
+    selectDeterministicVariation(options, context.variationKey, roleIndex);
   const productSticker = selectProductSticker(marketingProductCategory, marketingProductName);
   const categoryGuidance = getCategoryMarketingGuidance(marketingProductCategory);
   const callToAction = buildCallToAction(destinationUrl, marketingProductName);
@@ -474,7 +540,7 @@ export function createRinovyxMarketingDraft(
   const summaryPrompt = "برای معرفی قابل اتکای «" + marketingProductName + "»، توضیحات محصول هنوز کامل نیست؛ مشخصات و شرایط خرید را در صفحه رسمی تکمیل کن.";
   // Character identity shapes the reasoning and invitation, not only the opening line.
   const characterFactLead = firstProductFact
-    ? buildFactLedHook(character, marketingProductName, firstProductFact)
+    ? buildFactLedHook(character, marketingProductName, firstProductFact, context.variationKey)
     : factLedHook;
   const characterQuestionLead = secondProductFact
     ? (character === "ario"
