@@ -17,28 +17,67 @@ button,input{font:inherit}button:focus-visible,input:focus-visible,a:focus-visib
 .chat{border:1px solid var(--line);border-radius:20px;overflow:hidden;background:rgba(13,18,29,.94)}.chat-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 17px;border-bottom:1px solid var(--line)}.chat-head b{font-size:12px}.status{font-size:10px;color:var(--green)}.messages{height:min(48vh,440px);min-height:260px;overflow:auto;padding:17px;display:flex;flex-direction:column;gap:12px}.message{max-width:min(88%,600px);padding:12px 14px;border-radius:15px;font-size:12px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere}.message.assistant{align-self:flex-start;background:#21170f;border:1px solid #60370f;border-top-right-radius:5px}.message.user{align-self:flex-end;background:#33200f;border:1px solid #8a4c10;border-top-left-radius:5px}.message-label{display:block;font-size:9px;color:#aab8cd;margin-bottom:4px}.composer{padding:13px;border-top:1px solid var(--line);display:flex;gap:9px}.composer input{flex:1;min-width:0;background:#0b111d;border:1px solid #33425a;border-radius:12px;padding:13px;color:var(--text);font-size:13px}.composer button,.login{border:0;border-radius:12px;background:linear-gradient(135deg,#ff9a1f,#e85a00);color:white;padding:0 19px;font-size:12px;font-weight:bold;cursor:pointer}.composer button:disabled{opacity:.5;cursor:wait}.foot{padding:12px 17px;color:#8794aa;font-size:10px;line-height:1.9}.notice{margin-top:12px;color:#8794aa;font-size:10px;line-height:1.9;text-align:center}.auth{padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--panel);text-align:center}.auth p{font-size:12px;color:var(--muted);line-height:2}.login{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:12px 20px}
 @media(max-width:540px){.shell{width:min(100% - 20px,860px);padding-top:15px}.intro{padding:18px}.characters{gap:8px}.character{padding:10px;gap:8px}.avatar{width:35px;height:35px}.character b{font-size:11px}.character small{font-size:9px}.messages{height:48vh;min-height:240px;padding:12px}.composer{padding:10px}.composer button{padding:0 13px}.message{max-width:94%}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+/* RINOVYX desktop-first companion workspace */
+body{background:#080808;color:#f7f3ed}
+.shell{width:min(100% - 24px,1480px);padding:14px 0 24px}
+.brand{height:64px;padding:0 20px;border:1px solid #39200d;border-radius:18px;background:linear-gradient(100deg,#090909,#1b1008);margin-bottom:14px}
+.brand .mark{background:#241204;color:#ff8c18;border-color:#a84b00;box-shadow:0 0 18px #f80a}
+.brand b{font-size:21px;letter-spacing:2px}.brand small{color:#ff9a2c}
+.workspace{display:grid;grid-template-columns:190px minmax(0,1fr) 340px;gap:14px;align-items:stretch}
+.sidebar,.stage,.chat{border:1px solid #4b2b13;border-radius:20px;background:linear-gradient(160deg,#17100b,#090909);box-shadow:0 14px 48px #0009}
+.sidebar{padding:18px 12px;display:flex;flex-direction:column;gap:9px}
+.navitem{padding:13px 12px;border-radius:13px;color:#ddd5cb;font-size:12px;border:1px solid transparent}
+.navitem.active{background:linear-gradient(100deg,#ff9b20,#e85a00);color:#fff;font-weight:bold;box-shadow:0 0 24px #f70a}
+.sidebar .brandbox{margin-top:auto;border:1px solid #85420d;border-radius:16px;padding:16px 10px;text-align:center;color:#ff9a2c}
+.stage{padding:16px;min-width:0;display:flex;flex-direction:column}
+.stage-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.stage-top strong{font-size:18px}.stage-top small{color:#ff9a2c;font-size:10px}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:500px}
+.person{position:relative;overflow:hidden;border:1px solid #6b370e;border-radius:18px;background:#110d09;min-height:450px}
+.person img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:center 25%;filter:saturate(.94)}
+.person:after{content:"";position:absolute;inset:30% 0 0;background:linear-gradient(transparent,rgba(0,0,0,.92))}
+.person-info{position:absolute;z-index:1;bottom:18px;right:18px;left:18px;padding:13px 15px;border:1px solid #a3540d;border-radius:15px;background:#090909d9;backdrop-filter:blur(8px)}
+.person-info b{font-size:19px;color:#ff9b26}.person-info small{display:block;color:#f3e8db;margin-top:5px;font-size:11px}
+.chat{overflow:hidden;display:flex;flex-direction:column;min-height:650px}
+.chat-head{background:#1b1008;border-bottom:1px solid #65350f;padding:18px}
+.chat-head b{font-size:14px}.status{color:#a5dc8c}
+.messages{flex:1;height:auto;min-height:320px;max-height:calc(100vh - 270px)}
+.message.assistant{background:#21160e;border-color:#6a390f}.message.user{background:#3a210c;border-color:#a6530b}
+.composer input{background:#090909;border-color:#60370f}.composer button{background:linear-gradient(135deg,#ff9e22,#e85800);box-shadow:0 0 18px #f70a}
+.foot{color:#a89b8c}
+.quicklinks{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.quicklinks span{border:1px solid #63350f;background:#130d08;border-radius:99px;padding:10px 14px;font-size:11px;color:#f4d8b8}
+@media(max-width:1050px){.workspace{grid-template-columns:150px minmax(0,1fr)}.chat{grid-column:1/-1;min-height:520px}.messages{max-height:420px}}
+@media(max-width:650px){.shell{width:calc(100% - 14px);padding-top:7px}.brand{height:54px;padding:0 12px}.workspace{display:flex;flex-direction:column}.sidebar{order:3;display:grid;grid-template-columns:repeat(3,1fr);padding:8px;gap:5px}.navitem{text-align:center;padding:10px 4px;font-size:10px}.sidebar .brandbox{display:none}.stage{order:1;padding:10px}.stage-top strong{font-size:15px}.hero{min-height:0;gap:8px}.person{min-height:260px}.person-info{bottom:8px;right:8px;left:8px;padding:9px}.person-info b{font-size:15px}.person-info small{font-size:9px}.chat{order:2;min-height:500px}.messages{height:340px;max-height:none;min-height:300px}.quicklinks{gap:5px}.quicklinks span{font-size:9px;padding:8px 10px}}
+
 </style>
 </head>
 <body>
 <main class="shell">
-<header class="brand"><div class="mark" aria-hidden="true">R</div><div><b>RINOVYX</b><small>آینده همینجاست</small></div></header>
-<section class="intro">
-<div class="eyebrow">RINOVYX DIGITAL COMPANIONS</div>
-<h1>با حمید و هانا گفت‌وگو کن</h1>
-<p>حمید و هانا برای گفت‌وگو، پرسش‌های ساده، یادگیری و گپ روزمره اینجا هستند. هر دو شخصیت مجازی مبتنی بر هوش مصنوعی‌اند؛ انسان واقعی نیستند و در این نسخه از پاسخ‌های محلی و محدود استفاده می‌کنند.</p>
+<header class="brand"><div class="mark" aria-hidden="true">R</div><div><b>RINOVYX</b><small>آینده همینجاست · INNOVATE • AUTOMATE • GROW</small></div></header>
+<div class="workspace">
+<aside class="sidebar" aria-label="منوی اصلی">
+<div class="navitem active">⌂　داشبورد</div><div class="navitem">▣　پنل فروشگاهی</div><div class="navitem">▤　گفت‌وگو با همراهان</div><div class="navitem">↗　بازاریابی هوشمند</div><div class="navitem">♧　دعوت دوستان</div><div class="navitem">⚙　تنظیمات</div><div class="navitem">؟　راهنما و پشتیبانی</div>
+<div class="brandbox"><div class="mark" style="margin:auto">R</div><b>RINOVYX</b><p>آینده همینجاست</p></div>
+</aside>
+<section class="stage">
+<div class="stage-top"><div><strong>همراهان دیجیتال تو</strong><br><small>دو شخصیت، یک تجربهٔ روزمره</small></div><span class="eyebrow">PRIVATE PREVIEW</span></div>
+<div class="hero">
+<article class="person"><img alt="تصویر شخصیت حمید" src="/hamid-portrait.jpg"><div class="person-info"><b>حمید</b><small>باهوش، دقیق و شوخ‌طبع · همراه مجازی RINOVYX</small></div></article>
+<article class="person"><img alt="تصویر شخصیت هانا" src="/hana-portrait.jpg"><div class="person-info"><b>هانا</b><small>مهربان، صمیمی و خلاق · همراه مجازی RINOVYX</small></div></article>
+</div>
+<div class="quicklinks"><span>⌂ زندگی و خانواده</span><span>▣ خرید و سفارش</span><span>✦ سرگرمی و تفریح</span><span>▤ مشاوره و آموزش</span></div>
 </section>
-<section class="characters" aria-label="انتخاب همراه">
-<button class="character ario" type="button" data-character="ario" aria-pressed="false"><span class="avatar" aria-hidden="true">آ</span><span><b>حمید</b><small>باهوش، دقیق و شوخ‌طبع</small></span></button>
-<button class="character rina" type="button" data-character="rina" aria-pressed="true"><span class="avatar" aria-hidden="true">ر</span><span><b>هانا</b><small>مهربان، صمیمی و خلاق</small></span></button>
-</section>
-<section id="authState" class="auth" hidden><p>برای شروع گفت‌وگو ابتدا وارد حساب RINOVYX شو.</p><a class="login" href="/auth/login">ورود امن به RINOVYX</a></section>
+<section id="authState" class="auth" hidden><p>برای شروع گفت‌وگو ابتدا وارد نسخهٔ آزمایشی RINOVYX شو.</p><a class="login" href="/login">ورود امن</a></section>
 <section id="chat" class="chat" hidden aria-label="گفت‌وگو">
-<header class="chat-head"><b id="chatTitle">گفت‌وگو با هانا</b><span class="status" id="status" role="status">آماده گفت‌وگو</span></header>
+<header class="chat-head"><b id="chatTitle">گفت‌وگو با هانا</b><span class="status" id="status" role="status">● آماده گفت‌وگو</span></header>
 <div id="messages" class="messages" aria-live="polite" aria-relevant="additions text"><div class="message assistant"><span class="message-label">هانا · همراه مجازی</span>سلام دوست عزیزم. دوست داری درباره چی صحبت کنیم؟</div></div>
 <form id="composer" class="composer"><input id="messageInput" name="message" maxlength="4000" autocomplete="off" placeholder="پیامت را بنویس..." aria-label="متن پیام" required><button id="sendButton" type="submit">ارسال</button></form>
-<div class="foot">گفت‌وگو در این نسخه ذخیره نمی‌شود. پاسخ‌ها محدود و قانون‌محورند؛ اگر موضوعی را نفهمم، صریح می‌گویم.</div>
+<div class="foot">گفت‌وگو در این نسخه ذخیره نمی‌شود. حمید و هانا شخصیت‌های مجازی هوش مصنوعی‌اند.</div>
 </section>
-<p class="notice">بدون تبلیغ پنهان، بدون حافظه دائمی و بدون ارسال متن گفت‌وگو به سرویس هوش مصنوعی بیرونی.</p>
+</div>
+<p class="notice">نسخهٔ آزمایشی خصوصی · اطلاعات واقعی فروشندگان یا پرداخت‌ها وارد نکن.</p>
 </main>
 <script src="/companion.js" defer></script>
 </body>
