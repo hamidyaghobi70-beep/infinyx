@@ -628,7 +628,6 @@ try {
     await productManagement.locator("summary").click();
     await page.waitForFunction(() => document.querySelector("#product-list .seller-product-manage")?.open === true);
     const archiveButton=productManagement.locator("button").filter({hasText:"بایگانی"});
-    console.log("PRODUCT_MANAGEMENT_DEBUG", await productManagement.evaluate(node => ({open:node.open, text:node.textContent, buttons:Array.from(node.querySelectorAll("button")).map(button=>({text:button.textContent,disabled:button.disabled,hidden:button.hidden,display:getComputedStyle(button).display,visibility:getComputedStyle(button).visibility}))})));
     assert.equal(await archiveButton.count(), 1, "archive action must be present inside the opened product-management disclosure");
     await archiveButton.waitFor({ state: "visible" });
     await archiveButton.click();
