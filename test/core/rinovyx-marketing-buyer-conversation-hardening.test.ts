@@ -95,7 +95,7 @@ describe("RINOVYX buyer conversation hardening", () => {
   it("does not let one recorded benefit authorize a different unsupported benefit", async () => {
     const model: ModelPort = {
       complete: vi.fn(async () =>
-        "سلام دوست عزیزم\\n\\nکیف پارچه‌ای سبک است و بادوام هم هست."
+        "سلام دوست عزیزم\n\nکیف پارچه‌ای سبک است و بادوام هم هست."
       )
     };
     const service = new RinovyxMarketingBuyerConversation({ model });
@@ -114,7 +114,8 @@ describe("RINOVYX buyer conversation hardening", () => {
       status: "unsafe_model_output"
     });
   });
-\n  it("drops invalid history roles and bounds oversized prior messages before model invocation", async () => {
+
+  it("drops invalid history roles and bounds oversized prior messages before model invocation", async () => {
     const complete = vi.fn(async () =>
       "رنگ ثبت‌شده برای کیف آبی است؛ همین رنگ مدنظرت بود؟"
     );
