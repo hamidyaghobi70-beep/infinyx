@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapRacTaskRow, RacTaskRepositoryError } from "../../src/rac/postgres-task-repository.js";
+import { mapRacTaskRow, parseRacRecoveryCount, RacTaskRepositoryError } from "../../src/rac/postgres-task-repository.js";
 
 const base = {
   task_id: "8a54ef90-1a3e-4e8f-a9f1-0f47d59fdb33",
@@ -50,6 +50,13 @@ describe("RAC PostgreSQL task row mapping", () => {
       status: "leased",
       worker_id: "worker-01"
     })).toThrow(RacTaskRepositoryError);
+  });
+
+
+  it("parses bounded database recovery counts", () => {
+    expect(parseRacRecoveryCount("4")).toBe(4);
+    expect(() => parseRacRecoveryCount("-1")).toThrow(RacTaskRepositoryError);
+    expect(() => parseRacRecoveryCount("9007199254740992")).toThrow(RacTaskRepositoryError);
   });
 
   it("rejects unsafe database integer values", () => {

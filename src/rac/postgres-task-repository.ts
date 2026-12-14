@@ -71,6 +71,10 @@ function safeInteger(value: number | string): number {
   return parsed;
 }
 
+export function parseRacRecoveryCount(value: number | string): number {
+  return safeInteger(value);
+}
+
 export function mapRacTaskRow(row: RacTaskDbRow): RacTaskRecord {
   const hasLease = row.lease_token !== null &&
     row.worker_id !== null && row.lease_expires_at !== null;
@@ -232,4 +236,22 @@ export class PostgresRacTaskRepository {
     if (updated.length !== 1 || !persisted) throw new RacTaskConflictError();
     return mapRacTaskRow(persisted);
   }
+  async recoverExpired(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    batchSize = 25
+  ): Promise<number> {
+    getTenantTransactionContext(transaction, principal);
+    if (!Number.isSafeInteger(batchSize) || batchSize < 1 || batchSize > 100) {
+      throw new TypeError("RAC recovery batch size is invalid.");
+    }
+    const rows = await transaction.query<{ recovered_count: number | string }>(
+      `SELECT public.recover_expired_rac_tasks_for_current_tenant($1) AS recovered_count`,
+      [batchSize]
+    );
+    const result = rows[0];
+    if (!result) throw new RacTaskRepositoryError();
+    return parseRacRecoveryCount(result.recovered_count);
+  }
+
 }
