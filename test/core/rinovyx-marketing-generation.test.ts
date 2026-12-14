@@ -51,6 +51,22 @@ describe("RINOVYX grounded marketing generation", () => {
     expect(result.safetyNotes.join(" ")).toContain("یک شناسه تصادفیِ بدون اطلاعات شخصی برای تنوع متن");
   });
 
+  it("keeps Hana's warm voice and referral-channel guidance in the trusted prompt", async () => {
+    let captured: ModelCompletionRequest | undefined;
+    const hanaContext = { ...context, character: "rina" as const, channel: "referral" as const };
+    const model = modelReturning([
+      "مانتو با پارچه کتان؛ جزئیات جنس را پیش از انتخاب بررسی کن.",
+      "برای انتخاب مانتو، قد ۷۰ سانتی‌متر را با نیازت مقایسه کن.",
+      "مانتو با پارچه کتان؛ اگر اندازه برایت مهم است، جزئیات ثبت‌شده را ببین."
+    ], request => { captured = request; });
+    const result = await new RinovyxMarketingGeneration(model).createDraft(hanaContext);
+    expect(result.mode).toBe("model_generated_with_local_safety");
+    expect(result.characterName).toBe("هانا");
+    expect(captured?.systemPrompt).toContain("مهربان، صمیمی، خوش‌برخورد و خلاق");
+    expect(captured?.systemPrompt).toContain("لحن محاوره‌ای و قابل بازگویی برای معرفی به آشنا");
+    expect(captured?.prompt).toContain('"channel":"referral"');
+  });
+
   it("does not send seller contact details embedded in product descriptions to the model", async () => {
     let captured: ModelCompletionRequest | undefined;
     const privateContext = {
