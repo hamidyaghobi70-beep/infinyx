@@ -426,7 +426,7 @@ exports.up = pgm => {
     BEGIN
       IF current_setting('app.tenant_id', true) IS DISTINCT FROM requested_tenant_id OR
          NULLIF(current_setting('app.user_id', true), '') IS NULL OR
-         requested_evidence_hash IS NULL OR requested_evidence_hash !~ '^[a-f0-9]{64}
+         requested_evidence_hash IS NULL OR requested_evidence_hash !~ '^[a-f0-9]{64}$' THEN
         RAISE EXCEPTION 'AI usage release authorization or evidence invalid' USING ERRCODE = '42501';
       END IF;
       SELECT * INTO r FROM public.rinovyx_ai_provider_usage_reservations
