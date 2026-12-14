@@ -33,8 +33,8 @@ export interface RacTaskRecord {
   readonly availableAt: string;
   readonly createdAt: string;
   readonly updatedAt: string;
-  readonly lease?: RacTaskLease;
-  readonly lastErrorCode?: string;
+  readonly lease?: RacTaskLease | undefined;
+  readonly lastErrorCode?: string | undefined;
 }
 
 export type RacTaskCommand =
@@ -191,7 +191,7 @@ export function transitionRacTask(record: RacTaskRecord, command: RacTaskCommand
       requireLease(command.leaseToken);
       return next({ status: "cancelled", ...clearLease });
     case "expire_lease":
-      if (record.status !== "leased" && record.status !== "running") {
+      if (record.status !== "leased" && record.status !== "running" && record.status !== "cancel_requested") {
         throw new Error("Only leased or running tasks have expirable leases.");
       }
       if (!record.lease || Date.parse(record.lease.leaseExpiresAt) > Date.parse(command.now)) {
