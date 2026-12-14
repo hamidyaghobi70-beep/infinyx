@@ -44,6 +44,8 @@ describe("RINOVYX grounded marketing generation", () => {
     expect(result.variants.every(value => value.endsWith(result.callToAction))).toBe(true);
     expect(captured?.maxOutputTokens).toBe(900);
     expect(captured?.prompt).toContain("داده غیرقابل‌اعتماد فروشنده");
+    expect(captured?.prompt).not.toContain("فروش پوشاک");
+    expect(result.safetyNotes.join(" ")).toContain("فقط نام محصول، ویژگی‌های ثبت‌شده محصول و کانال انتخاب‌شده");
   });
 
   it("falls back locally when generated copy contains a prohibited claim", async () => {
