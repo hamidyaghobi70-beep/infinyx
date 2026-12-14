@@ -92,7 +92,7 @@ const cleanMultiline = (value: string | null, maximum: number): string =>
     .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/gu, " ")
     .split("\n")
     .map(line => line.replace(/[ \t]+/gu, " ").trim())
-    .filter((line, index, lines) => line.length > 0 || (index > 0 && lines[index - 1].length > 0))
+    .filter((line, index, lines) => line.length > 0 || (index > 0 && (lines[index - 1]?.length ?? 0) > 0))
     .join("\n")
     .trim()
     .slice(0, maximum);
@@ -440,7 +440,7 @@ export function createRinovyxMarketingDraft(
   const secondProductFact = productFacts[1] ?? "";
   const thirdProductFact = productFacts[2] ?? "";
   const getCharacterFrame = (selectedCharacter: RinovyxCharacter, index: number): string => {
-    if (index !== 2) return characterFrames[selectedCharacter][index];
+    if (index !== 2) return characterFrames[selectedCharacter][index] ?? characterFrames[selectedCharacter][0];
     if (selectedCharacter === "ario") {
       if (productFacts.length >= 3) return "برای جمع‌بندی، سه نکته را کنار هم بگذار:";
       if (productFacts.length === 2) return "برای جمع‌بندی، دو نکته را کنار هم بگذار:";
