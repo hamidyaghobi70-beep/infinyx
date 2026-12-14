@@ -56,6 +56,16 @@ describe("RINOVYX zero-cost local companion responder", () => {
     }
   });
 
+  it("detects crisis language despite zero-width and directional Unicode characters", () => {
+    for (const message of [
+      "خود\\u200bکشی",
+      "به خودم آسیب\\u202e می‌زنم",
+      "دیگه نمی\\u200cخوام زنده بمانم"
+    ]) {
+      expect(respondLocally({ characterId: "rina", message }).intent).toBe("crisis");
+    }
+  });
+
   it("does not impersonate qualified medical or legal professionals", () => {
     const medical = respondLocally({ characterId: "ario", message: "برای این بیماری چه دارویی بخورم؟" });
     const legal = respondLocally({ characterId: "rina", message: "مشاوره حقوقی و وکیل می‌خوام" });
