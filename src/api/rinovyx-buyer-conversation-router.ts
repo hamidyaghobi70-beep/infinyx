@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { rateLimit } from "express-rate-limit";
+import { rateLimit, type Store } from "express-rate-limit";
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import {
@@ -43,6 +43,8 @@ interface BuyerMessageRow {
 }
 interface BuyerConversationRouterOptions {
   readonly now?: () => Date;
+  readonly createRateLimitStore?: Store;
+  readonly messageRateLimitStore?: Store;
 }
 
 function exactObject(value: unknown, allowed: readonly string[]): value is Record<string, unknown> {
@@ -110,10 +112,12 @@ export function createRinovyxBuyerConversationRouter(
   const now = options.now ?? (() => new Date());
   const createLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
+    ...(options.createRateLimitStore ? { store: options.createRateLimitStore } : {}),
     handler: (_request, response) => response.status(429).json({ error: "buyer_conversation_rate_limited" })
   });
   const messageIpLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false,
+    ...(options.messageRateLimitStore ? { store: options.messageRateLimitStore } : {}),
     handler: (_request, response) => response.status(429).json({ error: "buyer_conversation_rate_limited" })
   });
 
