@@ -446,6 +446,7 @@ export function createRinovyxMarketingDraft(
   const decisionFactSummary = productFacts.length >= 3
     ? [firstProductFact, secondProductFact, thirdProductFact].join("؛ ")
     : [firstProductFact, decisionProductFact].filter(Boolean).join("؛ ");
+  const decisionFactCountLabel = productFacts.length >= 3 ? "سه نکته ثبت‌شده" : "دو نکته ثبت‌شده";
   const categoryReviewHint = categoryGuidance.detailsToClarify[0] || "مشخصات و شرایط ثبت‌شده محصول";
   const missingFactPrompt = "برای معرفی دقیق‌تر «" + marketingProductName + "»، " + categoryReviewHint + " را از فروشگاه بپرس و بعد در صفحه محصول بررسی کن.";
   const factLedHook = "برای معرفی دقیق «" + marketingProductName + "»، هنوز یک مشخصه روشن از توضیحات فروشگاه در دسترس نیست.";
@@ -463,8 +464,8 @@ export function createRinovyxMarketingDraft(
       : "یه نکته رو قبل از انتخاب روشن کنیم: " + categoryReviewHint);
   const characterDecisionLead = decisionProductFact
     ? (character === "ario"
-      ? "برای جمع‌بندی، این اطلاعات ثبت‌شده را کنار هم بگذار: " + decisionFactSummary
-      : "حالا این نکته‌ها رو با چیزی که دنبالش هستی مقایسه کن: " + decisionFactSummary)
+      ? "برای جمع‌بندی، " + decisionFactCountLabel + " را کنار هم بگذار: " + decisionFactSummary
+      : "حالا " + decisionFactCountLabel + " رو با چیزی که دنبالش هستی مقایسه کن: " + decisionFactSummary)
     : (character === "ario"
       ? "معیار تصمیم را بر اساس " + categoryReviewHint + " و شرایط رسمی خرید مشخص کن."
       : "برای اینکه با خیال روشن‌تری انتخاب کنی، " + categoryReviewHint + " رو هم بررسی کن.");
