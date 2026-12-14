@@ -745,14 +745,15 @@ try {
     assert.equal(await test.page.locator("#seller-quickstart-action").getAttribute("href"), "#workspace-onboarding");
     assert.equal(await test.page.locator("#seller-quickstart-action").innerText(), "شروع رایگان\nساخت فروشگاه من");
     await test.page.locator("#workspace-create-form [name=name]").fill("فروشگاه تازه");
-    await test.page.locator("#workspace-create-form [name=timezone]").selectOption("Asia/Tehran");
     await test.page.locator("#workspace-create-form [name=currencyCode]").fill("IRR");
+    assert.equal(await test.page.locator("#workspace-create-form [name=timezone]").isHidden(), true);
+    const browserTimezone = await test.page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
     await test.page.locator("#workspace-create-form button[type=submit]").click();
     await test.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.equal(await test.page.locator("#workspace-select").inputValue(), "tenant-created");
     assert.equal(await test.page.locator("#workspace-onboarding").isHidden(), true);
     assert.deepEqual(test.apiState.onboardingRequests, [{
-      body: { name: "فروشگاه تازه", timezone: "Asia/Tehran", currencyCode: "IRR" },
+      body: { name: "فروشگاه تازه", timezone: browserTimezone, currencyCode: "IRR" },
       csrf: "browser-test-csrf"
     }]);
     await test.context.close();
