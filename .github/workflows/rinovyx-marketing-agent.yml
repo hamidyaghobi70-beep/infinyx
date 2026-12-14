@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/rinovyx-marketing-agent-quality-20261213
+      - feat/rinovyx-marketing-agent-auto-review-20261214
       - feat/rinovyx-marketing-agent-final-copy-20261214
       - feat/rinovyx-marketing-agent-strategy-engine-20261213
       - feat/rinovyx-marketing-agent-auto-review-20261214
