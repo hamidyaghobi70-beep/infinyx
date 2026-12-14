@@ -21,6 +21,7 @@ on:
   pull_request:
     branches:
       - integration/rinovyx-v1-technical-candidate-20261213
+      - feat/rinovyx-marketing-llm-quality-20261214
       - integration/rinovyx-v1-staging-*
       - release/core-engine-b01-baseline
       - feature/rinovyx-v0.1-product-completion
