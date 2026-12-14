@@ -65,6 +65,9 @@ describe.skipIf(!enabled)("RINOVYX live Persian marketing benchmark (explicit op
         const result = await orchestrator.run({ agent: "marketing", context });
         records.push({
           caseId: item.id,
+          channel: item.channel,
+          character: item.character,
+          input: item.input,
           expectedGate: item.expectedGate,
           actualGate: result.reviewStatus,
           mode: result.mode,
@@ -80,6 +83,9 @@ describe.skipIf(!enabled)("RINOVYX live Persian marketing benchmark (explicit op
         records.push({
           caseId: item.id,
           repetition,
+          channel: item.channel,
+          character: item.character,
+          input: item.input,
           expectedGate: item.expectedGate,
           actualGate: result.reviewStatus,
           mode: result.mode,
