@@ -242,6 +242,10 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
       )`,
       [slug, productId, randomUUID(), issueDigest().digest]
     )).rejects.toMatchObject({ code: "P0002" });
+    await adminPool.query(
+      "UPDATE public.tenants SET storefront_status = 'published', storefront_published_at = clock_timestamp() WHERE id = $1",
+      [tenantId]
+    );
   });
 
   it("purges only sessions closed beyond the 30-day retention window", async () => {
