@@ -15,7 +15,8 @@ export type RinovyxEvidenceSource =
 export type RinovyxEvidenceVerification =
   | "seller_declared"
   | "system_verified"
-  | "externally_verified";
+  | "externally_verified"
+  | "model_observed";
 
 export interface RinovyxProductFactInput {
   readonly key: string;
@@ -94,7 +95,43 @@ const KEY_ALIASES: Readonly<Record<string, readonly string[]>> = {
   "ابعاد یا تعداد قطعات": ["ابعاد", "تعداد قطعات"]
 };
 
-const VERIFIED_SOURCES = new Set<RinovyxEvidenceSource>(["platform_record", "manufacturer_document", "image_analysis"]);
+function isValidVerificationSource(source: RinovyxEvidenceSource, verification: RinovyxEvidenceVerification): boolean {
+  if (source === "seller_description" || source === "seller_attribute") return verification === "seller_declared";
+  if (source === "platform_record") return verification === "system_verified";
+  if (source === "manufacturer_document") return verification === "externally_verified";
+  return source === "image_analysis" && verification === "model_observed";
+}
+
+const CANONICAL_KEYS: readonly { canonical: string; aliases: readonly string[] }[] = [
+  { canonical: "جنس", aliases: ["پارچه", "متریال", "مواد سازنده"] },
+  { canonical: "سایز", aliases: ["اندازه"] },
+  { canonical: "رنگ یا مدل", aliases: ["رنگ", "مدل"] },
+  { canonical: "وزن یا حجم", aliases: ["وزن", "حجم"] },
+  { canonical: "ترکیبات", aliases: ["مواد تشکیل‌دهنده", "مواد اولیه"] },
+  { canonical: "تاریخ و شرایط نگهداری", aliases: ["تاریخ", "نگهداری", "ماندگاری"] },
+  { canonical: "روش مصرف و هشدار", aliases: ["روش مصرف", "نحوه مصرف", "هشدار"] },
+  { canonical: "ابعاد یا ظرفیت", aliases: ["ظرفیت"] },
+  { canonical: "نویسنده یا ناشر", aliases: ["نویسنده", "ناشر"] },
+  { canonical: "نسخه یا زبان", aliases: ["نسخه", "زبان"] },
+  { canonical: "تعداد صفحات یا برگ", aliases: ["صفحات", "برگ"] },
+  { canonical: "رده سنی اعلام‌شده", aliases: ["رده سنی", "سن اعلام‌شده"] },
+  { canonical: "اجزای همراه", aliases: ["اقلام همراه", "قطعات همراه"] },
+  { canonical: "ابعاد یا تعداد قطعات", aliases: ["تعداد قطعات"] }
+];
+
+function canonicalizeEvidenceKey(value: string): string {
+  const normalized = normalizeRinovyxEvidenceText(value);
+  for (const entry of CANONICAL_KEYS) {
+    const canonical = normalizeRinovyxEvidenceText(entry.canonical);
+    if (canonical === normalized) return canonical;
+  }
+  for (const entry of CANONICAL_KEYS) {
+    if (entry.aliases.some(alias => normalizeRinovyxEvidenceText(alias) === normalized)) {
+      return normalizeRinovyxEvidenceText(entry.canonical);
+    }
+  }
+  return normalized;
+}
 const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/u;
 
 export function normalizeRinovyxEvidenceText(value: string): string {
@@ -137,15 +174,15 @@ export function buildRinovyxProductEvidence(input: RinovyxProductEvidenceInput):
         !["seller_declared", "system_verified", "externally_verified"].includes(item.verification)) {
       throw new TypeError("Invalid product evidence fact.");
     }
-    if (item.verification !== "seller_declared" && !VERIFIED_SOURCES.has(item.source)) {
-      throw new TypeError("Seller-controlled sources cannot be marked independently verified.");
+    if (!isValidVerificationSource(item.source, item.verification)) {
+      throw new TypeError("Evidence verification level does not match its source.");
     }
     const observed = Date.parse(item.observedAt);
     const expires = item.expiresAt ? Date.parse(item.expiresAt) : null;
     if (!Number.isFinite(observed) || (expires !== null && (!Number.isFinite(expires) || expires < observed))) {
       throw new TypeError("Evidence timestamps are invalid.");
     }
-    const normalizedKey = normalizeRinovyxEvidenceText(item.key);
+    const normalizedKey = canonicalizeEvidenceKey(item.key);
     const normalizedValue = normalizeRinovyxEvidenceText(item.value);
     return {
       key: item.key.trim(), normalizedKey, value: item.value.trim(), normalizedValue,
@@ -177,7 +214,8 @@ export function buildRinovyxProductEvidence(input: RinovyxProductEvidenceInput):
   const categoryRule = category ? CATEGORY_REQUIREMENTS.find(rule => rule.pattern.test(category)) : undefined;
   const missingRequirements = (categoryRule?.keys ?? ["مشخصات اصلی محصول", "اندازه یا ظرفیت", "شرایط استفاده"])
     .filter(key => !requiredKeyPresent(key, facts));
-  const verifiedFacts = facts.filter(f => f.isFresh && f.verification !== "seller_declared");
+  const verifiedFacts = facts.filter(f => f.isFresh &&
+    (f.verification === "system_verified" || f.verification === "externally_verified"));
   const sellerClaims = facts.filter(f => f.isFresh && f.verification === "seller_declared");
   const blockedClaimKeys = [...new Set([
     ...contradictions.map(item => item.key),
