@@ -265,8 +265,8 @@ function buildFactLedHook(
       : [
           "اگه رنگ و مدل «" + productName + "» برات مهمه، این مشخصات رو ببین: " + fact,
           "رنگ و مدل «" + productName + "» رو ببین؛ فروشگاه این رو ثبت کرده: " + fact,
-          "برای انتخاب رنگ و مدل «" + productName + "»، این جزئیات رو داری: " + fact,
-          "این هم مشخصات رنگ و مدل «" + productName + "» برای بررسی تو: " + fact
+          "فروشگاه برای رنگ و مدل «" + productName + "» این جزئیات رو ثبت کرده: " + fact,
+          "مشخصات ثبت‌شده رنگ و مدل «" + productName + "» رو اینجا ببین: " + fact
         ], variationKey);
   }
   if (/(بافت|سبک|نرم|روزانه)/u.test(normalized)) {
@@ -293,7 +293,7 @@ function buildFactLedHook(
       ]
     : [
         "بیا از این ویژگی ثبت‌شده درباره «" + productName + "» شروع کنیم: " + fact,
-        "یه ویژگی از «" + productName + "» که فروشگاه ثبت کرده: " + fact,
+        "فروشگاه درباره «" + productName + "» این ویژگی رو ثبت کرده: " + fact,
         "این جزئیات درباره «" + productName + "» می‌تونه به انتخابت کمک کنه: " + fact,
         "اول این نکته درباره «" + productName + "» رو با هم ببینیم: " + fact
       ], variationKey);
