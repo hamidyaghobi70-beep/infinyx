@@ -230,14 +230,100 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. ایمیل: info@seller.example",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس: ۰۹۱۲۱۲۳۴۵۶۷",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس: ٠٩١٢١٢٣٤٥٦٧",
-      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس: ۰۹۱۲\u200f۱۲۳۴۵۶۷"
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس: ۰۹۱۲\u200f۱۲۳۴۵۶۷",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. اینستاگرام: seller_store",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: instagram.com/seller_store",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. واتساپ: wa.me/447911123456",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس بین‌المللی: +44 7911 123456",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تلگرام: seller_channel",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. روبیکا: seller_page",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. بله: seller_support",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: tiktok.com/@seller_store",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: linkedin.com/in/seller-store",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: facebook.com/seller.store",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: x.com/seller_store",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس بین‌المللی: 0044 7911 123456",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس بین‌المللی: +۴۴ ۷۹۱۱ ۱۲۳۴۵۶",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس بین‌المللی: +٤٤ ٧٩١١ ١٢٣٤٥٦",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس بین‌المللی: ۰۰۴۴ ۷۹۱۱ ۱۲۳۴۵۶",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس بین‌المللی: ٠٠٤٤ ٧٩١١ ١٢٣٤٥٦",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: chat.whatsapp.com/invite/example",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: youtu.be/example",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: instаgram.com/shop",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: instagram。com/shop",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: insta\u00adgram.com/shop",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: insta\u034fgram.com/shop"
     ];
     for (const productDescription of riskyDescriptions) {
       const draft = createRinovyxMarketingDraft({ ...base, productDescription });
       expect(draft.claimReviewReasons.join(" ")).toContain("راه ارتباطی مستقیم");
-      expect(draft.variants.join(" ")).not.toMatch(/09121234567|seller\\.example|seller_support/u);
+      expect(draft.variants.join(" ")).not.toMatch(/09121234567|seller\.example|seller_support|seller_store|seller_channel|seller_page|instagram\.com|wa\.me|447911123456|tiktok\.com|linkedin\.com|facebook\.com|x\.com/u);
       expect(draft.callToAction).toContain("https://shop.rinovyx.ir/");
     }
+  });
+
+  it("blocks social domains written with Unicode lookalike letters and dot separators", () => {
+    const obfuscatedDomains = [
+      "instаgram.com/shop",
+      "instсagram.com/shop",
+      "instαgram.com/shop",
+      "instagram。com/shop",
+      "instagram．com/shop",
+      "instagram｡com/shop"
+    ];
+    for (const channel of ["instagram", "website", "referral", "offline"] as const) {
+      for (const domain of obfuscatedDomains) {
+        const draft = createRinovyxMarketingDraft({
+          ...base,
+          channel,
+          productDescription: "محصول برای استفاده روزانه مناسب است. نشانی: " + domain
+        });
+        expect(draft.claimReviewReasons.join(" ")).toContain("راه ارتباطی مستقیم");
+        expect(draft.campaignBrief.messagePillar).not.toContain("inst");
+        expect(JSON.stringify(draft)).not.toContain(domain);
+      }
+    }
+  });
+
+  it("preserves ordinary non-Latin seller text while screening Unicode domain lookalikes", () => {
+    const description = "توضیح فارسی برای مدل iPhone و محصولی مناسب برای روزمره. Натуральный продукт для ежедневного использования.";
+    const draft = createRinovyxMarketingDraft({ ...base, productDescription: description });
+    expect(draft.claimReviewReasons).toHaveLength(0);
+    expect(draft.variants.join(" ")).toContain(description);
+  });
+
+  it("screens contact obfuscation across every channel and preserves ordinary text", () => {
+    const channels = ["instagram", "website", "referral", "offline"] as const;
+    for (const channel of channels) {
+      const unsafe = createRinovyxMarketingDraft({
+        ...base,
+        channel,
+        productDescription: "محصول برای استفاده روزانه مناسب است. نشانی: insta\u00adgram.com/shop"
+      });
+      expect(unsafe.claimReviewReasons.join(" ")).toContain("راه ارتباطی مستقیم");
+      expect(JSON.stringify(unsafe)).not.toContain("instagram.com/shop");
+      expect(unsafe.campaignBrief.messagePillar).not.toContain("insta");
+
+      const safe = createRinovyxMarketingDraft({
+        ...base,
+        channel,
+        productDescription: "این محصول برای استفاده روزانه مناسب است و نگهداری ساده‌ای دارد."
+      });
+      expect(safe.claimReviewReasons).toHaveLength(0);
+      expect(safe.variants.join(" ")).toContain("نگهداری ساده‌ای دارد");
+    }
+  });
+
+  it("removes decorative emoji supplied in seller descriptions before building promotional text", () => {
+    const draft = createRinovyxMarketingDraft({
+      ...base,
+      productDescription: "کرم مرطوب‌کننده 🌿 با بافت سبک برای استفاده روزانه.",
+      businessDescription: "فروش محصولات مراقبت از پوست ✨"
+    });
+    expect(JSON.stringify(draft)).not.toMatch(/[🌿✨]/u);
+    expect(draft.variants.join(" ")).toContain("کرم مرطوب‌کننده");
+    expect(draft.variants.join(" ")).not.toContain("🌿");
+    expect(draft.variants.join(" ")).not.toContain("✨");
   });
 
   it("suppresses only the unsafe field while preserving unrelated seller-provided facts", () => {

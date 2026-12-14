@@ -81,10 +81,25 @@ export interface RinovyxMarketingDraft {
 const clean = (value: string | null, maximum: number): string =>
   (value ?? "").replace(/[\u0000-\u001f\u007f-\u009f]/gu, " ").replace(/\s+/gu, " ").trim().slice(0, maximum);
 
+function removeDecorativeEmoji(value: string): string {
+  return value
+    .replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u20E3\u200D]/gu, "")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+const DOMAIN_CONFUSABLES: Readonly<Record<string, string>> = {
+  "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x",
+  "у": "y", "і": "i", "ј": "j", "к": "k", "м": "m", "т": "t",
+  "в": "b", "н": "h", "г": "r", "ѕ": "s", "ӏ": "l",
+  "α": "a", "ε": "e", "ο": "o", "ρ": "p", "χ": "x",
+  "ι": "i", "κ": "k", "μ": "m", "τ": "t", "ν": "v", "υ": "y"
+};
+
 function normalizeSellerClaimText(value: string): string {
   return value.normalize("NFKC")
-    .replace(/[\u200b\u200d\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/giu, "")
     .replace(/\u200c/gu, " ")
+    .replace(/\p{Default_Ignorable_Code_Point}/gu, "")
     .replace(/[\u064b-\u065f\u0670]/gu, "")
     .replace(/ي/gu, "ی")
     .replace(/ك/gu, "ک")
@@ -93,14 +108,20 @@ function normalizeSellerClaimText(value: string): string {
     .toLocaleLowerCase("fa-IR");
 }
 
+function normalizeContactDetectionText(value: string): string {
+  return normalizeSellerClaimText(value)
+    .replace(/[\u3002\uff0e\uff61]/gu, ".")
+    .replace(/[аероcсхуіјкмтвнгѕӏαεορχυικμτν]/gu, character => DOMAIN_CONFUSABLES[character] ?? character);
+}
+
 const MEDICAL_CLAIM_PATTERN = /درمان|درمانی|شفابخش|معالجه|ضد\s*(?:سرطان|دیابت)|رفع\s*(?:بیماری|سرطان|دیابت)|cure|treats?\s+disease|medical\s+claim/iu;
 const GUARANTEE_CLAIM_PATTERN = /تضمین|تضمینی|صد\s*درصد|۱۰۰\s*(?:درصد|[%٪])|100\s*(?:%|٪)|ضمانت|بدون\s*ریسک|guarantee|guaranteed|risk[- ]free/iu;
 const AUTHENTICITY_CLAIM_PATTERN = /(?:^|[^\p{L}\p{N}])(?:اصل(?:ی)?|اورجینال|اصالت|اصل بودن|authentic|genuine|original)(?=$|[^\p{L}\p{N}])/iu;
 
-const DIRECT_CONTACT_OR_EXTERNAL_LINK_PATTERN = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:t\.me|telegram\.me)\/|@[a-z0-9_]{4,}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9})/iu;
+const DIRECT_CONTACT_OR_EXTERNAL_LINK_PATTERN = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:[a-z0-9-]+\.)*(?:t\.me|telegram\.me|wa\.me|whatsapp\.com|inst(?:a|ca)gram\.com|facebook\.com|fb\.com|tiktok\.com|twitter\.com|x\.com|linkedin\.com|youtube\.com|youtu\.be|rubika\.(?:ir|com)|eitaa\.(?:ir|com)|ble\.ir|bale\.ai|aparat\.com|gap\.im)(?:\/|(?=\b))|@[a-z0-9_]{4,}|(?:اینستاگرام|instagram|تلگرام|telegram|واتساپ|whatsapp|روبیکا|rubika|ایتا|eitaa|بله|bale|گپ|gap|تیک.?تاک|tiktok|توییتر|twitter|ایکس|\bx\b|لینکدین|linkedin|آپارات|aparat)\s*(?:آیدی|شناسه|نام\s*کاربری|id|username)?\s*[:：]\s*@?[a-z0-9._-]{3,}|(?:\+|00)\s*\d(?:[\s().-]*\d){6,14}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9})/iu;
 
 function hasDirectContactOrExternalLink(value: string): boolean {
-  return DIRECT_CONTACT_OR_EXTERNAL_LINK_PATTERN.test(normalizeSellerClaimText(value));
+  return DIRECT_CONTACT_OR_EXTERNAL_LINK_PATTERN.test(normalizeContactDetectionText(value));
 }
 
 function hasSensitiveSellerClaim(value: string): boolean {
@@ -266,13 +287,13 @@ const CHANNEL_STRATEGY: Record<RinovyxMarketingChannel, string> = {
 export function createRinovyxMarketingDraft(
   context: RinovyxMarketingProductContext
 ): RinovyxMarketingDraft {
-  const storeName = clean(context.storeName, 160) || "فروشگاه";
-  const productName = clean(context.productName, 160) || "محصول";
-  const productDescription = clean(context.productDescription, 1000);
-  const businessDescription = clean(context.businessDescription, 500);
-  const productCategory = clean(context.productCategory ?? null, 80);
+  const storeName = removeDecorativeEmoji(clean(context.storeName, 160)) || "فروشگاه";
+  const productName = removeDecorativeEmoji(clean(context.productName, 160)) || "محصول";
+  const productDescription = removeDecorativeEmoji(clean(context.productDescription, 1000));
+  const businessDescription = removeDecorativeEmoji(clean(context.businessDescription, 500));
+  const productCategory = removeDecorativeEmoji(clean(context.productCategory ?? null, 80));
   const destinationUrl = safeDestination(context.websiteUrl);
-  const hasProductName = Boolean(clean(context.productName, 160));
+  const hasProductName = Boolean(removeDecorativeEmoji(clean(context.productName, 160)));
   const normalizedCurrency = clean(context.currencyCode, 12).toUpperCase();
   // V1 is Iran-first: only the platform accounting currency is accepted here.
   const currencyMetadata = normalizedCurrency === "IRR"
