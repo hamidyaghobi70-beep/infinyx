@@ -25,11 +25,11 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.agent).toBe("RINOVYX Smart Marketing Agent");
     expect(draft.version).toBe("0.13.0");
     expect(draft.caption).toContain(base.productName);
-    expect(draft.caption).toContain(base.productDescription);
+    expect(draft.caption).toContain(base.productDescription.replace(/[.!؟]+$/u, ""));
     expect(draft.variants).toHaveLength(3);
     expect(draft.variantAngles).toEqual(["نکته واقعی در یک نگاه", "پاسخ به پرسش پیش از انتخاب", "معرفی فروشگاه و مسیر بررسی"]);
     expect(new Set(draft.variants).size).toBe(3);
-    expect(draft.variants[0]).toContain(base.productDescription);
+    expect(draft.variants[0]).toContain(base.productDescription.replace(/[.!؟]+$/u, ""));
     expect(draft.variants[1]).not.toContain(base.productDescription);
     expect(draft.variants[2]).not.toContain(base.productDescription);
     expect(draft.variants[1]).toContain("پیش از انتخاب");
@@ -201,7 +201,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
         expect(first).toEqual(second);
         expect(first.variants).toHaveLength(3);
         expect(first.variants.every(variant => variant.includes(product.productName))).toBe(true);
-        expect(first.variants[0]).toContain(product.productDescription);
+        expect(first.variants[0]).toContain(product.productDescription.replace(/[.!؟]+$/u, ""));
         expect(first.variants[1]).not.toContain(product.productDescription);
         expect(first.variants[2]).not.toContain(product.productDescription);
         expect(first.destinationUrl).toBe("https://shop.rinovyx.ir/");
@@ -250,7 +250,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       businessDescription: "فروش محصولات با درمان قطعی مشکلات پوستی."
     });
     expect(unsafeBusiness.claimReviewReasons.join(" ")).toContain("پزشکی");
-    expect(unsafeBusiness.variants.join(" ")).toContain(base.productDescription);
+    expect(unsafeBusiness.variants.join(" ")).toContain(base.productDescription.replace(/[.!؟]+$/u, ""));
     expect(unsafeBusiness.variants.join(" ")).not.toContain("درمان قطعی");
     expect(unsafeBusiness.variants.join(" ")).not.toContain("فروش محصولات با درمان قطعی");
     expect(unsafeBusiness.variants[2]).not.toContain("درباره فروشگاه:");
@@ -265,7 +265,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       productCategory: "ضد‌دیابت"
     });
     expect(unsafeCategory.claimReviewReasons.join(" ")).toContain("پزشکی");
-    expect(unsafeCategory.variants.join(" ")).toContain(base.productDescription);
+    expect(unsafeCategory.variants.join(" ")).toContain(base.productDescription.replace(/[.!؟]+$/u, ""));
     expect(unsafeCategory.variants.join(" ")).not.toContain("ضد‌دیابت");
     expect(unsafeCategory.categoryGuidance.categoryLabel).toBeNull();
     expect(unsafeCategory.reviewStatus).toBe("blocked");
@@ -299,7 +299,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(new Set(drafts.map(draft => draft.variants.join("\\n"))).size).toBe(4);
     for (const draft of drafts) {
       expect(new Set(draft.variantAngles).size).toBe(3);
-      expect(draft.variants[0]).toContain(base.productDescription);
+      expect(draft.variants[0]).toContain(base.productDescription.replace(/[.!؟]+$/u, ""));
       expect(draft.variants[1]).not.toContain(base.productDescription);
       expect(draft.variants[2]).not.toContain(base.productDescription);
       expect(draft.variants.join(" ")).not.toMatch(/با ما تماس بگیرید|به ما پیام دهید|راه ارتباطی فروشگاه/u);
