@@ -230,7 +230,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. ایمیل: info@seller.example",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس: ۰۹۱۲۱۲۳۴۵۶۷",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس: ٠٩١٢١٢٣٤٥٦٧",
-      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس: ۰۹۱۲\u200f۱۲۳۴۵۶۷"
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس: ۰۹۱۲\u200f۱۲۳۴۵۶۷",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. اینستاگرام: seller_store",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: instagram.com/seller_store",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. واتساپ: wa.me/447911123456",
@@ -240,7 +240,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     for (const productDescription of riskyDescriptions) {
       const draft = createRinovyxMarketingDraft({ ...base, productDescription });
       expect(draft.claimReviewReasons.join(" ")).toContain("راه ارتباطی مستقیم");
-      expect(draft.variants.join(" ")).not.toMatch(/09121234567|seller\\.example|seller_support/u);
+      expect(draft.variants.join(" ")).not.toMatch(/09121234567|seller\\.example|seller_support|seller_store|instagram\\.com|wa\\.me|447911123456/u);
       expect(draft.callToAction).toContain("https://shop.rinovyx.ir/");
     }
   });
