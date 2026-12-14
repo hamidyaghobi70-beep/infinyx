@@ -1,0 +1,86 @@
+import { describe, expect, it, vi } from "vitest";
+import { OpenAiCompatibleCompanionProvider } from "../../src/core/rinovyx-companion/openai-compatible-provider.js";
+
+const request = {
+  modelTier: "efficient" as const,
+  systemInstruction: "Character rules",
+  messages: [{ role: "user" as const, content: "سلام" }],
+  maxOutputTokens: 128
+};
+
+function provider(fetchImpl: typeof fetch, overrides: Partial<ConstructorParameters<typeof OpenAiCompatibleCompanionProvider>[0]> = {}) {
+  return new OpenAiCompatibleCompanionProvider({
+    endpoint: "http://127.0.0.1:11434",
+    modelByTier: { efficient: "local-small", advanced: "local-large" },
+    fetchImpl,
+    ...overrides
+  });
+}
+
+describe("OpenAI-compatible companion provider adapter", () => {
+  it("does not make a request until generate is explicitly called", () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    provider(fetchImpl);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("sends the selected tier, character instruction, and messages to the configured endpoint", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
+      model: "local-small-v1",
+      choices: [{ message: { content: "سلام، خوش اومدی." } }],
+      usage: { prompt_tokens: 21, completion_tokens: 9 }
+    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const result = await provider(fetchImpl).generate(request);
+
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe("http://127.0.0.1:11434/v1/chat/completions");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      model: "local-small",
+      messages: [
+        { role: "system", content: "Character rules" },
+        { role: "user", content: "سلام" }
+      ],
+      max_tokens: 128,
+      temperature: 0.7
+    });
+    expect(result).toEqual({
+      text: "سلام، خوش اومدی.",
+      inputTokens: 21,
+      outputTokens: 9,
+      providerModel: "local-small-v1"
+    });
+  });
+
+  it("uses the advanced model for advanced requests and sends an optional key only as a header", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
+      choices: [{ message: { content: "تحلیل انجام شد." } }]
+    }), { status: 200 }));
+    await provider(fetchImpl, { apiKey: "test-secret" }).generate({ ...request, modelTier: "advanced" });
+
+    const [, init] = fetchImpl.mock.calls[0]!;
+    expect(new Headers(init?.headers).get("authorization")).toBe("Bearer test-secret");
+    expect(JSON.parse(String(init?.body)).model).toBe("local-large");
+    expect(String(init?.body)).not.toContain("test-secret");
+  });
+
+  it("rejects unsafe endpoint protocols and invalid timeout configuration", () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    expect(() => provider(fetchImpl, { endpoint: "file:///tmp/model" })).toThrow(/HTTP or HTTPS/u);
+    expect(() => provider(fetchImpl, { timeoutMs: 1 })).toThrow(/timeout/u);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("does not expose provider response bodies on HTTP errors", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response("private-provider-detail", { status: 503 }));
+    await expect(provider(fetchImpl).generate(request)).rejects.toThrow("status 503");
+    await expect(provider(fetchImpl).generate(request)).rejects.not.toThrow("private-provider-detail");
+  });
+
+  it("rejects empty model responses", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
+      choices: [{ message: { content: "   " } }]
+    }), { status: 200 }));
+    await expect(provider(fetchImpl).generate(request)).rejects.toThrow(/empty response/u);
+  });
+});
