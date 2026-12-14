@@ -9,7 +9,8 @@ This increment adds deterministic, testable intelligence primitives without expa
 - Evidence-led strategy selection by seller-provided category, channel, and declared seller goal.
 - Category-specific product evidence checklist; missing facts are surfaced instead of invented.
 - Explicit draft-only creative recommendations and low-confidence hypotheses.
-- Funnel aggregation for five explicitly supplied event types: storefront visit, product view, purchase inquiry, completed order, and refund.
+- Funnel aggregation for five explicitly supplied event types: storefront visit, product view, purchase inquiry, completed order, and refund; with per-variant breakdowns, bounded identifiers, duplicate suppression, and prototype-safe maps.
+- Experiment comparison is deliberately restricted to exactly two predeclared variants; multi-arm comparisons are rejected rather than applying an uncorrected multiple-comparison test.
 - The repository already has a separate, tenant-isolated growth-attribution subsystem (migrations 058/059) and campaign-to-lead/order attribution (migration 029 plus existing APIs). Those existing records are not yet a one-to-one source for this helper's five-event schema.
 - Event deduplication by event ID, campaign isolation, invalid timestamp rejection, source-label counts, and null-safe conversion rates.
 - Experiment decision support with minimum sample size and relative-uplift gates. A winner is only a candidate and always requires owner review.
@@ -20,7 +21,7 @@ This increment adds deterministic, testable intelligence primitives without expa
 
 - Funnel aggregation in this module is a pure calculation over events supplied by a caller. It does not directly query the existing growth-attribution tables or the marketing campaign/lead/order tables. Existing growth ingestion records landing/signup/order events and campaign performance records leads/orders, but they do not yet provide this helper's complete per-variant product-view/inquiry/refund event stream.
 - Event source labels are descriptive metadata, not proof of marketing causality.
-- The experiment helper uses a conservative minimum sample and uplift threshold, not a statistical significance test. It must not autonomously replace a live campaign.
+- The experiment helper uses a minimum sample, practical-uplift threshold, and an approximate two-proportion z-test. It is not a full sequential-testing or multiple-comparison framework. Exactly two predeclared variants are supported; it must not autonomously replace a live campaign.
 - The provider admission helper is available and tested, but the current language-model adapter is not yet wired to a persistent wallet ledger or provider-reported usage reconciliation. Do not treat an estimated request cost as actual spend.
 - Strategy evidence checks are deterministic string checks over supplied facts; they do not prove the seller's claims are true.
 - No customer PII is needed for these functions. Persist only pseudonymous campaign/variant/event IDs and aggregate counters, with a retention policy, if/when an event pipeline is implemented.
