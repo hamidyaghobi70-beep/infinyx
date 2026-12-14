@@ -79,7 +79,8 @@ describe("RINOVYX marketing language model adapter", () => {
     expect(requestOptions.redirect).toBe("error");
     expect(String(requestOptions.body)).not.toContain("shop.rinovyx.ir");
     expect(String(requestOptions.body)).not.toContain(context.storeName);
-    const requestBody = JSON.parse(String(requestOptions.body)) as { messages: Array<{ role: string; content: string }> };
+    const requestBody = JSON.parse(String(requestOptions.body)) as { max_tokens: number; messages: Array<{ role: string; content: string }> };
+    expect(requestBody.max_tokens).toBe(2_048);
     const systemPrompt = requestBody.messages.find(message => message.role === "system")?.content ?? "";
     expect(systemPrompt).toContain("لحن او دقیق، تحلیل‌گر، باهوش");
     expect(systemPrompt).toContain("لحن او مهربان، صمیمی، خوش‌برخورد و خلاق");
