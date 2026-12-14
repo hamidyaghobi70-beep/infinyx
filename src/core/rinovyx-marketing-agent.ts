@@ -86,6 +86,17 @@ export interface RinovyxMarketingDraft {
 const clean = (value: string | null, maximum: number): string =>
   (value ?? "").replace(/[\u0000-\u001f\u007f-\u009f]/gu, " ").replace(/[ \t\r]+/gu, " ").trim().slice(0, maximum);
 
+const cleanMultiline = (value: string | null, maximum: number): string =>
+  (value ?? "")
+    .replace(/\\r\\n?/gu, "\\n")
+    .replace(/[\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f]/gu, " ")
+    .split("\\n")
+    .map(line => line.replace(/[ \\t]+/gu, " ").trim())
+    .filter((line, index, lines) => line.length > 0 || (index > 0 && lines[index - 1].length > 0))
+    .join("\\n")
+    .trim()
+    .slice(0, maximum);
+
 function normalizeSellerClaimText(value: string): string {
   return value.normalize("NFKC")
     .replace(/[\u200b\u200d\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/giu, "")
@@ -300,7 +311,7 @@ export function createRinovyxMarketingDraft(
 ): RinovyxMarketingDraft {
   const storeName = clean(context.storeName, 160) || "فروشگاه";
   const productName = clean(context.productName, 160) || "محصول";
-  const productDescription = clean(context.productDescription, 1000);
+  const productDescription = cleanMultiline(context.productDescription, 1000);
   const businessDescription = clean(context.businessDescription, 500);
   const productCategory = clean(context.productCategory ?? null, 80);
   const destinationUrl = safeDestination(context.websiteUrl);
@@ -384,32 +395,58 @@ export function createRinovyxMarketingDraft(
     referral: ["پیام معرفی کوتاه", "اشتراک‌گذاری بدون ادعای تجربه", "دعوت به بررسی مستقل"],
     offline: ["عنوان و معرفی کنار محصول", "یادآوری بررسی مشخصات", "راهنمای دسترسی با QR"]
   };
-  // Extract multiple seller-provided facts so each variant can lead with a different proof point.
-  const productFacts = extractMarketingFacts(approvedProductDescription || detail);
-  const firstProductFact = productFacts[0] || detail.slice(0, 180);
-  const secondProductFact = productFacts[1] || detail.slice(0, 180);
+  // Extract only facts explicitly supplied in the product description. Never turn fallback guidance into a product claim.
+  const productFacts = extractMarketingFacts(approvedProductDescription);
+  const firstProductFact = productFacts[0] ?? "";
+  const secondProductFact = productFacts[1] ?? "";
+  const thirdProductFact = productFacts[2] ?? "";
   const categoryReviewHint = categoryGuidance.detailsToClarify[0] || "مشخصات و شرایط ثبت‌شده محصول";
-  const thirdProductFact = productFacts[2] || firstProductFact;
+  const missingFactPrompt = "برای معرفی دقیق‌تر، " + categoryReviewHint + " را از فروشگاه بپرس و بعد در صفحه محصول بررسی کن.";
+  const summaryPrompt = "اطلاعات ثبت‌شده فعلی برای معرفی کامل کافی نیست؛ پیش از تصمیم، مشخصات و شرایط خرید را در صفحه رسمی بررسی کن.";
   const channelBodies: Record<RinovyxMarketingChannel, [string, string, string]> = {
     instagram: [
-      "یک نکته مشخص درباره «" + marketingProductName + "»: " + firstProductFact + "؛ این مورد در توضیحات فروشگاه ثبت شده.",
-      "جزئیات دوم را هم ببین: " + secondProductFact + " یک نکته مهم برای بررسی: " + categoryReviewHint + "؛ آیا این مورد با نیازت هماهنگ است؟",
-      "حالا تصویر کامل‌تری از «" + marketingProductName + "» داری: " + firstProductFact + "؛ " + thirdProductFact + " برای بررسی شرایط و جزئیات، ویترین رسمی RINOVYX را ببین: " + callToAction
+      firstProductFact
+        ? "یک نکته مشخص درباره «" + marketingProductName + "»: " + firstProductFact + "؛ این مورد در توضیحات فروشگاه ثبت شده."
+        : "برای معرفی دقیق «" + marketingProductName + "»، هنوز یک مشخصه روشن از توضیحات فروشگاه در دسترس نیست.",
+      secondProductFact
+        ? "جزئیات دیگری که فروشگاه ثبت کرده: " + secondProductFact + " یک نکته مهم برای بررسی: " + categoryReviewHint + "؛ آیا این مورد با نیازت هماهنگ است؟"
+        : missingFactPrompt,
+      firstProductFact && thirdProductFact
+        ? "دو نکته ثبت‌شده درباره «" + marketingProductName + "»: " + firstProductFact + "؛ " + thirdProductFact + " برای بررسی شرایط و جزئیات، ویترین رسمی RINOVYX را ببین: " + callToAction
+        : summaryPrompt + " " + callToAction
     ],
     website: [
-      "«" + marketingProductName + "» در یک نگاه\n" + firstProductFact + "\n\nاین مشخصه از توضیحات ثبت‌شده فروشگاه برداشته شده است.",
-      "جزئیات بیشتر برای ارزیابی «" + marketingProductName + "»:\n" + secondProductFact + "\n\nاین ویژگی را با نیاز و اولویت خودت تطبیق بده. " + "برای بررسی دقیق‌تر، " + categoryReviewHint + " را هم در صفحه محصول ببین.",
-      "جمع‌بندی مشخصات ثبت‌شده:\n" + firstProductFact + "\n" + thirdProductFact + "\n\nپیش از خرید، قیمت و شرایط روز را در صفحه رسمی بررسی کن. " + callToAction
+      firstProductFact
+        ? "«" + marketingProductName + "» در یک نگاه\\n" + firstProductFact + "\\n\\nاین مشخصه از توضیحات ثبت‌شده فروشگاه برداشته شده است."
+        : "«" + marketingProductName + "»\\n\\nتوضیحات محصول هنوز برای معرفی دقیق کافی نیست و باید تکمیل شود.",
+      secondProductFact
+        ? "جزئیات بیشتر برای ارزیابی «" + marketingProductName + "»:\\n" + secondProductFact + "\\n\\nاین ویژگی را با نیاز و اولویت خودت تطبیق بده. برای بررسی دقیق‌تر، " + categoryReviewHint + " را هم در صفحه محصول ببین."
+        : missingFactPrompt,
+      firstProductFact && thirdProductFact
+        ? "جمع‌بندی مشخصات ثبت‌شده:\\n" + firstProductFact + "\\n" + thirdProductFact + "\\n\\nپیش از خرید، قیمت و شرایط روز را در صفحه رسمی بررسی کن. " + callToAction
+        : summaryPrompt + " " + callToAction
     ],
     referral: [
-      "برای آشنایی با «" + marketingProductName + "»، این نکته ثبت‌شده را ببین: " + firstProductFact + " " + callToAction,
-      "شاید این جزئیات برایت مهم باشد: " + secondProductFact + " هنگام بررسی، " + categoryReviewHint + " را هم در صفحه رسمی ببین.",
-      "اگر این مشخصات به نیازت نزدیک است، جزئیات و شرایط را خودت بررسی کن: " + firstProductFact + "؛ " + thirdProductFact + " " + callToAction
+      firstProductFact
+        ? "برای آشنایی با «" + marketingProductName + "»، این نکته ثبت‌شده را ببین: " + firstProductFact + " " + callToAction
+        : "اگر می‌خواهی «" + marketingProductName + "» را معرفی کنی، اول مشخصات دقیق ثبت‌شده‌اش را از فروشگاه بگیر.",
+      secondProductFact
+        ? "شاید این جزئیات هم برایت مهم باشد: " + secondProductFact + " هنگام بررسی، " + categoryReviewHint + " را هم در صفحه رسمی ببین."
+        : missingFactPrompt,
+      firstProductFact && thirdProductFact
+        ? "اگر این مشخصات به نیازت نزدیک است، جزئیات و شرایط را خودت بررسی کن: " + firstProductFact + "؛ " + thirdProductFact + " " + callToAction
+        : summaryPrompt + " " + callToAction
     ],
     offline: [
-      "«" + marketingProductName + "»\n" + firstProductFact + "\nبرای دیدن جزئیات، کد QR ویترین RINOVYX را اسکن کن.",
-      "یک مشخصه دیگر برای بررسی: " + secondProductFact + "\nدر صفحه رسمی، " + categoryReviewHint + " را هم بررسی کن.",
-      "دو نکته ثبت‌شده درباره محصول: " + firstProductFact + "؛ " + thirdProductFact + "\nبرای بررسی شرایط روز، کد QR را اسکن کن."
+      firstProductFact
+        ? "«" + marketingProductName + "»\\n" + firstProductFact + "\\nبرای دیدن جزئیات، کد QR ویترین RINOVYX را اسکن کن."
+        : "برای معرفی دقیق «" + marketingProductName + "»، مشخصات ثبت‌شده محصول باید تکمیل شود.",
+      secondProductFact
+        ? "یک مشخصه دیگر برای بررسی: " + secondProductFact + "\\nدر صفحه رسمی، " + categoryReviewHint + " را هم بررسی کن."
+        : missingFactPrompt,
+      firstProductFact && thirdProductFact
+        ? "دو نکته ثبت‌شده درباره محصول: " + firstProductFact + "؛ " + thirdProductFact + "\\nبرای بررسی شرایط روز، کد QR را اسکن کن."
+        : summaryPrompt + " برای مشاهده صفحه رسمی، کد QR را اسکن کن."
     ]
   };
   const variantAngles = variantAnglesByChannel[context.channel];
