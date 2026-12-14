@@ -195,7 +195,7 @@ exports.up = pgm => {
     RETURNS TABLE (
       reservation_id uuid, provider_id text, model_id text, pricing_version text,
       currency_code varchar(3), maximum_input_tokens bigint, maximum_output_tokens bigint,
-      reserved_maximum_minor_units bigint
+      reserved_maximum_minor_units bigint, state varchar(32)
     )
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path = pg_catalog, public
@@ -231,7 +231,7 @@ exports.up = pgm => {
         END IF;
         RETURN QUERY SELECT existing.reservation_id, existing.provider_id::text, existing.model_id::text,
           existing.pricing_version::text, existing.currency_code, existing.maximum_input_tokens,
-          existing.maximum_output_tokens, existing.reserved_maximum_minor_units;
+          existing.maximum_output_tokens, existing.reserved_maximum_minor_units, existing.state;
         RETURN;
       END IF;
 
@@ -287,13 +287,13 @@ exports.up = pgm => {
 
       RETURN QUERY SELECT requested_reservation_id, policy.provider_id, policy.model_id,
         policy.pricing_version, policy.currency_code, policy.maximum_input_tokens,
-        policy.maximum_output_tokens, calculated_maximum::bigint;
+        policy.maximum_output_tokens, calculated_maximum::bigint, 'RESERVED'::varchar(32);
     END;
     $function$;
 
     CREATE FUNCTION public.rinovyx_mark_ai_provider_usage_dispatched(
       requested_tenant_id text, requested_reservation_id uuid
-    ) RETURNS void
+    ) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path = pg_catalog, public SET row_security = off
     AS $function$
@@ -306,7 +306,7 @@ exports.up = pgm => {
       SELECT state INTO current_state FROM public.rinovyx_ai_provider_usage_reservations
        WHERE tenant_id = requested_tenant_id AND reservation_id = requested_reservation_id FOR UPDATE;
       IF current_state IS NULL THEN RAISE EXCEPTION 'AI reservation not found' USING ERRCODE = 'P0002'; END IF;
-      IF current_state = 'DISPATCHED' THEN RETURN; END IF;
+      IF current_state = 'DISPATCHED' THEN RETURN false; END IF;
       IF current_state <> 'RESERVED' THEN RAISE EXCEPTION 'AI reservation is not dispatchable' USING ERRCODE = '55000'; END IF;
       UPDATE public.rinovyx_ai_provider_usage_reservations SET state = 'DISPATCHED', updated_at = clock_timestamp()
        WHERE tenant_id = requested_tenant_id AND reservation_id = requested_reservation_id;
@@ -314,6 +314,7 @@ exports.up = pgm => {
        SELECT gen_random_uuid(),tenant_id,reservation_id,'DISPATCHED',reserved_maximum_minor_units
        FROM public.rinovyx_ai_provider_usage_reservations
        WHERE tenant_id=requested_tenant_id AND reservation_id=requested_reservation_id;
+      RETURN true;
     END;
     $function$;
 
