@@ -182,6 +182,14 @@ describe("RINOVYX marketing agent API boundary", () => {
       expect.stringContaining("پیش‌نویس"),
       expect.stringContaining("هیچ درخواست یا هزینه‌ای")
     ]));
+
+    const hanaResponse = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .send({ productId, channel: "instagram", character: "rina" });
+    expect(hanaResponse.status).toBe(200);
+    expect(hanaResponse.body.draft.characterName).toBe("هانا");
+    expect(hanaResponse.body.draft.caption.startsWith("سلام دوست عزیزم\\n\\n")).toBe(true);
+    expect(hanaResponse.body.draft.caption).toContain("معرفی صمیمی و دلنشین");
     expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(true);
     expect(statements.some(sql => sql.includes("p.availability_status = 'active'"))).toBe(true);
     expect(statements.some(sql => sql.includes("p.stock_quantity IS NULL OR p.stock_quantity > 0"))).toBe(true);
