@@ -130,6 +130,7 @@ function parseBodies(raw: string): [string, string, string] | undefined {
       const normalized = normalizeForSafety(value);
       return !value || value.length > MAX_VARIANT_LENGTH ||
         value.includes(GREETING) || BLOCKED_CLAIMS.test(normalized) ||
+        UNTRUSTED_INSTRUCTION_PATTERN.test(normalized) ||
         CONTACT_OR_EXTERNAL_LINK.test(normalized);
     })) return undefined;
     if (new Set(cleaned).size !== 3 || !variantsHaveDistinctAngles(cleaned)) return undefined;
