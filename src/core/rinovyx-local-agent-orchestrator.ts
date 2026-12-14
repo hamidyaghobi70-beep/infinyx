@@ -11,6 +11,7 @@ import type { RinovyxMarketingLanguageProvider, RinovyxMarketingUsageGuard } fro
 export interface RinovyxLocalAgentRequest {
   readonly agent: "marketing";
   readonly context: RinovyxMarketingProductContext;
+  readonly sellerGoal?: "awareness" | "consideration" | "purchase_intent";
 }
 
 export type RinovyxLocalAgentResult = ReturnType<typeof createRinovyxMarketingDraft> & {
@@ -34,6 +35,7 @@ export class RinovyxLocalAgentOrchestrator {
     const marketingIntelligence = buildMarketingStrategy({
       channel: request.context.channel,
       productName: request.context.productName,
+      sellerGoal: request.sellerGoal,
       evidence: {
         category: request.context.productCategory ?? null,
         facts: [request.context.productDescription ?? ""]
