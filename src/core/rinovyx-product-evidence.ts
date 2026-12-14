@@ -171,7 +171,7 @@ export function buildRinovyxProductEvidence(input: RinovyxProductEvidenceInput):
         typeof item.value !== "string" || item.value.trim().length === 0 ||
         item.value.length > 4000 || CONTROL_CHARS.test(item.value) ||
         !["seller_description", "seller_attribute", "platform_record", "manufacturer_document", "image_analysis"].includes(item.source) ||
-        !["seller_declared", "system_verified", "externally_verified"].includes(item.verification)) {
+        !["seller_declared", "system_verified", "externally_verified", "model_observed"].includes(item.verification)) {
       throw new TypeError("Invalid product evidence fact.");
     }
     if (!isValidVerificationSource(item.source, item.verification)) {
