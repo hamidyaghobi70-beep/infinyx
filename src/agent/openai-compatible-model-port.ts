@@ -47,8 +47,11 @@ export class OpenAiCompatibleModelPort implements ModelPort {
     } catch {
       throw new TypeError("The model endpoint must be a valid HTTPS URL.");
     }
-    if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password ||
-        endpoint.hash || !options.model.trim() || options.model.length > 160 ||
+    if (endpoint.protocol !== "https:") {
+      throw new TypeError("The model endpoint must be a valid HTTPS URL.");
+    }
+    if (endpoint.username || endpoint.password || endpoint.hash ||
+        !options.model.trim() || options.model.length > 160 ||
         !options.apiKey.trim() || options.apiKey.length > 4096) {
       throw new TypeError("The model provider configuration is invalid.");
     }
@@ -105,7 +108,6 @@ export function createConfiguredMarketingModelPort(
   const endpoint = environment.RINOVYX_MARKETING_MODEL_URL?.trim();
   const model = environment.RINOVYX_MARKETING_MODEL_NAME?.trim();
   const apiKey = environment.RINOVYX_MARKETING_MODEL_API_KEY?.trim();
-  if (!endpoint && !model && !apiKey) return undefined;
   if (!endpoint || !model || !apiKey) {
     throw new Error("RINOVYX marketing model configuration is incomplete.");
   }
