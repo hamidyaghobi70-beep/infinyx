@@ -11,10 +11,16 @@ const html = await readFile(new URL("../public/index.html", import.meta.url), "u
 const financeHtml = await readFile(new URL("../public/platform-finance.html", import.meta.url), "utf8");
 const companionHtml = await readFile(new URL("../public/companion.html", import.meta.url), "utf8");
 const companionJs = await readFile(new URL("../public/companion.js", import.meta.url), "utf8");
+const companionPortrait = await readFile(new URL("../public/images/rinovyx-hamid-hana.jpg.base64", import.meta.url), "utf8");
 const sellerPanelCss = await readFile(new URL("../public/rinovyx-seller-panel.css", import.meta.url), "utf8");
 const sellerNavigationJs = await readFile(new URL("../public/rinovyx-seller-navigation.js", import.meta.url), "utf8");
 const server = createServer((request, response) => {
   const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+  if (pathname === "/images/rinovyx-hamid-hana.jpg.base64") {
+    response.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" });
+    response.end(companionPortrait);
+    return;
+  }
   if (pathname === "/companion.js") {
     response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'" });
     response.end(companionJs);
@@ -1074,6 +1080,11 @@ try {
     });
     await page.goto(origin + "/companion");
     await page.locator("#chat").waitFor({ state: "visible" });
+    await page.locator("[data-companion-portrait]").first().waitFor({ state: "visible" });
+    const portraitSources = await page.locator("[data-companion-portrait]").evaluateAll(images => images.map(image => image.getAttribute("src")));
+    assert.equal(portraitSources.length, 2, "both companion cards must render the approved shared portrait");
+    assert.ok(portraitSources.every(source => source?.startsWith("data:image/jpeg;base64,")), "portrait must be loaded as a JPEG data URL");
+    assert.equal(portraitSources[0], portraitSources[1], "Hamid and Hana must use the exact same source image");
     assert.equal(await page.locator("#voiceInputButton").isVisible(), true);
     assert.equal(await page.locator("#voiceOutputToggle").isVisible(), true);
     await page.locator("#voiceOutputToggle").check();
