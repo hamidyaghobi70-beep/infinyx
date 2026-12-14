@@ -542,7 +542,7 @@ try {
     await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).click();
     await page.locator("#order-list").getByText("تأییدشده").waitFor();
     assert.equal(test.apiState.orders[0].status, "confirmed");
-    assert.equal(test.apiState.mutationHeaders.length, 5);
+    assert.equal(test.apiState.mutationHeaders.length, 6);
     assert.ok(test.apiState.mutationHeaders.every(value => value === "browser-test-csrf"));
     const localizedDate = await page.locator("#recent-orders tr td").nth(3).textContent();
     assert.ok(localizedDate && localizedDate !== "—", "order timestamps must render in the Store timezone");
