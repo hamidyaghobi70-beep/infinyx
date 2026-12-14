@@ -40,6 +40,33 @@ describe("RINOVYX zero-cost local companion responder", () => {
     }
   });
 
+  it("avoids repeating Hana's recent response and rotates to a distinct contextual alternative", () => {
+    const first = respondLocally({ characterId: "rina", message: "سلام" });
+    const second = respondLocally({
+      characterId: "rina",
+      message: "سلام",
+      recentHistory: [{ role: "assistant", content: first.reply }]
+    });
+    const third = respondLocally({
+      characterId: "rina",
+      message: "سلام",
+      recentHistory: [{ role: "assistant", content: first.reply }, { role: "assistant", content: second.reply }]
+    });
+    expect(second.reply).not.toBe(first.reply);
+    expect(third.reply).not.toBe(first.reply);
+    expect(third.reply).not.toBe(second.reply);
+  });
+
+  it("does not repeat a recent answer for fallback turns", () => {
+    const first = respondLocally({ characterId: "rina", message: "یک موضوع ناشناخته" });
+    const second = respondLocally({
+      characterId: "rina",
+      message: "یک موضوع ناشناخته دیگر",
+      recentHistory: [{ role: "assistant", content: first.reply }]
+    });
+    expect(second.reply).not.toBe(first.reply);
+  });
+
   it("offers a simple interactive riddle in each character voice", () => {
     const ario = respondLocally({ characterId: "ario", message: "یه معما بگو" });
     const rina = respondLocally({ characterId: "rina", message: "چیستان بگو" });
