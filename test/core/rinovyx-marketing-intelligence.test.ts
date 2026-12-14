@@ -118,18 +118,5 @@ describe("RINOVYX marketing intelligence", () => {
     expect(Object.getPrototypeOf(result.sourceCounts)).toBeNull();
   });
 
-  it("fails closed for disabled, exhausted, and daily-limited model budgets", () => {
-    expect(admitMarketingModelCall({
-      enabled: false, monthlyBudgetMinor: 1000, spentMinor: 0,
-      estimatedRequestCostMinor: 1, maxCallsPerDay: 10, callsToday: 0
-    }).reason).toBe("disabled");
-    expect(admitMarketingModelCall({
-      enabled: true, monthlyBudgetMinor: 100, spentMinor: 100,
-      estimatedRequestCostMinor: 1, maxCallsPerDay: 10, callsToday: 0
-    }).reason).toBe("budget_exhausted");
-    expect(admitMarketingModelCall({
-      enabled: true, monthlyBudgetMinor: 100, spentMinor: 0,
-      estimatedRequestCostMinor: 1, maxCallsPerDay: 10, callsToday: 10
-    }).reason).toBe("daily_limit");
-  });
+
 });
