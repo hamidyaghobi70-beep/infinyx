@@ -9,7 +9,7 @@ const evidence = (index: number): RinovyxLearningEvidence => ({
   duplicate: false, poisoningSignal: false
 });
 const candidate = {
-  candidateId: "candidate-1", baselineVersion: "baseline-v1", candidateVersion: "candidate-v2",
+  candidateId: "candidate-1", tenantId: "tenant-a", baselineVersion: "baseline-v1", candidateVersion: "candidate-v2",
   frozenSuiteVersion: "suite-v1", evaluatedCases: 100, requiredCases: 100,
   baselineScore: 0.8, candidateScore: 0.84, criticalRegressions: 0,
   securityRegressions: 0, privacyRegressions: 0, reproducible: true
@@ -17,7 +17,7 @@ const candidate = {
 
 describe("RINOVYX controlled learning", () => {
   it("rejects duplicates, poisoning, missing legal basis and direct identifiers", () => {
-    const result = validateRinovyxLearningEvidence([
+    const result = validateRinovyxLearningEvidence("tenant-a", [
       evidence(1), { ...evidence(2), poisoningSignal: true },
       { ...evidence(3), consentOrBasisRecorded: false },
       { ...evidence(4), provenanceRef: "person@example.com" },
@@ -28,6 +28,14 @@ describe("RINOVYX controlled learning", () => {
       "possible_feedback_poisoning", "missing_purpose_or_basis",
       "direct_identifier_detected", "duplicate_feedback"
     ]);
+  });
+
+  it("rejects cross-tenant feedback at the evaluation boundary", () => {
+    const result = validateRinovyxLearningEvidence("tenant-a", [
+      evidence(1), { ...evidence(2), tenantId: "tenant-b" }
+    ], now);
+    expect(result.accepted).toHaveLength(1);
+    expect(result.rejected[0]?.reason).toBe("cross_tenant_feedback");
   });
 
   it("requires sufficient qualified evidence and frozen-suite completion", () => {
@@ -53,13 +61,5 @@ describe("RINOVYX controlled learning", () => {
     expect(result.status).toBe("eligible_for_owner_review");
     expect(result.autoPromotion).toBe(false);
     expect(result.requiresOwnerApproval).toBe(true);
-  });
-
-  it("does not accept cross-tenant feedback merely because it has valid provenance", () => {
-    const result = validateRinovyxLearningEvidence([
-      evidence(1), { ...evidence(2), tenantId: "tenant-b" }
-    ], now);
-    expect(result.accepted).toHaveLength(2);
-    // Tenant partitioning is enforced by the caller's authorized query boundary.
   });
 });
