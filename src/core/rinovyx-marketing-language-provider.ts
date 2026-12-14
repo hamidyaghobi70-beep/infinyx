@@ -38,6 +38,6 @@ export interface RinovyxMarketingUsageGuard {
 export interface RinovyxMarketingLanguageProvider {
   generate(
     context: RinovyxMarketingProductContext,
-    usageGuard?: RinovyxMarketingUsageGuard
+    usageGuard: RinovyxMarketingUsageGuard
   ): Promise<RinovyxMarketingLanguageOutput | null>;
 }
