@@ -17,7 +17,19 @@ Why start here:
 - The Qwen3.5 family advertises multilingual coverage, but that is not proof of high-quality Persian conversation.
 - Apache 2.0 is a permissive license; retain the exact model card and license snapshot for the precise artifact pulled before commercial release.
 
-The Persian evaluation suite remains the acceptance authority. Do not promote this candidate to production unless it meets the documented quality, safety, latency, and memory thresholds on the actual target hardware. Keep an alternative candidate slot open; do not lock the product to one model family.
+The Persian evaluation suite remains the acceptance authority.
+
+## Alternative Persian-focused candidate (not approved)
+
+A community fine-tune, `mshojaei77/gemma-3-4b-persian-v0`, is worth keeping as a comparison candidate because its model card describes Persian SFT and declares Apache-2.0. It is **not** the default and must not be treated as production-ready:
+
+- Its model card says the variant has no comprehensive evaluation metrics.
+- The card explicitly says it has not undergone safety tuning.
+- The underlying base model is Gemma 3, so verify upstream Gemma terms and all training-dataset rights independently before any commercial distribution; the fine-tune's displayed license alone is not a complete legal review.
+- The model card documents an Ollama invocation as `ollama run mshojaei77/gemma3persian`; do not pull it automatically.
+
+If the target machine can host both models, evaluate this candidate against the same synthetic Persian suite and the same hardware/latency conditions. A Persian-specialized label is not evidence of better quality or safety. Keep Qwen3.5 4B as the first baseline until comparative results justify a change.
+ Do not promote this candidate to production unless it meets the documented quality, safety, latency, and memory thresholds on the actual target hardware. Keep an alternative candidate slot open; do not lock the product to one model family.
 
 ## Start locally
 
