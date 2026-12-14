@@ -65,7 +65,6 @@ function hasPersianNaturalLanguage(text: string, context: RinovyxMarketingProduc
 
   const knownLatinTokens = new Set<string>();
   const sourceFacts = [
-    context.storeName,
     context.businessDescription,
     context.productName,
     context.productDescription,
@@ -181,7 +180,6 @@ export async function generateRinovyxMarketingLanguage(
           {
             role: "user",
             content: JSON.stringify({
-              storeName: context.storeName,
               businessDescription: context.businessDescription,
               productName: context.productName,
               productDescription: context.productDescription,
