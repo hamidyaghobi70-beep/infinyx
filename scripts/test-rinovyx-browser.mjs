@@ -754,6 +754,9 @@ try {
     assert.equal(await test.page.locator("#workspace-select").inputValue(), "tenant-created");
     assert.equal(await test.page.locator("#workspace-onboarding").isHidden(), true);
     assert.equal(await test.page.locator("#storefront-form [name=slug]").inputValue(), "frushgah-tazh");
+    assert.equal(await test.page.locator("#product-form [name=name]").evaluate(node => node === document.activeElement), true,
+      "after store creation, the seller must land directly on the first-product name field");
+    await test.page.locator("#product-status").getByText("فروشگاه آماده است؛ اولین محصولت را از همین‌جا اضافه کن.", { exact: true }).waitFor();
     assert.deepEqual(test.apiState.onboardingRequests, [{
       body: { name: "فروشگاه تازه", timezone: browserTimezone, currencyCode: "IRR" },
       csrf: "browser-test-csrf"
