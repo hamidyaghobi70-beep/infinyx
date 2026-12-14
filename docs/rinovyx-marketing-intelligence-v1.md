@@ -128,3 +128,127 @@ No automatic social publishing, promotional messaging, ad spend, customer identi
 - The focused marketing quality workflow now includes both ledger repository tests and migration-policy tests. On the verified commit, TypeScript checking passed and 89 focused tests passed; the live-provider benchmark is intentionally skipped because no provider has been approved or configured.
 - The migration was applied in PostgreSQL historical-upgrade verification from the 36-migration baseline to 91 current migrations; the second migration run was a no-op. PostgreSQL RLS integration and Browser E2E passed on that verification commit. A later source review caught and corrected a malformed settlement evidence-hash predicate before this increment is considered complete; the corrected migration must pass the latest PostgreSQL historical-upgrade job.
 - Phase 1 remains open. Outstanding work includes a bounded, auditable operator recovery/reconciliation path for ambiguous provider outcomes, broader integration coverage for the full agent core and data-event gaps, completion of all required CI matrix jobs on the latest head, and final scoped security/reliability review. Do not enable a provider, merge, or deploy without the required explicit approval.
+
+
+## Five-pillar world-class quality bar for the V1 marketing agent
+
+The five capabilities below are the product's core competitive system. "World-class" is an engineering target, not a marketing claim. Each pillar must meet explicit acceptance gates, be independently testable, and work together through versioned contracts. V1 keeps a narrow operating scope while demanding deep quality inside that scope.
+
+### 1. Product understanding — evidence-grounded product intelligence
+
+The agent must build a structured, tenant-scoped understanding of each product from seller-provided data and approved system facts. It must distinguish:
+- verified product facts and their source;
+- seller claims that have not been independently verified;
+- missing, ambiguous, stale, and contradictory information;
+- derived interpretations and their confidence;
+- prohibited or high-risk claims that require suppression or clarification.
+
+Required behavior:
+- Normalize Persian and Arabic character variants, numerals, units, whitespace, and common product terminology without destroying the original seller wording.
+- Use category-specific schemas and evidence checklists; do not infer a category or product attribute as fact from a name alone.
+- Detect contradictions (including conflicting dimensions, materials, variants, age guidance, ingredients, and availability) and ask for clarification instead of choosing arbitrarily.
+- Preserve provenance and freshness for every fact used in generated content. Price, inventory, order, payment, commission, and refund facts must always come from authoritative application data, never model inference.
+- Treat images and free text as untrusted evidence. Do not claim visual verification unless a supported image-analysis capability actually ran and returned structured evidence.
+- Minimize retained data, enforce tenant boundaries, and avoid constructing sensitive customer profiles.
+
+Acceptance gates:
+- A versioned Persian product-understanding benchmark covers all supported V1 categories, spelling/number/unit variants, missing fields, contradictions, adversarial seller instructions, and out-of-scope categories.
+- Every generated factual product claim can be traced to an input fact or authoritative system field; unsupported claims are blocked or explicitly marked for review.
+- Contradictory or insufficient evidence produces a clarification state, never a fabricated resolution.
+- Category coverage and error rates are reported separately; unsupported categories fail closed to a generic, low-confidence path.
+
+### 2. Marketing intelligence — strategy selection and controlled experimentation
+
+The agent must reason from the seller's declared goal, product evidence, channel constraints, campaign history, and available measurement. It must produce an actionable brief rather than generic tips.
+
+Required behavior:
+- Separate awareness, consideration, and purchase-intent objectives, with a matching audience hypothesis, message angle, creative format, call to action, and measurable primary metric.
+- Explain why a strategy was selected, what assumptions it depends on, and what evidence would change the recommendation.
+- Generate bounded, testable hypotheses and design only experiments supported by available instrumentation and sufficient sample size.
+- Distinguish observed facts, estimates, hypotheses, and recommendations in both API output and user-facing explanations.
+- Never promise sales, infer causality from event counts, or declare an experiment winner without valid data, adequate sample size, and a documented statistical method.
+- Keep publishing and campaign mutation draft-only in V1; the seller remains in control.
+
+Acceptance gates:
+- A versioned strategy benchmark evaluates relevance, evidence use, objective alignment, channel fit, actionability, and safety across realistic Iranian small-business scenarios.
+- Repeated runs with the same deterministic inputs produce stable strategy decisions.
+- Experiments reject malformed, contaminated, underpowered, or non-comparable data and expose limitations.
+- Every recommendation includes a reason, confidence/uncertainty, required evidence, and a measurable next step.
+
+### 3. Professional content generation — Persian quality with factual integrity
+
+The agent must create useful, natural, channel-aware content that a small seller can actually publish after review. Fluency alone is not sufficient.
+
+Required behavior:
+- Produce distinct content angles, not superficial paraphrases; each variant must have a clear purpose and differ meaningfully in hook, structure, and information emphasis.
+- Match channel format, length, reading level, audience intent, and call to action while preserving the approved brand voice of Hana or Hamid.
+- Keep the exact required opening phrase "سلام دوست عزیزم" in marketing copy where the product's configured copy policy requires it.
+- Use readable Persian typography, consistent نیم‌فاصله, correct Persian numerals where appropriate, natural phrasing, and no awkward machine-translated constructions.
+- Use only provenance-backed product facts and authoritative commercial fields. Never invent discounts, scarcity, reviews, guarantees, medical outcomes, certifications, authenticity, delivery promises, or customer experiences.
+- Return structured content with claim-to-evidence references, quality findings, and safe fallback behavior; do not silently repair a risky claim into another unsupported claim.
+
+Acceptance gates:
+- A blinded Persian evaluation set is scored by independent evaluators for naturalness, clarity, usefulness, distinctiveness, brand voice, channel fit, and factual accuracy.
+- Factual accuracy and safety are hard gates; high fluency cannot compensate for a fabricated claim.
+- Regression tests cover adversarial prompts, prompt injection, contact/link leakage, financial-field tampering, prohibited claims, and malformed provider output.
+- Provider-assisted generation must pass the same deterministic post-generation validators as local generation.
+
+### 4. Performance analytics — trustworthy measurement and decision support
+
+The agent must turn available events into honest operational insight, not decorative dashboards or unsupported attribution.
+
+Required behavior:
+- Use canonical campaign, growth-link, order, refund, and tenant-isolated data sources; do not create a parallel analytics truth.
+- Define event contracts, identity scope, deduplication, event time, source, campaign, variant, and late-arrival handling.
+- Separate event counts, unique entities, funnel rates, revenue, refunds, and attribution confidence. Never label event-count ratios as user conversion rates.
+- Reconcile marketing events with authoritative orders and financial records; an event alone is not proof of payment or revenue.
+- Surface missing instrumentation, data-quality warnings, cohort/sample limitations, and the exact time window behind each conclusion.
+- Offer prioritized next actions with expected measurement and uncertainty, while leaving irreversible campaign or financial actions under explicit human control.
+
+Acceptance gates:
+- Integration tests verify tenant isolation, campaign isolation, deduplication, late/out-of-order events, refunds, duplicate orders, invalid timestamps, and reconciliation mismatches.
+- Metric definitions are versioned and documented; reports are reproducible for the same source snapshot.
+- No unsupported attribution or revenue claim is emitted when source evidence is absent.
+- The UI/API clearly distinguishes measured data from estimates and hypotheses.
+
+### 5. Controlled learning — evidence-based improvement without unsafe self-modification
+
+"Learning" in V1 means a governed improvement loop, not an autonomous model that rewrites its own policies or silently trains on customer data.
+
+Required behavior:
+- Capture privacy-minimized quality feedback, seller edits/acceptance signals where available, campaign outcomes with provenance, and explicit evaluation labels.
+- Separate per-request context from durable learning data; do not retain raw personal/customer data or sensitive seller content as a default.
+- Maintain versioned prompt/policy/strategy/evaluation artifacts and a reproducible dataset lineage.
+- Evaluate proposed changes offline against frozen regression and adversarial suites before release.
+- Use champion/challenger comparisons and rollbackable releases; no online self-modification, automatic policy relaxation, or unreviewed deployment.
+- Prevent feedback poisoning, tenant leakage, duplicate feedback inflation, and learning from unverified or low-quality outcomes.
+
+Acceptance gates:
+- Every learning record has provenance, consent/purpose basis where applicable, retention policy, tenant boundary, and quality status.
+- A candidate change cannot be promoted unless it passes factuality, safety, Persian quality, regression, and cost-control gates.
+- Changes are versioned, auditable, reproducible, and reversible.
+- When reliable feedback is insufficient, the system explicitly reports "not enough evidence to learn" rather than manufacturing a lesson.
+
+### End-to-end operating loop
+
+The five pillars must operate as one governed cycle:
+
+1. Understand the product and build a provenance-backed evidence record.
+2. Select a goal-aligned strategy and state its assumptions.
+3. Generate differentiated Persian content and validate every factual claim.
+4. Measure only instrumented outcomes and reconcile commercial facts against authoritative records.
+5. Convert qualified feedback into offline evaluation evidence; promote improvements only through versioned tests and controlled release.
+
+### Release gates and scorecard
+
+No single aggregate score may hide a critical failure. Report each pillar separately and keep factuality, security, privacy, tenant isolation, and financial integrity as non-negotiable gates.
+
+The release scorecard must include:
+- Product understanding: category coverage, evidence traceability, contradiction detection precision/recall, unsupported-claim rate.
+- Marketing intelligence: objective alignment, strategy relevance, hypothesis testability, experiment validity.
+- Content: Persian evaluator scores, factual-claim support rate, variant distinctiveness, policy violation rate.
+- Analytics: event completeness, deduplication correctness, reconciliation accuracy, metric reproducibility.
+- Controlled learning: feedback provenance completeness, offline regression pass rate, rollback verification, poisoning resistance.
+- Operations: p50/p95 latency, timeout/fallback rate, resource use, provider failure handling, and cost per completed task where measurable.
+
+Critical safety, privacy, tenant-isolation, factuality, and accounting defects block release regardless of average score. Benchmarks must be versioned, representative of the V1 seller population, and independently reviewed; passing internal tests alone is not a claim of global leadership.
