@@ -1,6 +1,6 @@
 # RINOVYX Seller Panel — UX and Capability Contract
 
-Status: seller-panel implementation candidate; PR #238 remains Draft and this document is not a release approval.
+Status: seller-panel implementation candidate; PR #238 is open and ready for independent review. This document is not a release approval.
 
 ## Product intent
 
