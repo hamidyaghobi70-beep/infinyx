@@ -1,4 +1,4 @@
-import type { RinovyxMarketingProductContext } from "./rinovyx-marketing-agent.js";
+import type { RinovyxMarketingProductContext } from "./rinovyx-marketing-engine.js";
 import { RINOVYX_HANA_MARKETING_AGENT } from "./rinovyx-hana-marketing-agent.js";
 import { RINOVYX_HAMID_MARKETING_AGENT } from "./rinovyx-hamid-marketing-agent.js";
 import { isRinovyxHamidPersona } from "./rinovyx-marketing-persona.js";
