@@ -7,6 +7,7 @@ on:
       - feat/rinovyx-marketing-agent-auto-review-20261214
       - feat/rinovyx-marketing-llm-provider-20261214
       - feat/rinovyx-marketing-llm-quality-20261214
+      - feat/rinovyx-marketing-intelligence-20261215
       - feat/rinovyx-marketing-agent-final-copy-20261214
       - feat/rinovyx-marketing-agent-strategy-engine-20261213
   pull_request:
@@ -16,9 +17,14 @@ on:
       - feat/rinovyx-marketing-agent-final-copy-20261214
       - feat/rinovyx-marketing-agent-auto-review-20261214
       - feat/rinovyx-marketing-llm-provider-20261214
+      - feat/rinovyx-marketing-llm-quality-20261214
       - integration/rinovyx-v1-staging-*
     paths:
       - "src/core/rinovyx-marketing-agent.ts"
+      - "src/core/rinovyx-marketing-intelligence.ts"
+      - "src/core/rinovyx-local-agent-orchestrator.ts"
+      - "test/core/rinovyx-marketing-intelligence.test.ts"
+      - "docs/rinovyx-marketing-intelligence-v1.md"
       - "src/core/rinovyx-local-agent-orchestrator.ts"
       - "src/core/rinovyx-marketing-language-model.ts"
       - "src/api/rinovyx-marketing-agent-router.ts"
