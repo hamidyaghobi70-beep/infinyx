@@ -153,7 +153,7 @@ function chooseNonRepeatedReply(
   const available = candidates.filter(candidate =>
     !recentReplies.some(recent => isNearDuplicate(candidate, recent))
   );
-  if (available.length) return available[0];
+  if (available.length) return available[0] ?? base;
   return candidates.find(candidate => !isNearDuplicate(candidate, recentReplies[recentReplies.length - 1] ?? "")) ?? base;
 }
 
