@@ -439,6 +439,20 @@ export function createRinovyxMarketingDraft(
   const firstProductFact = productFacts[0] ?? "";
   const secondProductFact = productFacts[1] ?? "";
   const thirdProductFact = productFacts[2] ?? "";
+  const getCharacterFrame = (selectedCharacter: RinovyxCharacter, index: number): string => {
+    if (index !== 2) return characterFrames[selectedCharacter][index];
+    if (selectedCharacter === "ario") {
+      if (productFacts.length >= 3) return "برای جمع‌بندی، سه نکته را کنار هم بگذار:";
+      if (productFacts.length === 2) return "برای جمع‌بندی، دو نکته را کنار هم بگذار:";
+      if (productFacts.length === 1) return "برای تصمیم نهایی، این نکته را با شرایط خرید بسنج:";
+      return "برای تصمیم‌گیری، اول اطلاعات ناقص محصول را تکمیل کنیم:";
+    }
+    if (productFacts.length >= 3) return "برای یک انتخاب راحت‌تر، این سه نکته رو کنار هم ببین:";
+    if (productFacts.length === 2) return "برای یک انتخاب راحت‌تر، این دو نکته رو کنار هم ببین:";
+    if (productFacts.length === 1) return "برای انتخاب راحت‌تر، این نکته رو با شرایط خرید مقایسه کن:";
+    return "برای انتخاب دقیق‌تر، اول مشخصات محصول رو کامل کنیم:";
+  };
+
   const decisionProductFact = thirdProductFact || secondProductFact;
   const decisionFactSummary = productFacts.length >= 3
     ? [firstProductFact, secondProductFact, thirdProductFact].join("؛ ")
@@ -525,7 +539,7 @@ export function createRinovyxMarketingDraft(
     ]
   };
   const variants = channelBodies[context.channel].map((body, index) =>
-    greetings[index] + "\n\n" + characterFrames[character][index] + " " + body + " " +
+    greetings[index] + "\n\n" + getCharacterFrame(character, index) + " " + body + " " +
     characterClosers[character][index] + " " + productSticker
   ) as [string, string, string];
 
