@@ -100,6 +100,7 @@ export class OpenAiCompatibleModelPort implements ModelPort {
 export function createConfiguredMarketingModelPort(
   environment: NodeJS.ProcessEnv = process.env
 ): ModelPort | undefined {
+  if (environment.RINOVYX_MARKETING_MODEL_ENABLED !== "true") return undefined;
   const endpoint = environment.RINOVYX_MARKETING_MODEL_URL?.trim();
   const model = environment.RINOVYX_MARKETING_MODEL_NAME?.trim();
   const apiKey = environment.RINOVYX_MARKETING_MODEL_API_KEY?.trim();
