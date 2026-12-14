@@ -192,11 +192,15 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         converted_lead_count: string;
         order_count: string;
         recorded_order_value: string;
+        landing_views: string;
+        unique_visitors: string;
+        signup_completions: string;
+        growth_order_events: string;
         currency_code: string | null;
         currency_minor_unit_exponent: number | null;
       }>(
         `WITH campaign_scope AS (
-           SELECT campaign_id, name, channel, status, source_code, created_at
+           SELECT campaign_id, name, channel, status, source_code, created_at, starts_at, ends_at
              FROM marketing_campaigns
             WHERE tenant_id = $1
             ORDER BY created_at DESC, campaign_id DESC
@@ -210,6 +214,23 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
             WHERE tenant_id = $1 AND campaign_id IN (SELECT campaign_id FROM campaign_scope)
               AND archived_at IS NULL
             GROUP BY campaign_id
+         ), growth_stats AS (
+           SELECT growth_link.campaign_code,
+                  count(*) FILTER (WHERE event.event_type = 'landing_view')::text AS landing_views,
+                  count(DISTINCT event.visitor_hash) FILTER (WHERE event.event_type = 'landing_view')::text AS unique_visitors,
+                  count(*) FILTER (WHERE event.event_type = 'signup_completed')::text AS signup_completions,
+                  count(*) FILTER (WHERE event.event_type = 'order_completed')::text AS growth_order_events
+             FROM rinovyx_growth_links growth_link
+             JOIN rinovyx_growth_attribution_events event
+               ON event.tenant_id = growth_link.tenant_id
+              AND event.link_code = growth_link.link_code
+             JOIN campaign_scope campaign
+               ON campaign.source_code = growth_link.campaign_code
+            WHERE growth_link.tenant_id = $1
+              AND growth_link.link_kind = 'campaign'
+              AND event.occurred_at >= COALESCE(campaign.starts_at, campaign.created_at)
+              AND event.occurred_at <= COALESCE(campaign.ends_at, now())
+            GROUP BY growth_link.campaign_code
          ), order_stats AS (
            SELECT campaign_id, currency_code, currency_minor_unit_exponent,
                   count(*) FILTER (WHERE status IN ('confirmed', 'fulfilled'))::text AS order_count,
@@ -224,9 +245,14 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
                 COALESCE(cs.converted_lead_count, '0') AS converted_lead_count,
                 COALESCE(os.order_count, '0') AS order_count,
                 COALESCE(os.recorded_order_value, '0') AS recorded_order_value,
+                COALESCE(gs.landing_views, '0') AS landing_views,
+                COALESCE(gs.unique_visitors, '0') AS unique_visitors,
+                COALESCE(gs.signup_completions, '0') AS signup_completions,
+                COALESCE(gs.growth_order_events, '0') AS growth_order_events,
                 os.currency_code, os.currency_minor_unit_exponent
            FROM campaign_scope c
            LEFT JOIN customer_stats cs ON cs.campaign_id = c.campaign_id
+           LEFT JOIN growth_stats gs ON gs.campaign_code = c.source_code
            LEFT JOIN order_stats os ON os.campaign_id = c.campaign_id
           ORDER BY c.created_at DESC, c.campaign_id DESC, os.currency_code ASC`,
         [tenantId]
@@ -236,6 +262,10 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         campaignId: string; name: string; channel: string; status: string; sourceCode: string;
         leads: number; customers: number; convertedLeads: number; conversionRatePercent: number;
         attributedOrders: number;
+        landingViews: number;
+        uniqueVisitors: number;
+        signupCompletions: number;
+        growthOrderEvents: number;
         recordedOrderValuesByCurrency: Array<{
           currencyCode: string; currencyMinorUnitExponent: number; attributedOrders: number;
           recordedOrderValueMinorUnits: string;
@@ -251,7 +281,12 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
             convertedLeads: Number(row.converted_lead_count),
             conversionRatePercent: Number(row.lead_count) === 0 ? 0 :
               Math.round(1000 * Number(row.converted_lead_count) / Number(row.lead_count)) / 10,
-            attributedOrders: 0, recordedOrderValuesByCurrency: []
+            attributedOrders: 0,
+            landingViews: Number(row.landing_views),
+            uniqueVisitors: Number(row.unique_visitors),
+            signupCompletions: Number(row.signup_completions),
+            growthOrderEvents: Number(row.growth_order_events),
+            recordedOrderValuesByCurrency: []
           };
           campaigns.set(row.campaign_id, campaign);
         }
@@ -315,6 +350,8 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         limitations: [
           "این بررسی بر پایه اطلاعات ثبت‌شده همان فروشگاه و حداکثر ۱۰۰ برنامه تبلیغاتی اخیر انجام می‌شود.",
           "مبلغ سفارش ثبت‌شده فقط مبلغ سفارش را نشان می‌دهد و به‌تنهایی پرداخت قطعی، درآمد نهایی یا سود را ثابت نمی‌کند.",
+          "بازدید و رویدادهای رشد فقط از لینک‌های کمپین ثبت‌شده و در بازه کمپین شمرده می‌شوند؛ بازدید یکتا بر پایه شناسه مستعار است و به‌تنهایی اثبات‌کننده علاقه یا خرید نیست.",
+          "رویداد تکمیل سفارش در سامانه رشد، شاخص ثبت رویداد است و جایگزین سفارش تأییدشده در جدول سفارش‌ها یا اثبات پرداخت نیست.",
           "هزینه تبلیغات و اطلاعات دقیق بازدید و خرید از هر بستر تبلیغاتی در این گزارش وجود ندارد.",
           "تعداد مشتریانی که هنوز خرید نکرده‌اند به معنی بی‌علاقگی یا آمادگی خرید آن‌ها نیست؛ این پیشنهاد تحلیلی به‌صورت خودکار تولید شده و اجرای پیگیری یا ارسال پیام در این نسخه فعال نیست."
         ]
