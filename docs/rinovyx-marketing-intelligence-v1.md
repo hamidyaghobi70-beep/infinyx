@@ -68,6 +68,13 @@ This increment adds deterministic, testable intelligence primitives without expa
 - Experiment decision support with minimum sample size and relative-uplift gates. A winner is only a candidate and always requires owner review.
 - Strategy object is returned by the local marketing orchestrator for both local fallback and LLM-generated copy.
 
+### Architecture boundaries and provider portability
+
+- The implementation reuses the repository's existing `CoreModule` / `ModuleRegistry` lifecycle foundation and `RinovyxAgentOperationGateway` capability policy; it does not introduce a second module registry or parallel agent runtime.
+- `RinovyxMarketingLanguageProvider` is the provider-neutral port. The OpenAI-compatible implementation is an adapter composed at the API boundary; the deterministic marketing engine and central orchestrator depend on the port rather than provider-specific HTTP details.
+- The provider port requires a durable usage guard. The orchestrator does not invoke an injected provider when the guard is absent, and the adapter independently fails closed if configuration or reservation is unavailable.
+- Reservation replay is protected by tenant + operation + idempotency key and request fingerprint. Dispatch is claimed exactly once. Settlement replay is idempotent only when token counts, provider request ID, and evidence hash match the recorded observation; conflicting evidence is rejected.
+- The shared core's module lifecycle, policy execution, event bus, and protected-operation abstractions remain the system-level foundation. Marketing-specific strategy and persona code stay in the marketing domain; no duplicate generic runtime is being created.
 ### Important limitations
 
 - The five-event per-variant helper remains a pure calculation over caller-supplied events. The live growth subsystem currently records only landing, signup-completed, and order-completed events; it does not yet provide product-view, purchase-inquiry, refund, or per-variant events. The live campaign report therefore exposes only the event types that actually exist and does not fabricate the missing funnel stages.
@@ -95,7 +102,7 @@ No automatic social publishing, promotional messaging, ad spend, customer identi
 
 - The marketing draft API reads tenant-authorized product context inside a short transaction, closes it before orchestration or network work, and writes the successful-operation audit in a second short authorized transaction.
 - Migration 095 adds a PostgreSQL-backed AI usage ledger with append-only evidence, tenant-scoped RLS, atomic reservation against daily/monthly budget windows, per-tenant active-reservation limits, idempotency-key/fingerprint conflict protection, and one-time dispatch claims.
-- The language-model adapter now requires the durable reservation guard, validates the configured provider/model against the reserved policy, enforces reserved token ceilings, records provider-reported input/output usage, settles the reservation before accepting generated copy, and retains ambiguous attempts as UNKNOWN_OUTCOME. All ledger mutations require marketing.manage.
+- The language-model adapter now requires the durable reservation guard, validates the configured provider/model against the reserved policy, enforces reserved token ceilings, records provider-reported input/output usage, settles the reservation before accepting generated copy, and retains ambiguous attempts as UNKNOWN_OUTCOME. Settlement replay requires exact evidence equality. All ledger mutations require marketing.manage.
 - The budget policy remains disabled by default. No provider, pricing schedule, numeric quota, API credential, paid subscription, GPU, or server has been selected or activated. Missing idempotency, disabled/exhausted policy, missing guard, or policy mismatch prevents external dispatch.
 - The focused marketing quality workflow now includes both ledger repository tests and migration-policy tests. On the verified commit, TypeScript checking passed and 89 focused tests passed; the live-provider benchmark is intentionally skipped because no provider has been approved or configured.
 - The migration was applied in PostgreSQL historical-upgrade verification from the 36-migration baseline to 91 current migrations; the second migration run was a no-op. PostgreSQL RLS integration and Browser E2E passed on that verification commit.
