@@ -5,6 +5,7 @@ import { createAuthenticatedApiApp } from "./authenticated-app.js";
 import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-router.js";
 import { createRinovyxPublicStorefrontRouter } from "./rinovyx-public-storefront-router.js";
 import { createRinovyxBuyerOrderCaseRouter } from "./rinovyx-buyer-order-case-router.js";
+import { createRinovyxBuyerConversationRouter } from "./rinovyx-buyer-conversation-router.js";
 
 export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router">;
 
@@ -28,5 +29,6 @@ export async function createRinovyxAuthenticatedApiApp(
   const publicRouter = Router();
   publicRouter.use(createRinovyxPublicStorefrontRouter(options.pool));
   publicRouter.use(createRinovyxBuyerOrderCaseRouter(options.pool));
+  publicRouter.use(createRinovyxBuyerConversationRouter(options.pool));
   return createAuthenticatedApiApp({ ...options, router, publicRouter });
 }
