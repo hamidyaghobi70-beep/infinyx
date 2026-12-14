@@ -29,7 +29,9 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.variants).toHaveLength(3);
     expect(draft.variantAngles).toEqual(["نکته واقعی در یک نگاه", "پاسخ به پرسش پیش از انتخاب", "معرفی فروشگاه و مسیر بررسی"]);
     expect(new Set(draft.variants).size).toBe(3);
-    expect(draft.variants.every(text => text.includes(base.productDescription))).toBe(true);
+    expect(draft.variants[0]).toContain(base.productDescription);
+    expect(draft.variants[1]).not.toContain(base.productDescription);
+    expect(draft.variants[2]).not.toContain(base.productDescription);
     expect(draft.variants[1]).toContain("پیش از انتخاب");
     expect(draft.variants.join(" ")).not.toContain("مشخصات محصول");
     expect(draft.variants.map(text => text.split("\n\n")[0])).toEqual(expectedGreetings);
@@ -199,7 +201,9 @@ describe("RINOVYX single Smart Marketing Agent", () => {
         expect(first).toEqual(second);
         expect(first.variants).toHaveLength(3);
         expect(first.variants.every(variant => variant.includes(product.productName))).toBe(true);
-        expect(first.variants.every(variant => variant.includes(product.productDescription))).toBe(true);
+        expect(first.variants[0]).toContain(product.productDescription);
+        expect(first.variants[1]).not.toContain(product.productDescription);
+        expect(first.variants[2]).not.toContain(product.productDescription);
         expect(first.destinationUrl).toBe("https://shop.rinovyx.ir/");
         expect(first.variants.join(" ")).not.toMatch(/بهترین|پرفروش|تضمینی|تخفیف ویژه|ارسال رایگان|درمان قطعی/u);
       }
@@ -295,19 +299,21 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(new Set(drafts.map(draft => draft.variants.join("\\n"))).size).toBe(4);
     for (const draft of drafts) {
       expect(new Set(draft.variantAngles).size).toBe(3);
-      expect(draft.variants.every(variant => variant.includes(base.productDescription))).toBe(true);
+      expect(draft.variants[0]).toContain(base.productDescription);
+      expect(draft.variants[1]).not.toContain(base.productDescription);
+      expect(draft.variants[2]).not.toContain(base.productDescription);
       expect(draft.variants.join(" ")).not.toMatch(/با ما تماس بگیرید|به ما پیام دهید|راه ارتباطی فروشگاه/u);
     }
     expect(drafts[0]!.variants[0]).toContain("یک نکته مشخص درباره");
     expect(drafts[1]!.variants[0]).toContain("در یک نگاه");
     expect(drafts[2]!.variants[0]).toContain("برای آشنایی با");
     expect(drafts[3]!.variants[0]).toContain("کد QR");
-    expect(drafts[0]!.variants[1]).toContain("جزئیات دوم را هم ببین");
-    expect(drafts[0]!.variants[2]).toContain("تصویر کامل‌تری");
-    expect(drafts[1]!.variants[1]).toContain("اطلاعات ثبت‌شده");
-    expect(drafts[1]!.variants[2]).toContain("پیش از خرید");
-    expect(drafts[2]!.variants[1]).toContain("شاید این جزئیات برایت مهم باشد");
-    expect(drafts[3]!.variants[2]).toContain("شرایط به‌روز");
+    expect(drafts[0]!.variants[1]).toContain("برای معرفی دقیق‌تر");
+    expect(drafts[0]!.variants[2]).toContain("اطلاعات ثبت‌شده فعلی برای معرفی کامل کافی نیست");
+    expect(drafts[1]!.variants[1]).toContain("برای معرفی دقیق‌تر");
+    expect(drafts[1]!.variants[2]).toContain("پیش از تصمیم");
+    expect(drafts[2]!.variants[1]).toContain("برای معرفی دقیق‌تر");
+    expect(drafts[3]!.variants[2]).toContain("مشخصات و شرایط خرید");
   });
 
   it("routes interested customers only to the RINOVYX-mediated storefront", () => {
