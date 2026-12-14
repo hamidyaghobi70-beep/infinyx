@@ -48,7 +48,7 @@ describe("RINOVYX grounded marketing generation", () => {
     expect(captured?.prompt).toContain("request-test-nonce");
     expect(captured?.prompt).toContain("شوخ‌طبعی ظریف");
     expect(captured?.prompt).not.toContain("فروش پوشاک");
-    expect(result.safetyNotes.join(" ")).toContain("فقط نام محصول، ویژگی‌های ثبت‌شده محصول و کانال انتخاب‌شده");
+    expect(result.safetyNotes.join(" ")).toContain("یک شناسه تصادفیِ بدون اطلاعات شخصی برای تنوع متن");
   });
 
   it("does not send seller contact details embedded in product descriptions to the model", async () => {
