@@ -79,12 +79,69 @@ function safeHistory(history: readonly RinovyxBuyerConversationMessage[] | undef
   });
 }
 
-function fallback(context: RinovyxMarketingProductContext, firstTurn: boolean): string {
+function fallback(
+  context: RinovyxMarketingProductContext,
+  firstTurn: boolean,
+  customerMessage: string,
+  facts: readonly string[]
+): string {
   const opening = firstTurn ? GREETING + "\n\n" : "";
-  const name = clean(context.productName, 160);
-  return opening + (context.character === "ario"
-    ? "برای «" + name + "» فقط می‌تونم به مشخصات ثبت‌شده تکیه کنم. سؤال دقیق‌ات رو بگو تا همان مورد رو بررسی کنم؛ درباره قیمت، موجودی یا ارسال بدون داده به‌روز حدس نمی‌زنم."
-    : "برای اینکه درباره «" + name + "» درست راهنمایی‌ات کنم، بگو دقیقاً کدوم نکته برات مهمه. من فقط اطلاعات ثبت‌شده رو مبنا می‌گیرم و درباره قیمت، موجودی یا ارسال حدس نمی‌زنم.");
+  const question = normalize(clean(customerMessage, MAX_MESSAGE));
+  const hamid = context.character === "ario";
+  const missing = (subject: string): string => hamid
+    ? subject + " در مشخصات ثبت‌شده نیست؛ برای پاسخ دقیق باید فروشگاه آن را ثبت کند."
+    : subject + " هنوز در مشخصات ثبت‌شده نیست؛ نمی‌خوام با حدس اشتباه راهنمایی‌ات کنم.";
+  const factFor = (pattern: RegExp): string | undefined =>
+    facts.find(fact => pattern.test(normalize(fact)));
+
+  let answer: string;
+  if (/شماره|تماس مستقیم|تلفن|اینستاگرام|تلگرام|واتساپ|راه ارتباطی/u.test(question)) {
+    answer = "برای حفظ مسیر خرید امن، اطلاعات تماس مستقیم فروشنده را ارائه نمی‌کنم؛ از ویترین رسمی RINOVYX ادامه بده.";
+  } else if (/پرداخت|سفارش|ثبت سفارش|خرید نهایی/u.test(question)) {
+    answer = "این گفت‌وگو سفارش یا پرداخت را ثبت و تأیید نمی‌کند؛ خرید را فقط از مسیر رسمی ویترین انجام بده.";
+  } else if (/ارسال|تحویل|پست|زمان رسیدن|هزینه ارسال/u.test(question)) {
+    answer = missing("زمان و هزینه ارسال");
+  } else if (/تخفیف|کد تخفیف|قیمت ویژه/u.test(question)) {
+    answer = missing("اطلاعات تخفیف");
+  } else if (/گارانتی|ضمانت|مرجوع|بازگشت کالا|تعویض/u.test(question)) {
+    answer = missing("شرایط ضمانت و مرجوعی");
+  } else if (/اصل|اصالت|اورجینال|برند/u.test(question)) {
+    answer = missing("مدرک اصالت یا برند");
+  } else if (/قیمت|چنده|چقدر قیمت|ارزش خرید/u.test(question)) {
+    answer = "قیمت در مشخصات قابل اتکا ثبت نشده است؛ درباره قیمت، موجودی یا ارسال بدون داده به‌روز حدس نمی‌زنم.";
+  } else if (/موجود|موجودی|تعداد باقی|چند عدد/u.test(question)) {
+    answer = "موجودی زنده در اطلاعات این گفت‌وگو در دسترس نیست؛ لطفاً وضعیت موجودی را در ویترین رسمی بررسی کن.";
+  } else if (/ابعاد|اندازه|سایز|قد|طول|عرض|قطر|چند سانت|چند متر/u.test(question)) {
+    const fact = factFor(/ابعاد|اندازه|سایز|قد|طول|عرض|قطر|\d.*(?:سانتی|میلی|متر|cm|mm|اینچ)/u);
+    answer = fact
+      ? (hamid ? "ابعاد ثبت‌شده این است: " : "اندازه‌ای که در مشخصات ثبت شده: ") + fact + "."
+      : missing("ابعاد و اندازه دقیق محصول");
+  } else if (/جنس|از چی ساخته|مواد سازنده|پارچه|چرم|چوب|فلز/u.test(question)) {
+    const fact = factFor(/جنس|پارچه|چرم|چوب|فلز|پلاستیک|کتان|پنبه|پشم|نخ|استیل|سیلیکون|سرامیک|شیشه|کاغذ|مقوا/u);
+    answer = fact
+      ? (hamid ? "جنس ثبت‌شده: " : "در مشخصات محصول، جنس این‌طور ثبت شده: ") + fact + "."
+      : missing("جنس و مواد سازنده");
+  } else if (/رنگ|چه رنگ/u.test(question)) {
+    const fact = factFor(/رنگ|آبی|قرمز|سبز|زرد|مشکی|سفید|قهوه.?ای|صورتی|بنفش|نارنجی|خاکستری|طوسی|طلایی|نقره.?ای/u);
+    answer = fact
+      ? (hamid ? "رنگ ثبت‌شده: " : "رنگی که در مشخصات آمده: ") + fact + "."
+      : missing("رنگ محصول");
+  } else if (/وزن|سنگین|سبک/u.test(question)) {
+    const fact = factFor(/وزن|گرم|کیلوگرم|سبک|سنگین/u);
+    answer = fact
+      ? (hamid ? "اطلاعات ثبت‌شده درباره وزن: " : "در مشخصات درباره وزن آمده: ") + fact + "."
+      : missing("وزن محصول");
+  } else if (/مناسب|سازگار|لپ.?تاپ|موبایل|هدیه|ضدآب|ضدخش|ضد حساسیت|تضمینی/u.test(question)) {
+    answer = missing("این ویژگی یا سازگاری");
+  } else if (/خلاصه|مشخصات|توضیح|درباره محصول|چه ویژگی/u.test(question) && facts.length > 0) {
+    answer = (hamid ? "خلاصه مشخصات ثبت‌شده: " : "چیزهایی که در مشخصات محصول ثبت شده: ") +
+      facts.slice(0, 3).join("؛ ") + ".";
+  } else {
+    answer = hamid
+      ? "برای «" + clean(context.productName, 160) + "» فقط به اطلاعات ثبت‌شده تکیه می‌کنم. منظورت جنس، اندازه یا ویژگی مشخص دیگری است؟"
+      : "برای اینکه درباره «" + clean(context.productName, 160) + "» دقیق راهنمایی‌ات کنم، بگو بیشتر درباره جنس، اندازه یا کدام ویژگی می‌خواهی بدانی؟";
+  }
+  return opening + answer;
 }
 
 function validateReply(reply: string, context: RinovyxMarketingProductContext, facts: readonly string[], firstTurn: boolean): boolean {
@@ -138,7 +195,7 @@ export class RinovyxMarketingBuyerConversation {
       return { reply: "برای ادامه، اطلاعات معتبر محصول در ویترین رسمی لازم است.", mode: "safe_fallback", status: "unsafe_model_output" };
     }
     if (!this.model || facts.length === 0) {
-      return { reply: fallback(context, firstTurn), mode: "safe_fallback", status: "model_unavailable" };
+      return { reply: fallback(context, firstTurn, message, facts), mode: "safe_fallback", status: "model_unavailable" };
     }
 
     const character = context.character === "ario"
