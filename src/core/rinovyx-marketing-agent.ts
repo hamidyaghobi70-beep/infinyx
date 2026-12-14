@@ -457,14 +457,14 @@ export function createRinovyxMarketingDraft(
     : factLedHook;
   const characterQuestionLead = secondProductFact
     ? (character === "ario"
-      ? "برای بررسی دقیق‌تر «" + marketingProductName + "»، این مشخصه را با نیازت مقایسه کن: " + secondProductFact
-      : "شاید این جزئیات درباره «" + marketingProductName + "» هم به کارت بیاد: " + secondProductFact)
+      ? "این مشخصه را با نیازت مقایسه کن: " + secondProductFact
+      : "این جزئیات درباره «" + marketingProductName + "» هم می‌تونه به انتخابت کمک کنه: " + secondProductFact)
     : (character === "ario"
-      ? "پرسش ضروری پیش از انتخاب: " + categoryReviewHint
-      : "یه نکته رو قبل از انتخاب روشن کنیم: " + categoryReviewHint);
+      ? "سؤال اصلی: " + categoryReviewHint + " چیست؟"
+      : "قبل از انتخاب، " + categoryReviewHint + " رو از فروشگاه بپرس.");
   const characterDecisionLead = decisionProductFact
     ? (character === "ario"
-      ? "برای جمع‌بندی «" + marketingProductName + "»، " + decisionFactCountLabel + " را کنار هم بگذار: " + decisionFactSummary
+      ? decisionFactCountLabel + " ثبت‌شده درباره «" + marketingProductName + "»: " + decisionFactSummary + "؛ معیار تصمیم: " + categoryReviewHint
       : "حالا " + decisionFactCountLabel + " درباره «" + marketingProductName + "» رو با چیزی که دنبالش هستی مقایسه کن: " + decisionFactSummary)
     : (character === "ario"
       ? "برای تصمیم‌گیری درباره «" + marketingProductName + "»، معیار را بر اساس " + categoryReviewHint + " و شرایط رسمی خرید مشخص کن."
