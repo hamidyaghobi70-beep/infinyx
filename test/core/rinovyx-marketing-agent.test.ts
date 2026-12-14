@@ -514,6 +514,26 @@ describe("RINOVYX conversational brand voice", () => {
     });
     expect(draft.variants[0]).toContain("اگه اندازه و مقدار برات مهمه، این مشخصه رو ببین");
     expect(draft.variants[0]).toContain("ابعاد ۳۰ در ۲۰ سانتی‌متر");
+    const hamidDraft = createRinovyxMarketingDraft({
+      ...base,
+      productDescription: "ابعاد ۳۰ در ۲۰ سانتی‌متر؛ بدنه فلزی.",
+      productCategory: "خانه و روشنایی",
+      character: "ario"
+    });
+    expect(hamidDraft.variants[0]).toContain("مشخصه قابل‌اندازه‌گیری");
+    expect(hamidDraft.variants[0]).not.toContain("اگه اندازه و مقدار برات مهمه");
+  });
+
+  it("summarizes two recorded facts without inventing a third", () => {
+    const draft = createRinovyxMarketingDraft({
+      ...base,
+      productDescription: "جنس پنبه؛ رنگ سرمه‌ای.",
+      productCategory: "پوشاک"
+    });
+    expect(draft.variants[2]).toContain("دو نکته ثبت‌شده");
+    expect(draft.variants[2]).toContain("جنس پنبه");
+    expect(draft.variants[2]).toContain("رنگ سرمه‌ای");
+    expect(draft.variants[2]).not.toContain("سه نکته ثبت‌شده");
   });
 
   it("creates fact-led, question-led, and decision-led variants without inventing product benefits", () => {
