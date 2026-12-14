@@ -34,7 +34,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.variants[2]).not.toContain(base.productDescription);
     expect(draft.variants[2]).toContain("قیمت ثبت‌شده:");
     expect(draft.variants[2]).toContain("ریال");
-    expect(draft.variants[1]).toContain("پیش از انتخاب");
+    expect(draft.variants[1]).toContain("قبل از انتخاب");
     expect(draft.variants.join(" ")).not.toContain("مشخصات محصول");
     expect(draft.variants.map(text => text.split("\n\n")[0])).toEqual(expectedGreetings);
     expect(draft.variants.join(" ")).not.toMatch(/با احترام|مشتری گرامی|بدین وسیله/u);
@@ -486,11 +486,11 @@ describe("RINOVYX conversational brand voice", () => {
     expect(ario.variants[0]).toContain("ویژگی ثبت‌شده برای «کرم مرطوب‌کننده»");
     expect(rina.variants[0]).toContain("بافت محصول برات مهمه؟");
     expect(ario.variants[1]).toContain("قبل از انتخاب");
-    expect(ario.variants[0]).toContain("کرم مرطوب‌کننده بافت سبک برای استفاده روزانه");
+    expect(ario.variants[0]).toContain("کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه");
     expect(ario.variants[1]).toContain("فهرست ترکیبات");
-    expect(ario.variants[1]).not.toContain("کرم مرطوب‌کننده بافت سبک برای استفاده روزانه");
+    expect(ario.variants[1]).not.toContain("کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه");
     expect(ario.variants[2]).toContain("کرم مرطوب‌کننده");
-    expect(ario.variants[2]).not.toContain("کرم مرطوب‌کننده بافت سبک برای استفاده روزانه");
+    expect(ario.variants[2]).not.toContain("کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه");
     expect(ario.variants[0]).toContain("مبنای این معرفی فقط همین اطلاعات ثبت‌شده است");
     expect(ario.variants[1]).toContain("پیش از انتخاب باید از فروشگاه اطلاعات بیشتری خواست");
     expect(ario.variants[2]).toContain("تطبیق مشخصات و شرایط صفحه رسمی");
