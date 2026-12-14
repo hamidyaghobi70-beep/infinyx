@@ -40,6 +40,7 @@ export interface RacTaskRecord {
 export type RacTaskCommand =
   | { readonly type: "lease"; readonly workerId: string; readonly leaseToken: string; readonly leaseExpiresAt: string; readonly now: string }
   | { readonly type: "start"; readonly leaseToken: string; readonly now: string }
+  | { readonly type: "renew_lease"; readonly workerId: string; readonly leaseToken: string; readonly leaseExpiresAt: string; readonly now: string }
   | { readonly type: "complete"; readonly leaseToken: string; readonly now: string }
   | { readonly type: "retry"; readonly leaseToken: string; readonly now: string; readonly retryAt: string; readonly retryable: boolean; readonly errorCode: string }
   | { readonly type: "request_cancel"; readonly now: string }
@@ -161,6 +162,29 @@ export function transitionRacTask(record: RacTaskRecord, command: RacTaskCommand
       if (record.status !== "leased") throw new Error("Only leased tasks can start.");
       requireLease(command.leaseToken);
       return next({ status: "running", attemptCount: record.attemptCount + 1 });
+    case "renew_lease": {
+      if (record.status !== "leased" && record.status !== "running" && record.status !== "cancel_requested") {
+        throw new Error("Only active leased tasks can renew their lease.");
+      }
+      requireLease(command.leaseToken);
+      if (record.lease?.workerId !== command.workerId ||
+          !IDENTIFIER_PATTERN.test(command.workerId)) {
+        throw new Error("Task lease worker identity does not match.");
+      }
+      requireTimestamp(command.leaseExpiresAt, "leaseExpiresAt");
+      const nextExpiry = Date.parse(command.leaseExpiresAt);
+      const currentExpiry = Date.parse(record.lease!.leaseExpiresAt);
+      if (nextExpiry <= currentExpiry || nextExpiry > Date.parse(command.now) + 900_000) {
+        throw new TypeError("Renewed lease must extend the current lease by no more than 900 seconds.");
+      }
+      return next({
+        lease: {
+          workerId: command.workerId,
+          leaseToken: command.leaseToken,
+          leaseExpiresAt: command.leaseExpiresAt
+        }
+      });
+    }
     case "complete":
       if (record.status !== "running") throw new Error("Only running tasks can complete.");
       requireLease(command.leaseToken);
