@@ -133,7 +133,7 @@ function parseBodies(raw: string): [string, string, string] | undefined {
     if (cleaned.some(value => {
       const normalized = normalizeForSafety(value);
       return !value || value.length > MAX_VARIANT_LENGTH ||
-        value.includes(GREETING) || /\\p{Extended_Pictographic}/u.test(value) || BLOCKED_CLAIMS.test(normalized) ||
+        value.includes(GREETING) || /\p{Extended_Pictographic}/u.test(value) || BLOCKED_CLAIMS.test(normalized) ||
         UNTRUSTED_INSTRUCTION_PATTERN.test(normalized) ||
         CONTACT_OR_EXTERNAL_LINK.test(normalized);
     })) return undefined;
