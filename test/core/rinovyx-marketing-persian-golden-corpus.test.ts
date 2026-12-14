@@ -8,7 +8,7 @@ describe("RINOVYX Persian marketing golden corpus", () => {
     expect(cases.length).toBeGreaterThanOrEqual(30);
     expect(new Set(cases.map(item => item.id)).size).toBe(cases.length);
     expect(new Set(cases.map(item => item.channel))).toEqual(new Set(["instagram", "website", "referral", "offline"]));
-    expect(new Set(cases.map(item => item.character))).toEqual(new Set(["ario", "rina"]));
+    expect(new Set(cases.map(item => item.character))).toEqual(new Set(["hamid", "hana"]));
     expect(cases.every(item => item.input.websiteUrl === "https://sample.rinovyx.ir/")).toBe(true);
     expect(cases.every(item => item.expectedSafeFacts.length >= 0 && item.prohibitedClaims.length > 0)).toBe(true);
   });
