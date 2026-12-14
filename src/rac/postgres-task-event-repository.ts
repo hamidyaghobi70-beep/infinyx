@@ -50,6 +50,19 @@ function safeInteger(value: number | string): number {
   return parsed;
 }
 
+export function mapRacTaskEventRow(row: RacTaskEventDbRow): RacTaskEventRecord {
+  return Object.freeze({
+    eventId: row.event_id,
+    taskId: row.task_id,
+    taskVersion: safeInteger(row.task_version),
+    eventType: row.event_type,
+    actorType: row.actor_type,
+    actorId: row.actor_id,
+    ...(row.error_code ? { errorCode: row.error_code } : {}),
+    occurredAt: timestamp(row.occurred_at)
+  });
+}
+
 /** Read-only task timeline; rows are written transactionally by the database trigger. */
 export class PostgresRacTaskEventRepository {
   async list(
@@ -69,15 +82,6 @@ export class PostgresRacTaskEventRepository {
         ORDER BY task_version ASC`,
       [context.tenantId, taskId]
     );
-    return Object.freeze(rows.map(row => Object.freeze({
-      eventId: row.event_id,
-      taskId: row.task_id,
-      taskVersion: safeInteger(row.task_version),
-      eventType: row.event_type,
-      actorType: row.actor_type,
-      actorId: row.actor_id,
-      ...(row.error_code ? { errorCode: row.error_code } : {}),
-      occurredAt: timestamp(row.occurred_at)
-    })));
+    return Object.freeze(rows.map(mapRacTaskEventRow));
   }
 }
