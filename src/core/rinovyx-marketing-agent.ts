@@ -154,12 +154,12 @@ function safeDestination(value: string | null): string | null {
 function extractMarketingFacts(description: string): string[] {
   const normalized = description
     .replace(/[•●▪︎]/gu, ";")
-    .replace(/\\s+/gu, " ")
+    .replace(/\s+/gu, " ")
     .trim();
   if (!normalized) return [];
   const candidates = normalized
-    .split(/[؛;.!؟\\n]+/u)
-    .map(part => part.trim().replace(/^[-–—]+\\s*/u, ""))
+    .split(/[؛;.!؟\n]+/u)
+    .map(part => part.trim().replace(/^[-–—]+\s*/u, ""))
     .filter(part => part.length >= 5)
     .slice(0, 8);
   const unique = [...new Set(candidates)];
@@ -393,7 +393,7 @@ export function createRinovyxMarketingDraft(
     instagram: [
       "یک نکته مشخص درباره «" + marketingProductName + "»: " + firstProductFact + "؛ این مورد در توضیحات فروشگاه ثبت شده.",
       "جزئیات دوم را هم ببین: " + secondProductFact + " آیا این ویژگی با چیزی که دنبالش هستی هماهنگ است؟",
-      "حالا تصویر کامل‌تری از «" + marketingProductName + "» داری: " + firstProductFact + "؛ " + thirdProductFact + " برای بررسی شرایط و جزئیات، ویترین رسمی را ببین: " + callToAction
+      "حالا تصویر کامل‌تری از «" + marketingProductName + "» داری: " + firstProductFact + "؛ " + thirdProductFact + " برای بررسی شرایط و جزئیات، ویترین رسمی RINOVYX را ببین: " + callToAction
     ],
     website: [
       "«" + marketingProductName + "» در یک نگاه\n" + firstProductFact + "\n\nاین مشخصه از توضیحات ثبت‌شده فروشگاه برداشته شده است.",
