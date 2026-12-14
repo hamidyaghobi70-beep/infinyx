@@ -249,6 +249,8 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس بین‌المللی: ٠٠٤٤ ٧٩١١ ١٢٣٤٥٦",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: chat.whatsapp.com/invite/example",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: youtu.be/example",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: instаgram.com/shop",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: instagram。com/shop",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: insta\u00adgram.com/shop",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: insta\u034fgram.com/shop"
     ];
@@ -257,6 +259,27 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       expect(draft.claimReviewReasons.join(" ")).toContain("راه ارتباطی مستقیم");
       expect(draft.variants.join(" ")).not.toMatch(/09121234567|seller\.example|seller_support|seller_store|seller_channel|seller_page|instagram\.com|wa\.me|447911123456|tiktok\.com|linkedin\.com|facebook\.com|x\.com/u);
       expect(draft.callToAction).toContain("https://shop.rinovyx.ir/");
+    }
+  });
+
+  it("blocks social domains written with Unicode lookalike letters and dot separators", () => {
+    const obfuscatedDomains = [
+      "instаgram.com/shop",
+      "instagram。com/shop",
+      "instagram．com/shop",
+      "instagram｡com/shop"
+    ];
+    for (const channel of ["instagram", "website", "referral", "offline"] as const) {
+      for (const domain of obfuscatedDomains) {
+        const draft = createRinovyxMarketingDraft({
+          ...base,
+          channel,
+          productDescription: "محصول برای استفاده روزانه مناسب است. نشانی: " + domain
+        });
+        expect(draft.claimReviewReasons.join(" ")).toContain("راه ارتباطی مستقیم");
+        expect(draft.campaignBrief.messagePillar).not.toContain("inst");
+        expect(JSON.stringify(draft)).not.toContain(domain);
+      }
     }
   });
 
