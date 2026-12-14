@@ -65,6 +65,14 @@ describe("OpenAI-compatible marketing model transport", () => {
     expect(new Headers(captured?.headers).get("authorization")).toBe("Bearer secret");
   });
 
+  it("rejects API credentials embedded in endpoint query parameters", () => {
+    expect(() => new OpenAiCompatibleModelPort({
+      endpoint: "https://provider.example/v1/chat/completions?api_key=secret",
+      model: "model-a",
+      apiKey: "secret"
+    })).toThrow("The model provider configuration is invalid.");
+  });
+
   it("does not accept credentials embedded in an endpoint URL", () => {
     expect(() => new OpenAiCompatibleModelPort({
       endpoint: "https://user:pass@provider.example/v1/chat/completions",
