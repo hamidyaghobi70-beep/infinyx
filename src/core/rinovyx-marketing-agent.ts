@@ -397,9 +397,6 @@ export function createRinovyxMarketingDraft(
   if (!hasCurrency) missingInformation.push("واحد پول فروشگاه");
   if (!destinationUrl) missingInformation.push("پیوند رسمی فروشگاه در RINOVYX");
 
-  const detail = approvedProductDescription || (claimReviewReasons.length > 0
-    ? "اطلاعات ثبت‌شده درباره «" + marketingProductName + "» پیش از استفاده تبلیغاتی نیاز به بررسی و مستندات معتبر داره."
-    : "هنوز اطلاعات «" + marketingProductName + "» کامل نیست. بعد از تکمیل مشخصات می‌تونی جزئیاتش رو در صفحه فروشگاه ببینی.");
   const character: RinovyxCharacter = context.character ?? "rina";
   const characterName = character === "ario" ? "حمید" : "هانا";
   // The opening is fixed across all marketing drafts; character voice appears in the body.
