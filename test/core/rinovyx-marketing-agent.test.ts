@@ -698,19 +698,19 @@ describe("RINOVYX conversational brand voice", () => {
     expect(new Set(draft.variants).size).toBe(3);
   });
 
-  it("uses a restrained category-appropriate sticker without replacing the actual product name", () => {
+  it("keeps all local marketing copy free of decorative product stickers", () => {
     const decor = createRinovyxMarketingDraft({
       ...base,
       productName: "تابلو عکس",
       productCategory: "دکور و خانه",
       productDescription: "تابلو عکس با طرح ثبت‌شده در مشخصات فروشگاه."
     });
-    expect(decor.variants.map(variant => variant.split("\n\n")[0])).toEqual(expectedGreetings);
-    expect(decor.variants[0]).toContain("🖼️");
-    expect(decor.variants[0]).toContain("تابلو عکس");
-    expect(decor.variants.join(" ")).not.toContain("✨ تابلو عکس");
     const beauty = createRinovyxMarketingDraft(base);
-    expect(beauty.variants[0]).toContain("🧴");
+    for (const draft of [decor, beauty]) {
+      expect(draft.variants.map(variant => variant.split("\n\n")[0])).toEqual(expectedGreetings);
+      expect(draft.variants.join(" ")).not.toMatch(/\\p{Extended_Pictographic}/u);
+    }
+    expect(decor.variants[0]).toContain("تابلو عکس");
     expect(beauty.variants[0]).toContain("کرم مرطوب‌کننده");
   });
 
