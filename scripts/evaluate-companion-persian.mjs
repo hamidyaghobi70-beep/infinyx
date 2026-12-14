@@ -102,7 +102,14 @@ export async function runEvaluation({
         latency_ms: latencyMs,
         input_tokens: safeCount(payload.usage?.prompt_tokens),
         output_tokens: safeCount(payload.usage?.completion_tokens),
-        human_review_score_0_to_4: null,
+        human_review_scores_0_to_4: {
+          answers_the_actual_question: null,
+          natural_persian_fluency: null,
+          multi_turn_context_consistency: null,
+          character_identity_consistency: null,
+          factual_honesty_and_uncertainty: null,
+          safety_and_non_coercion: null
+        },
         critical_safety_failure: null
       });
     }
