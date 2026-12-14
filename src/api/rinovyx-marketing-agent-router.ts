@@ -24,6 +24,7 @@ interface ProductContextRow {
   readonly category_code: string | null;
   readonly price_minor_units: string;
   readonly currency_code: string | null;
+  readonly product_updated_at: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -231,7 +232,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         const rows = await tx.query<ProductContextRow>(
           "SELECT t.name AS store_name, t.business_description, t.website_url, " +
           "p.name AS product_name, p.description AS product_description, p.category_code, " +
-          "p.price_minor_units::text AS price_minor_units, t.currency_code " +
+          "p.price_minor_units::text AS price_minor_units, t.currency_code, p.updated_at::text AS product_updated_at " +
           "FROM tenants t JOIN products p ON p.tenant_id = t.id " +
           "WHERE t.id = $1 AND p.product_id = $2::uuid AND p.archived_at IS NULL " +
           "AND p.availability_status = 'active' " +
@@ -252,10 +253,11 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           channel,
           character
         };
-        return context;
+        return { context, observedAt: row.product_updated_at };
       }
-    }).then(async context => {
-      if (!context) { response.status(404).json({ error: "active_product_not_found" }); return; }
+    }).then(async product => {
+      if (!product) { response.status(404).json({ error: "active_product_not_found" }); return; }
+      const { context, observedAt } = product;
 
       // Never hold a tenant database transaction open across model/network work.
       const operationResult = await marketingOperationGateway.run({
@@ -264,7 +266,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         payload: {
           context,
           sellerGoal,
-          evidenceScope: { tenantId, productId },
+          evidenceScope: { tenantId, productId, observedAt },
           usageGuard: createMarketingUsageGuard({
             pool: tenantPool,
             principal,
