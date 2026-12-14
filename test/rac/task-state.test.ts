@@ -79,7 +79,7 @@ describe("RAC deterministic task state machine", () => {
       type: "retry", leaseToken: token, now, retryAt: later, retryable: true, errorCode: "TEMPORARY_FAILURE"
     });
     const exhausted = transitionRacTask({ ...result, status: "running", attemptCount: 3,
-      lease: { workerId: "worker-01", leaseToken: token, leaseExpiresAt: later } }, {
+      lease: { workerId: "worker-01", leaseToken: token, leaseExpiresAt: "2026-12-14T12:02:00.000Z" } }, {
       type: "retry", leaseToken: token, now: later, retryAt: later, retryable: true, errorCode: "TEMPORARY_FAILURE"
     });
     expect(exhausted.status).toBe("dead_letter");
