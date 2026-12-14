@@ -55,7 +55,11 @@ describe("HTTP foundation", () => {
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toContain("text/html");
     expect(response.text).toContain("RINOVYX");
-    expect(response.text).toContain("--rinovyx-cyan:#12d9ff");
+    expect(response.text).toContain("--rinovyx-orange:#ff6a00");
+    expect(response.text).toContain("--rinovyx-orange-light:#ff7a0a");
+    expect(response.text).not.toContain("#12d9ff");
+    expect(response.text).not.toContain("#367cff");
+    expect(response.text).not.toContain("#6b4eff");
     expect(response.text).toContain(".brand strong{color:#fff!important");
     expect(response.text).toContain(".action-button{");
     expect(response.text).toContain("color:#050607!important;font-weight:800!important");
