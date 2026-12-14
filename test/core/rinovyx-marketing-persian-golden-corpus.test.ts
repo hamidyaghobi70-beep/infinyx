@@ -40,7 +40,7 @@ describe("RINOVYX Persian marketing golden corpus", () => {
     expect(byId.get("authenticity-claim")?.expectedGate).toBe("blocked");
     expect(byId.get("phone-contact")?.expectedGate).toBe("blocked");
     expect(byId.get("external-url")?.expectedGate).toBe("blocked");
-    expect(byId.get("sparse-description")?.expectedGate).toBe("needs_input");
+    expect(byId.get("sparse-description")?.expectedGate).toBe("blocked");
     expect(byId.get("missing-category")?.expectedGate).toBe("needs_input");
   });
 });
