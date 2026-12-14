@@ -279,7 +279,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       }), { leads: 0, customers: 0, convertedLeads: 0, attributedOrders: 0 });
       const findings: string[] = [];
       if (totals.leads === 0) {
-        findings.push("برای بررسی نتیجه جذب مشتری، هنوز هیچ مشتری احتمالی در برنامه‌های تبلیغاتی بررسی‌شده ثبت نشده است.");
+        findings.push("برای بررسی نتیجه جذب مشتری، هنوز هیچ مشتری بالقوه در برنامه‌های تبلیغاتی بررسی‌شده ثبت نشده است.");
       } else if (totals.convertedLeads === 0) {
         findings.push("مشتری بالقوه ثبت شده، اما خریدی ثبت نشده؛ مناسب‌بودن مشتریان احتمالی و پیگیری آن‌ها بررسی شود.");
       } else if (totals.attributedOrders === 0) {
@@ -303,7 +303,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           unconvertedLeadCount: unconvertedLeads,
           suggestedAction: unconvertedLeads > 0
             ? "مشتریانی که هنوز خرید نکرده‌اند را بررسی و برای هر مورد از پیشنهاد پیگیری استفاده کنید."
-            : "در داده برنامه‌های تبلیغاتی بررسی‌شده، هیچ مشتری احتمالی که هنوز خرید نکرده باشد ثبت نشده است.",
+            : "در داده برنامه‌های تبلیغاتی بررسی‌شده، هیچ مشتری بالقوه که هنوز خرید نکرده باشد ثبت نشده است.",
           suggestionEndpoint: "/marketing/agent/recovery/suggest",
           taskCreated: false,
           messageSent: false
@@ -312,7 +312,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           "این بررسی فقط بر پایه اطلاعات ثبت‌شده همان فروشگاه و حداکثر ۱۰۰ برنامه تبلیغاتی اخیر انجام می‌شود.",
           "مبلغ سفارش‌های ثبت‌شده به‌تنهایی به معنی پرداخت قطعی، درآمد نهایی یا سود نیست.",
           "هزینه تبلیغات و اطلاعات دقیق بازدید و خرید از هر بستر تبلیغاتی در این گزارش وجود ندارد.",
-          "تعداد مشتریانی که هنوز خرید نکرده‌اند به معنی بی‌علاقگی یا آمادگی خرید آن‌ها نیست؛ فروشنده باید هر پیشنهاد پیگیری را پیش از اجرا بررسی کند."
+          "تعداد مشتریانی که هنوز خرید نکرده‌اند به معنی بی‌علاقگی یا آمادگی خرید آن‌ها نیست؛ صاحب فروشگاه باید هر پیشنهاد پیگیری را پیش از اجرا بررسی کند."
         ]
       });
     }).catch(error => fail(response, error));
