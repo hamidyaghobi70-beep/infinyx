@@ -470,7 +470,9 @@ describe("RINOVYX conversational brand voice", () => {
     expect(new Set(rina.variants.map(variant => variant.split("\n\n")[1]?.split(" ").slice(0, 9).join(" "))).size).toBe(3);
     expect(ario.variants[0]).toContain("این توضیح ثبت‌شده فروشگاه");
     expect(ario.variants[1]).toContain("چه اطلاعاتی واقعاً ثبت شده؟");
-    expect(ario.variants.every(variant => variant.includes(base.productDescription))).toBe(true);
+    expect(ario.variants[0]).toContain("کرم مرطوب‌کننده بافت سبک برای استفاده روزانه");
+    expect(ario.variants[1]).toContain(base.productDescription);
+    expect(ario.variants[2]).toContain("کرم مرطوب‌کننده بافت سبک برای استفاده روزانه");
     expect(ario.variants[0]).toContain("مبنای این معرفی فقط همین اطلاعات ثبت‌شده است");
     expect(ario.variants[1]).toContain("پیش از انتخاب باید از فروشگاه اطلاعات بیشتری خواست");
     expect(ario.variants[2]).toContain("تطبیق مشخصات و شرایط صفحه رسمی");
@@ -480,6 +482,18 @@ describe("RINOVYX conversational brand voice", () => {
     expect(ario.variants.join(" ")).not.toMatch(/تضمین|بهترین|پرفروش|ارسال رایگان/u);
     expect(createRinovyxMarketingDraft({ ...base, character: "ario" })).toEqual(ario);
     expect(new Set([...ario.variants, ...rina.variants]).size).toBe(6);
+  });
+
+  it("creates fact-led, question-led, and decision-led variants without inventing product benefits", () => {
+    const draft = createRinovyxMarketingDraft({
+      ...base,
+      productDescription: "پارچه کتان؛ قد ۷۰ سانتی‌متر؛ شست‌وشو با آب سرد."
+    });
+    expect(draft.variants[0]).toContain("پارچه کتان");
+    expect(draft.variants[1]).toContain("قد ۷۰ سانتی‌متر");
+    expect(draft.variants[2]).toContain("ویترین رسمی");
+    expect(draft.variants.join(" ")).not.toMatch(/بهترین|فوق‌العاده|تضمینی|ماندگاری بالا/u);
+    expect(new Set(draft.variants).size).toBe(3);
   });
 
   it("uses a restrained category-appropriate sticker without replacing the actual product name", () => {
