@@ -1242,7 +1242,7 @@ try {
     await context.close();
   }
 
-  console.log("RINOVYX browser E2E passed: companion Ario/Rina chat, CSRF, safe text rendering, mobile layout, seller workspace, sales assistant, commission workflow, isolated platform finance queue, verify/reject UI, CSRF, MFA step-up, permission-denied and responsive RTL states.");
+  console.log("RINOVYX browser E2E passed: buyer Hamid/Hana chat, HttpOnly cookie persistence, session isolation, safe text rendering, companion chat, CSRF, seller workspace, sales assistant, commission workflow, platform finance queue, MFA step-up and responsive RTL states.");
 } finally {
   await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
