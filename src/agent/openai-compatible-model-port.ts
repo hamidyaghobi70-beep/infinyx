@@ -81,7 +81,10 @@ export class OpenAiCompatibleModelPort implements ModelPort {
         },
         body: JSON.stringify({
           model: this.model,
-          messages: [{ role: "user", content: request.prompt }],
+          messages: [
+            ...(request.systemPrompt ? [{ role: "system", content: request.systemPrompt }] : []),
+            { role: "user", content: request.prompt }
+          ],
           temperature: 0.75,
           max_tokens: Math.min(Math.max(request.maxOutputTokens ?? 900, 1), 1200),
           response_format: { type: "json_object" }
