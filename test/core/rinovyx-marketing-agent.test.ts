@@ -43,6 +43,41 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.mode).toBe("local_rules_no_external_ai");
   });
 
+  it("keeps grounded drafts structurally safe across V1 product groups, channels, and characters", () => {
+    const products = [
+      { productName: "مانتو کتان", productDescription: "پارچه کتان؛ قد ۷۰ سانتی‌متر.", productCategory: "پوشاک" },
+      { productName: "دستبند سنگی", productDescription: "سنگ عقیق؛ طول بند ۱۸ سانتی‌متر.", productCategory: "زیورآلات" },
+      { productName: "نان خانگی", productDescription: "آرد گندم؛ وزن بسته ۵۰۰ گرم.", productCategory: "خوراکی" },
+      { productName: "ظرف سرامیکی", productDescription: "ساخته‌شده از سرامیک؛ قطر ۲۰ سانتی‌متر.", productCategory: "خانه و آشپزخانه" },
+      { productName: "کرم مرطوب‌کننده", productDescription: "حجم ۵۰ میلی‌لیتر؛ بافت کرمی.", productCategory: "مراقبت شخصی" },
+      { productName: "عروسک پارچه‌ای", productDescription: "پارچه نخی؛ ارتفاع ۲۵ سانتی‌متر.", productCategory: "اسباب‌بازی" },
+      { productName: "دفتر یادداشت", productDescription: "۸۰ برگ؛ جلد مقوایی.", productCategory: "لوازم‌التحریر" },
+      { productName: "تابلو دست‌ساز", productDescription: "چوب طبیعی؛ عرض ۳۰ سانتی‌متر.", productCategory: "صنایع‌دستی" }
+    ] as const;
+    const channels = ["instagram", "website", "referral", "offline"] as const;
+    const characters = ["ario", "rina"] as const;
+
+    for (const product of products) {
+      for (const channel of channels) {
+        for (const character of characters) {
+          const draft = createRinovyxMarketingDraft({
+            ...base,
+            ...product,
+            channel,
+            character,
+            variationKey: "matrix-" + product.productName + "-" + channel + "-" + character
+          });
+          expect(draft.variants).toHaveLength(3);
+          expect(new Set(draft.variants).size).toBe(3);
+          expect(draft.variants.every(value => value.startsWith("سلام دوست عزیزم\\n\\n"))).toBe(true);
+          expect(draft.variants.every(value => value.includes(product.productName))).toBe(true);
+          expect(draft.mode).toBe("local_rules_no_external_ai");
+          expect(draft.variants.join(" ")).not.toMatch(/تخفیف|تضمین|بهترین|درمان قطعی/u);
+        }
+      }
+    }
+  });
+
   it("provides explicit heuristic audience hypotheses and channel guidance", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.audienceHypotheses.length).toBeGreaterThanOrEqual(2);
