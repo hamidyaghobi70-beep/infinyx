@@ -36,6 +36,31 @@ describe("RINOVYX product evidence", () => {
     expect(record.blockedClaimKeys).toContain("رنگ");
   });
 
+  it("canonicalizes equivalent attribute names before detecting contradictions", () => {
+    const record = buildRinovyxProductEvidence({
+      tenantId: "tenant-a", productId: "product-a", category: "پوشاک", now,
+      facts: [
+        { key: "رنگ", value: "آبی", source: "seller_attribute", sourceId: "a", verification: "seller_declared", observedAt: now },
+        { key: "رنگ یا مدل", value: "قرمز", source: "platform_record", sourceId: "b", verification: "system_verified", observedAt: now }
+      ]
+    });
+    expect(record.readiness).toBe("blocked");
+    expect(record.contradictions[0]?.key).toBe("رنگ یا مدل");
+  });
+
+  it("does not treat model-observed image details as verified facts", () => {
+    const record = buildRinovyxProductEvidence({
+      tenantId: "tenant-a", productId: "product-a", category: null, now,
+      facts: [{ key: "رنگ", value: "آبی", source: "image_analysis", sourceId: "image:1", verification: "model_observed", observedAt: now }]
+    });
+    expect(record.verifiedFacts).toHaveLength(0);
+    expect(record.facts[0]?.verification).toBe("model_observed");
+    expect(() => buildRinovyxProductEvidence({
+      tenantId: "tenant-a", productId: "product-a", category: null, now,
+      facts: [{ key: "رنگ", value: "آبی", source: "image_analysis", sourceId: "image:2", verification: "system_verified", observedAt: now }]
+    })).toThrow(/does not match its source/);
+  });
+
   it("does not treat stale facts as evidence that satisfies category requirements", () => {
     const record = buildRinovyxProductEvidence({
       tenantId: "tenant-a", productId: "product-a", category: "خوراکی", now,
