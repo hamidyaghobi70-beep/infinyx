@@ -1,6 +1,6 @@
 # RINOVYX Seller Panel — UX and Capability Contract
 
-Status: implementation in progress; this document is not a release approval.
+Status: seller-panel implementation candidate; PR #238 remains Draft and this document is not a release approval.
 
 ## Product intent
 
@@ -18,8 +18,8 @@ The Smart Marketing Agent remains a native seller capability and is owned by the
 
 - Base: matte black / graphite (#050607, #0d1013, #121619).
 - Primary text: white (#f7f8fa).
-- Accent: restrained cyan (#12d9ff) with a deep-purple secondary glow (#6b4eff), matching the approved RINOVYX silver-white monogram and orbital identity.
-- Use cyan for headings, icons, focus, selected navigation, and primary confirmations; keep purple as a controlled background accent rather than a large luminous surface.
+- Accent: restrained electric orange (#ff6a00, #ff7a0a) on matte graphite/black surfaces; no cyan, blue or purple seller accent system.
+- Use orange for headings, icons, focus, selected navigation, and primary confirmations. Avoid excessive glow; primary confirmation buttons use dark text for contrast.
 - Primary confirmation buttons use dark text for contrast.
 - Full RTL layout, responsive desktop/mobile behavior, visible keyboard focus, and reduced-motion support are required.
 
@@ -29,6 +29,12 @@ Implementation assets:
 - public/index.html
 
 The two separate assets are served by src/api/app.ts with Cache-Control: no-store and X-Content-Type-Options: nosniff.
+
+## First-run seller experience
+
+The first screen presents one clear primary action: «ساخت فروشگاه من». The first-run copy is honest about the two required inputs: store name and currency. The seller does not choose a technical timezone; the browser's local timezone is submitted automatically with UTC as a safe fallback. The flow then loads the newly created workspace and hides the first-run prompt. Currency is never guessed because it affects product pricing and order accounting.
+
+The next usability target is to reduce the remaining steps between creating the workspace, adding the first product, saving a storefront address, and copying the shareable link. Publishing still respects the server's currency, commission-policy, active-product and category prerequisites.
 
 ## Current seller workflows
 
@@ -73,9 +79,10 @@ The following are intentionally not represented as working features in this pane
 ## Validation
 
 Automated acceptance covers:
-- Dashboard and asset serving.
-- RTL navigation grouping, active-route state, and mobile menu behavior.
+- Dashboard and asset serving, including the orange seller design tokens.
+- RTL navigation grouping, active-route state, mobile menu behavior and responsive browser E2E.
 - Profile settings, CSRF/session recovery, read-only roles, member identity redaction, and the safe read-only team state.
+- First-run onboarding with hidden auto-detected timezone and explicit currency input.
 - Existing seller onboarding, product/customer/follow-up/order lifecycle, marketing preview, commission submission, and platform-finance separation.
 
-CI and browser E2E must be green on the latest pull-request head before this work can be considered ready for review. A green build alone does not establish staging readiness, production configuration, release readiness or authorization to merge/deploy.
+Latest verified PR head: `c80c79326cc71001f5d828d16d45015a587c2796`. Pull Request CI passed all 10 jobs (Node 22/24 across Linux, Windows and macOS; PostgreSQL RLS; historical migration upgrade; Keycloak/BFF interoperability; dependency security audit). Browser E2E passed on both Push and Pull Request events. A green build does not establish staging readiness, production configuration, release approval or authorization to merge/deploy.
