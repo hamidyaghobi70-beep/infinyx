@@ -109,6 +109,18 @@ describe("RAC deterministic task state machine", () => {
     expect(result.lastErrorCode).toBe("LEASE_EXPIRED_DURING_EXECUTION");
   });
 
+
+  it("keeps ambiguous expired execution in reconciliation until an explicit disposition", () => {
+    const unresolved = transitionRacTask(task({
+      status: "running",
+      attemptCount: 1,
+      lease: { workerId: "worker-01", leaseToken: token, leaseExpiresAt: now }
+    }), { type: "expire_lease", now: later });
+    expect(unresolved.status).toBe("reconciliation_required");
+    expect(() => transitionRacTask(unresolved, { type: "request_cancel", now: later }))
+      .toThrow(/Terminal/);
+  });
+
   it("does not allow transitions out of terminal states", () => {
     expect(() => transitionRacTask(task({ status: "succeeded" }), {
       type: "request_cancel", now
