@@ -32,10 +32,7 @@ function buildPrompt(context: RinovyxMarketingProductContext, facts: readonly st
         voice: "مهربان، صمیمی، خوش‌برخورد و خلاق؛ محبت‌آمیز اما نه کودکانه، اغراق‌آمیز یا وابسته‌ساز."
       };
   const untrustedSellerData = JSON.stringify({
-    storeName: context.storeName,
-    businessDescription: context.businessDescription,
     productName: context.productName,
-    productDescription: context.productDescription,
     productFacts: facts,
     channel: context.channel
   });
@@ -125,8 +122,11 @@ export class RinovyxMarketingGeneration {
         caption: variants[0],
         variants,
         safetyNotes: [
-          ...fallback.safetyNotes,
-          "متن با مدل زبانی تولید شده، اما فقط پس از بررسی ساختار، لنگرهای واقعی محصول و فیلترهای محافظه‌کارانه پذیرفته شده است؛ بازبینی فروشنده همچنان الزامی است."
+          ...fallback.safetyNotes.filter(note =>
+            !note.startsWith("پردازش این نسخه با قواعد محلی")
+          ),
+          "متن با مدل زبانی تولید شده، اما فقط پس از بررسی ساختار، لنگرهای واقعی محصول و فیلترهای محافظه‌کارانه پذیرفته شده است؛ بازبینی فروشنده همچنان الزامی است.",
+          "برای تولید مدل‌محور فقط نام محصول، ویژگی‌های ثبت‌شده محصول و کانال انتخاب‌شده به ارائه‌دهنده پیکربندی‌شده ارسال می‌شود؛ پیش از فعال‌سازی باید هزینه و سیاست نگهداری داده ارائه‌دهنده بررسی شود."
         ]
       };
     } catch {
