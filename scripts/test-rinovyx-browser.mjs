@@ -564,7 +564,7 @@ try {
     assert.equal(test.apiState.products[0].sku, "SKU-EDITED");
     assert.equal(test.apiState.products[0].price, "21.00");
     assert.equal(test.apiState.products[0].description, "توضیحات به‌روزشده");
-    assert.equal(test.apiState.mutationHeaders.length, 6);
+    assert.equal(test.apiState.mutationHeaders.length, 7);
     assert.ok(test.apiState.mutationHeaders.every(value => value === "browser-test-csrf"));
 
 
