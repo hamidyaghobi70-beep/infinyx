@@ -256,13 +256,21 @@ exports.up = pgm => {
           USING ERRCODE = '22023';
       END IF;
 
-      SELECT * INTO session_row
+      SELECT s.* INTO session_row
         FROM public.rinovyx_buyer_conversation_sessions s
+        JOIN public.tenants t ON t.id = s.tenant_id
+        JOIN public.products p
+          ON p.tenant_id = s.tenant_id AND p.product_id = s.product_id
        WHERE s.session_id = requested_session_id
          AND s.token_digest = requested_token_digest
          AND s.closed_at IS NULL
          AND s.expires_at > inserted_at
-       FOR UPDATE;
+         AND t.storefront_status = 'published'
+         AND p.archived_at IS NULL
+         AND p.availability_status = 'active'
+         AND (p.stock_quantity IS NULL OR p.stock_quantity > 0)
+       FOR UPDATE OF s
+       FOR SHARE OF t, p;
 
       IF NOT FOUND THEN
         RAISE EXCEPTION 'Buyer conversation session unavailable'
