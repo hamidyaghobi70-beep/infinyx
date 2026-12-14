@@ -32,7 +32,7 @@ function readProviderContent(value: unknown): string {
 
 async function readBoundedResponseBody(response: Response, maximumBytes: number): Promise<string> {
   const declaredLength = response.headers.get("content-length");
-  if (declaredLength && /^\\d+$/u.test(declaredLength) && Number(declaredLength) > maximumBytes) {
+  if (declaredLength && /^\d+$/u.test(declaredLength) && Number(declaredLength) > maximumBytes) {
     throw new Error("Model provider response exceeded the configured limit.");
   }
   const reader = response.body?.getReader();
