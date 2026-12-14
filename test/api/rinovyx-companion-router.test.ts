@@ -53,6 +53,8 @@ describe("RINOVYX local companion API", () => {
     expect(rina.status).toBe(200);
     expect(ario.body.engine).toBe("local-rules");
     expect(rina.body.engine).toBe("local-rules");
+    expect(ario.body.characterName).toBe("حمید");
+    expect(rina.body.characterName).toBe("هانا");
     expect(ario.body.reply).not.toBe(rina.body.reply);
     expect(ario.headers["cache-control"]).toBe("no-store");
   });
