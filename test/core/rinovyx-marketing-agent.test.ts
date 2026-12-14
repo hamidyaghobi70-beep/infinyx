@@ -235,12 +235,17 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: instagram.com/seller_store",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. واتساپ: wa.me/447911123456",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس بین‌المللی: +44 7911 123456",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تلگرام: seller_channel",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. روبیکا: seller_page",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. بله: seller_support",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: tiktok.com/@seller_store",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: linkedin.com/in/seller-store"
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس بین‌المللی: 0044 7911 123456"
     ];
     for (const productDescription of riskyDescriptions) {
       const draft = createRinovyxMarketingDraft({ ...base, productDescription });
       expect(draft.claimReviewReasons.join(" ")).toContain("راه ارتباطی مستقیم");
-      expect(draft.variants.join(" ")).not.toMatch(/09121234567|seller\.example|seller_support|seller_store|instagram\.com|wa\.me|447911123456/u);
+      expect(draft.variants.join(" ")).not.toMatch(/09121234567|seller\.example|seller_support|seller_store|seller_channel|seller_page|instagram\.com|wa\.me|447911123456|tiktok\.com|linkedin\.com/u);
       expect(draft.callToAction).toContain("https://shop.rinovyx.ir/");
     }
   });
