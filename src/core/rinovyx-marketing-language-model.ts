@@ -227,7 +227,7 @@ export async function generateRinovyxMarketingLanguage(
   const config = readConfig();
   if (!config) return null;
 
-  const characterAgent = context.character === "ario"
+  const characterAgent = isRinovyxHamidPersona(context.character)
     ? RINOVYX_HAMID_MARKETING_AGENT
     : RINOVYX_HANA_MARKETING_AGENT;
   const controller = new AbortController();
