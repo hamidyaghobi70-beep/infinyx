@@ -2,13 +2,13 @@
 
 ## Product direction
 
-Ario and Rina are the first two permanent characters in the RINOVYX digital companion universe. They establish the product's initial quality bar and recognizable identity; they are not intended to be the only characters. RINOVYX may introduce additional characters gradually, each with a distinct voice, purpose, audience suitability, and tested interaction design.
+Hamid and Hana are the first two permanent characters in the RINOVYX digital companion universe. They establish the product's initial quality bar and recognizable identity; they are not intended to be the only characters. RINOVYX may introduce additional characters gradually, each with a distinct voice, purpose, audience suitability, and tested interaction design.
 
 The product ambition is to become a useful, voluntary part of everyday life across different age groups. Companions must earn repeat use through usefulness, enjoyable conversation, accessibility, and trust—not emotional pressure or artificial dependency.
 
 ## Character generations
 
-1. **Founding characters — Ario and Rina.** Preserve their recognizable identities and differentiated voices. They remain permanent members of the universe as later characters are introduced.
+1. **Founding characters — Hamid and Hana.** Preserve their recognizable identities and differentiated voices. They remain permanent members of the universe as later characters are introduced.
 2. **Teen-oriented characters (including ages 15–17).** Design for age-appropriate conversation, learning, creativity, hobbies, and entertainment. Apply a dedicated under-18 safety and privacy policy, age-appropriate content boundaries, no sexual or adult-romantic roleplay, no manipulative attachment, no covert profiling, and no unsolicited private outreach. Evaluate guardian/age-assurance requirements with qualified legal and child-safety review before launch.
 3. **Young-adult characters.** Distinct, contemporary voices for interests, everyday planning, creativity, social conversation, and practical assistance. Do not infer sensitive traits or assume one personality fits an entire demographic.
 4. **Adult characters.** Purposeful personalities for varied everyday interests and conversation styles, without reducing users to demographic stereotypes.
@@ -30,7 +30,7 @@ Each proposed character must have:
 
 ## Rollout policy
 
-Do not create a large cast at once. Introduce one character at a time behind a feature flag, run internal evaluations, conduct a limited opt-in pilot, review safety and quality outcomes, and only then consider wider availability. Each new character requires an explicit product and safety review. Do not change Ario or Rina's core identity as a side effect of adding characters.
+Do not create a large cast at once. Introduce one character at a time behind a feature flag, run internal evaluations, conduct a limited opt-in pilot, review safety and quality outcomes, and only then consider wider availability. Each new character requires an explicit product and safety review. Do not change Hamid or Hana's core identity as a side effect of adding characters.
 
 ## Family and multi-person use
 
@@ -46,7 +46,7 @@ A user may discuss shopping needs for family members, but this does not automati
 
 ## Acceptance criteria
 
-- Ario and Rina remain selectable and retain their established identity as the founding pair.
+- Hamid and Hana remain selectable and retain their established identity as the founding pair.
 - Every additional character has a reviewed, versioned specification before implementation.
 - Age-appropriate boundaries are enforced in the product architecture, not left solely to a prompt.
 - Proactive messages and memory remain opt-in with accessible controls.
