@@ -140,6 +140,22 @@ describe("RINOVYX marketing language model adapter", () => {
       caption: "سلام دوست عزیزم\n\nاین مانتو با قد ۱۲۰ سانتی‌متر برای استفاده روزمره معرفی شده است."
     });
     await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+
+    const groundedContext = {
+      ...context,
+      productDescription: "مانتو با قد ۹۰ سانتی‌متر و پارچه نخی"
+    };
+    const groundedOutput = {
+      ...validOutput,
+      caption: "سلام دوست عزیزم\n\nاین مانتو با قد ۹۰ سانتی‌متر و پارچه نخی معرفی شده است.",
+      variants: [
+        "سلام دوست عزیزم\n\nقد ۹۰ سانتی‌متری این مانتو در مشخصات ثبت شده است.",
+        "سلام دوست عزیزم\n\nبرای بررسی مانتو، اندازه ۹۰ سانتی‌متری ثبت‌شده را ببین.",
+        "سلام دوست عزیزم\n\nمشخصات مانتو شامل قد ۹۰ سانتی‌متر را مرور کن."
+      ]
+    };
+    mockProviderOutput(groundedOutput);
+    await expect(generateRinovyxMarketingLanguage(groundedContext)).resolves.toEqual(groundedOutput);
   });
 
   it("rejects English or mostly Latin output even when it has the required opening", async () => {
