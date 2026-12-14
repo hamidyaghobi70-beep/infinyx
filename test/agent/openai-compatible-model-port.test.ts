@@ -66,6 +66,26 @@ describe("OpenAI-compatible marketing model transport", () => {
     expect(captured?.redirect).toBe("error");
   });
 
+  it("rejects an oversized declared content length before reading the response body", async () => {
+    const model = new OpenAiCompatibleModelPort({
+      endpoint: "https://provider.example/v1/chat/completions",
+      model: "model-a",
+      apiKey: "secret",
+      fetchImplementation: async () => new Response(null, {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          "content-length": "64001"
+        }
+      })
+    });
+    await expect(model.complete({
+      prompt: "{}",
+      signal: new AbortController().signal,
+      deadlineAt: Date.now() + 5_000
+    })).rejects.toThrow("Model provider response exceeded the configured limit.");
+  });
+
   it("rejects oversized streamed responses before buffering the full body", async () => {
     const oversized = new ReadableStream<Uint8Array>({
       start(controller) {
