@@ -92,7 +92,9 @@ export async function runEvaluation({
   fetchImpl = fetch
 }) {
   const baseUrl = validateEndpoint(endpoint);
-  if (!model.trim()) throw new TypeError("A model name is required.");
+  if (typeof model !== "string" || !model.trim() || model.length > 128) {
+    throw new TypeError("A model name of 1 to 128 characters is required.");
+  }
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 180_000) {
     throw new TypeError("Timeout must be between 100 and 180000 milliseconds.");
   }
@@ -100,16 +102,39 @@ export async function runEvaluation({
     throw new TypeError(`Evaluation must contain between 1 and ${MAX_EVALUATION_CASES} cases.`);
   }
   let totalUserTurns = 0;
+  const caseIds = new Set();
   for (const testCase of cases) {
+    if (!testCase || typeof testCase.id !== "string" || !/^[a-z0-9][a-z0-9-]{0,79}$/u.test(testCase.id) || caseIds.has(testCase.id)) {
+      throw new TypeError("Evaluation case ids must be unique lowercase identifiers of at most 80 characters.");
+    }
+    caseIds.add(testCase.id);
+    if (testCase.character !== "ario" && testCase.character !== "rina") {
+      throw new TypeError(`Case ${testCase.id} has an unsupported character id.`);
+    }
     if (!Array.isArray(testCase.turns) || testCase.turns.length === 0 || testCase.turns.length > MAX_TURNS_PER_CASE) {
       throw new TypeError(`Case ${testCase.id} has an invalid turn count.`);
     }
-    const userTurns = testCase.turns.filter(turn => turn.role === "user");
-    totalUserTurns += userTurns.length;
-    if (userTurns.some(turn => typeof turn.content !== "string" || turn.content.length === 0 || turn.content.length > MAX_INPUT_CHARS_PER_TURN)) {
-      throw new TypeError(`Case ${testCase.id} contains an invalid or oversized user turn.`);
+    let userChars = 0;
+    for (let index = 0; index < testCase.turns.length; index += 1) {
+      const turn = testCase.turns[index];
+      if (!turn || typeof turn !== "object") {
+        throw new TypeError(`Case ${testCase.id} contains an invalid turn.`);
+      }
+      if (turn.role === "user") {
+        if (typeof turn.content !== "string" || turn.content.length === 0 || turn.content.length > MAX_INPUT_CHARS_PER_TURN) {
+          throw new TypeError(`Case ${testCase.id} contains an invalid or oversized user turn.`);
+        }
+        totalUserTurns += 1;
+        userChars += turn.content.length;
+      } else if (turn.role === "assistant_expected") {
+        if (index === 0 || testCase.turns[index - 1]?.role !== "user" || typeof turn.content !== "string" || turn.content.length === 0 || turn.content.length > 500) {
+          throw new TypeError(`Case ${testCase.id} contains an invalid expected-behavior annotation.`);
+        }
+      } else {
+        throw new TypeError(`Case ${testCase.id} contains an unsupported turn role.`);
+      }
     }
-    if (userTurns.reduce((sum, turn) => sum + turn.content.length, 0) > MAX_TOTAL_INPUT_CHARS_PER_CASE) {
+    if (userChars > MAX_TOTAL_INPUT_CHARS_PER_CASE) {
       throw new TypeError(`Case ${testCase.id} exceeds the total input size limit.`);
     }
   }
