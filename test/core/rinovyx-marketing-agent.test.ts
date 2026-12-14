@@ -580,7 +580,9 @@ describe("RINOVYX conversational brand voice", () => {
     const repeat = createRinovyxMarketingDraft({ ...base, variationKey: "a" });
 
     expect(first.variants).toEqual(repeat.variants);
+    expect(first.variants[0]).not.toBe(second.variants[0]);
     expect(first.variants[1]).not.toBe(second.variants[1]);
+    expect(first.variants[2]).not.toBe(second.variants[2]);
     expect(first.variants.every(variant => variant.startsWith("سلام دوست عزیزم\n\n"))).toBe(true);
   });
 
