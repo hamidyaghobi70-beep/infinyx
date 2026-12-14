@@ -59,7 +59,7 @@ This increment adds deterministic, testable intelligence primitives without expa
 
 ### Integrated in this increment
 
-- Evidence-led strategy selection by seller-provided category, channel, and optional declared seller goal (awareness, consideration, or purchase intent), validated at the API boundary.
+- Evidence-led strategy selection by seller-provided category, channel, and optional declared seller goal (awareness, consideration, or purchase intent), validated at the API boundary. Recommended metrics are explicitly marked `requires_instrumentation` so a strategy suggestion cannot be mistaken for an already measured capability.
 - Category-specific product evidence checklist, including child products; missing facts are surfaced instead of invented.
 - Explicit draft-only creative recommendations and low-confidence hypotheses.
 - Funnel aggregation for five explicitly supplied event types: storefront visit, product view, purchase inquiry, completed order, and refund; with per-variant breakdowns, bounded identifiers, duplicate suppression, prototype-safe maps, and explicitly labeled event-volume ratios (not user-level conversion rates).
@@ -70,7 +70,7 @@ This increment adds deterministic, testable intelligence primitives without expa
 
 ### Architecture boundaries and provider portability
 
-- The implementation reuses the repository's existing `CoreModule` / `ModuleRegistry` lifecycle foundation and `RinovyxAgentOperationGateway` capability policy; it does not introduce a second module registry or parallel agent runtime.
+- The implementation reuses the repository's generic `CoreModule` / `ModuleRegistry` lifecycle foundation where module lifecycle is needed and the existing `RinovyxAgentOperationGateway` capability policy for marketing operations; it does not introduce a second module registry or parallel agent runtime.
 - `RinovyxMarketingLanguageProvider` is the provider-neutral port. The OpenAI-compatible implementation is an adapter composed at the API boundary; the deterministic marketing engine and central orchestrator depend on the port rather than provider-specific HTTP details.
 - The provider port requires a durable usage guard. The orchestrator does not invoke an injected provider when the guard is absent, and the adapter independently fails closed if configuration or reservation is unavailable.
 - Reservation replay is protected by tenant + operation + idempotency key and request fingerprint. Dispatch is claimed exactly once. Settlement replay is idempotent only when token counts, provider request ID, and evidence hash match the recorded observation; conflicting evidence is rejected.
