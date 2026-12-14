@@ -105,6 +105,11 @@ exports.up = pgm => {
         RAISE EXCEPTION 'RAC task claim requires a fresh lease' USING ERRCODE = '23514';
       END IF;
 
+      IF NEW.status = 'reconciliation_required'
+         AND OLD.lease_expires_at > clock_timestamp() THEN
+        RAISE EXCEPTION 'RAC task reconciliation is reserved for expired execution leases' USING ERRCODE = '23514';
+      END IF;
+
       IF OLD.status IN ('leased','running','cancel_requested')
          AND OLD.lease_expires_at <= clock_timestamp()
          AND NEW.status NOT IN ('reconciliation_required','queued') THEN
