@@ -23,7 +23,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("creates three distinct local promotional drafts without inventing product claims", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.agent).toBe("RINOVYX Smart Marketing Agent");
-    expect(draft.version).toBe("0.14.0");
+    expect(draft.version).toBe("0.15.0");
     expect(draft.caption).toContain(base.productName);
     expect(draft.caption).toContain(base.productDescription.replace(/[.!؟]+$/u, ""));
     expect(draft.variants).toHaveLength(3);
