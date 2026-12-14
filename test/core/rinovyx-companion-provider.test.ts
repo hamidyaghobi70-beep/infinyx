@@ -64,8 +64,11 @@ describe("OpenAI-compatible companion provider adapter", () => {
     expect(String(init?.body)).not.toContain("test-secret");
   });
 
-  it("requires HTTPS before sending bearer credentials to a non-loopback host", () => {
+  it("requires HTTPS for every non-loopback inference endpoint", () => {
     const fetchImpl = vi.fn<typeof fetch>();
+    expect(() => provider(fetchImpl, {
+      endpoint: "http://inference.internal:11434"
+    })).toThrow(/require HTTPS/u);
     expect(() => provider(fetchImpl, {
       endpoint: "http://inference.internal:11434",
       apiKey: "test-secret"
