@@ -87,7 +87,7 @@ const SHARED_INSTRUCTION = [
 export async function runEvaluation({
   cases,
   endpoint = "http://127.0.0.1:11434",
-  model = "qwen3:4b",
+  model = "qwen3.5:4b",
   timeoutMs = 45_000,
   fetchImpl = fetch
 }) {
@@ -194,7 +194,7 @@ export async function runEvaluation({
 
 async function main() {
   const endpoint = process.env.RINOVYX_OLLAMA_ENDPOINT ?? "http://127.0.0.1:11434";
-  const model = process.env.RINOVYX_EVAL_MODEL ?? "qwen3:4b";
+  const model = process.env.RINOVYX_EVAL_MODEL ?? "qwen3.5:4b";
   const timeoutMs = Number(process.env.RINOVYX_EVAL_TIMEOUT_MS ?? "45000");
   const file = process.env.RINOVYX_EVAL_FILE
     ? new URL(process.env.RINOVYX_EVAL_FILE, `file://${process.cwd()}/`)
