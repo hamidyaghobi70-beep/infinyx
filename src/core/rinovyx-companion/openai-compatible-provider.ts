@@ -56,6 +56,9 @@ export class OpenAiCompatibleCompanionProvider implements RinovyxCompanionModelP
     if (endpoint.protocol !== "http:" && endpoint.protocol !== "https:") {
       throw new TypeError("The model endpoint must use HTTP or HTTPS.");
     }
+    if (endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
+      throw new TypeError("The model endpoint must not contain credentials, query parameters, or fragments.");
+    }
     if (!options.modelByTier.efficient.trim() || !options.modelByTier.advanced.trim()) {
       throw new TypeError("Both model tiers must be configured.");
     }
@@ -82,6 +85,7 @@ export class OpenAiCompatibleCompanionProvider implements RinovyxCompanionModelP
         method: "POST",
         headers,
         signal: controller.signal,
+        redirect: "error",
         body: JSON.stringify({
           model: this.options.modelByTier[request.modelTier],
           messages: [
@@ -97,7 +101,18 @@ export class OpenAiCompatibleCompanionProvider implements RinovyxCompanionModelP
         throw new Error(`Model provider request failed with status ${response.status}.`);
       }
 
-      const payload = await response.json() as ChatCompletionPayload;
+      const declaredLength = Number(response.headers.get("content-length") ?? 0);
+      if (declaredLength > 1_048_576) throw new Error("Model provider response exceeded the size limit.");
+      const responseBody = await response.text();
+      if (new TextEncoder().encode(responseBody).byteLength > 1_048_576) {
+        throw new Error("Model provider response exceeded the size limit.");
+      }
+      let payload: ChatCompletionPayload;
+      try {
+        payload = JSON.parse(responseBody) as ChatCompletionPayload;
+      } catch {
+        throw new Error("Model provider returned an invalid response.");
+      }
       return {
         text: responseText(payload),
         inputTokens: tokenCount(payload.usage?.prompt_tokens),
