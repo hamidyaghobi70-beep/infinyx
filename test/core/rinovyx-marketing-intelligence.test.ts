@@ -54,6 +54,8 @@ describe("RINOVYX marketing intelligence", () => {
     expect(result.visitToViewRate).toBe(1);
     expect(result.viewToInquiryRate).toBe(1);
     expect(result.inquiryToOrderRate).toBe(0);
+    expect(result.variants.a.storefront_visit).toBe(1);
+    expect(result.variants.a.purchase_inquiry).toBe(1);
     expect(result.attributionWarning).toContain("علت قطعی خرید");
   });
 
@@ -92,6 +94,28 @@ describe("RINOVYX marketing intelligence", () => {
     expect(result.status).toBe("candidate_winner");
     expect(result.recommendedVariantId).toBe("a");
     expect(result.requiresOwnerReview).toBe(true);
+  });
+
+  it("does not allow experiment comparison with more than two variants", () => {
+    const result = evaluateMarketingExperiment([
+      { variantId: "a", eligibleVisits: 50, purchaseInquiries: 15 },
+      { variantId: "b", eligibleVisits: 50, purchaseInquiries: 5 },
+      { variantId: "c", eligibleVisits: 50, purchaseInquiries: 4 }
+    ]);
+    expect(result.status).toBe("insufficient_data");
+    expect(result.recommendedVariantId).toBeNull();
+  });
+
+  it("safely aggregates hostile variant and source labels without prototype mutation", () => {
+    const result = summarizeMarketingFunnel("c1", [
+      { eventId: "safe-1", campaignId: "c1", variantId: "__proto__", type: "storefront_visit", occurredAt: "2026-12-15T10:00:00Z", source: "__proto__" },
+      { eventId: "safe-2", campaignId: "c1", variantId: "constructor", type: "product_view", occurredAt: "2026-12-15T10:01:00Z" }
+    ]);
+    expect(result.variants["__proto__"]?.storefront_visit).toBe(1);
+    expect(result.variants.constructor?.product_view).toBe(1);
+    expect(result.sourceCounts["__proto__"]).toBe(1);
+    expect(Object.getPrototypeOf(result.variants)).toBeNull();
+    expect(Object.getPrototypeOf(result.sourceCounts)).toBeNull();
   });
 
   it("fails closed for disabled, exhausted, and daily-limited model budgets", () => {
