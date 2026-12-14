@@ -55,6 +55,28 @@ describe("RinovyxLocalAgentOrchestrator", () => {
     expect(provider).not.toHaveBeenCalled();
   });
 
+  it("blocks price details embedded in free-text product descriptions before provider invocation", async () => {
+    const provider = vi.spyOn(languageModel, "generateRinovyxMarketingLanguage");
+    const result = await orchestrator.run({
+      agent: "marketing",
+      context: {
+        storeName: "فروشگاه نمونه",
+        businessDescription: "فروش پوشاک",
+        websiteUrl: "https://sample.rinovyx.ir/",
+        productName: "مانتو",
+        productDescription: "مانتو با پارچه نخی و قیمت ۱۲۵۰۰۰ تومان.",
+        productCategory: "پوشاک",
+        priceMinorUnits: "125000",
+        currencyCode: "IRR",
+        channel: "instagram",
+        character: "hana"
+      }
+    });
+    expect(result.reviewStatus).toBe("blocked");
+    expect(result.claimReviewReasons.join(" ")).toContain("فیلد مالی معتبر");
+    expect(provider).not.toHaveBeenCalled();
+  });
+
   it("uses validated model copy only after every local approval gate passes", async () => {
     const context = {
       storeName: "فروشگاه نمونه",
