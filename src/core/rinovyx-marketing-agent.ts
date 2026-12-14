@@ -279,7 +279,7 @@ export function createRinovyxMarketingDraft(
   const businessDescription = removeDecorativeEmoji(clean(context.businessDescription, 500));
   const productCategory = removeDecorativeEmoji(clean(context.productCategory ?? null, 80));
   const destinationUrl = safeDestination(context.websiteUrl);
-  const hasProductName = Boolean(clean(context.productName, 160));
+  const hasProductName = Boolean(removeDecorativeEmoji(clean(context.productName, 160)));
   const normalizedCurrency = clean(context.currencyCode, 12).toUpperCase();
   // V1 is Iran-first: only the platform accounting currency is accepted here.
   const currencyMetadata = normalizedCurrency === "IRR"
