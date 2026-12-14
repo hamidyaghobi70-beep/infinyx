@@ -63,6 +63,48 @@ describe("OpenAI-compatible marketing model transport", () => {
     expect(body.max_tokens).toBe(900);
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(new Headers(captured?.headers).get("authorization")).toBe("Bearer secret");
+    expect(captured?.redirect).toBe("error");
+  });
+
+  it("rejects oversized streamed responses before buffering the full body", async () => {
+    const oversized = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(32_001));
+        controller.enqueue(new Uint8Array(32_001));
+        controller.close();
+      }
+    });
+    const model = new OpenAiCompatibleModelPort({
+      endpoint: "https://provider.example/v1/chat/completions",
+      model: "model-a",
+      apiKey: "secret",
+      fetchImplementation: async () => new Response(oversized, {
+        status: 200,
+        headers: { "content-type": "application/json" }
+      })
+    });
+    await expect(model.complete({
+      prompt: "{}",
+      signal: new AbortController().signal,
+      deadlineAt: Date.now() + 5_000
+    })).rejects.toThrow("Model provider response exceeded the configured limit.");
+  });
+
+  it("rejects non-JSON provider responses", async () => {
+    const model = new OpenAiCompatibleModelPort({
+      endpoint: "https://provider.example/v1/chat/completions",
+      model: "model-a",
+      apiKey: "secret",
+      fetchImplementation: async () => new Response("<html>error</html>", {
+        status: 200,
+        headers: { "content-type": "text/html" }
+      })
+    });
+    await expect(model.complete({
+      prompt: "{}",
+      signal: new AbortController().signal,
+      deadlineAt: Date.now() + 5_000
+    })).rejects.toThrow("Model provider returned an unsupported content type.");
   });
 
   it("rejects API credentials embedded in endpoint query parameters", () => {
