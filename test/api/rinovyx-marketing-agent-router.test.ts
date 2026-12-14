@@ -167,8 +167,8 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(response.status).toBe(200);
     expect(response.body.draft.agent).toBe("RINOVYX Smart Marketing Agent");
     expect(response.body.draft.character).toBe("ario");
-    expect(response.body.draft.characterName).toBe("آریو");
-    expect(response.body.draft.caption).toContain("آریو:");
+    expect(response.body.draft.characterName).toBe("حمید");
+    expect(response.body.draft.caption).toContain("سلام دوست عزیزم");
     expect(response.body.draft.mode).toBe("local_rules_no_external_ai");
     expect(response.body.draft.caption).toContain("محصول آزمایشی");
     expect(response.body.draft.variants).toHaveLength(3);
