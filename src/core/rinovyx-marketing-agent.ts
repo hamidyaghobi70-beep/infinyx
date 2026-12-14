@@ -425,6 +425,12 @@ export function createRinovyxMarketingDraft(
   const productSticker = selectProductSticker(marketingProductCategory, marketingProductName);
   const categoryGuidance = getCategoryMarketingGuidance(marketingProductCategory);
   const callToAction = buildCallToAction(destinationUrl, marketingProductName);
+  const verifiedPriceLabel = hasValidPrice
+    ? new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 }).format(priceAmountMinorUnits) + " ریال"
+    : null;
+  const priceContext = verifiedPriceLabel
+    ? "قیمت ثبت‌شده: " + verifiedPriceLabel + "."
+    : "قیمت و شرایط روز را در صفحه رسمی بررسی کن.";
   const variantAnglesByChannel: Record<RinovyxMarketingChannel, [string, string, string]> = {
     instagram: ["نکته واقعی در یک نگاه", "پاسخ به پرسش پیش از انتخاب", "معرفی فروشگاه و مسیر بررسی"],
     website: ["خلاصه ساختاریافته محصول", "مرور جزئیات ثبت‌شده", "چک‌لیست پیش از درخواست خرید"],
@@ -471,7 +477,7 @@ export function createRinovyxMarketingDraft(
         ? characterQuestionLead + "؛ یک مورد دیگر برای بررسی: " + categoryReviewHint + "؛ آیا این مورد با نیازت هماهنگ است؟"
         : missingFactPrompt,
       firstProductFact && decisionProductFact
-        ? characterDecisionLead + " برای بررسی شرایط و جزئیات، ویترین رسمی RINOVYX را ببین: " + callToAction
+        ? characterDecisionLead + " " + priceContext + " برای بررسی شرایط و جزئیات، ویترین رسمی RINOVYX را ببین: " + callToAction
         : (firstProductFact ? characterDecisionLead : summaryPrompt) + " " + callToAction
     ],
     website: [
@@ -482,7 +488,7 @@ export function createRinovyxMarketingDraft(
         ? "جزئیات بیشتر برای ارزیابی «" + marketingProductName + "»:\n" + characterQuestionLead + "\n\nاین ویژگی را با نیاز و اولویت خودت تطبیق بده. همچنین " + categoryReviewHint + " را هم در صفحه محصول ببین."
         : missingFactPrompt,
       firstProductFact && decisionProductFact
-        ? characterDecisionLead + "\n\nپیش از خرید، قیمت و شرایط روز را در صفحه رسمی بررسی کن. " + callToAction
+        ? characterDecisionLead + "\n\n" + priceContext + " " + callToAction
         : (firstProductFact ? characterDecisionLead : summaryPrompt) + " " + callToAction
     ],
     referral: [
@@ -493,7 +499,7 @@ export function createRinovyxMarketingDraft(
         ? characterQuestionLead + "؛ برای بررسی کامل‌تر، " + categoryReviewHint + " را هم در صفحه رسمی ببین."
         : missingFactPrompt,
       firstProductFact && decisionProductFact
-        ? characterDecisionLead + " " + callToAction
+        ? characterDecisionLead + " " + priceContext + " " + callToAction
         : (firstProductFact ? characterDecisionLead : summaryPrompt) + " " + callToAction
     ],
     offline: [
@@ -504,7 +510,7 @@ export function createRinovyxMarketingDraft(
         ? characterQuestionLead + "\nدر صفحه رسمی، " + categoryReviewHint + " را هم بررسی کن."
         : missingFactPrompt,
       firstProductFact && decisionProductFact
-        ? characterDecisionLead + "\nبرای بررسی شرایط روز، کد QR را اسکن کن."
+        ? characterDecisionLead + "\n" + priceContext + " برای بررسی شرایط روز، کد QR را اسکن کن."
         : (firstProductFact ? characterDecisionLead : summaryPrompt) + " برای مشاهده صفحه رسمی، کد QR را اسکن کن."
     ]
   };
