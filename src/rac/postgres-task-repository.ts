@@ -13,6 +13,7 @@ export interface RacTaskSubmission {
   readonly taskType: string;
   /** Opaque domain-record reference; never store prompts, secrets, or customer PII here. */
   readonly inputRef: string;
+  readonly payloadVersion?: number;
   readonly idempotencyKey: string;
   readonly maxAttempts?: number;
   readonly availableAt?: string;
@@ -29,6 +30,7 @@ interface RacTaskDbRow {
   readonly tenant_id: string;
   readonly task_type: string;
   readonly input_ref: string;
+  readonly payload_version: number;
   readonly idempotency_key: string;
   readonly status: RacTaskRecord["status"];
   readonly version: string | number;
@@ -80,7 +82,7 @@ export function mapRacTaskRow(row: RacTaskDbRow): RacTaskRecord {
     scope: Object.freeze({ kind: "tenant" as const, tenantId: row.tenant_id }),
     taskType: row.task_type,
     idempotencyKey: row.idempotency_key,
-    payloadVersion: 1,
+    payloadVersion: safeInteger(row.payload_version),
     status: row.status,
     version: safeInteger(row.version),
     attemptCount: safeInteger(row.attempt_count),
@@ -116,30 +118,32 @@ export class PostgresRacTaskRepository {
   ): Promise<RacTaskRecord> {
     const context = getTenantTransactionContext(transaction, principal);
     const maxAttempts = submission.maxAttempts ?? 3;
+    const payloadVersion = submission.payloadVersion ?? 1;
     const availableAt = submission.availableAt ?? new Date().toISOString();
     if (!/^[a-z][a-z0-9._-]{0,95}$/.test(submission.taskType) ||
         !/^[A-Za-z0-9._:-]{1,256}$/.test(submission.inputRef) ||
         !/^[A-Za-z0-9._:-]{16,128}$/.test(submission.idempotencyKey) ||
         !Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 20 ||
+        !Number.isSafeInteger(payloadVersion) || payloadVersion < 1 || payloadVersion > 16 ||
         !Number.isFinite(Date.parse(availableAt))) {
       throw new TypeError("RAC task submission is invalid.");
     }
 
     const inserted = await transaction.query<RacTaskDbRow>(
       `INSERT INTO public.rac_tasks
-         (tenant_id, task_type, input_ref, idempotency_key, max_attempts, available_at)
-       VALUES ($1, $2, $3, $4, $5, $6::timestamptz)
+         (tenant_id, task_type, input_ref, payload_version, idempotency_key, max_attempts, available_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz)
        ON CONFLICT (tenant_id, idempotency_key) DO NOTHING
-       RETURNING task_id, tenant_id, task_type, input_ref, idempotency_key, status,
+       RETURNING task_id, tenant_id, task_type, input_ref, payload_version, idempotency_key, status,
                  version, attempt_count, max_attempts, available_at, worker_id,
                  lease_token, lease_expires_at, last_error_code, created_at, updated_at`,
       [context.tenantId, submission.taskType, submission.inputRef,
-        submission.idempotencyKey, maxAttempts, availableAt]
+        payloadVersion, submission.idempotencyKey, maxAttempts, availableAt]
     );
     if (inserted[0]) return mapRacTaskRow(inserted[0]);
 
     const existing = await transaction.query<RacTaskDbRow>(
-      `SELECT task_id, tenant_id, task_type, input_ref, idempotency_key, status,
+      `SELECT task_id, tenant_id, task_type, input_ref, payload_version, idempotency_key, status,
               version, attempt_count, max_attempts, available_at, worker_id,
               lease_token, lease_expires_at, last_error_code, created_at, updated_at
          FROM public.rac_tasks
@@ -148,6 +152,7 @@ export class PostgresRacTaskRepository {
     );
     if (!existing[0] || existing[0].task_type !== submission.taskType ||
         existing[0].input_ref !== submission.inputRef ||
+        existing[0].payload_version !== payloadVersion ||
         existing[0].max_attempts !== maxAttempts) {
       throw new RacTaskConflictError();
     }
@@ -169,7 +174,7 @@ export class PostgresRacTaskRepository {
     }
     assertTenant(transaction, principal, context.tenantId);
     const rows = await transaction.query<RacTaskDbRow>(
-      `SELECT task_id, $1::text AS tenant_id, task_type, input_ref, idempotency_key,
+      `SELECT task_id, $1::text AS tenant_id, task_type, input_ref, payload_version, idempotency_key,
               'leased'::text AS status, version, attempt_count, max_attempts,
               available_at, worker_id, lease_token, lease_expires_at,
               NULL::text AS last_error_code, created_at, updated_at
@@ -192,7 +197,7 @@ export class PostgresRacTaskRepository {
       throw new TypeError("RAC task transition reference is invalid.");
     }
     const selected = await transaction.query<RacTaskDbRow>(
-      `SELECT task_id, tenant_id, task_type, input_ref, idempotency_key, status,
+      `SELECT task_id, tenant_id, task_type, input_ref, payload_version, idempotency_key, status,
               version, attempt_count, max_attempts, available_at, worker_id,
               lease_token, lease_expires_at, last_error_code, created_at, updated_at
          FROM public.rac_tasks
