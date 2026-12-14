@@ -460,12 +460,12 @@ describe("RINOVYX conversational brand voice", () => {
     expect(ario.character).toBe("ario");
     expect(ario.characterName).toBe("حمید");
     expect(ario.variants.every(variant => variant.startsWith("سلام دوست عزیزم\n\n"))).toBe(true);
-    expect(ario.variants[0]).toContain("دقیق و قابل دفاع");
-    expect(ario.variants[1]).toContain("چیزی را حدس نزنیم");
-    expect(ario.variants[2]).toContain("کوتاه، شفاف");
-    expect(rina.variants[0]).toContain("بیاییم این محصول را با زبانی روان و دلنشین");
-    expect(rina.variants[1]).toContain("گاهی یک توضیح روشن و خوش‌خوان");
-    expect(rina.variants[2]).toContain("صمیمی باشد و هم به جزئیات واقعی وفادار بماند");
+    expect(ario.variants[0]).toContain("اول از نکته‌ای شروع کنیم که در اطلاعات محصول ثبت شده");
+    expect(ario.variants[1]).toContain("قبل از انتخاب، این سؤال را دقیق بررسی کنیم");
+    expect(ario.variants[2]).toContain("برای جمع‌بندی، سه چیز را کنار هم بگذار");
+    expect(rina.variants[0]).toContain("بیا از ویژگی‌ای شروع کنیم که فروشگاه درباره محصول گفته");
+    expect(rina.variants[1]).toContain("شاید این سؤال به انتخابت کمک کنه");
+    expect(rina.variants[2]).toContain("برای یک انتخاب راحت‌تر، این موارد رو کنار هم ببین");
     expect(new Set(ario.variants.map(variant => variant.split("\n\n")[1]?.split(" ").slice(0, 9).join(" "))).size).toBe(3);
     expect(new Set(rina.variants.map(variant => variant.split("\n\n")[1]?.split(" ").slice(0, 9).join(" "))).size).toBe(3);
     expect(ario.variants[0]).toContain("این توضیح ثبت‌شده فروشگاه");
