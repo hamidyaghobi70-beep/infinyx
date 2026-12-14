@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ModelCompletionRequest, ModelPort } from "../../src/agent/model-port.js";
 import { RinovyxMarketingGeneration } from "../../src/core/rinovyx-marketing-generation.js";
 import type { RinovyxMarketingProductContext } from "../../src/core/rinovyx-marketing-agent.js";
@@ -27,6 +27,21 @@ function modelReturning(bodies: string[], capture?: (request: ModelCompletionReq
 }
 
 describe("RINOVYX grounded marketing generation", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("falls back within the hard deadline even when a model adapter ignores abort", async () => {
+    vi.useFakeTimers();
+    const stalledModel: ModelPort = {
+      complete: async () => new Promise<string>(() => undefined)
+    };
+    const pending = new RinovyxMarketingGeneration(stalledModel).createDraft(context);
+    await vi.advanceTimersByTimeAsync(18_001);
+    const result = await pending;
+    expect(result.mode).toBe("local_rules_no_external_ai");
+  });
+
   it("accepts three distinct, fact-anchored variants and preserves the selected character", async () => {
     let captured: ModelCompletionRequest | undefined;
     const model = modelReturning([
