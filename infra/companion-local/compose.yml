@@ -1,0 +1,27 @@
+name: rinovyx-companion-local
+
+services:
+  ollama:
+    image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
+    container_name: rinovyx-companion-ollama
+    restart: unless-stopped
+    ports:
+      # Never expose the inference API to the public network.
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - rinovyx_companion_models:/root/.ollama
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-10m}
+    healthcheck:
+      test: ["CMD", "ollama", "ps"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  rinovyx_companion_models:
+    name: rinovyx_companion_models
