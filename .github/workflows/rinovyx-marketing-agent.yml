@@ -27,6 +27,7 @@ on:
       - "docs/rinovyx-marketing-intelligence-v1.md"
       - "src/core/rinovyx-local-agent-orchestrator.ts"
       - "src/core/rinovyx-marketing-language-model.ts"
+      - "src/core/rinovyx-marketing-language-provider.ts"
       - "src/api/rinovyx-marketing-agent-router.ts"
       - "src/agent/postgres-ai-provider-usage-ledger.ts"
       - "migrations/095_rinovyx_ai_provider_usage_ledger.cjs"
