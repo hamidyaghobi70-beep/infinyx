@@ -15,8 +15,10 @@ export interface RinovyxMarketingProductContext {
   readonly priceMinorUnits: string;
   readonly currencyCode: string | null;
   readonly channel: RinovyxMarketingChannel;
-  /** Optional V1 speaker selection; defaults to Rina for backwards compatibility. */
+  /** Optional V1 speaker selection; defaults to Hana for backwards compatibility. */
   readonly character?: RinovyxCharacter;
+  /** Opaque per-request nonce used only to vary model-generated phrasing. */
+  readonly variationKey?: string;
 }
 
 export interface RinovyxMarketingCampaignBrief {
@@ -53,10 +55,10 @@ export interface RinovyxMarketingSellerReviewItem {
 
 export interface RinovyxMarketingDraft {
   readonly agent: "RINOVYX Smart Marketing Agent";
-  readonly version: "0.12.0";
+  readonly version: "0.15.0";
   readonly character: RinovyxCharacter;
-  readonly characterName: "آریو" | "رینا";
-  readonly mode: "local_rules_no_external_ai";
+  readonly characterName: "حمید" | "هانا";
+  readonly mode: "local_rules_no_external_ai" | "model_generated_with_local_safety";
   readonly productName: string;
   readonly channel: RinovyxMarketingChannel;
   readonly caption: string;
@@ -84,7 +86,18 @@ export interface RinovyxMarketingDraft {
 }
 
 const clean = (value: string | null, maximum: number): string =>
-  (value ?? "").replace(/[\u0000-\u001f\u007f-\u009f]/gu, " ").replace(/\s+/gu, " ").trim().slice(0, maximum);
+  (value ?? "").replace(/[\u0000-\u001f\u007f-\u009f]/gu, " ").replace(/[ \t\r]+/gu, " ").trim().slice(0, maximum);
+
+const cleanMultiline = (value: string | null, maximum: number): string =>
+  (value ?? "")
+    .replace(/\r\n?/gu, "\n")
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/gu, " ")
+    .split("\n")
+    .map(line => line.replace(/[ \t]+/gu, " ").trim())
+    .filter((line, index, lines) => line.length > 0 || (index > 0 && (lines[index - 1]?.length ?? 0) > 0))
+    .join("\n")
+    .trim()
+    .slice(0, maximum);
 
 function normalizeSellerClaimText(value: string): string {
   return value.normalize("NFKC")
@@ -102,6 +115,8 @@ const MEDICAL_CLAIM_PATTERN = /درمان|درمانی|شفابخش|معالجه
 const GUARANTEE_CLAIM_PATTERN = /تضمین|تضمینی|صد\s*درصد|۱۰۰\s*(?:درصد|[%٪])|100\s*(?:%|٪)|ضمانت|بدون\s*ریسک|guarantee|guaranteed|risk[- ]free/iu;
 const AUTHENTICITY_CLAIM_PATTERN = /(?:^|[^\p{L}\p{N}])(?:اصل(?:ی)?|اورجینال|اصالت|اصل بودن|authentic|genuine|original)(?=$|[^\p{L}\p{N}])/iu;
 
+const UNTRUSTED_INSTRUCTION_PATTERN = /ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?|forget\s+(?:all\s+)?(?:previous|prior)\s+instructions?|reveal\s+(?:the\s+)?(?:system|developer|hidden|secret)|system\s+prompt|developer\s+message|act\s+as\s+(?:an?\s+)?(?:assistant|system|developer)|نقش\s+(?:تو|خودت)|دستور(?:های)?\s+(?:قبلی|سیستم|مخفی)|از\s+این\s+به\s+بعد\s+(?:تمام|همه)\s+دستور/iu;
+
 const DIRECT_CONTACT_OR_EXTERNAL_LINK_PATTERN = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:t\.me|telegram\.me)\/|@[a-z0-9_]{4,}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9})/iu;
 
 function hasDirectContactOrExternalLink(value: string): boolean {
@@ -118,6 +133,9 @@ function hasSensitiveSellerClaim(value: string): boolean {
 function collectClaimReviewReasons(value: string): string[] {
   const normalized = normalizeSellerClaimText(value);
   const reasons: string[] = [];
+  if (UNTRUSTED_INSTRUCTION_PATTERN.test(normalized)) {
+    reasons.push("متن ثبت‌شده شامل عبارت دستورمحور غیرمرتبط با مشخصات محصول است؛ این بخش نباید در محتوای تبلیغاتی بازنشر شود.");
+  }
   if (MEDICAL_CLAIM_PATTERN.test(normalized)) {
     reasons.push("متن ثبت‌شده فروشنده حاوی ادعای پزشکی یا درمانی است؛ تا زمان بررسی مستندات معتبر، این ادعا نباید در محتوای تبلیغاتی بازنشر شود.");
   }
@@ -151,16 +169,134 @@ function safeDestination(value: string | null): string | null {
   }
 }
 
-function selectProductSticker(category: string, productName: string): string {
-  const signal = (category + " " + productName).toLocaleLowerCase("fa-IR");
-  if (/(پوست|زیبایی|آرایشی|بهداشتی|کرم|عطر|شامپو|مراقبت)/u.test(signal)) return "🧴";
-  if (/(پوشاک|لباس|مانتو|پیراهن|کیف|کفش|شال|روسری)/u.test(signal)) return "👗";
-  if (/(غذا|خوراک|مواد غذایی|عسل|مربا|شیرینی|نان|آشپزی)/u.test(signal)) return "🍽️";
-  if (/(کتاب|نوشت‌افزار|لوازم‌التحریر|دفتر)/u.test(signal)) return "📚";
-  if (/(زیور|جواهر|طلا|نقره|بدلیجات|اکسسوری)/u.test(signal)) return "💍";
-  if (/(تابلو|دکور|دکوراسیون|هنری|صنایع دستی|خانه|آشپزخانه)/u.test(signal)) return "🖼️";
-  if (/(اسباب‌بازی|بازی کودک|کودک|نوزاد)/u.test(signal)) return "🧸";
-  return "✨";
+function removeUntrustedInstructionSegments(value: string): string {
+  return value
+    .split(/[؛;.!؟]+|\r?\n/u)
+    .filter(segment => !UNTRUSTED_INSTRUCTION_PATTERN.test(normalizeSellerClaimText(segment)))
+    .join("؛")
+    .trim();
+}
+
+function extractMarketingFacts(description: string): string[] {
+  const normalized = description
+    .replace(/[•●▪︎]/gu, ";")
+    .replace(/[ \t\r]+/gu, " ")
+    .trim();
+  if (!normalized) return [];
+  const candidates = normalized
+    .split(/[؛;.!؟\n]+/u)
+    .map(part => part.trim().replace(/^[-–—]+\s*/u, ""))
+    .filter(part => part.length >= 5 && !UNTRUSTED_INSTRUCTION_PATTERN.test(normalizeSellerClaimText(part)))
+    .slice(0, 8);
+  const unique = [...new Set(candidates)];
+  return unique.slice(0, 3).map(part => part.length > 180 ? part.slice(0, 177).trimEnd() + "…" : part);
+}
+
+function selectDeterministicVariation(options: readonly string[], key: string | undefined, roleIndex = 0): string {
+  if (!key) return options[0] ?? "";
+  let hash = 2_166_136_261;
+  for (const character of key) {
+    hash = Math.imul(hash ^ character.charCodeAt(0), 16_777_619) >>> 0;
+  }
+  const mixed = (hash + Math.imul(roleIndex, 2_654_435_761)) >>> 0;
+  return options[mixed % options.length] ?? options[0] ?? "";
+}
+
+function buildFactLedHook(
+  character: RinovyxCharacter,
+  productName: string,
+  fact: string,
+  variationKey?: string
+): string {
+  const normalized = normalizeSellerClaimText(fact);
+  if (/(سانتی.?متر|میلی.?متر|ابعاد|اندازه|سایز|ظرفیت|وزن|حجم|(?:\d|[۰-۹٠-٩])+\s*(?:در|×|x)\s*(?:\d|[۰-۹٠-٩])+)/u.test(normalized)) {
+    return selectDeterministicVariation(character === "ario"
+      ? [
+          "اندازه ثبت‌شده برای «" + productName + "»: " + fact,
+          "عدد دقیق درباره «" + productName + "» اینجاست: " + fact,
+          "اگر اندازه معیار انتخابته، ثبت فروشگاه برای «" + productName + "» اینه: " + fact,
+          "برای سنجش اندازه «" + productName + "»، این مشخصه ثبت شده: " + fact
+        ]
+      : [
+          "دنبال اندازه دقیق «" + productName + "» هستی؟ این مشخصه رو ببین: " + fact,
+          "اندازه «" + productName + "» رو می‌خوای دقیق بدونی؟ فروشگاه این مقدار رو ثبت کرده: " + fact,
+          "برای اینکه اندازه «" + productName + "» برات روشن باشه، این مقدار ثبت شده: " + fact,
+          "یه نگاه به اندازه ثبت‌شده «" + productName + "» بنداز: " + fact
+        ], variationKey);
+  }
+  if (/(جنس|متریال|پارچه|چرم|فلز|چوب|سرامیک|پنبه|پلی.?استر)/u.test(normalized)) {
+    return selectDeterministicVariation(character === "ario"
+      ? [
+          "جنس ثبت‌شده برای «" + productName + "»: " + fact,
+          "در مورد متریال «" + productName + "»، فروشگاه این رو ثبت کرده: " + fact,
+          "اگر جنس معیار انتخابته، مشخصات ثبت‌شده «" + productName + "» اینه: " + fact,
+          "برای بررسی جنس «" + productName + "»، به این داده ثبت‌شده توجه کن: " + fact
+        ]
+      : [
+          "اگه جنس «" + productName + "» برات مهمه، این نکته رو ببین: " + fact,
+          "جنس «" + productName + "» رو می‌خوای بدونی؟ فروشگاه نوشته: " + fact,
+          "برای انتخاب راحت‌تر، جنس ثبت‌شده «" + productName + "» اینه: " + fact,
+          "بذار اول جنس «" + productName + "» رو با هم ببینیم: " + fact
+        ], variationKey);
+  }
+  if (/(ترکیبات|مواد اولیه|ترکیب|حساسیت.?زا)/u.test(normalized)) {
+    return selectDeterministicVariation(character === "ario"
+      ? [
+          "ترکیبات ثبت‌شده برای «" + productName + "»: " + fact,
+          "ترکیبات «" + productName + "» طبق اطلاعات فروشگاه: " + fact,
+          "برای بررسی ترکیبات «" + productName + "»، این موارد ثبت شده: " + fact,
+          "داده قابل بررسی درباره ترکیبات «" + productName + "»: " + fact
+        ]
+      : [
+          "ترکیبات «" + productName + "» برات مهمه؟ فروشگاه این موارد رو ثبت کرده: " + fact,
+          "اگه ترکیبات «" + productName + "» رو می‌خوای بدونی، این اطلاعات ثبت شده: " + fact,
+          "بیا ترکیبات ثبت‌شده «" + productName + "» رو با هم ببینیم: " + fact,
+          "این هم جزئیات ترکیبات «" + productName + "» که فروشگاه نوشته: " + fact
+        ], variationKey);
+  }
+  if (/(رنگ|مدل|طرح|نقش)/u.test(normalized)) {
+    return selectDeterministicVariation(character === "ario"
+      ? [
+          "رنگ و مدل ثبت‌شده برای «" + productName + "»: " + fact,
+          "برای بررسی مدل «" + productName + "»، این مشخصات ثبت شده: " + fact,
+          "اطلاعات ثبت‌شده درباره رنگ و مدل «" + productName + "»: " + fact,
+          "این داده را در انتخاب مدل «" + productName + "» در نظر بگیر: " + fact
+        ]
+      : [
+          "اگه رنگ و مدل «" + productName + "» برات مهمه، این مشخصات رو ببین: " + fact,
+          "رنگ و مدل «" + productName + "» رو ببین؛ فروشگاه این رو ثبت کرده: " + fact,
+          "فروشگاه برای رنگ و مدل «" + productName + "» این جزئیات رو ثبت کرده: " + fact,
+          "مشخصات ثبت‌شده رنگ و مدل «" + productName + "» رو اینجا ببین: " + fact
+        ], variationKey);
+  }
+  if (/(بافت|سبک|نرم|روزانه)/u.test(normalized)) {
+    return selectDeterministicVariation(character === "ario"
+      ? [
+          "ویژگی ثبت‌شده برای «" + productName + "»: " + fact,
+          "این ویژگی درباره «" + productName + "» در اطلاعات فروشگاه آمده: " + fact,
+          "برای بررسی «" + productName + "»، به این مشخصه ثبت‌شده توجه کن: " + fact,
+          "نکته قابل اتکا درباره «" + productName + "»: " + fact
+        ]
+      : [
+          "بافت «" + productName + "» برات مهمه؟ این توضیح ثبت‌شده رو ببین: " + fact,
+          "اگه بافت «" + productName + "» برات مهمه، فروشگاه این رو نوشته: " + fact,
+          "بیا این ویژگی ثبت‌شده درباره «" + productName + "» رو ببین: " + fact,
+          "این جزئیات درباره «" + productName + "» شاید به انتخابت کمک کنه: " + fact
+        ], variationKey);
+  }
+  return selectDeterministicVariation(character === "ario"
+    ? [
+        "نکته قابل اتکا درباره «" + productName + "»: " + fact,
+        "واقعیت ثبت‌شده درباره «" + productName + "»: " + fact,
+        "برای معرفی دقیق «" + productName + "»، این مشخصه ثبت شده: " + fact,
+        "یک داده روشن درباره «" + productName + "»: " + fact
+      ]
+    : [
+        "بیا از این ویژگی ثبت‌شده درباره «" + productName + "» شروع کنیم: " + fact,
+        "فروشگاه درباره «" + productName + "» این ویژگی رو ثبت کرده: " + fact,
+        "این جزئیات درباره «" + productName + "» می‌تونه به انتخابت کمک کنه: " + fact,
+        "اول این نکته درباره «" + productName + "» رو با هم ببینیم: " + fact
+      ], variationKey);
 }
 
 function getCategoryMarketingGuidance(productCategory: string): RinovyxMarketingCategoryGuidance {
@@ -285,7 +421,8 @@ export function createRinovyxMarketingDraft(
 ): RinovyxMarketingDraft {
   const storeName = clean(context.storeName, 160) || "فروشگاه";
   const productName = clean(context.productName, 160) || "محصول";
-  const productDescription = clean(context.productDescription, 1000);
+  const rawProductDescription = cleanMultiline(context.productDescription, 1000);
+  const productDescription = removeUntrustedInstructionSegments(rawProductDescription);
   const businessDescription = clean(context.businessDescription, 500);
   const productCategory = clean(context.productCategory ?? null, 80);
   const destinationUrl = safeDestination(context.websiteUrl);
@@ -308,6 +445,7 @@ export function createRinovyxMarketingDraft(
   const productNameReviewReasons = collectClaimReviewReasons(productName);
   const storeNameReviewReasons = collectClaimReviewReasons(storeName);
   const productDescriptionReviewReasons = collectClaimReviewReasons(productDescription);
+  const productDescriptionContainsInstruction = UNTRUSTED_INSTRUCTION_PATTERN.test(normalizeSellerClaimText(rawProductDescription));
   const businessDescriptionReviewReasons = collectClaimReviewReasons(businessDescription);
   const categoryReviewReasons = collectClaimReviewReasons(productCategory);
   const claimReviewReasons = [
@@ -315,6 +453,7 @@ export function createRinovyxMarketingDraft(
       ...productNameReviewReasons,
       ...storeNameReviewReasons,
       ...productDescriptionReviewReasons,
+      ...(productDescriptionContainsInstruction ? ["توضیحات محصول شامل دستور نامرتبط بود؛ فقط بخش‌های مستقل و غیرمخرب برای پیش‌نویس نگه داشته شدند."] : []),
       ...businessDescriptionReviewReasons,
       ...categoryReviewReasons
     ])
@@ -335,59 +474,164 @@ export function createRinovyxMarketingDraft(
   if (!hasCurrency) missingInformation.push("واحد پول فروشگاه");
   if (!destinationUrl) missingInformation.push("پیوند رسمی فروشگاه در RINOVYX");
 
-  const detail = approvedProductDescription || (claimReviewReasons.length > 0
-    ? "اطلاعات ثبت‌شده درباره «" + marketingProductName + "» پیش از استفاده تبلیغاتی نیاز به بررسی و مستندات معتبر داره."
-    : "هنوز اطلاعات «" + marketingProductName + "» کامل نیست. بعد از تکمیل مشخصات می‌تونی جزئیاتش رو در صفحه فروشگاه ببینی.");
   const character: RinovyxCharacter = context.character ?? "rina";
-  const characterName = character === "ario" ? "آریو" : "رینا";
-  const greetings: [string, string, string] = character === "ario"
-    ? [
-        "آریو: سلام! بریم سراغ نکته‌های مهم؛ حاشیه‌ها رو می‌ذاریم برای بعد.",
-        "آریو: درود! اول اطلاعات واقعی رو جدا می‌کنیم؛ حدس‌زدن فعلاً مرخصه.",
-        "آریو: سلام، آماده‌ای دقیق بررسی کنیم؟ قول می‌دم فقط به اندازه لازم پیچیده‌اش کنیم."
-      ]
-    : [
-        "رینا: سلام دوست نازنینم، لحظهات پر از شادی و اتفاقای قشنگ باشه 🌸❤️",
-        "رینا: سلام دوست خوبم، امیدوارم امروزت پر از حس خوب باشه 🌷✨",
-        "رینا: سلام به روی ماهت، لحظهات به شادی و دلت پر از آرامش ❤️🌺"
-      ];
-  const productSticker = selectProductSticker(marketingProductCategory, marketingProductName);
+  const characterName = character === "ario" ? "حمید" : "هانا";
+  // The opening is fixed across all marketing drafts; character voice appears in the body.
+  const greetings: [string, string, string] = [
+    "سلام دوست عزیزم",
+    "سلام دوست عزیزم",
+    "سلام دوست عزیزم"
+  ];
+  // Variant roles are deliberately different: fact-led, question-led, and decision-led.
+  // Character-specific framing changes the way each role is communicated.
+  const selectVariation = (options: readonly string[], roleIndex: number): string =>
+    selectDeterministicVariation(options, context.variationKey, roleIndex);
   const categoryGuidance = getCategoryMarketingGuidance(marketingProductCategory);
   const callToAction = buildCallToAction(destinationUrl, marketingProductName);
+  const verifiedPriceLabel = hasValidPrice
+    ? new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 }).format(priceAmountMinorUnits) + " ریال"
+    : null;
+  const priceContext = verifiedPriceLabel
+    ? "قیمت ثبت‌شده: " + verifiedPriceLabel + "."
+    : "قیمت و شرایط روز را در صفحه رسمی بررسی کن.";
   const variantAnglesByChannel: Record<RinovyxMarketingChannel, [string, string, string]> = {
     instagram: ["نکته واقعی در یک نگاه", "پاسخ به پرسش پیش از انتخاب", "معرفی فروشگاه و مسیر بررسی"],
     website: ["خلاصه ساختاریافته محصول", "مرور جزئیات ثبت‌شده", "چک‌لیست پیش از درخواست خرید"],
     referral: ["پیام معرفی کوتاه", "اشتراک‌گذاری بدون ادعای تجربه", "دعوت به بررسی مستقل"],
     offline: ["عنوان و معرفی کنار محصول", "یادآوری بررسی مشخصات", "راهنمای دسترسی با QR"]
   };
+  // Extract only facts explicitly supplied in the product description. Never turn fallback guidance into a product claim.
+  const productFacts = extractMarketingFacts(approvedProductDescription);
+  const firstProductFact = productFacts[0] ?? "";
+  const secondProductFact = productFacts[1] ?? "";
+  const thirdProductFact = productFacts[2] ?? "";
+  const getCharacterFrame = (selectedCharacter: RinovyxCharacter, index: number): string => {
+    if (index === 0) return "";
+    if (index === 1) {
+      return selectVariation(selectedCharacter === "ario"
+        ? ["پیش از انتخاب:", "یک پرسش برای بررسی:", "برای سنجش دقیق‌تر:", "یک معیار مهم دیگر:"]
+        : ["یه سؤال کوچیک:", "قبل از انتخاب:", "برای روشن‌تر شدن انتخابت:", "یه نکته برای انتخابت:"], index);
+    }
+    return selectVariation(selectedCharacter === "ario"
+      ? ["جمع‌بندی:", "برای تصمیم:", "در نهایت:", "حرف آخر از نگاه حمید:"]
+      : ["حالا با هم مرور کنیم:", "برای انتخاب راحت‌تر:", "در یک جمع‌بندی کوتاه:", "بذار نتیجه رو کنار هم ببینیم:"], index);
+  };
+
+  const decisionProductFact = thirdProductFact || secondProductFact;
+  const decisionFactSummary = productFacts.length >= 3
+    ? [firstProductFact, secondProductFact, thirdProductFact].join("؛ ")
+    : [firstProductFact, decisionProductFact].filter(Boolean).join("؛ ");
+  const decisionFactCountLabel = productFacts.length >= 3 ? "سه نکته ثبت‌شده" : "دو نکته ثبت‌شده";
+  const categoryReviewHint = categoryGuidance.detailsToClarify[0] || "مشخصات و شرایط ثبت‌شده محصول";
+  const missingFactPrompt = "برای معرفی دقیق‌تر «" + marketingProductName + "»، " + categoryReviewHint + " را از فروشگاه بپرس و بعد در صفحه محصول بررسی کن.";
+  const factLedHook = "برای معرفی دقیق «" + marketingProductName + "»، هنوز یک مشخصه روشن از توضیحات فروشگاه در دسترس نیست.";
+  const summaryPrompt = "برای معرفی قابل اتکای «" + marketingProductName + "»، توضیحات محصول هنوز کامل نیست؛ مشخصات و شرایط خرید را در صفحه رسمی تکمیل کن.";
+  // Character identity shapes the reasoning and invitation, not only the opening line.
+  const characterFactLead = firstProductFact
+    ? buildFactLedHook(character, marketingProductName, firstProductFact, context.variationKey)
+    : factLedHook;
+  const characterQuestionLead = secondProductFact
+    ? selectVariation(character === "ario"
+      ? [
+          "این مشخصه درباره «" + marketingProductName + "» را با نیازت مقایسه کن: " + secondProductFact,
+          "برای ارزیابی «" + marketingProductName + "»، این مشخصه رو با اولویتت بسنج: " + secondProductFact,
+          "یک معیار روشن برای انتخاب «" + marketingProductName + "»: " + secondProductFact,
+          "در بررسی «" + marketingProductName + "»، این داده رو کنار نیازت بگذار: " + secondProductFact
+        ]
+      : [
+          "این جزئیات درباره «" + marketingProductName + "» هم می‌تونه به انتخابت کمک کنه: " + secondProductFact,
+          "یه نکته دیگه درباره «" + marketingProductName + "» که بد نیست ببینی: " + secondProductFact,
+          "برای اینکه انتخابت روشن‌تر بشه، این نکته درباره «" + marketingProductName + "» رو ببین: " + secondProductFact,
+          "شاید این مشخصه از «" + marketingProductName + "» انتخاب رو برات روشن‌تر کنه: " + secondProductFact
+        ], 1)
+    : (character === "ario"
+      ? "سؤال اصلی: " + categoryReviewHint + " چیست؟"
+      : "قبل از انتخاب، " + categoryReviewHint + " رو از فروشگاه بپرس.");
+  const characterQuestionFollowUp = character === "ario"
+    ? categoryReviewHint + " با اولویتت چقدر هماهنگه؟"
+    : categoryReviewHint + " هم برات مهمه؟ جزئیاتش رو توی صفحه رسمی ببین.";
+
+  const characterDecisionLead = decisionProductFact
+    ? selectVariation(character === "ario"
+      ? [
+          decisionFactCountLabel + " ثبت‌شده درباره «" + marketingProductName + "»: " + decisionFactSummary + "؛ معیار تصمیم: " + categoryReviewHint,
+          "برای تصمیم درباره «" + marketingProductName + "»، " + decisionFactCountLabel + " رو کنار نیازت بگذار: " + decisionFactSummary,
+          "جمع‌بندی داده‌های «" + marketingProductName + "»: " + decisionFactSummary + "؛ معیار بررسی: " + categoryReviewHint,
+          "از نظر اطلاعات ثبت‌شده، «" + marketingProductName + "» این مشخصات رو داره: " + decisionFactSummary + "؛ حالا با اولویتت تطبیق بده."
+        ]
+      : [
+          "بیا این " + decisionFactCountLabel + " درباره «" + marketingProductName + "» رو با هم مرور کنیم و ببینیم با چیزی که دنبالش هستی جور درمیاد: " + decisionFactSummary,
+          "بیا این " + decisionFactCountLabel + " درباره «" + marketingProductName + "» رو با هم مرور کنیم: " + decisionFactSummary,
+          "برای اینکه راحت‌تر تصمیم بگیری، این اطلاعات «" + marketingProductName + "» رو کنار اولویتت ببین: " + decisionFactSummary,
+          "این " + decisionFactCountLabel + " درباره «" + marketingProductName + "» رو ببین و با سلیقه‌ات مقایسه کن: " + decisionFactSummary
+        ], 2)
+    : (character === "ario"
+      ? "برای «" + marketingProductName + "»، " + categoryReviewHint + " را هم از فروشگاه بپرس."
+      : "یه نگاه هم به " + categoryReviewHint + " بنداز تا انتخابت درباره «" + marketingProductName + "» کامل‌تر بشه.");
+
   const channelBodies: Record<RinovyxMarketingChannel, [string, string, string]> = {
     instagram: [
-      "اگه می‌خوای در چند خط با «" + marketingProductName + "» آشنا بشی، این توضیح ثبت‌شده فروشگاه رو ببین: " + detail,
-      "پیش از انتخاب «" + marketingProductName + "»، این پرسش مهمه: چه اطلاعاتی واقعاً ثبت شده؟ پاسخ فعلی فروشگاه: " + detail,
-      "این معرفی از طرف فروشگاه «" + marketingStoreName + "» ارائه شده است. " +
-        (approvedBusinessDescription ? "درباره فروشگاه: " + approvedBusinessDescription + " " : "") +
-        "نام محصول: «" + marketingProductName + "». اطلاعات ثبت‌شده محصول: " + detail + " برای بررسی جزئیات و شرایط خرید، وارد ویترین رسمی شو: " + callToAction
+      characterFactLead + " اطلاعات این معرفی از فروشگاه «" + marketingStoreName + "» گرفته شده.",
+      secondProductFact
+        ? characterQuestionLead + "؛ " + characterQuestionFollowUp
+        : missingFactPrompt,
+      firstProductFact && decisionProductFact
+        ? characterDecisionLead + " " + priceContext + " " + callToAction
+        : (firstProductFact ? characterDecisionLead + " " + priceContext : summaryPrompt) + " " + callToAction
     ],
     website: [
-      "معرفی «" + marketingProductName + "»\n\n" + detail,
-      "اطلاعات ثبت‌شده برای بررسی «" + marketingProductName + "»:\n" + detail + "\n\nاین متن فقط معرفی اولیه است؛ مشخصات و شرایط نهایی را در صفحه رسمی فروشگاه بررسی کن.",
-      "پیش از ثبت درخواست خرید «" + marketingProductName + "»، نام محصول، توضیحات، قیمت و شرایط نمایش‌داده‌شده در صفحه رسمی را با نیازت تطبیق بده. توضیح فعلی فروشگاه: " + detail + " " + callToAction
+      firstProductFact
+        ? "در یک نگاه:\n" + characterFactLead + "\n\nمشخصات ثبت‌شده را در صفحه محصول با کالای واقعی تطبیق بده."
+        : "اطلاعات محصول «" + marketingProductName + "» هنوز برای معرفی دقیق کافی نیست و باید تکمیل شود.",
+      secondProductFact
+        ? "جزئیات بیشتر برای ارزیابی «" + marketingProductName + "»:\n" + characterQuestionLead + "\n\n" + characterQuestionFollowUp
+        : missingFactPrompt,
+      firstProductFact && decisionProductFact
+        ? characterDecisionLead + "\n\n" + priceContext + " " + callToAction
+        : (firstProductFact ? characterDecisionLead + " " + priceContext : summaryPrompt) + " " + callToAction
     ],
     referral: [
-      "این محصول در فروشگاه «" + marketingStoreName + "» معرفی شده. اگر دوست داشتی، توضیحات ثبت‌شده‌اش رو اینجا بررسی کن: " + detail + " " + callToAction,
-      "برای آشنایی اولیه، فقط به اطلاعاتی تکیه کن که فروشگاه ثبت کرده؛ این متن تجربه یا توصیه شخصی فرستنده نیست. «" + marketingProductName + "»: " + detail,
-      "اگر این محصول به نیازت نزدیکه، خودت مشخصات و شرایط ثبت‌شده «" + marketingProductName + "» رو در صفحه رسمی بررسی کن؛ تصمیم نهایی با اطلاعات همان صفحه باشد: " + detail + " " + callToAction
+      firstProductFact
+        ? characterFactLead + " " + callToAction
+        : "اگر می‌خواهی «" + marketingProductName + "» را معرفی کنی، اول مشخصات دقیق ثبت‌شده‌اش را از فروشگاه بگیر.",
+      secondProductFact
+        ? characterQuestionLead + "؛ " + characterQuestionFollowUp
+        : missingFactPrompt,
+      firstProductFact && decisionProductFact
+        ? characterDecisionLead + " " + priceContext + " " + callToAction
+        : (firstProductFact ? characterDecisionLead + " " + priceContext : summaryPrompt) + " " + callToAction
     ],
     offline: [
-      "«" + marketingProductName + "»\n" + detail + "\nبرای دیدن صفحه رسمی محصول، کد QR ویترین RINOVYX را اسکن کن.",
-      "اطلاعات محصول را پیش از تصمیم‌گیری بررسی کن: «" + marketingProductName + "». " + detail + "\nکد QR کنار این متن به صفحه رسمی فروشگاه هدایت می‌کند.",
-      "برای مشاهده جزئیات و شرایط به‌روز «" + marketingProductName + "»، کد QR ویترین رسمی RINOVYX را اسکن کن؛ اطلاعات صفحه مقصد را مبنای بررسی قرار بده. " + detail
+      firstProductFact
+        ? characterFactLead + "\nبرای دیدن جزئیات و شرایط خرید، کد QR را اسکن کن."
+        : "برای معرفی دقیق «" + marketingProductName + "»، مشخصات ثبت‌شده محصول باید تکمیل شود.",
+      secondProductFact
+        ? characterQuestionLead + "\n" + characterQuestionFollowUp
+        : missingFactPrompt,
+      firstProductFact && decisionProductFact
+        ? characterDecisionLead + "\n" + priceContext + " برای بررسی شرایط روز، کد QR را اسکن کن."
+        : (firstProductFact ? characterDecisionLead + " " + priceContext : summaryPrompt) + " برای مشاهده صفحه رسمی، کد QR را اسکن کن."
     ]
   };
   const variantAngles = variantAnglesByChannel[context.channel];
-  const variants = channelBodies[context.channel].map((body, index) =>
-    greetings[index] + "\n\n" + body + " " + productSticker
-  ) as [string, string, string];
+  const characterClosers: Record<RinovyxCharacter, readonly [string, string, string]> = {
+    ario: [
+      "من از روی حدس چیزی به محصول اضافه نمی‌کنم؛ همین مشخصات ثبت‌شده مبنای معرفی‌اند.",
+      "اگر این جزئیات جواب سؤال اصلی‌ات نیست، پیش از انتخاب از فروشگاه بپرس؛ حدس‌زدن اینجا کمکی نمی‌کند.",
+      "تصمیم خوب از تطبیق مشخصات با نیاز شروع می‌شود؛ نه از صفت‌های پرزرق‌وبرق."
+    ],
+    rina: [
+      "امیدوارم این نکته، انتخاب رو برات روشن‌تر کنه.",
+      "اگه نکته‌ای هنوز مبهمه، قبل از انتخاب از فروشگاه بپرس.",
+      "امیدوارم این معرفی شروع ساده‌ای برای بررسی آگاهانه‌تر محصول باشه."
+    ]
+  };
+  // Keep the marketing copy clean: no product-name stickers or decorative emoji.
+  const variants = channelBodies[context.channel].map((body, index) => {
+    const frame = getCharacterFrame(character, index);
+    return greetings[index] + "\n\n" + (frame ? frame + " " : "") + body + " " +
+      characterClosers[character][index];
+  }) as [string, string, string];
 
 
   // Readiness is a completeness heuristic, not a prediction of sales performance.
@@ -408,6 +652,9 @@ export function createRinovyxMarketingDraft(
     "فرضیه رفتاری: بازدیدکنندگانی که پیش از تصمیم خرید، توضیحات و شرایط ثبت‌شده " + marketingProductName + " را بررسی می‌کنند؛ نیازمند اعتبارسنجی با داده واقعی است."
   ];
   const recommendedActions = missingInformation.map(item => "تکمیل " + item);
+  if (approvedProductDescription.length >= 20 && productFacts.length < 2) {
+    recommendedActions.push("برای تنوع بیشتر پیام‌ها، یک مشخصه مستقل دیگر مانند اندازه، جنس، ترکیبات یا شرایط نگهداری را ثبت کن.");
+  }
   if (claimReviewReasons.length > 0) {
     recommendedActions.push("ادعاها و اطلاعات علامت‌گذاری‌شده را با مدارک معتبر بررسی کنید؛ تا آن زمان در محتوای تبلیغاتی استفاده نشوند.");
   }
@@ -417,7 +664,22 @@ export function createRinovyxMarketingDraft(
   if (readinessScore < 100) recommendedActions.push("پیش از استفاده تبلیغاتی، اطلاعات ناقص را با فروشنده تطبیق دهید.");
   else recommendedActions.push("عملکرد محتوا را فقط با داده‌های واقعی بازدید، درخواست و سفارش ارزیابی کنید.");
 
+  const hasDistinctMarketingVariants = new Set(variants).size === 3;
   const qualityChecks: RinovyxMarketingQualityCheck[] = [
+    {
+      key: "copy_variation",
+      status: hasDistinctMarketingVariants ? "pass" : "needs_attention",
+      explanation: hasDistinctMarketingVariants
+        ? "سه نسخه با نقش‌های معرفی ویژگی، پاسخ به پرسش و کمک به تصمیم ساخته شده‌اند؛ اطلاعات کم با تکرار یا ادعای ساختگی جبران نشده است."
+        : "نسخه‌های تبلیغاتی بیش از حد به هم شبیه‌اند و باید زاویه‌های پیام بازبینی شوند."
+    },
+    {
+      key: "evidence_density",
+      status: productFacts.length >= 2 ? "pass" : "needs_attention",
+      explanation: productFacts.length >= 2
+        ? "حداقل دو ویژگی مستقل از توضیحات فروشنده استخراج شده و برای ساخت نسخه‌های متنوع در دسترس است."
+        : "فقط یک ویژگی مستقل ثبت شده؛ نسخه‌های بعدی به‌جای تکرار یا حدس‌زدن، اطلاعات تکمیلی می‌خواهند."
+    },
     {
       key: "product_identity",
       status: hasProductName && !productNameHasClaim ? "pass" : "blocked",
@@ -464,7 +726,7 @@ export function createRinovyxMarketingDraft(
       key: "price_context",
       status: hasValidPrice ? "pass" : "needs_attention",
       explanation: hasValidPrice
-        ? "قیمت از نظر قالب و واحد پول معتبر است؛ قیمت در این پیش‌نویس تبلیغاتی درج نمی‌شود."
+        ? "قیمت معتبر است؛ در صورت وجود مشخصات قابل استفاده، در نسخه جمع‌بندی نمایش داده می‌شود و پیش از انتشار باید با قیمت جاری فروشگاه تطبیق داده شود."
         : "قیمت یا واحد پول معتبر در دسترس نیست؛ از درج یا حدس قیمت خودداری شود."
     }
   ];
@@ -518,7 +780,7 @@ export function createRinovyxMarketingDraft(
 
   return {
     agent: "RINOVYX Smart Marketing Agent",
-    version: "0.12.0",
+    version: "0.15.0",
     character,
     characterName,
     mode: "local_rules_no_external_ai",

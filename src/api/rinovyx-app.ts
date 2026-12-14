@@ -5,6 +5,9 @@ import { createAuthenticatedApiApp } from "./authenticated-app.js";
 import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-router.js";
 import { createRinovyxPublicStorefrontRouter } from "./rinovyx-public-storefront-router.js";
 import { createRinovyxBuyerOrderCaseRouter } from "./rinovyx-buyer-order-case-router.js";
+import { createRinovyxBuyerConversationRouter } from "./rinovyx-buyer-conversation-router.js";
+
+import { rinovyxBuyerConversationWidgetMiddleware } from "./rinovyx-buyer-conversation-widget-middleware.js";
 
 export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router">;
 
@@ -26,7 +29,14 @@ export async function createRinovyxAuthenticatedApiApp(
     companionRateLimitStore
   );
   const publicRouter = Router();
+  publicRouter.use(rinovyxBuyerConversationWidgetMiddleware);
   publicRouter.use(createRinovyxPublicStorefrontRouter(options.pool));
   publicRouter.use(createRinovyxBuyerOrderCaseRouter(options.pool));
+  if (process.env.RINOVYX_BUYER_CONVERSATION_ENABLED === "true") {
+    publicRouter.use(createRinovyxBuyerConversationRouter(options.pool, {
+      createRateLimitStore: new PostgresRateLimitStore(options.pool, options.rateLimitHashKey, "rinovyx-buyer-create"),
+      messageRateLimitStore: new PostgresRateLimitStore(options.pool, options.rateLimitHashKey, "rinovyx-buyer-message")
+    }));
+  }
   return createAuthenticatedApiApp({ ...options, router, publicRouter });
 }

@@ -3,7 +3,7 @@ import { Router, type Request, type Response } from "express";
 import { RinovyxAgentOperationGateway } from "../agent/index.js";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
-import { type RinovyxCharacter, type RinovyxMarketingChannel, type RinovyxMarketingProductContext } from "../core/rinovyx-marketing-agent.js";
+import { type RinovyxCharacter, type RinovyxMarketingChannel, type RinovyxMarketingDraft, type RinovyxMarketingProductContext } from "../core/rinovyx-marketing-agent.js";
 import { RinovyxLocalAgentOrchestrator } from "../core/rinovyx-local-agent-orchestrator.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
@@ -64,14 +64,16 @@ function fail(response: Response, error: unknown): void {
 }
 
 /** Tenant-protected marketing planning endpoint. It never publishes or spends. */
-export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
+export function createRinovyxMarketingAgentRouter(
+  pool: Pool,
+  orchestrator = new RinovyxLocalAgentOrchestrator()
+): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
-  const orchestrator = new RinovyxLocalAgentOrchestrator();
   const marketingOperationGateway = new RinovyxAgentOperationGateway({
     execute: async (agentId, operation, payload) => {
       if (agentId !== "marketing" || operation !== "marketing.content_draft" ||
@@ -100,71 +102,95 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
     if (Object.keys(input).some(key => !["productId", "channel", "character"].includes(key)) ||
         typeof input.productId !== "string" || !UUID.test(input.productId) ||
         typeof input.channel !== "string" || !CHANNELS.has(input.channel as RinovyxMarketingChannel) ||
-        (input.character !== undefined && input.character !== "ario" && input.character !== "rina")) {
+        (input.character !== undefined && input.character !== "hamid" && input.character !== "hana" && input.character !== "ario" && input.character !== "rina")) {
       response.status(400).json({ error: "invalid_marketing_agent_fields" });
       return;
     }
 
     const productId = input.productId as string;
     const channel = input.channel as RinovyxMarketingChannel;
-    const character = (input.character ?? "rina") as RinovyxCharacter;
+    // Public API uses the canonical companion names. Legacy identifiers remain accepted during V1 migration.
+    const character = (input.character === "hamid" || input.character === "ario" ? "ario" : "rina") as RinovyxCharacter;
     const correlationId = randomUUID();
-    void runAuthorizedTenantOperation({
-      pool: tenantPool,
-      principal,
-      tenantId,
-      resourceTenantId: tenantId,
-      permission: "marketing.manage",
-      audit: { sink: auditSink, correlationId },
-      execute: async tx => {
-        const rows = await tx.query<ProductContextRow>(
-          "SELECT t.name AS store_name, t.business_description, t.website_url, " +
-          "p.name AS product_name, p.description AS product_description, p.category_code, " +
-          "p.price_minor_units::text AS price_minor_units, t.currency_code " +
-          "FROM tenants t JOIN products p ON p.tenant_id = t.id " +
-          "WHERE t.id = $1 AND p.product_id = $2::uuid AND p.archived_at IS NULL " +
-          "AND p.availability_status = 'active' " +
-          "AND (p.stock_quantity IS NULL OR p.stock_quantity > 0)",
-          [tenantId, productId]
-        );
-        const row = rows[0];
-        if (!row) return null;
-        const context = {
-          storeName: row.store_name,
-          businessDescription: row.business_description,
-          websiteUrl: row.website_url,
-          productName: row.product_name,
-          productDescription: row.product_description,
-          productCategory: productCategoryLabel(row.category_code),
-          priceMinorUnits: row.price_minor_units,
-          currencyCode: row.currency_code,
-          channel,
-          character
-        };
+    void (async () => {
+      try {
+        // Keep the tenant transaction limited to authorization and the product read.
+        // Model generation can take seconds and must never hold a database transaction open.
+        const productContext = await runAuthorizedTenantOperation({
+          pool: tenantPool,
+          principal,
+          tenantId,
+          resourceTenantId: tenantId,
+          permission: "marketing.manage",
+          audit: { sink: auditSink, correlationId },
+          execute: async tx => {
+            const rows = await tx.query<ProductContextRow>(
+              "SELECT t.name AS store_name, t.business_description, t.website_url, " +
+              "p.name AS product_name, p.description AS product_description, p.category_code, " +
+              "p.price_minor_units::text AS price_minor_units, t.currency_code " +
+              "FROM tenants t JOIN products p ON p.tenant_id = t.id " +
+              "WHERE t.id = $1 AND p.product_id = $2::uuid AND p.archived_at IS NULL " +
+              "AND p.availability_status = 'active' " +
+              "AND (p.stock_quantity IS NULL OR p.stock_quantity > 0)",
+              [tenantId, productId]
+            );
+            const row = rows[0];
+            if (!row) return null;
+            return {
+              storeName: row.store_name,
+              businessDescription: row.business_description,
+              websiteUrl: row.website_url,
+              productName: row.product_name,
+              productDescription: row.product_description,
+              productCategory: productCategoryLabel(row.category_code),
+              priceMinorUnits: row.price_minor_units,
+              currencyCode: row.currency_code,
+              channel,
+              character,
+              variationKey: correlationId
+            } satisfies RinovyxMarketingProductContext;
+          }
+        });
+        if (!productContext) {
+          response.status(404).json({ error: "active_product_not_found" });
+          return;
+        }
+
+        // The transaction above has committed and released its connection.
         const operationResult = await marketingOperationGateway.run({
           agentId: "marketing",
           operation: "marketing.content_draft",
-          payload: context
+          payload: productContext
         });
         if (operationResult.status !== "completed") {
           throw new Error("Marketing agent operation was not authorized.");
         }
-        const draft = operationResult.value;
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action",
-          outcome: "succeeded",
-          correlationId,
-          actorUserId: principal.userId,
+
+        // Re-check tenant permission and suspension before recording completion.
+        await runAuthorizedTenantOperation({
+          pool: tenantPool,
+          principal,
           tenantId,
-          resourceType: "rinovyx.marketing_agent_draft",
-          resourceId: productId
-        }, tx);
-        return draft;
+          resourceTenantId: tenantId,
+          permission: "marketing.manage",
+          audit: { sink: auditSink, correlationId },
+          execute: tx => recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action",
+            outcome: "succeeded",
+            correlationId,
+            actorUserId: principal.userId,
+            tenantId,
+            resourceType: "rinovyx.marketing_agent_draft",
+            resourceId: productId
+          }, tx)
+        });
+        const draft = operationResult.value as RinovyxMarketingDraft;
+        const publicCharacter = draft.character === "ario" ? "hamid" : "hana";
+        response.status(200).json({ draft: { ...draft, character: publicCharacter } });
+      } catch (error) {
+        fail(response, error);
       }
-    }).then(draft => {
-      if (!draft) { response.status(404).json({ error: "active_product_not_found" }); return; }
-      response.status(200).json({ draft });
-    }).catch(error => fail(response, error));
+    })();
   });
 
 

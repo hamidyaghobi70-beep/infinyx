@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -13,6 +14,7 @@ const companionHtml = await readFile(new URL("../public/companion.html", import.
 const companionJs = await readFile(new URL("../public/companion.js", import.meta.url), "utf8");
 const sellerPanelCss = await readFile(new URL("../public/rinovyx-seller-panel.css", import.meta.url), "utf8");
 const sellerNavigationJs = await readFile(new URL("../public/rinovyx-seller-navigation.js", import.meta.url), "utf8");
+const buyerConversationJs = await readFile(new URL("../public/rinovyx-buyer-conversation.js", import.meta.url), "utf8");
 const server = createServer((request, response) => {
   const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
   if (pathname === "/companion.js") {
@@ -432,6 +434,119 @@ async function newPage(workspaceResponse) {
 }
 
 try {
+// Buyer-facing Hamid/Hana chat: HttpOnly cookie survives reload and isolates browser sessions.
+{
+  const cookieName = "__Host-rinovyx_buyer_session";
+  const sessions = new Map();
+  const virtualOrigin = "https://rinovyx.local";
+  const productId = "00000000-0000-4000-8000-000000000501";
+  const registerRoutes = async context => {
+    await context.route("https://rinovyx.local/**", async route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.pathname === "/buyer-chat-demo") {
+        await route.fulfill({
+          status: 200, contentType: "text/html",
+          body: '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><body><article class="product" id="product-' + productId + '"><h2>کیف پارچه‌ای</h2><p>پارچه کتان</p></article><script defer src="/rinovyx-buyer-conversation.js"></script></body></html>'
+        });
+        return;
+      }
+      if (url.pathname === "/rinovyx-buyer-conversation.js") {
+        await route.fulfill({ status: 200, contentType: "application/javascript", body: buyerConversationJs });
+        return;
+      }
+      if (url.pathname === "/api/public/storefront/marketing-sessions" && request.method() === "POST") {
+        const body = request.postDataJSON();
+        const sessionId = randomUUID();
+        const token = randomBytes(32).toString("hex");
+        sessions.set(sessionId, { token, character: body.character, messages: [] });
+        await route.fulfill({
+          status: 201,
+          contentType: "application/json",
+          headers: {
+            "set-cookie": cookieName + "=" + token + "; Path=/; Max-Age=86400; HttpOnly; Secure; SameSite=Lax",
+            "cache-control": "no-store"
+          },
+          body: JSON.stringify({
+            sessionId, character: body.character,
+            expiresAt: new Date(Date.now() + 86400000).toISOString(),
+            productName: "کیف پارچه‌ای"
+          })
+        });
+        return;
+      }
+      const messageMatch = url.pathname.match(/^\/api\/public\/storefront\/marketing-sessions\/([0-9a-f-]+)\/messages$/u);
+      if (messageMatch) {
+        const cookieHeader = request.headers().cookie || "";
+        const cookieMatch = cookieHeader.match(/__Host-rinovyx_buyer_session=([a-f0-9]{64})/u);
+        const session = sessions.get(messageMatch[1]);
+        if (!session || !cookieMatch || session.token !== cookieMatch[1]) {
+          await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "buyer_conversation_not_found" }) });
+          return;
+        }
+        if (request.method() === "GET") {
+          await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ sessionId: messageMatch[1], messages: session.messages }) });
+          return;
+        }
+        if (request.method() === "POST") {
+          const body = request.postDataJSON();
+          session.messages.push({ role: "buyer", content: body.message, createdAt: new Date().toISOString() });
+          const reply = "سلام دوست عزیزم\n\nجنس این محصول در مشخصات ثبت‌شده، پارچه کتان ذکر شده است.";
+          session.messages.push({ role: "assistant", content: reply, createdAt: new Date().toISOString() });
+          await route.fulfill({
+            status: 200, contentType: "application/json",
+            body: JSON.stringify({ sessionId: messageMatch[1], character: session.character, reply, mode: "safe_fallback", status: "model_unavailable" })
+          });
+          return;
+        }
+      }
+      await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "not_found" }) });
+    });
+  };
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await registerRoutes(context);
+  const page = await context.newPage();
+  await page.goto(virtualOrigin + "/buyer-chat-demo");
+  await page.getByRole("button", { name: "گفت‌وگو با حمید و هانا" }).click();
+  await page.locator(".rvx-chat-panel").waitFor({ state: "visible" });
+  const hostileBuyerText = '<img src=x onerror=alert(1)>';
+  await page.locator(".rvx-chat-form input").fill(hostileBuyerText);
+  await page.locator(".rvx-chat-form button[type=submit]").click();
+  await page.getByText("سلام دوست عزیزم", { exact: false }).waitFor();
+  assert.equal(await page.locator(".rvx-chat-messages img").count(), 0, "buyer text must be rendered as text, never HTML");
+  assert.equal(await page.getByText(hostileBuyerText, { exact: true }).count(), 1);
+  const firstSessionId = await page.evaluate(() => JSON.parse(sessionStorage.getItem("rinovyx.buyer.conversation.session.v1")).sessionId);
+  const firstCookies = await context.cookies(virtualOrigin);
+  const buyerCookie = firstCookies.find(cookie => cookie.name === cookieName);
+  assert.ok(buyerCookie, "buyer session cookie must be stored by the browser");
+  assert.equal(buyerCookie.httpOnly, true);
+  assert.equal(buyerCookie.secure, true);
+  assert.equal(buyerCookie.path, "/");
+  assert.equal(await page.evaluate(() => document.cookie.includes("__Host-rinovyx_buyer_session")), false);
+  const browserStoredSession = await page.evaluate(() => sessionStorage.getItem("rinovyx.buyer.conversation.session.v1"));
+  assert.equal(browserStoredSession.includes(buyerCookie.value), false, "raw session token must never enter web storage");
+
+  await page.reload();
+  await page.getByRole("button", { name: "گفت‌وگو با حمید و هانا" }).click();
+  await page.getByText(hostileBuyerText, { exact: true }).waitFor();
+  const restoredSessionId = await page.evaluate(() => JSON.parse(sessionStorage.getItem("rinovyx.buyer.conversation.session.v1")).sessionId);
+  assert.equal(restoredSessionId, firstSessionId, "session selector must survive reload while the HttpOnly cookie authenticates it");
+
+  const secondContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await registerRoutes(secondContext);
+  const secondPage = await secondContext.newPage();
+  await secondPage.goto(virtualOrigin + "/buyer-chat-demo");
+  await secondPage.getByRole("button", { name: "گفت‌وگو با حمید و هانا" }).click();
+  await secondPage.locator(".rvx-chat-panel").waitFor({ state: "visible" });
+  await secondPage.getByText("گفت‌وگو آماده است.", { exact: false }).waitFor();
+  const secondSessionId = await secondPage.evaluate(() => JSON.parse(sessionStorage.getItem("rinovyx.buyer.conversation.session.v1")).sessionId);
+  assert.notEqual(secondSessionId, firstSessionId, "separate browser contexts must receive isolated buyer sessions");
+  assert.equal(await secondPage.locator(".rvx-chat-message").count(), 0, "a second buyer must not see the first buyer's history");
+  await secondContext.close();
+  await context.close();
+}
+
   // Multiple workspaces require an explicit choice; no dashboard request occurs before selection.
   {
     const test = await newPage({ status: 200, body: { workspaces: [
@@ -1127,7 +1242,7 @@ try {
     await context.close();
   }
 
-  console.log("RINOVYX browser E2E passed: companion Ario/Rina chat, CSRF, safe text rendering, mobile layout, seller workspace, sales assistant, commission workflow, isolated platform finance queue, verify/reject UI, CSRF, MFA step-up, permission-denied and responsive RTL states.");
+  console.log("RINOVYX browser E2E passed: buyer Hamid/Hana chat, HttpOnly cookie persistence, session isolation, safe text rendering, companion chat, CSRF, seller workspace, sales assistant, commission workflow, platform finance queue, MFA step-up and responsive RTL states.");
 } finally {
   await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));

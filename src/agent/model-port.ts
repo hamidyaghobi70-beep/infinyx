@@ -1,5 +1,7 @@
 export interface ModelCompletionRequest {
   readonly prompt: string;
+  /** Trusted policy instructions are sent separately from untrusted seller data. */
+  readonly systemPrompt?: string;
   readonly signal: AbortSignal;
   readonly deadlineAt: number;
   /** Optional hard response-token ceiling for providers that support it. */

@@ -2,6 +2,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createRinovyxMarketingAgentRouter } from "../../src/api/rinovyx-marketing-agent-router.js";
+import { RinovyxLocalAgentOrchestrator } from "../../src/core/rinovyx-local-agent-orchestrator.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
 // V1 analysis and recovery are read-only capabilities of the single Smart Marketing Agent.
@@ -96,7 +97,7 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
   };
 }
 
-async function createApp(pool: unknown) {
+async function createApp(pool: unknown, orchestrator?: RinovyxLocalAgentOrchestrator) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
     audience: "infinyx-test",
@@ -109,7 +110,7 @@ async function createApp(pool: unknown) {
     next();
   });
   app.use(express.json());
-  app.use(createRinovyxMarketingAgentRouter(pool as never));
+  app.use(createRinovyxMarketingAgentRouter(pool as never, orchestrator));
   return app;
 }
 
@@ -162,13 +163,14 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = await createApp(pool);
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
-      .send({ productId, channel: "instagram", character: "ario" });
+      .send({ productId, channel: "instagram", character: "hamid" });
 
     expect(response.status).toBe(200);
     expect(response.body.draft.agent).toBe("RINOVYX Smart Marketing Agent");
-    expect(response.body.draft.character).toBe("ario");
-    expect(response.body.draft.characterName).toBe("آریو");
-    expect(response.body.draft.caption).toContain("آریو:");
+    expect(response.body.draft.character).toBe("hamid");
+    expect(response.body.draft.characterName).toBe("حمید");
+    expect(response.body.draft.caption.startsWith("سلام دوست عزیزم\n\n")).toBe(true);
+    expect(response.body.draft.caption).toContain("من از روی حدس چیزی به محصول اضافه نمی‌کنم");
     expect(response.body.draft.mode).toBe("local_rules_no_external_ai");
     expect(response.body.draft.caption).toContain("محصول آزمایشی");
     expect(response.body.draft.variants).toHaveLength(3);
@@ -181,11 +183,45 @@ describe("RINOVYX marketing agent API boundary", () => {
       expect.stringContaining("پیش‌نویس"),
       expect.stringContaining("هیچ درخواست یا هزینه‌ای")
     ]));
+
+    const hanaResponse = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .send({ productId, channel: "instagram", character: "hana" });
+    expect(hanaResponse.status).toBe(200);
+    expect(hanaResponse.body.draft.character).toBe("hana");
+    expect(hanaResponse.body.draft.characterName).toBe("هانا");
+    expect(hanaResponse.body.draft.caption.startsWith("سلام دوست عزیزم\n\n")).toBe(true);
+    expect(hanaResponse.body.draft.caption).toContain("امیدوارم این نکته، انتخاب رو برات روشن‌تر کنه");
+
+    const legacyResponse = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .send({ productId, channel: "instagram", character: "ario" });
+    expect(legacyResponse.status).toBe(200);
+    expect(legacyResponse.body.draft.character).toBe("hamid");
+    expect(legacyResponse.body.draft.characterName).toBe("حمید");
     expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(true);
     expect(statements.some(sql => sql.includes("p.availability_status = 'active'"))).toBe(true);
     expect(statements.some(sql => sql.includes("p.stock_quantity IS NULL OR p.stock_quantity > 0"))).toBe(true);
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");
+  });
+
+  it("releases the tenant transaction before calling the marketing orchestrator", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const orchestrator = new RinovyxLocalAgentOrchestrator();
+    const originalRun = orchestrator.run.bind(orchestrator);
+    let transactionWasClosedBeforeGeneration = false;
+    orchestrator.run = async input => {
+      transactionWasClosedBeforeGeneration = statements.at(-1) === "COMMIT";
+      return originalRun(input);
+    };
+    const app = await createApp(pool, orchestrator);
+    const response = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .send({ productId, channel: "instagram", character: "ario" });
+
+    expect(response.status).toBe(200);
+    expect(transactionWasClosedBeforeGeneration).toBe(true);
   });
 
   it("denies a viewer permission to generate plans and does not read product data", async () => {
