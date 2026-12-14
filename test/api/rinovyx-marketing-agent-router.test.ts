@@ -60,6 +60,10 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             converted_lead_count: "2",
             order_count: "1",
             recorded_order_value: "1250000",
+            landing_views: "120",
+            unique_visitors: "85",
+            signup_completions: "12",
+            growth_order_events: "7",
             currency_code: "IRR",
             currency_minor_unit_exponent: 0
           }, {
@@ -72,6 +76,10 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             customer_count: "2",
             order_count: "2",
             recorded_order_value: "2500",
+            landing_views: "120",
+            unique_visitors: "85",
+            signup_completions: "12",
+            growth_order_events: "7",
             currency_code: "USD",
             currency_minor_unit_exponent: 2
           }],
@@ -260,6 +268,10 @@ describe("RINOVYX marketing agent API boundary", () => {
       leads: 4,
       customers: 2,
       attributedOrders: 3,
+      landingViews: 120,
+      uniqueVisitors: 85,
+      signupCompletions: 12,
+      growthOrderEvents: 7,
       recordedOrderValueMinorUnits: null,
       currencyCode: null,
       recordedOrderValuesByCurrency: [
@@ -294,6 +306,12 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(response.body.recovery.suggestionEndpoint).toBe("/marketing/agent/recovery/suggest");
     expect(response.body.limitations.join(" ")).toContain("پرداخت قطعی");
     expect(statements.some(sql => sql.includes("WITH campaign_scope AS"))).toBe(true);
+    const performanceQuery = statements.find(sql => sql.includes("WITH campaign_scope AS")) ?? "";
+    expect(performanceQuery).toContain("JOIN rinovyx_growth_attribution_events event");
+    expect(performanceQuery).toContain("growth_link.tenant_id = $1");
+    expect(performanceQuery).toContain("growth_link.link_kind = 'campaign'");
+    expect(performanceQuery).toContain("event.occurred_at >= COALESCE(campaign.starts_at, campaign.created_at)");
+    expect(response.body.limitations.join(" ")).toContain("اثبات‌کننده علاقه یا خرید نیست");
     expect(statements.at(-1)).toBe("COMMIT");
   });
 });
