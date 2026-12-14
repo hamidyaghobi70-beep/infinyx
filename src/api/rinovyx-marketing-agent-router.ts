@@ -279,13 +279,13 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       }), { leads: 0, customers: 0, convertedLeads: 0, attributedOrders: 0 });
       const findings: string[] = [];
       if (totals.leads === 0) {
-        findings.push("برای ارزیابی جذب، هنوز در برنامه‌های تبلیغاتی بررسی‌شده، هنوز هیچ مشتری احتمالی ثبت نشده است.");
+        findings.push("برای بررسی نتیجه جذب مشتری، هنوز هیچ مشتری احتمالی در برنامه‌های تبلیغاتی بررسی‌شده ثبت نشده است.");
       } else if (totals.convertedLeads === 0) {
         findings.push("مشتری بالقوه ثبت شده، اما خریدی ثبت نشده؛ مناسب‌بودن مشتریان احتمالی و پیگیری آن‌ها بررسی شود.");
       } else if (totals.attributedOrders === 0) {
         findings.push("مشتری خرید کرده، اما سفارشی به این برنامه وصل نشده؛ مسیر خرید و تناسب پیشنهاد بررسی شود.");
       } else {
-        findings.push("مسیر جذب مشتری تا ثبت سفارش، اطلاعات کافی دارد؛ عملکرد برنامه تبلیغاتی‌ها به تفکیک روش تبلیغ مقایسه شود.");
+        findings.push("مسیر جذب مشتری تا ثبت سفارش، اطلاعات کافی دارد؛ نتیجه برنامه‌های تبلیغاتی بر اساس روش تبلیغ با هم مقایسه شود.");
       }
       const unconvertedLeads = Math.max(0, totals.leads - totals.convertedLeads);
       return response.status(200).json({
@@ -309,10 +309,10 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           messageSent: false
         },
         limitations: [
-          "بررسی بر اساس حداکثر ۱۰۰ برنامه تبلیغاتی اخیر و داده‌های ثبت‌شده همان فروشگاه است.",
-          "Attributed order value is a recorded order amount, not proof of payment, revenue recognition or profit.",
-          "Ad spend and platform-level attribution are not included in this tenant report.",
-          "Recovery counts are not a claim that a lead is stale or ready to buy; each follow-up suggestion requires seller review."
+          "این بررسی فقط بر پایه اطلاعات ثبت‌شده همان فروشگاه و حداکثر ۱۰۰ برنامه تبلیغاتی اخیر انجام می‌شود.",
+          "مبلغ سفارش‌های ثبت‌شده به‌تنهایی به معنی پرداخت قطعی، درآمد نهایی یا سود نیست.",
+          "هزینه تبلیغات و اطلاعات دقیق بازدید و خرید از هر بستر تبلیغاتی در این گزارش وجود ندارد.",
+          "تعداد مشتریانی که هنوز خرید نکرده‌اند به معنی بی‌علاقگی یا آمادگی خرید آن‌ها نیست؛ فروشنده باید هر پیشنهاد پیگیری را پیش از اجرا بررسی کند."
         ]
       });
     }).catch(error => fail(response, error));
