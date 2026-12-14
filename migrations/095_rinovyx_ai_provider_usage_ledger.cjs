@@ -422,10 +422,37 @@ exports.up = pgm => {
     SET search_path = pg_catalog, public SET row_security = off
     AS $function$
     DECLARE r public.rinovyx_ai_provider_usage_reservations%ROWTYPE;
+      prior_release public.rinovyx_ai_provider_usage_events%ROWTYPE;
     BEGIN
       IF current_setting('app.tenant_id', true) IS DISTINCT FROM requested_tenant_id OR
          NULLIF(current_setting('app.user_id', true), '') IS NULL OR
-         requested_evidence_hash !~ '^[a-f0-9]{64}$' THEN
+         requested_evidence_hash IS NULL OR requested_evidence_hash !~ '^[a-f0-9]{64}
+        RAISE EXCEPTION 'AI usage release authorization or evidence invalid' USING ERRCODE = '42501';
+      END IF;
+      SELECT * INTO r FROM public.rinovyx_ai_provider_usage_reservations
+       WHERE tenant_id=requested_tenant_id AND reservation_id=requested_reservation_id FOR UPDATE;
+      IF NOT FOUND THEN RAISE EXCEPTION 'AI reservation not found' USING ERRCODE = 'P0002'; END IF;
+      IF r.state = 'RELEASED' THEN
+        SELECT * INTO prior_release
+          FROM public.rinovyx_ai_provider_usage_events
+         WHERE tenant_id=requested_tenant_id AND reservation_id=requested_reservation_id
+           AND event_type='RELEASED'
+         ORDER BY created_at DESC LIMIT 1;
+        IF NOT FOUND OR prior_release.evidence_hash IS DISTINCT FROM requested_evidence_hash THEN
+          RAISE EXCEPTION 'Conflicting duplicate AI reservation release evidence' USING ERRCODE = '23505';
+        END IF;
+        RETURN;
+      END IF;
+      IF r.state <> 'RESERVED' THEN RAISE EXCEPTION 'Only a proven pre-dispatch reservation may be released' USING ERRCODE = '55000'; END IF;
+      UPDATE public.rinovyx_ai_provider_usage_reservations SET state='RELEASED', updated_at=clock_timestamp()
+       WHERE tenant_id=requested_tenant_id AND reservation_id=requested_reservation_id;
+      INSERT INTO public.rinovyx_ai_provider_usage_events(
+        event_id,tenant_id,reservation_id,event_type,reserved_amount_minor_units,actual_amount_minor_units,evidence_hash
+      ) VALUES (gen_random_uuid(),r.tenant_id,r.reservation_id,'RELEASED',r.reserved_maximum_minor_units,0,requested_evidence_hash);
+    END;
+    $function$;
+
+ THEN
         RAISE EXCEPTION 'AI usage release authorization or evidence invalid' USING ERRCODE = '42501';
       END IF;
       SELECT * INTO r FROM public.rinovyx_ai_provider_usage_reservations
