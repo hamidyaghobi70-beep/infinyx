@@ -312,8 +312,9 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         <h2 id="storefront-management-title">فروشگاه اینترنتی مستقل</h2>
         <p class="panel-sub">نشانی هر فروشگاه به شکل نامک.rinovyx.ir است. ابتدا نشانی را ذخیره کنید؛ انتشار فقط پس از تکمیل ارز، پذیرش کمیسیون و دسته‌بندی همه محصولات فعال ممکن است.</p>
         <form class="mvp-form" id="storefront-form">
-          <label>نشانی اختصاصی فروشگاه<input name="slug" maxlength="40" minlength="2" pattern="[a-z0-9][a-z0-9-]{0,38}[a-z0-9]" placeholder="my-store" required autocapitalize="off" spellcheck="false"></label>
-          <div class="wide"><button class="action-button" type="submit" id="storefront-save">ذخیره نشانی</button><p class="form-status" id="storefront-status" role="status"></p></div>
+          <label>نشانی اختصاصی فروشگاه<input name="slug" maxlength="40" minlength="2" pattern="[a-z0-9][a-z0-9-]{0,38}[a-z0-9]" placeholder="my-store" required autocapitalize="off" spellcheck="false" aria-describedby="storefront-slug-help"></label>
+          <p class="mvp-hint wide" id="storefront-slug-help">نشانی از نام فروشگاه پیشنهاد می‌شود؛ می‌توانی آن را ویرایش کنی. اگر قبلاً انتخاب شده باشد، یک نام دیگر امتحان کن.</p>
+          <div class="wide"><button class="action-button" type="submit" id="storefront-save">ذخیره نشانی و ساخت لینک</button><p class="form-status" id="storefront-status" role="status"></p></div>
         </form>
         <div class="mvp-row"><div class="mvp-row-main"><b id="storefront-current">هنوز نشانی ثبت نشده است</b><span id="storefront-url">پس از ذخیره، پیوند فروشگاه اینجا نمایش داده می‌شود.</span></div><div class="mvp-row-actions"><button type="button" id="storefront-publish">انتشار فروشگاه</button><button type="button" id="storefront-unpublish">مخفی‌کردن فروشگاه</button></div></div>
         <p class="mvp-hint">ثبت سفارش عمومی فعلاً غیرفعال است. تا زمانی که مسیر امن خرید میانجی، حفاظت از اطلاعات خریدار، رسید خصوصی و راستی‌آزمایی مستقل پرداخت تکمیل نشده، این صفحه فقط برای نمایش فروشگاه استفاده می‌شود.</p>
@@ -809,6 +810,23 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     }
   }
 
+  function suggestStorefrontSlug(name, tenantId) {
+    const letters = {
+      "ا":"a","آ":"a","أ":"a","إ":"e","ب":"b","پ":"p","ت":"t","ث":"s","ج":"j","چ":"ch","ح":"h","خ":"kh",
+      "د":"d","ذ":"z","ر":"r","ز":"z","ژ":"zh","س":"s","ش":"sh","ص":"s","ض":"z","ط":"t","ظ":"z","ع":"a",
+      "غ":"gh","ف":"f","ق":"gh","ک":"k","ك":"k","گ":"g","ل":"l","م":"m","ن":"n","و":"u","ه":"h","ۀ":"h",
+      "ة":"h","ی":"i","ي":"i","ئ":"i","ؤ":"u","ء":""," " : "-",
+      "۰":"0","۱":"1","۲":"2","۳":"3","۴":"4","۵":"5","۶":"6","۷":"7","۸":"8","۹":"9"
+    };
+    const transliterated = Array.from(String(name || "").normalize("NFKC").toLowerCase())
+      .map(character => letters[character] ?? (/[a-z0-9]/.test(character) ? character : "-"))
+      .join("");
+    const slug = transliterated.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/g, "");
+    if (slug.length >= 2) return slug;
+    const suffix = String(tenantId || "newstore").replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase() || "newstore";
+    return "store-" + suffix;
+  }
+
   function renderMvpData() {
     const canUpdateProducts=hasSelectedCapability("canUpdateProducts");
     const canUpdateCustomers=hasSelectedCapability("canUpdateCustomers");
@@ -1007,7 +1025,12 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       $("commission-policy-accept").disabled=true;
     }
     const storefrontSlugInput=$("storefront-form").elements.slug;
-    storefrontSlugInput.value=storefront?.slug??"";
+    const selectedWorkspace=workspaces.find(item=>item.tenantId===selectedTenantId);
+    const currentTenantKey=String(selectedTenantId??"");
+    if(storefront?.slug) storefrontSlugInput.value=storefront.slug;
+    else if(storefrontSlugInput.dataset.tenantId!==currentTenantKey||!storefrontSlugInput.value)
+      storefrontSlugInput.value=suggestStorefrontSlug(selectedWorkspace?.name,selectedTenantId);
+    storefrontSlugInput.dataset.tenantId=currentTenantKey;
     $("storefront-current").textContent=storefront?.status==="published"?"فروشگاه منتشر شده":storefront?.status==="suspended"?"فروشگاه تعلیق شده":storefront?.slug?"نشانی ذخیره شده؛ فروشگاه هنوز عمومی نیست":"هنوز نشانی ثبت نشده است";
     $("storefront-url").textContent=storefront?.url??"پس از ذخیره نشانی، پیوند اینجا نمایش داده می‌شود.";
     $("storefront-save").disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||storefront?.status==="published";
