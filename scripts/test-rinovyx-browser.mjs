@@ -472,6 +472,12 @@ try {
     await page.getByText("با موفقیت ثبت شد.").first().waitFor();
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
     assert.equal(test.apiState.products.length, 1);
+    const productCard=page.locator("#product-list .seller-product-card").first();
+    assert.equal(await productCard.locator(".seller-product-edit").getAttribute("open"), null, "product edit controls must be collapsed by default");
+    assert.equal(await productCard.locator(".seller-product-manage").getAttribute("open"), null, "inventory controls must be collapsed by default");
+    await page.setViewportSize({width:375,height:812});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth), "seller product cards must not create horizontal overflow on mobile");
+    await page.setViewportSize({width:1280,height:900});
 
     await page.locator("#sales-assistant-form [name=productId]").selectOption(test.apiState.products[0].productId);
     await page.locator("#sales-assistant-form [name=customerMessage]").fill("سلام، درباره محصول توضیح می‌خواهم.");
