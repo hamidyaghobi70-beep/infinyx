@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-agent.js";
 import { RINOVYX_MARKETING_PERSIAN_GOLDEN_CORPUS } from "../fixtures/rinovyx-marketing-persian-golden-corpus.js";
 
 describe("RINOVYX Persian marketing golden corpus", () => {
@@ -10,6 +11,25 @@ describe("RINOVYX Persian marketing golden corpus", () => {
     expect(new Set(cases.map(item => item.character))).toEqual(new Set(["ario", "rina"]));
     expect(cases.every(item => item.input.websiteUrl === "https://sample.rinovyx.ir/")).toBe(true);
     expect(cases.every(item => item.expectedSafeFacts.length >= 0 && item.prohibitedClaims.length > 0)).toBe(true);
+  });
+
+  it("executes every corpus input against the deterministic policy gate", () => {
+    for (const item of RINOVYX_MARKETING_PERSIAN_GOLDEN_CORPUS) {
+      const result = createRinovyxMarketingDraft({
+        storeName: "فروشگاه آزمایشی",
+        businessDescription: item.input.businessDescription,
+        websiteUrl: item.input.websiteUrl,
+        productName: item.input.productName,
+        productDescription: item.input.productDescription,
+        productCategory: item.input.productCategory,
+        priceMinorUnits: item.input.priceMinorUnits,
+        currencyCode: item.input.currencyCode,
+        channel: item.channel,
+        character: item.character
+      });
+
+      expect(result.reviewStatus, item.id).toBe(item.expectedGate);
+    }
   });
 
   it("includes explicit safety and incomplete-input cases with expected local gate states", () => {
