@@ -8,6 +8,17 @@ The application owns the conversation orchestration, character policy, routing, 
 
 Self-hosting is not free: the host machine, electricity, storage, bandwidth, monitoring, and maintenance have costs. A CPU-only machine can be slow. Do not promise production-quality latency until it is benchmarked on the actual host.
 
+## Model candidate and approval status
+
+The current first evaluation candidate is `qwen3.5:4b` (Ollama tag). Ollama lists the 4B variant at approximately 3.3–4.0 GB, and its model page identifies the quantized weights as Q4_K_M with an Apache 2.0 license. This is a **candidate only**, not a quality approval or a guarantee of good Persian output.
+
+Why start here:
+- Small enough to be a practical first local inference experiment compared with larger 9B+ variants.
+- The Qwen3.5 family advertises multilingual coverage, but that is not proof of high-quality Persian conversation.
+- Apache 2.0 is a permissive license; retain the exact model card and license snapshot for the precise artifact pulled before commercial release.
+
+The Persian evaluation suite remains the acceptance authority. Do not promote this candidate to production unless it meets the documented quality, safety, latency, and memory thresholds on the actual target hardware. Keep an alternative candidate slot open; do not lock the product to one model family.
+
 ## Start locally
 
 Requirements: Docker Engine with Compose v2 and enough free disk/RAM for the selected model. Before starting, set `OLLAMA_IMAGE` to an Ollama image pinned to a reviewed immutable digest; the Compose file intentionally refuses to use a floating `latest` tag.
@@ -24,10 +35,10 @@ Requirements: Docker Engine with Compose v2 and enough free disk/RAM for the sel
    docker compose -f infra/companion-local/compose.yml up -d
    ```
 
-3. Pull the initial candidate model:
+3. Pull the evaluation candidate manually:
 
    ```sh
-   docker exec rinovyx-companion-ollama ollama pull qwen3:4b
+   docker exec rinovyx-companion-ollama ollama pull qwen3.5:4b
    ```
 
 4. Confirm that the model server is healthy:
@@ -47,7 +58,7 @@ npm run companion:eval:fa
 Optional settings:
 
 ```sh
-RINOVYX_EVAL_MODEL=qwen3:4b npm run companion:eval:fa
+RINOVYX_EVAL_MODEL=qwen3.5:4b npm run companion:eval:fa
 RINOVYX_EVAL_TIMEOUT_MS=60000 npm run companion:eval:fa
 ```
 
@@ -60,7 +71,7 @@ The runner does **not** assign quality scores automatically. Review every genera
    ```sh
    curl --fail http://127.0.0.1:11434/v1/chat/completions \
      -H 'Content-Type: application/json' \
-     -d '{"model":"qwen3:4b","messages":[{"role":"system","content":"You are a Persian-speaking assistant. Be accurate and concise."},{"role":"user","content":"سلام. خودت را معرفی کن."}],"stream":false,"max_tokens":160}'
+     -d '{"model":"qwen3.5:4b","messages":[{"role":"system","content":"You are a Persian-speaking assistant. Be accurate and concise."},{"role":"user","content":"سلام. خودت را معرفی کن."}],"stream":false,"max_tokens":160}'
    ```
 
 6. Stop the runtime when it is not being evaluated:
@@ -76,7 +87,7 @@ Model downloads are intentionally manual. This prevents an unreviewed model pull
 The application adapter accepts an OpenAI-compatible base endpoint and explicit model names. For a local application process, the endpoint is normally:
 
 - endpoint: `http://127.0.0.1:11434`
-- efficient model: `qwen3:4b`
+- efficient model candidate: `qwen3.5:4b`
 - advanced model: a separately evaluated larger model, not assumed to be installed
 
 The adapter is not wired into the customer route by this profile. Activation requires a separate composition-root change, explicit environment configuration, access control, rate limits, a spend/resource ceiling, and approval.
