@@ -369,28 +369,31 @@ export function createRinovyxMarketingDraft(
     referral: ["پیام معرفی کوتاه", "اشتراک‌گذاری بدون ادعای تجربه", "دعوت به بررسی مستقل"],
     offline: ["عنوان و معرفی کنار محصول", "یادآوری بررسی مشخصات", "راهنمای دسترسی با QR"]
   };
+  // Use a seller-provided fact as the hook; never invent a benefit or product outcome.
+  const productFactLead = (approvedProductDescription || detail)
+    .split(/[.!؟؛\\n]/u)[0]
+    .trim()
+    .slice(0, 180) || detail.slice(0, 180);
   const channelBodies: Record<RinovyxMarketingChannel, [string, string, string]> = {
     instagram: [
-      "اگه می‌خوای در چند خط با «" + marketingProductName + "» آشنا بشی، این توضیح ثبت‌شده فروشگاه رو ببین: " + detail,
-      "پیش از انتخاب «" + marketingProductName + "»، این پرسش مهمه: چه اطلاعاتی واقعاً ثبت شده؟ پاسخ فعلی فروشگاه: " + detail,
-      "این معرفی از طرف فروشگاه «" + marketingStoreName + "» ارائه شده است. " +
-        (approvedBusinessDescription ? "درباره فروشگاه: " + approvedBusinessDescription + " " : "") +
-        "نام محصول: «" + marketingProductName + "». اطلاعات ثبت‌شده محصول: " + detail + " برای بررسی جزئیات و شرایط خرید، وارد ویترین رسمی شو: " + callToAction
+      "یک نکته برای آشنایی با «" + marketingProductName + "»: " + productFactLead + " (بر اساس توضیح ثبت‌شده فروشگاه).",
+      "قبل از انتخاب «" + marketingProductName + "»، ببین توضیح فروشگاه دقیقاً چه می‌گوید: " + detail + " این اطلاعات را با نیاز خودت تطبیق بده.",
+      "اگر می‌خواهی جزئیات بیشتری بدانی، معرفی «" + marketingProductName + "» در فروشگاه «" + marketingStoreName + "» را از ویترین رسمی بررسی کن. " + productFactLead + " " + callToAction
     ],
     website: [
-      "معرفی «" + marketingProductName + "»\n\n" + detail,
-      "اطلاعات ثبت‌شده برای بررسی «" + marketingProductName + "»:\n" + detail + "\n\nاین متن فقط معرفی اولیه است؛ مشخصات و شرایط نهایی را در صفحه رسمی فروشگاه بررسی کن.",
-      "پیش از ثبت درخواست خرید «" + marketingProductName + "»، نام محصول، توضیحات، قیمت و شرایط نمایش‌داده‌شده در صفحه رسمی را با نیازت تطبیق بده. توضیح فعلی فروشگاه: " + detail + " " + callToAction
+      "«" + marketingProductName + "» در یک نگاه\n" + productFactLead + "\n\nاین نکته از توضیحات ثبت‌شده فروشگاه برداشته شده است.",
+      "جزئیات ثبت‌شده برای ارزیابی «" + marketingProductName + "»:\n" + detail + "\n\nآیا این مشخصات با چیزی که دنبالش هستی هماهنگ است؟",
+      "پیش از ثبت درخواست خرید، توضیحات، قیمت و شرایط روز را در صفحه رسمی با نیازت تطبیق بده. نکته معرفی: " + productFactLead + " " + callToAction
     ],
     referral: [
-      "این محصول در فروشگاه «" + marketingStoreName + "» معرفی شده. اگر دوست داشتی، توضیحات ثبت‌شده‌اش رو اینجا بررسی کن: " + detail + " " + callToAction,
-      "برای آشنایی اولیه، فقط به اطلاعاتی تکیه کن که فروشگاه ثبت کرده؛ این متن تجربه یا توصیه شخصی فرستنده نیست. «" + marketingProductName + "»: " + detail,
-      "اگر این محصول به نیازت نزدیکه، خودت مشخصات و شرایط ثبت‌شده «" + marketingProductName + "» رو در صفحه رسمی بررسی کن؛ تصمیم نهایی با اطلاعات همان صفحه باشد: " + detail + " " + callToAction
+      "برای آشنایی با «" + marketingProductName + "»، این نکته را از توضیحات خود فروشگاه ببین: " + productFactLead + " " + callToAction,
+      "اگر خواستی دقیق‌تر بررسی کنی، توضیح ثبت‌شده فروشگاه این است: " + detail + " این پیام تجربه یا توصیه شخصی فرستنده نیست.",
+      "شاید این محصول با نیازت هماهنگ باشد؛ تصمیم را بر اساس مشخصات و شرایط صفحه رسمی بگیر. " + productFactLead + " " + callToAction
     ],
     offline: [
-      "«" + marketingProductName + "»\n" + detail + "\nبرای دیدن صفحه رسمی محصول، کد QR ویترین RINOVYX را اسکن کن.",
-      "اطلاعات محصول را پیش از تصمیم‌گیری بررسی کن: «" + marketingProductName + "». " + detail + "\nکد QR کنار این متن به صفحه رسمی فروشگاه هدایت می‌کند.",
-      "برای مشاهده جزئیات و شرایط به‌روز «" + marketingProductName + "»، کد QR ویترین رسمی RINOVYX را اسکن کن؛ اطلاعات صفحه مقصد را مبنای بررسی قرار بده. " + detail
+      "«" + marketingProductName + "»\n" + productFactLead + "\nبرای دیدن جزئیات، کد QR ویترین RINOVYX را اسکن کن.",
+      "پیش از انتخاب، توضیحات ثبت‌شده محصول را بخوان: " + detail + "\nکد QR کنار این متن به صفحه رسمی فروشگاه می‌رسد.",
+      "برای بررسی شرایط و جزئیات به‌روز «" + marketingProductName + "»، صفحه رسمی را باز کن. " + productFactLead + " کد QR ویترین RINOVYX را اسکن کن."
     ]
   };
   const variantAngles = variantAnglesByChannel[context.channel];
