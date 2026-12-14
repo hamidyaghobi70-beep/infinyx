@@ -160,6 +160,17 @@ describe("RINOVYX grounded marketing generation", () => {
     }
   });
 
+  it("falls back locally when model-generated copy contains decorative emoji or product stickers", async () => {
+    const model = modelReturning([
+      "مانتو با پارچه کتان؛ جزئیات جنس را پیش از انتخاب بررسی کن. 🧴",
+      "مانتو با قد ۷۰ سانتی‌متر برات مهمه؟",
+      "مانتو با پارچه کتان؛ اگر اندازه برایت مهم است، جزئیات ثبت‌شده را ببین."
+    ]);
+    const result = await new RinovyxMarketingGeneration(model).createDraft(context);
+    expect(result.mode).toBe("local_rules_no_external_ai");
+    expect(result.variants.join(" ")).not.toMatch(/\\p{Extended_Pictographic}/u);
+  });
+
   it("falls back locally when generated copy contains a prohibited claim", async () => {
     const model = modelReturning([
       "مانتو با پارچه کتان؛ خریدی تضمینی برای همه.",
