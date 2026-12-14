@@ -1,6 +1,7 @@
 import type { RinovyxMarketingProductContext } from "./rinovyx-marketing-agent.js";
 import { RINOVYX_HANA_MARKETING_AGENT } from "./rinovyx-hana-marketing-agent.js";
 import { RINOVYX_HAMID_MARKETING_AGENT } from "./rinovyx-hamid-marketing-agent.js";
+import { isRinovyxHamidPersona } from "./rinovyx-marketing-persona.js";
 
 export interface RinovyxMarketingLanguageOutput {
   readonly caption: string;
@@ -276,7 +277,7 @@ export async function generateRinovyxMarketingLanguage(
               productDescription: context.productDescription,
               productCategory: context.productCategory,
               channel: context.channel,
-              character: context.character === "ario" ? "حمید" : "هانا"
+              character: isRinovyxHamidPersona(context.character) ? "حمید" : "هانا"
             })
           }
         ]
