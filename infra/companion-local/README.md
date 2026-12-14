@@ -69,7 +69,7 @@ The adapter is not wired into the customer route by this profile. Activation req
 - Use a private network and authenticated gateway if the application runs on a different host.
 - Do not disable TLS verification or forward customer cookies, session tokens, payment details, or unrelated personal data.
 - Use synthetic test prompts until privacy review and explicit pilot approval are complete.
-- Pin the image to a reviewed version or digest before any shared or production deployment; the Compose default is for local evaluation only.
+- Keep the inference image pinned to the reviewed immutable digest used for the evaluation; do not switch back to a floating tag.
 - Model licenses and acceptable-use terms must be reviewed and recorded before commercial use.
 
 ## Acceptance gate
