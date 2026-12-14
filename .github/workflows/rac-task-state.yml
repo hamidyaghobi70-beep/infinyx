@@ -1,0 +1,38 @@
+name: RAC Task State Machine Validation
+
+on:
+  push:
+    branches:
+      - feat/rac-task-state-machine-v1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rac-task-state-machine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Type, build and deterministic task-state tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: Run RAC state-machine tests
+        run: npx vitest run test/rac/task-state.test.ts
