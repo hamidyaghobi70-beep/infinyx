@@ -58,11 +58,13 @@ Product imagery is not implemented yet; do not describe the current product list
 
 When product-image support is implemented, it must meet all of these criteria before activation:
 
-- Uploads go to private, tenant-scoped object storage through short-lived, authenticated upload authorization; never to an application-local filesystem or a public bucket by default.
+- Use tenant-scoped object keys such as `tenants/{tenant-id}/products/{product-id}/media/{asset-id}`; the object store's bucket policy and storage ACL must independently enforce tenant isolation.
+- Follow the already documented upload state machine: authorized Upload Intent → short-lived signed upload URL → private quarantine → MIME and magic-byte validation → malware scanning → image processing → `READY`. No asset may be attached to a product or delivered while quarantined or processing.
 - Server-side verification checks actual file signatures (not only browser MIME/extensions), decoded dimensions, file size, pixel count, allowed formats, and decompression-bomb limits. Reject SVG and animated formats unless separately threat-modelled and explicitly supported.
-- Generate normalized, metadata-stripped derivatives (including orientation correction) and a small thumbnail; retain the original only if product requirements and retention policy justify it.
-- Store only opaque asset IDs and verified metadata in product records. Resolve display URLs through an authorized, short-lived delivery path; do not accept arbitrary external image URLs from sellers.
-- Enforce tenant ownership on upload completion, attachment, replacement and deletion; prevent cross-tenant asset references. Audit sensitive mutations and make cleanup idempotent.
+- Generate normalized, metadata-stripped derivatives (including EXIF orientation correction) and a small thumbnail; retain the original only if product requirements and retention policy justify it.
+- Store only opaque asset IDs and verified metadata in product records. Resolve display URLs only after metadata ownership checks and authorization, using short-lived signed delivery URLs; never accept arbitrary external image URLs or client-supplied object paths.
+- Enforce tenant ownership on upload intent, completion, attachment, replacement, download and deletion; prevent cross-tenant asset references. Audit sensitive mutations and make quarantine cleanup and failed-upload cleanup idempotent.
+- Provider, bucket, CDN and runtime credential delivery remain unselected; no storage target or credentials may be assumed. When selected, use scoped short-lived workload credentials, and keep production secrets out of builds/tests.
 - Product tiles use a consistent 1:1 media stage with `object-fit: contain` on a quiet neutral graphite surface so the complete product remains visible rather than being cropped. Keep source proportions, use responsive derivatives and `srcset`/sizes, lazy-load below-the-fold images, reserve intrinsic dimensions to prevent layout shift, and provide meaningful alt text.
 - On desktop, product cards flow into a balanced responsive grid; on tablet and mobile, collapse columns without horizontal overflow. Keep image, title, price and stock status visually distinct; never let controls overlay or distort the image.
 - Provide a deliberate empty-image placeholder and clear upload/replace/remove states. A selected local preview must never be represented as saved until the server confirms the asset is verified and attached.
