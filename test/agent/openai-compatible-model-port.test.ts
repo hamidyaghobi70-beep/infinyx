@@ -34,6 +34,32 @@ describe("OpenAI-compatible marketing model transport", () => {
     })).toThrow("The model endpoint must be a valid HTTPS URL.");
   });
 
+  it("sends a bounded JSON-mode request and extracts only the model content", async () => {
+    let captured: RequestInit | undefined;
+    const model = new OpenAiCompatibleModelPort({
+      endpoint: "https://provider.example/v1/chat/completions",
+      model: "model-a",
+      apiKey: "secret",
+      fetchImplementation: async (_input, init) => {
+        captured = init;
+        return new Response(JSON.stringify({
+          choices: [{ message: { content: "{\\"bodies\\":[\\"one\\",\\"two\\",\\"three\\"]}" } }]
+        }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+    });
+    const output = await model.complete({
+      prompt: "Generate JSON.",
+      signal: new AbortController().signal,
+      deadlineAt: Date.now() + 5_000,
+      maxOutputTokens: 900
+    });
+    const body = JSON.parse(String(captured?.body)) as Record<string, unknown>;
+    expect(output).toBe('{"bodies":["one","two","three"]}');
+    expect(body.max_tokens).toBe(900);
+    expect(body.response_format).toEqual({ type: "json_object" });
+    expect(new Headers(captured?.headers).get("authorization")).toBe("Bearer secret");
+  });
+
   it("does not accept credentials embedded in an endpoint URL", () => {
     expect(() => new OpenAiCompatibleModelPort({
       endpoint: "https://user:pass@provider.example/v1/chat/completions",
