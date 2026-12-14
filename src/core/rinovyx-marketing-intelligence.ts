@@ -143,7 +143,8 @@ export function summarizeMarketingFunnel(
   let uniqueEvents = 0;
   for (const event of events) {
     if (event.campaignId !== campaignId || !event.eventId || event.eventId.length > 128 ||
-        !event.variantId || event.variantId.trim() !== event.variantId || event.variantId.length > 64 ||\n        /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(event.variantId) || seen.has(event.eventId) ||
+        !event.variantId || event.variantId.trim() !== event.variantId || event.variantId.length > 64 ||
+        /[\u0000-\u001f\u007f-\u009f]/u.test(event.variantId) || seen.has(event.eventId) ||
         !EVENT_TYPES.includes(event.type) || !Number.isFinite(Date.parse(event.occurredAt))) continue;
     seen.add(event.eventId);
     uniqueEvents += 1;
