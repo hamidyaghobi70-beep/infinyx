@@ -315,7 +315,7 @@ td{color:#fff!important;border-bottom-color:#252b30!important}
 
 
 /* Product cards: the product stays prominent; infrequent controls stay tucked away. */
-#product-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+#product-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
 .seller-product-card{
   display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
   gap:12px;min-width:0;padding:16px;border:1px solid #292f35;border-radius:14px;
@@ -351,7 +351,6 @@ td{color:#fff!important;border-bottom-color:#252b30!important}
 .seller-product-management-controls button:hover:not(:disabled){border-color:#ff6a00}
 .seller-product-management-controls button:disabled{opacity:.55;cursor:not-allowed}
 .seller-product-edit-form{margin-top:0}
-@media(max-width:980px){#product-list{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){
   #product-list{grid-template-columns:minmax(0,1fr)}
   .seller-product-card{padding:13px}
