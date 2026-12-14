@@ -128,7 +128,7 @@ describe("RINOVYX Hamid/Hana buyer conversation", () => {
     });
     expect(material.mode).toBe("safe_fallback");
     expect(material.reply.startsWith("سلام دوست عزیزم\\n\\n")).toBe(true);
-    expect(material.reply).toContain("جنس پارچه‌ای");
+    expect(material.reply).toContain("پارچه کتان");
 
     const dimensions = await service.respond({
       context,
@@ -140,7 +140,7 @@ describe("RINOVYX Hamid/Hana buyer conversation", () => {
       isFirstTurn: false
     });
     expect(dimensions.reply.startsWith("سلام دوست عزیزم")).toBe(false);
-    expect(dimensions.reply).toContain("ابعاد ۳۰ در ۲۵ سانتی‌متر");
+    expect(dimensions.reply).toContain("قد ۷۰ سانتی‌متر");
   });
 
   it("keeps local fallback inside the mediated purchase boundary", async () => {
