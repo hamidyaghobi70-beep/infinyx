@@ -84,7 +84,7 @@ const PERSIAN_STOP_WORDS = new Set(["سلام", "دوست", "عزیزم", "ای�
 
 function contentTokens(value: string): Set<string> {
   const body = normalizeText(value).replace(/^سلام دوست عزیزم/u, "");
-  return new Set((body.match(/[\\p{L}\\p{N}]{2,}/gu) ?? [])
+  return new Set((body.match(/[\p{L}\p{N}]{2,}/gu) ?? [])
     .map(token => token.toLocaleLowerCase("fa-IR"))
     .filter(token => !PERSIAN_STOP_WORDS.has(token)));
 }
