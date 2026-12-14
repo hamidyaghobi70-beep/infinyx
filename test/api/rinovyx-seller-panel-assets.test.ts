@@ -9,6 +9,9 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.status).toBe(200);
     expect(page.text).toContain('href="/rinovyx-seller-panel.css"');
     expect(page.text).toContain('src="/rinovyx-seller-navigation.js"');
+    expect(page.text).toContain("filter:drop-shadow(0 0 7px rgba(255,106,0,.18))");
+    expect(page.text).not.toContain("rgba(103,77,255,.35)");
+    expect(page.text).toContain("object-fit:contain");
   });
 
   it("serves the premium RTL design stylesheet with safe response headers", async () => {
