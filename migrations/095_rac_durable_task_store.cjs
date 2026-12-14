@@ -91,6 +91,21 @@ exports.up = pgm => {
       END IF;
 
       IF OLD.status IN ('leased','running','cancel_requested')
+         AND NEW.status IN ('leased','running','cancel_requested')
+         AND (NEW.worker_id IS DISTINCT FROM OLD.worker_id
+              OR NEW.lease_token IS DISTINCT FROM OLD.lease_token
+              OR NEW.lease_expires_at IS DISTINCT FROM OLD.lease_expires_at) THEN
+        RAISE EXCEPTION 'RAC task lease identity is immutable while a lease is active' USING ERRCODE = '23514';
+      END IF;
+
+      IF OLD.status IN ('queued','retry_wait')
+         AND NEW.status = 'leased'
+         AND (NEW.lease_expires_at <= clock_timestamp()
+              OR NEW.lease_token IS NULL OR NEW.worker_id IS NULL) THEN
+        RAISE EXCEPTION 'RAC task claim requires a fresh lease' USING ERRCODE = '23514';
+      END IF;
+
+      IF OLD.status IN ('leased','running','cancel_requested')
          AND OLD.lease_expires_at <= clock_timestamp()
          AND NEW.status NOT IN ('reconciliation_required','queued') THEN
         RAISE EXCEPTION 'Expired RAC task lease cannot authorize a worker transition' USING ERRCODE = '23514';
