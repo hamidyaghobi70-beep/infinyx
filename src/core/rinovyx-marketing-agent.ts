@@ -588,7 +588,7 @@ export function createRinovyxMarketingDraft(
         ? characterQuestionLead + "؛ " + characterQuestionFollowUp
         : missingFactPrompt,
       firstProductFact && decisionProductFact
-        ? characterDecisionLead + " " + priceContext + " برای بررسی شرایط و جزئیات، ویترین رسمی RINOVYX را ببین: " + callToAction
+        ? characterDecisionLead + " " + priceContext + " " + callToAction
         : (firstProductFact ? characterDecisionLead + " " + priceContext : summaryPrompt) + " " + callToAction
     ],
     website: [
@@ -633,7 +633,7 @@ export function createRinovyxMarketingDraft(
       "تصمیم خوب از تطبیق مشخصات با نیاز شروع می‌شود؛ نه از صفت‌های پرزرق‌وبرق."
     ],
     rina: [
-      "اگر این توضیح با چیزی که دنبالش هستی هماهنگه، جزئیات صفحه رسمی رو هم ببین.",
+      "این معرفی فقط از اطلاعات ثبت‌شده فروشگاه ساخته شده؛ امیدوارم برای بررسی محصول به کارت بیاد.",
       "هر سؤالی درباره ویژگی‌های ثبت‌نشده باقی موند، بهتره قبل از انتخاب روشنش کنی.",
       "امیدوارم این معرفی شروع ساده‌ای برای بررسی آگاهانه‌تر محصول باشه."
     ]
