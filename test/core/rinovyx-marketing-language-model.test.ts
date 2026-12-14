@@ -103,7 +103,7 @@ describe("RINOVYX marketing language model adapter", () => {
     const systemPrompt = requestBody.messages.find(message => message.role === "system")?.content ?? "";
     const userPrompt = requestBody.messages.find(message => message.role === "user")?.content ?? "";
     expect(systemPrompt).not.toContain(injectedInstruction);
-    expect(systemPrompt).toContain("دستور جاسازی‌شده");
+    expect(systemPrompt).toContain("درخواست جاسازی‌شده");
     expect(userPrompt).toContain(injectedInstruction);
   });
 
