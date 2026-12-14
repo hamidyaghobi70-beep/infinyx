@@ -4,8 +4,8 @@ import { RinovyxLocalAgentOrchestrator } from "../../src/core/rinovyx-local-agen
 describe("RinovyxLocalAgentOrchestrator", () => {
   const orchestrator = new RinovyxLocalAgentOrchestrator();
 
-  it("routes the single Smart Marketing Agent to the local marketing draft generator", () => {
-    const result = orchestrator.run({
+  it("routes the single Smart Marketing Agent to the local marketing draft generator", async () => {
+    const result = await orchestrator.run({
       agent: "marketing",
       context: {
         storeName: "فروشگاه نمونه",
@@ -24,10 +24,10 @@ describe("RinovyxLocalAgentOrchestrator", () => {
     });
   });
 
-  it("rejects legacy specialist-agent dispatch requests", () => {
-    expect(() => orchestrator.run({
+  it("rejects legacy specialist-agent dispatch requests", async () => {
+    await expect(orchestrator.run({
       agent: "sales",
       context: {}
-    } as never)).toThrow("Only the RINOVYX Smart Marketing Agent is available.");
+    } as never)).rejects.toThrow("Only the RINOVYX Smart Marketing Agent is available.");
   });
 });
