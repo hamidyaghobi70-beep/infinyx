@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import type { ModelCompletionRequest, ModelPort } from "../../src/agent/model-port.js";
+import { RinovyxMarketingGeneration } from "../../src/core/rinovyx-marketing-generation.js";
+import type { RinovyxMarketingProductContext } from "../../src/core/rinovyx-marketing-agent.js";
+
+const context: RinovyxMarketingProductContext = {
+  storeName: "فروشگاه نمونه",
+  businessDescription: "فروش پوشاک",
+  websiteUrl: "https://store.rinovyx.ir/",
+  productName: "مانتو",
+  productDescription: "پارچه کتان؛ قد ۷۰ سانتی‌متر.",
+  productCategory: "پوشاک",
+  priceMinorUnits: "1250000",
+  currencyCode: "IRR",
+  channel: "instagram",
+  character: "ario"
+};
+
+function modelReturning(bodies: string[], capture?: (request: ModelCompletionRequest) => void): ModelPort {
+  return {
+    complete: async request => {
+      capture?.(request);
+      return JSON.stringify({ bodies });
+    }
+  };
+}
+
+describe("RINOVYX grounded marketing generation", () => {
+  it("accepts three distinct, fact-anchored variants and preserves the selected character", async () => {
+    let captured: ModelCompletionRequest | undefined;
+    const model = modelReturning([
+      "مانتو با پارچه کتان؛ جزئیات جنس را پیش از انتخاب بررسی کن.",
+      "برای انتخاب مانتو، قد ۷۰ سانتی‌متر را با نیازت مقایسه کن.",
+      "مانتو با پارچه کتان؛ اگر اندازه برایت مهم است، جزئیات ثبت‌شده را ببین."
+    ], request => { captured = request; });
+    const result = await new RinovyxMarketingGeneration(model).createDraft(context);
+
+    expect(result.mode).toBe("model_generated_with_local_safety");
+    expect(result.version).toBe("0.15.0");
+    expect(result.characterName).toBe("حمید");
+    expect(result.variants).toHaveLength(3);
+    expect(new Set(result.variants).size).toBe(3);
+    expect(result.variants.every(value => value.startsWith("سلام دوست عزیزم\n\n"))).toBe(true);
+    expect(result.variants.every(value => value.endsWith(result.callToAction))).toBe(true);
+    expect(captured?.maxOutputTokens).toBe(900);
+    expect(captured?.prompt).toContain("داده غیرقابل‌اعتماد فروشنده");
+  });
+
+  it("falls back locally when generated copy contains a prohibited claim", async () => {
+    const model = modelReturning([
+      "مانتو با پارچه کتان؛ خریدی تضمینی برای همه.",
+      "برای انتخاب مانتو، قد ۷۰ سانتی‌متر را بررسی کن.",
+      "مانتو با پارچه کتان؛ جزئیات ثبت‌شده را ببین."
+    ]);
+    const result = await new RinovyxMarketingGeneration(model).createDraft(context);
+    expect(result.mode).toBe("local_rules_no_external_ai");
+  });
+
+  it("falls back locally when a variant is not anchored to seller facts", async () => {
+    const model = modelReturning([
+      "مانتو با پارچه کتان؛ برای استفاده روزانه مناسب است.",
+      "مانتو با قد ۷۰ سانتی‌متر؛ انتخابی سبک و راحت.",
+      "مانتو با پارچه کتان؛ کیفیتی ماندگار دارد."
+    ]);
+    const result = await new RinovyxMarketingGeneration(model).createDraft(context);
+    expect(result.mode).toBe("local_rules_no_external_ai");
+  });
+
+  it("keeps the zero-cost local mode when no model is configured", async () => {
+    const result = await new RinovyxMarketingGeneration().createDraft(context);
+    expect(result.mode).toBe("local_rules_no_external_ai");
+    expect(result.characterName).toBe("حمید");
+  });
+});
