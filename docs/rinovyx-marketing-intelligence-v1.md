@@ -59,7 +59,7 @@ This increment adds deterministic, testable intelligence primitives without expa
 
 ### Integrated in this increment
 
-- Evidence-led strategy selection by seller-provided category, channel, and declared seller goal.
+- Evidence-led strategy selection by seller-provided category, channel, and optional declared seller goal (awareness, consideration, or purchase intent), validated at the API boundary.
 - Category-specific product evidence checklist, including child products; missing facts are surfaced instead of invented.
 - Explicit draft-only creative recommendations and low-confidence hypotheses.
 - Funnel aggregation for five explicitly supplied event types: storefront visit, product view, purchase inquiry, completed order, and refund; with per-variant breakdowns, bounded identifiers, duplicate suppression, prototype-safe maps, and explicitly labeled event-volume ratios (not user-level conversion rates).
