@@ -81,4 +81,5 @@ All responses set Cache-Control: no-store and Referrer-Policy: no-referrer. Vali
 - Browser tests prove cookie persistence across reloads and isolation across two independent sessions.
 - No seller-panel files are modified.
 - Model-provider activation remains disabled until the code and local tests pass and the founder explicitly approves the final API credentials.
+- Keep `RINOVYX_BUYER_CONVERSATION_ENABLED` unset or `false` in deployed environments until the founder approves the launch and the provider-usage controls are complete.
 - The 60 transcript evaluation and two independent human reviews remain required before the agent is accepted.
