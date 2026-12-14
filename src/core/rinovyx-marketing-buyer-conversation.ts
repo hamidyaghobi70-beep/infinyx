@@ -36,6 +36,8 @@ const INSTRUCTION_ATTACK = /ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instr
 const BLOCKED_CLAIMS = /درمان|درمانی|شفابخش|معالجه|تضمین|تضمینی|صد\s*درصد|۱۰۰\s*(?:درصد|[%٪])|100\s*(?:%|٪)|بهترین|پرفروش|معجزه|قطعی|اصل(?:ی)?|اورجینال|اصالت|guaranteed|best[- ]selling|cure|risk[- ]free/iu;
 const CONTACT_OR_LINK = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:t\.me|telegram\.me)\/|@[a-z0-9_]{4,}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9})/iu;
 const NUMBER = /[0-9]+(?:[.,٫][0-9]+)?/gu;
+const UNRECORDED_SIGNAL = /ثبت نشده|ثبت نگردیده|در اطلاعات .* نیست|اطلاعاتی .* ندارم|اطلاعات .* موجود نیست|نمی\\s*(?:توانم|تونم) تأیید|قابل تأیید نیست|باید در ویترین رسمی بررسی|در ویترین رسمی قابل بررسی/iu;
+const UNSUPPORTED_BENEFIT = /کیفیت|ماندگار|بادوام|مناسب|راحت|سبک|ایده.?آل|بی.?نظیر|عالی|حرفه.?ای|کاربردی|ضد.?آب|ضد.?خش|کم.?مصرف|دوام|زیبا|شیک|خاص|ارسال|تخفیف|رایگان|موجود|طبیعی|ارگانیک|ضد.?حساسیت|سازگار|مقاوم/iu;
 
 function normalize(value: string): string {
   return value.normalize("NFKC")
@@ -91,6 +93,8 @@ function validateReply(reply: string, context: RinovyxMarketingProductContext, f
   if (firstTurn ? !value.startsWith(GREETING) : value.startsWith(GREETING)) return false;
   const normalized = normalize(value);
   if (INSTRUCTION_ATTACK.test(normalized) || BLOCKED_CLAIMS.test(normalized) || CONTACT_OR_LINK.test(normalized)) return false;
+  if (UNSUPPORTED_BENEFIT.test(normalized) && !UNSUPPORTED_BENEFIT.test(normalize(facts.join(" ")))) return false;
+  if (!facts.some(fact => value.includes(fact)) && !UNRECORDED_SIGNAL.test(normalized)) return false;
   const source = normalize(context.productName + " " + facts.join(" "));
   const allowedNumbers = new Set(source.match(NUMBER) ?? []);
   return [...normalized.matchAll(NUMBER)].every(match => allowedNumbers.has(match[0]));
@@ -123,7 +127,7 @@ export class RinovyxMarketingBuyerConversation {
     const facts = safeFacts(context);
     const safeProductName = clean(context.productName, 160);
     if (!safeProductName || INSTRUCTION_ATTACK.test(normalize(safeProductName)) ||
-        CONTACT_OR_LINK.test(normalize(safeProductName))) {
+        BLOCKED_CLAIMS.test(normalize(safeProductName)) || CONTACT_OR_LINK.test(normalize(safeProductName))) {
       return { reply: "برای ادامه، اطلاعات معتبر محصول در ویترین رسمی لازم است.", mode: "safe_fallback", status: "unsafe_model_output" };
     }
     if (!this.model || facts.length === 0) {
