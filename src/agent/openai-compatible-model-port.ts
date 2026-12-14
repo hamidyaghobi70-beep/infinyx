@@ -124,7 +124,7 @@ export class OpenAiCompatibleModelPort implements ModelPort {
         throw new Error("Model provider request failed with status " + response.status + ".");
       }
       const contentType = response.headers.get("content-type") ?? "";
-      if (!/^application\\/(?:json|[a-z0-9.+-]+\\+json)(?:\\s*;|$)/iu.test(contentType)) {
+      if (!/^application\/(?:json|[a-z0-9.+-]+\+json)(?:\s*;|$)/iu.test(contentType)) {
         throw new Error("Model provider returned an unsupported content type.");
       }
       const responseBody = await readBoundedResponseBody(response, 64_000);
