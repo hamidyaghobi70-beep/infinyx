@@ -253,7 +253,8 @@ exports.up = pgm => {
 
       SELECT COALESCE(sum(CASE
         WHEN state = 'SETTLED' THEN actual_cost_minor_units
-        WHEN state IN ('RESERVED','DISPATCHED','UNKNOWN_OUTCOME','RECONCILIATION_REQUIRED') THEN reserved_maximum_minor_units
+        WHEN state = 'RECONCILIATION_REQUIRED' THEN GREATEST(COALESCE(actual_cost_minor_units, 0), reserved_maximum_minor_units)
+        WHEN state IN ('RESERVED','DISPATCHED','UNKNOWN_OUTCOME') THEN reserved_maximum_minor_units
         ELSE 0 END), 0)
         INTO monthly_reserved
         FROM public.rinovyx_ai_provider_usage_reservations
