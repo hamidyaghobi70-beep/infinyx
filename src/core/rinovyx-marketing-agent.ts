@@ -371,7 +371,7 @@ export function createRinovyxMarketingDraft(
   };
   // Use a seller-provided fact as the hook; never invent a benefit or product outcome.
   const productFactLead = (approvedProductDescription || detail)
-    .split(/[.!؟؛\\n]/u)[0]
+    .split(/[.!؟؛\n]/u)[0]
     .trim()
     .slice(0, 180) || detail.slice(0, 180);
   const channelBodies: Record<RinovyxMarketingChannel, [string, string, string]> = {
