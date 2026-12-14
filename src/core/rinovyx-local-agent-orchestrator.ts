@@ -33,7 +33,7 @@ export interface RinovyxLocalAgentRequest {
   readonly context: RinovyxMarketingProductContext;
   readonly sellerGoal?: "awareness" | "consideration" | "purchase_intent";
   /** Supplied only by the tenant-authorized API composition boundary. */
-  readonly evidenceScope?: { readonly tenantId: string; readonly productId: string };
+  readonly evidenceScope?: { readonly tenantId: string; readonly productId: string; readonly observedAt: string };
 }
 
 export type RinovyxLocalAgentResult = Awaited<ReturnType<RinovyxMarketingContentGenerator["generate"]>>["draft"] & {
@@ -70,7 +70,7 @@ export class RinovyxLocalAgentOrchestrator {
                 source: "seller_description",
                 sourceId: "product:" + request.evidenceScope.productId,
                 verification: "seller_declared",
-                observedAt: new Date().toISOString()
+                observedAt: request.evidenceScope.observedAt
               }]
             : []
         })
