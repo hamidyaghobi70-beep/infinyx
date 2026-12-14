@@ -478,7 +478,7 @@ export function createRinovyxMarketingDraft(
     ],
     website: [
       firstProductFact
-        ? "«" + marketingProductName + "» در یک نگاه\n" + firstProductFact + "\n\nاین مشخصه از توضیحات ثبت‌شده فروشگاه برداشته شده است."
+        ? "«" + marketingProductName + "» در یک نگاه\n" + characterFactLead + "\n\nاین مشخصه از توضیحات ثبت‌شده فروشگاه برداشته شده است."
         : "«" + marketingProductName + "»\n\nتوضیحات محصول هنوز برای معرفی دقیق کافی نیست و باید تکمیل شود.",
       secondProductFact
         ? "جزئیات بیشتر برای ارزیابی «" + marketingProductName + "»:\n" + characterQuestionLead + "\n\nاین ویژگی را با نیاز و اولویت خودت تطبیق بده."
@@ -489,7 +489,7 @@ export function createRinovyxMarketingDraft(
     ],
     referral: [
       firstProductFact
-        ? "برای آشنایی با «" + marketingProductName + "»، این نکته ثبت‌شده را ببین: " + firstProductFact + " " + callToAction
+        ? characterFactLead + " " + callToAction
         : "اگر می‌خواهی «" + marketingProductName + "» را معرفی کنی، اول مشخصات دقیق ثبت‌شده‌اش را از فروشگاه بگیر.",
       secondProductFact
         ? characterQuestionLead + "؛ جزئیات کامل‌تر در صفحه رسمی فروشگاه است."
@@ -500,7 +500,7 @@ export function createRinovyxMarketingDraft(
     ],
     offline: [
       firstProductFact
-        ? "«" + marketingProductName + "»\n" + firstProductFact + "\nبرای دیدن جزئیات، کد QR ویترین RINOVYX را اسکن کن."
+        ? "«" + marketingProductName + "»\n" + characterFactLead + "\nبرای دیدن جزئیات، کد QR ویترین RINOVYX را اسکن کن."
         : "برای معرفی دقیق «" + marketingProductName + "»، مشخصات ثبت‌شده محصول باید تکمیل شود.",
       secondProductFact
         ? characterQuestionLead + "\nدر صفحه رسمی، جزئیات را بررسی کن."
