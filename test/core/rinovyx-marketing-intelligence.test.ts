@@ -18,6 +18,22 @@ describe("RINOVYX marketing intelligence", () => {
     expect(result.confidence).toBe("low");
   });
 
+  it("recognizes a plain material description as evidence for clothing and jewelry", () => {
+    const clothing = buildMarketingStrategy({
+      channel: "instagram",
+      productName: "مانتو لینن",
+      evidence: { category: "پوشاک", facts: ["پارچه لینن", "سایز ۳۸ تا ۴۴", "رنگ آبی"] }
+    });
+    expect(clothing.requiredEvidence).toEqual([]);
+
+    const jewelry = buildMarketingStrategy({
+      channel: "instagram",
+      productName: "دستبند",
+      evidence: { category: "زیورآلات", facts: ["ساخته‌شده از استیل", "ابعاد ۲۰ سانتی‌متر", "روش نگهداری خشک"] }
+    });
+    expect(jewelry.requiredEvidence).toEqual([]);
+  });
+
   it("recognizes natural product-fact aliases instead of falsely flagging missing evidence", () => {
     const result = buildMarketingStrategy({
       channel: "instagram",
