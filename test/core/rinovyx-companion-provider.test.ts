@@ -79,6 +79,15 @@ describe("OpenAI-compatible companion provider adapter", () => {
     await expect(provider(fetchImpl).generate(request)).rejects.not.toThrow("private-provider-detail");
   });
 
+  it("aborts an inference request when the configured deadline expires", async () => {
+    const fetchImpl = vi.fn<typeof fetch>((_input, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+    }));
+    await expect(provider(fetchImpl, { timeoutMs: 100 }).generate(request)).rejects.toThrow();
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(fetchImpl.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+  });
+
   it("rejects oversized model responses before parsing them", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => new Response("x".repeat(1_048_577), { status: 200 }));
     await expect(provider(fetchImpl).generate(request)).rejects.toThrow(/size limit/u);
