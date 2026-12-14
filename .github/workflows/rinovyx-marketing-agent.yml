@@ -27,7 +27,7 @@ on:
       - "test/core/rinovyx-product-evidence.test.ts"
       - "test/core/rinovyx-controlled-learning.test.ts"
       - "src/core/rinovyx-local-agent-orchestrator.ts"
-      - "test/core/rinovyx-marketing-intelligence.test.ts test/core/rinovyx-product-evidence.test.ts test/core/rinovyx-controlled-learning.test.ts"
+      - "test/core/rinovyx-marketing-intelligence.test.ts"
       - "docs/rinovyx-marketing-intelligence-v1.md"
       - "src/core/rinovyx-local-agent-orchestrator.ts"
       - "src/core/rinovyx-marketing-language-model.ts"
@@ -74,4 +74,4 @@ jobs:
       - name: Type check application
         run: npm run typecheck
       - name: Run focused marketing agent tests
-        run: npx vitest run test/core/rinovyx-marketing-agent.test.ts test/core/rinovyx-local-agent-orchestrator.test.ts test/core/rinovyx-marketing-language-model.test.ts test/core/rinovyx-marketing-live-benchmark.test.ts test/core/rinovyx-marketing-intelligence.test.ts test/api/rinovyx-marketing-agent-router.test.ts test/agent/postgres-ai-provider-usage-ledger.test.ts test/security/rinovyx-ai-provider-usage-ledger-migration.test.ts
+        run: npx vitest run test/core/rinovyx-marketing-agent.test.ts test/core/rinovyx-local-agent-orchestrator.test.ts test/core/rinovyx-marketing-language-model.test.ts test/core/rinovyx-marketing-live-benchmark.test.ts test/core/rinovyx-marketing-intelligence.test.ts test/core/rinovyx-product-evidence.test.ts test/core/rinovyx-controlled-learning.test.ts test/api/rinovyx-marketing-agent-router.test.ts test/agent/postgres-ai-provider-usage-ledger.test.ts test/security/rinovyx-ai-provider-usage-ledger-migration.test.ts
