@@ -6,6 +6,7 @@ const base = {
   tenant_id: "tenant-001",
   task_type: "marketing.draft",
   input_ref: "campaign:123",
+  payload_version: 2,
   idempotency_key: "request-key-123456",
   status: "queued" as const,
   version: "2",
@@ -26,6 +27,7 @@ describe("RAC PostgreSQL task row mapping", () => {
     expect(task.taskId).toBe(base.task_id);
     expect(task.scope).toEqual({ kind: "tenant", tenantId: "tenant-001" });
     expect(task.version).toBe(2);
+    expect(task.payloadVersion).toBe(2);
     expect(task.createdAt).toBe("2026-12-14T11:00:00.000Z");
     expect(task.lease).toBeUndefined();
   });
