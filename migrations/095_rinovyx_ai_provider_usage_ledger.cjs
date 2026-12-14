@@ -453,21 +453,6 @@ exports.up = pgm => {
     END;
     $function$;
 
- THEN
-        RAISE EXCEPTION 'AI usage release authorization or evidence invalid' USING ERRCODE = '42501';
-      END IF;
-      SELECT * INTO r FROM public.rinovyx_ai_provider_usage_reservations
-       WHERE tenant_id=requested_tenant_id AND reservation_id=requested_reservation_id FOR UPDATE;
-      IF NOT FOUND THEN RAISE EXCEPTION 'AI reservation not found' USING ERRCODE = 'P0002'; END IF;
-      IF r.state = 'RELEASED' THEN RETURN; END IF;
-      IF r.state <> 'RESERVED' THEN RAISE EXCEPTION 'Only a proven pre-dispatch reservation may be released' USING ERRCODE = '55000'; END IF;
-      UPDATE public.rinovyx_ai_provider_usage_reservations SET state='RELEASED', updated_at=clock_timestamp()
-       WHERE tenant_id=requested_tenant_id AND reservation_id=requested_reservation_id;
-      INSERT INTO public.rinovyx_ai_provider_usage_events(
-        event_id,tenant_id,reservation_id,event_type,reserved_amount_minor_units,actual_amount_minor_units,evidence_hash
-      ) VALUES (gen_random_uuid(),r.tenant_id,r.reservation_id,'RELEASED',r.reserved_maximum_minor_units,0,requested_evidence_hash);
-    END;
-    $function$;
 
     REVOKE ALL ON FUNCTION public.rinovyx_reserve_ai_provider_usage(text,varchar,varchar,varchar,uuid) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.rinovyx_mark_ai_provider_usage_dispatched(text,uuid) FROM PUBLIC;
