@@ -70,7 +70,7 @@ describe("RINOVYX grounded marketing generation", () => {
 
   it("rejects prohibited claims even when zero-width characters are inserted", async () => {
     const model = modelReturning([
-      "مانتو با پارچه کتان؛ تضمین\\u200bشده برای همه.",
+      "مانتو با پارچه کتان؛ تضمین\u200bشده برای همه.",
       "برای انتخاب مانتو، قد ۷۰ سانتی‌متر را بررسی کن.",
       "مانتو با پارچه کتان؛ جزئیات ثبت‌شده را ببین."
     ]);
