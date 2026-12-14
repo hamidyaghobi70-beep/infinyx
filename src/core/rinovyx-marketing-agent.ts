@@ -200,28 +200,28 @@ function buildFactLedHook(
   const normalized = normalizeSellerClaimText(fact);
   if (/(سانتی.?متر|میلی.?متر|ابعاد|اندازه|سایز|ظرفیت|وزن|حجم|(?:\d|[۰-۹٠-٩])+\s*(?:در|×|x)\s*(?:\d|[۰-۹٠-٩])+)/u.test(normalized)) {
     return character === "ario"
-      ? "اندازه ثبت‌شده: " + fact
-      : "دنبال اندازه دقیق هستی؟ این مشخصه رو ببین: " + fact;
+      ? "اندازه ثبت‌شده برای «" + productName + "»: " + fact
+      : "دنبال اندازه دقیق «" + productName + "» هستی؟ این مشخصه رو ببین: " + fact;
   }
   if (/(جنس|متریال|پارچه|چرم|فلز|چوب|سرامیک|پنبه|پلی.?استر)/u.test(normalized)) {
     return character === "ario"
       ? "جنس ثبت‌شده برای «" + productName + "»: " + fact
-      : "اگه جنس محصول برات مهمه، این نکته رو ببین: " + fact;
+      : "اگه جنس «" + productName + "» برات مهمه، این نکته رو ببین: " + fact;
   }
   if (/(ترکیبات|مواد اولیه|ترکیب|حساسیت.?زا)/u.test(normalized)) {
     return character === "ario"
-      ? "ترکیبات ثبت‌شده: " + fact
-      : "ترکیبات برات مهمه؟ فروشگاه این موارد رو ثبت کرده: " + fact;
+      ? "ترکیبات ثبت‌شده برای «" + productName + "»: " + fact
+      : "ترکیبات «" + productName + "» برات مهمه؟ فروشگاه این موارد رو ثبت کرده: " + fact;
   }
   if (/(رنگ|مدل|طرح|نقش)/u.test(normalized)) {
     return character === "ario"
-      ? "رنگ و مدل ثبت‌شده: " + fact
-      : "اگه رنگ و مدل برات مهمه، این مشخصات رو ببین: " + fact;
+      ? "رنگ و مدل ثبت‌شده برای «" + productName + "»: " + fact
+      : "اگه رنگ و مدل «" + productName + "» برات مهمه، این مشخصات رو ببین: " + fact;
   }
   if (/(بافت|سبک|نرم|روزانه)/u.test(normalized)) {
     return character === "ario"
       ? "ویژگی ثبت‌شده برای «" + productName + "»: " + fact
-      : "بافت محصول برات مهمه؟ این توضیح ثبت‌شده رو ببین: " + fact;
+      : "بافت «" + productName + "» برات مهمه؟ این توضیح ثبت‌شده رو ببین: " + fact;
   }
   return character === "ario"
     ? "نکته قابل اتکا درباره «" + productName + "»: " + fact
@@ -486,7 +486,7 @@ export function createRinovyxMarketingDraft(
   const characterDecisionLead = decisionProductFact
     ? (character === "ario"
       ? decisionFactCountLabel + " ثبت‌شده درباره «" + marketingProductName + "»: " + decisionFactSummary + "؛ معیار تصمیم: " + categoryReviewHint
-      : "حالا " + decisionFactCountLabel + " درباره «" + marketingProductName + "» رو با چیزی که دنبالش هستی مقایسه کن: " + decisionFactSummary)
+      : decisionFactCountLabel + " درباره «" + marketingProductName + "» رو با چیزی که دنبالش هستی مقایسه کن: " + decisionFactSummary)
     : (character === "ario"
       ? "برای «" + marketingProductName + "»، " + categoryReviewHint + " را هم از فروشگاه بپرس."
       : "یه نگاه هم به " + categoryReviewHint + " بنداز تا انتخابت درباره «" + marketingProductName + "» کامل‌تر بشه.");
