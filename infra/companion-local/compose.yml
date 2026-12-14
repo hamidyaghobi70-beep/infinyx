@@ -2,7 +2,7 @@ name: rinovyx-companion-local
 
 services:
   ollama:
-    image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
+    image: ${OLLAMA_IMAGE:?Set OLLAMA_IMAGE to a reviewed immutable image reference}
     container_name: rinovyx-companion-ollama
     restart: unless-stopped
     ports:
