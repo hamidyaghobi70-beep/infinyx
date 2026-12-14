@@ -41,7 +41,7 @@ describe("RinovyxLocalAgentOrchestrator", () => {
     const unscoped = await orchestrator.run({ agent: "marketing", context });
     expect(unscoped.productEvidence).toBeNull();
     const scoped = await orchestrator.run({
-      agent: "marketing", context, evidenceScope: { tenantId: "tenant-a", productId: "product-a" }
+      agent: "marketing", context, evidenceScope: { tenantId: "tenant-a", productId: "product-a", observedAt: "2026-12-15T00:00:00.000Z" }
     });
     expect(scoped.productEvidence?.tenantId).toBe("tenant-a");
     expect(scoped.productEvidence?.productId).toBe("product-a");
