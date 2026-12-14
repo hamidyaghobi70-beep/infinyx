@@ -88,8 +88,8 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(hanaCopy).toContain("اگه جنس محصول برات مهمه");
     expect(hanaCopy).toContain("حالا دو نکته ثبت‌شده");
     expect(hamidCopy).not.toBe(hanaCopy);
-    expect(hamid.variants.every(value => value.startsWith("سلام دوست عزیزم\\n\\n"))).toBe(true);
-    expect(hana.variants.every(value => value.startsWith("سلام دوست عزیزم\\n\\n"))).toBe(true);
+    expect(hamid.variants.every(value => value.startsWith("سلام دوست عزیزم\n\n"))).toBe(true);
+    expect(hana.variants.every(value => value.startsWith("سلام دوست عزیزم\n\n"))).toBe(true);
   });
 
   it("keeps grounded drafts structurally safe across V1 product groups, channels, and characters", () => {
