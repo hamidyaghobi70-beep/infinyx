@@ -38,7 +38,7 @@ describe("RinovyxLocalAgentOrchestrator", () => {
   });
 
   it("blocks prompt injection in seller-controlled product facts before model invocation", async () => {
-    const provider = vi.spyOn(languageModel, "generateRinovyxMarketingLanguage");
+    const provider = languageProvider.generate;
     const result = await orchestrator.run({
       agent: "marketing",
       context: {
@@ -61,7 +61,7 @@ describe("RinovyxLocalAgentOrchestrator", () => {
   });
 
   it("blocks price details embedded in free-text product descriptions before provider invocation", async () => {
-    const provider = vi.spyOn(languageModel, "generateRinovyxMarketingLanguage");
+    const provider = languageProvider.generate;
     const result = await orchestrator.run({
       agent: "marketing",
       context: {
