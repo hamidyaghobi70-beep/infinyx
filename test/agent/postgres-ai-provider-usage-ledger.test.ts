@@ -9,7 +9,7 @@ import {
 } from "../../src/agent/postgres-ai-provider-usage-ledger.js";
 
 function fakeTransaction(rows: unknown[] = []) {
-  const query = vi.fn(async () => rows);
+  const query = vi.fn(async (_sql: string, _values?: readonly unknown[]) => rows);
   return { transaction: { query } as unknown as TenantTransaction, query };
 }
 
