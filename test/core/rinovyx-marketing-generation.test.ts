@@ -168,7 +168,7 @@ describe("RINOVYX grounded marketing generation", () => {
     ]);
     const result = await new RinovyxMarketingGeneration(model).createDraft(context);
     expect(result.mode).toBe("local_rules_no_external_ai");
-    expect(result.variants.join(" ")).not.toMatch(/\\p{Extended_Pictographic}/u);
+    expect(result.variants.join(" ")).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 
   it("falls back locally when generated copy contains a prohibited claim", async () => {
