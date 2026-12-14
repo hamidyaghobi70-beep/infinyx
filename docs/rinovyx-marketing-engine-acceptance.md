@@ -9,6 +9,7 @@ This gate defines when the Hamid/Hana marketing engine may be called ready. Pass
 - Keep the product name and at least one recorded product fact in each variant.
 - Adapt the copy to Instagram, website, referral, or offline use.
 - Use the selected character's voice throughout the body, not only in the greeting or sign-off.
+- Keep the copy clean: no decorative emoji, product stickers, or product-name badges in any channel.
 - Do not invent a price, CTA destination, contact channel, customer review, discount, availability, delivery promise, or product benefit.
 
 ## 2. Character acceptance
