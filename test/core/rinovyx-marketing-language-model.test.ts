@@ -22,7 +22,6 @@ const validOutput = {
     "سلام دوست عزیزم\n\nشرایط ثبت‌شده فروشگاه را پیش از انتخاب ببین."
   ],
   variantAngles: ["معرفی", "اطلاعات", "بررسی"],
-  callToAction: "برای دیدن جزئیات محصول، صفحه فروشگاه را بررسی کن."
 };
 
 describe("RINOVYX marketing language model adapter", () => {
@@ -54,8 +53,9 @@ describe("RINOVYX marketing language model adapter", () => {
     await expect(generateRinovyxMarketingLanguage(context)).resolves.toEqual(validOutput);
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0][0]).toBe("https://provider.example/v1/chat/completions");
-    expect(fetchMock.mock.calls[0][1].redirect).toBe("error");
-    expect(JSON.stringify(fetchMock.mock.calls[0][1].body)).not.toContain("shop.rinovyx.ir");
+    const requestOptions = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(requestOptions.redirect).toBe("error");
+    expect(String(requestOptions.body)).not.toContain("shop.rinovyx.ir");
   });
 
   it("rejects malformed or unsafe provider output", async () => {
