@@ -2,7 +2,7 @@
 
 ## Status
 
-Implementation contract and status record for the buyer-facing conversation API. Migration 095 now adds durable session/message persistence and narrowly scoped database functions. The public buyer-conversation router and storefront chat client are implemented. Both are disabled by default and mount only when `RINOVYX_BUYER_CONVERSATION_ENABLED=true`; the client is injected into storefront HTML by a separate middleware without modifying the seller-owned storefront router. The model provider remains optional and disabled unless an approved `ModelPort` is injected. No live provider call or external publication is enabled.
+Implementation contract and status record for the buyer-facing conversation API. Migration 095 now adds durable session/message persistence and narrowly scoped database functions. The public buyer-conversation router and storefront chat client are implemented. Both are disabled by default and mount only when `RINOVYX_BUYER_CONVERSATION_ENABLED=true`; the client is injected into storefront HTML by a separate middleware without modifying the seller-owned storefront router. Live model-provider injection is intentionally unavailable in this router until tenant-aware usage reservation, budget enforcement, token settlement and unknown-outcome reconciliation are implemented and the founder explicitly approves provider activation. No live provider call or external publication is enabled.
 
 ## Boundaries
 
