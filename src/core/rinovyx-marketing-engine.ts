@@ -2,9 +2,10 @@ import { getCurrencyMetadata } from "../money/iso4217.js";
 import { isValidRinovyxStorefrontSlug } from "./rinovyx-storefront-host.js";
 import { RINOVYX_HANA_MARKETING_AGENT } from "./rinovyx-hana-marketing-agent.js";
 import { RINOVYX_HAMID_MARKETING_AGENT } from "./rinovyx-hamid-marketing-agent.js";
+import { resolveRinovyxCanonicalPersona, type RinovyxCharacter } from "./rinovyx-marketing-persona.js";
 
 export type RinovyxMarketingChannel = "instagram" | "website" | "referral" | "offline";
-export type RinovyxCharacter = "ario" | "rina";
+export type { RinovyxCharacter } from "./rinovyx-marketing-persona.js";
 
 export interface RinovyxMarketingProductContext {
   readonly storeName: string;
@@ -345,8 +346,9 @@ export function createRinovyxMarketingDraft(
   const detail = approvedProductDescription || (claimReviewReasons.length > 0
     ? "عامل اطلاعات ثبت‌شده درباره «" + marketingProductName + "» را تا زمان تکمیل داده‌های معتبر از محتوای تبلیغاتی کنار می‌گذارد."
     : "هنوز اطلاعات «" + marketingProductName + "» کامل نیست. بعد از تکمیل مشخصات می‌تونی جزئیاتش رو در صفحه فروشگاه ببینی.");
-  const character: RinovyxCharacter = context.character ?? "rina";
-  const persona = character === "ario"
+  const character: RinovyxCharacter = context.character ?? "hana";
+  const canonicalPersona = resolveRinovyxCanonicalPersona(character);
+  const persona = canonicalPersona === "hamid"
     ? RINOVYX_HAMID_MARKETING_AGENT
     : RINOVYX_HANA_MARKETING_AGENT;
   const characterName = persona.displayName;
