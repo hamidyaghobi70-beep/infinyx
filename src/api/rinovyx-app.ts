@@ -7,6 +7,7 @@ import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-rou
 import { createRinovyxPublicStorefrontRouter } from "./rinovyx-public-storefront-router.js";
 import { createRinovyxBuyerOrderCaseRouter } from "./rinovyx-buyer-order-case-router.js";
 import { createRinovyxBuyerConversationRouter } from "./rinovyx-buyer-conversation-router.js";
+import { rinovyxBuyerConversationWidgetMiddleware } from "./rinovyx-buyer-conversation-widget-middleware.js";
 
 export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router"> & {
   /** Optional provider port; omitted by default so buyer conversations use safe local fallback only. */
@@ -31,10 +32,13 @@ export async function createRinovyxAuthenticatedApiApp(
     companionRateLimitStore
   );
   const publicRouter = Router();
+  publicRouter.use(rinovyxBuyerConversationWidgetMiddleware);
   publicRouter.use(createRinovyxPublicStorefrontRouter(options.pool));
   publicRouter.use(createRinovyxBuyerOrderCaseRouter(options.pool));
-  publicRouter.use(createRinovyxBuyerConversationRouter(options.pool, {
-    ...(options.buyerConversationModel ? { model: options.buyerConversationModel } : {})
-  }));
+  if (process.env.RINOVYX_BUYER_CONVERSATION_ENABLED === "true") {
+    publicRouter.use(createRinovyxBuyerConversationRouter(options.pool, {
+      ...(options.buyerConversationModel ? { model: options.buyerConversationModel } : {})
+    }));
+  }
   return createAuthenticatedApiApp({ ...options, router, publicRouter });
 }
