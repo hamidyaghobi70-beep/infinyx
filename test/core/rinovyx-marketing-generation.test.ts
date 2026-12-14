@@ -13,7 +13,8 @@ const context: RinovyxMarketingProductContext = {
   priceMinorUnits: "1250000",
   currencyCode: "IRR",
   channel: "instagram",
-  character: "ario"
+  character: "ario",
+  variationKey: "request-test-nonce"
 };
 
 function modelReturning(bodies: string[], capture?: (request: ModelCompletionRequest) => void): ModelPort {
@@ -44,6 +45,8 @@ describe("RINOVYX grounded marketing generation", () => {
     expect(result.variants.every(value => value.endsWith(result.callToAction))).toBe(true);
     expect(captured?.maxOutputTokens).toBe(900);
     expect(captured?.prompt).toContain("داده غیرقابل‌اعتماد فروشنده");
+    expect(captured?.prompt).toContain("request-test-nonce");
+    expect(captured?.prompt).toContain("شوخ‌طبعی ظریف");
     expect(captured?.prompt).not.toContain("فروش پوشاک");
     expect(result.safetyNotes.join(" ")).toContain("فقط نام محصول، ویژگی‌های ثبت‌شده محصول و کانال انتخاب‌شده");
   });
@@ -63,6 +66,16 @@ describe("RINOVYX grounded marketing generation", () => {
       "مانتو با پارچه کتان؛ کیفیتی ماندگار دارد.",
       "مانتو با قد ۷۰ سانتی‌متر؛ جزئیات اندازه را بررسی کن.",
       "مانتو با پارچه کتان؛ انتخاب را با مشخصات ثبت‌شده تطبیق بده."
+    ]);
+    const result = await new RinovyxMarketingGeneration(model).createDraft(context);
+    expect(result.mode).toBe("local_rules_no_external_ai");
+  });
+
+  it("rejects unsupported numbers even when they contain a source number as a substring", async () => {
+    const model = modelReturning([
+      "مانتو با پارچه کتان؛ شماره مدل ۱۷۰ را بررسی کن.",
+      "برای انتخاب مانتو، قد ۷۰ سانتی‌متر را با نیازت مقایسه کن.",
+      "مانتو با پارچه کتان؛ جزئیات ثبت‌شده را ببین."
     ]);
     const result = await new RinovyxMarketingGeneration(model).createDraft(context);
     expect(result.mode).toBe("local_rules_no_external_ai");
