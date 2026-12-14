@@ -7,7 +7,7 @@ export interface RinovyxLocalTurn {
 
 export interface RinovyxLocalReply {
   readonly characterId: RinovyxCompanionCharacterId;
-  readonly characterName: "آریو" | "رینا";
+  readonly characterName: "حمید" | "هانا";
   readonly matched: boolean;
   readonly intent:
     | "greeting"
@@ -68,8 +68,8 @@ const RULES: readonly Rule[] = [
   {
     intent: "identity",
     pattern: /تو کی هستی|اسمت چیه|انسانی|واقعی هستی|هوش مصنوعی هستی|رباتی/u,
-    ario: "من آریو هستم؛ شخصیت مجازی هوش مصنوعی RINOVYX. باهوش، دقیق و اهل تحلیل‌ام و گاهی هم شوخی مؤدبانه می‌کنم.",
-    rina: "من رینا هستم؛ یک شخصیت مجازی هوش مصنوعی از RINOVYX. سعی می‌کنم مهربان، صمیمی و باحوصله کنارت باشم."
+    ario: "من حمید هستم؛ شخصیت مجازی هوش مصنوعی RINOVYX. باهوش، دقیق و اهل تحلیل‌ام و گاهی هم شوخی مؤدبانه می‌کنم.",
+    rina: "من هانا هستم؛ یک شخصیت مجازی هوش مصنوعی از RINOVYX. سعی می‌کنم مهربان، صمیمی و باحوصله کنارت باشم."
   },
   {
     intent: "capabilities",
@@ -80,8 +80,8 @@ const RULES: readonly Rule[] = [
   {
     intent: "greeting",
     pattern: /^(سلام|درود|صبح بخیر|عصر بخیر|شب بخیر|سلام علیکم)( .*)?$/u,
-    ario: "سلام! آریو اینجاست. امروز چه موضوعی رو می‌خوای بررسی کنیم؟",
-    rina: "سلام دوست خوبم! رینا اینجاست. حالت چطوره؟ دوست داری درباره چی صحبت کنیم؟"
+    ario: "سلام! حمید اینجاست. امروز چه موضوعی رو می‌خوای بررسی کنیم؟",
+    rina: "سلام دوست خوبم! هانا اینجاست. حالت چطوره؟ دوست داری درباره چی صحبت کنیم؟"
   },
   {
     intent: "thanks",
@@ -164,7 +164,7 @@ const RULES: readonly Rule[] = [
 ];
 
 export function respondLocally(turn: RinovyxLocalTurn): RinovyxLocalReply {
-  const characterName = turn.characterId === "ario" ? "آریو" : "رینا";
+  const characterName = turn.characterId === "ario" ? "حمید" : "هانا";
   const message = typeof turn.message === "string" ? turn.message.slice(0, 4000) : "";
   const normalized = normalizePersian(message);
   const rule = normalized ? RULES.find(candidate => candidate.pattern.test(normalized)) : undefined;
@@ -197,8 +197,8 @@ export function respondLocally(turn: RinovyxLocalTurn): RinovyxLocalReply {
     matched: false,
     intent: "fallback",
     reply: turn.characterId === "ario"
-      ? "حرفت رو گرفتم. برای اینکه بی‌ربط جواب ندم، یک نکته بیشتر بگو: دنبال اطلاعاتی، پیشنهاد عملی، یا فقط می‌خوای درباره‌اش گپ بزنیم؟"
-      : "می‌خوام درست متوجه منظورت بشم. کمی بیشتر برام تعریف می‌کنی؟ می‌تونیم فقط گپ بزنیم یا با هم دنبال یک راه‌حل ساده بگردیم.",
+      ? `جالبه؛ گفتی «${message.slice(0, 180)}». می‌خوام درست متوجه منظورت بشم: کدوم بخشش برات مهم‌تره؟ می‌تونی از همون‌جا ادامه بدی.`
+      : `دارم گوش می‌دم. گفتی «${message.slice(0, 180)}». دوست داری بیشتر از اتفاق یا فکری که پشت این حرفته برام بگی؟`,
     engine: "local-rules"
   };
 }
