@@ -4,19 +4,24 @@ on:
   push:
     branches:
       - feat/rinovyx-marketing-agent-quality-20261213
+      - feat/rinovyx-marketing-agent-auto-review-20261214
+      - feat/rinovyx-marketing-llm-provider-20261214
       - feat/rinovyx-marketing-agent-final-copy-20261214
       - feat/rinovyx-marketing-agent-strategy-engine-20261213
-      - feat/rinovyx-marketing-agent-auto-review-20261214
   pull_request:
     branches:
       - integration/rinovyx-v1-technical-candidate-20261213
       - feat/rinovyx-marketing-agent-quality-20261213
       - feat/rinovyx-marketing-agent-final-copy-20261214
+      - feat/rinovyx-marketing-agent-auto-review-20261214
     paths:
       - "src/core/rinovyx-marketing-agent.ts"
       - "src/core/rinovyx-local-agent-orchestrator.ts"
+      - "src/core/rinovyx-marketing-language-model.ts"
       - "src/api/rinovyx-marketing-agent-router.ts"
       - "test/core/rinovyx-marketing-agent.test.ts"
+      - "test/core/rinovyx-local-agent-orchestrator.test.ts"
+      - "test/core/rinovyx-marketing-language-model.test.ts"
       - "test/api/rinovyx-marketing-agent-router.test.ts"
       - ".github/workflows/rinovyx-marketing-agent.yml"
       - "package.json"
@@ -48,4 +53,4 @@ jobs:
       - name: Type check application
         run: npm run typecheck
       - name: Run focused marketing agent tests
-        run: npx vitest run test/core/rinovyx-marketing-agent.test.ts test/api/rinovyx-marketing-agent-router.test.ts
+        run: npx vitest run test/core/rinovyx-marketing-agent.test.ts test/core/rinovyx-local-agent-orchestrator.test.ts test/core/rinovyx-marketing-language-model.test.ts test/api/rinovyx-marketing-agent-router.test.ts
