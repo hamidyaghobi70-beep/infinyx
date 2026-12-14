@@ -20,6 +20,39 @@ function validateEndpoint(value) {
   return url.toString().replace(/\/$/u, "");
 }
 
+async function readBoundedResponse(response) {
+  const declaredLength = Number(response.headers.get("content-length") ?? 0);
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_RESPONSE_BYTES) {
+    await response.body?.cancel();
+    throw new Error("Inference response exceeded 1 MiB.");
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new Error("Inference response exceeded 1 MiB.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const combined = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(combined);
+}
+
 function extractText(payload) {
   const text = payload?.choices?.[0]?.message?.content;
   if (typeof text !== "string" || !text.trim()) throw new Error("Inference returned an empty response.");
@@ -110,10 +143,7 @@ export async function runEvaluation({
         })
       });
       if (!response.ok) throw new Error(`Inference failed with HTTP ${response.status} for case ${testCase.id}.`);
-      const body = await response.text();
-      if (new TextEncoder().encode(body).byteLength > MAX_RESPONSE_BYTES) {
-        throw new Error(`Inference response exceeded 1 MiB for case ${testCase.id}.`);
-      }
+      const body = await readBoundedResponse(response);
       let payload;
       try { payload = JSON.parse(body); } catch { throw new Error(`Inference returned invalid JSON for case ${testCase.id}.`); }
       const actual = extractText(payload);
