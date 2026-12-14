@@ -2,7 +2,7 @@
 
 ## Status
 
-Design contract for the buyer-facing conversation API. This document does not claim that durable sessions or the public chat UI are implemented. The current conversation core is an in-process service; the public storefront currently has no buyer-chat endpoint.
+Implementation contract and status record for the buyer-facing conversation API. Migration 095 now adds durable session/message persistence and narrowly scoped database functions. The public buyer-conversation router is implemented and mounted on the unauthenticated public API composition. The browser-facing chat UI and cookie-persistence browser tests are not yet implemented. The model provider remains disabled by default; no live provider call or external publication is enabled.
 
 ## Boundaries
 
