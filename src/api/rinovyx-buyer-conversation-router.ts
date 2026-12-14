@@ -137,9 +137,9 @@ export function createRinovyxBuyerConversationRouter(
     const sessionId = randomUUID();
     const digest = Buffer.from(issued.tokenDigest, "hex");
     void pool.query<CreatedSessionRow>(
-      \`SELECT * FROM public.rinovyx_create_buyer_conversation_session(
+      `SELECT * FROM public.rinovyx_create_buyer_conversation_session(
         $1::text, $2::uuid, $3::uuid, $4::bytea, $5::text
-      )\`,
+      )`,
       [slug, body.productId, sessionId, digest, body.character ?? "hana"]
     ).then(result => {
       const row = result.rows[0];
@@ -178,19 +178,19 @@ export function createRinovyxBuyerConversationRouter(
       const turnId = randomUUID();
 
       void pool.query<BuyerContextRow>(
-        \`SELECT * FROM public.rinovyx_get_buyer_conversation_context($1::uuid, $2::bytea)\`,
+        `SELECT * FROM public.rinovyx_get_buyer_conversation_context($1::uuid, $2::bytea)`,
         [sessionId, tokenDigest]
       ).then(async contextResult => {
         const contextRow = contextResult.rows[0];
         if (!contextRow) { response.status(404).json({ error: "buyer_conversation_not_found" }); return; }
         await pool.query(
-          \`SELECT * FROM public.rinovyx_append_buyer_conversation_message(
+          `SELECT * FROM public.rinovyx_append_buyer_conversation_message(
             $1::uuid, $2::bytea, $3::uuid, $4::uuid, 'buyer', $5::text
-          )\`,
+          )`,
           [sessionId, tokenDigest, randomUUID(), turnId, body.message]
         );
         const historyResult = await pool.query<BuyerMessageRow>(
-          \`SELECT * FROM public.rinovyx_read_buyer_conversation_messages($1::uuid, $2::bytea)\`,
+          `SELECT * FROM public.rinovyx_read_buyer_conversation_messages($1::uuid, $2::bytea)`,
           [sessionId, tokenDigest]
         );
         const historyRows = historyResult.rows;
@@ -209,9 +209,9 @@ export function createRinovyxBuyerConversationRouter(
           isFirstTurn: historyRows.length <= 1
         });
         await pool.query(
-          \`SELECT * FROM public.rinovyx_append_buyer_conversation_message(
+          `SELECT * FROM public.rinovyx_append_buyer_conversation_message(
             $1::uuid, $2::bytea, $3::uuid, $4::uuid, 'assistant', $5::text
-          )\`,
+          )`,
           [sessionId, tokenDigest, randomUUID(), turnId, result.reply]
         );
         response.status(200).json({
@@ -241,12 +241,12 @@ export function createRinovyxBuyerConversationRouter(
       if (!digest) { response.status(404).json({ error: "buyer_conversation_not_found" }); return; }
       const tokenDigest = Buffer.from(digest, "hex");
       void pool.query<BuyerContextRow>(
-        \`SELECT * FROM public.rinovyx_get_buyer_conversation_context($1::uuid, $2::bytea)\`,
+        `SELECT * FROM public.rinovyx_get_buyer_conversation_context($1::uuid, $2::bytea)`,
         [sessionId, tokenDigest]
       ).then(async contextResult => {
         if (!contextResult.rows[0]) { response.status(404).json({ error: "buyer_conversation_not_found" }); return; }
         const result = await pool.query<BuyerMessageRow>(
-          \`SELECT * FROM public.rinovyx_read_buyer_conversation_messages($1::uuid, $2::bytea)\`,
+          `SELECT * FROM public.rinovyx_read_buyer_conversation_messages($1::uuid, $2::bytea)`,
           [sessionId, tokenDigest]
         );
         response.status(200).json({
