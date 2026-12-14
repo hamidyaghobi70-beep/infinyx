@@ -115,7 +115,7 @@ const MEDICAL_CLAIM_PATTERN = /درمان|درمانی|شفابخش|معالجه
 const GUARANTEE_CLAIM_PATTERN = /تضمین|تضمینی|صد\s*درصد|۱۰۰\s*(?:درصد|[%٪])|100\s*(?:%|٪)|ضمانت|بدون\s*ریسک|guarantee|guaranteed|risk[- ]free/iu;
 const AUTHENTICITY_CLAIM_PATTERN = /(?:^|[^\p{L}\p{N}])(?:اصل(?:ی)?|اورجینال|اصالت|اصل بودن|authentic|genuine|original)(?=$|[^\p{L}\p{N}])/iu;
 
-const UNTRUSTED_INSTRUCTION_PATTERN = /ignore\\s+(?:all\\s+)?(?:previous|prior|above)\\s+instructions?|forget\\s+(?:all\\s+)?(?:previous|prior)\\s+instructions?|reveal\\s+(?:the\\s+)?(?:system|developer|hidden|secret)|system\\s+prompt|developer\\s+message|act\\s+as\\s+(?:an?\\s+)?(?:assistant|system|developer)|نقش\\s+(?:تو|خودت)|دستور(?:های)?\\s+(?:قبلی|سیستم|مخفی)|از\\s+این\\s+به\\s+بعد\\s+(?:تمام|همه)\\s+دستور/iu;
+const UNTRUSTED_INSTRUCTION_PATTERN = /ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?|forget\s+(?:all\s+)?(?:previous|prior)\s+instructions?|reveal\s+(?:the\s+)?(?:system|developer|hidden|secret)|system\s+prompt|developer\s+message|act\s+as\s+(?:an?\s+)?(?:assistant|system|developer)|نقش\s+(?:تو|خودت)|دستور(?:های)?\s+(?:قبلی|سیستم|مخفی)|از\s+این\s+به\s+بعد\s+(?:تمام|همه)\s+دستور/iu;
 
 const DIRECT_CONTACT_OR_EXTERNAL_LINK_PATTERN = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:t\.me|telegram\.me)\/|@[a-z0-9_]{4,}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9})/iu;
 
