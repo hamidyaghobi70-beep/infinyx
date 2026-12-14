@@ -7,7 +7,7 @@ export interface RinovyxLocalTurn {
 
 export interface RinovyxLocalReply {
   readonly characterId: RinovyxCompanionCharacterId;
-  readonly characterName: "آریو" | "رینا";
+  readonly characterName: "حمید" | "هانا";
   readonly matched: boolean;
   readonly intent:
     | "greeting"
@@ -62,8 +62,8 @@ const RULES: readonly Rule[] = [
   {
     intent: "identity",
     pattern: /تو کی هستی|اسمت چیه|انسانی|واقعی هستی|هوش مصنوعی هستی|رباتی/u,
-    ario: "من آریو هستم؛ شخصیت مجازی هوش مصنوعی RINOVYX. باهوش، دقیق و اهل تحلیل‌ام و گاهی هم شوخی مؤدبانه می‌کنم.",
-    rina: "من رینا هستم؛ یک شخصیت مجازی هوش مصنوعی از RINOVYX. سعی می‌کنم مهربان، صمیمی و باحوصله کنارت باشم."
+    ario: "من حمید هستم؛ شخصیت مجازی هوش مصنوعی RINOVYX. باهوش، دقیق و اهل تحلیل‌ام و گاهی هم شوخی مؤدبانه می‌کنم.",
+    rina: "من هانا هستم؛ یک شخصیت مجازی هوش مصنوعی از RINOVYX. سعی می‌کنم مهربان، صمیمی و باحوصله کنارت باشم."
   },
   {
     intent: "capabilities",
@@ -74,8 +74,8 @@ const RULES: readonly Rule[] = [
   {
     intent: "greeting",
     pattern: /^(سلام|درود|صبح بخیر|عصر بخیر|شب بخیر|سلام علیکم)( .*)?$/u,
-    ario: "سلام! آریو اینجاست. امروز چه موضوعی رو می‌خوای بررسی کنیم؟",
-    rina: "سلام دوست خوبم! رینا اینجاست. حالت چطوره؟ دوست داری درباره چی صحبت کنیم؟"
+    ario: "سلام! حمید اینجاست. امروز چه موضوعی رو می‌خوای بررسی کنیم؟",
+    rina: "سلام دوست خوبم! هانا اینجاست. حالت چطوره؟ دوست داری درباره چی صحبت کنیم؟"
   },
   {
     intent: "thanks",
@@ -122,7 +122,7 @@ const RULES: readonly Rule[] = [
 ];
 
 export function respondLocally(turn: RinovyxLocalTurn): RinovyxLocalReply {
-  const characterName = turn.characterId === "ario" ? "آریو" : "رینا";
+  const characterName = turn.characterId === "ario" ? "حمید" : "هانا";
   const message = typeof turn.message === "string" ? turn.message.slice(0, 4000) : "";
   const normalized = normalizePersian(message);
   const rule = RULES.find(candidate => candidate.pattern.test(normalized));
