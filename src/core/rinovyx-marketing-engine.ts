@@ -1,5 +1,7 @@
 import { getCurrencyMetadata } from "../money/iso4217.js";
 import { isValidRinovyxStorefrontSlug } from "./rinovyx-storefront-host.js";
+import { RINOVYX_HANA_MARKETING_AGENT } from "./rinovyx-hana-marketing-agent.js";
+import { RINOVYX_HAMID_MARKETING_AGENT } from "./rinovyx-hamid-marketing-agent.js";
 
 export type RinovyxMarketingChannel = "instagram" | "website" | "referral" | "offline";
 export type RinovyxCharacter = "ario" | "rina";
@@ -344,18 +346,11 @@ export function createRinovyxMarketingDraft(
     ? "عامل اطلاعات ثبت‌شده درباره «" + marketingProductName + "» را تا زمان تکمیل داده‌های معتبر از محتوای تبلیغاتی کنار می‌گذارد."
     : "هنوز اطلاعات «" + marketingProductName + "» کامل نیست. بعد از تکمیل مشخصات می‌تونی جزئیاتش رو در صفحه فروشگاه ببینی.");
   const character: RinovyxCharacter = context.character ?? "rina";
-  const characterName = character === "ario" ? "حمید" : "هانا";
-  const greetings: [string, string, string] = character === "ario"
-    ? [
-        "سلام دوست عزیزم، بیایید نکته‌های مهم محصول را دقیق بررسی کنیم.",
-        "سلام دوست عزیزم، اول اطلاعات واقعی را جدا می‌کنیم و از حدس‌زدن پرهیز می‌کنیم.",
-        "سلام دوست عزیزم، آماده‌ای مشخصات محصول را روشن و دقیق مرور کنیم؟"
-      ]
-    : [
-        "سلام دوست عزیزم، امیدوارم روزت پر از اتفاق‌های خوب باشه.",
-        "سلام دوست عزیزم، بیا با هم یک معرفی ساده و دلنشین برای محصولت آماده کنیم.",
-        "سلام دوست عزیزم، با هم ویژگی‌های محصولت رو روشن و خلاقانه معرفی می‌کنیم."
-      ];
+  const persona = character === "ario"
+    ? RINOVYX_HAMID_MARKETING_AGENT
+    : RINOVYX_HANA_MARKETING_AGENT;
+  const characterName = persona.displayName;
+  const greetings = persona.localOpenings;
   const productSticker = selectProductSticker(marketingProductCategory, marketingProductName);
   const categoryGuidance = getCategoryMarketingGuidance(marketingProductCategory);
   const callToAction = buildCallToAction(destinationUrl, marketingProductName);
