@@ -7,55 +7,120 @@ export interface RinovyxMarketingLanguageOutput {
 }
 
 const MAX_OUTPUT_CHARS = 12_000;
-const UNSAFE_OUTPUT = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9}|درمان قطعی|تضمین صددرصد|صددرصد تضمین|معجزه درمانی)/iu;
+const DEFAULT_TIMEOUT_MS = 60_000;
+const MIN_TIMEOUT_MS = 5_000;
+const MAX_TIMEOUT_MS = 90_000;
+const UNSAFE_OUTPUT = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:^|\s)@[\w.]{2,}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9}|درمان\s+قطعی|تضمین\s+صددرصد|صددرصد\s+تضمین|معجزه\s+درمانی|بدون\s+هیچ\s+عارضه|تضمین\s+نتیجه)/iu;
+const PERSIAN_LETTER = /[\u0622-\u06CC]/gu;
+const LATIN_TOKEN = /[A-Za-z][A-Za-z0-9._+-]*/gu;
 
-function readConfig(): { endpoint: string; apiKey: string; model: string; timeoutMs: number } | null {
+interface ProviderConfig {
+  readonly endpoint: string;
+  readonly apiKey: string;
+  readonly model: string;
+  readonly timeoutMs: number;
+}
+
+function readConfig(): ProviderConfig | null {
   const apiKey = process.env.RINOVYX_MARKETING_LLM_API_KEY?.trim();
   const model = process.env.RINOVYX_MARKETING_LLM_MODEL?.trim();
   const baseUrl = process.env.RINOVYX_MARKETING_LLM_BASE_URL?.trim();
   if (!apiKey || !model || !baseUrl) return null;
+
   let parsed: URL;
-  try { parsed = new URL(baseUrl); } catch { return null; }
-  if (parsed.protocol !== "https:" && parsed.hostname !== "localhost" && parsed.hostname !== "127.0.0.1") return null;
-  const endpoint = parsed.pathname.replace(/\/$/u, "").endsWith("/chat/completions")
-    ? parsed.toString()
-    : new URL(parsed.pathname.replace(/\/$/u, "") + "/chat/completions", parsed.origin).toString();
-  const timeout = Number(process.env.RINOVYX_MARKETING_LLM_TIMEOUT_MS ?? "12000");
-  return { endpoint, apiKey, model, timeoutMs: Number.isFinite(timeout) ? Math.min(30_000, Math.max(2_000, timeout)) : 12_000 };
+  try {
+    parsed = new URL(baseUrl);
+  } catch {
+    return null;
+  }
+
+  const isLocalHttp = parsed.protocol === "http:" &&
+    (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1" || parsed.hostname === "[::1]");
+  if ((parsed.protocol !== "https:" && !isLocalHttp) ||
+      !parsed.hostname || parsed.username || parsed.password || parsed.search || parsed.hash) {
+    return null;
+  }
+
+  const path = parsed.pathname.replace(/\/+$/u, "");
+  const endpoint = path.endsWith("/chat/completions")
+    ? new URL(path, parsed.origin).toString()
+    : new URL(`${path}/chat/completions`.replace(/^\/\/chat/u, "/chat"), parsed.origin).toString();
+
+  const configuredTimeout = Number(process.env.RINOVYX_MARKETING_LLM_TIMEOUT_MS ?? DEFAULT_TIMEOUT_MS);
+  const timeoutMs = Number.isFinite(configuredTimeout)
+    ? Math.min(MAX_TIMEOUT_MS, Math.max(MIN_TIMEOUT_MS, Math.trunc(configuredTimeout)))
+    : DEFAULT_TIMEOUT_MS;
+
+  return { endpoint, apiKey, model, timeoutMs };
 }
 
-function parseOutput(value: unknown): RinovyxMarketingLanguageOutput | null {
+function normalizeText(value: string): string {
+  return value.normalize("NFC").replace(/^\uFEFF/u, "").replace(/^[\u200B-\u200D\u2060]+/u, "").trim();
+}
+
+function hasPersianNaturalLanguage(text: string, context: RinovyxMarketingProductContext): boolean {
+  const normalized = normalizeText(text);
+  const persianLetters = normalized.match(PERSIAN_LETTER)?.length ?? 0;
+  if (persianLetters < 12) return false;
+
+  const knownLatinTokens = new Set<string>();
+  const sourceFacts = [
+    context.storeName,
+    context.businessDescription,
+    context.productName,
+    context.productDescription,
+    context.productCategory
+  ].filter((value): value is string => typeof value === "string");
+  for (const fact of sourceFacts) {
+    for (const token of fact.match(LATIN_TOKEN) ?? []) knownLatinTokens.add(token.toLocaleLowerCase("en"));
+  }
+
+  const unapprovedLatinTokens = (normalized.match(LATIN_TOKEN) ?? [])
+    .filter(token => !knownLatinTokens.has(token.toLocaleLowerCase("en")));
+  const unapprovedLatinLetters = unapprovedLatinTokens.reduce((sum, token) => sum + token.replace(/[^A-Za-z]/gu, "").length, 0);
+  return persianLetters / (persianLetters + unapprovedLatinLetters) >= 0.72;
+}
+
+function parseOutput(value: unknown, context: RinovyxMarketingProductContext): RinovyxMarketingLanguageOutput | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
-  const caption = typeof record.caption === "string" ? record.caption.trim() : "";
+  if (Object.keys(record).sort().join(",") !== "caption,variantAngles,variants") return null;
+
+  const caption = typeof record.caption === "string" ? normalizeText(record.caption) : "";
   const variants = record.variants;
   const angles = record.variantAngles;
-  if (!caption || caption.length > 3_000 || !caption.startsWith("سلام دوست عزیزم") || caption.includes("RINOVYX") ||
+  if (!caption || caption.length > 3_000 ||
+      !caption.startsWith("سلام دوست عزیزم") ||
       !Array.isArray(variants) || variants.length !== 3 ||
-      !variants.every(item => typeof item === "string" && item.trim().length > 0 && item.length <= 1_500) ||
+      !variants.every(item => typeof item === "string" && normalizeText(item).length > 0 && item.length <= 1_500) ||
       !Array.isArray(angles) || angles.length !== 3 ||
-      !angles.every(item => typeof item === "string" && item.trim().length > 0 && item.length <= 100)) return null;
-  const allText = [caption, ...variants].join("\n");
-  if (allText.length > MAX_OUTPUT_CHARS || UNSAFE_OUTPUT.test(allText) ||
-      !variants.every(item => (item as string).trim().startsWith("سلام دوست عزیزم")) ||
-      variants.some(item => (item as string).includes("RINOVYX"))) return null;
-  return {
-    caption,
-    variants: variants.map(item => (item as string).trim()) as unknown as readonly [string, string, string],
-    variantAngles: angles.map(item => (item as string).trim()) as unknown as readonly [string, string, string]
-  };
+      !angles.every(item => typeof item === "string" && normalizeText(item).length > 0 && item.length <= 100)) return null;
+
+  const normalizedVariants = variants.map(item => normalizeText(item as string)) as [string, string, string];
+  const normalizedAngles = angles.map(item => normalizeText(item as string)) as [string, string, string];
+  const allText = [caption, ...normalizedVariants].join("\n");
+  if (allText.length > MAX_OUTPUT_CHARS ||
+      /rinovyx/iu.test(allText) ||
+      UNSAFE_OUTPUT.test(allText) ||
+      ![caption, ...normalizedVariants].every(item =>
+        item.startsWith("سلام دوست عزیزم") && hasPersianNaturalLanguage(item, context))) {
+    return null;
+  }
+
+  return { caption, variants: normalizedVariants, variantAngles: normalizedAngles };
 }
 
 /**
  * Optional OpenAI-compatible Chat Completions adapter.
- * No provider is contacted unless all three environment variables are configured.
- * Seller data is minimized to product/store marketing facts; no customer or financial records are sent.
+ * Provider calls are disabled unless all required secrets are configured.
+ * Only seller/product marketing facts are sent; customer and financial records are excluded.
  */
 export async function generateRinovyxMarketingLanguage(
   context: RinovyxMarketingProductContext
 ): Promise<RinovyxMarketingLanguageOutput | null> {
   const config = readConfig();
   if (!config) return null;
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), config.timeoutMs);
   try {
@@ -69,19 +134,21 @@ export async function generateRinovyxMarketingLanguage(
       signal: controller.signal,
       body: JSON.stringify({
         model: config.model,
-        temperature: 0.4,
+        temperature: 0.35,
         response_format: { type: "json_object" },
         messages: [
           {
             role: "system",
             content: [
-              "You are the RINOVYX Smart Marketing Agent for Iranian small online sellers.",
-              "Write natural Persian marketing copy. Every caption must begin exactly with «سلام دوست عزیزم».",
-              "Never include the RINOVYX product/brand name in the caption body.",
-              "Use only facts explicitly present in the supplied product context. Never invent quality, origin, certification, health, performance, scarcity, discounts or customer reviews.",
-              "Do not make medical, guaranteed-result, authenticity or absolute claims. Do not output phone numbers, social handles, email addresses or external URLs.",
-              "Do not invent prices, URLs, contact details, or calls to action.",
-              "Return only a JSON object with caption, variants (exactly 3 strings), and variantAngles (exactly 3 short strings). Do not produce a call to action; the application supplies it."
+              "تو عامل بازاریابی هوشمند فارسی‌زبان برای کسب‌وکارهای کوچک ایرانی هستی.",
+              "تمام متن‌های مشتری‌محور را با فارسی طبیعی، روان، دقیق و غیرترجمه‌ای بنویس.",
+              "هر کپشن و هر نسخه جایگزین باید دقیقاً با «سلام دوست عزیزم» آغاز شود.",
+              "نام برند RINOVYX را در متن کپشن یا نسخه‌های جایگزین نیاور.",
+              "فقط از واقعیت‌هایی استفاده کن که صریحاً در اطلاعات محصول و فروشگاه آمده‌اند؛ هیچ ویژگی، کیفیت، مبدأ، گواهی، نتیجه، کمیابی، تخفیف یا نظر مشتری را جعل نکن.",
+              "ادعای پزشکی، تضمین نتیجه، ادعای مطلق، اطلاعات تماس، شناسه شبکه اجتماعی یا نشانی اینترنتی تولید نکن.",
+              "قیمت و دعوت به اقدام نساز؛ برنامه آن‌ها را با داده معتبر و کد محلی اضافه می‌کند.",
+              "سه نسخه جایگزین باید از نظر زاویه معرفی واقعاً متفاوت باشند، نه صرفاً بازنویسی واژه‌به‌واژه.",
+              "فقط یک شیء JSON با کلیدهای caption، variants (دقیقاً سه رشته) و variantAngles (دقیقاً سه رشته کوتاه) برگردان."
             ].join(" ")
           },
           {
@@ -99,6 +166,7 @@ export async function generateRinovyxMarketingLanguage(
         ]
       })
     });
+
     if (!response.ok) return null;
     const payload: unknown = await response.json();
     if (!payload || typeof payload !== "object") return null;
@@ -106,10 +174,16 @@ export async function generateRinovyxMarketingLanguage(
     if (!Array.isArray(choices) || !choices[0] || typeof choices[0] !== "object") return null;
     const message = (choices[0] as { message?: { content?: unknown } }).message;
     if (typeof message?.content !== "string" || message.content.length > MAX_OUTPUT_CHARS) return null;
+
     let decoded: unknown;
-    try { decoded = JSON.parse(message.content); } catch { return null; }
-    return parseOutput(decoded);
+    try {
+      decoded = JSON.parse(message.content);
+    } catch {
+      return null;
+    }
+    return parseOutput(decoded, context);
   } catch {
+    // Includes timeout, abort, network, JSON decoding, and provider transport failures.
     return null;
   } finally {
     clearTimeout(timeout);
