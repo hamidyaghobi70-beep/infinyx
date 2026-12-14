@@ -6,6 +6,7 @@ on:
       - feat/rinovyx-marketing-agent-quality-20261213
       - feat/rinovyx-marketing-agent-auto-review-20261214
       - feat/rinovyx-marketing-llm-provider-20261214
+      - feat/rinovyx-marketing-llm-quality-20261214
       - feat/rinovyx-marketing-agent-final-copy-20261214
       - feat/rinovyx-marketing-agent-strategy-engine-20261213
   pull_request:
@@ -14,6 +15,7 @@ on:
       - feat/rinovyx-marketing-agent-quality-20261213
       - feat/rinovyx-marketing-agent-final-copy-20261214
       - feat/rinovyx-marketing-agent-auto-review-20261214
+      - feat/rinovyx-marketing-llm-provider-20261214
     paths:
       - "src/core/rinovyx-marketing-agent.ts"
       - "src/core/rinovyx-local-agent-orchestrator.ts"
