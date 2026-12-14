@@ -28,6 +28,34 @@ function tokenCount(value: unknown): number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : 0;
 }
 
+const MAX_SYSTEM_INSTRUCTION_CHARS = 12_000;
+const MAX_MESSAGES = 24;
+const MAX_MESSAGE_CHARS = 8_000;
+const MAX_TOTAL_INPUT_CHARS = 32_000;
+const MAX_OUTPUT_TOKENS = 2_048;
+
+function validateModelRequest(request: RinovyxModelRequest): void {
+  if (!Number.isSafeInteger(request.maxOutputTokens) || request.maxOutputTokens < 1 || request.maxOutputTokens > MAX_OUTPUT_TOKENS) {
+    throw new TypeError(`Model output token limit must be between 1 and ${MAX_OUTPUT_TOKENS}.`);
+  }
+  if (typeof request.systemInstruction !== "string" || request.systemInstruction.length === 0 || request.systemInstruction.length > MAX_SYSTEM_INSTRUCTION_CHARS) {
+    throw new TypeError("Model system instruction is empty or exceeds the size limit.");
+  }
+  if (!Array.isArray(request.messages) || request.messages.length === 0 || request.messages.length > MAX_MESSAGES) {
+    throw new TypeError(`Model request must contain between 1 and ${MAX_MESSAGES} messages.`);
+  }
+  let totalInputChars = request.systemInstruction.length;
+  for (const message of request.messages) {
+    if ((message.role !== "user" && message.role !== "assistant") || typeof message.content !== "string" || message.content.length === 0 || message.content.length > MAX_MESSAGE_CHARS) {
+      throw new TypeError("Model message is invalid or exceeds the per-message size limit.");
+    }
+    totalInputChars += message.content.length;
+    if (totalInputChars > MAX_TOTAL_INPUT_CHARS) {
+      throw new TypeError("Model request exceeds the total input size limit.");
+    }
+  }
+}
+
 function responseText(payload: ChatCompletionPayload): string {
   const value = payload.choices?.[0]?.message?.content;
   if (typeof value !== "string" || !value.trim()) {
@@ -72,6 +100,7 @@ export class OpenAiCompatibleCompanionProvider implements RinovyxCompanionModelP
   }
 
   async generate(request: RinovyxModelRequest): Promise<RinovyxModelResponse> {
+    validateModelRequest(request);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.options.timeoutMs);
     try {
