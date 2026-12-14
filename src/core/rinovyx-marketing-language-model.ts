@@ -23,6 +23,9 @@ interface ProviderConfig {
 }
 
 function readConfig(): ProviderConfig | null {
+  // External processing is opt-in; credentials alone must never activate the provider.
+  if (process.env.RINOVYX_MARKETING_LLM_ENABLED !== "true") return null;
+
   const apiKey = process.env.RINOVYX_MARKETING_LLM_API_KEY?.trim();
   const model = process.env.RINOVYX_MARKETING_LLM_MODEL?.trim();
   const baseUrl = process.env.RINOVYX_MARKETING_LLM_BASE_URL?.trim();
