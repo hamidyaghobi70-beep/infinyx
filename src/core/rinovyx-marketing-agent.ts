@@ -379,9 +379,9 @@ export function createRinovyxMarketingDraft(
       "اگر این محصول به نیازت نزدیکه، خودت مشخصات و شرایط ثبت‌شده «" + marketingProductName + "» رو در صفحه رسمی بررسی کن؛ تصمیم نهایی با اطلاعات همان صفحه باشد: " + detail + " " + callToAction
     ],
     offline: [
-      "«" + marketingProductName + "»\n" + detail + "\nبرای دیدن صفحه رسمی محصول، کد QR ویترین RINOVYX را اسکن کن.",
+      "«" + marketingProductName + "»\n" + detail + "\nبرای دیدن صفحه رسمی محصول، کد QR کنار این متن را اسکن کن.",
       "اطلاعات محصول را پیش از تصمیم‌گیری بررسی کن: «" + marketingProductName + "». " + detail + "\nکد QR کنار این متن به صفحه رسمی فروشگاه هدایت می‌کند.",
-      "برای مشاهده جزئیات و شرایط به‌روز «" + marketingProductName + "»، کد QR ویترین رسمی RINOVYX را اسکن کن؛ اطلاعات صفحه مقصد را مبنای بررسی قرار بده. " + detail
+      "برای مشاهده جزئیات و شرایط به‌روز «" + marketingProductName + "»، کد QR کنار محصول را اسکن کن؛ اطلاعات صفحه مقصد را مبنای بررسی قرار بده. " + detail
     ]
   };
   const variantAngles = variantAnglesByChannel[context.channel];
