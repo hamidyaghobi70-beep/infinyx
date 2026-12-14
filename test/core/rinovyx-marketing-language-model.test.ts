@@ -21,11 +21,27 @@ const validOutput = {
     "سلام دوست عزیزم\n\nبرای آشنایی بیشتر توضیحات محصول را بخوان.",
     "سلام دوست عزیزم\n\nشرایط ثبت‌شده فروشگاه را پیش از انتخاب ببین."
   ],
-  variantAngles: ["معرفی", "اطلاعات", "بررسی"],
+  variantAngles: ["معرفی", "اطلاعات", "بررسی"]
 };
+
+function configureProvider(baseUrl = "https://provider.example/v1"): void {
+  vi.stubEnv("RINOVYX_MARKETING_LLM_BASE_URL", baseUrl);
+  vi.stubEnv("RINOVYX_MARKETING_LLM_API_KEY", "test-secret");
+  vi.stubEnv("RINOVYX_MARKETING_LLM_MODEL", "test-model");
+}
+
+function mockProviderOutput(output: unknown) {
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ choices: [{ message: { content: JSON.stringify(output) } }] })
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
 
 describe("RINOVYX marketing language model adapter", () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -41,15 +57,9 @@ describe("RINOVYX marketing language model adapter", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("accepts a structurally valid Persian response", async () => {
-    vi.stubEnv("RINOVYX_MARKETING_LLM_BASE_URL", "https://provider.example/v1");
-    vi.stubEnv("RINOVYX_MARKETING_LLM_API_KEY", "test-secret");
-    vi.stubEnv("RINOVYX_MARKETING_LLM_MODEL", "test-model");
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ choices: [{ message: { content: JSON.stringify(validOutput) } }] })
-    });
-    vi.stubGlobal("fetch", fetchMock);
+  it("accepts a structurally valid natural Persian response", async () => {
+    configureProvider();
+    const fetchMock = mockProviderOutput(validOutput);
     await expect(generateRinovyxMarketingLanguage(context)).resolves.toEqual(validOutput);
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0][0]).toBe("https://provider.example/v1/chat/completions");
@@ -58,23 +68,74 @@ describe("RINOVYX marketing language model adapter", () => {
     expect(String(requestOptions.body)).not.toContain("shop.rinovyx.ir");
   });
 
-  it("rejects malformed or unsafe provider output", async () => {
-    vi.stubEnv("RINOVYX_MARKETING_LLM_BASE_URL", "https://provider.example/v1");
-    vi.stubEnv("RINOVYX_MARKETING_LLM_API_KEY", "test-secret");
-    vi.stubEnv("RINOVYX_MARKETING_LLM_MODEL", "test-model");
-    const unsafe = { ...validOutput, caption: "سلام دوست عزیزم\n\nدرمان قطعی با این محصول" };
+  it("allows a Latin product token only when it exists in trusted product context", async () => {
+    configureProvider();
+    const latinProductContext = { ...context, productName: "کابل USB-C" };
+    const output = {
+      ...validOutput,
+      caption: "سلام دوست عزیزم\n\nاین کابل USB-C برای اتصال دستگاه‌های سازگار معرفی شده است."
+    };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ choices: [{ message: { content: JSON.stringify(unsafe) } }] })
+      json: async () => ({ choices: [{ message: { content: JSON.stringify(output) } }] })
     }));
+    await expect(generateRinovyxMarketingLanguage(latinProductContext)).resolves.toEqual(output);
+  });
+
+  it("rejects English or mostly Latin output even when it has the required opening", async () => {
+    configureProvider();
+    const output = {
+      ...validOutput,
+      caption: "سلام دوست عزیزم\n\nThis product is a great choice for your daily needs."
+    };
+    mockProviderOutput(output);
     await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
   });
 
-  it("falls back on provider HTTP failures", async () => {
-    vi.stubEnv("RINOVYX_MARKETING_LLM_BASE_URL", "https://provider.example/v1");
-    vi.stubEnv("RINOVYX_MARKETING_LLM_API_KEY", "test-secret");
-    vi.stubEnv("RINOVYX_MARKETING_LLM_MODEL", "test-model");
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }));
+  it("rejects malformed, extra-field, or unsafe provider output", async () => {
+    configureProvider();
+    const unsafe = { ...validOutput, caption: "سلام دوست عزیزم\n\nدرمان قطعی با این محصول" };
+    mockProviderOutput(unsafe);
     await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+
+    const withExtraField = { ...validOutput, internalReasoning: "unexpected" };
+    mockProviderOutput(withExtraField);
+    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+  });
+
+  it("rejects provider URLs containing credentials, query strings, or fragments", async () => {
+    configureProvider("https://user:password@provider.example/v1?token=leak#fragment");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("supports a full Chat Completions endpoint without duplicating its path", async () => {
+    configureProvider("https://provider.example/v1/chat/completions/");
+    const fetchMock = mockProviderOutput(validOutput);
+    await expect(generateRinovyxMarketingLanguage(context)).resolves.toEqual(validOutput);
+    expect(fetchMock.mock.calls[0][0]).toBe("https://provider.example/v1/chat/completions");
+  });
+
+  it("rejects provider redirects and HTTP failures", async () => {
+    configureProvider();
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 503 });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    expect((fetchMock.mock.calls[0][1] as RequestInit).redirect).toBe("error");
+  });
+
+  it("aborts a slow provider request and safely returns null", async () => {
+    configureProvider();
+    vi.stubEnv("RINOVYX_MARKETING_LLM_TIMEOUT_MS", "5000");
+    const fetchMock = vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const pending = generateRinovyxMarketingLanguage(context);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await expect(pending).resolves.toBeNull();
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 });
