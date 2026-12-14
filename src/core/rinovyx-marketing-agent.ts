@@ -334,9 +334,9 @@ export function createRinovyxMarketingDraft(
     ? "اطلاعات ثبت‌شده درباره «" + marketingProductName + "» پیش از استفاده تبلیغاتی نیاز به بررسی و مستندات معتبر داره."
     : "هنوز اطلاعات «" + marketingProductName + "» کامل نیست. بعد از تکمیل مشخصات می‌تونی جزئیاتش رو در صفحه فروشگاه ببینی.");
   const greetings: [string, string, string] = [
-    "سلام دوست نازنینم، لحظهات پر از شادی و اتفاقای قشنگ باشه 🌸❤️",
-    "سلام دوست خوبم، امیدوارم امروزت پر از حس خوب باشه 🌷✨",
-    "سلام به روی ماهت، لحظهات به شادی و دلت پر از آرامش ❤️🌺"
+    "سلام دوست عزیزم",
+    "سلام دوست عزیزم",
+    "سلام دوست عزیزم"
   ];
   const productSticker = selectProductSticker(marketingProductCategory, marketingProductName);
   const categoryGuidance = getCategoryMarketingGuidance(marketingProductCategory);
