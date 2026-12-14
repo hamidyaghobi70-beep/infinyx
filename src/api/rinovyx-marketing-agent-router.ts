@@ -162,11 +162,14 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         readonly context?: unknown;
         readonly usageGuard?: unknown;
         readonly sellerGoal?: unknown;
+        readonly evidenceScope?: unknown;
       };
       if (!operationPayload.context || typeof operationPayload.context !== "object" ||
           !operationPayload.usageGuard || typeof operationPayload.usageGuard !== "object" ||
           (operationPayload.sellerGoal !== undefined &&
-            (typeof operationPayload.sellerGoal !== "string" || !SELLER_GOALS.has(operationPayload.sellerGoal)))) {
+            (typeof operationPayload.sellerGoal !== "string" || !SELLER_GOALS.has(operationPayload.sellerGoal))) ||
+          !operationPayload.evidenceScope || typeof operationPayload.evidenceScope !== "object" ||
+          Array.isArray(operationPayload.evidenceScope)) {
         throw new TypeError("Marketing context and durable usage guard are required.");
       }
       return orchestrator.run({
@@ -174,7 +177,8 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         context: operationPayload.context as RinovyxMarketingProductContext,
         ...(operationPayload.sellerGoal === undefined ? {} : {
           sellerGoal: operationPayload.sellerGoal as "awareness" | "consideration" | "purchase_intent"
-        })
+        }),
+        evidenceScope: operationPayload.evidenceScope as { readonly tenantId: string; readonly productId: string }
       }, operationPayload.usageGuard as RinovyxMarketingUsageGuard);
     }
   });
@@ -260,6 +264,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         payload: {
           context,
           sellerGoal,
+          evidenceScope: { tenantId, productId },
           usageGuard: createMarketingUsageGuard({
             pool: tenantPool,
             principal,
