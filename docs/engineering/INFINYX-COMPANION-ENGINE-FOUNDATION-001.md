@@ -31,7 +31,7 @@ A self-hosted model is not cost-free to run: compute, hosting, bandwidth, and op
 1. Add a local inference runtime profile for a model that can be legally used and commercially deployed, with no public exposure by default.
 2. Add provider contract and conversation integration tests against that runtime using synthetic prompts only.
 3. Add a controlled evaluation suite for Persian fluency, long-turn coherence, character separation, safety, latency, and resource use.
-4. Add voice as separate speech-to-text and text-to-speech adapters after text inference is stable; keep both replaceable.
+4. A browser-native voice pilot now exists as an optional UI enhancement; replace it with independently configurable self-hosted speech-to-text and Persian text-to-speech adapters only after privacy, license, latency, and hardware evaluation.
 5. Review privacy, security, resource requirements, and operating cost before any pilot activation.
 
 ## Explicit exclusions
