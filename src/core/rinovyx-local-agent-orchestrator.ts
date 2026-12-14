@@ -43,7 +43,7 @@ export class RinovyxLocalAgentOrchestrator {
       return { ...localDraft, marketingIntelligence };
     }
 
-    const language = this.languageProvider
+    const language = this.languageProvider && usageGuard
       ? await this.languageProvider.generate(request.context, usageGuard)
       : null;
     if (!language) return { ...localDraft, marketingIntelligence };
