@@ -88,12 +88,12 @@ const clean = (value: string | null, maximum: number): string =>
 
 const cleanMultiline = (value: string | null, maximum: number): string =>
   (value ?? "")
-    .replace(/\\r\\n?/gu, "\\n")
-    .replace(/[\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f]/gu, " ")
-    .split("\\n")
-    .map(line => line.replace(/[ \\t]+/gu, " ").trim())
+    .replace(/\r\n?/gu, "\n")
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/gu, " ")
+    .split("\n")
+    .map(line => line.replace(/[ \t]+/gu, " ").trim())
     .filter((line, index, lines) => line.length > 0 || (index > 0 && lines[index - 1].length > 0))
-    .join("\\n")
+    .join("\n")
     .trim()
     .slice(0, maximum);
 
@@ -417,13 +417,13 @@ export function createRinovyxMarketingDraft(
     ],
     website: [
       firstProductFact
-        ? "«" + marketingProductName + "» در یک نگاه\\n" + firstProductFact + "\\n\\nاین مشخصه از توضیحات ثبت‌شده فروشگاه برداشته شده است."
-        : "«" + marketingProductName + "»\\n\\nتوضیحات محصول هنوز برای معرفی دقیق کافی نیست و باید تکمیل شود.",
+        ? "«" + marketingProductName + "» در یک نگاه\n" + firstProductFact + "\n\nاین مشخصه از توضیحات ثبت‌شده فروشگاه برداشته شده است."
+        : "«" + marketingProductName + "»\n\nتوضیحات محصول هنوز برای معرفی دقیق کافی نیست و باید تکمیل شود.",
       secondProductFact
-        ? "جزئیات بیشتر برای ارزیابی «" + marketingProductName + "»:\\n" + secondProductFact + "\\n\\nاین ویژگی را با نیاز و اولویت خودت تطبیق بده. برای بررسی دقیق‌تر، " + categoryReviewHint + " را هم در صفحه محصول ببین."
+        ? "جزئیات بیشتر برای ارزیابی «" + marketingProductName + "»:\n" + secondProductFact + "\n\nاین ویژگی را با نیاز و اولویت خودت تطبیق بده. برای بررسی دقیق‌تر، " + categoryReviewHint + " را هم در صفحه محصول ببین."
         : missingFactPrompt,
       firstProductFact && thirdProductFact
-        ? "جمع‌بندی مشخصات ثبت‌شده:\\n" + firstProductFact + "\\n" + thirdProductFact + "\\n\\nپیش از خرید، قیمت و شرایط روز را در صفحه رسمی بررسی کن. " + callToAction
+        ? "جمع‌بندی مشخصات ثبت‌شده:\n" + firstProductFact + "\n" + thirdProductFact + "\n\nپیش از خرید، قیمت و شرایط روز را در صفحه رسمی بررسی کن. " + callToAction
         : summaryPrompt + " " + callToAction
     ],
     referral: [
@@ -439,13 +439,13 @@ export function createRinovyxMarketingDraft(
     ],
     offline: [
       firstProductFact
-        ? "«" + marketingProductName + "»\\n" + firstProductFact + "\\nبرای دیدن جزئیات، کد QR ویترین RINOVYX را اسکن کن."
+        ? "«" + marketingProductName + "»\n" + firstProductFact + "\nبرای دیدن جزئیات، کد QR ویترین RINOVYX را اسکن کن."
         : "برای معرفی دقیق «" + marketingProductName + "»، مشخصات ثبت‌شده محصول باید تکمیل شود.",
       secondProductFact
-        ? "یک مشخصه دیگر برای بررسی: " + secondProductFact + "\\nدر صفحه رسمی، " + categoryReviewHint + " را هم بررسی کن."
+        ? "یک مشخصه دیگر برای بررسی: " + secondProductFact + "\nدر صفحه رسمی، " + categoryReviewHint + " را هم بررسی کن."
         : missingFactPrompt,
       firstProductFact && thirdProductFact
-        ? "دو نکته ثبت‌شده درباره محصول: " + firstProductFact + "؛ " + thirdProductFact + "\\nبرای بررسی شرایط روز، کد QR را اسکن کن."
+        ? "دو نکته ثبت‌شده درباره محصول: " + firstProductFact + "؛ " + thirdProductFact + "\nبرای بررسی شرایط روز، کد QR را اسکن کن."
         : summaryPrompt + " برای مشاهده صفحه رسمی، کد QR را اسکن کن."
     ]
   };
