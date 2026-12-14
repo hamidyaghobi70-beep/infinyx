@@ -192,6 +192,19 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(statements.at(-1)).toBe("COMMIT");
   });
 
+  it("accepts canonical Hana and Hamid identifiers at the API boundary", async () => {
+    for (const [character, expectedName] of [["hana", "هانا"], ["hamid", "حمید"]] as const) {
+      const { pool } = createMarketingPool("manager");
+      const app = await createApp(pool);
+      const response = await request(app).post("/marketing/agent/draft")
+        .query({ tenantId })
+        .send({ productId, channel: "instagram", character });
+      expect(response.status).toBe(200);
+      expect(response.body.draft.character).toBe(character);
+      expect(response.body.draft.characterName).toBe(expectedName);
+    }
+  });
+
   it("keeps risky marketing claims blocked by the API despite automatic approval of ordinary content", async () => {
     const { pool } = createMarketingPool("manager", tenantId, "درمان قطعی مشکلات پوستی با تضمین صددرصد.");
     const app = await createApp(pool);
