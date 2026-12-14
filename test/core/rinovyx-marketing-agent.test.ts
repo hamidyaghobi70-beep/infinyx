@@ -32,6 +32,8 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.variants[0]).toContain(base.productDescription.replace(/[.!؟]+$/u, ""));
     expect(draft.variants[1]).not.toContain(base.productDescription);
     expect(draft.variants[2]).not.toContain(base.productDescription);
+    expect(draft.variants[2]).toContain("قیمت ثبت‌شده:");
+    expect(draft.variants[2]).toContain("ریال");
     expect(draft.variants[1]).toContain("پیش از انتخاب");
     expect(draft.variants.join(" ")).not.toContain("مشخصات محصول");
     expect(draft.variants.map(text => text.split("\n\n")[0])).toEqual(expectedGreetings);
@@ -491,6 +493,12 @@ describe("RINOVYX conversational brand voice", () => {
     expect(ario.variants.join(" ")).not.toMatch(/تضمین|بهترین|پرفروش|ارسال رایگان/u);
     expect(createRinovyxMarketingDraft({ ...base, character: "ario" })).toEqual(ario);
     expect(new Set([...ario.variants, ...rina.variants]).size).toBe(6);
+  });
+
+  it("never prints an unverified or missing price in promotional copy", () => {
+    const draft = createRinovyxMarketingDraft({ ...base, priceMinorUnits: "0" });
+    expect(draft.variants[2]).not.toContain("قیمت ثبت‌شده:");
+    expect(draft.variants[2]).toContain("قیمت و شرایط روز را در صفحه رسمی بررسی کن");
   });
 
   it("does not repeat a single seller fact as if it were multiple product details", () => {
