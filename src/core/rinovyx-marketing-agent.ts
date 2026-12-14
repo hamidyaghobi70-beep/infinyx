@@ -392,8 +392,21 @@ export function createRinovyxMarketingDraft(
     ]
   };
   const variantAngles = variantAnglesByChannel[context.channel];
+  const characterClosers: Record<RinovyxCharacter, readonly [string, string, string]> = {
+    ario: [
+      "مبنای این معرفی فقط همین اطلاعات ثبت‌شده است؛ ویژگی دیگری را نباید از متن برداشت کرد.",
+      "اگر این جزئیات برای تصمیم کافی نیست، پیش از انتخاب باید از فروشگاه اطلاعات بیشتری خواست.",
+      "معیار بررسی، تطبیق مشخصات و شرایط صفحه رسمی با نیاز خریدار است؛ نه ادعای تبلیغاتی."
+    ],
+    rina: [
+      "اگر این توضیح با چیزی که دنبالش هستی هماهنگه، جزئیات صفحه رسمی رو هم ببین.",
+      "هر سؤالی درباره ویژگی‌های ثبت‌نشده باقی موند، بهتره قبل از انتخاب روشنش کنی.",
+      "امیدوارم این معرفی شروع ساده‌ای برای بررسی آگاهانه‌تر محصول باشه."
+    ]
+  };
   const variants = channelBodies[context.channel].map((body, index) =>
-    greetings[index] + "\n\n" + characterVoiceLines[index] + " " + body + " " + productSticker
+    greetings[index] + "\\n\\n" + characterVoiceLines[index] + " " + body + " " +
+    characterClosers[character][index] + " " + productSticker
   ) as [string, string, string];
 
 
