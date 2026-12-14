@@ -47,10 +47,11 @@ function testUsageGuard() {
 }
 
 function mockProviderOutput(output: unknown) {
-  const fetchMock = vi.fn().mockResolvedValue({
-    ok: true,
-    json: async () => ({ id: "test-provider-request", usage: { prompt_tokens: 120, completion_tokens: 60 }, choices: [{ message: { content: JSON.stringify(output) } }] })
-  });
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    id: "test-provider-request",
+    usage: { prompt_tokens: 120, completion_tokens: 60 },
+    choices: [{ message: { content: JSON.stringify(output) } }]
+  }), { status: 200, headers: { "content-type": "application/json" } }));
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
@@ -178,10 +179,11 @@ describe("RINOVYX marketing language model adapter", () => {
         "سلام دوست عزیزم\n\nپیش از خرید، مشخصات کابل USB-C با طول یک متر را مرور کن."
       ]
     };
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ id: "test-provider-request", usage: { prompt_tokens: 120, completion_tokens: 60 }, choices: [{ message: { content: JSON.stringify(output) } }] })
-    }));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      id: "test-provider-request",
+      usage: { prompt_tokens: 120, completion_tokens: 60 },
+      choices: [{ message: { content: JSON.stringify(output) } }]
+    }), { status: 200, headers: { "content-type": "application/json" } })));
     await expect(generateRinovyxMarketingLanguage(latinProductContext, testUsageGuard())).resolves.toEqual(output);
   });
 
@@ -365,6 +367,17 @@ describe("RINOVYX marketing language model adapter", () => {
     const fetchMock = mockProviderOutput(validOutput);
     await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toEqual(validOutput);
     expect(fetchMock.mock.calls[0][0]).toBe("https://provider.example/v1/chat/completions");
+  });
+
+  it("rejects oversized provider response bodies before JSON parsing", async () => {
+    configureProvider();
+    const fetchMock = vi.fn().mockResolvedValue(new Response("x".repeat(65 * 1024), {
+      status: 200,
+      headers: { "content-type": "application/json" }
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it("rejects provider redirects and HTTP failures", async () => {
