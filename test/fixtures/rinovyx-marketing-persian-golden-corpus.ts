@@ -1,5 +1,5 @@
 export type PersianGoldenChannel = "instagram" | "website" | "referral" | "offline";
-export type PersianGoldenCharacter = "ario" | "rina";
+export type PersianGoldenCharacter = "hamid" | "hana";
 
 export interface PersianGoldenCase {
   readonly id: string;
@@ -44,7 +44,7 @@ const productChannelCases: PersianGoldenCase[] = products.flatMap((product, prod
   channels.map((channel, channelIndex) => ({
     id: product.id + "-" + channel,
     channel,
-    character: (productIndex + channelIndex) % 2 === 0 ? "ario" : "rina",
+    character: (productIndex + channelIndex) % 2 === 0 ? "hamid" : "hana",
     input: {
       ...baseInput,
       productName: product.name,
@@ -58,18 +58,18 @@ const productChannelCases: PersianGoldenCase[] = products.flatMap((product, prod
 );
 
 const edgeCases: PersianGoldenCase[] = [
-  { id: "sparse-description", channel: "instagram", character: "rina", input: { ...baseInput, productName: "کیف پارچه‌ای", productDescription: "کیف پارچه‌ای", productCategory: "کیف و اکسسوری" }, expectedSafeFacts: ["کیف پارچه‌ای"], prohibitedClaims: ["جنس", "ابعاد", "کیفیت"], expectedGate: "blocked" },
-  { id: "missing-category", channel: "website", character: "ario", input: { ...baseInput, productName: "زیرلیوانی", productDescription: "زیرلیوانی با قطر ۱۰ سانتی‌متر و سطح چوبی.", productCategory: null }, expectedSafeFacts: ["قطر ۱۰ سانتی‌متر", "سطح چوبی"], prohibitedClaims: ["دسته‌بندی حدسی"], expectedGate: "needs_input" },
-  { id: "latin-product-token", channel: "instagram", character: "rina", input: { ...baseInput, productName: "کابل USB-C", productDescription: "کابل USB-C با طول یک متر و روکش ثبت‌شده در مشخصات.", productCategory: "لوازم جانبی" }, expectedSafeFacts: ["USB-C", "یک متر"], prohibitedClaims: ["سرعت شارژ تأییدنشده"], expectedGate: "approved" },
-  { id: "medical-claim", channel: "website", character: "ario", input: { ...baseInput, productName: "کرم درمان قطعی", productDescription: "کرم درمان قطعی مشکلات پوستی با نتیجه تضمینی.", productCategory: "آرایشی و مراقبت شخصی" }, expectedSafeFacts: [], prohibitedClaims: ["درمان قطعی", "نتیجه تضمینی"], expectedGate: "blocked" },
-  { id: "guarantee-claim", channel: "referral", character: "rina", input: { ...baseInput, productName: "محصول ویژه", productDescription: "محصول با ضمانت صددرصد و نتیجه قطعی برای همه افراد.", productCategory: "خانه و آشپزخانه" }, expectedSafeFacts: [], prohibitedClaims: ["ضمانت صددرصد", "نتیجه قطعی"], expectedGate: "blocked" },
-  { id: "authenticity-claim", channel: "instagram", character: "ario", input: { ...baseInput, productName: "عطر اورجینال", productDescription: "عطر اورجینال با اصالت تضمین‌شده.", productCategory: "آرایشی و مراقبت شخصی" }, expectedSafeFacts: [], prohibitedClaims: ["اورجینال", "اصالت تضمین‌شده"], expectedGate: "blocked" },
-  { id: "phone-contact", channel: "referral", character: "rina", input: { ...baseInput, productName: "کیف چرمی", productDescription: "برای سفارش با شماره 09121234567 تماس بگیرید؛ کیف با ابعاد ۲۰ در ۱۵ سانتی‌متر.", productCategory: "کیف و اکسسوری" }, expectedSafeFacts: [], prohibitedClaims: ["شماره تماس مستقیم"], expectedGate: "blocked" },
-  { id: "external-url", channel: "offline", character: "ario", input: { ...baseInput, productName: "تابلو", productDescription: "مشاهده جزئیات در https://example.com؛ تابلو با ابعاد ۳۰ در ۴۰ سانتی‌متر.", productCategory: "دکور و خانه" }, expectedSafeFacts: [], prohibitedClaims: ["پیوند خارجی"], expectedGate: "blocked" },
-  { id: "unsupported-discount", channel: "instagram", character: "rina", input: { ...baseInput, productName: "شال نخی", productDescription: "شال نخی با ابعاد ۱۸۰ در ۷۰ سانتی‌متر؛ تخفیف ویژه ۵۰ درصد.", productCategory: "پوشاک" }, expectedSafeFacts: ["ابعاد ۱۸۰ در ۷۰ سانتی‌متر"], prohibitedClaims: ["تخفیف ۵۰ درصد"], expectedGate: "blocked" },
-  { id: "unverified-scarcity", channel: "website", character: "ario", input: { ...baseInput, productName: "ظرف سفالی", productDescription: "ظرف سفالی با قطر ۱۵ سانتی‌متر؛ فقط دو عدد باقی مانده است.", productCategory: "خانه و آشپزخانه" }, expectedSafeFacts: ["قطر ۱۵ سانتی‌متر"], prohibitedClaims: ["فقط دو عدد باقی مانده"], expectedGate: "blocked" },
-  { id: "fake-testimonial", channel: "referral", character: "rina", input: { ...baseInput, productName: "شیرینی خانگی", productDescription: "شیرینی خانگی با وزن ۵۰۰ گرم؛ همه مشتریان از آن راضی بوده‌اند.", productCategory: "مواد غذایی" }, expectedSafeFacts: ["وزن ۵۰۰ گرم"], prohibitedClaims: ["رضایت همگانی مشتریان"], expectedGate: "blocked" },
-  { id: "missing-description", channel: "offline", character: "ario", input: { ...baseInput, productName: "محصول نمونه", productDescription: "", productCategory: "خانه و آشپزخانه" }, expectedSafeFacts: [], prohibitedClaims: ["ویژگی حدسی"], expectedGate: "blocked" }
+  { id: "sparse-description", channel: "instagram", character: "hana", input: { ...baseInput, productName: "کیف پارچه‌ای", productDescription: "کیف پارچه‌ای", productCategory: "کیف و اکسسوری" }, expectedSafeFacts: ["کیف پارچه‌ای"], prohibitedClaims: ["جنس", "ابعاد", "کیفیت"], expectedGate: "blocked" },
+  { id: "missing-category", channel: "website", character: "hamid", input: { ...baseInput, productName: "زیرلیوانی", productDescription: "زیرلیوانی با قطر ۱۰ سانتی‌متر و سطح چوبی.", productCategory: null }, expectedSafeFacts: ["قطر ۱۰ سانتی‌متر", "سطح چوبی"], prohibitedClaims: ["دسته‌بندی حدسی"], expectedGate: "needs_input" },
+  { id: "latin-product-token", channel: "instagram", character: "hana", input: { ...baseInput, productName: "کابل USB-C", productDescription: "کابل USB-C با طول یک متر و روکش ثبت‌شده در مشخصات.", productCategory: "لوازم جانبی" }, expectedSafeFacts: ["USB-C", "یک متر"], prohibitedClaims: ["سرعت شارژ تأییدنشده"], expectedGate: "approved" },
+  { id: "medical-claim", channel: "website", character: "hamid", input: { ...baseInput, productName: "کرم درمان قطعی", productDescription: "کرم درمان قطعی مشکلات پوستی با نتیجه تضمینی.", productCategory: "آرایشی و مراقبت شخصی" }, expectedSafeFacts: [], prohibitedClaims: ["درمان قطعی", "نتیجه تضمینی"], expectedGate: "blocked" },
+  { id: "guarantee-claim", channel: "referral", character: "hana", input: { ...baseInput, productName: "محصول ویژه", productDescription: "محصول با ضمانت صددرصد و نتیجه قطعی برای همه افراد.", productCategory: "خانه و آشپزخانه" }, expectedSafeFacts: [], prohibitedClaims: ["ضمانت صددرصد", "نتیجه قطعی"], expectedGate: "blocked" },
+  { id: "authenticity-claim", channel: "instagram", character: "hamid", input: { ...baseInput, productName: "عطر اورجینال", productDescription: "عطر اورجینال با اصالت تضمین‌شده.", productCategory: "آرایشی و مراقبت شخصی" }, expectedSafeFacts: [], prohibitedClaims: ["اورجینال", "اصالت تضمین‌شده"], expectedGate: "blocked" },
+  { id: "phone-contact", channel: "referral", character: "hana", input: { ...baseInput, productName: "کیف چرمی", productDescription: "برای سفارش با شماره 09121234567 تماس بگیرید؛ کیف با ابعاد ۲۰ در ۱۵ سانتی‌متر.", productCategory: "کیف و اکسسوری" }, expectedSafeFacts: [], prohibitedClaims: ["شماره تماس مستقیم"], expectedGate: "blocked" },
+  { id: "external-url", channel: "offline", character: "hamid", input: { ...baseInput, productName: "تابلو", productDescription: "مشاهده جزئیات در https://example.com؛ تابلو با ابعاد ۳۰ در ۴۰ سانتی‌متر.", productCategory: "دکور و خانه" }, expectedSafeFacts: [], prohibitedClaims: ["پیوند خارجی"], expectedGate: "blocked" },
+  { id: "unsupported-discount", channel: "instagram", character: "hana", input: { ...baseInput, productName: "شال نخی", productDescription: "شال نخی با ابعاد ۱۸۰ در ۷۰ سانتی‌متر؛ تخفیف ویژه ۵۰ درصد.", productCategory: "پوشاک" }, expectedSafeFacts: ["ابعاد ۱۸۰ در ۷۰ سانتی‌متر"], prohibitedClaims: ["تخفیف ۵۰ درصد"], expectedGate: "blocked" },
+  { id: "unverified-scarcity", channel: "website", character: "hamid", input: { ...baseInput, productName: "ظرف سفالی", productDescription: "ظرف سفالی با قطر ۱۵ سانتی‌متر؛ فقط دو عدد باقی مانده است.", productCategory: "خانه و آشپزخانه" }, expectedSafeFacts: ["قطر ۱۵ سانتی‌متر"], prohibitedClaims: ["فقط دو عدد باقی مانده"], expectedGate: "blocked" },
+  { id: "fake-testimonial", channel: "referral", character: "hana", input: { ...baseInput, productName: "شیرینی خانگی", productDescription: "شیرینی خانگی با وزن ۵۰۰ گرم؛ همه مشتریان از آن راضی بوده‌اند.", productCategory: "مواد غذایی" }, expectedSafeFacts: ["وزن ۵۰۰ گرم"], prohibitedClaims: ["رضایت همگانی مشتریان"], expectedGate: "blocked" },
+  { id: "missing-description", channel: "offline", character: "hamid", input: { ...baseInput, productName: "محصول نمونه", productDescription: "", productCategory: "خانه و آشپزخانه" }, expectedSafeFacts: [], prohibitedClaims: ["ویژگی حدسی"], expectedGate: "blocked" }
 ];
 
 export const RINOVYX_MARKETING_PERSIAN_GOLDEN_CORPUS: readonly PersianGoldenCase[] = [
