@@ -978,6 +978,14 @@ try {
     assert.equal(await page.locator("#seller-members-list .seller-member-row").nth(1).getByRole("button").count(), 0,
       "member lifecycle actions must remain hidden until every member has a verified seller-facing identity");
     assert.match(await page.locator("#seller-members-status").textContent(), /نام معتبر هر عضو/u);
+    apiState.members.push({ role: "__proto__", status: "unexpected" });
+    await page.reload();
+    await page.locator("#seller-members-list .seller-member-row").nth(2).waitFor();
+    assert.equal(
+      await page.locator("#seller-members-list .seller-member-row").nth(2).textContent(),
+      "عضو · نامشخص",
+      "unknown role and status values must render safe fallback labels"
+    );
     await test.context.close();
   }
 
