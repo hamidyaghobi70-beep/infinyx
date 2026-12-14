@@ -103,6 +103,23 @@ describe("RINOVYX marketing language model adapter", () => {
     await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
   });
 
+  it("rejects repetitive alternatives and duplicate angle labels", async () => {
+    configureProvider();
+    const repetitive = {
+      ...validOutput,
+      variants: [
+        "سلام دوست عزیزم\n\nاین مانتو با پارچه نخی برای استفاده روزمره معرفی شده است.",
+        "سلام دوست عزیزم\n\nاین مانتو با پارچه نخی برای استفاده روزمره معرفی شده است.",
+        "سلام دوست عزیزم\n\nاین مانتو با پارچه نخی برای استفاده روزمره معرفی شده است."
+      ]
+    };
+    mockProviderOutput(repetitive);
+    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+
+    mockProviderOutput({ ...validOutput, variantAngles: ["معرفی", "معرفی", "معرفی"] });
+    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+  });
+
   it("rejects provider URLs containing credentials, query strings, or fragments", async () => {
     configureProvider("https://user:password@provider.example/v1?token=leak#fragment");
     const fetchMock = vi.fn();
