@@ -154,7 +154,7 @@ function safeDestination(value: string | null): string | null {
 function extractMarketingFacts(description: string): string[] {
   const normalized = description
     .replace(/[•●▪︎]/gu, ";")
-    .replace(/\s+/gu, " ")
+    .replace(/[ \t\r]+/gu, " ")
     .trim();
   if (!normalized) return [];
   const candidates = normalized
