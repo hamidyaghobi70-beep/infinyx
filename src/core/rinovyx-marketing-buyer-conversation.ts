@@ -235,15 +235,15 @@ export class RinovyxMarketingBuyerConversation {
         timeoutFailure
       ]);
       if (controller.signal.aborted || this.now() >= deadlineAt) {
-        return { reply: fallback(context, firstTurn), mode: "safe_fallback", status: "model_unavailable" };
+        return { reply: fallback(context, firstTurn, message, facts), mode: "safe_fallback", status: "model_unavailable" };
       }
       const reply = clean(raw, MAX_REPLY);
       if (!validateReply(reply, context, facts, firstTurn)) {
-        return { reply: fallback(context, firstTurn), mode: "safe_fallback", status: "unsafe_model_output" };
+        return { reply: fallback(context, firstTurn, message, facts), mode: "safe_fallback", status: "unsafe_model_output" };
       }
       return { reply, mode: "model_generated", status: "completed" };
     } catch {
-      return { reply: fallback(context, firstTurn), mode: "safe_fallback", status: "model_unavailable" };
+      return { reply: fallback(context, firstTurn, message, facts), mode: "safe_fallback", status: "model_unavailable" };
     } finally {
       clearTimeout(timer);
     }
