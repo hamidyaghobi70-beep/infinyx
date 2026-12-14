@@ -28,11 +28,12 @@ export interface RinovyxLocalReply {
 }
 
 function normalizePersian(value: string): string {
-  return value
+  return value.normalize("NFKC")
+    .replace(/[\u200b\u200d\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/giu, "")
     .replace(/[\u064A\u0649]/gu, "ی")
     .replace(/\u0643/gu, "ک")
     .replace(/[\u064B-\u065F\u0670]/gu, "")
-    .replace(/[\u200c\u200d]/gu, " ")
+    .replace(/[\u200c]/gu, " ")
     .replace(/[؟?!.,،؛:]/gu, " ")
     .replace(/\s+/gu, " ")
     .trim()
