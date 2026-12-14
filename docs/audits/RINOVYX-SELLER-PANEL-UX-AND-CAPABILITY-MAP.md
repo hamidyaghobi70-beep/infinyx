@@ -19,7 +19,7 @@ The Smart Marketing Agent remains a native seller capability and is owned by the
 - Base: matte black / graphite (#050607, #0d1013, #121619).
 - Primary text: white (#f7f8fa).
 - Accent: restrained electric orange (#ff6a00, #ff7a0a) on matte graphite/black surfaces; no cyan, blue or purple seller accent system.
-- Use orange for headings, icons, focus, selected navigation, and primary confirmations. Avoid excessive glow; primary confirmation buttons use dark text for contrast.
+- Use orange for headings, icons, focus, selected navigation, and primary confirmations. Avoid excessive glow; primary confirmation buttons use dark text for contrast. The dashboard inline theme and external seller stylesheet must share the same palette; legacy cyan, blue and purple accent tokens are regression-tested as forbidden.
 - Primary confirmation buttons use dark text for contrast.
 - Full RTL layout, responsive desktop/mobile behavior, visible keyboard focus, and reduced-motion support are required.
 
