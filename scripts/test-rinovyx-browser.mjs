@@ -590,6 +590,7 @@ try {
     await test.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.equal(await test.page.locator("#workspace-select").inputValue(), "tenant-a");
     assert.equal(await test.page.locator("#seller-quickstart").isHidden(), true);
+    assert.equal(await test.page.locator("#storefront-form [name=slug]").inputValue(), "frushgah-yekta");
     await test.context.close();
   }
 
@@ -752,6 +753,7 @@ try {
     await test.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.equal(await test.page.locator("#workspace-select").inputValue(), "tenant-created");
     assert.equal(await test.page.locator("#workspace-onboarding").isHidden(), true);
+    assert.equal(await test.page.locator("#storefront-form [name=slug]").inputValue(), "frushgah-tazh");
     assert.deepEqual(test.apiState.onboardingRequests, [{
       body: { name: "فروشگاه تازه", timezone: browserTimezone, currencyCode: "IRR" },
       csrf: "browser-test-csrf"
