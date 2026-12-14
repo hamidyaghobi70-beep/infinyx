@@ -63,7 +63,7 @@
 
   var status = document.createElement("div");
   status.className = "rvx-chat-status";
-  status.textContent = "این گفت‌وگو با شخصیت هوشمند مجازی RINOVYX است؛ پاسخ‌ها بر اساس مشخصات ثبت‌شده محصول هستند.";
+  status.textContent = "این نسخهٔ آزمایشی از پاسخ‌گوی محلی استفاده می‌کند؛ پاسخ‌ها فقط بر اساس مشخصات ثبت‌شده محصول هستند.";
 
   var form = document.createElement("form");
   form.className = "rvx-chat-form";
