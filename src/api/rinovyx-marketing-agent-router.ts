@@ -474,7 +474,6 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           suggestedAction: unconvertedLeads > 0
             ? "مشتریانی را که هنوز خرید نکرده‌اند بررسی کنید و برای هرکدام از پیشنهاد پیگیری استفاده کنید."
             : "در اطلاعات برنامه‌های تبلیغاتی بررسی‌شده، هیچ مشتری بالقوه‌ای که هنوز خرید نکرده باشد ثبت نشده است.",
-          suggestionEndpoint: "/marketing/agent/recovery/suggest",
           taskCreated: false,
           messageSent: false
         },
