@@ -58,28 +58,21 @@ describe("RINOVYX durable AI provider usage ledger migration 095", () => {
     expect(sql).toContain("prior_observation.evidence_hash IS DISTINCT FROM requested_evidence_hash");
     expect(sql).toContain("requested_input_tokens IS NULL OR requested_output_tokens IS NULL");
     expect(sql).toContain("requested_evidence_hash IS NULL");
-    expect(sql).toContain("requested_evidence_hash !~ '^[a-f0-9]{64}
+    expect(sql).toContain("requested_evidence_hash !~ '^[a-f0-9]{64}$' THEN");
   });
 
-  it("preserves ambiguous outcomes and only releases proven pre-dispatch reservations", () => {
+  it("requires exact evidence on idempotent release and rejects ambiguous release", () => {
+    const sql = sqlText();
+    expect(sql).toContain("prior_release public.rinovyx_ai_provider_usage_events%ROWTYPE");
+    expect(sql).toContain("prior_release.evidence_hash IS DISTINCT FROM requested_evidence_hash");
+    expect(sql).toContain("requested_evidence_hash IS NULL OR requested_evidence_hash !~ '^[a-f0-9]{64}$' THEN");
+    expect(sql).toContain("Only a proven pre-dispatch reservation may be released");
+  });
+
+  it("preserves ambiguous outcomes and append-only financial evidence", () => {
     const sql = sqlText();
     expect(sql).toContain("UNKNOWN_OUTCOME");
     expect(sql).toContain("RECONCILIATION_REQUIRED");
-    expect(sql).toContain("Only a proven pre-dispatch reservation may be released");
-    expect(sql).toContain("Conflicting duplicate AI settlement evidence");
-    expect(sql).toContain("BEFORE UPDATE OR DELETE ON public.rinovyx_ai_provider_usage_events");
-    expect(sql).toContain("BEFORE UPDATE OR DELETE ON public.rinovyx_ai_provider_cost_observations");
-    expect(() => migration.down({ sql: () => undefined })).toThrow(/forward-only/);
-  });
-});
- THEN");
-  });
-
-  it("preserves ambiguous outcomes and only releases proven pre-dispatch reservations", () => {
-    const sql = sqlText();
-    expect(sql).toContain("UNKNOWN_OUTCOME");
-    expect(sql).toContain("RECONCILIATION_REQUIRED");
-    expect(sql).toContain("Only a proven pre-dispatch reservation may be released");
     expect(sql).toContain("Conflicting duplicate AI settlement evidence");
     expect(sql).toContain("BEFORE UPDATE OR DELETE ON public.rinovyx_ai_provider_usage_events");
     expect(sql).toContain("BEFORE UPDATE OR DELETE ON public.rinovyx_ai_provider_cost_observations");
