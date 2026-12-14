@@ -12,7 +12,6 @@ This increment adds deterministic, testable intelligence primitives without expa
 - Funnel aggregation for five explicitly supplied event types: storefront visit, product view, purchase inquiry, completed order, and refund; with per-variant breakdowns, bounded identifiers, duplicate suppression, and prototype-safe maps.
 - Experiment comparison is deliberately restricted to exactly two predeclared variants; multi-arm comparisons are rejected rather than applying an uncorrected multiple-comparison test.
 - The repository already has a separate, tenant-isolated growth-attribution subsystem (migrations 058/059) and campaign-to-lead/order attribution (migration 029 plus existing APIs). The existing read-only `/marketing/agent/performance` endpoint already reports tenant-scoped campaign, lead, customer, and order data. Those records are not yet a one-to-one source for this helper's per-variant five-event schema.
-- Event deduplication by event ID, campaign isolation, invalid timestamp rejection, source-label counts, and null-safe conversion rates.
 - Experiment decision support with minimum sample size and relative-uplift gates. A winner is only a candidate and always requires owner review.
 - Strategy object is returned by the local marketing orchestrator for both local fallback and LLM-generated copy.
 
