@@ -120,8 +120,11 @@ function addWorkspaceCapabilities(body) {
   };
 }
 
-async function newPage(workspaceResponse) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+async function newPage(workspaceResponse, contextOptions = {}) {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+    ...contextOptions
+  });
   const page = await context.newPage();
   page.on("pageerror", error => console.error("BROWSER_PAGE_ERROR:", error.stack || error.message));
   page.on("console", message => { if (message.type() === "error") console.error("BROWSER_CONSOLE_ERROR:", message.text()); });
@@ -985,6 +988,22 @@ try {
       await page.locator("#seller-members-list .seller-member-row").nth(2).textContent(),
       "عضو · نامشخص",
       "unknown role and status values must render safe fallback labels"
+    );
+    await test.context.close();
+  }
+
+  // A missing stored timezone defaults to the browser's validated IANA timezone.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-timezone", name: "فروشگاه منطقه زمانی", role: "owner" }
+    ] } }, { timezoneId: "Europe/Berlin" });
+    test.apiState.storeProfile.timezone = null;
+    await test.page.goto(origin);
+    await test.page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    assert.equal(
+      await test.page.locator("#seller-profile-form [name=timezone]").inputValue(),
+      "Europe/Berlin",
+      "a new store profile must default to the browser timezone when no saved timezone exists"
     );
     await test.context.close();
   }
