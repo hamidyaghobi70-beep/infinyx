@@ -64,6 +64,8 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(complete.primaryMarketingAngle).toBe("product_facts");
     expect(complete.strategyRationale).toContain("مستقلاً راستی‌آزمایی نشده");
     expect(complete.qualityChecks.every(check => check.status === "pass")).toBe(true);
+    expect(complete.qualityChecks.find(check => check.key === "copy_variation")?.status).toBe("pass");
+    expect(complete.recommendedActions.join(" ")).toContain("مشخصه مستقل دیگر");
 
     const missingInputs = createRinovyxMarketingDraft({
       ...base,
