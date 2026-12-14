@@ -442,7 +442,7 @@ export function createRinovyxMarketingDraft(
     : [firstProductFact, decisionProductFact].filter(Boolean).join("؛ ");
   const decisionFactCountLabel = productFacts.length >= 3 ? "سه نکته ثبت‌شده" : "دو نکته ثبت‌شده";
   const categoryReviewHint = categoryGuidance.detailsToClarify[0] || "مشخصات و شرایط ثبت‌شده محصول";
-  const missingFactPrompt = "برای معرفی دقیق‌تر، " + categoryReviewHint + " را از فروشگاه بپرس و بعد در صفحه محصول بررسی کن.";
+  const missingFactPrompt = "برای معرفی دقیق‌تر «" + marketingProductName + "»، " + categoryReviewHint + " را از فروشگاه بپرس و بعد در صفحه محصول بررسی کن.";
   const factLedHook = firstProductFact
     ? buildFactLedHook(marketingProductName, firstProductFact)
     : "برای معرفی دقیق «" + marketingProductName + "»، هنوز یک مشخصه روشن از توضیحات فروشگاه در دسترس نیست.";
