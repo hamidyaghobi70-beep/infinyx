@@ -408,6 +408,6 @@ exports.up = pgm => {
 
 exports.down = () => {
   throw new Error(
-    'Migration 094 is forward-only to preserve anonymous buyer conversation evidence and session revocation history.'
+    'Migration 095 is forward-only to preserve anonymous buyer conversation evidence and session revocation history.'
   );
 };
