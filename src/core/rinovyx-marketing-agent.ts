@@ -53,10 +53,10 @@ export interface RinovyxMarketingSellerReviewItem {
 
 export interface RinovyxMarketingDraft {
   readonly agent: "RINOVYX Smart Marketing Agent";
-  readonly version: "0.14.0";
+  readonly version: "0.15.0";
   readonly character: RinovyxCharacter;
   readonly characterName: "حمید" | "هانا";
-  readonly mode: "local_rules_no_external_ai";
+  readonly mode: "local_rules_no_external_ai" | "model_generated_with_local_safety";
   readonly productName: string;
   readonly channel: RinovyxMarketingChannel;
   readonly caption: string;
@@ -690,7 +690,7 @@ export function createRinovyxMarketingDraft(
 
   return {
     agent: "RINOVYX Smart Marketing Agent",
-    version: "0.14.0",
+    version: "0.15.0",
     character,
     characterName,
     mode: "local_rules_no_external_ai",
