@@ -21,7 +21,7 @@ The timeout is deliberately quality-oriented rather than optimized for the short
 
 ## Data minimization and safety
 
-Only store/product marketing context is sent: store name and description, product name and description, category, channel, and selected character. The storefront URL is not sent. Customer records, orders, payment details, bank information, credentials, tenant identifiers, and buyer contact details are not sent to the model.
+Only the minimum product-marketing context is sent: business description, product name and description, category, channel, and selected character. The seller's store name and storefront URL are not sent. Customer records, orders, payment details, bank information, credentials, tenant identifiers, and buyer contact details are not sent to the model.
 
 The model is a copywriting component, not the policy authority. Local deterministic checks gate execution. The adapter validates the exact output shape, required opening, Persian-language proportion, and known Latin product terms. It rejects unexpected fields, malformed or overlong JSON, repetitive alternatives or duplicate angle labels, brand-name leakage, detected medical/guarantee claims, contact details, email addresses, and URLs. The language and unsafe-content checks are defense-in-depth heuristics, not a complete moderation system; the local policy engine remains mandatory and provider output must never be treated as a source of truth.
 
