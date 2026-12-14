@@ -43,6 +43,7 @@ describe("RINOVYX durable AI provider usage ledger migration 095", () => {
     expect(sql).toContain("maximum_input_tokens");
     expect(sql).toContain("maximum_output_tokens");
     expect(sql).toContain("GREATEST(COALESCE(actual_cost_minor_units, 0), reserved_maximum_minor_units)");
+    expect((sql.match(/WHEN state = 'RECONCILIATION_REQUIRED' THEN GREATEST\\(COALESCE\\(actual_cost_minor_units, 0\\), reserved_maximum_minor_units\\)/gu) ?? []).length).toBe(2);
   });
 
   it("binds every operation to the verified tenant and denies direct application table writes", () => {
