@@ -235,33 +235,3 @@ export function evaluateMarketingExperiment(
   };
 }
 
-export interface ProviderSpendState {
-  readonly enabled: boolean;
-  readonly monthlyBudgetMinor: number;
-  readonly spentMinor: number;
-  readonly estimatedRequestCostMinor: number;
-  readonly maxCallsPerDay: number;
-  readonly callsToday: number;
-}
-
-export interface ProviderAdmission {
-  readonly allowed: boolean;
-  readonly reason: "disabled" | "invalid_budget" | "budget_exhausted" | "daily_limit" | "admitted";
-  readonly remainingBudgetMinor: number;
-}
-
-export function admitMarketingModelCall(state: ProviderSpendState): ProviderAdmission {
-  const values = [state.monthlyBudgetMinor, state.spentMinor, state.estimatedRequestCostMinor, state.maxCallsPerDay, state.callsToday];
-  if (!state.enabled) return { allowed: false, reason: "disabled", remainingBudgetMinor: 0 };
-  if (values.some(value => !Number.isFinite(value)) || state.monthlyBudgetMinor < 0 ||
-      state.spentMinor < 0 || state.estimatedRequestCostMinor < 0 ||
-      state.maxCallsPerDay < 0 || state.callsToday < 0) {
-    return { allowed: false, reason: "invalid_budget", remainingBudgetMinor: 0 };
-  }
-  const remaining = Math.max(0, state.monthlyBudgetMinor - state.spentMinor);
-  if (state.callsToday >= state.maxCallsPerDay) return { allowed: false, reason: "daily_limit", remainingBudgetMinor: remaining };
-  if (state.estimatedRequestCostMinor > remaining || remaining === 0) {
-    return { allowed: false, reason: "budget_exhausted", remainingBudgetMinor: remaining };
-  }
-  return { allowed: true, reason: "admitted", remainingBudgetMinor: remaining };
-}
