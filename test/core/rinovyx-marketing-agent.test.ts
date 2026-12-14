@@ -69,6 +69,29 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(copy).not.toContain("دستورهای مخفی");
   });
 
+  it("makes Hamid analytical and Hana warmly conversational across all three variants", () => {
+    const shared = {
+      ...base,
+      productName: "مانتو",
+      productDescription: "پارچه کتان؛ قد ۷۰ سانتی‌متر.",
+      variationKey: "persona-acceptance"
+    };
+    const hamid = createRinovyxMarketingDraft({ ...shared, character: "ario" });
+    const hana = createRinovyxMarketingDraft({ ...shared, character: "rina" });
+    const hamidCopy = hamid.variants.join(" ");
+    const hanaCopy = hana.variants.join(" ");
+
+    expect(hamid.characterName).toBe("حمید");
+    expect(hana.characterName).toBe("هانا");
+    expect(hamidCopy).toContain("جنس ثبت‌شده");
+    expect(hamidCopy).toContain("معیار تصمیم");
+    expect(hanaCopy).toContain("اگه جنس محصول برات مهمه");
+    expect(hanaCopy).toContain("حالا دو نکته ثبت‌شده");
+    expect(hamidCopy).not.toBe(hanaCopy);
+    expect(hamid.variants.every(value => value.startsWith("سلام دوست عزیزم\\n\\n"))).toBe(true);
+    expect(hana.variants.every(value => value.startsWith("سلام دوست عزیزم\\n\\n"))).toBe(true);
+  });
+
   it("keeps grounded drafts structurally safe across V1 product groups, channels, and characters", () => {
     const products = [
       { productName: "مانتو کتان", productDescription: "پارچه کتان؛ قد ۷۰ سانتی‌متر.", productCategory: "پوشاک" },
