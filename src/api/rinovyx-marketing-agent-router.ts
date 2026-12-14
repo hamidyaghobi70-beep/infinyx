@@ -56,13 +56,15 @@ function createMarketingUsageGuard(input: {
   readonly correlationId: string;
   readonly auditSink: PostgresSecurityAuditSink;
 }): RinovyxMarketingUsageGuard {
-  const authorized = <Result>(execute: (transaction: TenantTransaction) => Promise<Result>) =>
-    runAuthorizedTenantOperation({
+  const authorized = <Result>(
+    execute: (transaction: TenantTransaction) => Promise<Result>,
+    permission: "marketing.manage" | "marketing.read" = "marketing.read"
+  ) => runAuthorizedTenantOperation({
       pool: input.pool,
       principal: input.principal,
       tenantId: input.tenantId,
       resourceTenantId: input.tenantId,
-      permission: "marketing.manage",
+      permission,
       audit: { sink: input.auditSink, correlationId: input.correlationId },
       execute
     });
@@ -75,7 +77,7 @@ function createMarketingUsageGuard(input: {
         idempotencyKey: input.correlationId,
         requestFingerprint: request.requestFingerprint,
         reservationId: randomUUID()
-      }));
+      }), "marketing.manage");
       if (!reservation) return null;
       return {
         providerId: reservation.providerId,
@@ -84,7 +86,8 @@ function createMarketingUsageGuard(input: {
         maximumOutputTokens: reservation.maximumOutputTokens,
         markDispatched: async () => {
           await authorized(transaction =>
-            markDurableAiProviderUsageDispatched(transaction, input.tenantId, reservation.reservationId)
+            markDurableAiProviderUsageDispatched(transaction, input.tenantId, reservation.reservationId),
+            "marketing.manage"
           );
         },
         markUnknownOutcome: async () => {
