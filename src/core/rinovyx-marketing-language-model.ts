@@ -160,6 +160,20 @@ function hasPersianAngleLabel(value: string): boolean {
   return persianLetters >= 3 && (normalized.match(LATIN_TOKEN)?.length ?? 0) === 0;
 }
 
+function hasAngleSpecificEvidence(variants: readonly string[], context: RinovyxMarketingProductContext): boolean {
+  const [documentedFact, evaluation, prePurchase] = variants;
+  if (!documentedFact || !evaluation || !prePurchase) return false;
+
+  const productNameTokens = contentTokens(context.productName);
+  const documentedFactTokens = [...contentTokens(context.productDescription ?? "")]
+    .filter(token => !GENERIC_PRODUCT_TOKENS.has(token) && !productNameTokens.has(token) && token.length >= 3);
+  const firstVariantTokens = contentTokens(documentedFact);
+  const firstUsesRecordedDetail = documentedFactTokens.some(token => firstVariantTokens.has(token));
+  const secondHasEvaluationPurpose = /(?:ارزیابی|بررسی|انتخاب|مقایسه|تطبیق|تناسب|نیاز)/u.test(evaluation);
+  const thirdHasPrePurchasePurpose = /(?:پیش\s*از\s*(?:خرید|انتخاب)|شرایط|جزئیات|مشخصات|اطلاعات|ثبت\s*درخواست)/u.test(prePurchase);
+  return firstUsesRecordedDetail && secondHasEvaluationPurpose && thirdHasPrePurchasePurpose;
+}
+
 function parseOutput(value: unknown, context: RinovyxMarketingProductContext): RinovyxMarketingLanguageOutput | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
@@ -187,6 +201,7 @@ function parseOutput(value: unknown, context: RinovyxMarketingProductContext): R
       normalizedAngles[1] !== "کمک به انتخاب" ||
       normalizedAngles[2] !== "شفافیت پیش از خرید" ||
       !areMeaningfullyDistinct(normalizedVariants) ||
+      !hasAngleSpecificEvidence(normalizedVariants, context) ||
       ![caption, ...normalizedVariants].every(item =>
         item.startsWith("سلام دوست عزیزم") &&
         hasPersianNaturalLanguage(item, context) &&
