@@ -50,6 +50,16 @@ describe("RINOVYX durable AI provider usage ledger migration 095", () => {
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_reserve_ai_provider_usage");
   });
 
+  it("makes duplicate settlement replay idempotent only when provider evidence matches exactly", () => {
+    const sql = sqlText();
+    expect(sql).toContain("prior_observation public.rinovyx_ai_provider_cost_observations%ROWTYPE");
+    expect(sql).toContain("r.state IN ('SETTLED','RECONCILIATION_REQUIRED')");
+    expect(sql).toContain("prior_observation.provider_request_id IS DISTINCT FROM requested_provider_request_id");
+    expect(sql).toContain("prior_observation.evidence_hash IS DISTINCT FROM requested_evidence_hash");
+    expect(sql).toContain("requested_input_tokens IS NULL OR requested_output_tokens IS NULL");
+    expect(sql).toContain("requested_evidence_hash IS NULL");
+  });
+
   it("preserves ambiguous outcomes and only releases proven pre-dispatch reservations", () => {
     const sql = sqlText();
     expect(sql).toContain("UNKNOWN_OUTCOME");
