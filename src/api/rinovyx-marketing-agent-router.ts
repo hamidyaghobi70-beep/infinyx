@@ -285,7 +285,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       } else if (totals.attributedOrders === 0) {
         findings.push("تبدیل مشتریان بالقوه به مشتری ثبت شده، اما هنوز سفارشی به این برنامه تبلیغاتی نسبت داده نشده است؛ مسیر ثبت سفارش و ارتباط آن با برنامه بررسی شود.");
       } else {
-        findings.push("مسیر جذب مشتری تا ثبت سفارش، اطلاعات کافی دارد؛ نتیجه برنامه‌های تبلیغاتی بر اساس روش تبلیغ با هم مقایسه شود.");
+        findings.push("برای این برنامه تبلیغاتی، هم تبدیل ثبت‌شده و هم سفارش منتسب وجود دارد؛ نتیجه برنامه‌های تبلیغاتی بر اساس روش تبلیغ با هم مقایسه شود.");
       }
       const unconvertedLeads = Math.max(0, totals.leads - totals.convertedLeads);
       return response.status(200).json({
