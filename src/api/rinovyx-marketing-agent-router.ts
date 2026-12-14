@@ -109,62 +109,82 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
     const channel = input.channel as RinovyxMarketingChannel;
     const character = (input.character ?? "rina") as RinovyxCharacter;
     const correlationId = randomUUID();
-    void runAuthorizedTenantOperation({
-      pool: tenantPool,
-      principal,
-      tenantId,
-      resourceTenantId: tenantId,
-      permission: "marketing.manage",
-      audit: { sink: auditSink, correlationId },
-      execute: async tx => {
-        const rows = await tx.query<ProductContextRow>(
-          "SELECT t.name AS store_name, t.business_description, t.website_url, " +
-          "p.name AS product_name, p.description AS product_description, p.category_code, " +
-          "p.price_minor_units::text AS price_minor_units, t.currency_code " +
-          "FROM tenants t JOIN products p ON p.tenant_id = t.id " +
-          "WHERE t.id = $1 AND p.product_id = $2::uuid AND p.archived_at IS NULL " +
-          "AND p.availability_status = 'active' " +
-          "AND (p.stock_quantity IS NULL OR p.stock_quantity > 0)",
-          [tenantId, productId]
-        );
-        const row = rows[0];
-        if (!row) return null;
-        const context = {
-          storeName: row.store_name,
-          businessDescription: row.business_description,
-          websiteUrl: row.website_url,
-          productName: row.product_name,
-          productDescription: row.product_description,
-          productCategory: productCategoryLabel(row.category_code),
-          priceMinorUnits: row.price_minor_units,
-          currencyCode: row.currency_code,
-          channel,
-          character
-        };
+    void (async () => {
+      try {
+        // Keep the tenant transaction limited to authorization and the product read.
+        // Model generation can take seconds and must never hold a database transaction open.
+        const productContext = await runAuthorizedTenantOperation({
+          pool: tenantPool,
+          principal,
+          tenantId,
+          resourceTenantId: tenantId,
+          permission: "marketing.manage",
+          audit: { sink: auditSink, correlationId },
+          execute: async tx => {
+            const rows = await tx.query<ProductContextRow>(
+              "SELECT t.name AS store_name, t.business_description, t.website_url, " +
+              "p.name AS product_name, p.description AS product_description, p.category_code, " +
+              "p.price_minor_units::text AS price_minor_units, t.currency_code " +
+              "FROM tenants t JOIN products p ON p.tenant_id = t.id " +
+              "WHERE t.id = $1 AND p.product_id = $2::uuid AND p.archived_at IS NULL " +
+              "AND p.availability_status = 'active' " +
+              "AND (p.stock_quantity IS NULL OR p.stock_quantity > 0)",
+              [tenantId, productId]
+            );
+            const row = rows[0];
+            if (!row) return null;
+            return {
+              storeName: row.store_name,
+              businessDescription: row.business_description,
+              websiteUrl: row.website_url,
+              productName: row.product_name,
+              productDescription: row.product_description,
+              productCategory: productCategoryLabel(row.category_code),
+              priceMinorUnits: row.price_minor_units,
+              currencyCode: row.currency_code,
+              channel,
+              character
+            } satisfies RinovyxMarketingProductContext;
+          }
+        });
+        if (!productContext) {
+          response.status(404).json({ error: "active_product_not_found" });
+          return;
+        }
+
+        // The transaction above has committed and released its connection.
         const operationResult = await marketingOperationGateway.run({
           agentId: "marketing",
           operation: "marketing.content_draft",
-          payload: context
+          payload: productContext
         });
         if (operationResult.status !== "completed") {
           throw new Error("Marketing agent operation was not authorized.");
         }
-        const draft = operationResult.value;
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action",
-          outcome: "succeeded",
-          correlationId,
-          actorUserId: principal.userId,
+
+        // Re-check tenant permission and suspension before recording completion.
+        await runAuthorizedTenantOperation({
+          pool: tenantPool,
+          principal,
           tenantId,
-          resourceType: "rinovyx.marketing_agent_draft",
-          resourceId: productId
-        }, tx);
-        return draft;
+          resourceTenantId: tenantId,
+          permission: "marketing.manage",
+          audit: { sink: auditSink, correlationId },
+          execute: tx => recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action",
+            outcome: "succeeded",
+            correlationId,
+            actorUserId: principal.userId,
+            tenantId,
+            resourceType: "rinovyx.marketing_agent_draft",
+            resourceId: productId
+          }, tx)
+        });
+        response.status(200).json({ draft: operationResult.value });
+      } catch (error) {
+        fail(response, error);
       }
-    }).then(draft => {
-      if (!draft) { response.status(404).json({ error: "active_product_not_found" }); return; }
-      response.status(200).json({ draft });
-    }).catch(error => fail(response, error));
+    })();
   });
 
 
