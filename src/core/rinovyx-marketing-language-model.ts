@@ -4,28 +4,7 @@ import { RINOVYX_HANA_MARKETING_AGENT } from "./rinovyx-hana-marketing-agent.js"
 import { RINOVYX_HAMID_MARKETING_AGENT } from "./rinovyx-hamid-marketing-agent.js";
 import { isRinovyxHamidPersona } from "./rinovyx-marketing-persona.js";
 
-export interface RinovyxMarketingLanguageOutput {
-  readonly caption: string;
-  readonly variants: readonly [string, string, string];
-  readonly variantAngles: readonly [string, string, string];
-}
-
-export interface RinovyxMarketingUsageReservation {
-  readonly state: "RESERVED" | "DISPATCHED" | "SETTLED" | "RELEASED" | "UNKNOWN_OUTCOME" | "RECONCILIATION_REQUIRED";
-  readonly providerId: string;
-  readonly modelId: string;
-  readonly maximumInputTokens: number;
-  readonly maximumOutputTokens: number;
-  markDispatched(): Promise<boolean>;
-  markUnknownOutcome(): Promise<void>;
-  settle(input: { inputTokens: number; outputTokens: number; providerRequestId: string | null; evidenceHash: string }): Promise<"SETTLED" | "RECONCILIATION_REQUIRED">;
-  releaseBeforeDispatch(evidenceHash: string): Promise<void>;
-}
-
-export interface RinovyxMarketingUsageGuard {
-  reserve(input: { operationClass: "marketing.content_draft"; requestFingerprint: string }): Promise<RinovyxMarketingUsageReservation | null>;
-}
-
+import type { RinovyxMarketingLanguageOutput, RinovyxMarketingUsageGuard } from "./rinovyx-marketing-language-provider.js";
 const MAX_OUTPUT_CHARS = 12_000;
 const MAX_COMPLETION_TOKENS = 2_048;
 const DEFAULT_TIMEOUT_MS = 60_000;
@@ -399,3 +378,8 @@ export async function generateRinovyxMarketingLanguage(
     clearTimeout(timeout);
   }
 }
+
+/** The replaceable OpenAI-compatible adapter; it is inert unless explicitly configured and budget-admitted. */
+export const RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER = Object.freeze({
+  generate: generateRinovyxMarketingLanguage
+});
