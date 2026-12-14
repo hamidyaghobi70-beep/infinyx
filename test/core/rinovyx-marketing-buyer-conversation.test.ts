@@ -127,7 +127,7 @@ describe("RINOVYX Hamid/Hana buyer conversation", () => {
       isFirstTurn: true
     });
     expect(material.mode).toBe("safe_fallback");
-    expect(material.reply.startsWith("سلام دوست عزیزم\\n\\n")).toBe(true);
+    expect(material.reply.startsWith("سلام دوست عزیزم\n\n")).toBe(true);
     expect(material.reply).toContain("پارچه کتان");
 
     const dimensions = await service.respond({
@@ -151,7 +151,7 @@ describe("RINOVYX Hamid/Hana buyer conversation", () => {
       isFirstTurn: true
     });
     expect(contact.reply).toContain("اطلاعات تماس مستقیم فروشنده را ارائه نمی‌کنم");
-    expect(contact.reply).not.toMatch(/\\d{7,}|https?:|@/u);
+    expect(contact.reply).not.toMatch(/\d{7,}|https?:|@/u);
 
     const order = await service.respond({
       context,
