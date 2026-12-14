@@ -7,7 +7,7 @@ This increment adds deterministic, testable intelligence primitives without expa
 ### Integrated in this increment
 
 - Evidence-led strategy selection by seller-provided category, channel, and declared seller goal.
-- Category-specific product evidence checklist; missing facts are surfaced instead of invented.
+- Category-specific product evidence checklist, including child products; missing facts are surfaced instead of invented.
 - Explicit draft-only creative recommendations and low-confidence hypotheses.
 - Funnel aggregation for five explicitly supplied event types: storefront visit, product view, purchase inquiry, completed order, and refund; with per-variant breakdowns, bounded identifiers, duplicate suppression, and prototype-safe maps.
 - Experiment comparison is deliberately restricted to exactly two predeclared variants; multi-arm comparisons are rejected rather than applying an uncorrected multiple-comparison test.
