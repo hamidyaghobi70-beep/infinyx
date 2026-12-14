@@ -142,7 +142,7 @@ async function newPage(workspaceResponse, contextOptions = {}) {
     holdNextProfilePatch: false,
     profilePatchStarted,
     releaseProfilePatch: () => releaseProfilePatch(),
-    products: [], customers: [], followUps: [], orders: [], mutationHeaders: [],
+    products: [], inventoryUpdates: [], customers: [], followUps: [], orders: [], mutationHeaders: [],
     salesSuggestionHeaders: [], salesSuggestions: [], commissionSubmissions: [], onboardingRequests: [],
     storeProfile: { name: "فروشگاه آزمایشی", businessDescription: "توضیح آزمایشی", publicBusinessEmail: "hello@example.com", publicBusinessPhone: "+491234567", websiteUrl: "https://example.com", timezone: "Asia/Tehran", currencyCode: "USD" },
     storeProfileUpdates: [],
@@ -316,9 +316,24 @@ async function newPage(workspaceResponse, contextOptions = {}) {
       if (method === "GET") payload = { products: apiState.products };
       else if (method === "POST") {
         const body = request.postDataJSON();
-        const product = { productId: "product-" + (apiState.products.length + 1), ...body, currencyCode: "USD", archivedAt: null };
+        const product = {
+          productId: "product-" + (apiState.products.length + 1), ...body,
+          currencyCode: "USD", archivedAt: null,
+          availabilityStatus: body.stockQuantity === 0 ? "out_of_stock" : "active",
+          stockTrackingEnabled: body.stockQuantity !== null
+        };
         apiState.products.push(product); status = 201; payload = { productId: product.productId };
       } else { status = 405; }
+    } else if (status === 200 && path.startsWith("/api/store/products/") && path.endsWith("/inventory") && method === "PATCH") {
+      const productId = path.split("/")[4];
+      const product = apiState.products.find(item => item.productId === productId);
+      if (!product) { status = 404; payload = { error: "product_not_found" }; }
+      else {
+        const body = request.postDataJSON();
+        Object.assign(product, body, { stockTrackingEnabled: body.stockQuantity !== null });
+        apiState.inventoryUpdates.push({ productId, body, csrf: request.headers()["x-infinyx-csrf"] ?? "" });
+        payload = { inventory: { stockQuantity: product.stockQuantity, availabilityStatus: product.availabilityStatus, stockTrackingEnabled: product.stockTrackingEnabled } };
+      }
     } else if (status === 200 && path.startsWith("/api/store/products/") && path.endsWith("/archive") && method === "PATCH") {
       const id = path.split("/")[4];
       apiState.products = apiState.products.filter(item => item.productId !== id);
@@ -481,6 +496,16 @@ try {
     const productCard=page.locator("#product-list .seller-product-card").first();
     assert.equal(await productCard.locator(".seller-product-edit").getAttribute("open"), null, "product edit controls must be collapsed by default");
     assert.equal(await productCard.locator(".seller-product-manage").getAttribute("open"), null, "inventory controls must be collapsed by default");
+    await productCard.locator(".seller-product-manage summary").click();
+    await productCard.getByRole("spinbutton", { name: "موجودی محصول آزمایشی" }).fill("7");
+    await productCard.getByRole("button", { name: "ذخیره موجودی" }).click();
+    await page.getByText("موجودی و وضعیت محصول ذخیره شد.", { exact: true }).waitFor();
+    assert.equal(test.apiState.inventoryUpdates.length, 1);
+    assert.equal(test.apiState.inventoryUpdates[0].productId, test.apiState.products[0].productId);
+    assert.equal(test.apiState.inventoryUpdates[0].body.stockQuantity, 7);
+    assert.equal(test.apiState.inventoryUpdates[0].body.availabilityStatus, "active");
+    assert.equal(test.apiState.inventoryUpdates[0].csrf, "browser-test-csrf");
+    assert.equal(test.apiState.products[0].stockQuantity, 7);
     await page.setViewportSize({width:375,height:812});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth), "seller product cards must not create horizontal overflow on mobile");
     await page.setViewportSize({width:1280,height:900});
