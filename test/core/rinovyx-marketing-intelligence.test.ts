@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import {
+  admitMarketingModelCall,
+  buildMarketingStrategy,
+  evaluateMarketingExperiment,
+  summarizeMarketingFunnel
+} from "../../src/core/rinovyx-marketing-intelligence.js";
+
+describe("RINOVYX marketing intelligence", () => {
+  it("selects channel strategy and category evidence gaps without inventing facts", () => {
+    const result = buildMarketingStrategy({
+      channel: "instagram",
+      productName: "مانتو لینن",
+      evidence: { category: "پوشاک", facts: ["جنس پارچه لینن", "رنگ کرم"] }
+    });
+    expect(result.publishMode).toBe("draft_only");
+    expect(result.primaryMetric).toBe("storefront_visit");
+    expect(result.requiredEvidence).toContain("اندازه یا سایز");
+    expect(result.confidence).toBe("low");
+  });
+
+  it("uses a purchase-intent goal without claiming sales causality", () => {
+    const result = buildMarketingStrategy({
+      channel: "referral",
+      productName: "دفتر",
+      sellerGoal: "purchase_intent",
+      evidence: { category: "نوشت‌افزار", facts: [] }
+    });
+    expect(result.primaryMetric).toBe("purchase_inquiry");
+    expect(result.objective).toContain("درخواست خرید");
+  });
+
+  it("deduplicates funnel events and excludes malformed or other-campaign events", () => {
+    const events = [
+      { eventId: "1", campaignId: "c1", variantId: "a", type: "storefront_visit" as const, occurredAt: "2026-12-15T10:00:00Z", source: "qr" },
+      { eventId: "1", campaignId: "c1", variantId: "a", type: "storefront_visit" as const, occurredAt: "2026-12-15T10:00:00Z", source: "qr" },
+      { eventId: "2", campaignId: "c1", variantId: "a", type: "product_view" as const, occurredAt: "2026-12-15T10:01:00Z" },
+      { eventId: "3", campaignId: "c1", variantId: "a", type: "purchase_inquiry" as const, occurredAt: "2026-12-15T10:02:00Z" },
+      { eventId: "4", campaignId: "other", variantId: "a", type: "order_completed" as const, occurredAt: "2026-12-15T10:03:00Z" },
+      { eventId: "5", campaignId: "c1", variantId: "a", type: "order_completed" as const, occurredAt: "invalid" }
+    ];
+    const result = summarizeMarketingFunnel("c1", events);
+    expect(result.uniqueEvents).toBe(3);
+    expect(result.counts.storefront_visit).toBe(1);
+    expect(result.visitToViewRate).toBe(1);
+    expect(result.viewToInquiryRate).toBe(1);
+    expect(result.inquiryToOrderRate).toBe(0);
+    expect(result.attributionWarning).toContain("علت قطعی خرید");
+  });
+
+  it("does not name an experiment winner before minimum sample size", () => {
+    const result = evaluateMarketingExperiment([
+      { variantId: "a", eligibleVisits: 29, purchaseInquiries: 8 },
+      { variantId: "b", eligibleVisits: 40, purchaseInquiries: 5 }
+    ]);
+    expect(result.status).toBe("insufficient_data");
+    expect(result.recommendedVariantId).toBeNull();
+    expect(result.requiresOwnerReview).toBe(true);
+  });
+
+  it("only reports a candidate winner after minimum sample and uplift gates", () => {
+    const result = evaluateMarketingExperiment([
+      { variantId: "a", eligibleVisits: 50, purchaseInquiries: 15 },
+      { variantId: "b", eligibleVisits: 50, purchaseInquiries: 5 }
+    ]);
+    expect(result.status).toBe("candidate_winner");
+    expect(result.recommendedVariantId).toBe("a");
+    expect(result.requiresOwnerReview).toBe(true);
+  });
+
+  it("fails closed for disabled, exhausted, and daily-limited model budgets", () => {
+    expect(admitMarketingModelCall({
+      enabled: false, monthlyBudgetMinor: 1000, spentMinor: 0,
+      estimatedRequestCostMinor: 1, maxCallsPerDay: 10, callsToday: 0
+    }).reason).toBe("disabled");
+    expect(admitMarketingModelCall({
+      enabled: true, monthlyBudgetMinor: 100, spentMinor: 100,
+      estimatedRequestCostMinor: 1, maxCallsPerDay: 10, callsToday: 0
+    }).reason).toBe("budget_exhausted");
+    expect(admitMarketingModelCall({
+      enabled: true, monthlyBudgetMinor: 100, spentMinor: 0,
+      estimatedRequestCostMinor: 1, maxCallsPerDay: 10, callsToday: 10
+    }).reason).toBe("daily_limit");
+  });
+});
