@@ -54,6 +54,7 @@ function createMarketingUsageGuard(input: {
   readonly principal: AuthenticatedPrincipal;
   readonly tenantId: string;
   readonly correlationId: string;
+  readonly idempotencyKey: string | null;
   readonly auditSink: PostgresSecurityAuditSink;
 }): RinovyxMarketingUsageGuard {
   const authorized = <Result>(
@@ -71,25 +72,25 @@ function createMarketingUsageGuard(input: {
 
   return {
     reserve: async request => {
+      if (!input.idempotencyKey) return null;
       const reservation = await authorized(transaction => reserveDurableAiProviderUsage(transaction, {
         tenantId: input.tenantId,
         operationClass: request.operationClass,
-        idempotencyKey: input.correlationId,
+        idempotencyKey: input.idempotencyKey!,
         requestFingerprint: request.requestFingerprint,
         reservationId: randomUUID()
       }), "marketing.manage");
       if (!reservation) return null;
       return {
+        state: reservation.state,
         providerId: reservation.providerId,
         modelId: reservation.modelId,
         maximumInputTokens: reservation.maximumInputTokens,
         maximumOutputTokens: reservation.maximumOutputTokens,
-        markDispatched: async () => {
-          await authorized(transaction =>
-            markDurableAiProviderUsageDispatched(transaction, input.tenantId, reservation.reservationId),
-            "marketing.manage"
-          );
-        },
+        markDispatched: async () => authorized(transaction =>
+          markDurableAiProviderUsageDispatched(transaction, input.tenantId, reservation.reservationId),
+          "marketing.manage"
+        ),
         markUnknownOutcome: async () => {
           await authorized(transaction =>
             markDurableAiProviderUsageUnknown(transaction, input.tenantId, reservation.reservationId)
@@ -134,7 +135,7 @@ function fail(response: Response, error: unknown): void {
   else response.status(500).json({ error: "internal_error" });
 }
 
-/** Tenant-protected marketing planning endpoint. It never publishes or spends. */
+/** Tenant-protected draft endpoint. Publication is impossible; provider spend requires durable budget admission. */
 export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -148,9 +149,6 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       if (agentId !== "marketing" || operation !== "marketing.content_draft" ||
           !payload || typeof payload !== "object" || Array.isArray(payload)) {
         throw new TypeError("Invalid marketing agent operation.");
-      }
-      if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-        throw new TypeError("Invalid marketing operation payload.");
       }
       const operationPayload = payload as { readonly context?: unknown; readonly usageGuard?: unknown };
       if (!operationPayload.context || typeof operationPayload.context !== "object" ||
@@ -181,6 +179,17 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         typeof input.channel !== "string" || !CHANNELS.has(input.channel as RinovyxMarketingChannel) ||
         (input.character !== undefined && !["hamid", "hana", "ario", "rina"].includes(String(input.character)))) {
       response.status(400).json({ error: "invalid_marketing_agent_fields" });
+      return;
+    }
+
+    const suppliedIdempotencyKey = request.header("Idempotency-Key");
+    const idempotencyKey = suppliedIdempotencyKey === undefined ? null : suppliedIdempotencyKey;
+    if (idempotencyKey !== null && (
+      idempotencyKey.length < 1 || idempotencyKey.length > 200 ||
+      idempotencyKey.trim() !== idempotencyKey ||
+      /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(idempotencyKey)
+    )) {
+      response.status(400).json({ error: "invalid_idempotency_key" });
       return;
     }
 
@@ -236,6 +245,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
             principal,
             tenantId,
             correlationId,
+            idempotencyKey,
             auditSink
           })
         }
