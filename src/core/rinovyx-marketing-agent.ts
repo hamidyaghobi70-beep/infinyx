@@ -584,6 +584,13 @@ export function createRinovyxMarketingDraft(
         : "نسخه‌های تبلیغاتی بیش از حد به هم شبیه‌اند و باید زاویه‌های پیام بازبینی شوند."
     },
     {
+      key: "evidence_density",
+      status: productFacts.length >= 2 ? "pass" : "needs_attention",
+      explanation: productFacts.length >= 2
+        ? "حداقل دو ویژگی مستقل از توضیحات فروشنده استخراج شده و برای ساخت نسخه‌های متنوع در دسترس است."
+        : "فقط یک ویژگی مستقل ثبت شده؛ نسخه‌های بعدی به‌جای تکرار یا حدس‌زدن، اطلاعات تکمیلی می‌خواهند."
+    },
+    {
       key: "product_identity",
       status: hasProductName && !productNameHasClaim ? "pass" : "blocked",
       explanation: hasProductName && !productNameHasClaim
