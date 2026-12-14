@@ -16,15 +16,15 @@ Configure these secrets/environment variables in the deployment environment (for
 - RINOVYX_MARKETING_LLM_MODEL: exact model identifier supported by that provider.
 - RINOVYX_MARKETING_LLM_TIMEOUT_MS: optional timeout; defaults to 60000 ms and is clamped to 5000–90000 ms.
 
-The explicit enable flag and all three required connection values must be present before any outbound request is made. HTTPS is required except for localhost development. URLs containing credentials, query strings, or fragments are rejected. HTTP redirects are rejected so the bearer credential cannot be forwarded to a redirect destination.
+The explicit enable flag and all three required connection values must be present before any outbound request is made. In addition, the PostgreSQL AI usage budget policy must be explicitly enabled and admit a durable reservation; it is seeded disabled. The API caller must supply a stable `Idempotency-Key` header for provider-assisted generation. Without that key, the request remains on the local draft path. HTTPS is required except for localhost development. URLs containing credentials, query strings, or fragments are rejected. HTTP redirects are rejected so the bearer credential cannot be forwarded to a redirect destination.
 
 The timeout is deliberately quality-oriented rather than optimized for the shortest response time. It remains bounded to prevent an unresponsive provider from occupying application resources indefinitely.
 
 ## Data minimization and safety
 
-Only the minimum product-marketing context is sent: business description, product name and description, category, channel, and selected character. The seller's store name and storefront URL are not sent. Customer records, orders, payment details, bank information, credentials, tenant identifiers, and buyer contact details are not sent to the model.
+Only the minimum product-marketing context is sent: business description, product name and description, category, channel, and selected character. The optional seller objective (awareness, consideration, or purchase intent) currently affects the deterministic strategy response, not the model prompt. The seller's store name and storefront URL are not sent. Customer records, orders, payment details, bank information, credentials, tenant identifiers, and buyer contact details are not sent to the model.
 
-The model is a copywriting component, not the policy authority. Local deterministic checks gate execution. The adapter validates the exact output shape, required opening, Persian-language proportion, Persian-specific character signals (to reject Arabic-only prose), and known Latin product terms. It rejects unexpected fields, malformed or overlong JSON, repetitive alternatives or duplicate angle labels, brand-name leakage, detected medical/guarantee claims, contact details, email addresses, and URLs. The language and unsafe-content checks are defense-in-depth heuristics, not a complete moderation system; the local policy engine remains mandatory and provider output must never be treated as a source of truth.
+The model is a copywriting component, not the policy authority. Local deterministic checks gate execution. The adapter validates the exact output shape, required opening, Persian-language proportion, Persian-specific character signals (to reject Arabic-only prose), and known Latin product terms. Provider response bodies are bounded to 64 KiB before JSON parsing. It rejects unexpected fields, malformed or overlong JSON, repetitive alternatives or duplicate angle labels, brand-name leakage, detected medical/guarantee claims, contact details, email addresses, and URLs. The language and unsafe-content checks are defense-in-depth heuristics, not a complete moderation system; the local policy engine remains mandatory and provider output must never be treated as a source of truth.
 
 The official storefront destination, price, product availability, purchase call-to-action, permissions, and any financial state remain controlled by trusted application code. Any model failure returns the local rules-based draft.
 
@@ -32,7 +32,7 @@ The official storefront destination, price, product availability, purchase call-
 
 The Persian language requirement is substantive: copy must read naturally to Iranian audiences and must not resemble literal English translation. Three alternatives must offer meaningfully different communication angles. Product facts must remain faithful to seller-supplied data; the model must not invent price, stock, discounts, origin, certifications, medical outcomes, guarantees, or customer testimonials.
 
-The focused test suite covers provider configuration, valid Persian output, known Latin product tokens, English-dominant output rejection, unsafe and unexpected fields, endpoint validation, redirects/HTTP errors, and timeout fallback. Passing these tests is necessary but does not by itself constitute final engineering approval or proof of real-provider quality.
+The focused test suite covers provider configuration, durable reservation fail-closed behavior, valid Persian output, known Latin product tokens, English-dominant output rejection, unsafe and unexpected fields, endpoint validation, bounded response bodies, redirects/HTTP errors, and timeout fallback. Passing these tests is necessary but does not by itself constitute final engineering approval or proof of real-provider quality.
 
 ## Provider compatibility and rollout
 
