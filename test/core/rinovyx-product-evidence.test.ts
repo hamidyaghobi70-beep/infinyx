@@ -33,7 +33,7 @@ describe("RINOVYX product evidence", () => {
     });
     expect(record.readiness).toBe("blocked");
     expect(record.contradictions[0]?.sourceIds).toEqual(["a", "b"]);
-    expect(record.blockedClaimKeys).toContain("رنگ");
+    expect(record.blockedClaimKeys).toContain("رنگ یا مدل");
   });
 
   it("canonicalizes equivalent attribute names before detecting contradictions", () => {
@@ -76,7 +76,7 @@ describe("RINOVYX product evidence", () => {
     expect(() => buildRinovyxProductEvidence({
       tenantId: "tenant-a", productId: "product-a", category: null, now,
       facts: [{ key: "جنس", value: "طلا", source: "seller_description", sourceId: "a", verification: "system_verified", observedAt: now }]
-    })).toThrow(/cannot be marked independently verified/);
+    })).toThrow(/does not match its source/);
   });
 
   it("rejects invalid tenant scope, timestamps and control characters", () => {
