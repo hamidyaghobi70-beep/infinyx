@@ -215,6 +215,24 @@ describe("tenant permission guard", () => {
     });
   });
 
+  it("allows read-scoped AI usage reconciliation while a tenant is suspended", async () => {
+    const identity = await principal();
+    const statements: string[] = [];
+    const execute = vi.fn(async () => "settled");
+    const sink = { append: vi.fn(async () => undefined) } as unknown as SecurityAuditSink;
+    await expect(runAuthorizedTenantOperation({
+      pool: membershipPool("manager", statements, () => {}, true),
+      principal: identity,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "marketing.read",
+      audit: { sink, correlationId },
+      execute
+    })).resolves.toBe("settled");
+    expect(execute).toHaveBeenCalledOnce();
+    expect(statements.some(sql => sql.includes("infinyx_get_active_merchant_suspension"))).toBe(false);
+  });
+
   it("keeps debt-resolution permissions available while a tenant is suspended", async () => {
     const identity = await principal();
     const statements: string[] = [];
