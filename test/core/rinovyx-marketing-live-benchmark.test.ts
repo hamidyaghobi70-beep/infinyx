@@ -12,6 +12,7 @@ const requiredCalls = approvedCases.length * 3;
 describe.skipIf(!enabled)("RINOVYX live Persian marketing benchmark (explicit opt-in)", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it("runs the frozen synthetic corpus three times and writes an evaluation artifact", async () => {
@@ -36,9 +37,15 @@ describe.skipIf(!enabled)("RINOVYX live Persian marketing benchmark (explicit op
       throw new Error("Set RINOVYX_MARKETING_LLM_BENCHMARK_OUTPUT to a private artifact path.");
     }
 
+    const nativeFetch = globalThis.fetch.bind(globalThis);
+    const providerFetchCalls: string[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      providerFetchCalls.push(String(input));
+      return nativeFetch(input, init);
+    });
+
     const orchestrator = new RinovyxLocalAgentOrchestrator();
     const records: Array<Record<string, unknown>> = [];
-    let actualProviderCalls = 0;
 
     for (const item of corpus) {
       const context = {
@@ -70,7 +77,6 @@ describe.skipIf(!enabled)("RINOVYX live Persian marketing benchmark (explicit op
 
       for (let repetition = 1; repetition <= 3; repetition += 1) {
         const result = await orchestrator.run({ agent: "marketing", context });
-        actualProviderCalls += result.mode === "openai_compatible_llm" ? 1 : 0;
         records.push({
           caseId: item.id,
           repetition,
@@ -93,7 +99,8 @@ describe.skipIf(!enabled)("RINOVYX live Persian marketing benchmark (explicit op
       corpusCases: corpus.length,
       approvedCases: approvedCases.length,
       requiredProviderCalls: requiredCalls,
-      actualProviderCalls,
+      attemptedProviderCalls: providerFetchCalls.length,
+      validatedProviderOutputs: records.filter(record => record.mode === "openai_compatible_llm").length,
       records
     };
 
@@ -101,7 +108,8 @@ describe.skipIf(!enabled)("RINOVYX live Persian marketing benchmark (explicit op
     await mkdir(dirname(destination), { recursive: true });
     await writeFile(destination, JSON.stringify(artifact, null, 2) + "\n", { encoding: "utf8", flag: "wx" });
 
-    expect(actualProviderCalls, "Every approved case must return validated live-model output; fallbacks are recorded in the artifact.").toBe(requiredCalls);
+    expect(providerFetchCalls, "Only approved cases may reach the provider, with three calls per approved case.").toHaveLength(requiredCalls);
+    expect(artifact.validatedProviderOutputs, "Every approved case must return validated live-model output; fallbacks are recorded in the artifact.").toBe(requiredCalls);
     expect(records.filter(record => record.expectedGate !== record.actualGate), "Every blocked/incomplete case must retain its deterministic local gate status.").toHaveLength(0);
   }, 7_200_000);
 });
