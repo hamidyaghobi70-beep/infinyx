@@ -30,6 +30,33 @@ function readProviderContent(value: unknown): string {
   return content;
 }
 
+async function readBoundedResponseBody(response: Response, maximumBytes: number): Promise<string> {
+  const declaredLength = response.headers.get("content-length");
+  if (declaredLength && /^\\d+$/u.test(declaredLength) && Number(declaredLength) > maximumBytes) {
+    throw new Error("Model provider response exceeded the configured limit.");
+  }
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("Model provider returned an empty response.");
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let content = "";
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      totalBytes += chunk.value.byteLength;
+      if (totalBytes > maximumBytes) {
+        await reader.cancel();
+        throw new Error("Model provider response exceeded the configured limit.");
+      }
+      content += decoder.decode(chunk.value, { stream: true });
+    }
+    return content + decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 /**
  * OpenAI-compatible transport adapter. It is opt-in and reads credentials only
  * from server environment variables; no provider is contacted when unconfigured.
@@ -74,6 +101,7 @@ export class OpenAiCompatibleModelPort implements ModelPort {
     try {
       const response = await this.fetchImplementation(this.endpoint, {
         method: "POST",
+        redirect: "error",
         headers: {
           authorization: "Bearer " + this.apiKey,
           "content-type": "application/json",
@@ -95,10 +123,11 @@ export class OpenAiCompatibleModelPort implements ModelPort {
         // Do not expose provider response bodies, which may contain sensitive diagnostics.
         throw new Error("Model provider request failed with status " + response.status + ".");
       }
-      const responseBody = await response.text();
-      if (responseBody.length > 64_000) {
-        throw new Error("Model provider response exceeded the configured limit.");
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!/^application\\/(?:json|[a-z0-9.+-]+\\+json)(?:\\s*;|$)/iu.test(contentType)) {
+        throw new Error("Model provider returned an unsupported content type.");
       }
+      const responseBody = await readBoundedResponseBody(response, 64_000);
       const payload: unknown = JSON.parse(responseBody);
       return readProviderContent(payload);
     } finally {
