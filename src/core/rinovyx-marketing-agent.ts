@@ -231,7 +231,7 @@ function buildCallToAction(destinationUrl: string | null, productName: string): 
 
 const CHANNEL_CAMPAIGN_BRIEF: Record<RinovyxMarketingChannel, Omit<RinovyxMarketingCampaignBrief, "executionMode">> = {
   instagram: {
-    objective: "هدایت مخاطب علاقه‌مند از محتوای اینستاگرام به ویترین رسمی فروشگاه در RINOVYX",
+    objective: "هدایت مشتری علاقه‌مند از محتوای اینستاگرام به ویترین رسمی فروشگاه در RINOVYX",
     funnelStage: "consideration",
     messagePillar: "وضوح مشخصات واقعی محصول",
     creativeDirection: "یک تصویر واقعی و واضح از خود محصول؛ متن کوتاه با یک نکته مستند و دعوت به مشاهده صفحه رسمی محصول.",
@@ -258,13 +258,13 @@ const CHANNEL_CAMPAIGN_BRIEF: Record<RinovyxMarketingChannel, Omit<RinovyxMarket
     experimentHypothesis: "اگر پیام معرفی شامل یک مشخصه واقعی و دلیل روشن برای بررسی باشد، ممکن است بازدید ارجاعی باکیفیت‌تری ایجاد کند؛ این پیشنهاد اولیه نیازمند آزمون است."
   },
   offline: {
-    objective: "انتقال مخاطب آفلاین به صفحه رسمی محصول برای بررسی اطلاعات و شرایط خرید",
+    objective: "انتقال افرادی که تبلیغ را بیرون از اینترنت می‌بینند به صفحه رسمی محصول برای بررسی اطلاعات و شرایط خرید",
     funnelStage: "consideration",
     messagePillar: "دسترسی سریع به اطلاعات رسمی محصول",
     creativeDirection: "کد QR یا نشانی کوتاه رسمی کنار تصویر واقعی محصول و یک توضیح روشن درباره محتوای صفحه مقصد.",
     recommendedMetric: "بازدید معتبر صفحه مقصد از QR یا نشانی آفلاین",
     metricAvailability: "requires_instrumentation",
-    experimentHypothesis: "اگر QR در کنار توضیح روشن درباره اطلاعات صفحه مقصد قرار گیرد، ممکن است نرخ اسکن مفید افزایش یابد؛ این پیشنهاد اولیه باید با داده واقعی آزموده شود."
+    experimentHypothesis: "اگر QR در کنار توضیح روشن درباره اطلاعات صفحه مقصد قرار گیرد، ممکن است تعداد اسکن‌هایی که به بازدید صفحه محصول می‌رسند افزایش یابد؛ این پیشنهاد اولیه باید با داده واقعی آزموده شود."
   }
 };
 
