@@ -2,6 +2,73 @@ exports.shorthands = undefined;
 
 exports.up = pgm => {
   pgm.sql(`
+
+    CREATE OR REPLACE FUNCTION public.record_rac_task_event()
+    RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path = pg_catalog, public
+    AS $function$
+    DECLARE
+      event_kind text;
+      event_actor_type text;
+      event_actor_id text;
+      event_error_code text;
+      event_worker_id text;
+    BEGIN
+      IF TG_OP = 'INSERT' THEN
+        event_kind := 'enqueued';
+      ELSE
+        event_kind := CASE NEW.status
+          WHEN 'leased' THEN 'leased'
+          WHEN 'running' THEN 'started'
+          WHEN 'queued' THEN 'lease_requeued'
+          WHEN 'retry_wait' THEN 'retry_scheduled'
+          WHEN 'cancel_requested' THEN 'cancel_requested'
+          WHEN 'succeeded' THEN 'succeeded'
+          WHEN 'failed' THEN 'failed'
+          WHEN 'cancelled' THEN 'cancelled'
+          WHEN 'dead_letter' THEN 'dead_letter'
+          WHEN 'reconciliation_required' THEN 'reconciliation_required'
+          ELSE NULL
+        END;
+      END IF;
+
+      IF event_kind IS NULL THEN
+        RAISE EXCEPTION 'Unsupported RAC task event transition' USING ERRCODE = '23514';
+      END IF;
+
+      IF TG_OP = 'UPDATE' THEN
+        event_worker_id := COALESCE(NEW.worker_id, OLD.worker_id);
+      ELSE
+        event_worker_id := NEW.worker_id;
+      END IF;
+
+      IF event_kind IN ('lease_requeued','reconciliation_required') THEN
+        event_actor_type := 'system';
+        event_actor_id := 'core';
+      ELSIF NULLIF(current_setting('app.user_id', true), '') IS NOT NULL THEN
+        event_actor_type := 'user';
+        event_actor_id := current_setting('app.user_id', true);
+      ELSIF event_worker_id IS NOT NULL THEN
+        event_actor_type := 'worker';
+        event_actor_id := event_worker_id;
+      ELSE
+        event_actor_type := 'system';
+        event_actor_id := 'core';
+      END IF;
+
+      event_error_code := NEW.last_error_code;
+
+      INSERT INTO public.rac_task_events
+        (tenant_id, task_id, task_version, event_type, actor_type, actor_id, error_code)
+      VALUES
+        (NEW.tenant_id, NEW.task_id, NEW.version, event_kind,
+         event_actor_type, event_actor_id, event_error_code);
+
+      RETURN NEW;
+    END;
+    $function$;
+
     CREATE FUNCTION public.recover_expired_rac_tasks_for_current_tenant(
       p_batch_size integer
     )
