@@ -43,6 +43,8 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.audienceHypotheses.length).toBeGreaterThanOrEqual(2);
     expect(draft.audienceHypotheses.join(" ")).toContain("فرضیه");
     expect(draft.audienceHypotheses.join(" ")).toContain(base.productName);
+    expect(draft.audienceHypotheses[0]).toContain("فهرست ترکیبات و حجم یا وزن");
+    expect(draft.audienceHypotheses.join(" ")).toContain("فرضیه");
     expect(draft.claimReviewReasons).toHaveLength(0);
     expect(draft.campaignBrief.messagePillar).toContain(base.productDescription.slice(0, 40));
     expect(draft.contentStrategy).toContain("اینستاگرام");
