@@ -84,6 +84,26 @@ This increment adds deterministic, testable intelligence primitives without expa
 - Strategy evidence checks are deterministic string checks over supplied facts; they do not prove the seller's claims are true. Funnel ratios are ratios of event counts only; repeated events can make them exceed 100%, and they must not be presented as unique-visitor conversion rates.
 - No customer PII is needed for these functions. Persist only pseudonymous campaign/variant/event IDs and aggregate counters, with a retention policy, if/when an event pipeline is implemented.
 
+## Seller-panel API contract
+
+### Draft generation
+
+- Method and route: `POST /marketing/agent/draft?tenantId=<tenant>`.
+- Required JSON fields: `productId` (UUID) and `channel` (`instagram`, `website`, `referral`, or `offline`).
+- Optional JSON fields: `character` (`hana` or `hamid` for all new clients; legacy `rina`/`ario` aliases are accepted only for compatibility) and `sellerGoal` (`awareness`, `consideration`, or `purchase_intent`).
+- The caller must be authenticated and hold `marketing.manage` in the selected tenant. The product must belong to that tenant, be active, not archived, and not out of stock.
+- The response contains `draft`: canonical persona identity, three draft variants, CTA and official destination, missing information, safety review, readiness score, campaign brief, and deterministic marketing intelligence. The recommended metric is marked `requires_instrumentation`.
+- A stable `Idempotency-Key` header is needed for any provider-assisted attempt. If it is absent, the request safely returns a local draft without attempting external model usage. Even with the key, provider usage requires both the explicit runtime enable flag and a successful durable budget reservation.
+- The endpoint never publishes content, sends a message, or modifies a campaign.
+
+### Campaign performance
+
+- Method and route: `GET /marketing/agent/performance?tenantId=<tenant>`.
+- Requires authenticated tenant membership and `marketing.read`.
+- Returns tenant-scoped campaign, lead, customer, order, and available campaign-link event aggregates. It is read-only and reports limitations rather than inferring missing events or paid revenue.
+
+This contract is the integration boundary for the seller-panel owner. The marketing implementation does not modify seller-panel-owned UI or data-entry flows.
+
 ## Acceptance and rollout
 
 1. Unit tests cover category evidence gaps, channel/goal strategy, event deduplication and invalid timestamps, per-variant aggregation, hostile identifier safety, exactly-two-arm experiment enforcement, minimum sample, and candidate-winner gating.
