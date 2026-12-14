@@ -135,3 +135,17 @@ Do not purchase or activate a server, GPU, paid model API, subscription or provi
 4. Connect modules through the existing core/orchestrator; avoid parallel registries/runtimes.
 5. Validate live-data boundaries and operator recovery paths before any external model is enabled.
 6. Run the full CI matrix and independent review. Keep the PR unmerged until explicit owner approval.
+
+
+## Current implementation snapshot — 2026-12-15
+
+The following code boundaries now exist on the implementation branch:
+
+- Product evidence: `src/core/rinovyx-product-evidence.ts` creates tenant/product-scoped records, preserves source and verification level, normalizes Persian text, canonicalizes common attribute keys, detects conflicting values, and flags stale or missing evidence. The authorized draft API currently supplies the seller description as a seller-declared claim; structured product-attribute ingestion is not yet wired.
+- Marketing intelligence: `src/core/rinovyx-marketing-intelligence.ts` owns objective-aware strategy selection. It consumes the evidence summary and keeps recommendations draft-only.
+- Content generation: `src/core/rinovyx-marketing-content-generation.ts` isolates deterministic local drafting from optional provider-assisted copy. The local policy remains authoritative for approval, destination and CTA.
+- Performance analytics: `src/core/rinovyx-marketing-analytics.ts` owns deduplicated funnel summaries and two-variant experiment evaluation. The existing API report reads only currently instrumented growth-link events and authoritative order records; it does not yet expose product-view, purchase-inquiry, refund or per-variant live event streams.
+- Controlled learning: `src/core/rinovyx-controlled-learning.ts` validates tenant-scoped, provenance-bearing feedback and evaluates offline candidates against frozen-suite and regression gates. It does not collect or persist feedback, train a model, or promote a candidate.
+- Central coordination: `src/core/rinovyx-local-agent-orchestrator.ts` coordinates evidence, strategy and content and exposes the analytics and controlled-learning decision functions. The API supplies tenant/product scope only after tenant authorization.
+
+These are implemented software boundaries, not a claim that the full five-module product lifecycle is complete. Remaining pre-release work includes structured product-attribute ingestion, the missing live analytics events, a governed feedback persistence/retention path, reproducible independent Persian quality evaluation, and the operator recovery/reconciliation workflow for ambiguous provider outcomes. External model dispatch remains disabled unless explicitly configured and safely budgeted.
