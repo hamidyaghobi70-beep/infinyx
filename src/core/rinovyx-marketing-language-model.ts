@@ -4,7 +4,6 @@ export interface RinovyxMarketingLanguageOutput {
   readonly caption: string;
   readonly variants: readonly [string, string, string];
   readonly variantAngles: readonly [string, string, string];
-  readonly callToAction: string;
 }
 
 const MAX_OUTPUT_CHARS = 12_000;
@@ -31,21 +30,19 @@ function parseOutput(value: unknown): RinovyxMarketingLanguageOutput | null {
   const caption = typeof record.caption === "string" ? record.caption.trim() : "";
   const variants = record.variants;
   const angles = record.variantAngles;
-  const callToAction = typeof record.callToAction === "string" ? record.callToAction.trim() : "";
-  if (!caption || caption.length > 3_000 || !caption.startsWith("سلام دوست عزیزم") || caption.includes("RINOVYX") || !callToAction || callToAction.length > 600 ||
+  if (!caption || caption.length > 3_000 || !caption.startsWith("سلام دوست عزیزم") || caption.includes("RINOVYX") ||
       !Array.isArray(variants) || variants.length !== 3 ||
       !variants.every(item => typeof item === "string" && item.trim().length > 0 && item.length <= 1_500) ||
       !Array.isArray(angles) || angles.length !== 3 ||
       !angles.every(item => typeof item === "string" && item.trim().length > 0 && item.length <= 100)) return null;
-  const allText = [caption, callToAction, ...variants].join("\n");
+  const allText = [caption, ...variants].join("\n");
   if (allText.length > MAX_OUTPUT_CHARS || UNSAFE_OUTPUT.test(allText) ||
       !variants.every(item => (item as string).trim().startsWith("سلام دوست عزیزم")) ||
       variants.some(item => (item as string).includes("RINOVYX"))) return null;
   return {
     caption,
     variants: variants.map(item => (item as string).trim()) as unknown as readonly [string, string, string],
-    variantAngles: angles.map(item => (item as string).trim()) as unknown as readonly [string, string, string],
-    callToAction
+    variantAngles: angles.map(item => (item as string).trim()) as unknown as readonly [string, string, string]
   };
 }
 
@@ -83,8 +80,8 @@ export async function generateRinovyxMarketingLanguage(
               "Never include the RINOVYX product/brand name in the caption body.",
               "Use only facts explicitly present in the supplied product context. Never invent quality, origin, certification, health, performance, scarcity, discounts or customer reviews.",
               "Do not make medical, guaranteed-result, authenticity or absolute claims. Do not output phone numbers, social handles, email addresses or external URLs.",
-              "Do not invent prices or URLs. The callToAction field must be a short plain-Persian instruction without any link or contact detail.",
-              "Return only a JSON object with caption, variants (exactly 3 strings), variantAngles (exactly 3 short strings), and callToAction."
+              "Do not invent prices, URLs, contact details, or calls to action.",
+              "Return only a JSON object with caption, variants (exactly 3 strings), and variantAngles (exactly 3 short strings). Do not produce a call to action; the application supplies it."
             ].join(" ")
           },
           {
