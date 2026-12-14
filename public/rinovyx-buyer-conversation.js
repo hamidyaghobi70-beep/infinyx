@@ -7,6 +7,7 @@
   var uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   var currentSession = readSavedSession();
   var selectedProduct = null;
+  var openingSession = false;
 
   var cards = Array.prototype.slice.call(document.querySelectorAll(".product[id^='product-']"));
   if (!cards.length) return;
@@ -73,9 +74,12 @@
   input.autocomplete = "off";
   input.placeholder = "سؤال خود را بنویسید…";
   input.required = true;
+  input.setAttribute("aria-label", "پیام شما");
+  input.disabled = true;
   var sendButton = document.createElement("button");
   sendButton.type = "submit";
   sendButton.textContent = "ارسال";
+  sendButton.disabled = true;
   form.append(input, sendButton);
 
   var actions = document.createElement("div");
@@ -146,6 +150,8 @@
   }
 
   async function endSession() {
+    input.disabled = true;
+    sendButton.disabled = true;
     var old = currentSession;
     if (old) {
       try {
@@ -189,7 +195,11 @@
   }
 
   async function openForProduct(product) {
+    if (openingSession) return;
+    openingSession = true;
     selectedProduct = product;
+    input.disabled = true;
+    sendButton.disabled = true;
     panel.hidden = false;
     title.textContent = product.name;
     var character = characterSelect.value;
@@ -209,6 +219,10 @@
       if (!currentSession) await createSession(product, character);
     } catch (_error) {
       setStatus("گفت‌وگو در حال حاضر در دسترس نیست. کمی بعد دوباره تلاش کنید.");
+    } finally {
+      openingSession = false;
+      input.disabled = !currentSession;
+      sendButton.disabled = !currentSession;
     }
   }
 
