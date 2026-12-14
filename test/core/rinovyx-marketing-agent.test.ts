@@ -283,6 +283,13 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     }
   });
 
+  it("preserves ordinary non-Latin seller text while screening Unicode domain lookalikes", () => {
+    const description = "Натуральный продукт для ежедневного использования.";
+    const draft = createRinovyxMarketingDraft({ ...base, productDescription: description });
+    expect(draft.claimReviewReasons).toHaveLength(0);
+    expect(draft.variants.join(" ")).toContain(description);
+  });
+
   it("screens contact obfuscation across every channel and preserves ordinary text", () => {
     const channels = ["instagram", "website", "referral", "offline"] as const;
     for (const channel of channels) {
