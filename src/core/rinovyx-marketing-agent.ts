@@ -151,6 +151,21 @@ function safeDestination(value: string | null): string | null {
   }
 }
 
+function extractMarketingFacts(description: string): string[] {
+  const normalized = description
+    .replace(/[•●▪︎]/gu, ";")
+    .replace(/\\s+/gu, " ")
+    .trim();
+  if (!normalized) return [];
+  const candidates = normalized
+    .split(/[؛;.!؟\\n]+/u)
+    .map(part => part.trim().replace(/^[-–—]+\\s*/u, ""))
+    .filter(part => part.length >= 5)
+    .slice(0, 8);
+  const unique = [...new Set(candidates)];
+  return unique.slice(0, 3).map(part => part.length > 180 ? part.slice(0, 177).trimEnd() + "…" : part);
+}
+
 function selectProductSticker(category: string, productName: string): string {
   const signal = (category + " " + productName).toLocaleLowerCase("fa-IR");
   if (/(پوست|زیبایی|آرایشی|بهداشتی|کرم|عطر|شامپو|مراقبت)/u.test(signal)) return "🧴";
@@ -369,31 +384,31 @@ export function createRinovyxMarketingDraft(
     referral: ["پیام معرفی کوتاه", "اشتراک‌گذاری بدون ادعای تجربه", "دعوت به بررسی مستقل"],
     offline: ["عنوان و معرفی کنار محصول", "یادآوری بررسی مشخصات", "راهنمای دسترسی با QR"]
   };
-  // Use a seller-provided fact as the hook; never invent a benefit or product outcome.
-  const productFactLead = (approvedProductDescription || detail)
-    .split(/[.!؟؛\n]/u)[0]
-    .trim()
-    .slice(0, 180) || detail.slice(0, 180);
+  // Extract multiple seller-provided facts so each variant can lead with a different proof point.
+  const productFacts = extractMarketingFacts(approvedProductDescription || detail);
+  const firstProductFact = productFacts[0] || detail.slice(0, 180);
+  const secondProductFact = productFacts[1] || detail.slice(0, 180);
+  const thirdProductFact = productFacts[2] || firstProductFact;
   const channelBodies: Record<RinovyxMarketingChannel, [string, string, string]> = {
     instagram: [
-      "یک نکته برای آشنایی با «" + marketingProductName + "»: " + productFactLead + " (بر اساس توضیح ثبت‌شده فروشگاه).",
-      "قبل از انتخاب «" + marketingProductName + "»، ببین توضیح فروشگاه دقیقاً چه می‌گوید: " + detail + " این اطلاعات را با نیاز خودت تطبیق بده.",
-      "اگر می‌خواهی جزئیات بیشتری بدانی، معرفی «" + marketingProductName + "» در فروشگاه «" + marketingStoreName + "» را از ویترین رسمی بررسی کن. " + productFactLead + " " + callToAction
+      "یک نکته مشخص درباره «" + marketingProductName + "»: " + firstProductFact + "؛ این مورد در توضیحات فروشگاه ثبت شده.",
+      "جزئیات دوم را هم ببین: " + secondProductFact + " آیا این ویژگی با چیزی که دنبالش هستی هماهنگ است؟",
+      "حالا تصویر کامل‌تری از «" + marketingProductName + "» داری: " + firstProductFact + "؛ " + thirdProductFact + " برای بررسی شرایط و جزئیات، ویترین رسمی را ببین: " + callToAction
     ],
     website: [
-      "«" + marketingProductName + "» در یک نگاه\n" + productFactLead + "\n\nاین نکته از توضیحات ثبت‌شده فروشگاه برداشته شده است.",
-      "جزئیات ثبت‌شده برای ارزیابی «" + marketingProductName + "»:\n" + detail + "\n\nآیا این مشخصات با چیزی که دنبالش هستی هماهنگ است؟",
-      "پیش از ثبت درخواست خرید، توضیحات، قیمت و شرایط روز را در صفحه رسمی با نیازت تطبیق بده. نکته معرفی: " + productFactLead + " " + callToAction
+      "«" + marketingProductName + "» در یک نگاه\n" + firstProductFact + "\n\nاین مشخصه از توضیحات ثبت‌شده فروشگاه برداشته شده است.",
+      "جزئیات بیشتر برای ارزیابی «" + marketingProductName + "»:\n" + secondProductFact + "\n\nاین ویژگی را با نیاز و اولویت خودت تطبیق بده.",
+      "جمع‌بندی مشخصات ثبت‌شده:\n" + firstProductFact + "\n" + thirdProductFact + "\n\nپیش از خرید، قیمت و شرایط روز را در صفحه رسمی بررسی کن. " + callToAction
     ],
     referral: [
-      "برای آشنایی با «" + marketingProductName + "»، این نکته را از توضیحات خود فروشگاه ببین: " + productFactLead + " " + callToAction,
-      "اگر خواستی دقیق‌تر بررسی کنی، توضیح ثبت‌شده فروشگاه این است: " + detail + " این پیام تجربه یا توصیه شخصی فرستنده نیست.",
-      "شاید این محصول با نیازت هماهنگ باشد؛ تصمیم را بر اساس مشخصات و شرایط صفحه رسمی بگیر. " + productFactLead + " " + callToAction
+      "برای آشنایی با «" + marketingProductName + "»، این نکته ثبت‌شده را ببین: " + firstProductFact + " " + callToAction,
+      "شاید این جزئیات برایت مهم باشد: " + secondProductFact + " اطلاعات کامل‌تر در صفحه رسمی فروشگاه است.",
+      "اگر این مشخصات به نیازت نزدیک است، جزئیات و شرایط را خودت بررسی کن: " + firstProductFact + "؛ " + thirdProductFact + " " + callToAction
     ],
     offline: [
-      "«" + marketingProductName + "»\n" + productFactLead + "\nبرای دیدن جزئیات، کد QR ویترین RINOVYX را اسکن کن.",
-      "پیش از انتخاب، توضیحات ثبت‌شده محصول را بخوان: " + detail + "\nکد QR کنار این متن به صفحه رسمی فروشگاه می‌رسد.",
-      "برای بررسی شرایط و جزئیات به‌روز «" + marketingProductName + "»، صفحه رسمی را باز کن. " + productFactLead + " کد QR ویترین RINOVYX را اسکن کن."
+      "«" + marketingProductName + "»\n" + firstProductFact + "\nبرای دیدن جزئیات، کد QR ویترین RINOVYX را اسکن کن.",
+      "یک مشخصه دیگر برای بررسی: " + secondProductFact + "\nجزئیات کامل در صفحه رسمی محصول است.",
+      "دو نکته ثبت‌شده درباره محصول: " + firstProductFact + "؛ " + thirdProductFact + "\nبرای بررسی شرایط روز، کد QR را اسکن کن."
     ]
   };
   const variantAngles = variantAnglesByChannel[context.channel];
