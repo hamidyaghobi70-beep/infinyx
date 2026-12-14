@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-agent.js";
 
 const expectedGreetings = [
-  "سلام دوست نازنینم، لحظهات پر از شادی و اتفاقای قشنگ باشه 🌸❤️",
-  "سلام دوست خوبم، امیدوارم امروزت پر از حس خوب باشه 🌷✨",
-  "سلام به روی ماهت، لحظهات به شادی و دلت پر از آرامش ❤️🌺"
+  "سلام دوست عزیزم",
+  "سلام دوست عزیزم",
+  "سلام دوست عزیزم"
 ] as const;
 
 const base = {
@@ -41,7 +41,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("provides explicit heuristic audience hypotheses and channel guidance", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.audienceHypotheses.length).toBeGreaterThanOrEqual(2);
-    expect(draft.audienceHypotheses.join(" ")).toContain("فرضیه");
+    expect(draft.audienceHypotheses.join(" ")).toContain("پیشنهاد اولیه");
     expect(draft.audienceHypotheses.join(" ")).toContain(base.productName);
     expect(draft.claimReviewReasons).toHaveLength(0);
     expect(draft.campaignBrief.messagePillar).toContain(base.productDescription.slice(0, 40));
@@ -49,7 +49,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.campaignBrief.objective).toContain("ویترین رسمی");
     expect(draft.campaignBrief.metricAvailability).toBe("requires_instrumentation");
     expect(draft.campaignBrief.executionMode).toBe("manual_review_only");
-    expect(draft.campaignBrief.experimentHypothesis).toContain("فرضیه");
+    expect(draft.campaignBrief.experimentHypothesis).toContain("پیشنهاد اولیه");
     expect(draft.readinessScore).toBe(100);
     expect(draft.recommendedActions.join(" ")).toContain("داده‌های واقعی");
   });
@@ -58,7 +58,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     const complete = createRinovyxMarketingDraft(base);
     expect(complete.reviewStatus).toBe("ready_for_seller_review");
     expect(complete.primaryMarketingAngle).toBe("product_facts");
-    expect(complete.strategyRationale).toContain("مستقلاً راستی‌آزمایی نشده");
+    expect(complete.strategyRationale).toContain("به‌صورت جداگانه بررسی نشده");
     expect(complete.qualityChecks.every(check => check.status === "pass")).toBe(true);
 
     const missingInputs = createRinovyxMarketingDraft({
@@ -140,7 +140,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("uses only seller-supplied category as a clearly labeled audience hypothesis", () => {
     const draft = createRinovyxMarketingDraft({ ...base, productCategory: "مراقبت پوست" });
     expect(draft.audienceHypotheses[0]).toContain("مراقبت پوست");
-    expect(draft.audienceHypotheses[0]).toContain("فرضیه");
+    expect(draft.audienceHypotheses[0]).toContain("پیشنهاد اولیه");
     expect(draft.audienceHypotheses.join(" ")).not.toMatch(/سن مخاطب|جنسیت مخاطب|درآمد مخاطب/u);
   });
 
@@ -383,7 +383,9 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("keeps publishing and paid advertising outside the agent", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.safetyNotes.join(" ")).toContain("انتشار");
-    expect(draft.safetyNotes.join(" ")).toContain("اجازه صریح فروشنده");
+    expect(draft.safetyNotes.join(" ")).toContain("اجازه صریح صاحب فروشگاه");
+    expect(draft.safetyNotes.join(" ")).toContain("دعوت به بازدید فقط به ویترین رسمی RINOVYX");
+    expect(draft.safetyNotes.join(" ")).not.toContain("CTA");
     expect(draft.safetyNotes.join(" ")).toContain("هزینه‌ای");
     expect(draft.campaignBrief.executionMode).toBe("manual_review_only");
   });
@@ -435,7 +437,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
 
 describe("RINOVYX conversational brand voice", () => {
 
-  it("uses a restrained category-appropriate sticker without replacing the actual product name", () => {
+  it("keeps promotional copy plain without decorative product stickers", () => {
     const decor = createRinovyxMarketingDraft({
       ...base,
       productName: "تابلو عکس",
@@ -443,12 +445,11 @@ describe("RINOVYX conversational brand voice", () => {
       productDescription: "تابلو عکس با طرح ثبت‌شده در مشخصات فروشگاه."
     });
     expect(decor.variants.map(variant => variant.split("\n\n")[0])).toEqual(expectedGreetings);
-    expect(decor.variants[0]).toContain("🖼️");
     expect(decor.variants[0]).toContain("تابلو عکس");
-    expect(decor.variants.join(" ")).not.toContain("✨ تابلو عکس");
+    expect(decor.variants.join(" ")).not.toMatch(/[🧴👗🍽️📚💍🖼️🧸✨]/u);
     const beauty = createRinovyxMarketingDraft(base);
-    expect(beauty.variants[0]).toContain("🧴");
     expect(beauty.variants[0]).toContain("کرم مرطوب‌کننده");
+    expect(beauty.variants.join(" ")).not.toMatch(/[🧴👗🍽️📚💍🖼️🧸✨]/u);
   });
 
   it("always opens every generated promotional variant with the required greeting", () => {

@@ -279,13 +279,13 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       }), { leads: 0, customers: 0, convertedLeads: 0, attributedOrders: 0 });
       const findings: string[] = [];
       if (totals.leads === 0) {
-        findings.push("برای ارزیابی جذب، هنوز سرنخ منتسبی در کمپین‌های بررسی‌شده ثبت نشده است.");
+        findings.push("برای بررسی نتیجه جذب مشتری، هنوز هیچ مشتری بالقوه در برنامه‌های تبلیغاتی بررسی‌شده ثبت نشده است.");
       } else if (totals.convertedLeads === 0) {
-        findings.push("سرنخ ثبت شده اما تبدیل ثبت‌شده‌ای دیده نمی‌شود؛ کیفیت مخاطب و پیگیری بررسی شود.");
+        findings.push("مشتری بالقوه ثبت شده، اما هنوز تبدیل آن به مشتری ثبت نشده است؛ مناسب‌بودن مشتریان و نتیجه پیگیری آن‌ها بررسی شود.");
       } else if (totals.attributedOrders === 0) {
-        findings.push("تبدیل مشتری ثبت شده اما سفارش منتسبی وجود ندارد؛ مسیر خرید و تناسب پیشنهاد بررسی شود.");
+        findings.push("تبدیل مشتریان بالقوه به مشتری ثبت شده، اما هنوز سفارشی به این برنامه تبلیغاتی نسبت داده نشده است؛ مسیر ثبت سفارش و ارتباط آن با برنامه بررسی شود.");
       } else {
-        findings.push("قیف جذب تا سفارش دارای داده ثبت‌شده است؛ عملکرد کمپین‌ها به تفکیک کانال مقایسه شود.");
+        findings.push("برای این برنامه تبلیغاتی، هم تبدیل ثبت‌شده و هم سفارش منتسب وجود دارد؛ نتیجه برنامه‌های تبلیغاتی بر اساس روش تبلیغ با هم مقایسه شود.");
       }
       const unconvertedLeads = Math.max(0, totals.leads - totals.convertedLeads);
       return response.status(200).json({
@@ -302,17 +302,17 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           mode: "local_rules_no_external_ai",
           unconvertedLeadCount: unconvertedLeads,
           suggestedAction: unconvertedLeads > 0
-            ? "سرنخ‌های تبدیل‌نشده را بررسی و برای هر مورد از پیشنهاد پیگیری استفاده کنید."
-            : "در داده کمپین‌های بررسی‌شده، سرنخ تبدیل‌نشده‌ای ثبت نشده است.",
+            ? "مشتریانی را که هنوز به مشتری تبدیل نشده‌اند بررسی کنید و برای هر مورد از پیشنهاد پیگیری استفاده کنید."
+            : "در داده برنامه‌های تبلیغاتی بررسی‌شده، هیچ مشتری بالقوه‌ای که هنوز به مشتری تبدیل نشده باشد ثبت نشده است.",
           suggestionEndpoint: "/marketing/agent/recovery/suggest",
           taskCreated: false,
           messageSent: false
         },
         limitations: [
-          "تحلیل بر اساس حداکثر ۱۰۰ کمپین اخیر و داده‌های ثبت‌شده همان فروشگاه است.",
-          "Attributed order value is a recorded order amount, not proof of payment, revenue recognition or profit.",
-          "Ad spend and platform-level attribution are not included in this tenant report.",
-          "Recovery counts are not a claim that a lead is stale or ready to buy; each follow-up suggestion requires seller review."
+          "این بررسی فقط بر پایه اطلاعات ثبت‌شده همان فروشگاه و حداکثر ۱۰۰ برنامه تبلیغاتی اخیر انجام می‌شود.",
+          "مبلغ سفارش‌های ثبت‌شده به‌تنهایی به معنی پرداخت قطعی، درآمد نهایی یا سود نیست.",
+          "هزینه تبلیغات و اطلاعات دقیق بازدید و خرید از هر بستر تبلیغاتی در این گزارش وجود ندارد.",
+          "تعداد مشتریان بالقوه‌ای که هنوز به مشتری تبدیل نشده‌اند، به معنی بی‌علاقگی یا آمادگی خرید آن‌ها نیست؛ صاحب فروشگاه باید هر پیشنهاد پیگیری را پیش از اجرا بررسی کند."
         ]
       });
     }).catch(error => fail(response, error));

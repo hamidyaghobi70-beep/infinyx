@@ -15,7 +15,13 @@ const unavailablePool = {
   query: async () => { throw new Error("Database is intentionally unavailable in this boundary test."); }
 };
 
-function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId, categoryCode: string | null = "apparel") {
+function createMarketingPool(
+  role: "owner" | "manager" | "viewer" = "manager",
+  allowedTenantId = tenantId,
+  categoryCode: string | null = "apparel",
+  attributedOrderCounts: readonly [number, number] = [1, 2],
+  convertedLeadCount = 2
+) {
   const statements: string[] = [];
   const client = {
     query: async (sql: string, values?: readonly unknown[]) => {
@@ -51,26 +57,26 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
         return {
           rows: [{
             campaign_id: "00000000-0000-4000-8000-000000000030",
-            name: "کمپین آزمایشی",
+            name: "برنامه تبلیغاتی آزمایشی",
             channel: "instagram",
             status: "active",
             source_code: "ABC12345",
             lead_count: "4",
             customer_count: "2",
-            converted_lead_count: "2",
-            order_count: "1",
+            converted_lead_count: String(convertedLeadCount),
+            order_count: String(attributedOrderCounts[0]),
             recorded_order_value: "1250000",
             currency_code: "IRR",
             currency_minor_unit_exponent: 0
           }, {
             campaign_id: "00000000-0000-4000-8000-000000000030",
-            name: "کمپین آزمایشی",
+            name: "برنامه تبلیغاتی آزمایشی",
             channel: "instagram",
             status: "active",
             source_code: "ABC12345",
             lead_count: "4",
             customer_count: "2",
-            order_count: "2",
+            order_count: String(attributedOrderCounts[1]),
             recorded_order_value: "2500",
             currency_code: "USD",
             currency_minor_unit_exponent: 2
@@ -173,7 +179,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     )).toBe(true);
     expect(response.body.draft.callToAction).toBeTruthy();
     expect(response.body.draft.safetyNotes).toEqual(expect.arrayContaining([
-      expect.stringContaining("پیش‌نویس"),
+      expect.stringContaining("متن پیشنهادی"),
       expect.stringContaining("هیچ درخواست یا هزینه‌ای")
     ]));
     expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(true);
@@ -284,6 +290,37 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
   });
 
+  it("does not describe a recorded lead conversion as a completed purchase", async () => {
+    const { pool } = createMarketingPool("manager", tenantId, "apparel", [0, 0]);
+    const app = await createApp(pool);
+    const response = await request(app).get("/marketing/agent/performance").query({ tenantId });
+
+    expect(response.status).toBe(200);
+    expect(response.body.analysis.metrics).toMatchObject({
+      convertedLeads: 2,
+      attributedOrders: 0
+    });
+    expect(response.body.analysis.findings[0]).toContain("تبدیل مشتریان بالقوه به مشتری ثبت شده");
+    expect(response.body.analysis.findings[0]).toContain("سفارشی به این برنامه تبلیغاتی نسبت داده نشده");
+    expect(response.body.analysis.findings[0]).not.toContain("مشتری خرید کرده");
+    expect(response.body.recovery.suggestedAction).toContain("به مشتری تبدیل نشده‌اند");
+  });
+
+  it("does not describe unconverted leads as customers who have not purchased", async () => {
+    const { pool } = createMarketingPool("manager", tenantId, "apparel", [0, 0], 0);
+    const app = await createApp(pool);
+    const response = await request(app).get("/marketing/agent/performance").query({ tenantId });
+
+    expect(response.status).toBe(200);
+    expect(response.body.analysis.metrics).toMatchObject({
+      convertedLeads: 0,
+      attributedOrders: 0
+    });
+    expect(response.body.analysis.findings[0]).toContain("تبدیل آن به مشتری ثبت نشده است");
+    expect(response.body.analysis.findings[0]).not.toContain("خریدی ثبت نشده");
+    expect(response.body.recovery.suggestedAction).toContain("به مشتری تبدیل نشده‌اند");
+  });
+
   it("returns tenant-scoped campaign attribution metrics without claiming paid revenue", async () => {
     const { pool, statements } = createMarketingPool("manager");
     const app = await createApp(pool);
@@ -320,6 +357,8 @@ describe("RINOVYX marketing agent API boundary", () => {
       metrics: { leads: 4, customers: 2, convertedLeads: 2, attributedOrders: 3 }
     });
     expect(response.body.analysis.findings).toHaveLength(1);
+    expect(response.body.analysis.findings[0]).toContain("برای این برنامه تبلیغاتی، هم تبدیل ثبت‌شده و هم سفارش منتسب وجود دارد");
+    expect(response.body.analysis.findings[0]).not.toContain("مسیر جذب مشتری تا ثبت سفارش");
     expect(response.body.recovery).toMatchObject({
       capability: "recovery",
       mode: "local_rules_no_external_ai",
@@ -328,7 +367,7 @@ describe("RINOVYX marketing agent API boundary", () => {
       messageSent: false
     });
     expect(response.body.recovery.suggestionEndpoint).toBe("/marketing/agent/recovery/suggest");
-    expect(response.body.limitations.join(" ")).toContain("not proof of payment");
+    expect(response.body.limitations.join(" ")).toContain("پرداخت قطعی");
     expect(statements.some(sql => sql.includes("WITH campaign_scope AS"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");
   });

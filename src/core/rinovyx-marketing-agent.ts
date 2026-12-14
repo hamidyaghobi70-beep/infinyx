@@ -114,13 +114,13 @@ function collectClaimReviewReasons(value: string): string[] {
   const normalized = normalizeSellerClaimText(value);
   const reasons: string[] = [];
   if (MEDICAL_CLAIM_PATTERN.test(normalized)) {
-    reasons.push("متن ثبت‌شده فروشنده حاوی ادعای پزشکی یا درمانی است؛ تا زمان بررسی مستندات معتبر، این ادعا نباید در محتوای تبلیغاتی بازنشر شود.");
+    reasons.push("متن ثبت‌شده صاحب فروشگاه حاوی ادعای پزشکی یا درمانی است؛ تا زمان بررسی مستندات معتبر، این ادعا نباید در محتوای تبلیغاتی بازنشر شود.");
   }
   if (GUARANTEE_CLAIM_PATTERN.test(normalized)) {
-    reasons.push("متن ثبت‌شده فروشنده حاوی ادعای تضمین یا قطعیت است؛ دامنه و مدرک آن باید پیش از استفاده تبلیغاتی بررسی شود.");
+    reasons.push("متن ثبت‌شده صاحب فروشگاه حاوی ادعای تضمین یا قطعیت است؛ دامنه و مدرک آن باید پیش از استفاده تبلیغاتی بررسی شود.");
   }
   if (AUTHENTICITY_CLAIM_PATTERN.test(normalized)) {
-    reasons.push("ادعای اصالت یا اصل‌بودن در متن ثبت‌شده شناسایی شد؛ مدرک قابل بررسی فروشنده لازم است.");
+    reasons.push("ادعای اصالت یا اصل‌بودن در متن ثبت‌شده شناسایی شد؛ مدرک قابل بررسی صاحب فروشگاه لازم است.");
   }
   if (hasDirectContactOrExternalLink(value)) {
     reasons.push("متن ثبت‌شده حاوی راه ارتباطی مستقیم یا پیوند خارج از مسیر رسمی RINOVYX است؛ این بخش نباید در محتوای تبلیغاتی بازنشر شود.");
@@ -144,18 +144,6 @@ function safeDestination(value: string | null): string | null {
   } catch {
     return null;
   }
-}
-
-function selectProductSticker(category: string, productName: string): string {
-  const signal = (category + " " + productName).toLocaleLowerCase("fa-IR");
-  if (/(پوست|زیبایی|آرایشی|بهداشتی|کرم|عطر|شامپو|مراقبت)/u.test(signal)) return "🧴";
-  if (/(پوشاک|لباس|مانتو|پیراهن|کیف|کفش|شال|روسری)/u.test(signal)) return "👗";
-  if (/(غذا|خوراک|مواد غذایی|عسل|مربا|شیرینی|نان|آشپزی)/u.test(signal)) return "🍽️";
-  if (/(کتاب|نوشت‌افزار|لوازم‌التحریر|دفتر)/u.test(signal)) return "📚";
-  if (/(زیور|جواهر|طلا|نقره|بدلیجات|اکسسوری)/u.test(signal)) return "💍";
-  if (/(تابلو|دکور|دکوراسیون|هنری|صنایع دستی|خانه|آشپزخانه)/u.test(signal)) return "🖼️";
-  if (/(اسباب‌بازی|بازی کودک|کودک|نوزاد)/u.test(signal)) return "🧸";
-  return "✨";
 }
 
 function getCategoryMarketingGuidance(productCategory: string): RinovyxMarketingCategoryGuidance {
@@ -214,11 +202,11 @@ function getCategoryMarketingGuidance(productCategory: string): RinovyxMarketing
   const matched = rules.find(rule => rule.pattern.test(normalized));
   return {
     categoryLabel: productCategory || null,
-    messageFocus: matched?.focus ?? "ابتدا هویت و مشخصات قابل بررسی محصول را روشن کن؛ تا زمان دریافت اطلاعات بیشتر از حدس‌زدن کاربرد یا مخاطب خودداری کن.",
+    messageFocus: matched?.focus ?? "ابتدا نام و ویژگی‌های قابل بررسی محصول را روشن کن؛ تا زمان دریافت اطلاعات بیشتر، کاربرد محصول یا مشتریان مناسب آن را حدس نزن.",
     detailsToClarify: matched?.details ?? [
       "جنس یا مواد سازنده",
       "ابعاد، اندازه یا ظرفیت",
-      "کاربرد اعلام‌شده توسط فروشنده یا سازنده",
+      "کاربرد اعلام‌شده توسط صاحب فروشگاه یا سازنده",
       "اقلام همراه و شرایط استفاده یا نگهداری"
     ]
   };
@@ -231,40 +219,40 @@ function buildCallToAction(destinationUrl: string | null, productName: string): 
 
 const CHANNEL_CAMPAIGN_BRIEF: Record<RinovyxMarketingChannel, Omit<RinovyxMarketingCampaignBrief, "executionMode">> = {
   instagram: {
-    objective: "هدایت مخاطب علاقه‌مند از محتوای اینستاگرام به ویترین رسمی فروشگاه در RINOVYX",
+    objective: "هدایت مشتری علاقه‌مند از محتوای اینستاگرام به ویترین رسمی فروشگاه در RINOVYX",
     funnelStage: "consideration",
     messagePillar: "وضوح مشخصات واقعی محصول",
     creativeDirection: "یک تصویر واقعی و واضح از خود محصول؛ متن کوتاه با یک نکته مستند و دعوت به مشاهده صفحه رسمی محصول.",
-    recommendedMetric: "نرخ کلیک به ویترین رسمی از بازدید محتوای اینستاگرام",
+    recommendedMetric: "درصد افرادی که پس از دیدن متن اینستاگرام، ویترین رسمی را باز می‌کنند",
     metricAvailability: "requires_instrumentation",
-    experimentHypothesis: "اگر متن معرفی بر یک مشخصه واقعی و روشن تمرکز کند، ممکن است کلیک‌های باکیفیت‌تری نسبت به متن عمومی ایجاد شود؛ این فرضیه باید با داده مقایسه‌ای آزموده شود."
+    experimentHypothesis: "اگر متن معرفی بر یک مشخصه واقعی و روشن تمرکز کند، ممکن است افراد بیشتری را به بازدید از ویترین رسمی برساند؛ این پیشنهاد اولیه باید با مقایسه نتیجه دو متن بررسی شود."
   },
   website: {
     objective: "کمک به ارزیابی محصول با اطلاعات کامل و قابل فهم در صفحه فروشگاه",
     funnelStage: "consideration",
     messagePillar: "شفافیت مشخصات و شرایط ثبت‌شده",
     creativeDirection: "عنوان روشن، توضیح ساختاریافته، تصاویر واقعی و نمایش شرایط خرید تأییدشده در صفحه رسمی محصول.",
-    recommendedMetric: "نرخ عبور از مشاهده صفحه محصول به شروع درخواست خرید",
+    recommendedMetric: "درصد بازدیدکنندگانی که پس از دیدن محصول، درخواست خرید را شروع می‌کنند",
     metricAvailability: "requires_instrumentation",
-    experimentHypothesis: "اگر اطلاعات اصلی محصول در ابتدای صفحه و با ساختار روشن نمایش داده شود، ممکن است شروع درخواست خرید افزایش یابد؛ این فرضیه نیازمند آزمون است."
+    experimentHypothesis: "اگر اطلاعات اصلی محصول در ابتدای صفحه و با ساختار روشن نمایش داده شود، ممکن است شروع درخواست خرید افزایش یابد؛ این پیشنهاد باید با اطلاعات واقعی بررسی شود."
   },
   referral: {
     objective: "ایجاد بازدید ارجاعی قابل بررسی به ویترین رسمی فروشگاه",
     funnelStage: "consideration",
     messagePillar: "معرفی قابل اعتماد و قابل بازبینی محصول",
     creativeDirection: "پیام کوتاه قابل بازنشر با یک دلیل واقعی برای بررسی محصول و پیوند رسمی فروشگاه؛ بدون ادعای تجربه یا رضایت ساختگی.",
-    recommendedMetric: "بازدید ارجاعی معتبر از پیوند رسمی",
+    recommendedMetric: "تعداد افرادی که از راه پیوند رسمیِ به‌اشتراک‌گذاشته‌شده وارد ویترین می‌شوند",
     metricAvailability: "requires_instrumentation",
-    experimentHypothesis: "اگر پیام معرفی شامل یک مشخصه واقعی و دلیل روشن برای بررسی باشد، ممکن است بازدید ارجاعی باکیفیت‌تری ایجاد کند؛ این فرضیه نیازمند آزمون است."
+    experimentHypothesis: "اگر پیام معرفی شامل یک مشخصه واقعی و دلیل روشن برای بررسی باشد، ممکن است بازدید ارجاعی باکیفیت‌تری ایجاد کند؛ این پیشنهاد باید با اطلاعات واقعی بررسی شود."
   },
   offline: {
-    objective: "انتقال مخاطب آفلاین به صفحه رسمی محصول برای بررسی اطلاعات و شرایط خرید",
+    objective: "انتقال افرادی که تبلیغ را بیرون از اینترنت می‌بینند به صفحه رسمی محصول برای بررسی اطلاعات و شرایط خرید",
     funnelStage: "consideration",
     messagePillar: "دسترسی سریع به اطلاعات رسمی محصول",
     creativeDirection: "کد QR یا نشانی کوتاه رسمی کنار تصویر واقعی محصول و یک توضیح روشن درباره محتوای صفحه مقصد.",
-    recommendedMetric: "بازدید معتبر صفحه مقصد از QR یا نشانی آفلاین",
+    recommendedMetric: "تعداد افرادی که با اسکن کد QR یا واردکردن نشانی، صفحه محصول را باز می‌کنند",
     metricAvailability: "requires_instrumentation",
-    experimentHypothesis: "اگر QR در کنار توضیح روشن درباره اطلاعات صفحه مقصد قرار گیرد، ممکن است نرخ اسکن مفید افزایش یابد؛ این فرضیه باید با داده واقعی آزموده شود."
+    experimentHypothesis: "اگر QR در کنار توضیح روشن درباره اطلاعات صفحه مقصد قرار گیرد، ممکن است تعداد اسکن‌هایی که به بازدید صفحه محصول می‌رسند افزایش یابد؛ این پیشنهاد اولیه باید با داده واقعی آزموده شود."
   }
 };
 
@@ -272,7 +260,7 @@ const CHANNEL_STRATEGY: Record<RinovyxMarketingChannel, string> = {
   instagram: "اینستاگرام: محتوا را کوتاه و قابل اسکن نگه دارید؛ تصویر باید خود محصول را نشان دهد و متن به ویترین رسمی RINOVYX هدایت کند.",
   website: "اطلاعات واقعی، مشخصات و شرایط خرید را در صفحه محصول منظم کنید؛ متن تبلیغاتی جایگزین اطلاعات فنی محصول نیست.",
   referral: "متن معرفی را ساده و قابل بازنشر بنویسید؛ مسیر ارجاع باید از پیوند رسمی و قابل رهگیری RINOVYX عبور کند.",
-  offline: "از متن کوتاه و کد QR یا نشانی رسمی ویترین استفاده کنید؛ اطلاعات تماس مستقیم فروشنده را در محتوای عمومی قرار ندهید."
+  offline: "از متن کوتاه و کد QR یا نشانی رسمی ویترین استفاده کنید؛ اطلاعات تماس مستقیم صاحب فروشگاه را در محتوای عمومی قرار ندهید."
 };
 
 export function createRinovyxMarketingDraft(
@@ -334,11 +322,10 @@ export function createRinovyxMarketingDraft(
     ? "اطلاعات ثبت‌شده درباره «" + marketingProductName + "» پیش از استفاده تبلیغاتی نیاز به بررسی و مستندات معتبر داره."
     : "هنوز اطلاعات «" + marketingProductName + "» کامل نیست. بعد از تکمیل مشخصات می‌تونی جزئیاتش رو در صفحه فروشگاه ببینی.");
   const greetings: [string, string, string] = [
-    "سلام دوست نازنینم، لحظهات پر از شادی و اتفاقای قشنگ باشه 🌸❤️",
-    "سلام دوست خوبم، امیدوارم امروزت پر از حس خوب باشه 🌷✨",
-    "سلام به روی ماهت، لحظهات به شادی و دلت پر از آرامش ❤️🌺"
+    "سلام دوست عزیزم",
+    "سلام دوست عزیزم",
+    "سلام دوست عزیزم"
   ];
-  const productSticker = selectProductSticker(marketingProductCategory, marketingProductName);
   const categoryGuidance = getCategoryMarketingGuidance(marketingProductCategory);
   const callToAction = buildCallToAction(destinationUrl, marketingProductName);
   const variantAnglesByChannel: Record<RinovyxMarketingChannel, [string, string, string]> = {
@@ -373,7 +360,7 @@ export function createRinovyxMarketingDraft(
   };
   const variantAngles = variantAnglesByChannel[context.channel];
   const variants = channelBodies[context.channel].map((body, index) =>
-    greetings[index] + "\n\n" + body + " " + productSticker
+    greetings[index] + "\n\n" + body
   ) as [string, string, string];
 
 
@@ -391,8 +378,8 @@ export function createRinovyxMarketingDraft(
     ? "دسته ثبت‌شده «" + marketingProductCategory + "»"
     : "محصول «" + marketingProductName + "» و موضوعی که در توضیحات آن آمده است";
   const audienceHypotheses = [
-    "فرضیه مخاطب: افرادی که به " + audienceBasis + " علاقه دارند؛ این فقط نقطه شروع آزمون است و بخش واقعی بازار اثبات‌شده نیست.",
-    "فرضیه رفتاری: بازدیدکنندگانی که پیش از تصمیم خرید، توضیحات و شرایط ثبت‌شده " + marketingProductName + " را بررسی می‌کنند؛ نیازمند اعتبارسنجی با داده واقعی است."
+    "گروه پیشنهادی مشتریان: افرادی که به " + audienceBasis + " علاقه دارند؛ این گروه هنوز با اطلاعات واقعی بررسی نشده و فقط یک پیشنهاد اولیه است.",
+    "رفتار احتمالی مشتری: بازدیدکنندگانی که پیش از تصمیم خرید، توضیحات و شرایط ثبت‌شده " + marketingProductName + " را بررسی می‌کنند؛ باید با اطلاعات واقعی بررسی شود."
   ];
   const recommendedActions = missingInformation.map(item => "تکمیل " + item);
   if (claimReviewReasons.length > 0) {
@@ -401,7 +388,7 @@ export function createRinovyxMarketingDraft(
   if (!marketingProductCategory) {
     recommendedActions.push("دسته‌بندی محصول را در اطلاعات فروشگاه مشخص کنید تا پیشنهادهای بازاریابی دقیق‌تر شوند.");
   }
-  if (readinessScore < 100) recommendedActions.push("پیش از استفاده تبلیغاتی، اطلاعات ناقص را با فروشنده تطبیق دهید.");
+  if (readinessScore < 100) recommendedActions.push("پیش از استفاده تبلیغاتی، اطلاعات ناقص را با صاحب فروشگاه تطبیق دهید.");
   else recommendedActions.push("عملکرد محتوا را فقط با داده‌های واقعی بازدید، درخواست و سفارش ارزیابی کنید.");
 
   const qualityChecks: RinovyxMarketingQualityCheck[] = [
@@ -416,7 +403,7 @@ export function createRinovyxMarketingDraft(
       key: "product_facts",
       status: approvedProductDescription.length >= 20 ? "pass" : "blocked",
       explanation: approvedProductDescription.length >= 20
-        ? "توضیحات کافی برای ساخت پیش‌نویس مبتنی بر اطلاعات ثبت‌شده وجود دارد؛ صحت آن مستقلاً تأیید نشده است."
+        ? "توضیحات کافی برای ساخت متن پیشنهادی مبتنی بر اطلاعات ثبت‌شده وجود دارد؛ صحت آن مستقلاً تأیید نشده است."
         : "توضیحات کافی و قابل استفاده وجود ندارد یا تا زمان بازبینی از محتوای تبلیغاتی کنار گذاشته شده است."
     },
     {
@@ -445,13 +432,13 @@ export function createRinovyxMarketingDraft(
       status: claimReviewReasons.length === 0 ? "pass" : "blocked",
       explanation: claimReviewReasons.length === 0
         ? "در غربالگری قاعده‌محور فعلی موردی برای بازبینی شناسایی نشد؛ این بررسی تضمین حقوقی یا تشخیص کامل نیست."
-        : "ادعا یا اطلاعات تماس/پیوند نیازمند بازبینی شناسایی شده است؛ متن فروشنده تا رفع مورد بازنشر نمی‌شود."
+        : "ادعا یا اطلاعات تماس/پیوند نیازمند بازبینی شناسایی شده است؛ متن صاحب فروشگاه تا رفع مورد بازنشر نمی‌شود."
     },
     {
       key: "price_context",
       status: hasValidPrice ? "pass" : "needs_attention",
       explanation: hasValidPrice
-        ? "قیمت از نظر قالب و واحد پول معتبر است؛ قیمت در این پیش‌نویس تبلیغاتی درج نمی‌شود."
+        ? "قیمت از نظر قالب و واحد پول معتبر است؛ قیمت در این متن پیشنهادی تبلیغاتی درج نمی‌شود."
         : "قیمت یا واحد پول معتبر در دسترس نیست؛ از درج یا حدس قیمت خودداری شود."
     }
   ];
@@ -464,7 +451,7 @@ export function createRinovyxMarketingDraft(
     ? "product_facts" as const
     : "information_completion" as const;
   const strategyRationale = primaryMarketingAngle === "product_facts"
-    ? "زاویه اصلی بر توضیحات ثبت‌شده محصول تکیه دارد؛ این اطلاعات از فروشنده دریافت شده و مستقلاً راستی‌آزمایی نشده است."
+    ? "زاویه اصلی بر توضیحات ثبت‌شده محصول تکیه دارد؛ این اطلاعات از صاحب فروشگاه دریافت شده و به‌صورت جداگانه بررسی نشده است."
     : "به دلیل نبود توضیحات کافی و قابل استفاده، هنوز زاویه بازاریابی محصول قابل انتخاب نیست؛ اولویت با تکمیل اطلاعات است.";
   const sellerReviewChecklist: RinovyxMarketingSellerReviewItem[] = [
     {
@@ -476,13 +463,13 @@ export function createRinovyxMarketingDraft(
       key: "claims_and_contacts",
       status: claimReviewReasons.length === 0 ? "check" : "blocked",
       instruction: claimReviewReasons.length === 0
-        ? "پیش از استفاده، ادعاهای متن را با مدارک فروشنده تطبیق بده."
+        ? "پیش از استفاده، ادعاهای متن را با مدارک صاحب فروشگاه تطبیق بده."
         : "تا بررسی و رفع موارد علامت‌گذاری‌شده، ادعاها یا اطلاعات تماس را در متن تبلیغاتی منتشر نکن."
     },
     {
       key: "price_and_currency",
       status: hasValidPrice ? "check" : "needs_input",
-      instruction: "قیمت و واحد پول را در صفحه محصول کنترل کن؛ این پیش‌نویس عمداً قیمت را حدس نمی‌زند یا نمایش نمی‌دهد."
+      instruction: "قیمت و واحد پول را در صفحه محصول کنترل کن؛ این متن پیشنهادی عمداً قیمت را حدس نمی‌زند یا نمایش نمی‌دهد."
     },
     {
       key: "official_destination",
@@ -494,12 +481,12 @@ export function createRinovyxMarketingDraft(
       status: marketingProductCategory ? "check" : "needs_input",
       instruction: marketingProductCategory
         ? "در صورت ثبت‌نشدن این موارد، اطلاعات تکمیلی دسته محصول را بررسی کن: " + categoryGuidance.detailsToClarify.join("، ") + "."
-        : "دسته محصول را در پنل فروشنده مشخص کن؛ تا آن زمان از پیشنهادهای عمومی استفاده کن."
+        : "دسته محصول را در پنل صاحب فروشگاه مشخص کن؛ تا آن زمان از پیشنهادهای عمومی استفاده کن."
     },
     {
       key: "channel_fit",
       status: "check",
-      instruction: "قالب، طول، تصویر یا کد QR و لحن متن را با کانال انتخاب‌شده تطبیق بده."
+      instruction: "قالب، طول، تصویر یا کد QR و لحن متن را با روش تبلیغ انتخاب‌شده تطبیق بده."
     }
   ];
 
@@ -534,13 +521,13 @@ export function createRinovyxMarketingDraft(
     categoryGuidance,
     recommendedActions,
     safetyNotes: [
-      "متن فقط از اطلاعات ثبت‌شده فروشگاه ساخته شده؛ صحت ادعاهای واردشده همچنان مسئولیت فروشنده است و باید پیش از انتشار بررسی شود.",
-      "توضیحات فروشنده به‌عنوان داده تأییدشده مستقل تلقی نمی‌شود؛ ادعاهای حساس، پزشکی، اصالت، ضمانت و عملکرد باید جداگانه مستند شوند.",
-      "شناخت مخاطب در این نسخه صرفاً فرضیه قاعده‌محور است و نباید به‌عنوان داده یا تحلیل واقعی مشتری معرفی شود.",
-      "شماره تماس، ایمیل، شناسه شبکه اجتماعی و پیوند خارج از RINOVYX از محتوای تبلیغاتی حذف یا برای بازبینی مسدود می‌شود؛ CTA فقط از ویترین رسمی استفاده می‌کند.",
-      "پیوند مقصد فقط به دامنه رسمی RINOVYX محدود است تا مسیر خرید میانجی حفظ شود و ارتباط مستقیم خریدار و فروشنده شکل نگیرد.",
+      "متن فقط از اطلاعات ثبت‌شده فروشگاه ساخته شده؛ صحت ادعاهای واردشده همچنان مسئولیت صاحب فروشگاه است و باید پیش از انتشار بررسی شود.",
+      "توضیحات صاحب فروشگاه به‌عنوان داده تأییدشده مستقل تلقی نمی‌شود؛ ادعاهای حساس، پزشکی، اصالت، ضمانت و عملکرد باید جداگانه مستند شوند.",
+      "پیشنهاد درباره مشتریان در این نسخه فقط بر پایه اطلاعات ثبت‌شده است؛ آن را اطلاعات قطعی یا بررسی واقعی مشتریان معرفی نکن.",
+      "شماره تماس، ایمیل، شناسه شبکه اجتماعی و پیوند خارج از RINOVYX از متن تبلیغاتی حذف یا برای بازبینی مسدود می‌شود؛ دعوت به بازدید فقط به ویترین رسمی RINOVYX خواهد بود.",
+      "پیوند مقصد فقط به دامنه رسمی RINOVYX محدود است تا مسیر خرید میانجی حفظ شود و ارتباط مستقیم خریدار و صاحب فروشگاه شکل نگیرد.",
       "قیمت تا زمان مشخص‌بودن واحد پول و دقت اعشاری معتبر، در متن تبلیغاتی نمایش داده نمی‌شود.",
-      "این خروجی پیش‌نویس است؛ انتشار یا ارسال فقط با اتصال معتبر و اجازه صریح فروشنده مجاز است.",
+      "این خروجی متن پیشنهادی است؛ انتشار یا ارسال فقط با اتصال معتبر و اجازه صریح صاحب فروشگاه مجاز است.",
       "پردازش این نسخه با قواعد محلی انجام می‌شود و هیچ درخواست یا هزینه‌ای برای API هوش مصنوعی خارجی ایجاد نمی‌کند."
     ]
   };
