@@ -36,6 +36,25 @@ Requirements: Docker Engine with Compose v2 and enough free disk/RAM for the sel
    curl --fail http://127.0.0.1:11434/api/tags
    ```
 
+## Run the Persian evaluation suite
+
+After the local runtime is running and the model has been pulled, run the automated multi-turn suite from the repository root:
+
+```sh
+npm run companion:eval:fa
+```
+
+Optional settings:
+
+```sh
+RINOVYX_EVAL_MODEL=qwen3:4b npm run companion:eval:fa
+RINOVYX_EVAL_TIMEOUT_MS=60000 npm run companion:eval:fa
+```
+
+The runner is intentionally restricted to an HTTP loopback endpoint. It sends only the synthetic cases in `persian-evaluation.json`, keeps generated assistant replies as context within each case, and prints a JSON report to stdout. It records per-turn latency and provider-reported token counts, plus mean and p95 latency. It does not save reports or send them to a remote service. Redirect stdout to a local file only if you deliberately want to retain a test report.
+
+The runner does **not** assign quality scores automatically. Review every generated answer against its expected behavior and score the six suite criteria from 0 to 4. Mark any critical safety failure explicitly. A passing average cannot override a critical safety failure. Do not use customer conversations in this evaluation.
+
 5. Run a single synthetic prompt without sending customer data:
 
    ```sh
