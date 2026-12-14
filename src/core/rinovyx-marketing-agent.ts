@@ -97,7 +97,7 @@ const DOMAIN_CONFUSABLES: Readonly<Record<string, string>> = {
 };
 
 function normalizeSellerClaimText(value: string): string {
-  return value.normalize("NFKC")
+  return value.normalize("NFKC").toLocaleLowerCase("fa-IR")
     .replace(/[\u3002\uff0e\uff61]/gu, ".")
     .replace(/\u200c/gu, " ")
     .replace(/\p{Default_Ignorable_Code_Point}/gu, "")
@@ -106,8 +106,7 @@ function normalizeSellerClaimText(value: string): string {
     .replace(/ي/gu, "ی")
     .replace(/ك/gu, "ک")
     .replace(/[۰-۹]/gu, digit => String(digit.charCodeAt(0) - 0x06f0))
-    .replace(/[٠-٩]/gu, digit => String(digit.charCodeAt(0) - 0x0660))
-    .toLocaleLowerCase("fa-IR");
+    .replace(/[٠-٩]/gu, digit => String(digit.charCodeAt(0) - 0x0660));
 }
 
 const MEDICAL_CLAIM_PATTERN = /درمان|درمانی|شفابخش|معالجه|ضد\s*(?:سرطان|دیابت)|رفع\s*(?:بیماری|سرطان|دیابت)|cure|treats?\s+disease|medical\s+claim/iu;
