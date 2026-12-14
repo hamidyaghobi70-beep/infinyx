@@ -104,6 +104,16 @@ describe("RINOVYX marketing language model adapter", () => {
     await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
   });
 
+  it("rejects Arabic-only prose that is not Persian-language output", async () => {
+    configureProvider();
+    const arabicOutput = {
+      ...validOutput,
+      caption: "سلام دوست عزیزم\n\nهذا المنتج مناسب للاستخدام اليومي ويمكنك معرفة المزيد من التفاصيل."
+    };
+    mockProviderOutput(arabicOutput);
+    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+  });
+
   it("rejects repetitive alternatives and duplicate angle labels", async () => {
     configureProvider();
     const repetitive = {
