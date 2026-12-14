@@ -433,6 +433,20 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(obfuscatedDescription.variants.join(" ")).not.toContain("۱۰۰٪");
   });
 
+  it("blocks unverified discounts, scarcity and customer social-proof claims", () => {
+    const cases = [
+      "شال نخی با ابعاد ۱۸۰ در ۷۰ سانتی‌متر؛ تخفیف ویژه ۵۰ درصد.",
+      "ظرف سفالی با قطر ۱۵ سانتی‌متر؛ فقط دو عدد باقی مانده است.",
+      "شیرینی خانگی با وزن ۵۰۰ گرم؛ همه مشتریان از آن راضی بوده‌اند."
+    ];
+    for (const productDescription of cases) {
+      const draft = createRinovyxMarketingDraft({ ...base, productDescription });
+      expect(draft.reviewStatus).toBe("blocked");
+      expect(draft.claimReviewReasons.join(" ")).toContain("تخفیف");
+      expect(draft.variants.join(" ")).not.toMatch(/تخفیف ویژه|فقط دو عدد|همه مشتریان/u);
+    }
+  });
+
   it("removes control characters from untrusted product text", () => {
     const draft = createRinovyxMarketingDraft({
       ...base, productName: "محصول\u0000 تست"
