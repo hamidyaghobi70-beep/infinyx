@@ -35,7 +35,7 @@ export class RinovyxLocalAgentOrchestrator {
     const marketingIntelligence = buildMarketingStrategy({
       channel: request.context.channel,
       productName: request.context.productName,
-      sellerGoal: request.sellerGoal,
+      ...(request.sellerGoal ? { sellerGoal: request.sellerGoal } : {}),
       evidence: {
         category: request.context.productCategory ?? null,
         facts: [request.context.productDescription ?? ""]
