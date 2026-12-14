@@ -6,7 +6,7 @@ import {
   buildMarketingStrategy,
   type MarketingStrategy
 } from "./rinovyx-marketing-intelligence.js";
-import { generateRinovyxMarketingLanguage, type RinovyxMarketingUsageGuard } from "./rinovyx-marketing-language-model.js";
+import type { RinovyxMarketingLanguageProvider, RinovyxMarketingUsageGuard } from "./rinovyx-marketing-language-provider.js";
 
 export interface RinovyxLocalAgentRequest {
   readonly agent: "marketing";
@@ -24,6 +24,8 @@ export type RinovyxLocalAgentResult = ReturnType<typeof createRinovyxMarketingDr
  * copy after local safety and completeness gates pass.
  */
 export class RinovyxLocalAgentOrchestrator {
+  constructor(private readonly languageProvider: RinovyxMarketingLanguageProvider | null = null) {}
+
   async run(request: RinovyxLocalAgentRequest, usageGuard?: RinovyxMarketingUsageGuard): Promise<RinovyxLocalAgentResult> {
     if (!request || typeof request !== "object" || request.agent !== "marketing") {
       throw new TypeError("Only the RINOVYX Smart Marketing Agent is available.");
@@ -41,13 +43,15 @@ export class RinovyxLocalAgentOrchestrator {
       return { ...localDraft, marketingIntelligence };
     }
 
-    const language = await generateRinovyxMarketingLanguage(request.context, usageGuard);
+    const language = this.languageProvider
+      ? await this.languageProvider.generate(request.context, usageGuard)
+      : null;
     if (!language) return { ...localDraft, marketingIntelligence };
 
     return {
       ...localDraft,
       marketingIntelligence,
-      mode: "openai_compatible_llm",
+      mode: "provider_assisted",
       caption: language.caption,
       variants: language.variants,
       variantAngles: language.variantAngles,
