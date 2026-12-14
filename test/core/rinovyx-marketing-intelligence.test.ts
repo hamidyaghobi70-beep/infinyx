@@ -27,6 +27,17 @@ describe("RINOVYX marketing intelligence", () => {
     expect(result.requiredEvidence).toEqual([]);
   });
 
+  it("selects child-product evidence without inventing safety or age claims", () => {
+    const result = buildMarketingStrategy({
+      channel: "website",
+      productName: "اسباب بازی چوبی",
+      evidence: { category: "اسباب‌بازی و محصولات کودک", facts: ["جنس چوب", "ابعاد ۲۰ سانتی‌متر"] }
+    });
+    expect(result.requiredEvidence).toContain("رده سنی اعلام‌شده");
+    expect(result.requiredEvidence).toContain("ابعاد یا تعداد قطعات");
+    expect(result.publishMode).toBe("draft_only");
+  });
+
   it("uses a purchase-intent goal without claiming sales causality", () => {
     const result = buildMarketingStrategy({
       channel: "referral",
