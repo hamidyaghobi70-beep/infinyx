@@ -31,10 +31,24 @@ function configureProvider(baseUrl = "https://provider.example/v1"): void {
   vi.stubEnv("RINOVYX_MARKETING_LLM_MODEL", "test-model");
 }
 
+function testUsageGuard() {
+  const reservation = {
+    providerId: "openai-compatible",
+    modelId: "test-model",
+    maximumInputTokens: 1_000_000,
+    maximumOutputTokens: 2_048,
+    markDispatched: vi.fn(async () => undefined),
+    markUnknownOutcome: vi.fn(async () => undefined),
+    settle: vi.fn(async () => "SETTLED" as const),
+    releaseBeforeDispatch: vi.fn(async () => undefined)
+  };
+  return { reserve: vi.fn(async () => reservation) };
+}
+
 function mockProviderOutput(output: unknown) {
   const fetchMock = vi.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({ choices: [{ message: { content: JSON.stringify(output) } }] })
+    json: async () => ({ id: "test-provider-request", usage: { prompt_tokens: 120, completion_tokens: 60 }, choices: [{ message: { content: JSON.stringify(output) } }] })
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
@@ -54,7 +68,7 @@ describe("RINOVYX marketing language model adapter", () => {
     vi.stubEnv("RINOVYX_MARKETING_LLM_MODEL", "");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -103,7 +117,7 @@ describe("RINOVYX marketing language model adapter", () => {
   it("routes Hamid to his independent analytical persona policy", async () => {
     configureProvider();
     const fetchMock = mockProviderOutput(validOutput);
-    await expect(generateRinovyxMarketingLanguage({ ...context, character: "hamid" })).resolves.toEqual(validOutput);
+    await expect(generateRinovyxMarketingLanguage({ ...context, character: "hamid" }, testUsageGuard())).resolves.toEqual(validOutput);
     const requestBody = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body)) as {
       messages: Array<{ role: string; content: string }>;
     };
@@ -122,7 +136,7 @@ describe("RINOVYX marketing language model adapter", () => {
     await expect(generateRinovyxMarketingLanguage({
       ...context,
       productDescription: "مانتو با پارچه نخی و دوخت روزمره. " + injectedInstruction
-    })).resolves.toEqual(validOutput);
+    }, testUsageGuard())).resolves.toEqual(validOutput);
     const requestBody = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body)) as {
       messages: Array<{ role: string; content: string }>;
     };
@@ -147,9 +161,9 @@ describe("RINOVYX marketing language model adapter", () => {
     };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ choices: [{ message: { content: JSON.stringify(output) } }] })
+      json: async () => ({ id: "test-provider-request", usage: { prompt_tokens: 120, completion_tokens: 60 }, choices: [{ message: { content: JSON.stringify(output) } }] })
     }));
-    await expect(generateRinovyxMarketingLanguage(latinProductContext)).resolves.toEqual(output);
+    await expect(generateRinovyxMarketingLanguage(latinProductContext, testUsageGuard())).resolves.toEqual(output);
   });
 
   it("rejects a primary caption that differs from the first validated variant", async () => {
@@ -176,7 +190,7 @@ describe("RINOVYX marketing language model adapter", () => {
     await expect(generateRinovyxMarketingLanguage({
       ...context,
       productDescription: "مانتو با پارچه نخی و قیمت ۱۲۵۰۰۰ تومان."
-    })).resolves.toBeNull();
+    }, testUsageGuard())).resolves.toBeNull();
   });
 
   it("rejects ungrounded product copy and invented numeric specifications", async () => {
@@ -207,7 +221,7 @@ describe("RINOVYX marketing language model adapter", () => {
       ]
     };
     mockProviderOutput(groundedOutput);
-    await expect(generateRinovyxMarketingLanguage(groundedContext)).resolves.toEqual(groundedOutput);
+    await expect(generateRinovyxMarketingLanguage(groundedContext, testUsageGuard())).resolves.toEqual(groundedOutput);
   });
 
   it("rejects English or mostly Latin output even when it has the required opening", async () => {
@@ -350,7 +364,7 @@ describe("RINOVYX marketing language model adapter", () => {
       init.signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
     }));
     vi.stubGlobal("fetch", fetchMock);
-    const pending = generateRinovyxMarketingLanguage(context);
+    const pending = generateRinovyxMarketingLanguage(context, testUsageGuard());
     await vi.advanceTimersByTimeAsync(5_000);
     await expect(pending).resolves.toBeNull();
     expect(fetchMock).toHaveBeenCalledOnce();
