@@ -15,7 +15,7 @@ const context = {
 };
 
 const validOutput = {
-  caption: "سلام دوست عزیزم\n\nاین مانتو با پارچه نخی برای استفاده روزمره معرفی شده است.",
+  caption: "سلام دوست عزیزم\n\nاین مانتو با پارچه نخی و دوخت روزمره در مشخصات محصول معرفی شده است.",
   variants: [
     "سلام دوست عزیزم\n\nجزئیات ثبت‌شده این مانتو را بررسی کن.",
     "سلام دوست عزیزم\n\nبرای آشنایی بیشتر توضیحات مانتو را بخوان.",
@@ -120,7 +120,7 @@ describe("RINOVYX marketing language model adapter", () => {
 
   it("allows a Latin product token only when it exists in trusted product context", async () => {
     configureProvider();
-    const latinProductContext = { ...context, productName: "کابل USB-C" };
+    const latinProductContext = { ...context, productName: "کابل USB-C", productDescription: "کابل USB-C با طول یک متر و روکش پارچه‌ای." };
     const output = {
       ...validOutput,
       caption: "سلام دوست عزیزم\n\nاین کابل USB-C برای اتصال دستگاه‌های سازگار معرفی شده است.",
