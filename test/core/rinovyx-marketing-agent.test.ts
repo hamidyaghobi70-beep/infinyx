@@ -59,13 +59,17 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   });
 
   it("reports transparent quality gates separately from the completeness score", () => {
-    const complete = createRinovyxMarketingDraft(base);
+    const complete = createRinovyxMarketingDraft({ ...base, productDescription: "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه؛ حجم ۵۰ میلی‌لیتر." });
     expect(complete.reviewStatus).toBe("ready_for_seller_review");
     expect(complete.primaryMarketingAngle).toBe("product_facts");
     expect(complete.strategyRationale).toContain("مستقلاً راستی‌آزمایی نشده");
     expect(complete.qualityChecks.every(check => check.status === "pass")).toBe(true);
     expect(complete.qualityChecks.find(check => check.key === "copy_variation")?.status).toBe("pass");
+    expect(complete.qualityChecks.find(check => check.key === "evidence_density")?.status).toBe("pass");
     expect(complete.recommendedActions.join(" ")).toContain("مشخصه مستقل دیگر");
+    const thinFacts = createRinovyxMarketingDraft(base);
+    expect(thinFacts.reviewStatus).toBe("needs_input");
+    expect(thinFacts.qualityChecks.find(check => check.key === "evidence_density")?.status).toBe("needs_attention");
 
     const missingInputs = createRinovyxMarketingDraft({
       ...base,
