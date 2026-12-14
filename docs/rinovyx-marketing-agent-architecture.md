@@ -101,7 +101,8 @@ A response is accepted only when:
 - Persian is natural and materially Persian, not merely an Arabic-script output;
 - the product is grounded in seller-supplied product facts;
 - numeric claims are grounded in source facts;
-- the primary caption is identical to the first validated variant, avoiding an unchecked fourth copy;\n- all three versions are meaningfully distinct;
+- the primary caption is identical to the first validated variant, avoiding an unchecked fourth copy;
+- all three versions are meaningfully distinct;
 - the three versions match their required semantic roles in order: documented fact, help with evaluation/selection, pre-purchase transparency;
 - unsafe claims, unsupported promotions, fake social proof, direct contacts, and external links are absent;
 - no RINOVYX brand name leaks into customer-facing copy.
