@@ -10,6 +10,7 @@ const MAX_GENERATION_MS = 18_000;
 const MAX_VARIANT_LENGTH = 1_600;
 const BLOCKED_CLAIMS = /درمان|درمانی|شفابخش|معالجه|ضد\s*(?:سرطان|دیابت)|تضمین|تضمینی|صد\s*درصد|۱۰۰\s*(?:درصد|[%٪])|100\s*(?:%|٪)|ضمانت|بدون\s*ریسک|بهترین|پرفروش|معجزه|قطعی|guaranteed|best[- ]selling|cure|risk[- ]free/iu;
 const CONTACT_OR_EXTERNAL_LINK = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:t\.me|telegram\.me)\/|@[a-z0-9_]{4,}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9})/iu;
+const UNSUPPORTED_BENEFIT = /کیفیت|ماندگار|بادوام|مناسب|راحت|سبک|ایده.?آل|بی.?نظیر|عالی|حرفه.?ای|کاربردی|ضد.?آب|ضد.?خش|کم.?مصرف|دوام|زیبا|شیک|خاص/iu;
 
 function sourceFacts(context: RinovyxMarketingProductContext): string[] {
   return (context.productDescription ?? "")
