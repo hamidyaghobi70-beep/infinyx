@@ -49,6 +49,71 @@ function productCategoryLabel(categoryCode: string | null): string | null {
   return PRODUCT_CATEGORY_LABELS[categoryCode] ?? null;
 }
 
+function createMarketingUsageGuard(input: {
+  readonly pool: ReturnType<typeof createTenantSqlPool>;
+  readonly principal: AuthenticatedPrincipal;
+  readonly tenantId: string;
+  readonly correlationId: string;
+  readonly auditSink: PostgresSecurityAuditSink;
+}): RinovyxMarketingUsageGuard {
+  const authorized = <Result>(execute: (transaction: TenantTransaction) => Promise<Result>) =>
+    runAuthorizedTenantOperation({
+      pool: input.pool,
+      principal: input.principal,
+      tenantId: input.tenantId,
+      resourceTenantId: input.tenantId,
+      permission: "marketing.manage",
+      audit: { sink: input.auditSink, correlationId: input.correlationId },
+      execute
+    });
+
+  return {
+    reserve: async request => {
+      const reservation = await authorized(transaction => reserveDurableAiProviderUsage(transaction, {
+        tenantId: input.tenantId,
+        operationClass: request.operationClass,
+        idempotencyKey: input.correlationId,
+        requestFingerprint: request.requestFingerprint,
+        reservationId: randomUUID()
+      }));
+      if (!reservation) return null;
+      return {
+        providerId: reservation.providerId,
+        modelId: reservation.modelId,
+        maximumInputTokens: reservation.maximumInputTokens,
+        maximumOutputTokens: reservation.maximumOutputTokens,
+        markDispatched: async () => {
+          await authorized(transaction =>
+            markDurableAiProviderUsageDispatched(transaction, input.tenantId, reservation.reservationId)
+          );
+        },
+        markUnknownOutcome: async () => {
+          await authorized(transaction =>
+            markDurableAiProviderUsageUnknown(transaction, input.tenantId, reservation.reservationId)
+          );
+        },
+        settle: usage => authorized(transaction =>
+          settleDurableAiProviderUsage(transaction, {
+            tenantId: input.tenantId,
+            reservationId: reservation.reservationId,
+            inputTokens: usage.inputTokens,
+            outputTokens: usage.outputTokens,
+            providerRequestId: usage.providerRequestId,
+            evidenceHash: usage.evidenceHash
+          })
+        ),
+        releaseBeforeDispatch: async evidenceHash => {
+          await authorized(transaction =>
+            releaseDurableAiProviderUsageBeforeDispatch(
+              transaction, input.tenantId, reservation.reservationId, evidenceHash
+            )
+          );
+        }
+      };
+    }
+  };
+}
+
 function tenantSelector(request: Request, response: Response): string | null {
   const value = request.query.tenantId;
   if (typeof value !== "string" || !value.trim() || value.length > 256 ||
