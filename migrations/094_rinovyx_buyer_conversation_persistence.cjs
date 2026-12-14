@@ -237,6 +237,7 @@ exports.up = pgm => {
       IF requested_session_id IS NULL OR requested_token_digest IS NULL
          OR octet_length(requested_token_digest) <> 32
          OR requested_message_id IS NULL OR requested_turn_id IS NULL
+         OR normalized_role IS NULL
          OR normalized_role NOT IN ('buyer', 'assistant')
          OR requested_content IS NULL
          OR char_length(btrim(requested_content)) NOT BETWEEN 1 AND 2000 THEN
