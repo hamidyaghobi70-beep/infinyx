@@ -28,8 +28,7 @@ A community fine-tune, `mshojaei77/gemma-3-4b-persian-v0`, is worth keeping as a
 - The underlying base model is Gemma 3, so verify upstream Gemma terms and all training-dataset rights independently before any commercial distribution; the fine-tune's displayed license alone is not a complete legal review.
 - The model card documents an Ollama invocation as `ollama run mshojaei77/gemma3persian`; do not pull it automatically.
 
-If the target machine can host both models, evaluate this candidate against the same synthetic Persian suite and the same hardware/latency conditions. A Persian-specialized label is not evidence of better quality or safety. Keep Qwen3.5 4B as the first baseline until comparative results justify a change.
- Do not promote this candidate to production unless it meets the documented quality, safety, latency, and memory thresholds on the actual target hardware. Keep an alternative candidate slot open; do not lock the product to one model family.
+If the target machine can host both models, evaluate this candidate against the same synthetic Persian suite and the same hardware/latency conditions. A Persian-specialized label is not evidence of better quality or safety. Keep Qwen3.5 4B as the first baseline until comparative results justify a change. Do not promote either candidate to production unless it meets the documented quality, safety, latency, and memory thresholds on the actual target hardware. Keep an alternative candidate slot open; do not lock the product to one model family.
 
 ## Start locally
 
@@ -108,7 +107,7 @@ The adapter is not wired into the customer route by this profile. Activation req
 
 - Keep the port bound to loopback. Do not expose port 11434 to the Internet or a shared network.
 - Do not put the endpoint, model name, or secret under customer control.
-- Use a private network and authenticated gateway if the application runs on a different host.
+- Use a private network and authenticated gateway if the application runs on a different host. The provider adapter rejects bearer credentials over non-loopback HTTP; use HTTPS for remote endpoints.
 - Do not disable TLS verification or forward customer cookies, session tokens, payment details, or unrelated personal data.
 - Use synthetic test prompts until privacy review and explicit pilot approval are complete.
 - Keep the inference image pinned to the reviewed immutable digest used for the evaluation; do not switch back to a floating tag.
