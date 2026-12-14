@@ -62,6 +62,12 @@ exports.up = pgm => {
 
       IF OLD.status IN ('leased','running','cancel_requested')
          AND NEW.status = OLD.status
+         AND NEW.lease_expires_at IS NOT DISTINCT FROM OLD.lease_expires_at THEN
+        RAISE EXCEPTION 'Same-state RAC task updates must renew an active lease' USING ERRCODE = '23514';
+      END IF;
+
+      IF OLD.status IN ('leased','running','cancel_requested')
+         AND NEW.status = OLD.status
          AND NEW.lease_expires_at IS DISTINCT FROM OLD.lease_expires_at
          AND (OLD.lease_expires_at <= clock_timestamp()
               OR NEW.lease_expires_at <= OLD.lease_expires_at
