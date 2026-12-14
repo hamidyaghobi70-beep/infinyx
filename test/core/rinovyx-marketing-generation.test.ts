@@ -58,9 +58,9 @@ describe("RINOVYX grounded marketing generation", () => {
 
   it("falls back locally when a variant is not anchored to seller facts", async () => {
     const model = modelReturning([
-      "مانتو با پارچه کتان؛ برای استفاده روزانه مناسب است.",
-      "مانتو با قد ۷۰ سانتی‌متر؛ انتخابی سبک و راحت.",
-      "مانتو با پارچه کتان؛ کیفیتی ماندگار دارد."
+      "مانتو با پارچه کتان؛ کیفیتی ماندگار دارد.",
+      "مانتو با قد ۷۰ سانتی‌متر؛ جزئیات اندازه را بررسی کن.",
+      "مانتو با پارچه کتان؛ انتخاب را با مشخصات ثبت‌شده تطبیق بده."
     ]);
     const result = await new RinovyxMarketingGeneration(model).createDraft(context);
     expect(result.mode).toBe("local_rules_no_external_ai");
