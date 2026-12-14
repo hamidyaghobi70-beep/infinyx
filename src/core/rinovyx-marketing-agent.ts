@@ -111,7 +111,7 @@ function normalizeSellerClaimText(value: string): string {
 function normalizeContactDetectionText(value: string): string {
   return normalizeSellerClaimText(value)
     .replace(/[\u3002\uff0e\uff61]/gu, ".")
-    .replace(/[аероcхуіјкмтвнгѕӏαεορχυικμτν]/gu, character => DOMAIN_CONFUSABLES[character] ?? character);
+    .replace(/[аероcсхуіјкмтвнгѕӏαεορχυικμτν]/gu, character => DOMAIN_CONFUSABLES[character] ?? character);
 }
 
 const MEDICAL_CLAIM_PATTERN = /درمان|درمانی|شفابخش|معالجه|ضد\s*(?:سرطان|دیابت)|رفع\s*(?:بیماری|سرطان|دیابت)|cure|treats?\s+disease|medical\s+claim/iu;
