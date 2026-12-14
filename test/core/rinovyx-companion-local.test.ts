@@ -7,7 +7,13 @@ describe("RINOVYX zero-cost local companion responder", () => {
     const rina = respondLocally({ characterId: "rina", message: "سلام" });
     expect(ario.intent).toBe("greeting");
     expect(rina.intent).toBe("greeting");
+    expect(ario.characterName).toBe("حمید");
+    expect(rina.characterName).toBe("هانا");
     expect(ario.reply).not.toBe(rina.reply);
+    const hamidIdentity = respondLocally({ characterId: "ario", message: "تو کی هستی؟" });
+    const hanaIdentity = respondLocally({ characterId: "rina", message: "تو کی هستی؟" });
+    expect(hamidIdentity.reply).toContain("من حمید هستم");
+    expect(hanaIdentity.reply).toContain("من هانا هستم");
   });
 
   it("supports casual check-ins without claiming human feelings", () => {
