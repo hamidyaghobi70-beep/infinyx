@@ -346,18 +346,20 @@ export function createRinovyxMarketingDraft(
     "سلام دوست عزیزم",
     "سلام دوست عزیزم"
   ];
-  // Distinct voice cues keep each variant recognizably in character without repeating one preamble.
-  const characterVoiceLines: readonly [string, string, string] = character === "ario"
-    ? [
-        "اول واقعیت محصول را روشن کنیم؛ متن خوب باید دقیق و قابل دفاع باشد.",
-        "برای انتخاب بهتر، روی مشخصات ثبت‌شده تمرکز کنیم و چیزی را حدس نزنیم.",
-        "بیاییم پیام را کوتاه، شفاف و متناسب با اطلاعات واقعی محصول نگه داریم."
-      ]
-    : [
-        "بیاییم این محصول را با زبانی روان و دلنشین، همان‌طور که هست معرفی کنیم.",
-        "گاهی یک توضیح روشن و خوش‌خوان، انتخاب را برای مخاطب ساده‌تر می‌کند.",
-        "می‌خواهم معرفی محصول هم صمیمی باشد و هم به جزئیات واقعی وفادار بماند."
-      ];
+  // Variant roles are deliberately different: fact-led, question-led, and decision-led.
+  // Character-specific framing changes the way each role is communicated.
+  const characterFrames: Record<RinovyxCharacter, readonly [string, string, string]> = {
+    ario: [
+      "اول از نکته‌ای شروع کنیم که در اطلاعات محصول ثبت شده:",
+      "قبل از انتخاب، این سؤال را دقیق بررسی کنیم:",
+      "برای جمع‌بندی، سه چیز را کنار هم بگذار:"
+    ],
+    rina: [
+      "بیا از ویژگی‌ای شروع کنیم که فروشگاه درباره محصول گفته:",
+      "شاید این سؤال به انتخابت کمک کنه:",
+      "برای یک انتخاب راحت‌تر، این موارد رو کنار هم ببین:"
+    ]
+  };
   const productSticker = selectProductSticker(marketingProductCategory, marketingProductName);
   const categoryGuidance = getCategoryMarketingGuidance(marketingProductCategory);
   const callToAction = buildCallToAction(destinationUrl, marketingProductName);
@@ -405,7 +407,7 @@ export function createRinovyxMarketingDraft(
     ]
   };
   const variants = channelBodies[context.channel].map((body, index) =>
-    greetings[index] + "\\n\\n" + characterVoiceLines[index] + " " + body + " " +
+    greetings[index] + "\\n\\n" + characterFrames[character][index] + " " + body + " " +
     characterClosers[character][index] + " " + productSticker
   ) as [string, string, string];
 
