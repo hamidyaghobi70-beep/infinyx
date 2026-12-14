@@ -467,6 +467,16 @@ describe("RINOVYX single Smart Marketing Agent", () => {
 
 describe("RINOVYX conversational brand voice", () => {
 
+  it("varies local framing by request key while remaining deterministic for the same key", () => {
+    const first = createRinovyxMarketingDraft({ ...base, variationKey: "a" });
+    const second = createRinovyxMarketingDraft({ ...base, variationKey: "b" });
+    const repeat = createRinovyxMarketingDraft({ ...base, variationKey: "a" });
+
+    expect(first.variants).toEqual(repeat.variants);
+    expect(first.variants[0]).not.toBe(second.variants[0]);
+    expect(first.variants.every(variant => variant.startsWith("سلام دوست عزیزم\\n\\n"))).toBe(true);
+  });
+
   it("keeps Hana and Hamid distinct, explicitly attributed, deterministic, and grounded", () => {
     const rina = createRinovyxMarketingDraft({ ...base, character: "rina" });
     const ario = createRinovyxMarketingDraft({ ...base, character: "ario" });
