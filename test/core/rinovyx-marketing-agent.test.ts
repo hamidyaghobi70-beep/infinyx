@@ -597,9 +597,9 @@ describe("RINOVYX conversational brand voice", () => {
     expect(ario.variants[1]).not.toContain("کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه");
     expect(ario.variants[2]).toContain("کرم مرطوب‌کننده");
     expect(ario.variants[2]).not.toContain("کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه");
-    expect(ario.variants[0]).toContain("مبنای این معرفی فقط همین اطلاعات ثبت‌شده است");
-    expect(ario.variants[1]).toContain("پیش از انتخاب باید از فروشگاه اطلاعات بیشتری خواست");
-    expect(ario.variants[2]).toContain("تطبیق مشخصات و شرایط صفحه رسمی");
+    expect(ario.variants[0]).toContain("من از روی حدس چیزی به محصول اضافه نمی‌کنم");
+    expect(ario.variants[1]).toContain("حدس‌زدن اینجا کمکی نمی‌کند");
+    expect(ario.variants[2]).toContain("نه از صفت‌های پرزرق‌وبرق");
     expect(rina.variants[0]).toContain("اگر این توضیح با چیزی که دنبالش هستی هماهنگه");
     expect(rina.variants[1]).toContain("بهتره قبل از انتخاب روشنش کنی");
     expect(rina.variants[2]).toContain("شروع ساده‌ای برای بررسی آگاهانه‌تر محصول");
