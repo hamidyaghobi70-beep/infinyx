@@ -119,6 +119,13 @@ export function createRinovyxBuyerConversationRouter(
     handler: (_request, response) => response.status(429).json({ error: "buyer_conversation_rate_limited" })
   });
 
+  router.get("/rinovyx-buyer-conversation.js", (_request: Request, response: Response): void => {
+    setPrivateHeaders(response);
+    response.type("application/javascript");
+    response.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
+    response.sendFile("public/rinovyx-buyer-conversation.js", { root: process.cwd() });
+  });
+
   router.post("/api/public/storefront/marketing-sessions", createLimiter, (request: Request, response: Response): void => {
     setPrivateHeaders(response);
     if (!sameOriginWrite(request)) {
