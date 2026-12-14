@@ -551,6 +551,9 @@ export function createRinovyxMarketingDraft(
     "فرضیه رفتاری: بازدیدکنندگانی که پیش از تصمیم خرید، توضیحات و شرایط ثبت‌شده " + marketingProductName + " را بررسی می‌کنند؛ نیازمند اعتبارسنجی با داده واقعی است."
   ];
   const recommendedActions = missingInformation.map(item => "تکمیل " + item);
+  if (approvedProductDescription.length >= 20 && productFacts.length < 2) {
+    recommendedActions.push("برای تنوع بیشتر پیام‌ها، یک مشخصه مستقل دیگر مانند اندازه، جنس، ترکیبات یا شرایط نگهداری را ثبت کن.");
+  }
   if (claimReviewReasons.length > 0) {
     recommendedActions.push("ادعاها و اطلاعات علامت‌گذاری‌شده را با مدارک معتبر بررسی کنید؛ تا آن زمان در محتوای تبلیغاتی استفاده نشوند.");
   }
@@ -560,7 +563,15 @@ export function createRinovyxMarketingDraft(
   if (readinessScore < 100) recommendedActions.push("پیش از استفاده تبلیغاتی، اطلاعات ناقص را با فروشنده تطبیق دهید.");
   else recommendedActions.push("عملکرد محتوا را فقط با داده‌های واقعی بازدید، درخواست و سفارش ارزیابی کنید.");
 
+  const hasDistinctMarketingVariants = new Set(variants).size === 3;
   const qualityChecks: RinovyxMarketingQualityCheck[] = [
+    {
+      key: "copy_variation",
+      status: hasDistinctMarketingVariants ? "pass" : "needs_attention",
+      explanation: hasDistinctMarketingVariants
+        ? "سه نسخه با نقش‌های معرفی ویژگی، پاسخ به پرسش و کمک به تصمیم ساخته شده‌اند؛ اطلاعات کم با تکرار یا ادعای ساختگی جبران نشده است."
+        : "نسخه‌های تبلیغاتی بیش از حد به هم شبیه‌اند و باید زاویه‌های پیام بازبینی شوند."
+    },
     {
       key: "product_identity",
       status: hasProductName && !productNameHasClaim ? "pass" : "blocked",
@@ -607,7 +618,7 @@ export function createRinovyxMarketingDraft(
       key: "price_context",
       status: hasValidPrice ? "pass" : "needs_attention",
       explanation: hasValidPrice
-        ? "قیمت از نظر قالب و واحد پول معتبر است؛ قیمت در این پیش‌نویس تبلیغاتی درج نمی‌شود."
+        ? "قیمت معتبر در نسخه جمع‌بندی نمایش داده می‌شود؛ پیش از انتشار باید با قیمت جاری فروشگاه تطبیق داده شود."
         : "قیمت یا واحد پول معتبر در دسترس نیست؛ از درج یا حدس قیمت خودداری شود."
     }
   ];
