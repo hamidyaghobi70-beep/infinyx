@@ -194,6 +194,7 @@ function parseOutput(value: unknown, context: RinovyxMarketingProductContext): R
 
   const normalizedVariants = variants.map(item => normalizeText(item as string)) as [string, string, string];
   const normalizedAngles = angles.map(item => normalizeText(item as string)) as [string, string, string];
+  if (caption !== normalizedVariants[0]) return null;
   const allText = [caption, ...normalizedVariants, ...normalizedAngles].join("\n");
   if (allText.length > MAX_OUTPUT_CHARS ||
       /rinovyx/iu.test(allText) ||
@@ -266,7 +267,7 @@ export async function generateRinovyxMarketingLanguage(
               "سه نسخه جایگزین باید سه نقش متفاوت و به همین ترتیب داشته باشند: نسخه اول مشخصه مستند محصول را برجسته کند؛ نسخه دوم به خریدار کمک کند با همان اطلاعات ثبت‌شده محصول را بهتر ارزیابی کند، بدون ساختن سناریوی مصرف یا فایده اثبات‌نشده؛ نسخه سوم شفافیت پیش از خرید را با اشاره به جزئیات ثبت‌شده یا اطلاعاتی که باید بررسی شود ایجاد کند.",
               "ساختار جمله، شروع بدنه، واژگان محوری و هدف ارتباطی این سه نسخه باید متفاوت باشد؛ جابه‌جایی مترادف‌ها تنوع محسوب نمی‌شود.",
               "مقدار variantAngles باید دقیقاً و به همین ترتیب این سه برچسب فارسی باشد: «مشخصه مستند»، «کمک به انتخاب»، «شفافیت پیش از خرید». هر نسخه باید واقعاً با برچسب متناظر خود هماهنگ باشد.",
-              "فقط یک شیء JSON با کلیدهای caption، variants (دقیقاً سه رشته) و variantAngles (دقیقاً سه رشته کوتاه) برگردان."
+              "caption باید دقیقاً با متن نسخه اول در variants یکسان باشد. فقط یک شیء JSON با کلیدهای caption، variants (دقیقاً سه رشته) و variantAngles (دقیقاً سه رشته کوتاه) برگردان."
             ].join(" ")
           },
           {
