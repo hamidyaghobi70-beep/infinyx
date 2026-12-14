@@ -304,7 +304,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       expect(draft.variants[2]).not.toContain(base.productDescription);
       expect(draft.variants.join(" ")).not.toMatch(/با ما تماس بگیرید|به ما پیام دهید|راه ارتباطی فروشگاه/u);
     }
-    expect(drafts[0]!.variants[0]).toContain("یک نکته مشخص درباره");
+    expect(drafts[0]!.variants[0]).toContain("یک نکته واقعی درباره");
     expect(drafts[1]!.variants[0]).toContain("در یک نگاه");
     expect(drafts[2]!.variants[0]).toContain("برای آشنایی با");
     expect(drafts[3]!.variants[0]).toContain("کد QR");
@@ -474,7 +474,7 @@ describe("RINOVYX conversational brand voice", () => {
     expect(rina.variants[2]).toContain("برای یک انتخاب راحت‌تر، این موارد رو کنار هم ببین");
     expect(new Set(ario.variants.map(variant => variant.split("\n\n")[1]?.split(" ").slice(0, 9).join(" "))).size).toBe(3);
     expect(new Set(rina.variants.map(variant => variant.split("\n\n")[1]?.split(" ").slice(0, 9).join(" "))).size).toBe(3);
-    expect(ario.variants[0]).toContain("یک نکته مشخص درباره");
+    expect(ario.variants[0]).toContain("یک نکته واقعی درباره");
     expect(ario.variants[1]).toContain("قبل از انتخاب");
     expect(ario.variants[0]).toContain("کرم مرطوب‌کننده بافت سبک برای استفاده روزانه");
     expect(ario.variants[1]).toContain("فهرست ترکیبات");
@@ -512,6 +512,7 @@ describe("RINOVYX conversational brand voice", () => {
       productCategory: "پوشاک"
     });
     expect(draft.variants[0]).toContain("پارچه کتان");
+    expect(draft.variants[0]).toContain("جنس و متریال محصول را از روی اطلاعات ثبت‌شده بشناس");
     expect(draft.variants[1]).toContain("قد ۷۰ سانتی‌متر");
     expect(draft.variants[1]).toContain("جنس و ترکیب پارچه یا متریال");
     expect(draft.variants[2]).toContain("ویترین رسمی");
