@@ -73,12 +73,22 @@ describe("RINOVYX marketing intelligence", () => {
     const result = summarizeMarketingFunnel("c1", events);
     expect(result.uniqueEvents).toBe(3);
     expect(result.counts.storefront_visit).toBe(1);
-    expect(result.visitToViewRate).toBe(1);
-    expect(result.viewToInquiryRate).toBe(1);
-    expect(result.inquiryToOrderRate).toBe(0);
+    expect(result.productViewEventsPerVisitEvent).toBe(1);
+    expect(result.purchaseInquiryEventsPerProductViewEvent).toBe(1);
+    expect(result.completedOrderEventsPerInquiryEvent).toBe(0);
     expect(result.variants.a.storefront_visit).toBe(1);
     expect(result.variants.a.purchase_inquiry).toBe(1);
     expect(result.attributionWarning).toContain("علت قطعی خرید");
+  });
+
+  it("labels event-volume ratios honestly when repeated events exceed visit counts", () => {
+    const result = summarizeMarketingFunnel("c1", [
+      { eventId: "visit-1", campaignId: "c1", variantId: "a", type: "storefront_visit", occurredAt: "2026-12-15T10:00:00Z" },
+      { eventId: "view-1", campaignId: "c1", variantId: "a", type: "product_view", occurredAt: "2026-12-15T10:01:00Z" },
+      { eventId: "view-2", campaignId: "c1", variantId: "a", type: "product_view", occurredAt: "2026-12-15T10:02:00Z" }
+    ]);
+    expect(result.productViewEventsPerVisitEvent).toBe(2);
+    expect(result.attributionWarning).toContain("نسبت حجم رویدادها هستند، نه نرخ تبدیل کاربر یکتا");
   });
 
   it("does not name an experiment winner before minimum sample size", () => {
