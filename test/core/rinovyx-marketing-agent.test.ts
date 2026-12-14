@@ -693,7 +693,7 @@ describe("RINOVYX conversational brand voice", () => {
     expect(draft.variants[0]).toContain("اگه جنس «کرم مرطوب‌کننده» برات مهمه، این نکته رو ببین");
     expect(draft.variants[1]).toContain("قد ۷۰ سانتی‌متر");
     expect(draft.variants[1]).toContain("جنس و ترکیب پارچه یا متریال");
-    expect(draft.variants[2]).toContain("ویترین رسمی");
+    expect(draft.variants[2]).toContain("https://shop.rinovyx.ir/");
     expect(draft.variants[2]).toContain("شست‌وشو با آب سرد");
     expect(draft.variants[2]).toContain("سه نکته ثبت‌شده");
     expect(draft.variants[2]).toContain("حالا با هم مرور کنیم:");
