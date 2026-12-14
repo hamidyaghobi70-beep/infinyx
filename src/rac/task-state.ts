@@ -46,6 +46,10 @@ export type RacTaskCommand =
   | { readonly type: "acknowledge_cancel"; readonly leaseToken: string; readonly now: string }
   | { readonly type: "expire_lease"; readonly now: string };
 
+const STATUSES = new Set<RacTaskStatus>([
+  "queued", "leased", "running", "retry_wait", "cancel_requested",
+  "succeeded", "failed", "cancelled", "dead_letter", "reconciliation_required"
+]);
 const TERMINAL = new Set<RacTaskStatus>(["succeeded", "failed", "cancelled", "dead_letter"]);
 const TOKEN_PATTERN = /^[A-Za-z0-9._:-]{16,256}$/;
 const IDENTIFIER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -62,6 +66,7 @@ function requireTimestamp(value: string, label: string): void {
 
 function assertRecord(record: RacTaskRecord): void {
   if (!record || typeof record !== "object") throw new TypeError("Task record is required.");
+  if (!STATUSES.has(record.status)) throw new TypeError("Task status is invalid.");
   if (!IDENTIFIER_PATTERN.test(record.taskId) ||
       !IDENTIFIER_PATTERN.test(record.taskType) ||
       typeof record.idempotencyKey !== "string" ||
@@ -108,6 +113,7 @@ export function transitionRacTask(record: RacTaskRecord, command: RacTaskCommand
   assertRecord(record);
   requireTimestamp(command.now, "now");
   if (TERMINAL.has(record.status)) throw new Error("Terminal tasks cannot transition.");
+  if (record.version >= Number.MAX_SAFE_INTEGER) throw new RangeError("Task version space is exhausted.");
   if (Date.parse(command.now) < Date.parse(record.updatedAt)) {
     throw new Error("Task transitions cannot move time backwards.");
   }
