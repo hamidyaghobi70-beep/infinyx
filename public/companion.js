@@ -11,7 +11,7 @@
   let characterId = "rina";
   let csrfToken = "";
   let busy = false;
-  const names = { ario: "آریو", rina: "رینا" };
+  const names = { ario: "حمید", rina: "هانا" };
 
   function addMessage(kind, label, value) {
     const node = document.createElement("div");
