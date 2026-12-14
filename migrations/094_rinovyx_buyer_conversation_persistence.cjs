@@ -20,6 +20,8 @@ exports.up = pgm => {
       message_count integer NOT NULL DEFAULT 0,
       active_turn_id uuid,
       active_turn_started_at timestamptz,
+      message_window_started_at timestamptz,
+      message_window_count integer NOT NULL DEFAULT 0,
       CONSTRAINT rinovyx_buyer_session_digest_size
         CHECK (octet_length(token_digest) = 32),
       CONSTRAINT rinovyx_buyer_session_character
@@ -28,6 +30,11 @@ exports.up = pgm => {
         CHECK (expires_at > created_at AND expires_at <= created_at + interval '24 hours'),
       CONSTRAINT rinovyx_buyer_session_message_count
         CHECK (message_count BETWEEN 0 AND 80),
+      CONSTRAINT rinovyx_buyer_session_message_window
+        CHECK (message_window_count BETWEEN 0 AND 10),
+      CONSTRAINT rinovyx_buyer_session_message_window_pair
+        CHECK ((message_window_started_at IS NULL AND message_window_count = 0)
+            OR (message_window_started_at IS NOT NULL AND message_window_count BETWEEN 1 AND 10)),
       CONSTRAINT rinovyx_buyer_session_active_turn_pair
         CHECK ((active_turn_id IS NULL AND active_turn_started_at IS NULL)
             OR (active_turn_id IS NOT NULL AND active_turn_started_at IS NOT NULL)),
@@ -170,6 +177,43 @@ exports.up = pgm => {
     END;
     $function$;
 
+    CREATE FUNCTION public.rinovyx_get_buyer_conversation_context(
+      requested_session_id uuid,
+      requested_token_digest bytea
+    )
+    RETURNS TABLE (
+      character_key text,
+      store_name text,
+      product_name text,
+      product_description text,
+      product_category text,
+      price_minor_units text,
+      currency_code text
+    )
+    LANGUAGE sql
+    STABLE
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    SET row_security = off
+    AS $function$
+      SELECT s.character_key::text, t.name::text, p.name::text,
+             p.description::text, p.category_code::text,
+             p.price_minor_units::text, t.currency_code::text
+        FROM public.rinovyx_buyer_conversation_sessions s
+        JOIN public.tenants t ON t.id = s.tenant_id
+        JOIN public.products p
+          ON p.tenant_id = s.tenant_id AND p.product_id = s.product_id
+       WHERE s.session_id = requested_session_id
+         AND s.token_digest = requested_token_digest
+         AND s.closed_at IS NULL
+         AND s.expires_at > clock_timestamp()
+         AND t.storefront_status = 'published'
+         AND p.archived_at IS NULL
+         AND p.availability_status = 'active'
+         AND (p.stock_quantity IS NULL OR p.stock_quantity > 0)
+       LIMIT 1;
+    $function$;
+
     CREATE FUNCTION public.rinovyx_append_buyer_conversation_message(
       requested_session_id uuid,
       requested_token_digest bytea,
@@ -224,9 +268,23 @@ exports.up = pgm => {
           RAISE EXCEPTION 'Buyer conversation turn already in progress'
             USING ERRCODE = '55P03';
         END IF;
+        IF session_row.message_window_started_at IS NOT NULL
+           AND session_row.message_window_started_at > inserted_at - interval '60 seconds'
+           AND session_row.message_window_count >= 10 THEN
+          RAISE EXCEPTION 'Buyer conversation session rate limit reached'
+            USING ERRCODE = 'P0001';
+        END IF;
         UPDATE public.rinovyx_buyer_conversation_sessions
            SET active_turn_id = requested_turn_id,
                active_turn_started_at = inserted_at,
+               message_window_started_at = CASE
+                 WHEN message_window_started_at IS NULL
+                   OR message_window_started_at <= inserted_at - interval '60 seconds'
+                 THEN inserted_at ELSE message_window_started_at END,
+               message_window_count = CASE
+                 WHEN message_window_started_at IS NULL
+                   OR message_window_started_at <= inserted_at - interval '60 seconds'
+                 THEN 1 ELSE message_window_count + 1 END,
                message_count = message_count + 1,
                last_activity_at = inserted_at
          WHERE session_id = requested_session_id;
@@ -317,6 +375,8 @@ exports.up = pgm => {
 
     REVOKE ALL ON FUNCTION public.rinovyx_create_buyer_conversation_session(text, uuid, uuid, bytea, text) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION public.rinovyx_create_buyer_conversation_session(text, uuid, uuid, bytea, text) TO infinyx_app;
+    REVOKE ALL ON FUNCTION public.rinovyx_get_buyer_conversation_context(uuid, bytea) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_get_buyer_conversation_context(uuid, bytea) TO infinyx_app;
     REVOKE ALL ON FUNCTION public.rinovyx_append_buyer_conversation_message(uuid, bytea, uuid, uuid, text, text) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION public.rinovyx_append_buyer_conversation_message(uuid, bytea, uuid, uuid, text, text) TO infinyx_app;
     REVOKE ALL ON FUNCTION public.rinovyx_read_buyer_conversation_messages(uuid, bytea) FROM PUBLIC;
