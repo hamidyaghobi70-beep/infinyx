@@ -81,6 +81,30 @@ function hasPersianNaturalLanguage(text: string, context: RinovyxMarketingProduc
   return persianLetters / (persianLetters + unapprovedLatinLetters) >= 0.72;
 }
 
+const PERSIAN_STOP_WORDS = new Set(["سلام", "دوست", "عزیزم", "این", "آن", "برای", "از", "به", "در", "را", "که", "با", "و", "یا", "یک", "تا", "اگر", "هم", "شود", "است"]);
+
+function contentTokens(value: string): Set<string> {
+  const body = normalizeText(value).replace(/^سلام دوست عزیزم/u, "");
+  return new Set((body.match(/[\\p{L}\\p{N}]{2,}/gu) ?? [])
+    .map(token => token.toLocaleLowerCase("fa-IR"))
+    .filter(token => !PERSIAN_STOP_WORDS.has(token)));
+}
+
+function areMeaningfullyDistinct(variants: readonly string[]): boolean {
+  const tokenSets = variants.map(contentTokens);
+  for (let left = 0; left < tokenSets.length; left += 1) {
+    for (let right = left + 1; right < tokenSets.length; right += 1) {
+      const a = tokenSets[left];
+      const b = tokenSets[right];
+      const union = new Set([...a, ...b]);
+      if (union.size < 3) return false;
+      const intersectionSize = [...a].filter(token => b.has(token)).length;
+      if (intersectionSize / union.size > 0.72) return false;
+    }
+  }
+  return true;
+}
+
 function parseOutput(value: unknown, context: RinovyxMarketingProductContext): RinovyxMarketingLanguageOutput | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
@@ -102,6 +126,8 @@ function parseOutput(value: unknown, context: RinovyxMarketingProductContext): R
   if (allText.length > MAX_OUTPUT_CHARS ||
       /rinovyx/iu.test(allText) ||
       UNSAFE_OUTPUT.test(allText) ||
+      new Set(normalizedAngles.map(angle => angle.toLocaleLowerCase("fa-IR"))).size !== 3 ||
+      !areMeaningfullyDistinct(normalizedVariants) ||
       ![caption, ...normalizedVariants].every(item =>
         item.startsWith("سلام دوست عزیزم") && hasPersianNaturalLanguage(item, context))) {
     return null;
