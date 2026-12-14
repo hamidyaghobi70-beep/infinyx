@@ -186,12 +186,20 @@ export class RinovyxMarketingGeneration {
     const timeout = setTimeout(() => controller.abort("deadline_exceeded"), MAX_GENERATION_MS);
     try {
       const prompts = buildPrompts(context, facts);
-      const raw = await this.model.complete({
-        ...prompts,
-        signal: controller.signal,
-        deadlineAt,
-        maxOutputTokens: 900
+      const deadlineFailure = new Promise<never>((_resolve, reject) => {
+        const rejectOnAbort = (): void => reject(new Error("Marketing model deadline elapsed."));
+        controller.signal.addEventListener("abort", rejectOnAbort, { once: true });
+        if (controller.signal.aborted) rejectOnAbort();
       });
+      const raw = await Promise.race([
+        this.model.complete({
+          ...prompts,
+          signal: controller.signal,
+          deadlineAt,
+          maxOutputTokens: 900
+        }),
+        deadlineFailure
+      ]);
       if (controller.signal.aborted || Date.now() >= deadlineAt) return fallback;
       const bodies = parseBodies(raw);
       if (!bodies || !validateBodies(bodies, context, facts)) return fallback;
