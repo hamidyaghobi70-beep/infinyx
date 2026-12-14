@@ -388,26 +388,27 @@ export function createRinovyxMarketingDraft(
   const productFacts = extractMarketingFacts(approvedProductDescription || detail);
   const firstProductFact = productFacts[0] || detail.slice(0, 180);
   const secondProductFact = productFacts[1] || detail.slice(0, 180);
+  const categoryReviewHint = categoryGuidance.detailsToClarify[0] || "مشخصات و شرایط ثبت‌شده محصول";
   const thirdProductFact = productFacts[2] || firstProductFact;
   const channelBodies: Record<RinovyxMarketingChannel, [string, string, string]> = {
     instagram: [
       "یک نکته مشخص درباره «" + marketingProductName + "»: " + firstProductFact + "؛ این مورد در توضیحات فروشگاه ثبت شده.",
-      "جزئیات دوم را هم ببین: " + secondProductFact + " آیا این ویژگی با چیزی که دنبالش هستی هماهنگ است؟",
+      "جزئیات دوم را هم ببین: " + secondProductFact + " یک نکته مهم برای بررسی: " + categoryReviewHint + "؛ آیا این مورد با نیازت هماهنگ است؟",
       "حالا تصویر کامل‌تری از «" + marketingProductName + "» داری: " + firstProductFact + "؛ " + thirdProductFact + " برای بررسی شرایط و جزئیات، ویترین رسمی RINOVYX را ببین: " + callToAction
     ],
     website: [
       "«" + marketingProductName + "» در یک نگاه\n" + firstProductFact + "\n\nاین مشخصه از توضیحات ثبت‌شده فروشگاه برداشته شده است.",
-      "جزئیات بیشتر برای ارزیابی «" + marketingProductName + "»:\n" + secondProductFact + "\n\nاین ویژگی را با نیاز و اولویت خودت تطبیق بده.",
+      "جزئیات بیشتر برای ارزیابی «" + marketingProductName + "»:\n" + secondProductFact + "\n\nاین ویژگی را با نیاز و اولویت خودت تطبیق بده. " + "برای بررسی دقیق‌تر، " + categoryReviewHint + " را هم در صفحه محصول ببین.",
       "جمع‌بندی مشخصات ثبت‌شده:\n" + firstProductFact + "\n" + thirdProductFact + "\n\nپیش از خرید، قیمت و شرایط روز را در صفحه رسمی بررسی کن. " + callToAction
     ],
     referral: [
       "برای آشنایی با «" + marketingProductName + "»، این نکته ثبت‌شده را ببین: " + firstProductFact + " " + callToAction,
-      "شاید این جزئیات برایت مهم باشد: " + secondProductFact + " اطلاعات کامل‌تر در صفحه رسمی فروشگاه است.",
+      "شاید این جزئیات برایت مهم باشد: " + secondProductFact + " هنگام بررسی، " + categoryReviewHint + " را هم در صفحه رسمی ببین.",
       "اگر این مشخصات به نیازت نزدیک است، جزئیات و شرایط را خودت بررسی کن: " + firstProductFact + "؛ " + thirdProductFact + " " + callToAction
     ],
     offline: [
       "«" + marketingProductName + "»\n" + firstProductFact + "\nبرای دیدن جزئیات، کد QR ویترین RINOVYX را اسکن کن.",
-      "یک مشخصه دیگر برای بررسی: " + secondProductFact + "\nجزئیات کامل در صفحه رسمی محصول است.",
+      "یک مشخصه دیگر برای بررسی: " + secondProductFact + "\nدر صفحه رسمی، " + categoryReviewHint + " را هم بررسی کن.",
       "دو نکته ثبت‌شده درباره محصول: " + firstProductFact + "؛ " + thirdProductFact + "\nبرای بررسی شرایط روز، کد QR را اسکن کن."
     ]
   };
