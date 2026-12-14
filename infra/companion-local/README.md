@@ -10,27 +10,33 @@ Self-hosting is not free: the host machine, electricity, storage, bandwidth, mon
 
 ## Start locally
 
-Requirements: Docker Engine with Compose v2 and enough free disk/RAM for the selected model.
+Requirements: Docker Engine with Compose v2 and enough free disk/RAM for the selected model. Before starting, set `OLLAMA_IMAGE` to an Ollama image pinned to a reviewed immutable digest; the Compose file intentionally refuses to use a floating `latest` tag.
 
-1. From the repository root, start the private runtime:
+1. Set the reviewed image digest in your shell (replace the placeholder with the digest you have verified and approved):
+
+   ```sh
+   export OLLAMA_IMAGE='ollama/ollama@sha256:REPLACE_WITH_REVIEWED_DIGEST'
+   ```
+
+2. From the repository root, start the private runtime:
 
    ```sh
    docker compose -f infra/companion-local/compose.yml up -d
    ```
 
-2. Pull the initial candidate model:
+3. Pull the initial candidate model:
 
    ```sh
    docker exec rinovyx-companion-ollama ollama pull qwen3:4b
    ```
 
-3. Confirm that the model server is healthy:
+4. Confirm that the model server is healthy:
 
    ```sh
    curl --fail http://127.0.0.1:11434/api/tags
    ```
 
-4. Run a single synthetic prompt without sending customer data:
+5. Run a single synthetic prompt without sending customer data:
 
    ```sh
    curl --fail http://127.0.0.1:11434/v1/chat/completions \
@@ -38,7 +44,7 @@ Requirements: Docker Engine with Compose v2 and enough free disk/RAM for the sel
      -d '{"model":"qwen3:4b","messages":[{"role":"system","content":"You are a Persian-speaking assistant. Be accurate and concise."},{"role":"user","content":"سلام. خودت را معرفی کن."}],"stream":false,"max_tokens":160}'
    ```
 
-5. Stop the runtime when it is not being evaluated:
+6. Stop the runtime when it is not being evaluated:
 
    ```sh
    docker compose -f infra/companion-local/compose.yml down
