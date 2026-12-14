@@ -586,9 +586,12 @@ export function createRinovyxMarketingDraft(
       "امیدوارم این معرفی شروع ساده‌ای برای بررسی آگاهانه‌تر محصول باشه."
     ]
   };
+  const variantSticker = context.channel === "instagram" || context.channel === "referral"
+    ? productSticker
+    : "";
   const variants = channelBodies[context.channel].map((body, index) =>
     greetings[index] + "\n\n" + getCharacterFrame(character, index) + " " + body + " " +
-    characterClosers[character][index] + " " + productSticker
+    characterClosers[character][index] + (variantSticker ? " " + variantSticker : "")
   ) as [string, string, string];
 
 
