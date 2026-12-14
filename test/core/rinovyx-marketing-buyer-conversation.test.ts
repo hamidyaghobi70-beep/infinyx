@@ -115,7 +115,7 @@ describe("RINOVYX Hamid/Hana buyer conversation", () => {
     });
     expect(result.mode).toBe("safe_fallback");
     expect(result.status).toBe("model_unavailable");
-    expect(result.reply).toContain("قیمت، موجودی یا ارسال");
+    expect(result.reply).toContain("قیمت روی کارت همین محصول در ویترین");
     expect(result.reply.startsWith("سلام دوست عزیزم\n\n")).toBe(true);
   });
 
