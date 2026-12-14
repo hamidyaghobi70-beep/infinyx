@@ -85,6 +85,7 @@ function buildPrompts(
     "فقط از productFacts برای بیان ویژگی محصول استفاده کن؛ هیچ داده بیرون از JSON یا دانسته عمومی را به ادعای محصول تبدیل نکن.",
     "سه متن مستقل و واقعاً متفاوت بنویس: ۱) شروع جذاب مبتنی بر یک واقعیت، ۲) زاویه پرسشی برای کمک به انتخاب، ۳) زاویه تصمیم‌گیری و جمع‌بندی.",
     "هر متن باید طبیعی، روان، قابل انتشار و متناسب با channel باشد؛ از قالب‌های تکراری و شروع‌های کلیشه‌ای دوری کن.",
+    "از ایموجی تزئینی، استیکر محصول و برچسب تصویری استفاده نکن؛ متن باید تمیز و بدون تزئینات باشد.",
     "هیچ ویژگی، نتیجه، کاربرد، کیفیت، موجودی، تخفیف، ارسال، اصالت، ضمانت یا تجربه مشتری را که در productFacts نیامده نساز.",
     "هیچ قیمت، شماره تماس، شناسه شبکه اجتماعی، نشانی اینترنتی یا لینک تولید نکن. دعوت به اقدام بعداً توسط سیستم اضافه می‌شود.",
     "از ادعاهای پزشکی، درمانی، تضمینی، قطعی، بهترین، پرفروش و اغراق‌آمیز استفاده نکن.",
@@ -132,7 +133,7 @@ function parseBodies(raw: string): [string, string, string] | undefined {
     if (cleaned.some(value => {
       const normalized = normalizeForSafety(value);
       return !value || value.length > MAX_VARIANT_LENGTH ||
-        value.includes(GREETING) || BLOCKED_CLAIMS.test(normalized) ||
+        value.includes(GREETING) || /\\p{Extended_Pictographic}/u.test(value) || BLOCKED_CLAIMS.test(normalized) ||
         UNTRUSTED_INSTRUCTION_PATTERN.test(normalized) ||
         CONTACT_OR_EXTERNAL_LINK.test(normalized);
     })) return undefined;
