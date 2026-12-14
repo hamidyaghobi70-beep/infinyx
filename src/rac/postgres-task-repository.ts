@@ -147,7 +147,8 @@ export class PostgresRacTaskRepository {
       [context.tenantId, submission.idempotencyKey]
     );
     if (!existing[0] || existing[0].task_type !== submission.taskType ||
-        existing[0].input_ref !== submission.inputRef) {
+        existing[0].input_ref !== submission.inputRef ||
+        existing[0].max_attempts !== maxAttempts) {
       throw new RacTaskConflictError();
     }
     return mapRacTaskRow(existing[0]);
