@@ -15,7 +15,7 @@ export interface RinovyxMarketingProductContext {
   readonly priceMinorUnits: string;
   readonly currencyCode: string | null;
   readonly channel: RinovyxMarketingChannel;
-  /** Optional V1 speaker selection; defaults to Rina for backwards compatibility. */
+  /** Optional V1 speaker selection; defaults to Hana for backwards compatibility. */
   readonly character?: RinovyxCharacter;
 }
 
@@ -384,7 +384,7 @@ export function createRinovyxMarketingDraft(
   };
   const variantAngles = variantAnglesByChannel[context.channel];
   const variants = channelBodies[context.channel].map((body, index) =>
-    greetings[index] + "\n\n" + body + " " + productSticker
+    greetings[index] + "\n\n" + characterVoiceLine + " " + body + " " + productSticker
   ) as [string, string, string];
 
 
