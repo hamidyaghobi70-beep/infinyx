@@ -5,8 +5,8 @@ import type { Pool } from "pg";
 import type { ModelPort } from "../agent/model-port.js";
 import {
   RinovyxMarketingBuyerConversation,
-  type RinovyxMarketingProductContext
 } from "../core/rinovyx-marketing-buyer-conversation.js";
+import type { RinovyxMarketingProductContext } from "../core/rinovyx-marketing-agent.js";
 import { resolveRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 import {
   RINOVYX_BUYER_SESSION_COOKIE,
@@ -108,7 +108,7 @@ export function createRinovyxBuyerConversationRouter(
 ): Router {
   if (!pool || typeof pool.query !== "function") throw new TypeError("A PostgreSQL pool is required.");
   const router = Router();
-  const conversation = new RinovyxMarketingBuyerConversation({ model: options.model });
+  const conversation = new RinovyxMarketingBuyerConversation({ ...(options.model ? { model: options.model } : {}) });
   const now = options.now ?? (() => new Date());
   const createLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
