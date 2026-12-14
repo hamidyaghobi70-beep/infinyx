@@ -239,7 +239,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. روبیکا: seller_page",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. بله: seller_support",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: tiktok.com/@seller_store",
-      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: linkedin.com/in/seller-store"
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. نشانی: linkedin.com/in/seller-store",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس بین‌المللی: 0044 7911 123456"
     ];
     for (const productDescription of riskyDescriptions) {
