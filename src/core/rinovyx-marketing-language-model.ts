@@ -4,7 +4,7 @@ import { RINOVYX_HANA_MARKETING_AGENT } from "./rinovyx-hana-marketing-agent.js"
 import { RINOVYX_HAMID_MARKETING_AGENT } from "./rinovyx-hamid-marketing-agent.js";
 import { isRinovyxHamidPersona } from "./rinovyx-marketing-persona.js";
 
-import type { RinovyxMarketingLanguageOutput, RinovyxMarketingUsageGuard } from "./rinovyx-marketing-language-provider.js";
+import type { RinovyxMarketingLanguageOutput, RinovyxMarketingUsageGuard, RinovyxMarketingUsageReservation } from "./rinovyx-marketing-language-provider.js";
 const MAX_OUTPUT_CHARS = 12_000;
 const MAX_COMPLETION_TOKENS = 2_048;
 const DEFAULT_TIMEOUT_MS = 60_000;
