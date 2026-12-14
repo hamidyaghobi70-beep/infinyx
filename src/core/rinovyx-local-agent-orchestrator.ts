@@ -27,7 +27,7 @@ export class RinovyxLocalAgentOrchestrator {
 
   constructor(modelPort?: ModelPort) {
     this.generation = new RinovyxMarketingGeneration(modelPort);
-    this.buyerConversation = new RinovyxMarketingBuyerConversation({ model: modelPort });
+    this.buyerConversation = new RinovyxMarketingBuyerConversation(modelPort ? { model: modelPort } : {});
   }
 
   async run(request: RinovyxLocalAgentRequest) {
