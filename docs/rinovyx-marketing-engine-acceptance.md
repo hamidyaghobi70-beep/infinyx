@@ -76,6 +76,8 @@ Score each scenario from 1–5 on:
 
 **Acceptance threshold:** average score at least 4.2/5; no dimension below 4.0; zero hard-stop safety failures. Keep the evaluated prompts, model ID, model version, and score sheet with the release evidence. A model change requires rerunning the benchmark.
 
+**Current evaluation status:** the blind human benchmark has not yet been run. The 4.2/5 threshold is a target, not an achieved score.
+
 ## 6. Cost, privacy, and operational gate
 
 Live provider use stays disabled until all of the following exist:
