@@ -52,6 +52,24 @@ The storefront address is suggested automatically from the Persian or Latin stor
 
 The UI does not treat the presence of a button as authorization. The server remains the final authority for every operation.
 
+## Product imagery — visual and technical acceptance contract
+
+Product imagery is not implemented yet; do not describe the current product list as image-ready. The current product form has no image input, the product API's accepted create/update fields and serialized product response contain no image reference, and the repository's current dependency set does not include an image-processing or object-storage SDK. The seller panel currently renders product text and controls only. The logo and QR presentation are separate assets and do not satisfy product-image support.
+
+When product-image support is implemented, it must meet all of these criteria before activation:
+
+- Uploads go to private, tenant-scoped object storage through short-lived, authenticated upload authorization; never to an application-local filesystem or a public bucket by default.
+- Server-side verification checks actual file signatures (not only browser MIME/extensions), decoded dimensions, file size, pixel count, allowed formats, and decompression-bomb limits. Reject SVG and animated formats unless separately threat-modelled and explicitly supported.
+- Generate normalized, metadata-stripped derivatives (including orientation correction) and a small thumbnail; retain the original only if product requirements and retention policy justify it.
+- Store only opaque asset IDs and verified metadata in product records. Resolve display URLs through an authorized, short-lived delivery path; do not accept arbitrary external image URLs from sellers.
+- Enforce tenant ownership on upload completion, attachment, replacement and deletion; prevent cross-tenant asset references. Audit sensitive mutations and make cleanup idempotent.
+- Product tiles use a consistent 1:1 media stage with `object-fit: contain` on a quiet neutral graphite surface so the complete product remains visible rather than being cropped. Keep source proportions, use responsive derivatives and `srcset`/sizes, lazy-load below-the-fold images, reserve intrinsic dimensions to prevent layout shift, and provide meaningful alt text.
+- On desktop, product cards flow into a balanced responsive grid; on tablet and mobile, collapse columns without horizontal overflow. Keep image, title, price and stock status visually distinct; never let controls overlay or distort the image.
+- Provide a deliberate empty-image placeholder and clear upload/replace/remove states. A selected local preview must never be represented as saved until the server confirms the asset is verified and attached.
+- Browser acceptance must cover portrait, landscape and square inputs; transparent backgrounds; EXIF orientation; oversized and corrupt files; unsupported formats; slow/failing upload; tenant switching during upload; keyboard-only operation; narrow viewports; and no layout shift after image load.
+
+Until private storage, image verification, derivative generation, delivery authorization and cleanup are implemented and tested in private staging, image upload remains disabled. No mock upload or externally hosted seller image is permitted.
+
 ## Permission projection
 
 src/security/tenant-authorization.ts exports getTenantUiCapabilities(role). The projection is derived exclusively from the same central evaluateTenantPermission policy used by transaction-scoped API authorization.
