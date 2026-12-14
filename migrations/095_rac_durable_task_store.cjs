@@ -8,6 +8,7 @@ exports.up = pgm => {
       task_type text NOT NULL CHECK (task_type ~ '^[a-z][a-z0-9._-]{0,95}$'),
       input_ref text NOT NULL CHECK (input_ref ~ '^[A-Za-z0-9._:-]{1,256}$'),
       idempotency_key text NOT NULL CHECK (idempotency_key ~ '^[A-Za-z0-9._:-]{16,128}$'),
+      payload_version integer NOT NULL DEFAULT 1 CHECK (payload_version BETWEEN 1 AND 16),
       status text NOT NULL DEFAULT 'queued'
         CHECK (status IN ('queued','leased','running','retry_wait','cancel_requested',
                           'succeeded','failed','cancelled','dead_letter','reconciliation_required')),
@@ -60,6 +61,7 @@ exports.up = pgm => {
          OR NEW.task_type IS DISTINCT FROM OLD.task_type
          OR NEW.input_ref IS DISTINCT FROM OLD.input_ref
          OR NEW.idempotency_key IS DISTINCT FROM OLD.idempotency_key
+         OR NEW.payload_version IS DISTINCT FROM OLD.payload_version
          OR NEW.max_attempts IS DISTINCT FROM OLD.max_attempts
          OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
         RAISE EXCEPTION 'RAC task identity is immutable' USING ERRCODE = '23514';
@@ -134,6 +136,7 @@ exports.up = pgm => {
       task_id uuid,
       task_type text,
       input_ref text,
+      payload_version integer,
       idempotency_key text,
       version bigint,
       attempt_count integer,
@@ -184,7 +187,7 @@ exports.up = pgm => {
            AND t.status IN ('queued','retry_wait')
         RETURNING t.*
       )
-      SELECT c.task_id, c.task_type, c.input_ref, c.idempotency_key,
+      SELECT c.task_id, c.task_type, c.input_ref, c.payload_version, c.idempotency_key,
              c.version, c.attempt_count, c.max_attempts, c.available_at,
              c.worker_id, c.lease_token, c.lease_expires_at, c.created_at, c.updated_at
         FROM claimed c;
