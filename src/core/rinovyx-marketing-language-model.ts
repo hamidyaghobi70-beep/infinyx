@@ -104,6 +104,40 @@ function contentTokens(value: string): Set<string> {
     .filter(token => !PERSIAN_STOP_WORDS.has(token)));
 }
 
+const GENERIC_PRODUCT_TOKENS = new Set(["محصول", "کالا", "نمونه", "فروشگاه", "جدید", "product", "item"]);
+
+function hasGroundedProductReference(value: string, context: RinovyxMarketingProductContext): boolean {
+  const productNameTokens = [...contentTokens(context.productName)]
+    .filter(token => !GENERIC_PRODUCT_TOKENS.has(token));
+  const anchors = productNameTokens.length > 0
+    ? productNameTokens
+    : [...contentTokens(context.productDescription ?? "")]
+      .filter(token => !GENERIC_PRODUCT_TOKENS.has(token));
+  if (anchors.length === 0) return false;
+  const outputTokens = contentTokens(value);
+  return anchors.some(token => outputTokens.has(token));
+}
+
+function normalizeDigits(value: string): string {
+  return value.normalize("NFKC")
+    .replace(/[۰-۹]/gu, digit => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/gu, digit => String(digit.charCodeAt(0) - 0x0660));
+}
+
+function hasOnlyGroundedNumbers(value: string, context: RinovyxMarketingProductContext): boolean {
+  const sourceFacts = [
+    context.businessDescription,
+    context.productName,
+    context.productDescription,
+    context.productCategory
+  ].filter((fact): fact is string => typeof fact === "string");
+  const allowedNumbers = new Set(
+    sourceFacts.flatMap(fact => normalizeDigits(fact).match(/\d+(?:[.,]\d+)?/gu) ?? [])
+  );
+  const generatedNumbers = normalizeDigits(value).match(/\d+(?:[.,]\d+)?/gu) ?? [];
+  return generatedNumbers.every(number => allowedNumbers.has(number));
+}
+
 function areMeaningfullyDistinct(variants: readonly string[]): boolean {
   const tokenSets = variants.map(contentTokens);
   for (let left = 0; left < tokenSets.length; left += 1) {
@@ -151,7 +185,10 @@ function parseOutput(value: unknown, context: RinovyxMarketingProductContext): R
       !normalizedAngles.every(hasPersianAngleLabel) ||
       !areMeaningfullyDistinct(normalizedVariants) ||
       ![caption, ...normalizedVariants].every(item =>
-        item.startsWith("سلام دوست عزیزم") && hasPersianNaturalLanguage(item, context))) {
+        item.startsWith("سلام دوست عزیزم") &&
+        hasPersianNaturalLanguage(item, context) &&
+        hasGroundedProductReference(item, context)) ||
+      !hasOnlyGroundedNumbers(allText, context)) {
     return null;
   }
 
@@ -199,6 +236,7 @@ export async function generateRinovyxMarketingLanguage(
               "هر کپشن و هر نسخه جایگزین باید دقیقاً با «سلام دوست عزیزم» آغاز شود.",
               "نام برند RINOVYX را در متن کپشن یا نسخه‌های جایگزین نیاور.",
               "فقط از واقعیت‌هایی استفاده کن که صریحاً در اطلاعات محصول و فروشگاه آمده‌اند؛ هیچ ویژگی، کیفیت، مبدأ، گواهی، نتیجه، کمیابی، تخفیف یا نظر مشتری را جعل نکن.",
+              "در هر کپشن و هر نسخه جایگزین، نام محصول یا یک ویژگی مشخصِ عیناً موجود در اطلاعات محصول را بیاور؛ هیچ عدد، اندازه، مقدار یا مشخصه عددی تازه‌ای نساز.",
               "ادعای پزشکی، تضمین نتیجه، ادعای مطلق، اطلاعات تماس، شناسه شبکه اجتماعی یا نشانی اینترنتی تولید نکن.",
               "قیمت و دعوت به اقدام نساز؛ برنامه آن‌ها را با داده معتبر و کد محلی اضافه می‌کند.",
               "سه نسخه جایگزین باید از نظر زاویه معرفی واقعاً متفاوت باشند، نه صرفاً بازنویسی واژه‌به‌واژه.",
