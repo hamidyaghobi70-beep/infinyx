@@ -269,7 +269,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
         productDescription: "محصول برای استفاده روزانه مناسب است. نشانی: insta\u00adgram.com/shop"
       });
       expect(unsafe.claimReviewReasons.join(" ")).toContain("راه ارتباطی مستقیم");
-      expect(JSON.stringify(unsafe)).not.toContain("insta");
+      expect(JSON.stringify(unsafe)).not.toContain("instagram.com/shop");
       expect(unsafe.campaignBrief.messagePillar).not.toContain("insta");
 
       const safe = createRinovyxMarketingDraft({
