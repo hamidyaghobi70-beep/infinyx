@@ -839,13 +839,14 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     if(!products.length)showEmpty(productList,"محصولی ثبت نشده است","برای شروع، یک محصول فعال اضافه کنید.");
     const productCategoryLabels={jewelry_accessories:"جواهرات و اکسسوری",apparel:"پوشاک",bags_shoes:"کیف و کفش",apparel_bags_shoes:"پوشاک، کیف و کفش (دسته قدیمی)",decor_handicrafts_art:"دکور، صنایع‌دستی و هنر",cosmetics_personal_care:"آرایشی و مراقبت شخصی",home_kitchen:"خانه و آشپزخانه",furniture_large_appliances:"مبلمان و لوازم بزرگ",toys_children:"اسباب‌بازی و کودک",books_stationery_cultural:"کتاب، نوشت‌افزار و فرهنگی",food_home_made:"مواد غذایی و خوراکی خانگی",tools_equipment_parts:"ابزار، تجهیزات و قطعات",mobile_computer_electronics:"موبایل، رایانه و الکترونیک"};
     products.forEach(item=>{
-      const row=document.createElement("div");row.className="mvp-row seller-product-row";
-      const main=document.createElement("div");main.className="mvp-row-main";
-      const name=document.createElement("b");name.textContent=item.name;
-      const detail=document.createElement("span");detail.textContent=[item.sku||"بدون SKU",productCategoryLabels[item.categoryCode]||"دسته‌بندی تعیین نشده",item.currencyCode+" "+item.price,item.stockTrackingEnabled?(item.stockQuantity===0?"ناموجود":"موجودی: "+item.stockQuantity):"بدون کنترل تعداد"].join(" · ");
-      main.append(name,detail);row.append(main);
+      const row=document.createElement("article");row.className="mvp-row seller-product-row seller-product-card";
+      const main=document.createElement("div");main.className="mvp-row-main seller-product-summary";
+      const name=document.createElement("b");name.className="seller-product-name";name.textContent=item.name;
+      const price=document.createElement("strong");price.className="seller-product-price";price.textContent=(item.currencyCode||storeCurrencyCode||"")+" "+item.price;
+      const detail=document.createElement("span");detail.className="seller-product-meta";detail.textContent=[item.sku||"بدون شناسه",productCategoryLabels[item.categoryCode]||"دسته‌بندی تعیین نشده",item.stockTrackingEnabled?(item.stockQuantity===0?"ناموجود":"موجودی: "+item.stockQuantity):"بدون کنترل تعداد"].join(" · ");
+      main.append(name,price,detail);row.append(main);
       if(canUpdateProducts){
-        const actions=document.createElement("div");actions.className="mvp-row-actions";
+        const actions=document.createElement("div");actions.className="mvp-row-actions seller-product-management-controls";
         const categorySelect=document.createElement("select");categorySelect.setAttribute("aria-label","دسته‌بندی محصول "+item.name);
         const categoryOptions=[["","انتخاب دسته‌بندی"],["jewelry_accessories","جواهرات و اکسسوری"],["apparel","پوشاک"],["bags_shoes","کیف و کفش"],["decor_handicrafts_art","دکور، صنایع‌دستی و هنر"],["cosmetics_personal_care","آرایشی و مراقبت شخصی"],["home_kitchen","خانه و آشپزخانه"],["furniture_large_appliances","مبلمان و لوازم بزرگ"],["toys_children","اسباب‌بازی و کودک"],["books_stationery_cultural","کتاب، نوشت‌افزار و فرهنگی"],["food_home_made","مواد غذایی و خوراکی خانگی"],["tools_equipment_parts","ابزار، تجهیزات و قطعات"],["mobile_computer_electronics","موبایل، رایانه و الکترونیک"],["apparel_bags_shoes","پوشاک، کیف و کفش (دسته قدیمی)"]];
         categoryOptions.forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;categorySelect.append(option);});
@@ -924,7 +925,6 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           }
         });
         editDetails.append(editSummary,editForm);
-        row.append(editDetails);
 
         const stockInput=document.createElement("input");stockInput.type="number";stockInput.min="0";stockInput.max="2147483647";stockInput.step="1";stockInput.placeholder="تعداد";stockInput.setAttribute("aria-label","موجودی "+item.name);stockInput.value=item.stockQuantity===null||item.stockQuantity===undefined?"":String(item.stockQuantity);
         const availabilitySelect=document.createElement("select");availabilitySelect.setAttribute("aria-label","وضعیت موجودی "+item.name);
@@ -949,7 +949,16 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           try{await api("/store/products/"+encodeURIComponent(item.productId)+"/archive?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{archived:true});await loadDashboard(selectedTenantId);}
           catch{setFormStatus("product-status","بایگانی محصول انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");archive.disabled=false;}
         });
-        actions.append(archive);row.append(actions);
+        actions.append(archive);
+        const manageDetails=document.createElement("details");
+        manageDetails.className="seller-product-manage";
+        const manageSummary=document.createElement("summary");
+        manageSummary.textContent="موجودی و دسته‌بندی";
+        const manageContent=document.createElement("div");
+        manageContent.className="seller-product-manage-content";
+        manageContent.append(actions);
+        manageDetails.append(manageSummary,manageContent);
+        row.append(editDetails,manageDetails);
       }
       productList.append(row);
     });
