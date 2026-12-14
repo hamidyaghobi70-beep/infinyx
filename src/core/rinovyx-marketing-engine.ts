@@ -2,7 +2,7 @@ import { getCurrencyMetadata } from "../money/iso4217.js";
 import { isValidRinovyxStorefrontSlug } from "./rinovyx-storefront-host.js";
 import { RINOVYX_HANA_MARKETING_AGENT } from "./rinovyx-hana-marketing-agent.js";
 import { RINOVYX_HAMID_MARKETING_AGENT } from "./rinovyx-hamid-marketing-agent.js";
-import { resolveRinovyxCanonicalPersona, type RinovyxCharacter } from "./rinovyx-marketing-persona.js";
+import { resolveRinovyxCanonicalPersona, type RinovyxCanonicalPersona, type RinovyxCharacter } from "./rinovyx-marketing-persona.js";
 
 export type RinovyxMarketingChannel = "instagram" | "website" | "referral" | "offline";
 export type { RinovyxCharacter } from "./rinovyx-marketing-persona.js";
@@ -57,7 +57,7 @@ export interface RinovyxMarketingAgentReviewItem {
 export interface RinovyxMarketingDraft {
   readonly agent: "RINOVYX Smart Marketing Agent";
   readonly version: "0.12.0";
-  readonly character: RinovyxCharacter;
+  readonly character: RinovyxCanonicalPersona;
   readonly characterName: "حمید" | "هانا";
   readonly mode: "local_rules_no_external_ai" | "provider_assisted";
   readonly productName: string;
@@ -507,7 +507,7 @@ export function createRinovyxMarketingDraft(
   return {
     agent: "RINOVYX Smart Marketing Agent",
     version: "0.12.0",
-    character,
+    character: canonicalPersona,
     characterName,
     mode: "local_rules_no_external_ai",
     productName: marketingProductName,
