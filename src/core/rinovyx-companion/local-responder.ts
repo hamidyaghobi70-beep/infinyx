@@ -129,6 +129,15 @@ function normalizeForRepeat(value: string): string {
   return normalizePersian(value).replace(/[^\p{L}\p{N} ]/gu, "").trim();
 }
 
+function isNearDuplicate(candidate: string, recent: string): boolean {
+  const left = new Set(normalizeForRepeat(candidate).split(" ").filter(Boolean));
+  const right = new Set(normalizeForRepeat(recent).split(" ").filter(Boolean));
+  if (!left.size || !right.size) return false;
+  let shared = 0;
+  for (const token of left) if (right.has(token)) shared += 1;
+  return shared / (left.size + right.size - shared) >= 0.72;
+}
+
 function chooseNonRepeatedReply(
   base: string,
   intent: RinovyxLocalReply["intent"],
@@ -140,9 +149,12 @@ function chooseNonRepeatedReply(
   const recentReplies = (history ?? [])
     .filter(item => item.role === "assistant")
     .slice(-8)
-    .map(item => normalizeForRepeat(item.content));
-  const available = candidates.filter(candidate => !recentReplies.includes(normalizeForRepeat(candidate)));
-  return (available.length ? available : candidates.filter(candidate => normalizeForRepeat(candidate) !== recentReplies[recentReplies.length - 1]))[0] ?? base;
+    .map(item => item.content);
+  const available = candidates.filter(candidate =>
+    !recentReplies.some(recent => isNearDuplicate(candidate, recent))
+  );
+  if (available.length) return available[0];
+  return candidates.find(candidate => !isNearDuplicate(candidate, recentReplies[recentReplies.length - 1] ?? "")) ?? base;
 }
 
 const RULES: readonly Rule[] = [
