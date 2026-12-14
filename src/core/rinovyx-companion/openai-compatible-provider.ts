@@ -35,6 +35,9 @@ const MAX_TOTAL_INPUT_CHARS = 32_000;
 const MAX_OUTPUT_TOKENS = 2_048;
 
 function validateModelRequest(request: RinovyxModelRequest): void {
+  if (request.modelTier !== "efficient" && request.modelTier !== "advanced") {
+    throw new TypeError("Model tier is invalid.");
+  }
   if (!Number.isSafeInteger(request.maxOutputTokens) || request.maxOutputTokens < 1 || request.maxOutputTokens > MAX_OUTPUT_TOKENS) {
     throw new TypeError(`Model output token limit must be between 1 and ${MAX_OUTPUT_TOKENS}.`);
   }
