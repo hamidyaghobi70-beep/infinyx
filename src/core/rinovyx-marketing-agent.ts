@@ -179,7 +179,7 @@ function extractMarketingFacts(description: string): string[] {
 
 function buildFactLedHook(productName: string, fact: string): string {
   const normalized = normalizeSellerClaimText(fact);
-  if (/(سانتی.?متر|میلی.?متر|ابعاد|اندازه|سایز|ظرفیت|وزن|حجم|\\d)/u.test(normalized)) {
+  if (/(سانتی.?متر|میلی.?متر|ابعاد|اندازه|سایز|ظرفیت|وزن|حجم|\d)/u.test(normalized)) {
     return "قبل از انتخاب، این مشخصه دقیق را ببین: " + fact;
   }
   if (/(جنس|متریال|پارچه|چرم|فلز|چوب|سرامیک|پنبه|پلی.?استر)/u.test(normalized)) {
