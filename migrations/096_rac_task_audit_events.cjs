@@ -62,6 +62,7 @@ exports.up = pgm => {
       event_actor_type text;
       event_actor_id text;
       event_error_code text;
+      event_worker_id text;
     BEGIN
       IF TG_OP = 'INSERT' THEN
         event_kind := 'enqueued';
@@ -85,12 +86,18 @@ exports.up = pgm => {
         RAISE EXCEPTION 'Unsupported RAC task event transition' USING ERRCODE = '23514';
       END IF;
 
-      IF COALESCE(NEW.worker_id, CASE WHEN TG_OP = 'UPDATE' THEN OLD.worker_id ELSE NULL END) IS NOT NULL THEN
-        event_actor_type := 'worker';
-        event_actor_id := COALESCE(NEW.worker_id, OLD.worker_id);
-      ELSIF NULLIF(current_setting('app.user_id', true), '') IS NOT NULL THEN
+      IF TG_OP = 'UPDATE' THEN
+        event_worker_id := COALESCE(NEW.worker_id, OLD.worker_id);
+      ELSE
+        event_worker_id := NEW.worker_id;
+      END IF;
+
+      IF NULLIF(current_setting('app.user_id', true), '') IS NOT NULL THEN
         event_actor_type := 'user';
         event_actor_id := current_setting('app.user_id', true);
+      ELSIF event_worker_id IS NOT NULL THEN
+        event_actor_type := 'worker';
+        event_actor_id := event_worker_id;
       ELSE
         event_actor_type := 'system';
         event_actor_id := 'core';
