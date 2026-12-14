@@ -122,6 +122,7 @@ export interface FunnelSummary {
   readonly inquiryToOrderRate: number | null;
   readonly orderRefundRate: number | null;
   readonly sourceCounts: Readonly<Record<string, number>>;
+  readonly variants: Readonly<Record<string, Readonly<Record<FunnelEventType, number>>>>;
   readonly attributionWarning: string;
 }
 
@@ -138,13 +139,19 @@ export function summarizeMarketingFunnel(
   };
   const seen = new Set<string>();
   const sources: Record<string, number> = {};
+  const variants: Record<string, Record<FunnelEventType, number>> = {};
   let uniqueEvents = 0;
   for (const event of events) {
-    if (event.campaignId !== campaignId || !event.eventId || seen.has(event.eventId) ||
+    if (event.campaignId !== campaignId || !event.eventId || event.eventId.length > 128 ||
+        !event.variantId || event.variantId.length > 64 || seen.has(event.eventId) ||
         !EVENT_TYPES.includes(event.type) || !Number.isFinite(Date.parse(event.occurredAt))) continue;
     seen.add(event.eventId);
     uniqueEvents += 1;
     counts[event.type] += 1;
+    variants[event.variantId] ??= {
+      storefront_visit: 0, product_view: 0, purchase_inquiry: 0, order_completed: 0, order_refunded: 0
+    };
+    variants[event.variantId]![event.type] += 1;
     const source = event.source?.trim().slice(0, 64);
     if (source) sources[source] = (sources[source] ?? 0) + 1;
   }
@@ -159,6 +166,7 @@ export function summarizeMarketingFunnel(
     inquiryToOrderRate: rate(counts.order_completed, counts.purchase_inquiry),
     orderRefundRate: rate(counts.order_refunded, counts.order_completed),
     sourceCounts: sources,
+    variants,
     attributionWarning: "این گزارش فقط رویدادهای ثبت‌شده با شناسه کمپین را خلاصه می‌کند؛ هم‌زمانی یا منبع ثبت‌شده، علت قطعی خرید را اثبات نمی‌کند."
   };
 }
@@ -181,10 +189,10 @@ export function evaluateMarketingExperiment(
   minimumVisits = 30,
   minimumRelativeLift = 0.1
 ): ExperimentDecision {
-  if (variants.length < 2 || !Number.isInteger(minimumVisits) || minimumVisits < 1 ||
+  if (variants.length !== 2 || !Number.isInteger(minimumVisits) || minimumVisits < 1 ||
       !Number.isFinite(minimumRelativeLift) || minimumRelativeLift < 0 ||
       new Set(variants.map(v => v.variantId)).size !== variants.length) {
-    return { status: "insufficient_data", recommendedVariantId: null, reason: "برای مقایسه معتبر، دست‌کم دو نسخه با شناسه یکتا و حداقل داده لازم است.", requiresOwnerReview: true };
+    return { status: "insufficient_data", recommendedVariantId: null, reason: "این آزمون فقط برای مقایسه از پیش تعیین‌شده دو نسخه با شناسه یکتا معتبر است.", requiresOwnerReview: true };
   }
   if (variants.some(v => !v.variantId || !Number.isFinite(v.eligibleVisits) ||
       !Number.isFinite(v.purchaseInquiries) || !Number.isInteger(v.eligibleVisits) ||
