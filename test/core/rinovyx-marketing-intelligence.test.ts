@@ -74,6 +74,7 @@ describe("RINOVYX marketing intelligence", () => {
       evidence: { category: "نوشت‌افزار", facts: [] }
     });
     expect(result.primaryMetric).toBe("purchase_inquiry");
+    expect(result.metricAvailability).toBe("requires_instrumentation");
     expect(result.objective).toContain("درخواست خرید");
   });
 
