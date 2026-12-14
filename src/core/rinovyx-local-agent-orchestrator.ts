@@ -2,6 +2,10 @@ import {
   createRinovyxMarketingDraft,
   type RinovyxMarketingProductContext
 } from "./rinovyx-marketing-engine.js";
+import {
+  buildMarketingStrategy,
+  type MarketingStrategy
+} from "./rinovyx-marketing-intelligence.js";
 import { generateRinovyxMarketingLanguage } from "./rinovyx-marketing-language-model.js";
 
 export interface RinovyxLocalAgentRequest {
@@ -9,12 +13,15 @@ export interface RinovyxLocalAgentRequest {
   readonly context: RinovyxMarketingProductContext;
 }
 
-export type RinovyxLocalAgentResult = ReturnType<typeof createRinovyxMarketingDraft>;
+export type RinovyxLocalAgentResult = ReturnType<typeof createRinovyxMarketingDraft> & {
+  readonly marketingIntelligence: MarketingStrategy;
+};
 
 /**
  * RINOVYX V1 exposes one centrally operated Smart Marketing Agent.
- * The deterministic policy engine remains authoritative; an optional LLM only
- * drafts copy after the local safety and completeness gates pass.
+ * The deterministic policy engine remains authoritative; the intelligence
+ * layer supplies an evidence-led strategy, while an optional LLM only drafts
+ * copy after local safety and completeness gates pass.
  */
 export class RinovyxLocalAgentOrchestrator {
   async run(request: RinovyxLocalAgentRequest): Promise<RinovyxLocalAgentResult> {
@@ -22,13 +29,24 @@ export class RinovyxLocalAgentOrchestrator {
       throw new TypeError("Only the RINOVYX Smart Marketing Agent is available.");
     }
     const localDraft = createRinovyxMarketingDraft(request.context);
-    if (localDraft.reviewStatus !== "approved") return localDraft;
+    const marketingIntelligence = buildMarketingStrategy({
+      channel: request.context.channel,
+      productName: request.context.productName,
+      evidence: {
+        category: request.context.productCategory,
+        facts: [request.context.productDescription ?? ""]
+      }
+    });
+    if (localDraft.reviewStatus !== "approved") {
+      return { ...localDraft, marketingIntelligence };
+    }
 
     const language = await generateRinovyxMarketingLanguage(request.context);
-    if (!language) return localDraft;
+    if (!language) return { ...localDraft, marketingIntelligence };
 
     return {
       ...localDraft,
+      marketingIntelligence,
       mode: "openai_compatible_llm",
       caption: language.caption,
       variants: language.variants,
