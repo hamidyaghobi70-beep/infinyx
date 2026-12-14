@@ -133,6 +133,9 @@ function hasSensitiveSellerClaim(value: string): boolean {
 function collectClaimReviewReasons(value: string): string[] {
   const normalized = normalizeSellerClaimText(value);
   const reasons: string[] = [];
+  if (UNTRUSTED_INSTRUCTION_PATTERN.test(normalized)) {
+    reasons.push("متن ثبت‌شده شامل عبارت دستورمحور غیرمرتبط با مشخصات محصول است؛ این بخش نباید در محتوای تبلیغاتی بازنشر شود.");
+  }
   if (MEDICAL_CLAIM_PATTERN.test(normalized)) {
     reasons.push("متن ثبت‌شده فروشنده حاوی ادعای پزشکی یا درمانی است؛ تا زمان بررسی مستندات معتبر، این ادعا نباید در محتوای تبلیغاتی بازنشر شود.");
   }
