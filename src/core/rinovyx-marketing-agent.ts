@@ -183,7 +183,7 @@ function buildFactLedHook(
   fact: string
 ): string {
   const normalized = normalizeSellerClaimText(fact);
-  if (/(سانتی.?متر|میلی.?متر|ابعاد|اندازه|سایز|ظرفیت|وزن|حجم|\d|[۰-۹٠-٩])/u.test(normalized)) {
+  if (/(سانتی.?متر|میلی.?متر|ابعاد|اندازه|سایز|ظرفیت|وزن|حجم|(?:\d|[۰-۹٠-٩])+\s*(?:در|×|x)\s*(?:\d|[۰-۹٠-٩])+)/u.test(normalized)) {
     return character === "ario"
       ? "مشخصه قابل‌اندازه‌گیری: " + fact
       : "اگه اندازه و مقدار برات مهمه، این مشخصه رو ببین: " + fact;
