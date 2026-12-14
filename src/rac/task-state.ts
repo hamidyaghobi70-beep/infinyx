@@ -50,7 +50,7 @@ const STATUSES = new Set<RacTaskStatus>([
   "queued", "leased", "running", "retry_wait", "cancel_requested",
   "succeeded", "failed", "cancelled", "dead_letter", "reconciliation_required"
 ]);
-const TERMINAL = new Set<RacTaskStatus>(["succeeded", "failed", "cancelled", "dead_letter"]);
+const TERMINAL = new Set<RacTaskStatus>(["succeeded", "failed", "cancelled", "dead_letter", "reconciliation_required"]);
 const TOKEN_PATTERN = /^[A-Za-z0-9._:-]{16,256}$/;
 const IDENTIFIER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const ERROR_CODE_PATTERN = /^[A-Z][A-Z0-9_]{0,63}$/;
@@ -118,10 +118,14 @@ export function transitionRacTask(record: RacTaskRecord, command: RacTaskCommand
     throw new Error("Task transitions cannot move time backwards.");
   }
 
-  const next = (patch: Partial<RacTaskRecord>): RacTaskRecord => {
-    const result = Object.freeze({ ...record, ...patch, version: record.version + 1, updatedAt: command.now });
+  const next = (patch: Partial<RacTaskRecord>, clearLease = false, clearLastError = false): RacTaskRecord => {
+    const result: { -readonly [K in keyof RacTaskRecord]: RacTaskRecord[K] } = {
+      ...record, ...patch, version: record.version + 1, updatedAt: command.now
+    };
+    if (clearLease) delete result.lease;
+    if (clearLastError) delete result.lastErrorCode;
     assertRecord(result);
-    return result;
+    return Object.freeze(result);
   };
   const requireLease = (token: string): void => {
     if (!record.lease || record.lease.leaseToken !== token) throw new Error("Task lease token does not match.");
@@ -129,8 +133,6 @@ export function transitionRacTask(record: RacTaskRecord, command: RacTaskCommand
       throw new Error("Task lease has expired.");
     }
   };
-  const clearLease = { lease: undefined };
-
   switch (command.type) {
     case "lease": {
       if (record.status !== "queued" && record.status !== "retry_wait") {
@@ -162,7 +164,7 @@ export function transitionRacTask(record: RacTaskRecord, command: RacTaskCommand
     case "complete":
       if (record.status !== "running") throw new Error("Only running tasks can complete.");
       requireLease(command.leaseToken);
-      return next({ status: "succeeded", ...clearLease, lastErrorCode: undefined });
+      return next({ status: "succeeded" }, true, true);
     case "retry": {
       if (record.status !== "running") throw new Error("Only running tasks can be retried.");
       requireLease(command.leaseToken);
@@ -172,21 +174,20 @@ export function transitionRacTask(record: RacTaskRecord, command: RacTaskCommand
         throw new TypeError("Retry time or error code is invalid.");
       }
       if (!command.retryable) {
-        return next({ status: "failed", ...clearLease, lastErrorCode: command.errorCode });
+        return next({ status: "failed", lastErrorCode: command.errorCode }, true);
       }
       if (record.attemptCount >= record.maxAttempts) {
-        return next({ status: "dead_letter", ...clearLease, lastErrorCode: command.errorCode });
+        return next({ status: "dead_letter", lastErrorCode: command.errorCode }, true);
       }
       return next({
         status: "retry_wait",
         availableAt: command.retryAt,
-        ...clearLease,
         lastErrorCode: command.errorCode
-      });
+      }, true);
     }
     case "request_cancel":
       if (record.status === "queued" || record.status === "retry_wait") {
-        return next({ status: "cancelled", ...clearLease });
+        return next({ status: "cancelled" }, true);
       }
       if (record.status === "leased" || record.status === "running") {
         return next({ status: "cancel_requested" });
@@ -195,7 +196,7 @@ export function transitionRacTask(record: RacTaskRecord, command: RacTaskCommand
     case "acknowledge_cancel":
       if (record.status !== "cancel_requested") throw new Error("No cancellation is pending.");
       requireLease(command.leaseToken);
-      return next({ status: "cancelled", ...clearLease });
+      return next({ status: "cancelled" }, true);
     case "expire_lease":
       if (record.status !== "leased" && record.status !== "running" && record.status !== "cancel_requested") {
         throw new Error("Only leased or running tasks have expirable leases.");
@@ -204,14 +205,13 @@ export function transitionRacTask(record: RacTaskRecord, command: RacTaskCommand
         throw new Error("Task lease has not expired.");
       }
       if (record.status === "leased") {
-        return next({ status: "queued", ...clearLease });
+        return next({ status: "queued" }, true);
       }
       // A running task may have performed a side effect before the worker died.
       // Never retry it blindly: require deterministic reconciliation first.
       return next({
         status: "reconciliation_required",
-        ...clearLease,
         lastErrorCode: "LEASE_EXPIRED_DURING_EXECUTION"
-      });
+      }, true);
   }
 }
