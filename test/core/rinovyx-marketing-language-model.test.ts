@@ -79,14 +79,14 @@ describe("RINOVYX marketing language model adapter", () => {
     vi.stubEnv("RINOVYX_MARKETING_LLM_MODEL", "test-model");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("accepts a structurally valid natural Persian response", async () => {
     configureProvider();
     const fetchMock = mockProviderOutput(validOutput);
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toEqual(validOutput);
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toEqual(validOutput);
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0][0]).toBe("https://provider.example/v1/chat/completions");
     const requestOptions = fetchMock.mock.calls[0][1] as RequestInit;
@@ -172,7 +172,7 @@ describe("RINOVYX marketing language model adapter", () => {
       ...validOutput,
       caption: "سلام دوست عزیزم\n\nاین متن با نسخه اول تفاوت دارد."
     });
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
   });
 
   it("rejects price and currency details even when they appear in seller-supplied descriptions", async () => {
@@ -199,13 +199,13 @@ describe("RINOVYX marketing language model adapter", () => {
       ...validOutput,
       caption: "سلام دوست عزیزم\n\nاین کیف چرمی برای استفاده روزمره معرفی شده است."
     });
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
 
     mockProviderOutput({
       ...validOutput,
       caption: "سلام دوست عزیزم\n\nاین مانتو با قد ۱۲۰ سانتی‌متر برای استفاده روزمره معرفی شده است."
     });
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
 
     const groundedContext = {
       ...context,
@@ -231,18 +231,18 @@ describe("RINOVYX marketing language model adapter", () => {
       caption: "سلام دوست عزیزم\n\nThis product is a great choice for your daily needs."
     };
     mockProviderOutput(output);
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
   });
 
   it("rejects malformed, extra-field, or unsafe provider output", async () => {
     configureProvider();
     const unsafe = { ...validOutput, caption: "سلام دوست عزیزم\n\nدرمان قطعی با این محصول" };
     mockProviderOutput(unsafe);
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
 
     const withExtraField = { ...validOutput, internalReasoning: "unexpected" };
     mockProviderOutput(withExtraField);
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
   });
 
   it("rejects unsupported promotions, scarcity, social proof, authenticity, and phone numbers", async () => {
@@ -257,7 +257,7 @@ describe("RINOVYX marketing language model adapter", () => {
 
     for (const caption of unsafeCaptions) {
       mockProviderOutput({ ...validOutput, caption });
-      await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+      await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
     }
   });
 
@@ -272,7 +272,7 @@ describe("RINOVYX marketing language model adapter", () => {
       ]
     };
     mockProviderOutput(wrongFirstAngle);
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
 
     const wrongSecondAngle = {
       ...validOutput,
@@ -283,7 +283,7 @@ describe("RINOVYX marketing language model adapter", () => {
       ]
     };
     mockProviderOutput(wrongSecondAngle);
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
 
     const wrongThirdAngle = {
       ...validOutput,
@@ -294,13 +294,13 @@ describe("RINOVYX marketing language model adapter", () => {
       ]
     };
     mockProviderOutput(wrongThirdAngle);
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
   });
 
   it("rejects English variant-angle labels", async () => {
     configureProvider();
     mockProviderOutput({ ...validOutput, variantAngles: ["Product facts", "Details", "Selection guide"] });
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
   });
 
   it("rejects Arabic-only prose that is not Persian-language output", async () => {
@@ -310,7 +310,7 @@ describe("RINOVYX marketing language model adapter", () => {
       caption: "سلام دوست عزیزم\n\nهذا المنتج مناسب للاستخدام اليومي ويمكنك معرفة المزيد من التفاصيل."
     };
     mockProviderOutput(arabicOutput);
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
   });
 
   it("rejects repetitive alternatives and duplicate angle labels", async () => {
@@ -324,27 +324,27 @@ describe("RINOVYX marketing language model adapter", () => {
       ]
     };
     mockProviderOutput(repetitive);
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
 
     mockProviderOutput({ ...validOutput, variantAngles: ["کمک به انتخاب", "مشخصه مستند", "شفافیت پیش از خرید"] });
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
 
     mockProviderOutput({ ...validOutput, variantAngles: ["معرفی", "معرفی", "معرفی"] });
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
   });
 
   it("rejects provider URLs containing credentials, query strings, or fragments", async () => {
     configureProvider("https://user:password@provider.example/v1?token=leak#fragment");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("supports a full Chat Completions endpoint without duplicating its path", async () => {
     configureProvider("https://provider.example/v1/chat/completions/");
     const fetchMock = mockProviderOutput(validOutput);
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toEqual(validOutput);
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toEqual(validOutput);
     expect(fetchMock.mock.calls[0][0]).toBe("https://provider.example/v1/chat/completions");
   });
 
@@ -352,7 +352,7 @@ describe("RINOVYX marketing language model adapter", () => {
     configureProvider();
     const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 503 });
     vi.stubGlobal("fetch", fetchMock);
-    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
     expect((fetchMock.mock.calls[0][1] as RequestInit).redirect).toBe("error");
   });
 
