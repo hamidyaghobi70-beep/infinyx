@@ -996,14 +996,7 @@ try {
   {
     const test = await newPage({ status: 200, body: { workspaces: [
       { tenantId: "tenant-timezone", name: "فروشگاه منطقه زمانی", role: "owner" }
-    ] } });
-    // Make browser timezone detection deterministic across hosted CI runner environments.
-    await test.context.addInitScript(() => {
-      const nativeResolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
-      Intl.DateTimeFormat.prototype.resolvedOptions = function () {
-        return { ...nativeResolvedOptions.call(this), timeZone: "Europe/Berlin" };
-      };
-    });
+    ] } }, { timezoneId: "Europe/Berlin" });
     test.apiState.storeProfile.timezone = null;
     await test.page.goto(origin);
     await test.page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
