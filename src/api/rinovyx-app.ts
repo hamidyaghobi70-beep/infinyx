@@ -6,7 +6,7 @@ import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-rou
 import { createRinovyxPublicStorefrontRouter } from "./rinovyx-public-storefront-router.js";
 import { createRinovyxBuyerOrderCaseRouter } from "./rinovyx-buyer-order-case-router.js";
 import { createRinovyxBuyerConversationRouter } from "./rinovyx-buyer-conversation-router.js";
-import { PostgresRateLimitStore } from "../persistence/postgres-rate-limit-store.js";
+
 import { rinovyxBuyerConversationWidgetMiddleware } from "./rinovyx-buyer-conversation-widget-middleware.js";
 
 export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router">;
