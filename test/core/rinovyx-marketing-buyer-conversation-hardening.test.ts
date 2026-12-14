@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ModelPort } from "../../src/agent/model-port.js";
+import type { ModelCompletionRequest, ModelPort } from "../../src/agent/model-port.js";
 import { RinovyxMarketingBuyerConversation } from "../../src/core/rinovyx-marketing-buyer-conversation.js";
 
 const context = {
@@ -46,7 +46,7 @@ describe("RINOVYX buyer conversation hardening", () => {
   it("aborts a provider that exceeds the configured deadline and returns a safe fallback", async () => {
     vi.useFakeTimers();
     let receivedSignal: AbortSignal | undefined;
-    const complete = vi.fn(({ signal }: { signal: AbortSignal }) => {
+    const complete = vi.fn(({ signal }: ModelCompletionRequest) => {
       receivedSignal = signal;
       return new Promise<string>((_resolve, reject) => {
         signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
