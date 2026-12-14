@@ -457,26 +457,6 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       } else {
         findings.push("مسیر رسیدن مشتری تا ثبت سفارش اطلاعات کافی دارد؛ نتیجه برنامه‌های تبلیغاتی بر اساس روش تبلیغ مقایسه شود.");
       }
-      const unconvertedLeads = Math.max(0, totals.leads - totals.convertedLeads);
-      return response.status(200).json({
-        campaigns: campaignResults,
-        analysis: {
-          capability: "analysis",
-          mode: "local_rules_no_external_ai",
-          scope: "latest_100_campaigns",
-          metrics: totals,
-          findings
-        },
-        recovery: {
-          capability: "recovery",
-          mode: "local_rules_no_external_ai",
-          unconvertedLeadCount: unconvertedLeads,
-          suggestedAction: unconvertedLeads > 0
-            ? "مشتریانی را که هنوز خرید نکرده‌اند بررسی کنید و برای هرکدام از پیشنهاد پیگیری استفاده کنید."
-            : "در اطلاعات برنامه‌های تبلیغاتی بررسی‌شده، هیچ مشتری بالقوه‌ای که هنوز خرید نکرده باشد ثبت نشده است.",
-          taskCreated: false,
-          messageSent: false
-        },
         limitations: [
           "این بررسی بر پایه اطلاعات ثبت‌شده همان فروشگاه و حداکثر ۱۰۰ برنامه تبلیغاتی اخیر انجام می‌شود.",
           "مبلغ سفارش ثبت‌شده فقط مبلغ سفارش را نشان می‌دهد و به‌تنهایی پرداخت قطعی، درآمد نهایی یا سود را ثابت نمی‌کند.",
