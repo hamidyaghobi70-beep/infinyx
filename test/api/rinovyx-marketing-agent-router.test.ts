@@ -182,7 +182,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     )).toBe(true);
     expect(response.body.draft.callToAction).toBeTruthy();
     expect(response.body.draft.safetyNotes).toEqual(expect.arrayContaining([
-      expect.stringContaining("تأیید خودکار کیفیت توسط عامل به معنی اجازه انتشار نیست"),
+      expect.stringContaining("انتشار، ارسال پیام و اجرای تبلیغات در این عامل هنوز پیاده‌سازی نشده است"),
       expect.stringContaining("هیچ درخواست یا هزینه‌ای")
     ]));
     expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(true);
