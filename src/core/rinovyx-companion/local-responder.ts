@@ -3,6 +3,7 @@ import type { RinovyxCompanionCharacterId } from "./character-profile.js";
 export interface RinovyxLocalTurn {
   readonly characterId: RinovyxCompanionCharacterId;
   readonly message: string;
+  readonly recentHistory?: readonly { readonly role: "user" | "assistant"; readonly content: string }[];
 }
 
 export interface RinovyxLocalReply {
@@ -50,6 +51,74 @@ type Rule = {
   readonly ario: string;
   readonly rina: string;
 };
+
+
+const REPLY_VARIANTS: Partial<Record<RinovyxLocalReply["intent"], { readonly ario: readonly string[]; readonly rina: readonly string[] }>> = {
+  greeting: {
+    ario: ["سلام! خوش اومدی. امروز دوست داری سراغ چه موضوعی بریم؟", "درود! بگو ببینم چه چیزی توی فکرت هست؟"],
+    rina: ["سلام، خوش اومدی. از کجا دوست داری شروع کنیم؟", "سلام عزیزم. امروز دلت می‌خواد درباره چی گپ بزنیم؟"]
+  },
+  thanks: {
+    ario: ["خواهش می‌کنم؛ اگر نکته دیگری هست بررسی کنیم.", "قابلی نداشت. هر بخش دیگری ماند، بگو."],
+    rina: ["خواهش می‌کنم، هر وقت خواستی ادامه می‌دیم.", "خوشحالم که به کارت اومد. باز هم اگر چیزی بود بگو."]
+  },
+  check_in: {
+    ario: ["آماده‌ام کمک کنم. تو امروز چه‌طور پیش می‌ری؟", "همه‌چیز برای یک گفت‌وگوی تازه آماده است؛ تو چه خبر؟"],
+    rina: ["من اینجام و آماده گفت‌وگو هستم. روز تو چطور می‌گذره؟", "آماده‌ام به حرف‌هات گوش بدم. امروز چه خبر ازت؟"]
+  },
+  small_talk: {
+    ario: ["اگر مایل باشی، از اتفاقی که باعث این حس شده شروع کنیم.", "می‌تونیم قدم‌به‌قدم بازش کنیم؛ چه چیزی بیشتر اذیتت می‌کنه؟"],
+    rina: ["دوست داری کمی از چیزی که روی دلت سنگینی می‌کنه بگی؟", "از هر جایی که برات راحت‌تره شروع کن؛ با حوصله پیش می‌ریم."]
+  },
+  emotional_support: {
+    ario: ["اول ببینیم چه اتفاقی افتاده و کدام بخش در کنترل توست؛ از همان‌جا شروع کنیم.", "لازم نیست همین حالا راه‌حل نهایی پیدا کنیم. مهم‌ترین نگرانی‌ات الان چیست؟"],
+    rina: ["می‌تونی هرقدر که راحتی تعریف کنی. فعلاً لازم نیست دنبال جواب فوری باشیم.", "بیا عجله نکنیم. کدوم بخش ماجرا بیشتر از همه فشارت می‌ده؟"]
+  },
+  planning: {
+    ario: ["بیاییم خروجی موردنظرت را مشخص کنیم و بعد مسیر رسیدن به آن را بچینیم.", "برای شروع، سه کار مهمت را بگو تا با هم اولویت‌بندی‌شان کنیم."],
+    rina: ["از هدفت شروع کنیم؛ بعد کارها رو به چند قدم کوچیک و شدنی تبدیل می‌کنیم.", "بگو آخر این برنامه دوست داری به چه نتیجه‌ای رسیده باشی؛ از همون‌جا می‌چینیمش."]
+  },
+  creative: {
+    ario: ["موضوع، مخاطب و محدودیت‌ها را بده تا چند ایده متفاوت بسازیم.", "می‌توانیم از چند زاویه به موضوع نگاه کنیم؛ قرار است این ایده کجا استفاده شود؟"],
+    rina: ["موضوع رو بهم بگو تا چند پیشنهاد متفاوت و خوش‌فکرانه با هم بسازیم.", "اول حال‌وهوایی که دوست داری رو مشخص کنیم؛ بعد ایده‌ها رو پرورش می‌دیم."]
+  },
+  work: {
+    ario: ["نتیجه‌ای که در کار می‌خواهی چیست؟ از همان هدف، مسیر عملی را استخراج کنیم.", "بخش دشوارتر ماجرا را مشخص کن: تصمیم‌گیری، مهارت، ارتباط یا اجرا؟"],
+    rina: ["بگو الان بیشتر به چه کمکی نیاز داری؛ پیدا کردن مسیر، آماده‌شدن یا حل یک مسئله؟", "از وضعیت فعلی‌ات بگو تا ببینیم قدم بعدی کاری چی می‌تونه باشه."]
+  },
+  study: {
+    ario: ["موضوع یا سؤال را بفرست؛ اول مفهوم را روشن می‌کنیم و بعد حلش می‌کنیم.", "بگو کدام قسمت مبهم مانده تا همان بخش را با مثال باز کنیم."],
+    rina: ["از همون قسمتی شروع کنیم که برات گنگه؛ می‌تونی سؤال یا عکس تمرین رو بفرستی.", "بگو کجای درس گیر کردی تا با یک مثال ساده جلو بریم."]
+  },
+  shopping: {
+    ario: ["بودجه و ویژگی‌های ضروری را مشخص کن تا انتخاب‌ها را منطقی محدود کنیم.", "برای مقایسه دقیق، نوع محصول و معیارهای مهمت را بگو؛ قیمت باید از داده فروشگاه بیاید."],
+    rina: ["چه ویژگی‌هایی برات مهم‌تره؟ با هم گزینه‌ها رو بر اساس نیازت سبک‌سنگین می‌کنیم.", "اگر حدود بودجه و چیزی که انتظار داری رو بگی، انتخاب مناسب‌تری پیدا می‌کنیم."]
+  },
+  fallback: {
+    ario: ["می‌خوام درست متوجه منظورت بشم؛ می‌تونی یک مثال یا جزئیات بیشتر بدی؟", "این بخش را هنوز دقیق نگرفتم. منظورت را با کمی زمینه بیشتر توضیح می‌دهی؟"],
+    rina: ["فکر کنم برای اینکه درست کمکت کنم، کمی جزئیات بیشتر لازم دارم. می‌گی منظورت چیه؟", "می‌شه یکم بیشتر برام بازش کنی؟ دوست دارم درست متوجه منظورت بشم."]
+  }
+};
+
+function normalizeForRepeat(value: string): string {
+  return normalizePersian(value).replace(/[^\\p{L}\\p{N} ]/gu, "").trim();
+}
+
+function chooseNonRepeatedReply(
+  base: string,
+  intent: RinovyxLocalReply["intent"],
+  characterId: RinovyxCompanionCharacterId,
+  history: RinovyxLocalTurn["recentHistory"]
+): string {
+  const alternatives = REPLY_VARIANTS[intent]?.[characterId === "ario" ? "ario" : "rina"] ?? [];
+  const candidates = [base, ...alternatives];
+  const recentReplies = (history ?? [])
+    .filter(item => item.role === "assistant")
+    .slice(-8)
+    .map(item => normalizeForRepeat(item.content));
+  const available = candidates.filter(candidate => !recentReplies.includes(normalizeForRepeat(candidate)));
+  return (available.length ? available : candidates.filter(candidate => normalizeForRepeat(candidate) !== recentReplies[recentReplies.length - 1]))[0] ?? base;
+}
 
 const RULES: readonly Rule[] = [
   {
@@ -173,19 +242,20 @@ export function respondLocally(turn: RinovyxLocalTurn): RinovyxLocalReply {
       characterName,
       matched: true,
       intent: rule.intent,
-      reply: turn.characterId === "ario" ? rule.ario : rule.rina,
+      reply: chooseNonRepeatedReply(turn.characterId === "ario" ? rule.ario : rule.rina, rule.intent, turn.characterId, turn.recentHistory),
       engine: "local-rules"
     };
   }
 
+  const fallback = turn.characterId === "ario"
+    ? "این موضوع رو هنوز در پاسخ‌های پایه‌ام پوشش نمی‌دم. کمی دقیق‌تر توضیح بده تا ببینیم از چه راهی می‌تونم کمکت کنم."
+    : "این موضوع رو هنوز در پاسخ‌های پایه‌ام ندارم. اگر کمی بیشتر توضیح بدی، می‌تونیم ببینیم چه کمکی از دستم برمیاد.";
   return {
     characterId: turn.characterId,
     characterName,
     matched: false,
     intent: "fallback",
-    reply: turn.characterId === "ario"
-      ? "این موضوع رو هنوز در پاسخ‌های پایه‌ام پوشش نمی‌دم. کمی دقیق‌تر توضیح بده تا ببینیم از چه راهی می‌تونم کمکت کنم."
-      : "این موضوع رو هنوز در پاسخ‌های پایه‌ام ندارم. اگر کمی بیشتر توضیح بدی، می‌تونیم ببینیم چه کمکی از دستم برمیاد.",
+    reply: chooseNonRepeatedReply(fallback, "fallback", turn.characterId, turn.recentHistory),
     engine: "local-rules"
   };
 }
