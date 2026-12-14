@@ -226,7 +226,16 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       const operationResult = await marketingOperationGateway.run({
         agentId: "marketing",
         operation: "marketing.content_draft",
-        payload: context
+        payload: {
+          context,
+          usageGuard: createMarketingUsageGuard({
+            pool: tenantPool,
+            principal,
+            tenantId,
+            correlationId,
+            auditSink
+          })
+        }
       });
       if (operationResult.status !== "completed") {
         throw new Error("Marketing agent operation was not authorized.");
