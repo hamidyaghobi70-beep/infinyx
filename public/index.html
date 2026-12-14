@@ -605,6 +605,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   let commissionPolicy = null;
   let currentMarketingPlan = null;
   let activeCommissionSubmission = null;
+  let focusProductAfterWorkspaceCreation = false;
 
   async function api(path, method = "GET", body) {
     const headers = { "Accept": "application/json" };
@@ -1646,6 +1647,17 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       void loadMarketingPerformance(tenantId,generation);
       void loadAgentAnalysis(tenantId,generation);
       setState("متصل", "اطلاعات فروشگاه بارگذاری شد", "زمان‌ها بر اساس منطقه زمانی فروشگاه نمایش داده می‌شوند. مبالغ، مبالغ ثبت‌شده سفارش هستند و اثبات پرداخت یا سود نیستند.");
+      if (focusProductAfterWorkspaceCreation) {
+        focusProductAfterWorkspaceCreation = false;
+        const productSection = $("product-workflow");
+        const productName = $("product-form").elements.namedItem("name");
+        productSection.scrollIntoView({
+          behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          block: "start"
+        });
+        productName.focus({ preventScroll: true });
+        setFormStatus("product-status", "فروشگاه آماده است؛ اولین محصولت را از همین‌جا اضافه کن.", "success");
+      }
     } catch (error) {
       if (generation !== requestGeneration) return;
       clearDashboard();
@@ -1745,9 +1757,11 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         ...(readSellerReferralCookie() ? { referralCode: readSellerReferralCookie() } : {})
       });
       clearSellerReferralCookie();
-      setFormStatus("workspace-create-status", "فروشگاه ایجاد شد؛ در حال بارگذاری فضای کاری…", "success");
+      focusProductAfterWorkspaceCreation = true;
+      setFormStatus("workspace-create-status", "فروشگاه ایجاد شد؛ در حال آماده‌کردن اولین قدم…", "success");
       await loadWorkspaces();
     } catch (error) {
+      focusProductAfterWorkspaceCreation = false;
       const reason = error instanceof Error ? error.message : "";
       const message = reason === "invalid_store_currency"
         ? "کد ارز معتبر ISO 4217 وارد کنید."
@@ -1825,7 +1839,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   (() => {
     const guides = {
       overview: ["نمای کلی فروشگاه", "این صفحه خلاصه وضعیت فروشگاه را نشان می‌دهد. ابتدا اتصال امن حساب را کامل و از فهرست بالا فروشگاه موردنظر را انتخاب کنید؛ اعداد فقط پس از دریافت داده واقعی نمایش داده می‌شوند.", ["وضعیت اتصال و پیام‌های بالای صفحه را بررسی کنید.", "برای کارهای پرتکرار از میان‌برهای همین صفحه استفاده کنید.", "برای راهنمای دقیق‌تر، علامت ؟ کنار عنوان هر بخش را بزنید."]],
-      "workspace-onboarding": ["ساخت فضای کاری", "فضای کاری همان محیط مدیریتی فروشگاه شماست. نام فروشگاه، منطقه زمانی و کد ارز را با دقت وارد کنید؛ انتخاب ارز ممکن است بعد از ثبت داده‌های مالی قابل تغییر نباشد.", ["نام قابل‌شناسایی برای فروشگاه وارد کنید.", "منطقه زمانی محل فعالیت را انتخاب کنید.", "کد سه‌حرفی ارز معتبر ISO 4217 را وارد و سپس ایجاد فروشگاه را انتخاب کنید."]],
+      "workspace-onboarding": ["ساخت فروشگاه", "برای شروع فقط نام فروشگاه و واحد پولی را وارد کنید. منطقه زمانی به‌صورت خودکار از دستگاه شما دریافت می‌شود و لازم نیست تنظیمش کنید. بعد از ساخت فروشگاه، مستقیم به افزودن اولین محصول می‌روید.", ["نامی انتخاب کنید که مشتری‌ها فروشگاهتان را با آن بشناسند.", "واحد پولی را انتخاب کنید که قیمت محصولات با آن نمایش داده می‌شود؛ این انتخاب بعداً ممکن است قابل تغییر نباشد.", "ساخت فروشگاه را بزنید؛ قدم بعدی افزودن اولین محصول است."]],
       "storefront-management": ["تنظیم و انتشار فروشگاه", "ابتدا یک نشانی کوتاه و انگلیسی برای فروشگاه انتخاب کنید. انتشار فقط وقتی فعال می‌شود که پیش‌نیازهای نمایش فروشگاه تکمیل شده باشند. سفارش عمومی در نسخه فعلی غیرفعال است.", ["نامک را با حروف کوچک لاتین، عدد و خط تیره بنویسید.", "شرایط کمیسیون و تنظیمات لازم را تکمیل کنید.", "قبل از انتشار، محصولات فعال و دسته‌بندی آن‌ها را بازبینی کنید."]],
       customers: ["شاخص‌های اصلی", "این کارت‌ها تعداد فرصت‌های فروش، مشتریان، محصولات و پیگیری‌ها را از داده‌های واقعی فضای کاری خلاصه می‌کنند. خط تیره یعنی داده هنوز بارگذاری نشده است."],
       "acquisition-performance": ["عملکرد جذب و تبدیل", "این بخش نشان می‌دهد فرصت‌های ثبت‌شده چگونه به مشتری تبدیل شده‌اند. منبع جذب به‌تنهایی اثبات انتساب نیست؛ برای انتساب معتبر باید کد کمپین معتبر وجود داشته باشد."],
