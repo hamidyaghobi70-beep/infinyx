@@ -12,7 +12,7 @@ exports.up = pgm => {
       tenant_id text NOT NULL,
       product_id uuid NOT NULL,
       token_digest bytea NOT NULL UNIQUE,
-      character_key varchar(4) NOT NULL,
+      character_key varchar(5) NOT NULL,
       created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       last_activity_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       expires_at timestamptz NOT NULL,
@@ -127,6 +127,7 @@ exports.up = pgm => {
          OR requested_session_id IS NULL
          OR requested_token_digest IS NULL
          OR octet_length(requested_token_digest) <> 32
+         OR normalized_character IS NULL
          OR normalized_character NOT IN ('hamid', 'hana') THEN
         RAISE EXCEPTION 'Invalid buyer conversation session request'
           USING ERRCODE = '22023';
@@ -323,7 +324,6 @@ exports.up = pgm => {
     REVOKE ALL ON FUNCTION public.rinovyx_close_buyer_conversation_session(uuid, bytea) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION public.rinovyx_close_buyer_conversation_session(uuid, bytea) TO infinyx_app;
 
-    REVOKE ALL ON FUNCTION public.reject_rinovyx_buyer_conversation_mutation() FROM PUBLIC;
   \`);
 };
 
