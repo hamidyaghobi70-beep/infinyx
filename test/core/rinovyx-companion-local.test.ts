@@ -25,6 +25,21 @@ describe("RINOVYX zero-cost local companion responder", () => {
     expect(rina.reply).toContain("آماده‌ام");
   });
 
+  it("gives Hana distinct supportive responses for emotional, planning, creative, and work conversations", () => {
+    const cases = [
+      { message: "خیلی استرس دارم", intent: "emotional_support", expected: "لازم نیست همه‌چیز رو یک‌باره توضیح بدی" },
+      { message: "برای فردا برنامه ریزی می‌خوام", intent: "planning", expected: "برنامه‌ای داشته باشی که واقعاً بشه انجامش داد" },
+      { message: "برای تولد دوستم ایده بده", intent: "creative", expected: "چند ایده تازه بسازیم" },
+      { message: "برای مصاحبه شغلی آماده می‌شم", intent: "work", expected: "موضوع کاری رو روشن‌تر کنیم" }
+    ] as const;
+    for (const item of cases) {
+      const result = respondLocally({ characterId: "rina", message: item.message });
+      expect(result.intent).toBe(item.intent);
+      expect(result.characterName).toBe("هانا");
+      expect(result.reply).toContain(item.expected);
+    }
+  });
+
   it("offers a simple interactive riddle in each character voice", () => {
     const ario = respondLocally({ characterId: "ario", message: "یه معما بگو" });
     const rina = respondLocally({ characterId: "rina", message: "چیستان بگو" });
