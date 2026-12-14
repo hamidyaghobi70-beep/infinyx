@@ -1,5 +1,4 @@
 import { Router, type Express } from "express";
-import type { ModelPort } from "../agent/model-port.js";
 import { PostgresRateLimitStore } from "../persistence/postgres-rate-limit-store.js";
 import type { AuthenticatedApiAppOptions } from "./authenticated-app.js";
 import { createAuthenticatedApiApp } from "./authenticated-app.js";
@@ -9,10 +8,7 @@ import { createRinovyxBuyerOrderCaseRouter } from "./rinovyx-buyer-order-case-ro
 import { createRinovyxBuyerConversationRouter } from "./rinovyx-buyer-conversation-router.js";
 import { rinovyxBuyerConversationWidgetMiddleware } from "./rinovyx-buyer-conversation-widget-middleware.js";
 
-export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router"> & {
-  /** Optional provider port; omitted by default so buyer conversations use safe local fallback only. */
-  readonly buyerConversationModel?: ModelPort;
-};
+export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router">;
 
 /**
  * One-step composition of the RINOVYX manual MVP API behind the OIDC BFF,
@@ -36,9 +32,7 @@ export async function createRinovyxAuthenticatedApiApp(
   publicRouter.use(createRinovyxPublicStorefrontRouter(options.pool));
   publicRouter.use(createRinovyxBuyerOrderCaseRouter(options.pool));
   if (process.env.RINOVYX_BUYER_CONVERSATION_ENABLED === "true") {
-    publicRouter.use(createRinovyxBuyerConversationRouter(options.pool, {
-      ...(options.buyerConversationModel ? { model: options.buyerConversationModel } : {})
-    }));
+    publicRouter.use(createRinovyxBuyerConversationRouter(options.pool));
   }
   return createAuthenticatedApiApp({ ...options, router, publicRouter });
 }
