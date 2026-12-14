@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RinovyxMarketingLanguageOutput, RinovyxMarketingUsageGuard } from "../../src/core/rinovyx-marketing-language-provider.js";
 import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-agent.js";
 import { RinovyxLocalAgentOrchestrator } from "../../src/core/rinovyx-local-agent-orchestrator.js";
+import type { MarketingFunnelEvent } from "../../src/core/rinovyx-marketing-analytics.js";
+import type { RinovyxLearningEvidence } from "../../src/core/rinovyx-controlled-learning.js";
 
 describe("RinovyxLocalAgentOrchestrator", () => {
   const languageProvider = {
@@ -120,6 +122,36 @@ describe("RinovyxLocalAgentOrchestrator", () => {
     expect(fallback.caption).toBe(localDraft.caption);
     expect(fallback.callToAction).toBe(localDraft.callToAction);
     expect(fallback.destinationUrl).toBe(localDraft.destinationUrl);
+  });
+
+
+  it("routes analytics and experiment evaluation through the central engine", () => {
+    const events: MarketingFunnelEvent[] = [
+      { eventId: "e1", campaignId: "campaign-a", variantId: "A", type: "storefront_visit", occurredAt: "2026-12-15T00:00:00.000Z" },
+      { eventId: "e2", campaignId: "campaign-a", variantId: "A", type: "product_view", occurredAt: "2026-12-15T00:01:00.000Z" }
+    ];
+    expect(orchestrator.summarizePerformance("campaign-a", events).uniqueEvents).toBe(2);
+    expect(orchestrator.evaluateExperiment([
+      { variantId: "A", eligibleVisits: 100, purchaseInquiries: 20 },
+      { variantId: "B", eligibleVisits: 100, purchaseInquiries: 10 }
+    ]).requiresOwnerReview).toBe(true);
+  });
+
+  it("routes offline learning review through the central engine without auto-promotion", () => {
+    const feedback: RinovyxLearningEvidence[] = Array.from({ length: 20 }, (_, index) => ({
+      feedbackId: "feedback-" + index, tenantId: "tenant-a", source: "seller_rating",
+      purpose: "quality_evaluation", consentOrBasisRecorded: true, provenanceRef: "event:" + index,
+      datasetVersion: "dataset-v1", collectedAt: "2026-12-15T00:00:00.000Z",
+      containsDirectIdentifier: false, duplicate: false, poisoningSignal: false
+    }));
+    const result = orchestrator.evaluateLearning({
+      candidateId: "candidate-1", tenantId: "tenant-a", baselineVersion: "v1", candidateVersion: "v2",
+      frozenSuiteVersion: "suite-v1", evaluatedCases: 100, requiredCases: 100,
+      baselineScore: 0.8, candidateScore: 0.85, criticalRegressions: 0,
+      securityRegressions: 0, privacyRegressions: 0, reproducible: true
+    }, feedback, { now: "2026-12-15T00:00:00.000Z" });
+    expect(result.status).toBe("eligible_for_owner_review");
+    expect(result.autoPromotion).toBe(false);
   });
 
   it("rejects legacy specialist-agent dispatch requests", async () => {
