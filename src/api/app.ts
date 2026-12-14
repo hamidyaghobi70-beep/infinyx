@@ -120,6 +120,16 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   } else {
     application.use(["/demo", "/demo.webmanifest", "/demo-icon.svg", "/demo-apple-touch-icon.png", "/demo-sw.js"], demoSession);
   }
+  application.get("/demo/auth/session", (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const csrfToken = getDemoCsrfToken(req);
+    if (!csrfToken) {
+      res.status(401).json({ authenticated: false });
+      return;
+    }
+    res.status(200).json({ authenticated: true, csrfToken });
+  });
+
   application.get("/login", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!expectedPassword || !sessionSecret || sessionSecret.length < 32) {
