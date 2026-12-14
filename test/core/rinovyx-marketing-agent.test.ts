@@ -615,8 +615,8 @@ describe("RINOVYX conversational brand voice", () => {
     expect(ario.variants[0]).toContain("من از روی حدس چیزی به محصول اضافه نمی‌کنم");
     expect(ario.variants[1]).toContain("حدس‌زدن اینجا کمکی نمی‌کند");
     expect(ario.variants[2]).toContain("نه از صفت‌های پرزرق‌وبرق");
-    expect(rina.variants[0]).toContain("امیدوارم برای بررسی محصول به کارت بیاد");
-    expect(rina.variants[1]).toContain("بهتره قبل از انتخاب روشنش کنی");
+    expect(rina.variants[0]).toContain("امیدوارم این نکته، انتخاب رو برات روشن‌تر کنه");
+    expect(rina.variants[1]).toContain("اگه نکته‌ای هنوز مبهمه، قبل از انتخاب از فروشگاه بپرس");
     expect(rina.variants[2]).toContain("شروع ساده‌ای برای بررسی آگاهانه‌تر محصول");
     expect(ario.variants.join(" ")).not.toMatch(/تضمین|بهترین|پرفروش|ارسال رایگان/u);
     expect(createRinovyxMarketingDraft({ ...base, character: "ario" })).toEqual(ario);
