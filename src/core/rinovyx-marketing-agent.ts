@@ -457,7 +457,7 @@ export function createRinovyxMarketingDraft(
     : factLedHook;
   const characterQuestionLead = secondProductFact
     ? (character === "ario"
-      ? "این مشخصه را با نیازت مقایسه کن: " + secondProductFact
+      ? "این مشخصه درباره «" + marketingProductName + "» را با نیازت مقایسه کن: " + secondProductFact
       : "این جزئیات درباره «" + marketingProductName + "» هم می‌تونه به انتخابت کمک کنه: " + secondProductFact)
     : (character === "ario"
       ? "سؤال اصلی: " + categoryReviewHint + " چیست؟"
