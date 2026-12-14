@@ -466,8 +466,8 @@ describe("RINOVYX conversational brand voice", () => {
     expect(rina.variants[0]).toContain("روان و دلنشین");
     expect(rina.variants[1]).toContain("روشن و خوش‌خوان");
     expect(rina.variants[2]).toContain("صمیمی باشد");
-    expect(new Set(ario.variants.map(variant => variant.split("\\n\\n")[1]?.split(" ").slice(0, 9).join(" "))).size).toBe(3);
-    expect(new Set(rina.variants.map(variant => variant.split("\\n\\n")[1]?.split(" ").slice(0, 9).join(" "))).size).toBe(3);
+    expect(new Set(ario.variants.map(variant => variant.split("\n\n")[1]?.split(" ").slice(0, 9).join(" "))).size).toBe(3);
+    expect(new Set(rina.variants.map(variant => variant.split("\n\n")[1]?.split(" ").slice(0, 9).join(" "))).size).toBe(3);
     expect(ario.variants[0]).toContain("این توضیح ثبت‌شده فروشگاه");
     expect(ario.variants[1]).toContain("چه اطلاعاتی واقعاً ثبت شده؟");
     expect(ario.variants.every(variant => variant.includes(base.productDescription))).toBe(true);
