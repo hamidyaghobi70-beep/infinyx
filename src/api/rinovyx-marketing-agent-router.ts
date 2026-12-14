@@ -143,7 +143,8 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
               priceMinorUnits: row.price_minor_units,
               currencyCode: row.currency_code,
               channel,
-              character
+              character,
+              variationKey: correlationId
             } satisfies RinovyxMarketingProductContext;
           }
         });
