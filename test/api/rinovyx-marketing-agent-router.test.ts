@@ -153,9 +153,13 @@ describe("RINOVYX marketing agent API boundary", () => {
     const invalidCharacter = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
       .send({ productId, channel: "instagram", character: "unknown" });
+    const invalidGoal = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .send({ productId, channel: "instagram", sellerGoal: "maximize_revenue_now" });
     expect(unknown.status).toBe(400);
     expect(unsupported.status).toBe(400);
     expect(invalidCharacter.status).toBe(400);
+    expect(invalidGoal.status).toBe(400);
   });
 
   it("validates a product identifier before database access", async () => {
@@ -198,6 +202,21 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(statements.some(sql => sql.includes("p.stock_quantity IS NULL OR p.stock_quantity > 0"))).toBe(true);
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");
+  });
+
+  it("uses the seller-selected marketing objective in the strategy response", async () => {
+    const { pool } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .send({ productId, channel: "referral", sellerGoal: "purchase_intent" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.draft.marketingIntelligence).toMatchObject({
+      objective: expect.stringContaining("درخواست خرید"),
+      primaryMetric: "purchase_inquiry",
+      publishMode: "draft_only"
+    });
   });
 
   it("accepts canonical Hana and Hamid identifiers at the API boundary", async () => {
