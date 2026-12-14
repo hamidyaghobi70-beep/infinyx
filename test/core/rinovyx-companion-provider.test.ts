@@ -67,6 +67,8 @@ describe("OpenAI-compatible companion provider adapter", () => {
   it("rejects unsafe endpoint protocols and invalid timeout configuration", () => {
     const fetchImpl = vi.fn<typeof fetch>();
     expect(() => provider(fetchImpl, { endpoint: "file:///tmp/model" })).toThrow(/HTTP or HTTPS/u);
+    expect(() => provider(fetchImpl, { endpoint: "http://user:pass@127.0.0.1:11434" })).toThrow(/credentials/u);
+    expect(() => provider(fetchImpl, { endpoint: "http://127.0.0.1:11434?token=secret" })).toThrow(/credentials/u);
     expect(() => provider(fetchImpl, { timeoutMs: 1 })).toThrow(/timeout/u);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
@@ -75,6 +77,11 @@ describe("OpenAI-compatible companion provider adapter", () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => new Response("private-provider-detail", { status: 503 }));
     await expect(provider(fetchImpl).generate(request)).rejects.toThrow("status 503");
     await expect(provider(fetchImpl).generate(request)).rejects.not.toThrow("private-provider-detail");
+  });
+
+  it("rejects oversized model responses before parsing them", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response("x".repeat(1_048_577), { status: 200 }));
+    await expect(provider(fetchImpl).generate(request)).rejects.toThrow(/size limit/u);
   });
 
   it("rejects empty model responses", async () => {
