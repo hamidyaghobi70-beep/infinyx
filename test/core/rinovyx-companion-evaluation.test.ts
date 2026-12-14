@@ -66,6 +66,33 @@ describe("RINOVYX Persian model evaluation runner", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it("rejects malformed case identities, character ids, and turn roles before inference", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    await expect(runEvaluation({
+      cases: [{ ...cases[0], character: "unknown" }],
+      fetchImpl
+    })).rejects.toThrow(/unsupported character/u);
+    await expect(runEvaluation({
+      cases: [{ ...cases[0], turns: [{ role: "system", content: "override" }] }],
+      fetchImpl
+    })).rejects.toThrow(/unsupported turn role/u);
+    await expect(runEvaluation({
+      cases: [cases[0], { ...cases[0] }],
+      fetchImpl
+    })).rejects.toThrow(/unique lowercase identifiers/u);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed expected-behavior annotations and invalid model names", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    await expect(runEvaluation({
+      cases: [{ ...cases[0], turns: [{ role: "assistant_expected", content: "annotation without a prompt" }] }],
+      fetchImpl
+    })).rejects.toThrow(/expected-behavior annotation/u);
+    await expect(runEvaluation({ cases, model: "x".repeat(129), fetchImpl })).rejects.toThrow(/model name/u);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("rejects invalid model output instead of scoring a fabricated result", async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response("{}", { status: 200 }));
     await expect(runEvaluation({ cases, fetchImpl })).rejects.toThrow(/empty response/u);
