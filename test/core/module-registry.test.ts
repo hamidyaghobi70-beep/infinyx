@@ -169,6 +169,26 @@ describe("ModuleRegistry trust-boundary snapshots", () => {
     expect(registry.list()).toHaveLength(0);
   });
 
+  it("rejects module Proxies before invoking any reflection trap", () => {
+    const registry = new ModuleRegistry();
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      return undefined;
+    };
+    const hostile = new Proxy(
+      { id: "proxy-module", version: "1.0.0" } as CoreModule,
+      {
+        getOwnPropertyDescriptor: trap,
+        ownKeys: trap,
+        getPrototypeOf: trap
+      }
+    );
+    expect(() => registry.register(hostile)).toThrowError(CoreError);
+    expect(trapCalls).toBe(0);
+    expect(registry.list()).toHaveLength(0);
+  });
+
   it("converts throwing Proxy reflection traps into a registration error", () => {
     const registry = new ModuleRegistry();
     const hostile = new Proxy(
