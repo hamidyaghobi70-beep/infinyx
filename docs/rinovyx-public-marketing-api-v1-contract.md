@@ -37,6 +37,8 @@ Base path: `/v1`.
 
 Request fields:
 - `product`: name (required), description (optional), category (optional canonical category code), price (optional structured amount/currency), and explicitly supplied attributes.
+
+**Evidence and trust boundary:** every field in `product` is caller-supplied and therefore unverified input, even when the caller labels it as a product fact. The API must preserve that provenance as `request_supplied`/seller-declared, never upgrade it to a platform-verified fact, and never use the supplied price as an authoritative order, payment, commission, refund, or revenue value. These fields may guide draft wording only after safety checks. The public API does not silently resolve private seller-panel products or accept tenant/user identifiers from the caller.
 - `channel`: one of the supported channels.
 - `goal`: `awareness`, `consideration`, or `purchase_intent`.
 - `persona`: `hana` or `hamid`, default `hana`.
