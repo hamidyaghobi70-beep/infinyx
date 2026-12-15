@@ -176,7 +176,7 @@ export function extractExplicitRinovyxSellerAttributes(
     const normalizedKey = normalizeRinovyxEvidenceText(key);
     const value = match[2]!.trim();
     if (!EXPLICIT_ATTRIBUTE_KEYS.has(normalizedKey) || !value ||
-        CONTROL_CHARS.test(value) || facts.length >= 100) return;
+        UNSAFE_VALUE_CONTROLS.test(value) || facts.length >= 100) return;
     facts.push({
       key,
       value,
@@ -214,7 +214,7 @@ export function buildRinovyxProductEvidence(input: RinovyxProductEvidenceInput):
     if (!item || !validId(item.key)) invalidFields.push("key");
     if (!item || !validId(item.sourceId)) invalidFields.push("sourceId");
     if (!item || typeof item.value !== "string" || item.value.trim().length === 0 ||
-        item.value.length > 4000 || CONTROL_CHARS.test(item.value)) invalidFields.push("value");
+        item.value.length > 4000 || UNSAFE_VALUE_CONTROLS.test(item.value)) invalidFields.push("value");
     if (!item || !["seller_description", "seller_attribute", "platform_record", "manufacturer_document", "image_analysis"].includes(item.source)) invalidFields.push("source");
     if (!item || !["seller_declared", "system_verified", "externally_verified", "model_observed"].includes(item.verification)) invalidFields.push("verification");
     if (invalidFields.length) throw new TypeError("Invalid product evidence fact: " + invalidFields.join(",") + ".");
