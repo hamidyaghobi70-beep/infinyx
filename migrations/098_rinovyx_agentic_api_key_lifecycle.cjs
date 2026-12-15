@@ -83,15 +83,25 @@ exports.up = pgm => {
          current_setting('app.user_id',true) IS DISTINCT FROM requested_actor::text OR
          requested_key_hash IS NULL OR octet_length(requested_key_hash)<>32 OR
          requested_key_id !~ '^[a-f0-9]{24}$' OR
-         requested_label IS NULL OR length(trim(requested_label)) NOT BETWEEN 1 AND 80 OR
+         requested_label IS NULL OR requested_label<>trim(requested_label) OR
+         length(requested_label) NOT BETWEEN 1 AND 80 OR requested_label ~ '[[:cntrl:]]' OR
          requested_scopes IS NULL OR cardinality(requested_scopes) NOT BETWEEN 1 AND 2 OR
          array_position(requested_scopes,NULL) IS NOT NULL OR
          cardinality(requested_scopes) <> (SELECT count(DISTINCT item.scope) FROM unnest(requested_scopes) AS item(scope)) OR
          NOT (requested_scopes <@ ARRAY['marketing.draft','marketing.performance.read']::text[]) OR
          requested_actor IS NULL OR
-         (requested_expires_at IS NOT NULL AND requested_expires_at <= clock_timestamp()) OR
+         requested_expires_at IS NULL OR
+         requested_expires_at < clock_timestamp() + interval '1 hour' OR
+         requested_expires_at > clock_timestamp() + interval '365 days' OR
          requested_event_type IS NULL OR requested_event_type NOT IN ('CREATED','ROTATED') THEN
         RAISE EXCEPTION 'Agentic API key create authorization or input invalid' USING ERRCODE='42501';
+      END IF;
+      IF requested_event_type='ROTATED' AND
+         (requested_related_key_id IS NULL OR requested_related_key_id=requested_key_id) THEN
+        RAISE EXCEPTION 'API key rotation source invalid' USING ERRCODE='22023';
+      END IF;
+      IF requested_event_type='CREATED' AND requested_related_key_id IS NOT NULL THEN
+        RAISE EXCEPTION 'API key creation relation invalid' USING ERRCODE='22023';
       END IF;
       IF requested_event_type='ROTATED' THEN
         UPDATE public.rinovyx_agentic_api_keys
@@ -117,7 +127,76 @@ exports.up = pgm => {
     AS $function$
     BEGIN
       IF current_setting('app.tenant_id',true) IS DISTINCT FROM requested_tenant_id OR
-         current_setting('app.user_id',true) IS DISTINCT FROM requested_actor::text OR requested_actor IS NULL THEN
+         current_setting('app.user_id',true) IS DISTINCT FROM requested_actor::text OR requested_actor IS NULL OR
+         requested_key_id !~ '^[a-f0-9]{24}
+        RAISE EXCEPTION 'Agentic API key revoke authorization invalid' USING ERRCODE='42501';
+      END IF;
+      UPDATE public.rinovyx_agentic_api_keys SET revoked_at=clock_timestamp()
+       WHERE tenant_id=requested_tenant_id AND key_id=requested_key_id AND revoked_at IS NULL;
+      IF NOT FOUND THEN RETURN false; END IF;
+      INSERT INTO public.rinovyx_agentic_api_key_events(event_id,tenant_id,key_id,event_type,actor_user_id)
+      VALUES(gen_random_uuid(),requested_tenant_id,requested_key_id,'REVOKED',requested_actor);
+      RETURN true;
+    END;
+    $function$;
+
+    CREATE FUNCTION public.rinovyx_agentic_api_key_list(requested_tenant_id text)
+    RETURNS TABLE(key_id varchar(24),label varchar(80),scopes text[],created_at timestamptz,
+      expires_at timestamptz,revoked_at timestamptz,last_used_at timestamptz)
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public SET row_security=off
+    AS $function$
+    BEGIN
+      IF current_setting('app.tenant_id',true) IS DISTINCT FROM requested_tenant_id OR
+         NULLIF(current_setting('app.user_id',true),'') IS NULL THEN
+        RAISE EXCEPTION 'Agentic API key list authorization invalid' USING ERRCODE='42501';
+      END IF;
+      RETURN QUERY SELECT k.key_id,k.label,k.scopes,k.created_at,k.expires_at,k.revoked_at,k.last_used_at
+        FROM public.rinovyx_agentic_api_keys k
+       WHERE k.tenant_id=requested_tenant_id ORDER BY k.created_at DESC;
+    END;
+    $function$;
+
+    CREATE FUNCTION public.rinovyx_agentic_api_key_lookup(requested_key_id varchar(24))
+    RETURNS TABLE(tenant_id text,key_hash bytea,scopes text[],expires_at timestamptz,revoked_at timestamptz)
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public SET row_security=off
+    AS $function$
+    BEGIN
+      IF requested_key_id !~ '^[a-f0-9]{24}$' THEN RETURN; END IF;
+      RETURN QUERY SELECT k.tenant_id,k.key_hash,k.scopes,k.expires_at,k.revoked_at
+        FROM public.rinovyx_agentic_api_keys k WHERE k.key_id=requested_key_id;
+    END;
+    $function$;
+
+    CREATE FUNCTION public.rinovyx_agentic_api_key_touch(
+      requested_key_id varchar(24),requested_key_hash bytea
+    ) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path=pg_catalog,public SET row_security=off
+    AS $function$
+    BEGIN
+      UPDATE public.rinovyx_agentic_api_keys SET last_used_at=clock_timestamp()
+       WHERE key_id=requested_key_id AND key_hash=requested_key_hash
+         AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>clock_timestamp());
+      RETURN FOUND;
+    END;
+    $function$;
+
+    REVOKE ALL ON FUNCTION public.rinovyx_agentic_api_key_create(text,varchar,bytea,varchar,text[],timestamptz,uuid,varchar,varchar) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.rinovyx_agentic_api_key_revoke(text,varchar,uuid) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.rinovyx_agentic_api_key_list(text) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.rinovyx_agentic_api_key_lookup(varchar) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.rinovyx_agentic_api_key_touch(varchar,bytea) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_agentic_api_key_create(text,varchar,bytea,varchar,text[],timestamptz,uuid,varchar,varchar) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_agentic_api_key_revoke(text,varchar,uuid) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_agentic_api_key_list(text) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_agentic_api_key_lookup(varchar) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_agentic_api_key_touch(varchar,bytea) TO infinyx_app;
+  `);
+};
+
+exports.down = () => {
+  throw new Error('Migration 098 is forward-only to preserve API credential and revocation evidence.');
+};
+ THEN
         RAISE EXCEPTION 'Agentic API key revoke authorization invalid' USING ERRCODE='42501';
       END IF;
       UPDATE public.rinovyx_agentic_api_keys SET revoked_at=clock_timestamp()
