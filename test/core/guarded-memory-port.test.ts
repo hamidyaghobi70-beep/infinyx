@@ -902,3 +902,73 @@ describe("GuardedMemoryPort — Core Engine integration", () => {
     expect(publicAuditSpy).not.toHaveBeenCalled();
   });
 });
+
+describe("GuardedMemoryPort trust boundaries", () => {
+  it("rejects Proxy options and adapter objects before executing traps", () => {
+    const { guard } = setup();
+    const baseOptions = {
+      store: new InMemoryMemoryStore(),
+      policy: allowAll,
+      audit: createAuditPort(new InMemoryEventBus()),
+      scope: scopeA
+    };
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("memory Proxy trap must not execute");
+    };
+    const proxyOptions = new Proxy(baseOptions, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    expect(() => new GuardedMemoryPort(proxyOptions)).toThrow(/stable data properties/i);
+
+    const proxyStore = new Proxy(new InMemoryMemoryStore(), {
+      get: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    expect(() => new GuardedMemoryPort({ ...baseOptions, store: proxyStore })).toThrow(/non-Proxy data methods/i);
+    expect(trapCalls).toBe(0);
+    expect(guard).toBeInstanceOf(GuardedMemoryPort);
+  });
+
+  it("rejects Proxy payloads and addresses without executing traps", async () => {
+    const { guard, memoryStore } = setup();
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("memory payload Proxy trap must not execute");
+    };
+    const payload = new Proxy({ secret: "value" }, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    const address = new Proxy({ namespace: "n", key: "k" }, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    expect(await codeOf(guard.write({ namespace: "n", key: "payload" }, payload))).toBe("MEMORY_INVALID_VALUE");
+    expect(await codeOf(guard.read(address))).toBe("MEMORY_INVALID_ADDRESS");
+    expect(trapCalls).toBe(0);
+    expect(memoryStore.size).toBe(0);
+  });
+
+  it("rejects accessor-backed payloads without invoking getters", async () => {
+    const { guard, memoryStore } = setup();
+    let getterCalls = 0;
+    const payload = Object.defineProperty({}, "secret", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return "value";
+      }
+    });
+    expect(await codeOf(guard.write({ namespace: "n", key: "k" }, payload))).toBe("MEMORY_INVALID_VALUE");
+    expect(getterCalls).toBe(0);
+    expect(memoryStore.size).toBe(0);
+  });
+});
