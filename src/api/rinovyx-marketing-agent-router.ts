@@ -201,7 +201,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
     if (Object.keys(input).some(key => !["productId", "channel", "character", "sellerGoal"].includes(key)) ||
         typeof input.productId !== "string" || !UUID.test(input.productId) ||
         typeof input.channel !== "string" || !CHANNELS.has(input.channel as RinovyxMarketingChannel) ||
-        (input.character !== undefined && !["hamid", "hana", "ario", "rina"].includes(String(input.character))) ||
+        (input.character !== undefined && !["hanieh", "hamid", "hana", "ario", "rina"].includes(String(input.character))) ||
         (input.sellerGoal !== undefined && (typeof input.sellerGoal !== "string" || !SELLER_GOALS.has(input.sellerGoal)))) {
       response.status(400).json({ error: "invalid_marketing_agent_fields" });
       return;
@@ -223,7 +223,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
 
     const productId = input.productId as string;
     const channel = input.channel as RinovyxMarketingChannel;
-    const character = (input.character ?? "hana") as RinovyxCharacter;
+    const character = (input.character ?? "hanieh") as RinovyxCharacter;
     const sellerGoal = input.sellerGoal as "awareness" | "consideration" | "purchase_intent" | undefined;
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
