@@ -47,8 +47,8 @@ function adapter(
 export function createRinovyxDomainEngineLabAdapters(): readonly LabModuleAdapter[] {
   return Object.freeze([
     adapter("companion-local-engine", ["companion-local-response"], (context) => {
-      const hamid = respondLocally({ characterId: "ario", message: "سلام" });
-      const hana = respondLocally({ characterId: "rina", message: "سلام" });
+      const hamid = respondLocally({ characterId: "hamid", message: "سلام" });
+      const hana = respondLocally({ characterId: "hana", message: "سلام" });
       context.state.set("rinovyx.engine.companion-local-engine", Object.freeze({ hamid, hana }));
     }),
     adapter("companion-conversation-engine", ["companion-conversation"], async (context) => {
