@@ -1,5 +1,6 @@
 import type { IntelligenceAgentInvocation, IntelligenceAgentPort } from "./intelligence-core.js";
-import { respondLocally } from "./rinovyx-companion/local-responder.js";\nimport { normalizeRinovyxCompanionCharacterId, type RinovyxCompanionCharacterInput } from "./rinovyx-companion/character-profile.js";
+import { respondLocally } from "./rinovyx-companion/local-responder.js";
+import { normalizeRinovyxCompanionCharacterId, type RinovyxCompanionCharacterInput } from "./rinovyx-companion/character-profile.js";
 import { createRinovyxAcquisitionFollowUpPlan } from "./rinovyx-acquisition-follow-up-agent.js";
 import { createRinovyxAnalyticsSummary } from "./rinovyx-analytics-agent.js";
 import { createRinovyxQrSvg, createRinovyxQrPayload } from "./rinovyx-growth-engine.js";
@@ -70,8 +71,7 @@ export function createRinovyxIntelligenceAgentPorts(
 ): readonly IntelligenceAgentPort[] {
   const ports: IntelligenceAgentPort[] = [
     port("companion-local", ["companion-local-response"], ({ input }) => {
-      const characterId = string(input, "characterId", 8);
-      if (characterId !== "ario" && characterId !== "rina") throw new TypeError("Invalid companion character.");
+      const characterId = normalizeRinovyxCompanionCharacterId(string(input, "characterId", 8) as RinovyxCompanionCharacterInput);
       return respondLocally({ characterId, message: string(input, "message", 4000) });
     }),
     port("marketing-agent", ["marketing-draft"], ({ input }) => {
@@ -139,8 +139,7 @@ export function createRinovyxIntelligenceAgentPorts(
   ];
   if (options.companionConversation) {
     ports.push(port("companion-conversation", ["companion-conversation"], async ({ input, principalId }) => {
-      const characterId = string(input, "characterId", 8);
-      if (characterId !== "ario" && characterId !== "rina") throw new TypeError("Invalid companion character.");
+      const characterId = normalizeRinovyxCompanionCharacterId(string(input, "characterId", 8) as RinovyxCompanionCharacterInput);
       return options.companionConversation!.respond({
         characterId,
         userId: principalId,
