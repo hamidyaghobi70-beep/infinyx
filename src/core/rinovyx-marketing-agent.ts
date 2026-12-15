@@ -2,7 +2,7 @@ import { getCurrencyMetadata } from "../money/iso4217.js";
 import { isValidRinovyxStorefrontSlug } from "./rinovyx-storefront-host.js";
 
 export type RinovyxMarketingChannel = "instagram" | "website" | "referral" | "offline";
-export type RinovyxCharacter = "ario" | "rina";
+export type RinovyxCharacter = "hamid" | "hana";\nexport type RinovyxLegacyCharacter = "ario" | "rina";\nexport type RinovyxCharacterInput = RinovyxCharacter | RinovyxLegacyCharacter;
 
 export interface RinovyxMarketingProductContext {
   readonly storeName: string;
@@ -16,7 +16,7 @@ export interface RinovyxMarketingProductContext {
   readonly currencyCode: string | null;
   readonly channel: RinovyxMarketingChannel;
   /** Optional V1 speaker selection; defaults to Hana for backwards compatibility. */
-  readonly character?: RinovyxCharacter;
+  readonly character?: RinovyxCharacterInput;
 }
 
 export interface RinovyxMarketingCampaignBrief {
@@ -338,8 +338,8 @@ export function createRinovyxMarketingDraft(
   const detail = approvedProductDescription || (claimReviewReasons.length > 0
     ? "اطلاعات ثبت‌شده درباره «" + marketingProductName + "» پیش از استفاده تبلیغاتی نیاز به بررسی و مستندات معتبر داره."
     : "هنوز اطلاعات «" + marketingProductName + "» کامل نیست. بعد از تکمیل مشخصات می‌تونی جزئیاتش رو در صفحه فروشگاه ببینی.");
-  const character: RinovyxCharacter = context.character ?? "rina";
-  const characterName = character === "ario" ? "حمید" : "هانا";
+  const requestedCharacter = context.character ?? "hana";\n  const character: RinovyxCharacter = requestedCharacter === "ario" ? "hamid" : requestedCharacter === "rina" ? "hana" : requestedCharacter;
+  const characterName = character === "hamid" ? "حمید" : "هانا";
   const greetings: [string, string, string] = character === "ario"
     ? [
         "سلام دوست عزیزم، بیایید نکته‌های مهم محصول را دقیق بررسی کنیم.",
