@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { respondLocally } from "../../src/core/rinovyx-companion/local-responder.js";
+import { RinovyxCompanionConversation } from "../../src/core/rinovyx-companion/conversation.js";
+
 import { buildRinovyxGrowthUrl, createRinovyxQrSvg, parseRinovyxGrowthTouch, recordRinovyxAttribution } from "../../src/core/rinovyx-growth-engine.js";
 import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-agent.js";
 import { createRinovyxSalesReplySuggestion } from "../../src/core/rinovyx-sales-assistant.js";
@@ -25,6 +27,29 @@ describe("production RINOVYX domain engines in the local lab", () => {
     expect(first.intent).toBe("greeting");
     expect(second.intent).toBe("greeting");
     expect(first.reply).not.toBe(second.reply);
+  });
+
+  it("runs the real companion conversation engine with an injected deterministic provider", async () => {
+    const service = new RinovyxCompanionConversation({
+      provider: {
+        generate: async () => ({
+          text: "پاسخ محلی آزمایشگاه",
+          inputTokens: 12,
+          outputTokens: 8,
+          providerModel: "deterministic-lab"
+        })
+      },
+      budget: { maxEstimatedTurnCost: 1, estimateCost: () => 0 }
+    });
+    const result = await service.respond({
+      characterId: "ario",
+      userId: "lab-user",
+      conversationId: "lab-conversation",
+      message: "سلام"
+    });
+    expect(result.status).toBe("completed");
+    expect(result.reply).toBe("پاسخ محلی آزمایشگاه");
+    expect(result.usageRecorded).toBe(false);
   });
 
   it("executes the real Smart Marketing Agent and keeps output review-only", () => {
