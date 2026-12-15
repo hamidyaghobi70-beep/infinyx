@@ -1,6 +1,13 @@
 import { createHash } from "node:crypto";
 
 export const RINOVYX_AGENTIC_ENGINE_VERSION = "1.1.0" as const;
+
+export class RinovyxAgenticIdempotencyConflictError extends Error {
+  constructor() {
+    super("The idempotency key is already bound to a different request.");
+    this.name = "RinovyxAgenticIdempotencyConflictError";
+  }
+}
 export type RinovyxAgenticOperation = "marketing_draft" | "performance_report";
 export interface RinovyxAgenticPrincipal {
   readonly tenantId: string;
@@ -41,7 +48,7 @@ export interface RinovyxAgenticEngineDependencies {
 }
 export type RinovyxAgenticResult =
   | { status: "completed"; operationId: string; output: unknown; usage: RinovyxAgenticUsage; replayed: boolean }
-  | { status: "rejected"; code: "INVALID_SCOPE" | "FORBIDDEN" | "INVALID_INPUT" | "QUOTA_EXCEEDED"; message: string }
+  | { status: "rejected"; code: "INVALID_SCOPE" | "FORBIDDEN" | "INVALID_INPUT" | "QUOTA_EXCEEDED" | "IDEMPOTENCY_CONFLICT"; message: string }
   | { status: "pending_reconciliation"; operationId: string; message: string };
 
 const MAX_FINGERPRINT_INPUT_BYTES = 64 * 1024;
@@ -118,7 +125,10 @@ export function createRinovyxAgenticMarketingEngine(deps: RinovyxAgenticEngineDe
           idempotencyKey: request.idempotencyKey, fingerprint: requestFingerprint,
           operation: request.operation
         });
-      } catch {
+      } catch (error) {
+        if (error instanceof RinovyxAgenticIdempotencyConflictError) {
+          return { status: "rejected", code: "IDEMPOTENCY_CONFLICT", message: "این کلید قبلاً برای درخواست دیگری استفاده شده است؛ برای درخواست جدید یک کلید تازه انتخاب کنید." };
+        }
         return { status: "pending_reconciliation", operationId: request.operationId, message: "دفتر سهمیه در دسترس نیست؛ عملیات اجرا نشد." };
       }
       if (!reservation) {
