@@ -148,6 +148,40 @@ function snapshotEvaluationOptions(value: unknown): PolicyEvaluationOptions | un
   return Object.freeze(snapshot);
 }
 
+function capturePolicyMethod(
+  target: unknown,
+  name: "evaluate" | "shutdown",
+  optional = false
+): ((...args: unknown[]) => unknown) | undefined {
+  if ((typeof target !== "object" && typeof target !== "function") ||
+      target === null || types.isProxy(target)) {
+    throw new TypeError("Policy delegate must be a non-Proxy object.");
+  }
+  let current: object | null = target as object;
+  const visited = new Set<object>();
+  while (current !== null) {
+    if (visited.has(current) || visited.size >= 64 || types.isProxy(current)) {
+      throw new TypeError("Policy delegate prototype chain is invalid.");
+    }
+    visited.add(current);
+    const descriptor = Object.getOwnPropertyDescriptor(current, name);
+    if (descriptor) {
+      if (!Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+        throw new TypeError("Policy delegate methods must be data properties.");
+      }
+      if (descriptor.value === undefined && optional) return undefined;
+      if (typeof descriptor.value !== "function" || types.isProxy(descriptor.value)) {
+        throw new TypeError("Policy delegate methods must be non-Proxy functions.");
+      }
+      const method = descriptor.value as (...args: unknown[]) => unknown;
+      return (...args: unknown[]) => Reflect.apply(method, target, args);
+    }
+    current = Object.getPrototypeOf(current) as object | null;
+  }
+  if (optional) return undefined;
+  throw new TypeError("Policy delegate is missing its evaluate method.");
+}
+
 function reasonFromSignal(signal: AbortSignal, fallback: PolicyStopReason): PolicyStopReason {
   const reason: unknown = signal.reason;
   // AbortController.abort(reason) accepts arbitrary caller-owned values. Never
@@ -177,11 +211,20 @@ export class FailClosedPolicyEngine implements PolicyEngine {
   /** Tracks delegate settlement independently from the caller-facing fail-closed result. */
   private readonly activeEvaluations = new Set<Promise<unknown>>();
   private delegateShutdownPromise: Promise<void> | undefined;
+  private readonly delegateEvaluate: (request: PolicyRequest, options?: PolicyEvaluationOptions) => Promise<PolicyDecision>;
+  private readonly delegateShutdown: (() => unknown) | undefined;
 
   constructor(
-    private readonly delegate: PolicyEngine,
+    delegate: PolicyEngine,
     private readonly timeoutMs = DEFAULT_POLICY_TIMEOUT_MS
   ) {
+    const evaluate = capturePolicyMethod(delegate, "evaluate")!;
+    const shutdown = capturePolicyMethod(delegate, "shutdown", true);
+    this.delegateEvaluate = (request, options) =>
+      Reflect.apply(evaluate, delegate, [request, options]) as Promise<PolicyDecision>;
+    this.delegateShutdown = shutdown
+      ? () => Reflect.apply(shutdown, delegate, [])
+      : undefined;
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > MAX_TIMER_DELAY_MS) {
       throw new RangeError(`Policy evaluation timeout must be a positive safe integer no greater than ${MAX_TIMER_DELAY_MS}.`);
     }
@@ -259,7 +302,7 @@ export class FailClosedPolicyEngine implements PolicyEngine {
       const evaluation = Promise.resolve()
         .then(() => {
           if (controller.signal.aborted) return undefined;
-          return this.delegate.evaluate(input, delegateOptions);
+          return this.delegateEvaluate(input, delegateOptions);
         })
         .then((result) => {
           if (candidateFrozen) return undefined;
@@ -299,7 +342,7 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     // available until every evaluator has actually settled.
     await Promise.allSettled([...this.activeEvaluations]);
     if (!this.delegateShutdownPromise) {
-      const attempt = Promise.resolve().then(async () => { await this.delegate.shutdown?.(); });
+      const attempt = Promise.resolve().then(async () => { if (this.delegateShutdown) await this.delegateShutdown(); });
       this.delegateShutdownPromise = attempt;
       // A rejected hook may be retried; an in-flight or successful hook is never duplicated.
       void attempt.catch(() => {
