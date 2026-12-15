@@ -458,40 +458,31 @@ describe("RINOVYX single Smart Marketing Agent", () => {
 });
 
 
-describe("canonical RINOVYX marketing personas", () => {
-  it("supports Hana and Hamid as first-class identities while preserving legacy aliases", () => {
-    const hana = createRinovyxMarketingDraft({ ...base, character: "hana" });
-    const hamid = createRinovyxMarketingDraft({ ...base, character: "hamid" });
-    expect(hana.character).toBe("hana");
-    expect(hana.characterName).toBe("هانا");
-    expect(hana.variants.map(variant => variant.split("\n\n")[0])).toEqual(expectedGreetings);
-    expect(hamid.character).toBe("hamid");
-    expect(hamid.characterName).toBe("حمید");
-    expect(hamid.variants[0]).toContain("مشخصات ثبت‌شده");
-    expect(hamid.variants[1]).toContain("شواهد محصول را از حدس جدا می‌کنیم");
-    expect(hamid.variants.every(variant => variant.startsWith("سلام دوست عزیزم"))).toBe(true);
-    expect(createRinovyxMarketingDraft({ ...base, character: "rina" }).characterName).toBe("هانا");
-    expect(createRinovyxMarketingDraft({ ...base, character: "ario" }).characterName).toBe("حمید");
+describe("canonical RINOVYX V1 marketing persona", () => {
+  it("routes every current and legacy selector to the single Haniyeh marketing agent", () => {
+    for (const character of ["hanieh", "hana", "hamid", "rina", "ario"] as const) {
+      const draft = createRinovyxMarketingDraft({ ...base, character });
+      expect(draft.character).toBe("hanieh");
+      expect(draft.characterName).toBe("هانیه");
+      expect(draft.variants.every(variant => variant.startsWith("سلام دوست عزیزم"))).toBe(true);
+    }
+    expect(createRinovyxMarketingDraft(base).character).toBe("hanieh");
   });
 });
 
 describe("RINOVYX conversational brand voice", () => {
 
-  it("keeps Hana and Hamid distinct, explicitly attributed, deterministic, and grounded", () => {
-    const rina = createRinovyxMarketingDraft({ ...base, character: "rina" });
-    const ario = createRinovyxMarketingDraft({ ...base, character: "ario" });
-    expect(rina.character).toBe("hana");
-    expect(rina.characterName).toBe("هانا");
-    expect(rina.variants.map(variant => variant.split("\n\n")[0])).toEqual(expectedGreetings);
-    expect(ario.character).toBe("hamid");
-    expect(ario.characterName).toBe("حمید");
-    expect(ario.variants.every(variant => variant.startsWith("سلام دوست عزیزم"))).toBe(true);
-    expect(ario.variants[0]).toContain("مشخصات ثبت‌شده");
-    expect(ario.variants[1]).toContain("شواهد محصول را از حدس جدا می‌کنیم");
-    expect(ario.variants.every(variant => variant.includes(base.productDescription))).toBe(true);
-    expect(ario.variants.join(" ")).not.toMatch(/تضمین|بهترین|پرفروش|ارسال رایگان/u);
-    expect(createRinovyxMarketingDraft({ ...base, character: "ario" })).toEqual(ario);
-    expect(new Set([...ario.variants, ...rina.variants]).size).toBe(6);
+  it("keeps Haniyeh as the sole marketing voice, deterministic and grounded for legacy selectors", () => {
+    const current = createRinovyxMarketingDraft({ ...base, character: "hanieh" });
+    const legacyHana = createRinovyxMarketingDraft({ ...base, character: "hana" });
+    const legacyHamid = createRinovyxMarketingDraft({ ...base, character: "hamid" });
+    expect(current.characterName).toBe("هانیه");
+    expect(current.character).toBe("hanieh");
+    expect(current.variants.every(variant => variant.startsWith("سلام دوست عزیزم"))).toBe(true);
+    expect(current.variants.every(variant => variant.includes(base.productDescription))).toBe(true);
+    expect(current.variants.join(" ")).not.toMatch(/تضمین|بهترین|پرفروش|ارسال رایگان/u);
+    expect(legacyHana).toEqual(current);
+    expect(legacyHamid).toEqual(current);
   });
 
   it("uses a restrained category-appropriate sticker without replacing the actual product name", () => {
