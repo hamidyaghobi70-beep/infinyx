@@ -1,0 +1,125 @@
+# Repository engineering reassessment — 2026-12-15
+
+**Type:** exact-snapshot engineering reassessment  
+**Repository:** `hamidyaghobi70-beep/infinyx`  
+**Reviewed development branch:** `feat/rinovyx-marketing-intelligence-20261215`  
+**Reviewed base SHA:** `4beb19c7cea3a5ebeb3e924f558b5e847fb19049`  
+**Related active PR:** #271 (head branch to `feat/rinovyx-marketing-llm-quality-20261214`)  
+**Disposition:** targeted repository hygiene fixes proposed; not a production security certification.
+
+## 1. Scope and limits
+
+This reassessment inspected repository metadata, the exact development-branch tree, README and package configuration, TypeScript/Vitest settings, runtime configuration, API composition, CI and browser workflow definitions, existing audit/hygiene records, and the active PR/branch model.
+
+The reviewed tree contained 646 Git tree entries: 593 files, including 148 source files, 165 test files, 94 migration files, 154 documentation files, and 7 workflow files.
+
+No production database, credentials, customer data, or deployed environment was accessed. The audit did not execute application tests or migrations locally. A local Git clone could not be obtained in this execution environment, so all source inspection was performed through the connected GitHub repository interface. The CI workflows on the active development branch must provide execution evidence for the proposed changes.
+
+## 2. Confirmed findings
+
+### R-01 — Local startup instructions did not work as documented
+
+**Severity:** P1 for developer onboarding; confirmed from source.
+
+Evidence:
+- `src/server.ts` calls `loadConfig()` before starting the server.
+- `src/core/config.ts` requires `AUDIT_DB_PATH` and validates that it is an absolute path.
+- The old `.env.example` did not define `AUDIT_DB_PATH`.
+- The old `npm start` command was `node dist/server.js`; the project has no `dotenv` dependency and the server entrypoint did not load `.env`.
+- The README instructed developers to copy `.env.example` to `.env` and then run `npm start`.
+
+Consequently, a developer following the documented setup would not have supplied the required audit path, and the `.env` file would not have been loaded by the start command.
+
+**Remediation in this branch:**
+- Add an explicit absolute `AUDIT_DB_PATH` to `.env.example`.
+- Use Node.js built-in `--env-file-if-exists=.env` in the start script.
+- Update the CI runtime smoke test to launch from a generated `.env` file, so this contract is tested rather than merely documented.
+- Rewrite the local setup instructions to state the absolute-path requirement and Windows adjustment.
+
+### R-02 — CI branch filters were manually enumerated and inconsistent
+
+**Severity:** P1 for verification coverage; confirmed from workflow source.
+
+The CI and browser E2E workflows maintained long lists of individual branch names. The CI pull-request list contained a duplicate integration target, and new branches or new PR base branches could silently fall outside the filters. The active branch model already uses multiple feature, fix, integration and release prefixes.
+
+**Remediation in this branch:**
+- Replace the brittle individual-name allowlists with stable branch-family patterns.
+- Include `main` in push and pull-request verification.
+- Apply consistent code-bearing branch-family coverage to CI and browser E2E.
+- Preserve the existing jobs, test commands, permissions and concurrency behavior.
+
+### R-03 — Root README described an obsolete starter snapshot
+
+**Severity:** P2; confirmed from source.
+
+The previous README described a no-persistence initial runtime with no business operations and a limited Private Alpha starter scope. That description no longer matched the reviewed branch, which contains PostgreSQL migrations, tenant-authenticated API composition, seller/storefront modules, agent governance, and extensive tests.
+
+**Remediation in this branch:** rewrite the README to distinguish the INFINYX repository/core foundation from the RINOVYX seller product, describe the actual stack and source layout, and state the current non-production release boundary without claiming that every module is enabled or complete.
+
+### R-04 — Documentation had no single index on the reviewed branch
+
+**Severity:** P3; confirmed from the reviewed tree.
+
+The reviewed branch contained 154 documentation files but no `docs/README.md`. This made it harder to find authoritative architecture, security, operational and release documents.
+
+**Remediation in this branch:** add a concise documentation index and maintenance rules that discourage duplicate design documents and require exact-SHA evidence.
+
+### R-05 — Default branch and active product line are intentionally different
+
+**Severity:** P1 integration risk; confirmed from repository metadata and existing branch-model documentation.
+
+At the reviewed snapshot, `main` had 14 tree entries, while the active development branch had 646. The active RINOVYX work was being developed on a feature branch and PR #271 targeted another feature branch rather than `main`. Existing repository documentation describes `main` as a preserved historical foundation, not the active RINOVYX integration line.
+
+This is not a reason to merge thousands of commits into `main` blindly. The comparison reported a highly divergent history (3,924 commits ahead and 14 behind). Wholesale integration would be unsafe without an explicit branch-lineage and migration-history reconciliation.
+
+**Treatment:** documented, not auto-merged. Select and publish one canonical integration/release branch through a deliberate integration plan.
+
+### R-06 — Branch inventory and issue backlog are large
+
+**Severity:** P2 maintainability/governance risk.
+
+At the time of inspection, at least 300 branch references were returned across the first three 100-item pages, and repository metadata reported 197 open issues.
+
+Old branches may be bases of open PRs or preserve unique migration, policy or audit history. Bulk deletion would be unsafe.
+
+**Treatment:** no branches or issues were deleted or closed. A safe cleanup requires a branch-to-PR dependency inventory, unique-commit comparison, and small verified deletion batches.
+
+### R-07 — Default-branch ruleset lacks required status checks
+
+**Severity:** P1 release-control gap; confirmed from the active repository ruleset.
+
+The active ruleset targets the default branch and requires pull requests, signed commits, linear history, and prevents deletion/non-fast-forward updates. However, it specifies zero required approving reviews and no required status-check rule. Several roles/integrations are listed as bypass actors.
+
+No approval requirement was added in this remediation, consistent with the project's preference not to make a human review a blocker. Required CI checks should be configured separately once their exact check names and the canonical integration branch are settled. The available repository connection exposed ruleset reads but not ruleset updates, so this setting was not changed here.
+
+## 3. Positive engineering evidence
+
+- TypeScript strict mode is enabled, including `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
+- The test tree is substantial: 165 test files in the reviewed snapshot.
+- CI includes a Node 22/24 matrix, PostgreSQL RLS integration, historical migration upgrade, dependency security audit, and Keycloak/BFF interoperability.
+- The codebase uses explicit tenant/security boundaries and separate persistence and runtime composition modules.
+- Production-readiness documentation explicitly states that the system is not production-ready and lists operational gates.
+
+These are positive engineering foundations, not proof that every test passes or every route is production-safe.
+
+## 4. Changes made in this remediation branch
+
+1. Fixed the local `.env` startup contract by supplying the required audit path and using Node's built-in env-file loading.
+2. Changed the CI smoke test to validate actual `.env` loading.
+3. Replaced individual branch-name filters with consistent branch-family patterns in CI and browser E2E.
+4. Replaced the obsolete root README with a truthful project and release-status description.
+5. Added `docs/README.md` as a documentation entry point.
+6. Added this exact-snapshot reassessment.
+
+No business logic, financial calculation, database migration, customer-data path, payment behavior, provider activation, production secret, deployment configuration, or existing branch was changed.
+
+## 5. Verification still required
+
+- Run the exact branch's CI workflow, including typecheck, build, unit/API tests, process tests, migration checks, PostgreSQL integration, historical migration upgrade, dependency audit, and Keycloak/BFF interoperability.
+- Run the browser E2E workflow on the exact PR head.
+- Confirm the smoke test successfully starts the app using only the generated `.env` file.
+- Review the new README links against the exact branch tree.
+- Reconcile the canonical integration branch and migration lineage before any attempt to merge the full RINOVYX product line into `main`.
+- Configure required status checks on the canonical protected branch when exact check names and the branch target are confirmed.
+
+**Final status:** this branch contains targeted repository-level fixes. It does not claim that the entire application has been fully audited, all product defects have been fixed, or production readiness has been achieved.
