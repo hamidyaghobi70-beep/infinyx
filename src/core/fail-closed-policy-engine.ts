@@ -136,11 +136,13 @@ function snapshotEvaluationOptions(value: unknown): PolicyEvaluationOptions | un
       if (field !== undefined &&
           (typeof field !== "object" || field === null || types.isProxy(field) ||
            !(field instanceof AbortSignal))) return undefined;
-      if (key === "signal") snapshot.signal = field as AbortSignal | undefined;
-      else snapshot.parentSignal = field as AbortSignal | undefined;
+      if (field !== undefined) {
+        if (key === "signal") snapshot.signal = field as AbortSignal;
+        else snapshot.parentSignal = field as AbortSignal;
+      }
     } else {
       if (field !== undefined && (typeof field !== "number" || !Number.isFinite(field))) return undefined;
-      snapshot.deadlineAt = field as number | undefined;
+      if (field !== undefined) snapshot.deadlineAt = field as number;
     }
   }
   return Object.freeze(snapshot);
@@ -197,7 +199,7 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     if (!isValidPolicyRequestSnapshot(input)) return deny("Policy request is invalid; access denied.");
 
     if (safeOptions.signal?.aborted) {
-      return deny(cancellationMessage(reasonFromSignal(options.signal, "CALLER_CANCELLED")));
+      return deny(cancellationMessage(reasonFromSignal(safeOptions.signal, "CALLER_CANCELLED")));
     }
     if (safeOptions.parentSignal?.aborted) {
       return deny(cancellationMessage("PARENT_CANCELLED"));
@@ -205,7 +207,7 @@ export class FailClosedPolicyEngine implements PolicyEngine {
 
     const remainingDeadlineMs = safeOptions.deadlineAt === undefined
       ? this.timeoutMs
-      : options.deadlineAt - performance.now();
+      : safeOptions.deadlineAt - performance.now();
     if (remainingDeadlineMs <= 0) return deny(cancellationMessage("POLICY_TIMEOUT"));
 
     const effectiveTimeoutMs = Math.min(this.timeoutMs, remainingDeadlineMs);
@@ -236,23 +238,23 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     this.activeStops.add(stop);
 
     if (safeOptions.signal) {
-      callerAbort = () => stop(reasonFromSignal(options.signal!, "CALLER_CANCELLED"));
-      options.signal.addEventListener("abort", callerAbort, { once: true });
+      callerAbort = () => stop(reasonFromSignal(safeOptions.signal!, "CALLER_CANCELLED"));
+      safeOptions.signal.addEventListener("abort", callerAbort, { once: true });
     }
     if (safeOptions.parentSignal) {
       parentAbort = () => stop("PARENT_CANCELLED");
-      options.parentSignal.addEventListener("abort", parentAbort, { once: true });
+      safeOptions.parentSignal.addEventListener("abort", parentAbort, { once: true });
     }
 
     timeout = setTimeout(() => stop("POLICY_TIMEOUT"), effectiveTimeoutMs);
 
     try {
-      if (safeOptions.signal?.aborted) stop(reasonFromSignal(options.signal, "CALLER_CANCELLED"));
+      if (safeOptions.signal?.aborted) stop(reasonFromSignal(safeOptions.signal, "CALLER_CANCELLED"));
       if (safeOptions.parentSignal?.aborted) stop("PARENT_CANCELLED");
 
       const delegateOptions: PolicyEvaluationOptions = {
         signal: controller.signal,
-        ...(safeOptions.deadlineAt === undefined ? {} : { deadlineAt: options.deadlineAt })
+        ...(safeOptions.deadlineAt === undefined ? {} : { deadlineAt: safeOptions.deadlineAt })
       };
       const evaluation = Promise.resolve()
         .then(() => {
@@ -282,10 +284,10 @@ export class FailClosedPolicyEngine implements PolicyEngine {
       this.activeStops.delete(stop);
       if (timeout !== undefined) clearTimeout(timeout);
       if (callerAbort && safeOptions.signal) {
-        options.signal.removeEventListener("abort", callerAbort);
+        safeOptions.signal.removeEventListener("abort", callerAbort);
       }
       if (parentAbort && safeOptions.parentSignal) {
-        options.parentSignal.removeEventListener("abort", parentAbort);
+        safeOptions.parentSignal.removeEventListener("abort", parentAbort);
       }
     }
   }
