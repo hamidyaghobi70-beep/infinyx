@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { link, lstat, mkdir, open, readFile, realpath, unlink } from "node:fs/promises";
+import { link, lstat, mkdir, open, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 
 export interface PrivateBlobStoreOptions {
@@ -68,22 +68,13 @@ function metadataPath(root: string, tenantId: string, objectId: string): string 
   return path.join(root, tenantNamespace, objectId);
 }
 
-function comparableDirectoryPath(value: string): string {
-  let normalized = path.normalize(value);
-  if (process.platform === "win32") {
-    if (normalized.startsWith("\\\\?\\")) normalized = normalized.slice(4);
-    return normalized.toLowerCase();
-  }
-  return normalized;
-}
-
 async function assertRealDirectory(directory: string): Promise<void> {
   const info = await lstat(directory);
+  // Inspect the directory entry itself. realpath() also resolves legitimate
+  // operating-system aliases in parent paths (for example macOS /var -> /private/var),
+  // so comparing the entire resolved path would reject safe administrator paths.
   if (!info.isDirectory() || info.isSymbolicLink()) {
     throw new Error("Private blob storage path is not a real directory.");
-  }
-  if (comparableDirectoryPath(await realpath(directory)) !== comparableDirectoryPath(directory)) {
-    throw new Error("Private blob storage path resolves through a symbolic link.");
   }
 }
 
