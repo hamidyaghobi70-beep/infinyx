@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import type { AuthenticatedPrincipal } from "../authenticated-principal.js";
 import { getRinovyxCompanionCharacter } from "./character-profile.js";
 import type {
   RinovyxCompanionModelProvider,
@@ -18,9 +20,25 @@ export interface RinovyxCompanionBudgetPolicy {
   }): number;
 }
 
+export interface RinovyxCompanionUsageReservation {
+  readonly reservationId: string;
+  readonly state: "RESERVED" | "DISPATCHED" | "SETTLED" | "RELEASED" | "UNKNOWN_OUTCOME" | "RECONCILIATION_REQUIRED";
+  readonly providerId: string;
+  readonly modelId: string;
+  readonly maximumInputTokens: number;
+  readonly maximumOutputTokens: number;
+}
+export interface RinovyxCompanionUsageLedger {
+  reserve(input: { readonly principal: AuthenticatedPrincipal; readonly tenantId: string; readonly requestId: string; readonly requestFingerprint: string }): Promise<RinovyxCompanionUsageReservation | null>;
+  markDispatched(principal: AuthenticatedPrincipal, tenantId: string, reservationId: string): Promise<boolean>;
+  markUnknown(principal: AuthenticatedPrincipal, tenantId: string, reservationId: string): Promise<void>;
+  settle(input: { readonly principal: AuthenticatedPrincipal; readonly tenantId: string; readonly reservationId: string; readonly inputTokens: number; readonly outputTokens: number; readonly providerModel: string }): Promise<"SETTLED" | "RECONCILIATION_REQUIRED">;
+  releaseBeforeDispatch(input: { readonly principal: AuthenticatedPrincipal; readonly tenantId: string; readonly reservationId: string; readonly evidence: string }): Promise<void>;
+}
 export interface RinovyxCompanionConversationOptions {
   readonly provider: RinovyxCompanionModelProvider;
   readonly usageSink?: RinovyxCompanionUsageSink;
+  readonly usageLedger?: RinovyxCompanionUsageLedger;
   readonly budget: RinovyxCompanionBudgetPolicy;
   readonly now?: () => Date;
   readonly maxMessageCharacters?: number;
@@ -66,6 +84,7 @@ export class RinovyxCompanionConversation {
   private readonly options: {
     readonly provider: RinovyxCompanionModelProvider;
     readonly usageSink?: RinovyxCompanionUsageSink;
+    readonly usageLedger?: RinovyxCompanionUsageLedger;
     readonly budget: RinovyxCompanionBudgetPolicy;
     readonly now: () => Date;
     readonly maxMessageCharacters: number;
@@ -135,6 +154,43 @@ export class RinovyxCompanionConversation {
       };
     }
 
+    let reservation: RinovyxCompanionUsageReservation | null = null;
+    const ledger = this.options.usageLedger;
+    if (ledger) {
+      if (!request.principal || request.principal.userId !== request.userId || !request.tenantId || !request.requestId ||
+          !this.options.provider.providerId || !this.options.provider.modelIdForTier) {
+        return { characterId: character.id, characterName: character.displayName, reply: "فضای کاری یا شناسهٔ امن درخواست مشخص نیست.", modelTier: null, status: "provider_unavailable", usageRecorded: false };
+      }
+      const requestFingerprint = createHash("sha256").update(JSON.stringify({
+        tenantId: request.tenantId, userId: request.userId, characterId: request.characterId, message, history
+      })).digest("hex");
+      try {
+        reservation = await ledger.reserve({ principal: request.principal, tenantId: request.tenantId, requestId: request.requestId, requestFingerprint });
+      } catch {
+        return { characterId: character.id, characterName: character.displayName, reply: "کنترل مالی درخواست در دسترس نیست؛ ارسال انجام نشد.", modelTier: null, status: "provider_unavailable", usageRecorded: false };
+      }
+      if (!reservation) {
+        return { characterId: character.id, characterName: character.displayName, reply: "سقف مصرف مجاز فعلاً اجازهٔ درخواست تازه نمی‌دهد.", modelTier: null, status: "budget_protected", usageRecorded: false };
+      }
+      if (reservation.state !== "RESERVED") {
+        return { characterId: character.id, characterName: character.displayName, reply: "این درخواست قبلاً ثبت یا ارسال شده است و دوباره ارسال نمی‌شود.", modelTier: null, status: "request_not_replayed", usageRecorded: false };
+      }
+      if (reservation.providerId !== this.options.provider.providerId ||
+          reservation.modelId !== this.options.provider.modelIdForTier(tier) ||
+          estimatedInputTokens > reservation.maximumInputTokens || this.options.maxOutputTokens > reservation.maximumOutputTokens) {
+        try {
+          await ledger.releaseBeforeDispatch({ principal: request.principal, tenantId: request.tenantId, reservationId: reservation.reservationId, evidence: "provider-model-or-token-ceiling-mismatch" });
+        } catch { /* Keep the un-dispatched reservation protected. */ }
+        return { characterId: character.id, characterName: character.displayName, reply: "تنظیم مدل با سیاست مالی پایگاه داده یکسان نیست؛ درخواست ارسال نشد.", modelTier: null, status: "provider_unavailable", usageRecorded: false };
+      }
+      try {
+        const dispatched = await ledger.markDispatched(request.principal, request.tenantId, reservation.reservationId);
+        if (!dispatched) return { characterId: character.id, characterName: character.displayName, reply: "این درخواست قبلاً در حال پردازش است و دوباره ارسال نمی‌شود.", modelTier: null, status: "request_not_replayed", usageRecorded: false };
+      } catch {
+        try { await ledger.markUnknown(request.principal, request.tenantId, reservation.reservationId); } catch { /* Keep protected. */ }
+        return { characterId: character.id, characterName: character.displayName, reply: "وضعیت ثبت ارسال نامشخص است؛ درخواست متوقف شد.", modelTier: null, status: "provider_unavailable", usageRecorded: false };
+      }
+    }
     try {
       const result = await this.options.provider.generate({
         modelTier: tier,
@@ -148,7 +204,17 @@ export class RinovyxCompanionConversation {
         throw new Error("Invalid model response.");
       }
 
-      let usageRecorded = false;
+      if (ledger && reservation && request.principal && request.tenantId) {
+        let settlement: "SETTLED" | "RECONCILIATION_REQUIRED";
+        try {
+          settlement = await ledger.settle({ principal: request.principal, tenantId: request.tenantId, reservationId: reservation.reservationId, inputTokens: result.inputTokens, outputTokens: result.outputTokens, providerModel: result.providerModel });
+        } catch {
+          try { await ledger.markUnknown(request.principal, request.tenantId, reservation.reservationId); } catch { /* Keep protected. */ }
+          return { characterId: character.id, characterName: character.displayName, reply: "ثبت قطعی مصرف کامل نشد؛ نتیجه برای جلوگیری از پاسخ بدون سند مالی منتشر نمی‌شود.", modelTier: null, status: "provider_unavailable", usageRecorded: false };
+        }
+        if (settlement !== "SETTLED") return { characterId: character.id, characterName: character.displayName, reply: "اختلافی در سقف مصرف ثبت شده و نیازمند بررسی مالی است.", modelTier: null, status: "usage_reconciliation_required", usageRecorded: true };
+      }
+      let usageRecorded = Boolean(ledger && reservation);
       if (this.options.usageSink) {
         try {
           await this.options.usageSink.record({
@@ -177,6 +243,9 @@ export class RinovyxCompanionConversation {
         usageRecorded
       };
     } catch {
+      if (ledger && reservation && request.principal && request.tenantId) {
+        try { await ledger.markUnknown(request.principal, request.tenantId, reservation.reservationId); } catch { /* Unknown outcomes remain protected. */ }
+      }
       return {
         characterId: character.id,
         characterName: character.displayName,
