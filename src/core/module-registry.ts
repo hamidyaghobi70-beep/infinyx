@@ -1,3 +1,4 @@
+import { types } from "node:util";
 import type { CoreModule } from "./contracts.js";
 import { CoreError } from "./core-error.js";
 
@@ -99,7 +100,7 @@ export class ModuleRegistry {
 
   register(module: CoreModule): CoreModule {
     try {
-      if ((typeof module !== "object" && typeof module !== "function") || module === null) {
+      if ((typeof module !== "object" && typeof module !== "function") || module === null || types.isProxy(module)) {
         throw invalidModule();
       }
 
