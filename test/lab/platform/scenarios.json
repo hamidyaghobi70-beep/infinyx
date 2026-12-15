@@ -2,7 +2,7 @@
   {
     "id": "agent-persona-isolation",
     "group": "persona",
-    "description": "HANA, HAMID and RINA scope separation and draft-only authority.",
+    "description": "Companion persona isolation, tenant separation and draft-only authority.",
     "file": "test/lab/rinovyx-agent-lab.test.ts"
   },
   {
