@@ -67,6 +67,12 @@ describe("companion memory document boundary", () => {
       ...validDocument, updatedAt: "2026-02-30T12:00:00.000Z"
     })).toThrow();
     expect(() => parseCompanionMemoryDocument({
+      ...validDocument, updatedAt: "2026-12-15T12:00:00Z"
+    })).toThrow();
+    expect(() => parseCompanionMemoryDocument({
+      ...validDocument, updatedAt: "2026-12-15T12:00:00+03:30"
+    })).toThrow();
+    expect(() => parseCompanionMemoryDocument({
       ...validDocument, unexpected: true
     })).toThrow();
     expect(() => parseCompanionMemoryDocument({
