@@ -73,13 +73,14 @@ exports.up = pgm => {
     SET row_security = off
     AS $function$
     DECLARE existing public.rinovyx_agentic_engine_operations%ROWTYPE;
+      matching_rows integer;
     BEGIN
       IF requested_tenant_id IS NULL OR
          current_setting('app.tenant_id', true) IS DISTINCT FROM requested_tenant_id OR
          NULLIF(current_setting('app.user_id', true), '') IS NULL OR
          requested_operation_id IS NULL OR length(trim(requested_operation_id)) NOT BETWEEN 1 AND 200 OR
          requested_idempotency_key IS NULL OR length(trim(requested_idempotency_key)) NOT BETWEEN 1 AND 200 OR
-         requested_operation NOT IN ('marketing_draft','performance_report') OR
+         requested_operation IS NULL OR requested_operation NOT IN ('marketing_draft','performance_report') OR
          requested_request_fingerprint IS NULL OR requested_request_fingerprint !~ '^[a-f0-9]{64}$' OR
          requested_reservation_id IS NULL THEN
         RAISE EXCEPTION 'Agentic operation reservation authorization or input invalid' USING ERRCODE = '42501';
@@ -92,14 +93,18 @@ exports.up = pgm => {
         requested_idempotency_key,requested_operation,requested_request_fingerprint
       ) ON CONFLICT DO NOTHING;
 
+      SELECT count(*) INTO matching_rows
+        FROM public.rinovyx_agentic_engine_operations
+       WHERE tenant_id=requested_tenant_id
+         AND (idempotency_key=requested_idempotency_key OR operation_id=requested_operation_id);
+      IF matching_rows <> 1 THEN
+        RAISE EXCEPTION 'Agentic operation idempotency or operation identifier conflict' USING ERRCODE = '23505';
+      END IF;
       SELECT * INTO existing
         FROM public.rinovyx_agentic_engine_operations
        WHERE tenant_id=requested_tenant_id
          AND (idempotency_key=requested_idempotency_key OR operation_id=requested_operation_id)
        FOR UPDATE;
-      IF NOT FOUND THEN
-        RAISE EXCEPTION 'Agentic operation reservation could not be resolved' USING ERRCODE = '40001';
-      END IF;
       IF existing.idempotency_key <> requested_idempotency_key OR
          existing.operation_id <> requested_operation_id OR
          existing.operation <> requested_operation OR
