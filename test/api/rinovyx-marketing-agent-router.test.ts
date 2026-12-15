@@ -258,8 +258,8 @@ describe("RINOVYX marketing agent API boundary", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.draft.agent).toBe("RINOVYX Smart Marketing Agent");
-    expect(response.body.draft.character).toBe("hamid");
-    expect(response.body.draft.characterName).toBe("حمید");
+    expect(response.body.draft.character).toBe("hanieh");
+    expect(response.body.draft.characterName).toBe("هانیه");
     expect(response.body.draft.caption).toContain("سلام دوست عزیزم");
     expect(response.body.draft.mode).toBe("local_rules_no_external_ai");
     expect(response.body.draft.reviewStatus).toBe("approved");
@@ -319,8 +319,8 @@ describe("RINOVYX marketing agent API boundary", () => {
     });
   });
 
-  it("accepts canonical Hana and Hamid identifiers at the API boundary", async () => {
-    for (const [character, expectedName] of [["hana", "هانا"], ["hamid", "حمید"]] as const) {
+  it("accepts canonical Haniyeh and normalizes legacy selectors at the API boundary", async () => {
+    for (const character of ["hanieh", "hana", "hamid", "rina", "ario"] as const) {
       const { pool } = createMarketingPool("manager");
       const app = await createApp(pool);
       const response = await request(app).post("/marketing/agent/draft")
@@ -328,25 +328,8 @@ describe("RINOVYX marketing agent API boundary", () => {
         .set("Idempotency-Key", "draft-test-" + randomUUID())
         .send({ productId, channel: "instagram", character });
       expect(response.status).toBe(200);
-      expect(response.body.draft.character).toBe(character);
-      expect(response.body.draft.characterName).toBe(expectedName);
-    }
-  });
-
-  it("maps legacy persona aliases to canonical public persona identifiers", async () => {
-    for (const [alias, canonical, expectedName] of [
-      ["rina", "hana", "هانا"],
-      ["ario", "hamid", "حمید"]
-    ] as const) {
-      const { pool } = createMarketingPool("manager");
-      const app = await createApp(pool);
-      const response = await request(app).post("/marketing/agent/draft")
-        .query({ tenantId })
-        .set("Idempotency-Key", "draft-test-" + randomUUID())
-        .send({ productId, channel: "instagram", character: alias });
-      expect(response.status).toBe(200);
-      expect(response.body.draft.character).toBe(canonical);
-      expect(response.body.draft.characterName).toBe(expectedName);
+      expect(response.body.draft.character).toBe("hanieh");
+      expect(response.body.draft.characterName).toBe("هانیه");
     }
   });
 
