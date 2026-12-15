@@ -257,3 +257,117 @@ describe("server runtime configuration boundary", () => {
     expect(setup.core.initialize).not.toHaveBeenCalled();
   });
 });
+
+describe("server runtime dependency trust boundary", () => {
+  it("rejects proxied options before invoking any proxy trap", async () => {
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("server runtime options trap must not run");
+    };
+    const options = new Proxy({}, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap,
+      get: trap
+    });
+    await expect(startServerRuntime(options as never)).rejects.toThrow(/plain data object/i);
+    expect(trapCalls).toBe(0);
+  });
+
+  it("rejects accessor-backed options without invoking getters", async () => {
+    const setup = fixture();
+    let getterCalls = 0;
+    const options = {
+      app: { listen: setup.listen } as unknown as Express,
+      core: setup.core,
+      process: setup.fakeProcess as unknown as NodeJS.Process,
+      exit: setup.exit,
+      logger: setup.logger,
+      port: 3_000,
+      environment: "test"
+    };
+    Object.defineProperty(options, "host", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return "127.0.0.1";
+      }
+    });
+    await expect(startServerRuntime(options as never)).rejects.toThrow(/data properties/i);
+    expect(getterCalls).toBe(0);
+    expect(setup.fakeProcess.eventNames()).toEqual([]);
+  });
+
+  it("rejects proxied nested dependencies and callable methods before startup", async () => {
+    const setup = fixture();
+    const base = {
+      app: { listen: setup.listen } as unknown as Express,
+      core: setup.core,
+      process: setup.fakeProcess as unknown as NodeJS.Process,
+      exit: setup.exit,
+      logger: setup.logger,
+      host: "127.0.0.1",
+      port: 3_000,
+      environment: "test"
+    };
+    const proxiedApp = new Proxy(base.app, {});
+    await expect(startServerRuntime({ ...base, app: proxiedApp }))
+      .rejects.toThrow(/app dependency is invalid/i);
+
+    const proxiedListen = new Proxy(setup.listen, {
+      apply() { throw new Error("listen Proxy must not run"); }
+    });
+    await expect(startServerRuntime({
+      ...base,
+      app: { listen: proxiedListen } as unknown as Express
+    })).rejects.toThrow(/app method/i);
+
+    expect(setup.fakeProcess.eventNames()).toEqual([]);
+    expect(setup.core.initialize).not.toHaveBeenCalled();
+  });
+
+  it("uses captured immutable startup dependencies after caller mutation", async () => {
+    const fakeProcess = new FakeProcess();
+    const server = {
+      listening: true,
+      close: (callback: (error?: Error) => void) => callback(),
+      closeAllConnections: () => undefined
+    } as unknown as Server;
+    const originalListen = vi.fn(() => server);
+    const originalInitialize = vi.fn(async () => undefined);
+    const originalStart = vi.fn(async () => undefined);
+    const originalStop = vi.fn(async () => undefined);
+    const app = { listen: originalListen };
+    const core = {
+      initialize: originalInitialize,
+      start: originalStart,
+      stop: originalStop
+    };
+    const logger = { info: vi.fn(), error: vi.fn() };
+    const options = {
+      app: app as unknown as Express,
+      core: core as unknown as CoreEngine,
+      process: fakeProcess as unknown as NodeJS.Process,
+      exit: vi.fn(),
+      logger,
+      host: "127.0.0.1",
+      port: 3_000,
+      environment: "test"
+    };
+
+    const startup = startServerRuntime(options);
+    app.listen = vi.fn(() => { throw new Error("mutated listen must not run"); });
+    core.initialize = vi.fn(async () => { throw new Error("mutated initialize must not run"); });
+    options.host = "attacker.invalid";
+    options.port = 65_535;
+
+    const runtime = await startup;
+    expect(originalInitialize).toHaveBeenCalledOnce();
+    expect(originalStart).toHaveBeenCalledOnce();
+    expect(originalListen).toHaveBeenCalledOnce();
+    expect(originalListen).toHaveBeenCalledWith(3_000, "127.0.0.1", expect.any(Function));
+    await runtime.shutdown();
+    expect(originalStop).toHaveBeenCalledOnce();
+  });
+});
