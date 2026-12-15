@@ -61,7 +61,7 @@ describe("VersionedCompanionMemoryConsentStore", () => {
   it("refuses unverified evidence and does not persist an event", async () => {
     const memory = createVersionedMemory();
     const store = new VersionedCompanionMemoryConsentStore(options(memory, false));
-    await expect(store.record({ ...scope, action: "granted", evidence: true })).rejects.toThrow(/evidence/);
+    await expect(store.record({ ...scope, action: "granted", purpose: "memory_read", evidence: true })).rejects.toThrow(/evidence/);
     await expect(store.history(scope)).resolves.toEqual({ schemaVersion: 1, events: [] });
   });
 
@@ -95,7 +95,7 @@ describe("VersionedCompanionMemoryConsentStore", () => {
   it("fails closed on malformed persisted history and rejects duplicate event IDs", async () => {
     const memory = createVersionedMemory();
     const store = new VersionedCompanionMemoryConsentStore(options(memory));
-    await store.record({ ...scope, action: "granted", evidence: "ok" });
+    await store.record({ ...scope, action: "granted", purpose: "memory_read", evidence: "ok" });
     const history = await store.history(scope);
     expect(history.events).toHaveLength(1);
     // Corruption is represented by a backing-store replacement, not by a public write API.
@@ -118,7 +118,7 @@ describe("VersionedCompanionMemoryConsentStore", () => {
     const store = new VersionedCompanionMemoryConsentStore({
       ...options(createVersionedMemory()), scopeResolver: { resolve }
     });
-    await expect(store.record({ ...scope, action: "granted", evidence: null, userId: "" })).rejects.toThrow();
+    await expect(store.record({ ...scope, action: "granted", purpose: "memory_read", evidence: null, userId: "" })).rejects.toThrow();
     expect(resolve).not.toHaveBeenCalled();
   });
 
@@ -129,7 +129,7 @@ describe("VersionedCompanionMemoryConsentStore", () => {
     for (let i = 0; i < 256; i += 1) {
       await store.record({ ...scope, action: i % 2 === 0 ? "granted" : "revoked", purpose: "memory_read", evidence: "verified" });
     }
-    await expect(store.record({ ...scope, action: "revoked", evidence: "verified" })).rejects.toThrow(/full/);
+    await expect(store.record({ ...scope, action: "revoked", purpose: "memory_read", evidence: "verified" })).rejects.toThrow(/full/);
     await expect(store.history(scope)).resolves.toMatchObject({ events: { length: 256 } });
   });
 });
