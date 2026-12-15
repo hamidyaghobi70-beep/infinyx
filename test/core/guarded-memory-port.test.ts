@@ -1,4 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   EventBusPort,
   MemoryPort,
@@ -21,6 +24,7 @@ import type {
   GuardedMemoryPortOptions
 } from "../../src/core/guarded-memory-port.js";
 import { InMemoryMemoryStore } from "../../src/core/in-memory-memory-store.js";
+import { SQLiteVersionedMemoryStore } from "../../src/core/sqlite-memory-store.js";
 import { MemoryAccessError } from "../../src/core/memory-error.js";
 
 const allowAll: PolicyEngine = {
@@ -29,6 +33,13 @@ const allowAll: PolicyEngine = {
 
 const scopeA: MemoryScope = { tenantId: "tenant-a", actorId: "actor-1", moduleId: "module-x" };
 const scopeB: MemoryScope = { tenantId: "tenant-b", actorId: "actor-2", moduleId: "module-x" };
+const temporaryDirectories: string[] = [];
+
+afterEach(() => {
+  for (const directory of temporaryDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 function createAuditPort(bus: EventBusPort): MemoryAuditPort {
   if (typeof bus.publishIfSubscribed !== "function") {
@@ -104,26 +115,33 @@ describe("GuardedMemoryPort — data handling", () => {
   });
 
   it("returns a detached deeply immutable snapshot from versioned reads", async () => {
-    const { guard } = setup();
-    const address = { namespace: "notes", key: "versioned-snapshot" };
-    const original = { nested: { values: [1, 2] } };
+    const directory = mkdtempSync(join(tmpdir(), "infinyx-versioned-snapshot-"));
+    temporaryDirectories.push(directory);
+    const store = new SQLiteVersionedMemoryStore(join(directory, "memory.sqlite"));
+    const { guard } = setup({ store });
+    try {
+      const address = { namespace: "notes", key: "versioned-snapshot" };
+      const original = { nested: { values: [1, 2] } };
 
-    await guard.writeIf(address, original, 0);
-    original.nested.values.push(3);
+      await guard.writeIf(address, original, 0);
+      original.nested.values.push(3);
 
-    const first = await guard.readVersioned(address);
-    expect(first.exists).toBe(true);
-    if (!first.exists) throw new Error("Expected the versioned value to exist.");
-    const value = first.value as typeof original;
-    expect(value).toEqual({ nested: { values: [1, 2] } });
-    expect(Object.isFrozen(value)).toBe(true);
-    expect(Object.isFrozen(value.nested)).toBe(true);
-    expect(Object.isFrozen(value.nested.values)).toBe(true);
-    expect(() => value.nested.values.push(99)).toThrow(TypeError);
-    expect(await guard.readVersioned(address)).toMatchObject({
-      exists: true,
-      value: { nested: { values: [1, 2] } }
-    });
+      const first = await guard.readVersioned(address);
+      expect(first.exists).toBe(true);
+      if (!first.exists) throw new Error("Expected the versioned value to exist.");
+      const value = first.value as typeof original;
+      expect(value).toEqual({ nested: { values: [1, 2] } });
+      expect(Object.isFrozen(value)).toBe(true);
+      expect(Object.isFrozen(value.nested)).toBe(true);
+      expect(Object.isFrozen(value.nested.values)).toBe(true);
+      expect(() => value.nested.values.push(99)).toThrow(TypeError);
+      expect(await guard.readVersioned(address)).toMatchObject({
+        exists: true,
+        value: { nested: { values: [1, 2] } }
+      });
+    } finally {
+      store.close();
+    }
   });
 
   it("returns null for missing entries and treats deleting a missing entry as a no-op", async () => {
