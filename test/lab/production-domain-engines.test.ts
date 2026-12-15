@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { respondLocally } from "../../src/core/rinovyx-companion/local-responder.js";
-import { createRinovyxGrowthUrl, createRinovyxQrSvg, parseRinovyxGrowthTouch, recordRinovyxAttribution } from "../../src/core/rinovyx-growth-engine.js";
+import { buildRinovyxGrowthUrl, createRinovyxQrSvg, parseRinovyxGrowthTouch, recordRinovyxAttribution } from "../../src/core/rinovyx-growth-engine.js";
 import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-agent.js";
 import { createRinovyxSalesReplySuggestion } from "../../src/core/rinovyx-sales-assistant.js";
 import { RinovyxLocalAgentOrchestrator } from "../../src/core/rinovyx-local-agent-orchestrator.js";
