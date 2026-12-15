@@ -155,7 +155,9 @@ export class CoreEngine {
   private lifecycle: CoreLifecycleState = "created";
   private readonly moduleStates = new Map<string, ModuleLifecycleState>();
   private initializedModules: CoreModule[] = [];
-  private readonly cleanupInFlight = new Map<string, Promise<void>>();\n  private readonly cleanupPhase = new Map<string, "stop" | "memory" | "complete">();\n  private readonly completedStopHooks = new Set<string>();
+  private readonly cleanupInFlight = new Map<string, Promise<void>>();
+  private readonly cleanupPhase = new Map<string, "stop" | "memory" | "complete">();
+  private readonly completedStopHooks = new Set<string>();
   private readonly cleanupContext = new AsyncLocalStorage<CleanupExecutionContext>();
   private stopPromise: Promise<void> | undefined;
   private shutdownDeadlineAt: number | undefined;
