@@ -1,4 +1,5 @@
 import { respondLocally } from "../../../src/core/rinovyx-companion/local-responder.js";
+import { createRinovyxAcquisitionFollowUpPlan } from "../../../src/core/rinovyx-acquisition-follow-up-agent.js";
 import { RinovyxCompanionConversation } from "../../../src/core/rinovyx-companion/conversation.js";
 import { buildRinovyxGrowthUrl, createRinovyxQrSvg, parseRinovyxGrowthTouch, recordRinovyxAttribution } from "../../../src/core/rinovyx-growth-engine.js";
 import { createRinovyxMarketingDraft } from "../../../src/core/rinovyx-marketing-agent.js";
@@ -92,6 +93,22 @@ export function createRinovyxDomainEngineLabAdapters(): readonly LabModuleAdapte
     adapter("local-agent-orchestrator", ["local-agent-dispatch"], (context) => {
       const result = new RinovyxLocalAgentOrchestrator().run({ agent: "marketing", context: product });
       context.state.set("rinovyx.engine.local-agent-orchestrator", result);
+    }),
+    adapter("acquisition-follow-up-engine", ["acquisition-follow-up-plan", "recovery-suggestion"], (context) => {
+      const result = createRinovyxAcquisitionFollowUpPlan({
+        customerName: "مخاطب آزمایشگاه",
+        recordType: "lead",
+        source: "instagram",
+        createdAt: "2026-12-15T08:00:00.000Z",
+        now: "2026-12-15T10:00:00.000Z",
+        openFollowUpCount: 0,
+        lastCompletedFollowUpAt: null,
+        hasOrder: false
+      });
+      if (result.taskCreated || result.messageSent || !result.sellerApprovalRequired) {
+        throw new Error("Acquisition follow-up engine exceeded its suggestion-only authority.");
+      }
+      context.state.set("rinovyx.engine.acquisition-follow-up-engine", result);
     }),
     adapter("growth-engine", ["growth-attribution", "growth-qr"], (context) => {
       const code = "ABCDEFGHJKLMNPQR";
