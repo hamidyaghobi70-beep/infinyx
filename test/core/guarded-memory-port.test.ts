@@ -149,6 +149,19 @@ describe("GuardedMemoryPort — tenant isolation", () => {
     expect(await b.read(address)).toEqual({ owner: "b" });
   });
 
+  it("isolates identical memory addresses across modules within one tenant", async () => {
+    const shared = new InMemoryMemoryStore();
+    const first = setup({ store: shared, scope: { ...scopeA, moduleId: "hana-engine" } }).guard;
+    const second = setup({ store: shared, scope: { ...scopeA, moduleId: "hamid-engine" } }).guard;
+    const address = { namespace: "conversation", key: "latest" };
+
+    await first.write(address, { private: "hana-only" });
+    await expect(second.read(address)).resolves.toBeNull();
+    await expect(first.read(address)).resolves.toEqual({ private: "hana-only" });
+    expect(shared.addresses()).toHaveLength(1);
+    expect(shared.addresses()[0]?.namespace).toBe("tenant-a/hana-engine/conversation");
+  });
+
   it("cannot be made to collide through slash-containing tenant or namespace values", async () => {
     const shared = new InMemoryMemoryStore();
     const first = setup({
@@ -176,7 +189,7 @@ describe("GuardedMemoryPort — tenant isolation", () => {
 
     const [raw] = shared.addresses();
     expect(raw?.namespace.startsWith("tenant-a/")).toBe(true);
-    expect(raw?.namespace).toBe("tenant-a/tenant-b%2Fprofile");
+    expect(raw?.namespace).toBe("tenant-a/module-x/tenant-b%2Fprofile");
   });
 });
 
@@ -469,7 +482,7 @@ describe("GuardedMemoryPort — input validation", () => {
 
     await guard.write({ namespace: " padded ", key: " key " }, 1);
 
-    expect(memoryStore.addresses()[0]).toEqual({ namespace: "tenant-a/%20padded%20", key: " key " });
+    expect(memoryStore.addresses()[0]).toEqual({ namespace: "tenant-a/module-x/%20padded%20", key: " key " });
   });
 
   it.each([
