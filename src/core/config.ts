@@ -45,6 +45,13 @@ const environmentSchema = z.object({
   }
 
   if (config.RINOVYX_LLM_ENABLED) {
+    if (!config.RINOVYX_AUTHENTICATED_API_ENABLED) {
+      context.addIssue({
+        code: "custom",
+        path: ["RINOVYX_AUTHENTICATED_API_ENABLED"],
+        message: "The companion model may only run behind the authenticated private API."
+      });
+    }
     const requiredLlm: Array<keyof typeof config> = [
       "RINOVYX_LLM_BASE_URL",
       "RINOVYX_LLM_API_KEY",
