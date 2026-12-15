@@ -3,7 +3,8 @@ import {
   TenantAuthorizationError,
   TenantPersistenceError,
   type TenantSqlPool,
-  type TenantSqlClient
+  type TenantSqlClient,
+  type TenantTransaction
 } from "../../src/persistence/tenant-transaction.js";
 import { withRinovyxApiKeyTenantTransaction } from "../../src/persistence/rinovyx-api-key-tenant-transaction.js";
 
@@ -98,7 +99,7 @@ describe("RINOVYX API-key tenant transaction boundary", () => {
 
   it("invalidates the transaction handle after commit", async () => {
     const db = fakePool();
-    let retained: Parameters<Parameters<typeof withRinovyxApiKeyTenantTransaction>[3]>[0] | undefined;
+    let retained: TenantTransaction | undefined;
     await withRinovyxApiKeyTenantTransaction(
       db.pool, credential, "marketing.draft",
       async transaction => { retained = transaction; }
