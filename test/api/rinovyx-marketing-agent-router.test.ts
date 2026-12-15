@@ -157,6 +157,7 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
     release: () => undefined
   };
   return {
+    agenticOperations,
     pool: {
       connect: async () => client,
       query: async (sql: string, values?: readonly unknown[]) => client.query(sql, values)
@@ -282,6 +283,25 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(statements.at(-1)).toBe("COMMIT");
   });
 
+  it("replays the persisted draft for the same tenant-scoped idempotency key without a second dispatch", async () => {
+    const { pool, statements, agenticOperations } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const idempotencyKey = "replay-test-" + randomUUID();
+    const first = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .set("Idempotency-Key", idempotencyKey)
+      .send({ productId, channel: "instagram" });
+    const replay = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .set("Idempotency-Key", idempotencyKey)
+      .send({ productId, channel: "instagram" });
+    expect(first.status).toBe(200);
+    expect(replay.status).toBe(200);
+    expect(replay.body.draft).toEqual(first.body.draft);
+    expect(agenticOperations.size).toBe(1);
+    expect(statements.filter(sql => sql.includes("rinovyx_agentic_engine_mark_dispatched"))).toHaveLength(1);
+  });
+
   it("uses the seller-selected marketing objective in the strategy response", async () => {
     const { pool } = createMarketingPool("manager");
     const app = await createApp(pool);
@@ -305,6 +325,7 @@ describe("RINOVYX marketing agent API boundary", () => {
       const app = await createApp(pool);
       const response = await request(app).post("/marketing/agent/draft")
         .query({ tenantId })
+        .set("Idempotency-Key", "draft-test-" + randomUUID())
         .send({ productId, channel: "instagram", character });
       expect(response.status).toBe(200);
       expect(response.body.draft.character).toBe(character);
@@ -321,6 +342,7 @@ describe("RINOVYX marketing agent API boundary", () => {
       const app = await createApp(pool);
       const response = await request(app).post("/marketing/agent/draft")
         .query({ tenantId })
+        .set("Idempotency-Key", "draft-test-" + randomUUID())
         .send({ productId, channel: "instagram", character: alias });
       expect(response.status).toBe(200);
       expect(response.body.draft.character).toBe(canonical);
@@ -364,6 +386,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = await createApp(pool);
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId: foreignTenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "instagram" });
 
     expect(response.status).toBe(404);
