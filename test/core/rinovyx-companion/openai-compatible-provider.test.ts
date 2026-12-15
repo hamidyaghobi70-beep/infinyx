@@ -50,6 +50,7 @@ describe("OpenAI-compatible companion provider", () => {
       }), { status: 200 });
     });
     const provider = new OpenAiCompatibleCompanionProvider({
+      providerId: "test-provider",
       baseUrl: "https://api.example.test/v1",
       apiKey: "server-secret",
       efficientModel: "fast-model",
