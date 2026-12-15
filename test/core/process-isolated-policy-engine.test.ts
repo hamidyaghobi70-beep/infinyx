@@ -299,3 +299,41 @@ describe("ProcessIsolatedPolicyEngine", () => {
   });
 
 });
+
+describe("ProcessIsolatedPolicyEngine configuration trust boundary", () => {
+  it("rejects Proxy and accessor-backed options without invoking traps or getters", () => {
+    let trapCalls = 0;
+    let getterCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("process policy options Proxy trap must not execute");
+    };
+    const proxied = new Proxy({ moduleUrl: fixtureUrl }, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    const accessor = Object.defineProperty({}, "moduleUrl", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return fixtureUrl;
+      }
+    });
+    expect(() => new ProcessIsolatedPolicyEngine(proxied as never)).toThrow(/plain data record/i);
+    expect(() => new ProcessIsolatedPolicyEngine(accessor as never)).toThrow(/own enumerable data properties/i);
+    expect(trapCalls).toBe(0);
+    expect(getterCalls).toBe(0);
+  });
+
+  it("enforces explicit concurrency and child-memory resource ceilings", () => {
+    expect(() => new ProcessIsolatedPolicyEngine({
+      moduleUrl: fixtureUrl,
+      maxConcurrent: 65
+    })).toThrow(/resource bounds/i);
+    expect(() => new ProcessIsolatedPolicyEngine({
+      moduleUrl: fixtureUrl,
+      maxOldSpaceSizeMb: 4_097
+    })).toThrow(/resource bounds/i);
+  });
+});
