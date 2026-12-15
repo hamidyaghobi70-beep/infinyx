@@ -1,9 +1,12 @@
 import type { CoreModule, ModuleContext } from "./contracts.js";
+import { isAuthenticatedPrincipal, type AuthenticatedPrincipal } from "./authenticated-principal.js";
 
 export interface IntelligenceTaskRequest {
   readonly requestId: string;
   /** Must be copied from a verified authentication context by the host. */
   readonly principalId: string;
+  /** Present in production dispatches; the object must carry the private verified-principal marker. */
+  readonly principal?: AuthenticatedPrincipal;
   readonly tenantId: string;
   readonly agentId: string;
   readonly capability: string;
@@ -28,6 +31,7 @@ export interface IntelligenceAgentPort {
 
 export interface IntelligenceAuthorizationRequest {
   readonly principalId: string;
+  readonly principal?: AuthenticatedPrincipal;
   readonly tenantId: string;
   readonly agentId: string;
   readonly capability: string;
@@ -46,6 +50,24 @@ export type IntelligenceTaskResult =
   | { readonly status: "unavailable"; readonly requestId: string; readonly reason: "agent_missing" | "capability_missing" }
   | { readonly status: "cancelled"; readonly requestId: string }
   | { readonly status: "failed"; readonly requestId: string; readonly reason: "agent_execution_failed" };
+
+
+export type AuthenticatedIntelligenceTaskInput = Omit<IntelligenceTaskRequest, "principalId" | "principal">;
+
+/** Builds an immutable dispatch request from a principal verified by the auth layer. */
+export function createAuthenticatedIntelligenceTaskRequest(
+  principal: AuthenticatedPrincipal,
+  request: AuthenticatedIntelligenceTaskInput
+): IntelligenceTaskRequest {
+  if (!isAuthenticatedPrincipal(principal)) {
+    throw new TypeError("A verified authenticated principal is required.");
+  }
+  return Object.freeze({
+    ...request,
+    principalId: principal.userId,
+    principal
+  });
+}
 
 const ID = /^[a-z][a-z0-9-]{1,63}$/u;
 const REQUEST_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
@@ -166,7 +188,7 @@ export class IntelligenceCore implements CoreModule {
       return { status: "unavailable", requestId, reason: "agent_missing" };
     }
     if (!isPlainRecord(value)) return { status: "failed", requestId, reason: "agent_execution_failed" };
-    const allowedKeys = new Set(["requestId", "principalId", "tenantId", "agentId", "capability", "input", "signal"]);
+    const allowedKeys = new Set(["requestId", "principalId", "principal", "tenantId", "agentId", "capability", "input", "signal"]);
     const descriptors = Object.getOwnPropertyDescriptors(value);
     if (Reflect.ownKeys(descriptors).some((key) => {
       if (typeof key !== "string" || !allowedKeys.has(key)) return true;
@@ -178,6 +200,7 @@ export class IntelligenceCore implements CoreModule {
     const data = Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value])) as Record<string, unknown>;
     if (typeof data.requestId !== "string" || !REQUEST_ID.test(data.requestId) ||
         typeof data.principalId !== "string" || !PRINCIPAL_ID.test(data.principalId) ||
+        (data.principal !== undefined && (!isAuthenticatedPrincipal(data.principal) || data.principal.userId !== data.principalId)) ||
         typeof data.tenantId !== "string" || !/^[0-9a-f-]{16,64}$/iu.test(data.tenantId) ||
         typeof data.agentId !== "string" || !ID.test(data.agentId) ||
         typeof data.capability !== "string" || !ID.test(data.capability) ||
@@ -201,6 +224,7 @@ export class IntelligenceCore implements CoreModule {
       try {
         authorized = await this.authorization.authorize({
           principalId: data.principalId,
+          ...(data.principal === undefined ? {} : { principal: data.principal as AuthenticatedPrincipal }),
           tenantId: data.tenantId,
           agentId: data.agentId,
           capability: data.capability,
