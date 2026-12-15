@@ -38,7 +38,8 @@ describe("production RINOVYX domain engines in the local lab", () => {
     expect(lab.core.getModules().map((module) => module.id)).toEqual(["agent", "intelligence-core"]);
     expect(lab.intelligenceCore.registeredAgents.map((agent) => agent.id)).toEqual([
       "general-agent", "companion-local", "marketing-agent", "sales-assistant",
-      "analytics-agent", "acquisition-follow-up", "growth-engine"
+      "analytics-agent", "acquisition-follow-up", "growth-engine",
+      "local-agent-orchestrator", "companion-conversation"
     ]);
     await expect(lab.intelligenceCore.execute({
       requestId: "intelligence-lab-task",
@@ -75,7 +76,9 @@ describe("production RINOVYX domain engines in the local lab", () => {
       { agentId: "sales-assistant", capability: "sales-reply-draft", input: { storeName: product.storeName, productName: product.productName, productDescription: product.productDescription, priceLabel: "120000 IRR", customerMessage: "قیمت چنده؟", tone: "friendly" } },
       { agentId: "analytics-agent", capability: "marketing-analytics", input: { leads: "20", customers: "8", orders: "5", revenueMinorUnits: "600000", currencyCode: "IRR" } },
       { agentId: "acquisition-follow-up", capability: "acquisition-follow-up-plan", input: { customerName: "مخاطب آزمایشگاه", recordType: "lead", source: "instagram", createdAt: "2026-12-15T08:00:00.000Z", now: "2026-12-15T10:00:00.000Z", openFollowUpCount: 0, lastCompletedFollowUpAt: null, hasOrder: false } },
-      { agentId: "growth-engine", capability: "growth-qr-svg", input: { url: "https://rinovyx.ir/" } }
+      { agentId: "growth-engine", capability: "growth-qr-svg", input: { url: "https://rinovyx.ir/" } },
+      { agentId: "local-agent-orchestrator", capability: "marketing-orchestration", input: product },
+      { agentId: "companion-conversation", capability: "companion-conversation", input: { characterId: "ario", conversationId: "lab-conversation-central", message: "سلام" } }
     ] as const;
     for (const [index, item] of cases.entries()) {
       await expect(lab.intelligenceCore.execute({
