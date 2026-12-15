@@ -8,13 +8,13 @@ This index is the starting point for engineers and reviewers. It distinguishes d
 - [Security policy](../SECURITY.md)
 - [Pull request template](../.github/PULL_REQUEST_TEMPLATE.md)
 - [Branch and pull-request lifecycle inventory](operations/BRANCH-AND-PR-LIFECYCLE.md)
-1. [Architecture overview](architecture/overview.md)
-2. [Module boundaries](architecture/module-boundaries.md)
-3. [Security baseline](security/security-baseline.md)
-4. [Tenant authorization policy](security/tenant-authorization-policy-v1.md)
-5. [Production readiness gates](operations/PRODUCTION-READINESS-GATES.md)
-6. [V1 essential scope](release/RINOVYX-V1-COMPLETE-ESSENTIAL-SCOPE.md)
-7. [Integrated execution tracker](audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md)
+- [Architecture overview](architecture/overview.md)
+- [Module boundaries](architecture/module-boundaries.md)
+- [Security baseline](security/security-baseline.md)
+- [Tenant authorization policy](security/tenant-authorization-policy-v1.md)
+- [Production readiness gates](operations/PRODUCTION-READINESS-GATES.md)
+- [V1 essential scope](release/RINOVYX-V1-COMPLETE-ESSENTIAL-SCOPE.md)
+- [Integrated execution tracker](audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md)
 
 ## Documentation domains
 
