@@ -7,6 +7,7 @@ import {
 } from "./rinovyx-marketing-intelligence.js";
 import {
   buildRinovyxProductEvidence,
+  extractExplicitRinovyxSellerAttributes,
   type RinovyxProductEvidenceRecord
 } from "./rinovyx-product-evidence.js";
 import {
@@ -95,7 +96,11 @@ export class RinovyxLocalAgentOrchestrator {
               sourceId: "product:" + request.evidenceScope.productId + ":description",
               verification: "seller_declared" as const,
               observedAt: request.evidenceScope.observedAt
-            }] : [])
+            }, ...extractExplicitRinovyxSellerAttributes(
+              request.context.productDescription,
+              "product:" + request.evidenceScope.productId + ":description",
+              request.evidenceScope.observedAt
+            )] : [])
           ]
         })
       : null;
