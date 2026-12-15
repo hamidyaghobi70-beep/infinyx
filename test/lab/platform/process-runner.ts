@@ -17,10 +17,14 @@ export class LabProcessRunner {
   constructor(
     private readonly workspaces: LabWorkspaceManager,
     private readonly backend: LabExecutionBackend
-  ) {}
+  ) {
+    if (backend.isolationLevel !== "os-sandbox") {
+      throw new Error("Lab process runner requires an operating-system isolation backend; unsafe fallback is disabled.");
+    }
+  }
 
   async run(scenario: LabProcessScenario, signal?: AbortSignal): Promise<LabProcessScenarioResult> {
-    if (!scenario || !/^[a-z0-9][a-z0-9-]{1,63}$/u.test(scenario.id) ||
+    if (!scenario || !/^[a-z0-9][a-z0-9-]{1,31}$/u.test(scenario.id) ||
         !Array.isArray(scenario.args) || !Array.isArray(scenario.readOnlyPaths)) {
       throw new TypeError("Lab process scenario is invalid.");
     }
