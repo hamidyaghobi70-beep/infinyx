@@ -44,10 +44,24 @@ Use distinct module IDs for the canonical characters `hamid` and `hana`. Charact
 
 A character engine may read memory only after its own policy authorizes the turn and explicit consent is true for that turn. Memory write/update/delete capabilities must be separate, policy-controlled operations; the current character engine interface remains read-only.
 
+## Durable consent ledger — implemented building block
+
+`VersionedCompanionMemoryConsentStore` stores a versioned append-only event history for the `memory_read` purpose:
+
+- Grant and revocation events are written with atomic compare-and-set against the versioned memory contract.
+- Every command requires a host-injected evidence verifier to validate proof of an explicit user action. A request-body boolean is not consent evidence.
+- The active state is determined by the latest valid event. Revocation therefore blocks subsequent reads without deleting the audit history.
+- The ledger is isolated by tenant, user and canonical character identity, and its reads/writes must pass through the encrypted, guarded memory capability.
+- The history has a hard limit of 256 events. It fails closed when full rather than silently truncating history; archival/retention policy is not yet defined.
+- History retrieval is available to the authenticated host for a future user-facing review surface. The store does not itself expose an HTTP route or UI.
+
+The consent store must be constructed within a request/tenant-scoped host composition boundary. Its scope resolver must be bound to the authenticated principal and trusted tenant membership; never share a mutable authorization context across requests. The injected evidence verifier must validate the exact user, tenant, character, purpose and action.
+
 ## Data lifecycle gates before production activation
 
 - Define a versioned memory document schema and data classification. Do not store credentials, payment data, government identifiers, health data, or other sensitive categories in companion memory.
 - Store durable user-approved facts and preferences, not an unfiltered transcript. Raw conversation retention is out of scope.
+- Connect the consent ledger to the authenticated host UI/API so grant, revoke and history review are driven by verified explicit actions; the building block alone does not provide that interaction.
 - Provide user-visible review, correction, export and deletion semantics before enabling writes.
 - Define retention and expiry, backup/restore, key rotation and key-loss recovery.
 - Add integration tests proving restart persistence, cross-tenant isolation, cross-character isolation, revoked consent, deletion, key rotation, tamper detection and recovery.
@@ -55,4 +69,4 @@ A character engine may read memory only after its own policy authorizes the turn
 
 ## Current limitations
 
-The adapter is a cryptographic storage decorator, not a complete memory product. It does not create summaries, decide what should be remembered, manage consent records, implement retention, load or rotate keys, or provide durable audit. SQLite remains a single-process local store. Production use is disabled until all lifecycle gates above are met.
+The adapter is a cryptographic storage decorator, not a complete memory product. It does not create summaries, decide what should be remembered, implement retention, load or rotate keys, or provide durable audit. Consent grant/revoke history is now implemented as a separate versioned ledger building block, but it is not mounted into a user-facing host flow. SQLite remains a single-process local store. Production use is disabled until all lifecycle gates above are met.
