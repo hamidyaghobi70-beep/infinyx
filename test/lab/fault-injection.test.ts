@@ -42,6 +42,7 @@ describe("RINOVYX lab fault injection", () => {
     await expect(instance.execute({ taskId: "provider-fault", prompt: "inject failure" }))
       .resolves.toEqual({ status: "error", taskId: "provider-fault", code: "MODEL_PROVIDER_ERROR" });
     expect(model.trace.map((entry) => entry.event)).toEqual(["model.started", "model.failed"]);
+    expect(model.trace.map((entry) => entry.sequence)).toEqual([1, 2]);
     expect(JSON.stringify(model.trace)).not.toContain("private simulated endpoint detail");
   });
 
