@@ -100,6 +100,36 @@ describe("production RINOVYX domain engines in the local lab", () => {
     await lab.harness.stop();
   });
 
+
+  it("routes Hamid and Hana requests to their own engine instances through Intelligence Core", async () => {
+    const lab = createRinovyxProductionLab();
+    await lab.harness.start();
+    for (const [characterId, expectedName] of [["hamid", "حمید"], ["hana", "هانا"]] as const) {
+      await expect(lab.intelligenceCore.execute({
+        requestId: `isolated-${characterId}`,
+        principalId: "lab-principal",
+        tenantId,
+        agentId: "companion-conversation",
+        capability: "companion-conversation",
+        input: {
+          characterId,
+          conversationId: `conversation-${characterId}`,
+          message: "سلام",
+          memoryConsent: false
+        }
+      })).resolves.toMatchObject({
+        status: "completed",
+        result: {
+          characterId,
+          characterName: expectedName,
+          status: "completed",
+          memoryUsed: false
+        }
+      });
+    }
+    await lab.harness.stop();
+  });
+
   it("confirms all companion identities are canonical in the lab composition", () => {
     expect(RINOVYX_LAB_INTEGRATION_GAPS).toHaveLength(0);
   });
