@@ -352,7 +352,9 @@ export function createRinovyxPublicAgenticApi(
           sendError(response, 503, "operation_pending_reconciliation", result.message, true);
           return;
         }
-        const status = result.code === "FORBIDDEN" ? 403 : result.code === "QUOTA_EXCEEDED" ? 429 : 400;
+        const status = result.code === "FORBIDDEN" ? 403 :
+          result.code === "QUOTA_EXCEEDED" ? 429 :
+          result.code === "IDEMPOTENCY_CONFLICT" ? 409 : 400;
         sendError(response, status, result.code.toLowerCase(), result.message, status === 429);
         return;
       }
