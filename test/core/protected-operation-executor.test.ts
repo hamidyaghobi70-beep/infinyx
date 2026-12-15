@@ -647,7 +647,7 @@ describe("ProtectedOperationExecutor bounded registration and validation", () =>
     })).toThrow(/registration is invalid/i);
     expect(() => engine.registerProtectedOperation({
       ...definition("records.control-action"),
-      action: "record.\\u0000read"
+      action: "record." + String.fromCharCode(0) + "read"
     })).toThrow(/registration is invalid/i);
   });
 });
