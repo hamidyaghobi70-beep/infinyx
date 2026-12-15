@@ -6,12 +6,9 @@
   const form = document.getElementById("composer");
   const send = document.getElementById("sendButton");
   const status = document.getElementById("status");
-  const title = document.getElementById("chatTitle");
-  const choices = [...document.querySelectorAll("[data-character]")];
-  let characterId = "rina";
   let csrfToken = "";
   let busy = false;
-  const names = { ario: "آریو", rina: "رینا" };
+  const history = [];
 
   function addMessage(kind, label, value) {
     const node = document.createElement("div");
@@ -25,16 +22,6 @@
     messages.append(node);
     messages.scrollTop = messages.scrollHeight;
   }
-  function selectCharacter(next) {
-    characterId = next;
-    for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.dataset.character === next));
-    title.textContent = "گفت‌وگو با " + names[next];
-    messages.replaceChildren();
-    addMessage("assistant", names[next] + " · همراه مجازی", next === "rina"
-      ? "سلام دوست عزیزم. دوست داری درباره چی صحبت کنیم؟"
-      : "سلام! بگو ببینم امروز چه موضوعی برای بررسی داریم؟");
-  }
-  for (const choice of choices) choice.addEventListener("click", () => selectCharacter(choice.dataset.character));
 
   async function initialize() {
     try {
@@ -47,6 +34,7 @@
       }
       csrfToken = session.csrfToken;
       chat.hidden = false;
+      status.textContent = "ورود امن برقرار است";
     } catch {
       authState.hidden = false;
     }
@@ -58,9 +46,8 @@
     if (!message || busy || !csrfToken) return;
     busy = true;
     send.disabled = true;
-    for (const choice of choices) choice.disabled = true;
     chat.setAttribute("aria-busy", "true");
-    status.textContent = "در حال پاسخ‌گویی";
+    status.textContent = "هانا در حال پاسخ‌گویی است";
     addMessage("user", "شما", message);
     input.value = "";
     try {
@@ -69,7 +56,7 @@
         credentials: "same-origin",
         cache: "no-store",
         headers: { "Content-Type": "application/json", "X-Infinyx-CSRF": csrfToken },
-        body: JSON.stringify({ characterId, message })
+        body: JSON.stringify({ characterId: "hana", message, recentHistory: history.slice(-12) })
       });
       const result = await response.json().catch(() => ({}));
       if (response.status === 401 || response.status === 403) {
@@ -78,21 +65,25 @@
         authState.hidden = false;
         throw new Error("نشست شما پایان یافته است. دوباره وارد حساب شوید.");
       }
-      if (!response.ok || typeof result.reply !== "string") {
+      if (response.status === 503 && result.error === "companion_model_not_configured") {
+        throw new Error("اتصال مدل زبانی هنوز روی سرور فعال نشده است؛ برای جلوگیری از نمایش پاسخ ساختگی، فعلاً پاسخی تولید نمی‌کنم.");
+      }
+      if (!response.ok || typeof result.reply !== "string" || result.engine !== "language-model") {
         throw new Error(response.status === 429
-          ? "تعداد پیام‌ها در این بازه زیاد شده است. کمی بعد دوباره امتحان کن."
+          ? "محدودیت موقت درخواست یا بودجه فعال شده است. کمی بعد دوباره امتحان کن."
           : "فعلاً امکان پاسخ‌گویی وجود ندارد. دوباره تلاش کن.");
       }
-      addMessage("assistant", names[characterId] + " · همراه مجازی", result.reply);
-      status.textContent = "آماده گفت‌وگو";
+      addMessage("assistant", "هانا · مدل زبانی", result.reply);
+      history.push({ role: "user", content: message }, { role: "assistant", content: result.reply });
+      if (history.length > 12) history.splice(0, history.length - 12);
+      status.textContent = "پاسخ از مدل زبانی دریافت شد";
     } catch (error) {
       if (!input.value) input.value = message;
-      status.textContent = "ارسال ناموفق";
+      status.textContent = "اتصال آماده نیست";
       addMessage("assistant", "پیام سامانه", error instanceof Error ? error.message : "خطای نامشخص");
     } finally {
       busy = false;
       send.disabled = false;
-      for (const choice of choices) choice.disabled = false;
       chat.removeAttribute("aria-busy");
       input.focus();
     }
