@@ -73,6 +73,7 @@ export function createRinovyxProductionLab(options: RinovyxProductionLabOptions 
     core,
     agent,
     intelligenceCore,
+    companionEngines,
     engineIds: Object.freeze([
       "rinovyx-core-engine",
       ...domainAdapters.map((adapter) => adapter.id)
