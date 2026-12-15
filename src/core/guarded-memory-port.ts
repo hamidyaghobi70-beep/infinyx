@@ -95,7 +95,7 @@ interface NormalizedDecision {
  *   1. address and value validation (before any policy or backend call);
  *   2. policy evaluation, default-deny, fail-closed on errors or malformed decisions;
  *   3. audit event publication, fail-closed for allow decisions;
- *   4. backend call against an address that is namespaced by tenant.
+ *   4. backend call against an address that is namespaced by tenant and module identity.
  *
  * Values are stored as canonical JSON strings, so backends never receive live object
  * references and callers never receive references into stored data.
