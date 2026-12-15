@@ -36,6 +36,8 @@ On Linux, `BubblewrapLabBackend` is the OS execution adapter. It fails closed un
 The backend is defense-in-depth for trusted, repository-owned test scenarios. Construct it with the managed workspace root and explicit approved source roots; writable workspaces must be descendants of that root, and read-only mounts must be descendants of approved roots. It is not a claim that arbitrary hostile code is safe to run. No production secrets, database sockets, host home directory, credentials or host network namespace are shared. Full-system scenarios must be assembled from explicit module adapters and synthetic data; a module is not considered integrated merely because it appears in a graph.
 
 Commands:
+- `npm run lab:catalog` — list stable scenario IDs; append a group name to filter, for example `npm run lab:catalog -- full-system`.
+- `npm run lab:scenario -- full-system-lifecycle` — run one registered scenario suite by ID.
 - `npm run lab:platform` — iterate on platform tests.
 - `npm run test:lab:platform` — run platform tests once.
 - `npm run lab:run` — run all lab suites once.
