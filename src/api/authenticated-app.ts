@@ -20,6 +20,11 @@ export interface AuthenticatedApiAppOptions {
   readonly apiAudience: string;
   readonly router: Router;
   readonly publicRouter?: Router;
+  /** Explicit opt-in; omitted by default so external API routes are not exposed accidentally. */
+  readonly agenticPublicApi?: {
+    readonly middleware: Router;
+    readonly router: Router;
+  };
   readonly now?: () => Date;
   readonly refreshObserver?: SessionRefreshObserver;
 }
@@ -66,6 +71,7 @@ export async function createAuthenticatedApiApp(
     rateLimitStore,
     securityBff,
     ...(options.publicRouter ? { publicRouter: options.publicRouter } : {}),
+    ...(options.agenticPublicApi ? { agenticPublicApi: options.agenticPublicApi } : {}),
     authenticatedApi: {
       middleware: sessionAuth,
       router: options.router
