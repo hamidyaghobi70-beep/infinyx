@@ -283,6 +283,9 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
       if (typeof stored !== "string") {
         throw new TypeError("Backing store returned a value that is not a serialized string.");
       }
+      if (Buffer.byteLength(stored, "utf8") > this.#maxValueBytes) {
+        throw new TypeError("Backing store value exceeds the configured byte limit.");
+      }
       const parsed: unknown = JSON.parse(stored);
       const snapshot = snapshotBoundedPolicyData(parsed);
       if (!snapshot.ok) throw new TypeError("Backing store value exceeds bounded structured-data limits.");
@@ -316,11 +319,18 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
     const target = this.resolve(address);
     await this.authorize("read", target);
     return this.callStore("read", target, async () => {
-      const result = await this.requireVersionedStore().readVersioned(target.inner);
-      if (!isValidVersionedRead(result)) throw new TypeError("Backing store returned an invalid versioned read.");
+      const rawResult = await this.requireVersionedStore().readVersioned(target.inner);
+      const resultSnapshot = snapshotBoundedPolicyData(rawResult);
+      if (!resultSnapshot.ok || !isValidVersionedRead(resultSnapshot.value)) {
+        throw new TypeError("Backing store returned an invalid versioned read.");
+      }
+      const result = resultSnapshot.value as VersionedMemoryRead;
       if (!result.exists) return result;
       if (typeof result.value !== "string") {
         throw new TypeError("Backing store returned a value that is not a serialized string.");
+      }
+      if (Buffer.byteLength(result.value, "utf8") > this.#maxValueBytes) {
+        throw new TypeError("Backing store value exceeds the configured byte limit.");
       }
       const parsed: unknown = JSON.parse(result.value);
       const valueSnapshot = snapshotBoundedPolicyData(parsed);
