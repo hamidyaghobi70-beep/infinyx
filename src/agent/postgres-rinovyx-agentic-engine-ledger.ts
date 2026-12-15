@@ -34,6 +34,10 @@ function mapUsage(quantity: string | number, unit: RinovyxAgenticUsage["unit"]):
 }
 
 /**
+ * The supplied runner is a security boundary: bind it to an authenticated principal and
+ * implement it with runAuthorizedTenantOperation/withTenantTransaction. Never pass a
+ * raw pool.query callback or trust a tenant ID taken only from request data.
+ *
  * Each ledger call owns a short tenant transaction. The engine can therefore
  * call an external model between reserve/dispatch/complete without holding a
  * database connection or transaction open across network I/O.
