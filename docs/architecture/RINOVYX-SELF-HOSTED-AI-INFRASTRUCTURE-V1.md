@@ -13,6 +13,12 @@ This is an architectural commitment, not a claim that production hardware has al
 - Tests cover GPU path classification, missing storage metadata, baseline capacity and optional GPU requirements.
 - This is the first safe bootstrap layer, not a complete host installer or production host controller. Provisioning, service supervision, network configuration and backup automation remain later implementation gates.
 
+## External dependency policy
+
+The binding inventory and implementation rules are maintained in [RINOVYX External Dependency Boundary — V1](./RINOVYX-EXTERNAL-DEPENDENCY-BOUNDARY-V1.md). In summary, application hosting is the only general-purpose infrastructure service intended to be procured externally. Application APIs, business logic, agent engines, memory, task coordination, observability and file storage are RINOVYX-owned or self-hosted.
+
+Mandatory real-world edge systems (bank/payment rails, telecom delivery, internet transit, DNS/domain registration, public TLS trust and social platforms when explicitly used) remain external integrations behind replaceable adapters. They must not become the source of truth for RINOVYX business logic or customer data. This is not a claim that the physical world can be made dependency-free.
+
 ## V1 delivery boundary
 
 Included in V1:
