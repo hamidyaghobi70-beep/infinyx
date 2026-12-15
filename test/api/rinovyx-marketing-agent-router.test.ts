@@ -42,7 +42,8 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             product_description: productDescription,
             category_code: "cosmetics_personal_care",
             price_minor_units: "1250000",
-            currency_code: "IRR"
+            currency_code: "IRR",
+            product_updated_at: "2026-12-15T00:00:00.000Z"
           }],
           rowCount: 1
         };
