@@ -52,7 +52,7 @@ export function isValidPolicyRequest(value: unknown): value is PolicyRequest {
  */
 export function snapshotPolicyDecision(value: unknown): PolicyDecision | undefined {
   try {
-    if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+    if (typeof value !== "object" || value === null || types.isProxy(value) || Array.isArray(value)) return undefined;
     const prototype = Object.getPrototypeOf(value);
     if (prototype !== Object.prototype && prototype !== null) return undefined;
 
