@@ -6,20 +6,119 @@ import type {
   PolicyRequest,
   ProtectedOperationCaller,
   ProtectedOperationContext,
+  ProtectedOperationChildContext,
   ProtectedOperationDefinition,
   ProtectedOperationHandle,
   ProtectedOperationPort,
   ProtectedOperationResult
 } from "./contracts.js";
-import { isValidPolicyDecision, isValidPolicyRequest } from "./fail-closed-policy-engine.js";
+import { isValidPolicyRequest, snapshotPolicyDecision } from "./fail-closed-policy-engine.js";
 import { snapshotBoundedPolicyData } from "./policy-input-snapshot.js";
 
 const handleBrand: unique symbol = Symbol("ProtectedOperationHandle");
 const MAX_PROTECTED_OPERATIONS = 1_024;
 const MAX_ACTIVE_PROTECTED_EXECUTIONS = 256;
+const MAX_ACTIVE_PROTECTED_OPERATIONS = 256;
+const MAX_PENDING_CHILD_ACTIVITIES = 1_024;
+const MAX_GLOBAL_PENDING_CHILD_ACTIVITIES = 4_096;
+const MAX_CHILD_ACTIVITY_DEPTH = 64;
+let globalActiveProtectedOperations = 0;
+let globalPendingChildActivities = 0;
 
 interface InternalHandle extends ProtectedOperationHandle {
   readonly [handleBrand]: true;
+}
+
+interface ActiveHandler {
+  readonly controller: AbortController;
+  readonly settled: Promise<void>;
+  readonly settle: () => void;
+  pendingChildren: number;
+  handlerSettled: boolean;
+  childFailed: boolean;
+}
+
+interface ChildActivityScope {
+  open: boolean;
+  depth: number;
+}
+
+function settleHandlerIfComplete(active: ActiveHandler): void {
+  if (active.handlerSettled && active.pendingChildren === 0) active.settle();
+}
+
+/**
+ * Each child is reserved before its callback runs. A child scope remains open
+ * until its task settles, allowing tracked descendants but rejecting late work.
+ */
+function createChildActivityContext(
+  active: ActiveHandler,
+  scope: ChildActivityScope
+): ProtectedOperationChildContext {
+  const runChild = <T>(
+    start: (context: ProtectedOperationChildContext) => T | Promise<T>
+  ): Promise<T> => {
+    const reject = (message: string): Promise<T> => {
+      const rejected = Promise.reject<T>(new Error(message));
+      void rejected.catch(() => undefined);
+      return rejected;
+    };
+    if (!scope.open) return reject("Child activity scope is already closed.");
+    if (active.controller.signal.aborted) {
+      return reject("Child activity registration is closed after cancellation.");
+    }
+    if (active.pendingChildren >= MAX_PENDING_CHILD_ACTIVITIES) {
+      return reject("Child activity concurrency limit exceeded.");
+    }
+    if (globalPendingChildActivities >= MAX_GLOBAL_PENDING_CHILD_ACTIVITIES) {
+      return reject("Global child activity concurrency limit exceeded.");
+    }
+    if (scope.depth >= MAX_CHILD_ACTIVITY_DEPTH) {
+      return reject("Child activity nesting limit exceeded.");
+    }
+
+    active.pendingChildren += 1;
+    globalPendingChildActivities += 1;
+    let released = false;
+    const releaseReservation = (): void => {
+      if (released) return;
+      released = true;
+      active.pendingChildren -= 1;
+      globalPendingChildActivities -= 1;
+      settleHandlerIfComplete(active);
+    };
+
+    const childScope: ChildActivityScope = { open: true, depth: scope.depth + 1 };
+    let started: T | Promise<T>;
+    try {
+      started = start(createChildActivityContext(active, childScope));
+    } catch (error) {
+      childScope.open = false;
+      active.childFailed = true;
+      releaseReservation();
+      const rejected = Promise.reject<T>(error);
+      void rejected.catch(() => undefined);
+      return rejected;
+    }
+
+    const tracked = Promise.resolve(started).then(
+      (value) => {
+        childScope.open = false;
+        releaseReservation();
+        return value;
+      },
+      (error: unknown) => {
+        childScope.open = false;
+        active.childFailed = true;
+        releaseReservation();
+        throw error;
+      }
+    );
+    void tracked.catch(() => undefined);
+    return tracked;
+  };
+
+  return Object.freeze({ runChild });
 }
 
 interface RegisteredOperation<TInput = unknown, TOutput = unknown> {
@@ -128,10 +227,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
   // It is not durable replay protection and does not provide exactly-once semantics.
   private readonly usedRequests = new WeakMap<object, WeakSet<object>>();
   private accepting = true;
-  private readonly activeHandlers = new Map<string, {
-    readonly controller: AbortController;
-    readonly settled: Promise<void>;
-  }>();
+  private readonly activeHandlers = new Map<string, ActiveHandler>();
 
   constructor(
     private readonly policy: PolicyEngine,
@@ -144,7 +240,14 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
    */
   closeAdmissionAndDrain(): Promise<void> {
     this.accepting = false;
-    for (const active of this.activeHandlers.values()) active.controller.abort("core_shutdown");
+    for (const active of this.activeHandlers.values()) {
+      if (!active.controller.signal.aborted) {
+        active.controller.abort({
+          code: "RUNTIME_SHUTDOWN",
+          message: "Runtime shutdown requested protected-operation cancellation."
+        });
+      }
+    }
     return this.drainActiveHandlers();
   }
 
@@ -274,25 +377,58 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       // there is no await between these checks and invoking the handler.
       if (!this.isCoreReady()) return this.denied("Core Engine is stopping; protected operation denied.");
       if (operationController.signal.aborted) return this.denied("Protected operation was cancelled during authorization.");
-      if (!isValidPolicyDecision(decision)) return this.denied("Policy returned an invalid decision; protected operation denied.");
-      if (decision.effect !== "allow") return this.denied(decision.reason);
+      const safeDecision = snapshotPolicyDecision(decision);
+      if (!safeDecision) return this.denied("Policy returned an invalid decision; protected operation denied.");
+      if (safeDecision.effect !== "allow") return this.denied(safeDecision.reason);
       if (!this.accepting || !this.isCoreReady()) return this.denied("Core Engine is stopping; protected operation denied.");
+      if (globalActiveProtectedOperations >= MAX_ACTIVE_PROTECTED_OPERATIONS) {
+        return this.denied("Protected operation concurrency limit exceeded.");
+      }
 
-      // Admission and registration are synchronous with respect to stop().
+      // Reserve process-wide admission before invoking handler code. No await
+      // separates the final lifecycle check, reservation, and registry insertion.
       const invocationId = randomUUID();
       let settleInvocation!: () => void;
       const settled = new Promise<void>((resolve) => { settleInvocation = resolve; });
-      this.activeHandlers.set(invocationId, { controller: operationController, settled });
+      const active: ActiveHandler = {
+        controller: operationController,
+        settled,
+        settle: () => settleInvocation(),
+        pendingChildren: 0,
+        handlerSettled: false,
+        childFailed: false
+      };
+      const rootScope: ChildActivityScope = { open: true, depth: 0 };
+      globalActiveProtectedOperations += 1;
+      this.activeHandlers.set(invocationId, active);
+      let value: TOutput | undefined;
+      let handlerFailed = false;
       try {
-        const value = await registration.handler(safeInput, Object.freeze({
-          operationId: invocationId,
-          operationDefinitionId: registration.id,
-          signal: operationController.signal
-        }));
-        return { status: "executed", value };
+        try {
+          value = await registration.handler(safeInput, Object.freeze({
+            operationId: invocationId,
+            operationDefinitionId: registration.id,
+            signal: operationController.signal,
+            ...createChildActivityContext(active, rootScope)
+          }));
+        } catch {
+          handlerFailed = true;
+        } finally {
+          // Existing child tasks may finish and register descendants; new root
+          // child registrations are closed as soon as the handler settles.
+          rootScope.open = false;
+          active.handlerSettled = true;
+          settleHandlerIfComplete(active);
+        }
+
+        await active.settled;
+        if (handlerFailed || active.childFailed) {
+          return { status: "failed", reason: "Protected operation handler or child activity failed." };
+        }
+        return { status: "executed", value: value as TOutput };
       } finally {
         this.activeHandlers.delete(invocationId);
-        settleInvocation();
+        globalActiveProtectedOperations -= 1;
       }
     } catch {
       return { status: "failed", reason: "Protected operation handler failed." };
