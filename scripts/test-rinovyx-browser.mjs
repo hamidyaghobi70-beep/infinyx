@@ -481,6 +481,30 @@ try {
       const button = document.querySelector("#product-submit");
       return button instanceof HTMLButtonElement && !button.disabled;
     });
+    // Required-field and malformed-email validation must stop browser submissions before any API write.
+    const invalidProductForm = page.locator("#product-form");
+    const invalidCustomerForm = page.locator("#customer-form");
+    const invalidFollowUpForm = page.locator("#followup-form");
+    const invalidOrderForm = page.locator("#order-form");
+    const invalidSalesForm = page.locator("#sales-assistant-form");
+    assert.equal(await invalidProductForm.evaluate(form => form.checkValidity()), false);
+    assert.equal(await invalidCustomerForm.evaluate(form => form.checkValidity()), false);
+    assert.equal(await invalidFollowUpForm.evaluate(form => form.checkValidity()), false);
+    assert.equal(await invalidOrderForm.evaluate(form => form.checkValidity()), false);
+    assert.equal(await invalidSalesForm.evaluate(form => form.checkValidity()), false);
+    await invalidProductForm.locator("button[type=submit]").click();
+    await invalidCustomerForm.locator("[name=name]").fill("مشتری نامعتبر");
+    await invalidCustomerForm.locator("[name=email]").fill("not-an-email");
+    await invalidCustomerForm.locator("button[type=submit]").click();
+    await invalidFollowUpForm.locator("button[type=submit]").click();
+    await invalidOrderForm.locator("button[type=submit]").click();
+    await invalidSalesForm.locator("button[type=submit]").click();
+    assert.equal(test.apiState.products.length, 0, "invalid product form must not create a product");
+    assert.equal(test.apiState.customers.length, 0, "invalid customer email must not create a customer");
+    assert.equal(test.apiState.followUps.length, 0, "invalid follow-up form must not create a reminder");
+    assert.equal(test.apiState.orders.length, 0, "invalid order form must not create an order");
+    assert.equal(test.apiState.salesSuggestions.length, 0, "invalid sales-assistant form must not request a suggestion");
+
     // The seller workflow uses authenticated API calls and CSRF for every write.
     const optionalProductFields=page.locator("#product-form .seller-product-optional-fields");
     assert.equal(await optionalProductFields.getAttribute("open"), null, "optional product fields must be collapsed on first view");
