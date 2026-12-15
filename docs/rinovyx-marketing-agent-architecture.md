@@ -18,7 +18,7 @@ Seller product facts + selected channel + selected character
                   |             v
              safe local     Persona Router
              result         /           \
-                          Hana          Hamid
+                          Haniyeh only
                             \           /
                              v         v
                        LLM Provider Port
