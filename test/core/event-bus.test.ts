@@ -98,6 +98,17 @@ describe("InMemoryEventBus trust and resource boundaries", () => {
     expect(() => bus.subscribe("x".repeat(129), vi.fn())).toThrow(/event type/i);
     expect(() => bus.subscribe("valid.event", null as never)).toThrow(/handler/i);
     expect(() => bus.hasSubscribers(7 as never)).toThrow(/event type/i);
+
+    let trapCalls = 0;
+    const proxiedHandler = new Proxy(() => undefined, {
+      apply() {
+        trapCalls += 1;
+        throw new Error("event handler Proxy must not execute");
+      }
+    });
+    expect(() => bus.subscribe("proxy.handler", proxiedHandler)).toThrow(/non-Proxy/i);
+    expect(trapCalls).toBe(0);
+    expect(bus.hasSubscribers("proxy.handler")).toBe(false);
   });
 
   it("delivers a detached deeply immutable payload snapshot", async () => {
