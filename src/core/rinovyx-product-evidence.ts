@@ -168,9 +168,9 @@ export function extractExplicitRinovyxSellerAttributes(
   if (typeof description !== "string" || description.length > 2000 ||
       !validId(sourceId) || !Number.isFinite(Date.parse(observedAt))) return [];
   const facts: RinovyxProductFactInput[] = [];
-  const lines = description.split(/\\r?\\n/u).slice(0, 100);
+  const lines = description.split(/\r?\n/u).slice(0, 100);
   lines.forEach((line, index) => {
-    const match = /^([^:：]{1,60})[:：]\\s*(.{1,500})$/u.exec(line.trim());
+    const match = /^([^:：]{1,60})[:：]\s*(.{1,500})$/u.exec(line.trim());
     if (!match) return;
     const key = match[1]!.trim();
     const normalizedKey = normalizeRinovyxEvidenceText(key);
