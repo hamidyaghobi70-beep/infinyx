@@ -588,3 +588,37 @@ describe("CoreEngine guarded memory shutdown", () => {
     expect(engine.state).toBe("stopped");
   });
 });
+
+describe("CoreEngine guarded memory capability identity", () => {
+  it("rejects proxied capabilities without invoking their traps", async () => {
+    const { GuardedMemoryPort } = await import("../../src/core/guarded-memory-port.js");
+    const { InMemoryMemoryStore } = await import("../../src/core/in-memory-memory-store.js");
+    const store = new InMemoryMemoryStore();
+    const capability = new GuardedMemoryPort({
+      store,
+      policy: { evaluate: async () => ({ effect: "deny", reason: "deny" }) },
+      audit: { publishDecision: async () => true, publishFailure: async () => undefined },
+      scope: { tenantId: "tenant", actorId: "actor", moduleId: "worker" }
+    });
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("memory capability Proxy trap must not execute");
+    };
+    const proxied = new Proxy(capability, {
+      get: trap,
+      getPrototypeOf: trap
+    });
+    const engine = new CoreEngine({ memory: () => proxied as never });
+    engine.register({
+      id: "worker",
+      version: "1.0.0",
+      initialize: () => undefined
+    });
+    await expect(engine.initialize()).rejects.toMatchObject({
+      code: "MODULE_INITIALIZATION_FAILED",
+      cause: expect.objectContaining({ code: "INVALID_MEMORY_CAPABILITY" })
+    });
+    expect(trapCalls).toBe(0);
+  });
+});
