@@ -6,6 +6,7 @@ import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-rou
 import { createRinovyxPublicStorefrontRouter } from "./rinovyx-public-storefront-router.js";
 import { createRinovyxBuyerOrderCaseRouter } from "./rinovyx-buyer-order-case-router.js";
 import { createRinovyxPublicAgenticApi } from "./rinovyx-public-agentic-api-router.js";
+import { createRinovyxAgenticApiKeyManagementRouter } from "./rinovyx-agentic-api-key-management-router.js";
 
 export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router" | "agenticPublicApi"> & {
   /** External bearer-key API remains off unless an operator explicitly opts in. */
@@ -29,6 +30,7 @@ export async function createRinovyxAuthenticatedApiApp(
     options.oidc.platformFinanceMfaPolicy,
     companionRateLimitStore
   );
+  router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();
   publicRouter.use(createRinovyxPublicStorefrontRouter(options.pool));
   publicRouter.use(createRinovyxBuyerOrderCaseRouter(options.pool));
