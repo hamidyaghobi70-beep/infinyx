@@ -1,5 +1,6 @@
 import type { AuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { TenantAuthorizationError, getTenantTransactionContext, withTenantTransaction, type TenantSqlPool, type TenantTransaction } from "../persistence/tenant-transaction.js";
+import { requireTenantPermission, type TenantPermission } from "../security/tenant-authorization.js";
 import type { AgentTaskRecord, AgentTaskStatus, AgentExecutionState } from "./agent-contracts.js";
 import type { AgentTaskWriteResult, StoredAgentTaskRecord } from "./sqlite-agent-task-store.js";
 import type { AgentTaskScope } from "./namespaced-agent-task-store.js";
@@ -106,6 +107,10 @@ export class PostgresAgentTaskStore {
     return withTenantTransaction(this.pool, principal, scope.tenantId, async transaction => {
       const context = getTenantTransactionContext(transaction, principal);
       if (context.tenantId !== scope.tenantId) throw new TenantAuthorizationError();
+      const permission: TenantPermission = scope.agentId === "rina"
+        ? "marketing.manage"
+        : scope.agentId === "hamid" ? "report.read" : "tenant.read";
+      await requireTenantPermission(transaction, principal, permission, scope.tenantId);
       return work(transaction);
     });
   }
