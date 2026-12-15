@@ -1,11 +1,11 @@
 # RINOVYX — AI Usage, Quota and Provider Cost Contract
 **ID:** RINOVYX-AI-USAGE-COST-CONTRACT-001  
 **Revision:** R0.1.0  
-**Status:** DRAFT — TECHNICAL DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION  
+**Status:** DRAFT — PARTIAL PROVIDER-COST IMPLEMENTATION ON PRIVATE EXPERIMENTAL BRANCH — NOT APPROVED FOR PROVIDER ACTIVATION OR CUSTOMER BILLING  
 **Related decisions:** DEC-FIN-07, DEC-FIN-08, DEC-SEC-01.  
 **Related documents:** FIN-003, FIN-004, FIN-007, RINOVYX-FIN-LEDGER-CONTRACT-001, RINOVYX-SUBSCRIPTION-BILLING-CONTRACT-001.
 
-> This is a logical contract only. It does not authorize provider selection/connection, paid benchmark, source changes, migrations, database role/RLS changes, quota enforcement, customer billing, worker activation, financial activation, publication, merge, release or deployment.
+> Scoped source changes for the private Hana adapter and integration with the existing provider-cost ledger are authorized only on the private experimental branch. This does not authorize provider selection/connection, paid benchmarks, customer AI credits, customer billing, financial activation, publication, merge, release or deployment.
 
 ## 1. Purpose and current status
 
