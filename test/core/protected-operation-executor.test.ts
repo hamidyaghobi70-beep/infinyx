@@ -492,3 +492,115 @@ describe("ProtectedOperationExecutor", () => {
 
 
 });
+
+describe("ProtectedOperationExecutor trust boundaries", () => {
+  it("rejects Proxy and accessor-backed registrations without invoking traps or getters", () => {
+    const engine = new CoreEngine();
+    let trapCalls = 0;
+    let getterCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("registration Proxy trap must not execute");
+    };
+    const proxied = new Proxy({
+      id: "records.proxy",
+      action: "record.read",
+      resource: "record:proxy",
+      validateInput: () => true,
+      handler: () => undefined
+    }, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    const accessor = Object.defineProperty({
+      action: "record.read",
+      resource: "record:accessor",
+      validateInput: () => true,
+      handler: () => undefined
+    }, "id", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return "records.accessor";
+      }
+    });
+    expect(() => engine.registerProtectedOperation(proxied as never)).toThrow(/non-Proxy data record/i);
+    expect(() => engine.registerProtectedOperation(accessor as never)).toThrow(/own enumerable data properties/i);
+    expect(trapCalls).toBe(0);
+    expect(getterCalls).toBe(0);
+  });
+
+  it("rejects Proxy and accessor-backed callers before policy evaluation", async () => {
+    const evaluate = vi.fn(async () => allow);
+    const { engine, operation } = makeEngine(evaluate);
+    await engine.initialize();
+    await engine.start();
+    let trapCalls = 0;
+    let getterCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("caller Proxy trap must not execute");
+    };
+    const proxied = new Proxy({ actorId: "caller-1" }, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    const accessor = Object.defineProperty({}, "actorId", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return "caller-1";
+      }
+    });
+    await expect(engine.protectedOperations.execute(operation, proxied as never, { value: "x" }))
+      .resolves.toMatchObject({ status: "denied" });
+    await expect(engine.protectedOperations.execute(operation, accessor as never, { value: "x" }))
+      .resolves.toMatchObject({ status: "denied" });
+    expect(trapCalls).toBe(0);
+    expect(getterCalls).toBe(0);
+    expect(evaluate).not.toHaveBeenCalled();
+    await engine.stop();
+  });
+
+  it("rejects Proxy, accessor-backed input, and unsafe options before policy evaluation", async () => {
+    const evaluate = vi.fn(async () => allow);
+    const { engine, operation } = makeEngine(evaluate);
+    await engine.initialize();
+    await engine.start();
+    let trapCalls = 0;
+    let getterCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("input Proxy trap must not execute");
+    };
+    const proxiedInput = new Proxy({ value: "x" }, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    const accessorInput = Object.defineProperty({}, "value", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return "x";
+      }
+    });
+    const proxiedOptions = new Proxy({}, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    await expect(engine.protectedOperations.execute(operation, { actorId: "caller-1" }, proxiedInput as never))
+      .resolves.toMatchObject({ status: "denied" });
+    await expect(engine.protectedOperations.execute(operation, { actorId: "caller-1" }, accessorInput as never))
+      .resolves.toMatchObject({ status: "denied" });
+    await expect(engine.protectedOperations.execute(operation, { actorId: "caller-1" }, { value: "x" }, proxiedOptions as never))
+      .resolves.toMatchObject({ status: "denied" });
+    expect(trapCalls).toBe(0);
+    expect(getterCalls).toBe(0);
+    expect(evaluate).not.toHaveBeenCalled();
+    await engine.stop();
+  });
+});
