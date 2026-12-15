@@ -1,4 +1,6 @@
 import { AgentModule } from "../../../src/agent/agent-module.js";
+import { createAgentModuleIntelligencePort } from "../../../src/agent/intelligence-agent-port.js";
+import { IntelligenceCore, type IntelligenceAuthorizationPort } from "../../../src/core/intelligence-core.js";
 import type { ModelPort } from "../../../src/agent/model-port.js";
 import { CoreEngine } from "../../../src/core/core-engine.js";
 import { createCoreEngineLabAdapter } from "./core-engine-adapter.js";
