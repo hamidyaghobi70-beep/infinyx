@@ -100,9 +100,9 @@ function snapshotRegistration<TInput, TOutput>(
   }
   if (typeof values.id !== "string" || !/^[a-z][a-z0-9._-]{0,127}$/.test(values.id) ||
       typeof values.action !== "string" || !values.action.trim() || values.action.trim() !== values.action ||
-      values.action.length > 128 || /[\\u0000-\\u001f\\u007f-\\u009f]/.test(values.action) ||
+      values.action.length > 128 || /[\u0000-\u001f\u007f-\u009f]/.test(values.action) ||
       typeof values.resource !== "string" || !values.resource.trim() || values.resource.trim() !== values.resource ||
-      values.resource.length > 512 || /[\\u0000-\\u001f\\u007f-\\u009f]/.test(values.resource) ||
+      values.resource.length > 512 || /[\u0000-\u001f\u007f-\u009f]/.test(values.resource) ||
       typeof values.validateInput !== "function" || types.isProxy(values.validateInput) ||
       typeof values.handler !== "function" || types.isProxy(values.handler)) {
     throw new TypeError("Protected operation registration is invalid.");
