@@ -194,7 +194,7 @@ describe("Private Alpha runtime configuration", () => {
 
   it("rejects model activation without explicit provider terms approval", () => {
     expect(() => loadConfig({
-      AUDIT_DB_PATH: auditPath,
+      ...privateRuntimeEnvironment(),
       RINOVYX_LLM_ENABLED: "true",
       RINOVYX_LLM_BASE_URL: "https://api.example.test/v1",
       RINOVYX_LLM_API_KEY: "test-secret",
@@ -207,7 +207,7 @@ describe("Private Alpha runtime configuration", () => {
 
   it("requires complete cost limits and a secure endpoint before model activation", () => {
     const approved = {
-      AUDIT_DB_PATH: auditPath,
+      ...privateRuntimeEnvironment(),
       RINOVYX_LLM_ENABLED: "true",
       RINOVYX_LLM_TERMS_APPROVED: "true",
       RINOVYX_LLM_API_KEY: "test-secret",
