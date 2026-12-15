@@ -843,30 +843,30 @@ describe("GuardedMemoryPort — construction", () => {
     expect(store.addresses()[0]?.namespace.startsWith("tenant-a/")).toBe(true);
   });
 
-  it("validates the exact scope values captured from accessor properties", async () => {
+  it("rejects accessor-backed scope properties without invoking getters", () => {
     let tenantReads = 0;
-    const scope = {
-      get tenantId() {
-        tenantReads += 1;
-        return tenantReads === 1 ? "tenant-a" : "invalid\\ntenant";
+    const scope = Object.defineProperties({}, {
+      tenantId: {
+        enumerable: true,
+        get() {
+          tenantReads += 1;
+          return "tenant-a";
+        }
       },
-      actorId: "actor-1",
-      moduleId: "module-x"
-    } as MemoryScope;
+      actorId: { enumerable: true, value: "actor-1" },
+      moduleId: { enumerable: true, value: "module-x" }
+    }) as MemoryScope;
     const store = new InMemoryMemoryStore();
     const events = new InMemoryEventBus();
     events.subscribe(MEMORY_ACCESS_DECIDED_EVENT, () => undefined);
-    const guard = new GuardedMemoryPort({
+
+    expect(() => new GuardedMemoryPort({
       ...base(),
       store,
       audit: createAuditPort(events),
       scope
-    });
-
-    await guard.write({ namespace: "n", key: "k" }, 1);
-
-    expect(tenantReads).toBe(1);
-    expect(store.addresses()[0]?.namespace.startsWith("tenant-a/")).toBe(true);
+    })).toThrow(/stable data properties/i);
+    expect(tenantReads).toBe(0);
   });
 });
 
