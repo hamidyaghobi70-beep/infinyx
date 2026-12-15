@@ -38,7 +38,7 @@ on:
       - "src/api/rinovyx-agentic-api-key-auth.ts"
       - "src/persistence/rinovyx-api-key-tenant-transaction.ts"
       - "test/api/rinovyx-agentic-api-key-auth.test.ts"
-      - "test/security/rinovyx-api-key-tenant-transaction.test.ts test/security/rinovyx-agentic-engine-status-migration.test.ts test/api/rinovyx-public-agentic-api-router.test.ts"
+      - "test/security/rinovyx-api-key-tenant-transaction.test.ts"
       - "test/security/rinovyx-agentic-api-keys.test.ts"
       - "test/security/rinovyx-agentic-api-key-migration.test.ts"
       - "test/security/rinovyx-agentic-engine-status-migration.test.ts"
@@ -64,6 +64,7 @@ on:
       - "test/core/rinovyx-marketing-intelligence.test.ts"
       - "docs/rinovyx-marketing-intelligence-v1.md"
       - "docs/rinovyx-public-marketing-api-v1-contract.md"
+      - "docs/rinovyx-public-marketing-api-v1-quickstart.md"
       - "docs/openapi/rinovyx-public-marketing-api-v1.yaml"
       - "src/core/rinovyx-local-agent-orchestrator.ts"
       - "src/core/rinovyx-marketing-language-model.ts"
@@ -110,4 +111,4 @@ jobs:
       - name: Type check application
         run: npm run typecheck
       - name: Run focused marketing agent tests
-        run: npx vitest run test/agent/postgres-rinovyx-agentic-engine-ledger.test.ts test/security/rinovyx-agentic-engine-ledger-migration.test.ts test/core/rinovyx-agentic-marketing-engine.test.ts test/core/rinovyx-marketing-agent.test.ts test/core/rinovyx-local-agent-orchestrator.test.ts test/core/rinovyx-marketing-language-model.test.ts test/core/rinovyx-marketing-live-benchmark.test.ts test/core/rinovyx-marketing-intelligence.test.ts test/core/rinovyx-product-evidence.test.ts test/core/rinovyx-controlled-learning.test.ts test/core/rinovyx-marketing-content-generation.test.ts test/core/rinovyx-marketing-analytics.test.ts test/api/rinovyx-marketing-agent-router.test.ts test/agent/postgres-ai-provider-usage-ledger.test.ts test/security/rinovyx-ai-provider-usage-ledger-migration.test.ts test/api/rinovyx-agentic-api-key-auth.test.ts test/security/rinovyx-api-key-tenant-transaction.test.ts
+        run: npx vitest run test/agent/postgres-rinovyx-agentic-engine-ledger.test.ts test/security/rinovyx-agentic-engine-ledger-migration.test.ts test/core/rinovyx-agentic-marketing-engine.test.ts test/core/rinovyx-marketing-agent.test.ts test/core/rinovyx-local-agent-orchestrator.test.ts test/core/rinovyx-marketing-language-model.test.ts test/core/rinovyx-marketing-live-benchmark.test.ts test/core/rinovyx-marketing-intelligence.test.ts test/core/rinovyx-product-evidence.test.ts test/core/rinovyx-controlled-learning.test.ts test/core/rinovyx-marketing-content-generation.test.ts test/core/rinovyx-marketing-analytics.test.ts test/api/rinovyx-marketing-agent-router.test.ts test/agent/postgres-ai-provider-usage-ledger.test.ts test/security/rinovyx-ai-provider-usage-ledger-migration.test.ts test/api/rinovyx-agentic-api-key-auth.test.ts test/security/rinovyx-api-key-tenant-transaction.test.ts test/security/rinovyx-agentic-engine-status-migration.test.ts test/api/rinovyx-public-agentic-api-router.test.ts
