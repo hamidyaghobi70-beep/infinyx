@@ -85,6 +85,9 @@ async function syncDirectory(directory: string): Promise<void> {
     await handle.sync();
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
+    // Windows does not permit fsync() on directory handles; the file itself
+    // has already been synced before the atomic link operation.
+    if (code === "EPERM" && process.platform === "win32") return;
     if (code !== "EINVAL" && code !== "ENOTSUP" && code !== "EISDIR") throw error;
   } finally {
     await handle?.close();
