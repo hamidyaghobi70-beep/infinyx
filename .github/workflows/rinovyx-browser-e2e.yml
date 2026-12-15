@@ -3,6 +3,7 @@ name: RINOVYX Browser E2E
 on:
   push:
     branches:
+      - feat/rinovyx-seller-panel-v1-closure
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-premium-dashboard-skin
       - feature/rinovyx-v0.1-product-completion

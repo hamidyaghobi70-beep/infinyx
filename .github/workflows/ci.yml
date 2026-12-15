@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches:
+      - feat/rinovyx-seller-panel-v1-closure
       - foundation/repository-foundation
       - release/**
       - remediation/**

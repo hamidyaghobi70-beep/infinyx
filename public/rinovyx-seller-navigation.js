@@ -10,6 +10,7 @@
   nav.setAttribute("aria-label", "مسیرهای پنل فروشندگان");
 
   const main = document.querySelector("main");
+  let detectedTimezone = "UTC";
   const create = (tag, className, text) => {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -60,6 +61,23 @@
       option.value = value;
       timezone.append(option);
     }
+    detectedTimezone = "UTC";
+    try {
+      const candidate = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (typeof candidate === "string" && candidate.length > 0 && candidate.length <= 64) {
+        // Validate the browser-provided IANA zone before using it as a form default.
+        new Intl.DateTimeFormat("en", { timeZone: candidate });
+        detectedTimezone = candidate;
+      }
+    } catch {
+      // Keep the explicit UTC fallback when timezone detection is unavailable.
+    }
+    if (!Array.from(timezone.options).some(option => option.value === detectedTimezone)) {
+      const option = create("option", "", detectedTimezone);
+      option.value = detectedTimezone;
+      timezone.append(option);
+    }
+    timezone.value = detectedTimezone;
     timezoneLabel.append(timezone);
     profileForm.append(timezoneLabel);
     const profileActions = create("div", "wide");
@@ -136,6 +154,11 @@
     setMenuLabel(open);
   };
   menu.addEventListener("click", () => setMenuOpen(menu.getAttribute("aria-expanded") !== "true"));
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || menu.getAttribute("aria-expanded") !== "true") return;
+    setMenuOpen(false);
+    menu.focus();
+  });
 
   const activate = link => {
     if (!link) return;
@@ -225,6 +248,9 @@
   const clearProfileFields = () => {
     profileForm?.reset();
     if (!profileForm) return;
+    // Form reset restores the first option; keep the validated browser default.
+    const timezoneField = profileForm.elements.namedItem("timezone");
+    if (timezoneField) timezoneField.value = detectedTimezone;
     profileForm.querySelectorAll("input,select,textarea").forEach(control => { control.disabled = true; });
     const save = profileForm.querySelector('button[type="submit"]');
     if (save) save.disabled = true;
@@ -277,7 +303,10 @@
           option.value = String(value);
           input.append(option);
         }
-        if (input) input.value = value ?? "";
+        if (input) {
+          // Preserve the browser-detected default when a new store has no saved timezone yet.
+          input.value = key === "timezone" && !value ? input.value : value ?? "";
+        }
       }
       profileForm.querySelectorAll("input,select,textarea").forEach(control => {
         control.disabled = !canManageSettings;
@@ -323,14 +352,16 @@
       membersList.append(create("div", "empty", "عضوی برای نمایش وجود ندارد."));
       return;
     }
-    const roles = { owner: "مالک", admin: "مدیر", manager: "مدیر اجرایی", editor: "ویرایشگر", viewer: "مشاهده‌گر" };
-    const statuses = { active: "فعال", suspended: "معلق", removed: "حذف‌شده" };
+    const roles = Object.freeze({ owner: "مالک", admin: "مدیر", manager: "مدیر اجرایی", editor: "ویرایشگر", viewer: "مشاهده‌گر" });
+    const statuses = Object.freeze({ active: "فعال", suspended: "معلق", removed: "حذف‌شده" });
     for (const member of members) {
+      const roleLabel = typeof member?.role === "string" && Object.hasOwn(roles, member.role)
+        ? roles[member.role] : "عضو";
+      const statusLabel = typeof member?.status === "string" && Object.hasOwn(statuses, member.status)
+        ? statuses[member.status] : "نامشخص";
       const row = create("article", "seller-member-row");
       const details = create("div", "seller-member-details");
-      details.append(
-        create("strong", "", (roles[member.role] || "عضو") + " · " + (statuses[member.status] || member.status))
-      );
+      details.append(create("strong", "", roleLabel + " · " + statusLabel));
       row.append(details);
       membersList.append(row);
     }

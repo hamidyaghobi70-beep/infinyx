@@ -120,8 +120,11 @@ function addWorkspaceCapabilities(body) {
   };
 }
 
-async function newPage(workspaceResponse) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+async function newPage(workspaceResponse, contextOptions = {}) {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+    ...contextOptions
+  });
   const page = await context.newPage();
   page.on("pageerror", error => console.error("BROWSER_PAGE_ERROR:", error.stack || error.message));
   page.on("console", message => { if (message.type() === "error") console.error("BROWSER_CONSOLE_ERROR:", message.text()); });
@@ -139,7 +142,7 @@ async function newPage(workspaceResponse) {
     holdNextProfilePatch: false,
     profilePatchStarted,
     releaseProfilePatch: () => releaseProfilePatch(),
-    products: [], customers: [], followUps: [], orders: [], mutationHeaders: [],
+    products: [], inventoryUpdates: [], customers: [], followUps: [], orders: [], mutationHeaders: [],
     salesSuggestionHeaders: [], salesSuggestions: [], commissionSubmissions: [], onboardingRequests: [],
     storeProfile: { name: "فروشگاه آزمایشی", businessDescription: "توضیح آزمایشی", publicBusinessEmail: "hello@example.com", publicBusinessPhone: "+491234567", websiteUrl: "https://example.com", timezone: "Asia/Tehran", currencyCode: "USD" },
     storeProfileUpdates: [],
@@ -313,9 +316,24 @@ async function newPage(workspaceResponse) {
       if (method === "GET") payload = { products: apiState.products };
       else if (method === "POST") {
         const body = request.postDataJSON();
-        const product = { productId: "product-" + (apiState.products.length + 1), ...body, currencyCode: "USD", archivedAt: null };
+        const product = {
+          productId: "product-" + (apiState.products.length + 1), ...body,
+          currencyCode: "USD", archivedAt: null,
+          availabilityStatus: body.stockQuantity === 0 ? "out_of_stock" : "active",
+          stockTrackingEnabled: body.stockQuantity !== null
+        };
         apiState.products.push(product); status = 201; payload = { productId: product.productId };
       } else { status = 405; }
+    } else if (status === 200 && path.startsWith("/api/store/products/") && path.endsWith("/inventory") && method === "PATCH") {
+      const productId = path.split("/")[4];
+      const product = apiState.products.find(item => item.productId === productId);
+      if (!product) { status = 404; payload = { error: "product_not_found" }; }
+      else {
+        const body = request.postDataJSON();
+        Object.assign(product, body, { stockTrackingEnabled: body.stockQuantity !== null });
+        apiState.inventoryUpdates.push({ productId, body, csrf: request.headers()["x-infinyx-csrf"] ?? "" });
+        payload = { inventory: { stockQuantity: product.stockQuantity, availabilityStatus: product.availabilityStatus, stockTrackingEnabled: product.stockTrackingEnabled } };
+      }
     } else if (status === 200 && path.startsWith("/api/store/products/") && path.endsWith("/archive") && method === "PATCH") {
       const id = path.split("/")[4];
       apiState.products = apiState.products.filter(item => item.productId !== id);
@@ -463,6 +481,30 @@ try {
       const button = document.querySelector("#product-submit");
       return button instanceof HTMLButtonElement && !button.disabled;
     });
+    // Required-field and malformed-email validation must stop browser submissions before any API write.
+    const invalidProductForm = page.locator("#product-form");
+    const invalidCustomerForm = page.locator("#customer-form");
+    const invalidFollowUpForm = page.locator("#followup-form");
+    const invalidOrderForm = page.locator("#order-form");
+    const invalidSalesForm = page.locator("#sales-assistant-form");
+    assert.equal(await invalidProductForm.evaluate(form => form.checkValidity()), false);
+    assert.equal(await invalidCustomerForm.evaluate(form => form.checkValidity()), false);
+    assert.equal(await invalidFollowUpForm.evaluate(form => form.checkValidity()), false);
+    assert.equal(await invalidOrderForm.evaluate(form => form.checkValidity()), false);
+    assert.equal(await invalidSalesForm.evaluate(form => form.checkValidity()), false);
+    await invalidProductForm.evaluate(form => form.requestSubmit());
+    await invalidCustomerForm.locator("[name=name]").fill("مشتری نامعتبر");
+    await invalidCustomerForm.locator("[name=email]").fill("not-an-email");
+    await invalidCustomerForm.evaluate(form => form.requestSubmit());
+    await invalidFollowUpForm.evaluate(form => form.requestSubmit());
+    await invalidOrderForm.evaluate(form => form.requestSubmit());
+    await invalidSalesForm.evaluate(form => form.requestSubmit());
+    assert.equal(test.apiState.products.length, 0, "invalid product form must not create a product");
+    assert.equal(test.apiState.customers.length, 0, "invalid customer email must not create a customer");
+    assert.equal(test.apiState.followUps.length, 0, "invalid follow-up form must not create a reminder");
+    assert.equal(test.apiState.orders.length, 0, "invalid order form must not create an order");
+    assert.equal(test.apiState.salesSuggestions.length, 0, "invalid sales-assistant form must not request a suggestion");
+
     // The seller workflow uses authenticated API calls and CSRF for every write.
     const optionalProductFields=page.locator("#product-form .seller-product-optional-fields");
     assert.equal(await optionalProductFields.getAttribute("open"), null, "optional product fields must be collapsed on first view");
@@ -478,6 +520,16 @@ try {
     const productCard=page.locator("#product-list .seller-product-card").first();
     assert.equal(await productCard.locator(".seller-product-edit").getAttribute("open"), null, "product edit controls must be collapsed by default");
     assert.equal(await productCard.locator(".seller-product-manage").getAttribute("open"), null, "inventory controls must be collapsed by default");
+    await productCard.locator(".seller-product-manage summary").click();
+    await productCard.getByRole("spinbutton", { name: "موجودی محصول آزمایشی" }).fill("7");
+    await productCard.getByRole("button", { name: "ذخیره موجودی" }).click();
+    await page.getByText("موجودی و وضعیت محصول ذخیره شد.", { exact: true }).waitFor();
+    assert.equal(test.apiState.inventoryUpdates.length, 1);
+    assert.equal(test.apiState.inventoryUpdates[0].productId, test.apiState.products[0].productId);
+    assert.equal(test.apiState.inventoryUpdates[0].body.stockQuantity, 7);
+    assert.equal(test.apiState.inventoryUpdates[0].body.availabilityStatus, "active");
+    assert.equal(test.apiState.inventoryUpdates[0].csrf, "browser-test-csrf");
+    assert.equal(test.apiState.products[0].stockQuantity, 7);
     await page.setViewportSize({width:375,height:812});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth), "seller product cards must not create horizontal overflow on mobile");
     await page.setViewportSize({width:1280,height:900});
@@ -492,6 +544,7 @@ try {
     assert.equal(test.apiState.salesSuggestions[0].productId, test.apiState.products[0].productId);
     assert.deepEqual(test.apiState.salesSuggestionHeaders, ["browser-test-csrf"]);
 
+    await page.locator("#customer-form [name=email]").fill("");
     await page.locator("#customer-form [name=recordType]").selectOption("lead");
     await page.locator("#customer-form [name=name]").fill("سرنخ آزمایشی");
     await page.locator("#customer-form [name=source]").selectOption("instagram");
@@ -514,7 +567,7 @@ try {
     await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).click();
     await page.locator("#order-list").getByText("تأییدشده").waitFor();
     assert.equal(test.apiState.orders[0].status, "confirmed");
-    assert.equal(test.apiState.mutationHeaders.length, 5);
+    assert.equal(test.apiState.mutationHeaders.length, 6);
     assert.ok(test.apiState.mutationHeaders.every(value => value === "browser-test-csrf"));
     const localizedDate = await page.locator("#recent-orders tr td").nth(3).textContent();
     assert.ok(localizedDate && localizedDate !== "—", "order timestamps must render in the Store timezone");
@@ -536,7 +589,7 @@ try {
     assert.equal(test.apiState.products[0].sku, "SKU-EDITED");
     assert.equal(test.apiState.products[0].price, "21.00");
     assert.equal(test.apiState.products[0].description, "توضیحات به‌روزشده");
-    assert.equal(test.apiState.mutationHeaders.length, 6);
+    assert.equal(test.apiState.mutationHeaders.length, 7);
     assert.ok(test.apiState.mutationHeaders.every(value => value === "browser-test-csrf"));
 
 
@@ -939,6 +992,13 @@ try {
     await menu.click();
     assert.equal(await menu.getAttribute("aria-expanded"), "true");
     await page.locator("#seller-primary-nav.is-open").waitFor();
+    await page.keyboard.press("Escape");
+    assert.equal(await menu.getAttribute("aria-expanded"), "false",
+      "Escape must close the mobile seller navigation");
+    assert.equal(await page.evaluate(() => document.activeElement?.classList.contains("seller-mobile-menu")), true,
+      "closing the mobile seller navigation must restore focus to its toggle");
+    await menu.click();
+    assert.equal(await menu.getAttribute("aria-expanded"), "true");
     await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /سفارش‌ها/ }).click();
     assert.equal(await page.locator("#seller-primary-nav").evaluate(node => node.classList.contains("is-open")), false);
     assert.equal(await page.locator('#seller-primary-nav a[href="#order-workflow"]').getAttribute("aria-current"), "location");
@@ -971,6 +1031,30 @@ try {
     assert.equal(await page.locator("#seller-members-list .seller-member-row").nth(1).getByRole("button").count(), 0,
       "member lifecycle actions must remain hidden until every member has a verified seller-facing identity");
     assert.match(await page.locator("#seller-members-status").textContent(), /نام معتبر هر عضو/u);
+    apiState.members.push({ role: "__proto__", status: "unexpected" });
+    await page.reload();
+    await page.locator("#seller-members-list .seller-member-row").nth(2).waitFor();
+    assert.equal(
+      await page.locator("#seller-members-list .seller-member-row").nth(2).textContent(),
+      "عضو · نامشخص",
+      "unknown role and status values must render safe fallback labels"
+    );
+    await test.context.close();
+  }
+
+  // A missing stored timezone defaults to the browser's validated IANA timezone.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-timezone", name: "فروشگاه منطقه زمانی", role: "owner" }
+    ] } }, { timezoneId: "Europe/Berlin" });
+    test.apiState.storeProfile.timezone = null;
+    await test.page.goto(origin);
+    await test.page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    assert.equal(
+      await test.page.locator("#seller-profile-form [name=timezone]").inputValue(),
+      "Europe/Berlin",
+      "a new store profile must default to the browser timezone when no saved timezone exists"
+    );
     await test.context.close();
   }
 
@@ -1069,6 +1153,28 @@ try {
     assert.equal(await editor.page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).count(), 0);
     assert.equal(await editor.page.locator("#sales-suggest-button").isDisabled(), true);
     await editor.context.close();
+  }
+
+  // Reduced-motion preferences must disable smooth scrolling and animated transitions.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-reduced-motion", name: "فروشگاه دسترس‌پذیری", role: "owner" }
+    ] } }, { reducedMotion: "reduce" });
+    await test.page.goto(origin);
+    await test.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    const motion = await test.page.evaluate(() => ({
+      preference: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,
+      transitionDuration: getComputedStyle(document.querySelector("#seller-primary-nav a")).transitionDuration,
+      animationDuration: getComputedStyle(document.querySelector("#seller-primary-nav a")).animationDuration
+    }));
+    assert.equal(motion.preference, true, "the browser context must expose the reduced-motion preference");
+    assert.equal(motion.scrollBehavior, "auto", "reduced motion must disable smooth page scrolling");
+    assert.ok(parseFloat(motion.transitionDuration) <= 0.00001,
+      "reduced motion must minimize navigation transitions");
+    assert.ok(parseFloat(motion.animationDuration) <= 0.00001,
+      "reduced motion must minimize navigation animations");
+    await test.context.close();
   }
 
   console.log("RINOVYX browser E2E passed: seller workspace, sales assistant, commission workflow, isolated platform finance queue, verify/reject UI, CSRF, MFA step-up, permission-denied and responsive RTL states.");

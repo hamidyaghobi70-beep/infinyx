@@ -64,6 +64,49 @@ function createSuggestionPool(allowedTenantId = tenantId) {
   };
 }
 
+
+
+function createFollowUpCrudPool(role = "editor") {
+  const calls: Array<{ sql: string; values: unknown[] }> = [];
+  const followUpId = "00000000-0000-4000-8000-000000000031";
+  const client = {
+    query: async (sql: string, values: unknown[] = []) => {
+      calls.push({ sql, values });
+      if (sql.includes("infinyx_get_current_tenant_membership")) {
+        return { rows: [{
+          membership_id: "00000000-0000-4000-8000-000000000020",
+          role, generation: 1, version: "1"
+        }], rowCount: 1 };
+      }
+      if (sql.includes("SELECT follow_up_id::text AS follow_up_id") &&
+          sql.includes("FROM customer_follow_ups")) {
+        return { rows: [{
+          follow_up_id: followUpId, customer_id: "00000000-0000-4000-8000-000000000021",
+          title: "Call back", due_at: new Date("2026-12-20T10:00:00.000Z"),
+          notes: null, status: "open", completed_at: null,
+          created_at: new Date("2026-12-15T10:00:00.000Z"),
+          updated_at: new Date("2026-12-15T10:00:00.000Z")
+        }], rowCount: 1 };
+      }
+      if (sql.includes("INSERT INTO customer_follow_ups")) {
+        return { rows: [{ follow_up_id: followUpId }], rowCount: 1 };
+      }
+      if (sql.includes("UPDATE customer_follow_ups")) {
+        return { rows: [{ follow_up_id: followUpId }], rowCount: 1 };
+      }
+      if (sql.includes("INSERT INTO security_audit_events")) {
+        return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+    release: () => undefined
+  };
+  return {
+    pool: { connect: async () => client, query: async (sql: string, values: unknown[] = []) => client.query(sql, values) },
+    calls
+  };
+}
+
 describe("RINOVYX internal Follow-up API boundary", () => {
   it("rejects unauthenticated reads and writes", async () => {
     const app = express();
@@ -145,6 +188,72 @@ describe("RINOVYX internal Follow-up API boundary", () => {
     expect(response.body).toEqual({ error: "tenant_not_found" });
     expect(statements.some(sql => sql.includes("FROM customers c"))).toBe(false);
     expect(statements.some(sql => sql === "ROLLBACK")).toBe(true);
+  });
+
+
+  it("lists, creates and completes tenant-scoped follow-ups with an audit event", async () => {
+    const { pool, calls } = createFollowUpCrudPool();
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-follow-up-crud-success", userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxFollowUpRouter(pool as never));
+
+    const listed = await request(app).get("/store/follow-ups")
+      .query({ tenantId, status: "open", customerId });
+    expect(listed.status).toBe(200);
+    expect(listed.body.followUps).toHaveLength(1);
+    expect(listed.body.followUps[0]).toMatchObject({
+      followUpId: "00000000-0000-4000-8000-000000000031",
+      customerId, title: "Call back", status: "open",
+      dueAt: "2026-12-20T10:00:00.000Z"
+    });
+    const listQuery = calls.find(call => call.sql.includes("FROM customer_follow_ups") && call.sql.includes("ORDER BY"));
+    expect(listQuery?.values).toEqual([tenantId, "open", customerId]);
+    expect(listQuery?.sql).toContain("WHERE tenant_id = $1");
+
+    const created = await request(app).post("/store/follow-ups").query({ tenantId })
+      .send({ customerId, title: "Call back", dueAt: "2028-02-29T10:00:00Z", notes: "Seller reminder" });
+    expect(created.status).toBe(201);
+    const insert = calls.find(call => call.sql.includes("INSERT INTO customer_follow_ups"));
+    expect(insert?.values).toEqual([
+      expect.any(String), tenantId, customerId, "Call back", "2028-02-29T10:00:00.000Z", "Seller reminder"
+    ]);
+    expect(insert?.sql).toContain("WHERE tenant_id = $2 AND customer_id = $3::uuid AND archived_at IS NULL");
+
+    const updated = await request(app).patch("/store/follow-ups/00000000-0000-4000-8000-000000000031")
+      .query({ tenantId }).send({ status: "completed" });
+    expect(updated.status).toBe(200);
+    const update = calls.find(call => call.sql.includes("UPDATE customer_follow_ups"));
+    expect(update?.values).toEqual(["completed", "00000000-0000-4000-8000-000000000031", tenantId]);
+    expect(update?.sql).toContain("tenant_id = $3");
+    expect(calls.filter(call => call.sql.includes("INSERT INTO security_audit_events"))).toHaveLength(2);
+    expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
+  });
+
+  it("denies viewer follow-up mutations before issuing an insert", async () => {
+    const { pool, calls } = createFollowUpCrudPool("viewer");
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-follow-up-viewer-denied", userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxFollowUpRouter(pool as never));
+    const response = await request(app).post("/store/follow-ups").query({ tenantId })
+      .send({ customerId, title: "Call back", dueAt: "2028-02-29T10:00:00Z" });
+    expect(response.status).toBe(404);
+    expect(calls.some(call => call.sql.includes("INSERT INTO customer_follow_ups"))).toBe(false);
   });
 
   it("validates tenant, filters, identifiers, dates, status and unexpected fields before DB access", async () => {
