@@ -196,6 +196,7 @@ describe("Private Alpha runtime configuration", () => {
     expect(() => loadConfig({
       ...privateRuntimeEnvironment(),
       RINOVYX_LLM_ENABLED: "true",
+      RINOVYX_LLM_PROVIDER_ID: "test-provider",
       RINOVYX_LLM_BASE_URL: "https://api.example.test/v1",
       RINOVYX_LLM_API_KEY: "test-secret",
       RINOVYX_LLM_EFFICIENT_MODEL: "test-model",
@@ -210,6 +211,7 @@ describe("Private Alpha runtime configuration", () => {
       ...privateRuntimeEnvironment(),
       RINOVYX_LLM_ENABLED: "true",
       RINOVYX_LLM_TERMS_APPROVED: "true",
+      RINOVYX_LLM_PROVIDER_ID: "test-provider",
       RINOVYX_LLM_API_KEY: "test-secret",
       RINOVYX_LLM_EFFICIENT_MODEL: "test-model",
       RINOVYX_LLM_INPUT_COST_PER_MILLION_MICROUSD: "0",
