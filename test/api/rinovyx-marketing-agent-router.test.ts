@@ -167,7 +167,13 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(response.status).toBe(200);
     expect(response.body.draft.agent).toBe("RINOVYX Smart Marketing Agent");
     expect(response.body.draft.character).toBe("hamid");
-    expect(response.body.draft.characterName).toBe("حمید");\n    const canonical = await request(app).post("/marketing/agent/draft")\n      .query({ tenantId })\n      .send({ productId, channel: "instagram", character: "hana" });\n    expect(canonical.status).toBe(200);\n    expect(canonical.body.draft.character).toBe("hana");\n    expect(canonical.body.draft.characterName).toBe("هانا");
+    expect(response.body.draft.characterName).toBe("حمید");
+    const canonical = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .send({ productId, channel: "instagram", character: "hana" });
+    expect(canonical.status).toBe(200);
+    expect(canonical.body.draft.character).toBe("hana");
+    expect(canonical.body.draft.characterName).toBe("هانا");
     expect(response.body.draft.caption).toContain("سلام دوست عزیزم");
     expect(response.body.draft.mode).toBe("local_rules_no_external_ai");
     expect(response.body.draft.caption).toContain("محصول آزمایشی");
