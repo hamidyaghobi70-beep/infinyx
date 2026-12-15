@@ -26,7 +26,7 @@
   {
     "id": "production-domain-engines",
     "group": "full-system",
-    "description": "Exercises the real local companion, marketing, sales-assistant, local-agent and growth engines with synthetic data.",
+    "description": "Boots one unified lab composition with the production CoreEngine/AgentModule and all discovered domain engines; reports missing production modules and legacy companion identity explicitly.",
     "file": "test/lab/production-domain-engines.test.ts"
   },
   {
