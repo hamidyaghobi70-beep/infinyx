@@ -59,11 +59,18 @@ export function isValidPolicyRequest(value: unknown): value is PolicyRequest {
  */
 export function snapshotPolicyDecision(value: unknown): PolicyDecision | undefined {
   try {
-    if (typeof value !== "object" || value === null || types.isProxy(value) || Array.isArray(value)) return undefined;
-    const prototype = Object.getPrototypeOf(value);
+    // Reuse the bounded data snapshot so oversized strings, accessors, Proxies,
+    // cycles, and unsupported object shapes are rejected before validation.
+    const snapshot = snapshotBoundedPolicyData(value);
+    if (!snapshot.ok) return undefined;
+    const candidate: unknown = snapshot.value;
+    if (typeof candidate !== "object" || candidate === null || Array.isArray(candidate)) {
+      return undefined;
+    }
+    const prototype = Object.getPrototypeOf(candidate);
     if (prototype !== Object.prototype && prototype !== null) return undefined;
 
-    const descriptors = Object.getOwnPropertyDescriptors(value);
+    const descriptors = Object.getOwnPropertyDescriptors(candidate);
     const keys = Reflect.ownKeys(descriptors);
     if (keys.length !== 2 || !keys.includes("effect") || !keys.includes("reason")) {
       return undefined;
