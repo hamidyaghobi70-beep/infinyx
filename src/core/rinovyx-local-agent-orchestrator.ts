@@ -111,7 +111,7 @@ export class RinovyxLocalAgentOrchestrator {
       evidence: {
         category: request.context.productCategory ?? null,
         facts: productEvidence
-          ? productEvidence.facts.map(fact => fact.value)
+          ? productEvidence.facts.map(fact => fact.key + ": " + fact.value)
           : [request.context.productDescription ?? ""]
       }
     });
