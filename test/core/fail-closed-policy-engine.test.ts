@@ -644,3 +644,33 @@ describe("AbortSignal intrinsic access boundary", () => {
     expect(hostileReads).toBe(0);
   });
 });
+
+describe("FailClosedPolicyEngine capacity", () => {
+  it("bounds active delegate evaluations and cancels admitted work on shutdown", async () => {
+    const delegate = {
+      evaluate: vi.fn((_request: PolicyRequest, options?: { readonly signal?: AbortSignal }) =>
+        new Promise<{ effect: "allow" | "deny"; reason: string }>((resolve) => {
+          const signal = options?.signal;
+          if (!signal || signal.aborted) {
+            resolve({ effect: "deny", reason: "cancelled" });
+            return;
+          }
+          signal.addEventListener("abort", () => {
+            resolve({ effect: "deny", reason: "cancelled" });
+          }, { once: true });
+        })
+      )
+    };
+    const policy = new FailClosedPolicyEngine(delegate, 60_000);
+    const pending = Array.from({ length: 256 }, () => policy.evaluate(request));
+    await expect(policy.evaluate(request)).resolves.toMatchObject({
+      effect: "deny",
+      reason: expect.stringMatching(/capacity/i)
+    });
+    expect(delegate.evaluate).toHaveBeenCalledTimes(256);
+    await policy.shutdown();
+    const decisions = await Promise.all(pending);
+    expect(decisions).toHaveLength(256);
+    expect(decisions.every((decision) => decision.effect === "deny")).toBe(true);
+  });
+});
