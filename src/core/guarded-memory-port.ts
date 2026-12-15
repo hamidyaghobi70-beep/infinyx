@@ -691,9 +691,14 @@ export async function revokeGuardedMemoryPort(
   await revoke(deadlineAt);
 }
 
+/** Returns the module binding only for an exact, frozen capability instance. */
+export function getGuardedMemoryPortModuleId(value: unknown): string | undefined {
+  if (typeof value !== "object" || value === null || types.isProxy(value)) return undefined;
+  if (Object.getPrototypeOf(value) !== GuardedMemoryPort.prototype) return undefined;
+  return memoryCapabilityScopes.get(value);
+}
+
 /** Checks the exact frozen capability instance and its composition-root module binding. */
 export function isGuardedMemoryPortForModule(value: unknown, moduleId: string): value is GuardedMemoryPort {
-  if (typeof value !== "object" || value === null || types.isProxy(value)) return false;
-  return Object.getPrototypeOf(value) === GuardedMemoryPort.prototype &&
-    memoryCapabilityScopes.get(value) === moduleId;
+  return getGuardedMemoryPortModuleId(value) === moduleId;
 }
