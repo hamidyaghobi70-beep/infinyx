@@ -428,3 +428,41 @@ describe("CoreEngine guarded memory composition", () => {
     expect(first).not.toBe(second);
   });
 });
+
+describe("CoreEngine constructor options trust boundary", () => {
+  it("rejects Proxy options before invoking reflection traps", () => {
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("Options Proxy trap must not execute");
+    };
+    const options = new Proxy({}, {
+      get: trap,
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    expect(() => new CoreEngine(options as never)).toThrow(/plain data object/i);
+    expect(trapCalls).toBe(0);
+  });
+
+  it("rejects accessor-backed and unknown constructor options without invoking getters", () => {
+    let getterCalls = 0;
+    const accessorOptions = Object.defineProperty({}, "policyTimeoutMs", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return 100;
+      }
+    });
+    const unknownOptions = { unexpected: true };
+    expect(() => new CoreEngine(accessorOptions as never)).toThrow(/data properties/i);
+    expect(() => new CoreEngine(unknownOptions as never)).toThrow(/unsupported property/i);
+    expect(getterCalls).toBe(0);
+  });
+
+  it("accepts a frozen plain data options record", () => {
+    const options = Object.freeze({ policyTimeoutMs: 100 });
+    expect(() => new CoreEngine(options)).not.toThrow();
+  });
+});
