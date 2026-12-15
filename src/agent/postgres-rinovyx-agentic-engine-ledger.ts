@@ -7,10 +7,12 @@ import type {
   RinovyxAgenticUsage
 } from "../core/rinovyx-agentic-marketing-engine.js";
 
-interface ReservationRow {
-  reservation_id: string;
-  replay: boolean;
-}
+export type RinovyxAgenticTenantTransactionRunner = <Result>(
+  tenantId: string,
+  work: (transaction: TenantTransaction) => Promise<Result>
+) => Promise<Result>;
+
+interface ReservationRow { reservation_id: string; replay: boolean; }
 interface CompletedRow {
   result: unknown;
   usage_quantity: string | number;
@@ -18,8 +20,7 @@ interface CompletedRow {
 }
 
 function assertTenant(transaction: TenantTransaction, tenantId: string): void {
-  const context = getTenantTransactionContext(transaction);
-  if (!tenantId || context.tenantId !== tenantId) {
+  if (getTenantTransactionContext(transaction).tenantId !== tenantId) {
     throw new Error("Agentic ledger tenant does not match the authenticated transaction.");
   }
 }
@@ -37,89 +38,100 @@ function mapUsage(quantity: string | number, unit: RinovyxAgenticUsage["unit"]):
   return Object.freeze({ quantity: parsed, unit });
 }
 
-/** Creates a ledger bound to one live, authenticated tenant transaction. */
+/**
+ * Each ledger call owns a short tenant transaction. The engine can therefore
+ * call an external model between reserve/dispatch/complete without holding a
+ * database connection or transaction open across network I/O.
+ */
 export function createPostgresRinovyxAgenticLedger(
-  transaction: TenantTransaction
+  tenantId: string,
+  runInTenantTransaction: RinovyxAgenticTenantTransactionRunner
 ): RinovyxAgenticLedger {
-  const context = getTenantTransactionContext(transaction);
-  const tenantId = context.tenantId;
+  if (!tenantId || tenantId.trim().length === 0) throw new TypeError("A tenant scope is required.");
+  const run = <Result>(work: (transaction: TenantTransaction) => Promise<Result>) =>
+    runInTenantTransaction(tenantId, async transaction => {
+      assertTenant(transaction, tenantId);
+      return work(transaction);
+    });
+
   return Object.freeze({
     async reserve(input: {
-      tenantId: string;
-      operationId: string;
-      idempotencyKey: string;
-      fingerprint: string;
-      operation: RinovyxAgenticOperation;
+      tenantId: string; operationId: string; idempotencyKey: string;
+      fingerprint: string; operation: RinovyxAgenticOperation;
     }): Promise<{ reservationId: string; replay?: boolean } | null> {
-      assertTenant(transaction, input.tenantId);
-      const rows = await transaction.query<ReservationRow>(
-        `SELECT reservation_id::text, replay
-           FROM public.rinovyx_agentic_engine_reserve($1,$2,$3,$4,$5,$6::uuid)`,
-        [tenantId, input.operationId, input.idempotencyKey, input.operation, input.fingerprint, randomUUID()]
-      );
-      const row = rows[0];
-      if (!row) return null;
-      if (typeof row.replay !== "boolean" || !row.reservation_id) {
-        throw new Error("Agentic operation reservation returned an invalid database receipt.");
-      }
-      return Object.freeze({ reservationId: row.reservation_id, replay: row.replay });
+      if (input.tenantId !== tenantId) throw new Error("Agentic ledger tenant mismatch.");
+      return run(async transaction => {
+        const rows = await transaction.query<ReservationRow>(
+          `SELECT reservation_id::text, replay
+             FROM public.rinovyx_agentic_engine_reserve($1,$2,$3,$4,$5,$6::uuid)`,
+          [tenantId, input.operationId, input.idempotencyKey, input.operation, input.fingerprint, randomUUID()]
+        );
+        const row = rows[0];
+        if (!row) return null;
+        if (typeof row.replay !== "boolean" || !row.reservation_id) {
+          throw new Error("Agentic operation reservation returned an invalid database receipt.");
+        }
+        return Object.freeze({ reservationId: row.reservation_id, replay: row.replay });
+      });
     },
 
     async markDispatched(input: { tenantId: string; reservationId: string; fingerprint: string }): Promise<boolean> {
-      assertTenant(transaction, input.tenantId);
-      const rows = await transaction.query<{ dispatched: boolean }>(
-        "SELECT public.rinovyx_agentic_engine_mark_dispatched($1,$2::uuid,$3) AS dispatched",
-        [tenantId, input.reservationId, input.fingerprint]
-      );
-      return rows[0]?.dispatched === true;
+      if (input.tenantId !== tenantId) throw new Error("Agentic ledger tenant mismatch.");
+      return run(async transaction => {
+        const rows = await transaction.query<{ dispatched: boolean }>(
+          "SELECT public.rinovyx_agentic_engine_mark_dispatched($1,$2::uuid,$3) AS dispatched",
+          [tenantId, input.reservationId, input.fingerprint]
+        );
+        return rows[0]?.dispatched === true;
+      });
     },
 
     async complete(input: {
-      tenantId: string;
-      reservationId: string;
-      fingerprint: string;
-      usage: RinovyxAgenticUsage;
-      resultFingerprint: string;
-      result: unknown;
+      tenantId: string; reservationId: string; fingerprint: string;
+      usage: RinovyxAgenticUsage; resultFingerprint: string; result: unknown;
     }): Promise<void> {
-      assertTenant(transaction, input.tenantId);
+      if (input.tenantId !== tenantId) throw new Error("Agentic ledger tenant mismatch.");
       if (!Number.isSafeInteger(input.usage.quantity) || input.usage.quantity < 0 ||
           !["operation", "token", "event"].includes(input.usage.unit)) {
         throw new RangeError("Agentic usage receipt is invalid.");
       }
       const result = serializeResult(input.result);
-      await transaction.query(
-        "SELECT public.rinovyx_agentic_engine_complete($1,$2::uuid,$3,$4,$5,$6,$7::jsonb)",
-        [tenantId, input.reservationId, input.fingerprint, input.usage.quantity,
-          input.usage.unit, input.resultFingerprint, result]
-      );
+      await run(async transaction => {
+        await transaction.query(
+          "SELECT public.rinovyx_agentic_engine_complete($1,$2::uuid,$3,$4,$5,$6,$7::jsonb)",
+          [tenantId, input.reservationId, input.fingerprint, input.usage.quantity,
+            input.usage.unit, input.resultFingerprint, result]
+        );
+      });
     },
 
     async getCompleted(input: {
-      tenantId: string;
-      operationId: string;
-      fingerprint: string;
+      tenantId: string; operationId: string; fingerprint: string;
     }): Promise<RinovyxAgenticStoredResult | null> {
-      assertTenant(transaction, input.tenantId);
-      const rows = await transaction.query<CompletedRow>(
-        `SELECT result, usage_quantity::text, usage_unit
-           FROM public.rinovyx_agentic_engine_get_completed($1,$2,$3)`,
-        [tenantId, input.operationId, input.fingerprint]
-      );
-      const row = rows[0];
-      if (!row) return null;
-      if (row.result === undefined || row.result === null) {
-        throw new Error("Completed agentic operation has no persisted result.");
-      }
-      return Object.freeze({ output: row.result, usage: mapUsage(row.usage_quantity, row.usage_unit) });
+      if (input.tenantId !== tenantId) throw new Error("Agentic ledger tenant mismatch.");
+      return run(async transaction => {
+        const rows = await transaction.query<CompletedRow>(
+          `SELECT result, usage_quantity::text, usage_unit
+             FROM public.rinovyx_agentic_engine_get_completed($1,$2,$3)`,
+          [tenantId, input.operationId, input.fingerprint]
+        );
+        const row = rows[0];
+        if (!row) return null;
+        if (row.result === undefined || row.result === null) {
+          throw new Error("Completed agentic operation has no persisted result.");
+        }
+        return Object.freeze({ output: row.result, usage: mapUsage(row.usage_quantity, row.usage_unit) });
+      });
     },
 
     async markUnknown(input: { tenantId: string; reservationId: string; fingerprint: string }): Promise<void> {
-      assertTenant(transaction, input.tenantId);
-      await transaction.query(
-        "SELECT public.rinovyx_agentic_engine_mark_unknown($1,$2::uuid,$3)",
-        [tenantId, input.reservationId, input.fingerprint]
-      );
+      if (input.tenantId !== tenantId) throw new Error("Agentic ledger tenant mismatch.");
+      await run(async transaction => {
+        await transaction.query(
+          "SELECT public.rinovyx_agentic_engine_mark_unknown($1,$2::uuid,$3)",
+          [tenantId, input.reservationId, input.fingerprint]
+        );
+      });
     }
   });
 }
