@@ -37,7 +37,7 @@ describe("production RINOVYX domain engines in the local lab", () => {
     ]);
     const started = await lab.harness.start();
     expect(started.startedModules).toEqual(lab.engineIds);
-    expect(lab.core.state).toBe("running");
+    expect(lab.core.state).toBe("running");\n    expect(lab.core.getModules().map((module) => module.id)).toEqual(["agent", "intelligence-core"]);\n    expect(lab.intelligenceCore.registeredAgents.map((agent) => agent.id)).toEqual(["general-agent"]);\n    await expect(lab.intelligenceCore.execute({\n      requestId: "intelligence-lab-task",\n      principalId: "lab-principal",\n      tenantId,\n      agentId: "general-agent",\n      capability: "general-task-execution",\n      input: { prompt: "Run through Central Intelligence Core." }\n    })).resolves.toMatchObject({\n      status: "completed",\n      agentId: "general-agent",\n      result: { status: "completed", output: "deterministic local lab response" }\n    });
     await expect(lab.agent.execute({
       taskId: "unified-rinovyx-lab",
       prompt: "Run the deterministic local model path."
