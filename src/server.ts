@@ -8,6 +8,7 @@ import { createPostgresPool } from "./persistence/postgres-pool.js";
 import { assertRinovyxSchemaReady } from "./persistence/rinovyx-schema-readiness.js";
 import { RinovyxCompanionConversation } from "./core/rinovyx-companion/conversation.js";
 import { createOpenAiCompatibleCompanionProviderFromEnvironment } from "./core/rinovyx-companion/openai-compatible-provider.js";
+import { PostgresRinovyxCompanionUsageLedger } from "./agent/rinovyx-companion-usage-ledger.js";
 
 function requiredRuntimeValue(value: string | undefined, name: string): string {
   if (typeof value !== "string" || value.length === 0) {
@@ -42,6 +43,7 @@ try {
       const maxTurnCost = config.RINOVYX_LLM_MAX_TURN_COST_MICROUSD!;
       companionConversation = new RinovyxCompanionConversation({
         provider,
+        usageLedger: new PostgresRinovyxCompanionUsageLedger(pool),
         budget: {
           maxEstimatedTurnCost: maxTurnCost,
           estimateCost: ({ estimatedInputTokens, maxOutputTokens }) => Math.ceil(
