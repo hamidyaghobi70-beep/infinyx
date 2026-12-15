@@ -532,3 +532,18 @@ describe("Public policy request validator trust boundary", () => {
     expect(getterCalls).toBe(0);
   });
 });
+
+describe("Policy decision resource boundary", () => {
+  it("rejects oversized decision reasons and converts them to deny", async () => {
+    const oversized = {
+      effect: "allow",
+      reason: "x".repeat(16_385)
+    };
+    expect(snapshotPolicyDecision(oversized)).toBeUndefined();
+
+    const policy = new FailClosedPolicyEngine({
+      evaluate: async () => oversized as never
+    });
+    await expect(policy.evaluate(request)).resolves.toMatchObject({ effect: "deny" });
+  });
+});
