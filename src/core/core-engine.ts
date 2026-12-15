@@ -117,6 +117,15 @@ interface CleanupExecutionContext {
   active: boolean;
 }
 
+function hasCoreErrorCode(value: unknown, code: string): boolean {
+  if (typeof value !== "object" || value === null || types.isProxy(value) ||
+      !(value instanceof CoreError)) return false;
+  const descriptor = Object.getOwnPropertyDescriptor(value, "code");
+  return descriptor !== undefined &&
+    Object.prototype.hasOwnProperty.call(descriptor, "value") &&
+    descriptor.value === code;
+}
+
 export interface CoreEngineOptions {
   readonly events?: EventBusPort;
   readonly policy?: PolicyEngine;
@@ -396,13 +405,16 @@ export class CoreEngine {
       if (deadlineTimer !== undefined) clearTimeout(deadlineTimer);
     }
 
-    const errors = await this.cleanupInitializedModules();
-    this.lifecycle = errors.length ? "failed" : "stopped";
+    const errors = await this.cleanupInitializedModules(new Set(), deadlineAt);
+    const moduleStopTimedOut = errors.some((error) => hasCoreErrorCode(error, "MODULE_STOP_TIMEOUT"));
+    this.lifecycle = moduleStopTimedOut ? "unresolved" : errors.length ? "failed" : "stopped";
 
     if (errors.length) {
       throw new CoreError(
-        "MODULE_STOP_FAILED",
-        "One or more modules failed to stop.",
+        moduleStopTimedOut ? "MODULE_STOP_TIMEOUT" : "MODULE_STOP_FAILED",
+        moduleStopTimedOut
+          ? "One or more module stop hooks did not settle before the shared shutdown deadline."
+          : "One or more modules failed to stop.",
         { cause: new AggregateError(errors) }
       );
     }
@@ -437,7 +449,8 @@ export class CoreEngine {
   }
 
   private async cleanupInitializedModules(
-    preserveFailureIds: ReadonlySet<string> = new Set()
+    preserveFailureIds: ReadonlySet<string> = new Set(),
+    deadlineAt?: number
   ): Promise<unknown[]> {
     const errors: unknown[] = [];
     for (const module of [...this.initializedModules].reverse()) {
@@ -457,7 +470,7 @@ export class CoreEngine {
         continue;
       }
       try {
-        await this.cleanupModule(module, preserveFailureIds.has(module.id));
+        await this.cleanupModule(module, preserveFailureIds.has(module.id), deadlineAt);
       } catch (error) {
         errors.push(error);
       }
@@ -465,11 +478,48 @@ export class CoreEngine {
     return errors;
   }
 
-  private async cleanupModule(module: CoreModule, preserveFailure: boolean): Promise<void> {
+  private async waitForCleanupWithinDeadline(
+    moduleId: string,
+    cleanup: Promise<void>,
+    deadlineAt?: number
+  ): Promise<void> {
+    if (deadlineAt === undefined) {
+      await cleanup;
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        cleanup,
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => {
+            reject(new CoreError(
+              "MODULE_STOP_TIMEOUT",
+              "A module stop hook did not settle before the shared shutdown deadline."
+            ));
+          }, Math.max(0, deadlineAt - performance.now()));
+        })
+      ]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  }
+
+  private async cleanupModule(
+    module: CoreModule,
+    preserveFailure: boolean,
+    deadlineAt?: number
+  ): Promise<void> {
     const inFlight = this.cleanupInFlight.get(module.id);
     if (inFlight) {
-      await inFlight;
+      await this.waitForCleanupWithinDeadline(module.id, inFlight, deadlineAt);
       return;
+    }
+    if (deadlineAt !== undefined && performance.now() >= deadlineAt && module.stop) {
+      throw new CoreError(
+        "MODULE_STOP_TIMEOUT",
+        "A module stop hook could not start before the shared shutdown deadline."
+      );
     }
     const cleanup = (async (): Promise<void> => {
       this.moduleStates.set(module.id, "cleaning");
@@ -496,11 +546,22 @@ export class CoreEngine {
 
     this.cleanupInFlight.set(module.id, cleanup);
     try {
-      await cleanup;
+      await this.waitForCleanupWithinDeadline(module.id, cleanup, deadlineAt);
     } finally {
-      if (this.cleanupInFlight.get(module.id) === cleanup) {
-        this.cleanupInFlight.delete(module.id);
-      }
+      // The underlying cleanup owns its map entry until it actually settles.
+      // A caller timeout must not allow a retry to invoke the stop hook twice.
+      void cleanup.then(
+        () => {
+          if (this.cleanupInFlight.get(module.id) === cleanup) {
+            this.cleanupInFlight.delete(module.id);
+          }
+        },
+        () => {
+          if (this.cleanupInFlight.get(module.id) === cleanup) {
+            this.cleanupInFlight.delete(module.id);
+          }
+        }
+      );
     }
   }
 
