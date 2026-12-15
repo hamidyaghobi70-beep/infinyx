@@ -1,5 +1,5 @@
 import type { AgentModule } from "./agent-module.js";
-import type { IntelligenceAgentPort } from "../core/intelligence-core.js";
+import type { IntelligenceAgentInvocation, IntelligenceAgentPort } from "../core/intelligence-core.js";
 
 /** Adapts the real AgentModule to the Central Intelligence Core dispatch contract. */
 export function createAgentModuleIntelligencePort(module: AgentModule): IntelligenceAgentPort {
@@ -9,7 +9,7 @@ export function createAgentModuleIntelligencePort(module: AgentModule): Intellig
   return Object.freeze({
     id: "general-agent",
     capabilities: Object.freeze(["general-task-execution", "planning", "analysis"]),
-    execute: async (invocation) => {
+    execute: async (invocation: IntelligenceAgentInvocation) => {
       const prompt = invocation.input.prompt;
       const timeoutMs = invocation.input.timeoutMs;
       if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 8_000 ||
