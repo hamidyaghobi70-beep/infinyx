@@ -70,7 +70,10 @@ describe("EncryptedVersionedMemoryStore", () => {
     const keys = new Map([["k1", randomBytes(32)]]);
     const encrypted = new EncryptedVersionedMemoryStore(backing, keyProvider(keys));
     await encrypted.write(address, { private: "value" });
-    await expect(encrypted.read({ ...address, key: "another-profile" })).rejects.toThrow();
+    const envelope = backing.values.get(id(address))!;
+    const swappedAddress = { ...address, key: "another-profile" };
+    backing.values.set(id(swappedAddress), envelope);
+    await expect(encrypted.read(swappedAddress)).rejects.toThrow();
   });
 
   it("preserves versioned compare-and-set behavior", async () => {
