@@ -6,6 +6,13 @@ RINOVYX V1 includes the software architecture and implementation foundations for
 
 This is an architectural commitment, not a claim that production hardware has already been purchased, provisioned, or benchmarked.
 
+## Host autonomy foundation implemented in this branch
+
+- `src/infrastructure/host-capability-discovery.ts` performs read-only discovery of Linux/OS identity, CPU count, system RAM, filesystem capacity and common GPU device presence. It does not invoke shell commands, install packages, modify the host or contact a remote service.
+- `src/infrastructure/host-readiness.ts` evaluates discovered capacity against an explicit baseline and reports `ready`, `constrained` or `insufficient`. It is advisory and performs no provisioning.
+- Tests cover GPU path classification, missing storage metadata, baseline capacity and optional GPU requirements.
+- This is the first safe bootstrap layer, not a complete host installer or production host controller. Provisioning, service supervision, network configuration and backup automation remain later implementation gates.
+
 ## V1 delivery boundary
 
 Included in V1:
