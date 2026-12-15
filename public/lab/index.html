@@ -64,6 +64,12 @@ body.landing-mode .landing{display:block}
 @media(max-width:1000px){.ref-panels{grid-template-columns:1fr 1.3fr}.ref-promo{grid-column:1/-1;min-height:170px}.ref-kpis{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:650px){.ref-head{align-items:flex-start;flex-direction:column}.ref-tools{width:100%;flex-wrap:wrap}.ref-search{flex:1;width:auto}.ref-welcome{grid-template-columns:1fr}.ref-cosmic{height:160px;grid-row:1}.ref-bigR{font-size:115px}.ref-orbit{width:250px;height:80px}.ref-orbit.b{width:275px;height:90px}.ref-title{padding:0 12px 20px}.ref-panels{grid-template-columns:1fr}.ref-promo{grid-column:auto}.ref-footer{grid-template-columns:repeat(2,1fr)}.ref-footer button:nth-child(2){border:0}.ref-kpi strong{font-size:17px}.ref-kpi{min-height:100px;padding:12px}.ref-kpi-icon{width:36px;height:36px}.ref-panel{padding:12px}}
 
+
+.lab-mode-note{font-size:10px;color:#ffd39b;border:1px solid #d59b5b55;background:#57371e33;padding:8px 10px;border-radius:10px;line-height:1.8}
+#hanieh .hanieh-chat .messages{height:310px}
+#hanieh .hanieh-chat form{display:flex;gap:8px}
+#hanieh .hanieh-chat form .field{flex:1;min-width:0}
+@media(max-width:760px){#hanieh .hanieh-chat .messages{height:220px}#hanieh .hanieh-chat form{flex-direction:column}}
 </style>
 </head>
 <body class="landing-mode">
@@ -209,11 +215,23 @@ body.landing-mode .landing{display:block}
 <div class="panel"><h3>افزودن محصول آزمایشی</h3><form id="productForm"><label class="label">نام محصول<input class="field" id="productName" required maxlength="60" placeholder="مثلاً کیف چرمی"></label><label class="label">قیمت (تومان)<input class="field" id="productPrice" required type="number" min="1" placeholder="850000"></label><button class="btn primary" type="submit">＋ افزودن محصول</button></form><p class="small" id="productStatus">تغییرات فقط در همین صفحه نگهداری می‌شوند.</p></div></div>
 <div class="panel" style="margin-top:14px"><h3>آخرین سفارش‌های نمونه</h3><div class="table-wrap"><table><thead><tr><th>شناسه</th><th>وضعیت</th><th>مبلغ نمونه</th><th>اقدام</th></tr></thead><tbody><tr><td>#DEMO-1042</td><td>در حال آماده‌سازی</td><td>۱٬۲۵۰٬۰۰۰</td><td><button class="btn" data-demo="سفارش DEMO-1042">مشاهده</button></td></tr><tr><td>#DEMO-1041</td><td>تحویل‌شده</td><td>۸۹۰٬۰۰۰</td><td><button class="btn" data-demo="سفارش DEMO-1041">مشاهده</button></td></tr></tbody></table></div></div>
 </section>
+<section class="view" id="hanieh">
+<div class="heading"><div><div class="eyebrow">HANIEH · V1 SMART MARKETING AGENT</div><h1>هانیه، عامل بازاریابی هوشمند</h1><p>گفت‌وگوی آزمایشی برای شناخت محصول و آماده‌سازی محتوای بازاریابی؛ بدون ارسال پیام یا انتشار کمپین.</p></div><span class="tag">یک عامل بازاریابی مرکزی</span></div>
+<div class="hanieh-layout">
+<div class="panel hanieh-hero"><div class="hanieh-head"><div class="hanieh-avatar">هـ</div><div><h2 style="margin:0 0 7px">هانیه</h2><p class="muted">همراه بازاریابی محصول فروشگاه</p><span class="hanieh-status">● محیط آزمایش محلی · پاسخ‌ساز قطعی</span></div></div>
+<div class="divider"></div><div class="feature-list"><div class="feature">شناخت محصول بر اساس اطلاعاتی که فروشنده وارد می‌کند</div><div class="feature">پیشنهاد زاویه‌های معرفی بدون ساخت ادعای تأییدنشده</div><div class="feature">تهیه پیش‌نویس؛ بدون انتشار یا ارسال خودکار</div></div>
+</div>
+<div class="panel hanieh-chat"><div class="panel-head"><h3>گفت‌وگو با هانیه</h3><span class="small">تاریخچه فقط تا پایان این نشست</span></div>
+<div class="messages" id="haniehMessages" aria-live="polite"><div class="bubble">سلام، من هانیه‌ام. برای شروع نام محصول و اطلاعات واقعی آن را برایم بنویس.</div></div>
+<form id="haniehForm"><input class="field" id="haniehInput" placeholder="مثلاً محصولم کیف دست‌دوز است..." maxlength="1200" autocomplete="off"><button class="btn primary" type="submit">ارسال پیام</button></form>
+<div class="suggestion"><button type="button" data-hanieh-suggest="برای معرفی محصولم کمکم کن">معرفی محصول</button><button type="button" data-hanieh-suggest="چه اطلاعاتی از محصول لازم داری؟">اطلاعات موردنیاز</button><button type="button" data-hanieh-suggest="سه زاویه برای معرفی محصول پیشنهاد بده">زاویه‌های بازاریابی</button></div>
+<p class="small" style="margin-top:10px">این حالت برای آزمون رابط و جریان مکالمه است؛ پاسخ‌ها هنوز از مدل زبانی زنده یا API عملیاتی دریافت نمی‌شوند.</p>
+</div></div></section>
 <section class="view" id="agents"><div class="heading"><div><div class="eyebrow">AI COMPANIONS</div><h1>شخصیت‌های هوشمند</h1><p>پیش‌نمایش شخصیت‌ها و نقش‌های تعریف‌شده در رینوویکس.</p></div></div>
 <div class="agents">
 <article class="agent-card"><div class="agent-icon">ح</div><h3>حمید</h3><span class="tag">تحلیل‌گر و مشاور</span><p>دقیق و تحلیل‌گر؛ برای بررسی وضعیت کسب‌وکار، ارزیابی گزینه‌ها و تصمیم‌های مدیریتی.</p><button class="btn primary" data-chat="hamid">گفت‌وگو با حمید</button></article>
 <article class="agent-card"><div class="agent-icon" style="background:linear-gradient(140deg,#f3a2e9,#9775ff)">هـ</div><h3>هانا</h3><span class="tag">میزبان و راهنمای دیجیتال</span><p>صمیمی و خوش‌برخورد؛ برای راهنمایی کاربران و همراهی فروشنده در مسیر استفاده از رینوویکس.</p><button class="btn primary" data-chat="hana">گفت‌وگو با هانا</button></article>
-<article class="agent-card"><div class="agent-icon" style="background:linear-gradient(140deg,#f7ca82,#ed83a9)">ر</div><h3>هانیه</h3><span class="tag">عامل بازاریابی هوشمند</span><p>عامل اختصاصی بازاریابی محصول برای هر فروشگاه؛ با تمرکز بر معرفی بهتر و رشد فروش.</p><button class="btn primary" data-go="hanieh">ورود به فضای هانیه</button></article>
+<article class="agent-card"><div class="agent-icon" style="background:linear-gradient(140deg,#f7ca82,#ed83a9)">ر</div><h3>هانیه</h3><span class="tag">عامل بازاریابی هوشمند</span><p>عامل اختصاصی بازاریابی محصول برای هر فروشگاه؛ با تمرکز بر معرفی بهتر و رشد فروش.</p><button class="btn primary" data-chat="hanieh">گفت‌وگو با هانیه</button></article>
 </div>
 <div class="chat"><div class="messages" id="characterMessages"><div class="bubble">یکی از شخصیت‌ها را انتخاب کن تا نمونه تعامل را ببینی.</div></div><form id="characterForm" style="display:flex;gap:8px;margin-top:10px"><input class="field" id="characterInput" style="margin:0" placeholder="پیام آزمایشی بنویس…" maxlength="240"><button class="btn primary">ارسال</button></form></div>
 </section>
@@ -266,11 +284,81 @@ document.addEventListener('click',e=>{const d=e.target.closest('[data-demo]');if
 $('productForm').addEventListener('submit',e=>{e.preventDefault();const name=$('productName').value.trim(),price=Number($('productPrice').value);if(!name||!Number.isFinite(price)||price<1)return;const tr=document.createElement('tr');[name,new Intl.NumberFormat('fa-IR').format(price),'پیش‌نویس'].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});const td=document.createElement('td'),btn=document.createElement('button');btn.className='btn';btn.textContent='جزئیات';btn.dataset.demo='جزئیات '+name;td.append(btn);tr.append(td);$('products').append(tr);$('productCount').textContent=new Intl.NumberFormat('fa-IR').format($('products').rows.length);$('productStatus').textContent='محصول به فهرست نمایشی افزوده شد.';$('productForm').reset();toast('محصول آزمایشی اضافه شد.')});
 const toolCopy={copy:'نمونه متن معرفی: «با این محصول، زیبایی و کاربرد را هم‌زمان تجربه کنید. طراحی دقیق و کیفیت مناسب، انتخابی کاربردی برای استفاده روزمره است.»',benefits:'مزیت‌های پیشنهادی: ۱) کاربرد آسان ۲) طراحی متمایز ۳) مناسب برای هدیه ۴) ارزش خرید متناسب با کیفیت. این موارد باید با مشخصات واقعی محصول تطبیق داده شوند.',campaign:'ایده کمپین: معرفی محصول منتخب هفته همراه با یک پیشنهاد محدود زمانی. ابتدا محصول پرفروش یا دارای موجودی کافی انتخاب و سپس نتیجه بازدید و سفارش بررسی شود.',audience:'مشتری هدف پیشنهادی: افرادی که به کیفیت، طراحی و کاربرد محصول اهمیت می‌دهند. برای دقیق‌تر شدن تحلیل، سن، نیاز، بازه قیمت و موقعیت استفاده باید از اطلاعات واقعی محصول مشخص شود.'};
 document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>{const out=$('toolOutput');out.textContent=toolCopy[b.dataset.tool];out.classList.add('show')}));
-const haniehReply=(text)=>{const m=$('haniehMessages');const me=document.createElement('div');me.className='bubble me';me.textContent=text;m.append(me);const reply=document.createElement('div');reply.className='bubble';reply.textContent='برای شروع، لطفاً نام محصول، قیمت و دو ویژگی اصلی آن را مشخص کن. در این نسخه نمایشی می‌توانم نمونه متن، مزیت‌ها و ایده بازاریابی بسازم؛ هنوز به موتور هوش مصنوعی واقعی متصل نیستم.';m.append(reply);m.scrollTop=m.scrollHeight};
-$('haniehForm').addEventListener('submit',e=>{e.preventDefault();const v=$('haniehInput').value.trim();if(!v)return;haniehReply(v);$('haniehInput').value=''});document.querySelectorAll('[data-suggest]').forEach(b=>b.addEventListener('click',()=>haniehReply(b.dataset.suggest)));
-const greetings={hamid:'من حمید هستم؛ می‌توانیم شاخص‌ها، ریسک‌ها و تصمیم‌های کسب‌وکارت را دقیق بررسی کنیم.',hana:'سلام دوست عزیزم! من هانا هستم. به رینوویکس خوش آمدی؛ از کجا شروع کنیم؟'};
-document.querySelectorAll('[data-chat]').forEach(b=>b.addEventListener('click',()=>{const m=$('characterMessages');m.replaceChildren();const el=document.createElement('div');el.className='bubble';el.textContent=greetings[b.dataset.chat];m.append(el);$('characterInput').focus()}));
-$('characterForm').addEventListener('submit',e=>{e.preventDefault();const v=$('characterInput').value.trim();if(!v)return;const m=$('characterMessages'),me=document.createElement('div'),reply=document.createElement('div');me.className='bubble me';me.textContent=v;reply.className='bubble';reply.textContent='این پاسخ نمونه است؛ موتور واقعی شخصیت هنوز به این صفحه متصل نشده است.';m.append(me,reply);$('characterInput').value=''});
+let activeCompanion = null;
+const conversationHistory = {hana:[],hamid:[],hanieh:[]};
+const addMessage = (container, text, role="assistant") => {
+  const bubble=document.createElement("div");
+  bubble.className=role==="user"?"bubble me":"bubble";
+  bubble.textContent=text;
+  container.append(bubble);
+  container.scrollTop=container.scrollHeight;
+};
+const normalizeChatText = value => value.replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/\\s+/g," ").trim().toLowerCase();
+function localCompanionReply(character, message) {
+  const q=normalizeChatText(message);
+  if(/سلام|درود|وقت بخیر|hello|hi/.test(q)) return character==="hana"
+    ?"سلام دوست عزیزم! من هانا هستم. بگو در کدام بخش رینوویکس راهنمایی می‌خواهی تا قدم‌به‌قدم همراهت باشم."
+    :"من حمید هستم. موضوعت را مشخص کن تا آن را از نظر داده‌ها، گزینه‌ها، ریسک‌ها و گام بعدی بررسی کنیم.";
+  if(character==="hana") {
+    if(/ثبت.?نام|ورود|حساب|شروع|راه.?اندازی/.test(q)) return "برای شروع، از بخش «راه‌اندازی فروشگاه» اطلاعات پایه را وارد کن. بعد محصولات را در پنل فروشنده ثبت کن. این محیط فعلاً آزمایشی است و حساب واقعی نمی‌سازد.";
+    if(/محصول|فروشگاه|پنل|سفارش/.test(q)) return "برای این کار از پنل فروشندگان استفاده کن. اگر نام بخش یا کاری را بگویی، مسیر دقیق‌تر را توضیح می‌دهم. داده‌های این آزمایشگاه نمونه‌اند.";
+    return "متوجه شدم. برای اینکه درست راهنمایی‌ات کنم، بگو هدفت چیست و الان در کدام صفحه یا مرحله هستی؟";
+  }
+  if(/فروش|درآمد|هزینه|کمیسیون|سود|بودجه/.test(q)) return "برای تحلیل قابل اتکا، مبلغ فروش، بهای تمام‌شده، هزینه‌های مستقیم، نرخ کمیسیون و بازه زمانی را لازم دارم. بدون این داده‌ها عدد یا نتیجه قطعی نمی‌سازم.";
+  if(/ریسک|تصمیم|مقایسه|برنامه|استراتژی/.test(q)) return "می‌توانیم تصمیم را در چهار بخش بررسی کنیم: هدف، گزینه‌ها، هزینه و ریسک اجرایی. مسئله و محدودیت اصلی‌ات را بنویس تا تحلیل را بر همان اساس انجام بدهم.";
+  return "موضوع را دریافت کردم. برای تحلیل دقیق‌تر، هدف، داده‌های موجود و تصمیمی را که باید بگیری مشخص کن. اگر داده‌ای نداریم، آن را به‌عنوان مجهول نگه می‌دارم.";
+}
+function localHaniehReply(message) {
+  const q=normalizeChatText(message);
+  if(/سلام|درود|وقت بخیر/.test(q)) return "سلام. من هانیه‌ام؛ عامل بازاریابی محصول. نام محصول، قیمت و ویژگی‌هایی را که واقعاً قابل اثبات‌اند بفرست تا بر اساس همان‌ها پیش‌نویس بسازیم.";
+  if(/اطلاعات|لازم داری|چی بفرستم|چه چیز/.test(q)) return "برای شروع این اطلاعات کافی است: نام محصول، قیمت، دو یا سه ویژگی واقعی، کاربرد اصلی، مخاطب احتمالی و محدودیت‌های موجودی یا ارسال. هر موردی را نمی‌دانی خالی بگذار؛ حدس نمی‌زنم.";
+  if(/زاویه|سه زاویه|ایده/.test(q)) return "سه زاویه قابل بررسی داریم: ۱) مسئله‌ای که محصول حل می‌کند، ۲) ویژگی واقعی و متمایز محصول، ۳) موقعیت یا کاربرد آن. برای تبدیل این زاویه‌ها به متن، باید مشخصات واقعی محصول را داشته باشم.";
+  if(/متن|معرفی|تبلیغ|بازاریابی/.test(q)) return "می‌توانم پیش‌نویس معرفی آماده کنم، اما هنوز اطلاعات کافی از محصول ندارم. نام، قیمت و ویژگی‌های تأییدشده را بنویس. تا آن زمان هیچ مزیت، کیفیت یا نتیجه‌ای را به محصول نسبت نمی‌دهم.";
+  return "درخواستت ثبت شد. برای پیشنهاد دقیق، اطلاعات واقعی محصول را بفرست: نام، قیمت، ویژگی‌های قابل اثبات و کاربرد. این نسخه فقط جریان آزمایش را اجرا می‌کند و به مدل زبانی زنده وصل نیست.";
+}
+const characterGreetings = {
+  hamid:"من حمید هستم؛ مشاور و تحلیل‌گر رینوویکس. مسئله کسب‌وکارت را مطرح کن.",
+  hana:"سلام دوست عزیزم! من هانا هستم. به رینوویکس خوش آمدی؛ از کجا شروع کنیم؟",
+  hanieh:"سلام، من هانیه‌ام. نام محصول و اطلاعات واقعی آن را بفرست تا از همان‌جا شروع کنیم."
+};
+function openCompanion(character) {
+  activeCompanion=character;
+  const view=character==="hanieh"?"hanieh":"agents";
+  show(view);
+  const container=$(character==="hanieh"?"haniehMessages":"characterMessages");
+  if(!container)return;
+  container.replaceChildren();
+  addMessage(container,characterGreetings[character]);
+  const input=$(character==="hanieh"?"haniehInput":"characterInput");
+  input?.focus();
+}
+document.querySelectorAll('[data-chat]').forEach(button=>button.addEventListener('click',()=>openCompanion(button.dataset.chat)));
+$('characterForm')?.addEventListener('submit',event=>{
+  event.preventDefault();
+  const input=$('characterInput'), message=input.value.trim();
+  if(!message)return;
+  const character=activeCompanion==="hamid"?"hamid":"hana";
+  addMessage($('characterMessages'),message,"user");
+  conversationHistory[character].push({role:"user",content:message});
+  const reply=localCompanionReply(character,message);
+  addMessage($('characterMessages'),reply);
+  conversationHistory[character].push({role:"assistant",content:reply});
+  input.value="";
+});
+$('haniehForm')?.addEventListener('submit',event=>{
+  event.preventDefault();
+  const input=$('haniehInput'),message=input.value.trim();
+  if(!message)return;
+  addMessage($('haniehMessages'),message,"user");
+  conversationHistory.hanieh.push({role:"user",content:message});
+  const reply=localHaniehReply(message);
+  addMessage($('haniehMessages'),reply);
+  conversationHistory.hanieh.push({role:"assistant",content:reply});
+  input.value="";
+});
+document.querySelectorAll('[data-hanieh-suggest]').forEach(button=>button.addEventListener('click',()=>{
+  const input=$('haniehInput');input.value=button.dataset.haniehSuggest;$('haniehForm').requestSubmit();
+}));
 document.querySelectorAll('[data-recover]').forEach(b=>b.addEventListener('click',()=>{$('recoveryStatus').textContent='پیشنهاد نمایشی برای '+b.dataset.recover+' ساخته شد: «مدتی است از شما خبری نداریم؛ اگر مایل باشید محصولات تازه فروشگاه را ببینید.» هیچ پیامی ارسال نشده است.';toast('پیشنهاد بازیابی ساخته شد؛ ارسال انجام نشد.')}));
 
 /* Universal safety net: no visible button or icon control is left inert. */
