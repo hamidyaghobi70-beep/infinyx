@@ -11,7 +11,7 @@ describe("RINOVYX product evidence", () => {
 
   it("extracts only explicitly labeled product attributes and excludes commercial fields", () => {
     const facts = extractExplicitRinovyxSellerAttributes(
-      "توضیح آزاد\\nجنس: کتان\\nسایز: M\\nقیمت: ۱۲۰۰۰۰ تومان\\nرنگ: آبی",
+      "توضیح آزاد\nجنس: کتان\nسایز: M\nقیمت: ۱۲۰۰۰۰ تومان\nرنگ: آبی",
       "product:1:description", now
     );
     expect(facts.map(fact => fact.key)).toEqual(["جنس", "سایز", "رنگ"]);
