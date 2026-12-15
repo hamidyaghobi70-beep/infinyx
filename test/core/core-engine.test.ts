@@ -644,3 +644,38 @@ describe("CoreEngine mis-scoped memory rollback", () => {
     await expect(capability.read({ namespace: "n", key: "k" })).rejects.toBeInstanceOf(MemoryAccessError);
   });
 });
+
+describe("CoreEngine memory revocation after stop timeout", () => {
+  it("closes a module memory capability when its stop hook exceeds the deadline", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const { GuardedMemoryPort } = await import("../../src/core/guarded-memory-port.js");
+    const { InMemoryMemoryStore } = await import("../../src/core/in-memory-memory-store.js");
+    const { MemoryAccessError } = await import("../../src/core/memory-error.js");
+    const memory = new GuardedMemoryPort({
+      store: new InMemoryMemoryStore(),
+      policy: { evaluate: async () => ({ effect: "allow", reason: "allow" }) },
+      audit: { publishDecision: async () => true, publishFailure: async () => undefined },
+      scope: { tenantId: "tenant", actorId: "actor", moduleId: "slow-worker" }
+    });
+    const engine = new CoreEngine({
+      memory: () => memory,
+      policyShutdownTimeoutMs: 20,
+      protectedOperationDrainTimeoutMs: 20
+    });
+    engine.register({
+      id: "slow-worker",
+      version: "1.0.0",
+      initialize: () => undefined,
+      stop: () => gate
+    });
+    await engine.initialize();
+    await engine.start();
+
+    await expect(engine.stop()).rejects.toMatchObject({ code: "MODULE_STOP_TIMEOUT" });
+    await expect(memory.read({ namespace: "n", key: "k" })).rejects.toBeInstanceOf(MemoryAccessError);
+    release();
+    await engine.stop();
+    expect(engine.state).toBe("stopped");
+  });
+});
