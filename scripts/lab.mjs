@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,12 +14,18 @@ function validEntry(entry) {
       typeof entry.file !== "string" || isAbsolute(entry.file)) return false;
   const file = resolve(root, entry.file);
   const rel = relative(resolve(root, "test/lab"), file);
-  return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+  if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel) || !file.endsWith(".test.ts")) return false;
+  try {
+    const canonicalFile = realpathSync(file);
+    const canonicalRoot = realpathSync(resolve(root, "test/lab"));
+    const canonicalRel = relative(canonicalRoot, canonicalFile);
+    return canonicalRel !== "" && canonicalRel !== ".." && !canonicalRel.startsWith(`..${sep}`) && !isAbsolute(canonicalRel);
+  } catch { return false; }
 }
 if (!Array.isArray(entries) || entries.some((entry) => !validEntry(entry)) ||
     new Set(entries.map((entry) => entry.id)).size !== entries.length) {
   process.stderr.write("RINOVYX lab scenario manifest is invalid.\n");
-  process.exit(2);
+  process.exitCode = 2;
 }
 
 const [command, value] = process.argv.slice(2);
@@ -27,12 +33,12 @@ if (command === "list") {
   const selected = entries.filter((entry) => value === undefined || entry.group === value);
   if (value !== undefined && !groups.has(value)) {
     process.stderr.write(`Unknown lab group: ${value}\n`);
-    process.exit(2);
+    process.exitCode = 2;
   }
   for (const entry of selected) {
     process.stdout.write(`[${entry.group}] ${entry.id} — ${entry.description}\n`);
   }
-  process.exit(0);
+  process.exitCode = 0;
 }
 
 if (command === "run") {
@@ -46,9 +52,14 @@ if (command === "run") {
     process.exit(2);
   }
   const vitestCli = resolve(root, "node_modules/vitest/vitest.mjs");
+  const safeEnvironment = Object.fromEntries(
+    ["PATH", "HOME", "USERPROFILE", "TMP", "TEMP", "SystemRoot", "WINDIR", "LANG", "LC_ALL", "TZ", "CI"]
+      .filter((key) => process.env[key] !== undefined)
+      .map((key) => [key, process.env[key]])
+  );
   const result = spawnSync(process.execPath, [vitestCli, "run", entry.file], {
     cwd: root,
-    env: process.env,
+    env: safeEnvironment,
     shell: false,
     stdio: "inherit"
   });
@@ -56,7 +67,7 @@ if (command === "run") {
     process.stderr.write(`Could not start lab scenario: ${result.error.message}\n`);
     process.exit(1);
   }
-  process.exit(result.status ?? 1);
+  process.exitCode = result.status ?? 1;
 }
 
 process.stderr.write("Usage: node scripts/lab.mjs <list [group] | run <scenario-id>>\n");
