@@ -52,7 +52,7 @@ postgresDescribe("PostgreSQL agent task persistence", () => {
 
   afterAll(async () => {
     if (adminPool) {
-      for (const tenantId of [tenantA, tenantB, tenantDenied]) {
+      for (const tenantId of [tenantA, tenantB, tenantDenied, tenantViewer]) {
         await adminPool.query("DELETE FROM public.rinovyx_agent_task_records WHERE tenant_id = $1", [tenantId]);
       }
       await adminPool.end();
@@ -118,6 +118,7 @@ postgresDescribe("PostgreSQL agent task persistence", () => {
       ...task, taskId: "marketing-check"
     })).rejects.toThrow();
   });
+
   it("keeps the table forced-RLS and denies deletion to the app role", async () => {
     const result = await adminPool.query<{
       rls_enabled: boolean;
