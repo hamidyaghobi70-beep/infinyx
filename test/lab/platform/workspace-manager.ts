@@ -43,8 +43,14 @@ export class LabWorkspaceManager {
       throw new Error("Lab workspace escaped its configured root.");
     }
     this.#active.set(id, workspace);
-    await mkdir(resolve(workspace.path, "home"), { mode: 0o700 });
-    return workspace;
+    try {
+      await mkdir(resolve(workspace.path, "home"), { mode: 0o700 });
+      return workspace;
+    } catch (error) {
+      this.#active.delete(id);
+      await rm(workspace.path, { recursive: true, force: true });
+      throw error;
+    }
   }
 
   async writeFixture(workspace: LabWorkspace, relativePath: string, content: string | Uint8Array): Promise<string> {
