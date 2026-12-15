@@ -14,6 +14,7 @@ export function createCoreEngineLabAdapter(core: CoreEngine): LabModuleAdapter {
   }
   const modules = core.getModules();
   const moduleIds = modules.map((module) => module.id);
+  let lifecycleOwned = false;
   if (new Set(moduleIds).size !== moduleIds.length) {
     throw new Error("CoreEngine contains duplicate module identifiers.");
   }
@@ -31,6 +32,7 @@ export function createCoreEngineLabAdapter(core: CoreEngine): LabModuleAdapter {
       if (core.state !== "created") {
         throw new Error("Lab CoreEngine adapter requires a fresh, uninitialized CoreEngine.");
       }
+      lifecycleOwned = true;
       await core.initialize();
       if (context.signal.aborted) {
         await core.stop();
@@ -41,10 +43,14 @@ export function createCoreEngineLabAdapter(core: CoreEngine): LabModuleAdapter {
         throw new Error("The production CoreEngine did not reach running state.");
       }
       context.state.set("rinovyx.core.moduleIds", Object.freeze([...moduleIds]));
-      context.emit("core-engine.running", { moduleCount: moduleIds.length });
+      context.emit("core-engine.running", { "module-count": moduleIds.length });
     },
     stop: async (context) => {
-      if (core.state === "stopped") return;
+      if (!lifecycleOwned) return;
+      if (core.state === "stopped") {
+        lifecycleOwned = false;
+        return;
+      }
       await core.stop();
       if (core.state !== "stopped") throw new Error("The production CoreEngine did not stop cleanly.");
       context.emit("core-engine.stopped", { moduleCount: moduleIds.length });
