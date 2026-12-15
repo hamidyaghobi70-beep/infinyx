@@ -1,4 +1,4 @@
-import type { RinovyxCompanionCharacterId } from "./character-profile.js";
+import type { RinovyxCompanionCharacterId, RinovyxCompanionCharacterInput } from "./character-profile.js";
 
 export type RinovyxCompanionMessageRole = "user" | "assistant";
 
@@ -8,7 +8,7 @@ export interface RinovyxCompanionMessage {
 }
 
 export interface RinovyxCompanionTurnRequest {
-  readonly characterId: RinovyxCompanionCharacterId;
+  readonly characterId: RinovyxCompanionCharacterInput;
   readonly conversationId: string;
   readonly userId: string;
   readonly message: string;
@@ -54,7 +54,7 @@ export interface RinovyxCompanionUsageSink {
 
 export interface RinovyxCompanionTurnResult {
   readonly characterId: RinovyxCompanionCharacterId;
-  readonly characterName: "آریو" | "رینا";
+  readonly characterName: "حمید" | "هانا";
   readonly reply: string;
   readonly modelTier: RinovyxModelTier | null;
   readonly status: "completed" | "provider_unavailable" | "budget_protected";
