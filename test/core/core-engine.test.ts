@@ -508,3 +508,34 @@ describe("CoreEngine adapter trust boundaries", () => {
     expect(() => new CoreEngine({ policyTimeoutMs: 2_147_483_648 })).toThrow(/policyTimeoutMs/i);
   });
 });
+
+describe("CoreEngine bounded module shutdown", () => {
+  it("marks an unsettled stop hook unresolved and retries without invoking it twice", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let stopCalls = 0;
+    const engine = new CoreEngine({
+      policyShutdownTimeoutMs: 25,
+      protectedOperationDrainTimeoutMs: 25
+    });
+    engine.register({
+      id: "slow-worker",
+      version: "1.0.0",
+      stop: () => {
+        stopCalls += 1;
+        return gate;
+      }
+    });
+    await engine.initialize();
+    await engine.start();
+
+    await expect(engine.stop()).rejects.toMatchObject({ code: "MODULE_STOP_TIMEOUT" });
+    expect(engine.state).toBe("unresolved");
+    expect(stopCalls).toBe(1);
+
+    release();
+    await engine.stop();
+    expect(engine.state).toBe("stopped");
+    expect(stopCalls).toBe(1);
+  });
+});
