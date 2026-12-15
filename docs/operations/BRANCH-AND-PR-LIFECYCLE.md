@@ -2,12 +2,12 @@
 
 ## Snapshot
 
-This is a read-only inventory of GitHub metadata captured on 2026-12-15 at 08:30 UTC. It is not a deletion or merge plan.
+This is a read-only inventory of GitHub metadata captured on 2026-12-15 at 14:08 UTC. It is not a deletion or merge plan.
 
 | Measure | Observed |
 |---|---:|
-| Branch references | 349 |
-| Open pull requests | 188 |
+| Branch references | 352 |
+| Open pull requests | 191 |
 | Branches not used as the head of an open PR | 161 |
 | Branches used as neither head nor base of an open PR | 149 |
 | Exact duplicate branch-tip groups | 9 groups (18 refs) |
@@ -21,7 +21,7 @@ The 161 branches without an open PR as their head are **unassociated**, not auto
 |---|---:|
 | `docs/` | 103 |
 | `fix/` | 80 |
-| `feat/` | 64 |
+| `feat/` | 67 |
 | `feature/` | 27 |
 | `integration/` | 14 |
 | `remediation/` | 12 |
@@ -39,23 +39,23 @@ The 161 branches without an open PR as their head are **unassociated**, not auto
 
 | Age at snapshot | Count |
 |---|---:|
-| Under 7 days | 79 |
-| 7–30 days | 86 |
-| 30–60 days | 23 |
+| Under 7 days | 85 |
+| 7–30 days | 94 |
+| 30–60 days | 12 |
 | Over 60 days | 0 |
 
 ### Pull-request activity and dependency topology
 
 | Measure | Observed |
 |---|---:|
-| Draft PRs | 168 |
+| Draft PRs | 171 |
 | Ready-for-review PRs | 20 |
-| PRs not updated for more than 14 days | 86 |
+| PRs not updated for more than 14 days | 89 |
 | PRs not updated for more than 30 days | 12 |
-| PRs whose base branch is another open PR's head branch | 139 |
-| Open PR head branches used as the base of another open PR | 64 |
+| PRs whose base branch is another open PR's head branch | 141 |
+| Open PR head branches used as the base of another open PR | 66 |
 
-A large portion of the open PR set is deliberately or accidentally stacked. The 139 dependent PRs and 64 upstream PRs demonstrate why inactivity alone is not a safe closure criterion. In particular, the historical Stage 4/Core Engine PRs include multi-level base/head chains. Review these as dependency graphs and reconcile source changes before closing or retargeting any item.
+A large portion of the open PR set is deliberately or accidentally stacked. The 141 dependent PRs and 66 upstream PRs demonstrate why inactivity alone is not a safe closure criterion. In particular, the historical Stage 4/Core Engine PRs include multi-level base/head chains. Review these as dependency graphs and reconcile source changes before closing or retargeting any item.
 
 ### Pull-request target distribution
 
@@ -66,7 +66,7 @@ The open PRs are spread across many target branches rather than one integration 
 | `main` | 24 |
 | `integration/infinyx-core-runtime-v1` | 23 |
 | `feat/rinovyx-v1-complete-pilot-20261212` | 13 |
-| `integration/rinovyx-v1-staging-complete-20261214` | 10 |
+| `integration/rinovyx-v1-staging-complete-20261214` | 11 |
 | `integration/rinovyx-v1-technical-candidate-20261213` | 9 |
 | `feature/rinovyx-private-demo-panel-v0-1` | 6 |
 
@@ -119,7 +119,7 @@ Nine groups of branch refs currently point to identical commit SHAs (18 refs tot
 | `5efd0308b5e43e68ce212e34fc3c12b98a8372eb` | `feat/infinyx-public-site-shell`, `feat/site-accessibility-seo-hardening` |
 | `4bdc889671ea50de7f52c44bdd6e1557e67e37e3` | `feature/rinovyx-v0.1-product-completion`, `integration/rinovyx-v0.1-product-unification-20261211` |
 | `54eb8d8b2c027da26eb3246b2aa7e634e8a0f250` | `fix/rinovyx-browser-e2e-v1-triggers-20261213`, `remediation/rinovyx-browser-e2e-v1-triggers-20261213` |
-| `a7b3bd3ae47eafbcb59860211ad06515090e1f00` | `infra/qwen3-runpod-serverless-20261214`, `main` |
+| `a7b3bd3ae47eafbcb59882d115b2237b8813e698` | `infra/qwen3-runpod-serverless-20261214`, `main` |
 | `32e7792223809f5e4607412ccdc116c0dcbe3420` | `remediation/rinovyx-repo-governance-final-20261213`, `remediation/rinovyx-repo-governance-validate-20261213` |
 
 ## Safe cleanup policy
