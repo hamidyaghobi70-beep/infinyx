@@ -84,7 +84,8 @@ exports.up = pgm => {
     AS $function$
     DECLARE policy public.rinovyx_agentic_engine_quota_policies%ROWTYPE;
       existing public.rinovyx_agentic_engine_operations%ROWTYPE;
-      admitted public.rinovyx_agentic_engine_operations%ROWTYPE;
+      admitted_reservation_id uuid;
+      admitted_replay boolean;
       day_count integer;
       month_count integer;
       day_start date := current_date;
@@ -128,13 +129,14 @@ exports.up = pgm => {
         RETURN;
       END IF;
 
-      SELECT * INTO admitted
+      SELECT reserved.reservation_id,reserved.replay
+        INTO admitted_reservation_id,admitted_replay
         FROM public.rinovyx_agentic_engine_reserve(
           requested_tenant_id,requested_operation_id,requested_idempotency_key,
           requested_operation,requested_request_fingerprint,requested_reservation_id
-        );
+        ) reserved;
       IF NOT FOUND THEN RETURN; END IF;
-      IF admitted.reservation_id = requested_reservation_id THEN
+      IF NOT admitted_replay THEN
         INSERT INTO public.rinovyx_agentic_engine_quota_usage
           (tenant_id,period_kind,period_start,operation_count)
         VALUES
@@ -144,7 +146,7 @@ exports.up = pgm => {
         DO UPDATE SET operation_count=public.rinovyx_agentic_engine_quota_usage.operation_count+1,
                       updated_at=clock_timestamp();
       END IF;
-      RETURN QUERY SELECT admitted.reservation_id,(admitted.reservation_id <> requested_reservation_id);
+      RETURN QUERY SELECT admitted_reservation_id,admitted_replay;
     END;
     $function$;
 
