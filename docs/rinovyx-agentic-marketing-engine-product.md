@@ -12,13 +12,13 @@ One provider-neutral, multi-tenant agentic marketing engine. RINOVYX is the firs
 - Performance analytics and experiment evaluation over authorized event data.
 - Controlled offline learning evaluation; no automatic model promotion.
 - Central orchestration, policy enforcement and conservative failure handling.
-- Tenant quotas, usage reservation, settlement and reconciliation contracts.
+- Versioned tenant operation quotas with serialized daily/monthly admission, idempotent replay, provider-token reservation, settlement and reconciliation.
 
 ## Five-module execution
 `RinovyxLocalAgentOrchestrator.runCompleteMarketingCycle` coordinates product evidence, strategy, content, funnel analytics/experiment evaluation and controlled-learning review in one tenant scope. Analytics events and learning feedback must already be loaded through an authenticated tenant-authorized persistence boundary. The cycle drafts and evaluates; it does not publish, message customers or promote a learning candidate.
 
 ## Agentic application boundary
-`src/core/rinovyx-agentic-marketing-engine.ts` defines the shared product boundary. It validates tenant/subject scope, rejects non-JSON/cyclic/oversized request data, authorizes before quota reservation, requires an atomic durable dispatch claim, and requires result persistence plus usage settlement before returning output. Replays return the stored result without redispatch; unresolved replays remain pending reconciliation. The PostgreSQL adapter is `src/agent/postgres-rinovyx-agentic-engine-ledger.ts`; it invokes short-lived tenant transactions so model/network work never holds a database transaction open. Its transaction runner is bound to the authenticated tenant authorization boundary (`runAuthorizedTenantOperation` / `withTenantTransaction`), never to a caller-supplied tenant ID alone. Reservation and dispatch re-check `marketing.manage`; completion, replay lookup and ambiguity recording use `marketing.read` so accounting can finish if a merchant is suspended after dispatch. Migration 096 provides SECURITY DEFINER state transitions, RLS, unique idempotency constraints, and append-only lifecycle events. The `/marketing/agent/draft` HTTP route now runs through this engine and requires an `Idempotency-Key` header.
+`src/core/rinovyx-agentic-marketing-engine.ts` defines the shared product boundary. It validates tenant/subject scope, rejects non-JSON/cyclic/oversized request data, authorizes before quota reservation, requires an atomic durable dispatch claim, and requires result persistence plus usage settlement before returning output. Replays return the stored result without redispatch; unresolved replays remain pending reconciliation. The PostgreSQL adapter is `src/agent/postgres-rinovyx-agentic-engine-ledger.ts`; it invokes short-lived tenant transactions so model/network work never holds a database transaction open. Its transaction runner is bound to the authenticated tenant authorization boundary (`runAuthorizedTenantOperation` / `withTenantTransaction`), never to a caller-supplied tenant ID alone. Reservation and dispatch re-check `marketing.manage`; completion, replay lookup and ambiguity recording use `marketing.read` so accounting can finish if a merchant is suspended after dispatch. Migration 096 provides SECURITY DEFINER state transitions, RLS, unique idempotency constraints, and append-only lifecycle events. Migration 097 adds versioned per-tenant daily/monthly operation allowances (initial policy: 20 operations/day and 300/month), serializes admission on the tenant policy row, and does not charge idempotent replays. Missing or disabled policies fail closed. These operation allowances are distinct from the optional provider-token spend guard. The `/marketing/agent/draft` HTTP route now runs through this engine and requires an `Idempotency-Key` header.
 
 ## Vertical packs
 `src/core/rinovyx-business-profile.ts` provides versioned Persian and canonical English industry labels, required evidence and prohibited inferences. Unknown categories fail closed to a general pack. Packs are policy data, not separate autonomous agents.
@@ -50,14 +50,14 @@ Pricing must follow measured cost per operation, support burden and gross margin
 - Customer data is excluded from shared model training by default.
 
 ## Current implementation boundary
-The first-party marketing draft route is wired through the application engine, five-module orchestrator, durable operation/result replay adapter and append-only lifecycle evidence. There is not yet a separate public external-customer API, external tenant dashboard, customer API-key lifecycle, operation quota policy, subscription billing or external customer onboarding. The existing PostgreSQL AI-provider usage ledger protects optional model-provider calls; it is not automatically a complete commercial billing ledger for the entire product.
+The first-party marketing draft route is wired through the application engine, five-module orchestrator, durable operation/result replay adapter and append-only lifecycle evidence. There is not yet a separate public external-customer API, external tenant dashboard, customer API-key lifecycle, subscription billing or external customer onboarding. The current quota policy is a conservative internal free-tier default, not an approved commercial plan; policy administration and customer-facing quota visibility remain future work. The existing PostgreSQL AI-provider usage ledger protects optional model-provider calls; it is not automatically a complete commercial billing ledger for the entire product.
 
 `src/core/rinovyx-growth-engine.ts` remains the separate referral/attribution subsystem and is not overwritten.
 
 ## Public launch gates
 - PostgreSQL tenant isolation/RLS for every customer-owned table and result cache.
 - Production wiring of the PostgreSQL ledger through authenticated tenant transactions; atomic concurrent idempotency, dispatch claims, cached result replay and conflict detection must pass live PostgreSQL tests.
-- Quota concurrency, provider usage reconciliation and commercial billing ledger.
+- Live PostgreSQL quota-concurrency and replay tests, provider usage reconciliation and commercial billing ledger.
 - API authentication, scoped key lifecycle, rotation and revocation.
 - Abuse controls, rate limits, audit trail, data retention and deletion workflows.
 - Persian content quality, factuality, adversarial and prompt-injection suites.
