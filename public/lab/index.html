@@ -253,6 +253,7 @@ function show(name){document.querySelectorAll('.view').forEach(v=>v.classList.to
 /* Reference dashboard interactions: every dashboard tile routes to a real lab section */
 document.querySelectorAll('#overview [data-go]').forEach(el=>el.addEventListener('click',()=>show(el.dataset.go)));
 $('refLangToggle')?.addEventListener('click',()=>{const next=(document.documentElement.lang==='fa'?'en':'fa');$('languageSelect').value=next;setLanguage(next);$('refLangToggle').textContent=next.toUpperCase()+'⌄';});
+document.querySelectorAll('.ref-tabs button').forEach(tab=>tab.addEventListener('click',()=>{document.querySelectorAll('.ref-tabs button').forEach(x=>x.classList.toggle('selected',x===tab));toast('بازه '+tab.textContent+' انتخاب شد؛ نمودار فعلاً داده نمونه دارد.')}));
 $('dashSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter'){const q=e.target.value.trim();const map=[['رینا','rina'],['بازاریابی','rina'],['محصول','seller'],['سفارش','orders'],['مالی','finance'],['گزارش','reports'],['تنظیم','settings'],['دعوت','invites'],['پشتیبانی','support'],['ثبت نام','auth']];const found=map.find(([k])=>q.includes(k));if(found)show(found[1]);else toast('بخشی با این عبارت پیدا نشد.');}});
 
 function enterWorkspace(){document.body.classList.remove('landing-mode');show('overview');}
