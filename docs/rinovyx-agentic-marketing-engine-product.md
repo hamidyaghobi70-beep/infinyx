@@ -26,7 +26,7 @@ One provider-neutral, multi-tenant agentic marketing engine. RINOVYX is the firs
 ## Interfaces to build
 1. First-party integration: RINOVYX invokes the same application boundary as external tenants.
 2. External dashboard: business profile, products, campaigns, drafts and performance reports.
-3. Versioned external API: OAuth or scoped API keys, rate limits, idempotency, audit, rotation and revocation.
+3. Versioned external API: scoped API-key credential lifecycle foundation exists (one-time secret display, SHA-256 digest storage, owner-only management, expiry, rotation, revocation and last-use tracking); public API routing, per-key rate limits and service-principal authorization remain to be built.
 4. Enterprise offering: later isolated deployment or dedicated data boundary under contract.
 
 ## Revenue model (not activated)
@@ -50,7 +50,7 @@ Pricing must follow measured cost per operation, support burden and gross margin
 - Customer data is excluded from shared model training by default.
 
 ## Current implementation boundary
-The first-party marketing draft route is wired through the application engine, five-module orchestrator, durable operation/result replay adapter and append-only lifecycle evidence. There is not yet a separate public external-customer API, external tenant dashboard, customer API-key lifecycle, subscription billing or external customer onboarding. The current quota policy is a conservative internal free-tier default, not an approved commercial plan; policy administration and customer-facing quota visibility remain future work. The existing PostgreSQL AI-provider usage ledger protects optional model-provider calls; it is not automatically a complete commercial billing ledger for the entire product.
+The first-party marketing draft route is wired through the application engine, five-module orchestrator, durable operation/result replay adapter and append-only lifecycle evidence. There is not yet a separate public external-customer API, external tenant dashboard, API-key management UI, subscription billing or external customer onboarding. Migration 098 and `src/security/rinovyx-agentic-api-keys.ts` provide the scoped credential lifecycle primitives; the key credential resolves only to a tenant-scoped service credential, never an end-user `AuthenticatedPrincipal`. A public API gateway must map each allowed scope to a narrow tenant operation and must not elevate the credential into a user session. The current quota policy is a conservative internal free-tier default, not an approved commercial plan; policy administration and customer-facing quota visibility remain future work. The existing PostgreSQL AI-provider usage ledger protects optional model-provider calls; it is not automatically a complete commercial billing ledger for the entire product.
 
 `src/core/rinovyx-growth-engine.ts` remains the separate referral/attribution subsystem and is not overwritten.
 
@@ -58,7 +58,7 @@ The first-party marketing draft route is wired through the application engine, f
 - PostgreSQL tenant isolation/RLS for every customer-owned table and result cache.
 - Production wiring of the PostgreSQL ledger through authenticated tenant transactions; atomic concurrent idempotency, dispatch claims, cached result replay and conflict detection must pass live PostgreSQL tests.
 - Live PostgreSQL quota-concurrency and replay tests, provider usage reconciliation and commercial billing ledger.
-- API authentication, scoped key lifecycle, rotation and revocation.
+- Public API gateway, per-key rate limits, scoped service-principal authorization, and end-to-end authentication tests for the credential lifecycle.
 - Abuse controls, rate limits, audit trail, data retention and deletion workflows.
 - Persian content quality, factuality, adversarial and prompt-injection suites.
 - Measured per-operation cost, support cost and sustainable gross margin.
