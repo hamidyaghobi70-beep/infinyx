@@ -75,6 +75,8 @@ export class AgentModule implements CoreModule {
     principal: AuthenticatedPrincipal,
     scope: AgentTaskScope
   ): Promise<AgentTaskResult> {
+    const preflight = this.runtime.preflight(request);
+    if (preflight) return Promise.resolve(preflight);
     if (!this.durableExecutor) {
       return Promise.resolve({
         status: "error",
