@@ -90,6 +90,60 @@ interface NormalizedDecision {
   readonly reason: string;
 }
 
+function snapshotMemoryOptionRecord(
+  value: unknown,
+  allowedKeys: readonly string[],
+  errorMessage: string
+): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || types.isProxy(value) || Array.isArray(value)) {
+    throw new TypeError(errorMessage);
+  }
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) throw new TypeError(errorMessage);
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const key of Reflect.ownKeys(descriptors)) {
+    if (typeof key !== "string" || !allowedKeys.includes(key)) throw new TypeError(errorMessage);
+    const descriptor = descriptors[key];
+    if (!descriptor || !descriptor.enumerable ||
+        !Object.prototype.hasOwnProperty.call(descriptor, "value")) throw new TypeError(errorMessage);
+    result[key] = descriptor.value;
+  }
+  return result;
+}
+
+function captureTrustedMethod(
+  target: unknown,
+  name: string,
+  optional = false
+): ((...args: unknown[]) => unknown) | undefined {
+  if ((typeof target !== "object" && typeof target !== "function") ||
+      target === null || types.isProxy(target)) throw new TypeError("Invalid memory adapter.");
+  let current: object | null = target as object;
+  const visited = new Set<object>();
+  while (current !== null) {
+    if (visited.has(current) || visited.size >= 64 || types.isProxy(current)) {
+      throw new TypeError("Invalid memory adapter prototype chain.");
+    }
+    visited.add(current);
+    const descriptor = Object.getOwnPropertyDescriptor(current, name);
+    if (descriptor) {
+      if (!Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+        throw new TypeError("Memory adapter methods must be data properties.");
+      }
+      if (descriptor.value === undefined && optional) return undefined;
+      if (typeof descriptor.value !== "function" || types.isProxy(descriptor.value)) {
+        throw new TypeError("Memory adapter methods must be non-Proxy functions.");
+      }
+      const method = descriptor.value as (...args: unknown[]) => unknown;
+      return (...args: unknown[]) => Reflect.apply(method, target, args);
+    }
+    current = Object.getPrototypeOf(current) as object | null;
+  }
+  if (optional) return undefined;
+  throw new TypeError("Required memory adapter method is missing.");
+}
+
 /**
  * Tenant-scoped, policy-checked, audited decorator over a MemoryPort.
  *
@@ -106,9 +160,15 @@ interface NormalizedDecision {
  * key management, retention, backup and durable audit storage are NOT provided.
  */
 export class GuardedMemoryPort implements VersionedMemoryPort {
-  readonly #store: MemoryPort;
-  readonly #policy: PolicyEngine;
-  readonly #audit: MemoryAuditPort;
+  readonly #storeRead: MemoryPort["read"];
+  readonly #storeWrite: MemoryPort["write"];
+  readonly #storeDelete: MemoryPort["delete"];
+  readonly #storeReadVersioned: VersionedMemoryPort["readVersioned"] | undefined;
+  readonly #storeWriteIf: VersionedMemoryPort["writeIf"] | undefined;
+  readonly #storeDeleteIf: VersionedMemoryPort["deleteIf"] | undefined;
+  readonly #policyEvaluate: PolicyEngine["evaluate"];
+  readonly #auditPublishDecision: MemoryAuditPort["publishDecision"];
+  readonly #auditPublishFailure: MemoryAuditPort["publishFailure"];
   readonly #scope: MemoryScope;
   readonly #maxValueBytes: number;
   readonly #policyTimeoutMs: number;
@@ -121,86 +181,92 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
 
   /** Whether the configured backing store supports the complete versioned contract. */
   get supportsVersioned(): boolean {
-    return hasMethods(this.#store, ["readVersioned", "writeIf", "deleteIf"]);
+    return this.#storeReadVersioned !== undefined &&
+      this.#storeWriteIf !== undefined &&
+      this.#storeDeleteIf !== undefined;
   }
 
   constructor(options: GuardedMemoryPortOptions) {
-    if (!options || typeof options !== "object") {
-      throw new TypeError("GuardedMemoryPort options are required.");
-    }
-    // Capture dependency references once, then validate and retain those exact
-    // references. Re-reading option accessors after validation would create a
-    // time-of-check/time-of-use gap in this security boundary.
-    let store: unknown;
-    let policy: unknown;
-    let audit: unknown;
+    const safeOptions = snapshotMemoryOptionRecord(
+      options,
+      ["store", "policy", "audit", "scope", "maxValueBytes", "policyTimeoutMs", "auditTimeoutMs"],
+      "GuardedMemoryPort options must contain only stable data properties."
+    );
+    const store = safeOptions.store;
+    const policy = safeOptions.policy;
+    const audit = safeOptions.audit;
+    let storeRead: MemoryPort["read"];
+    let storeWrite: MemoryPort["write"];
+    let storeDelete: MemoryPort["delete"];
+    let storeReadVersioned: VersionedMemoryPort["readVersioned"] | undefined;
+    let storeWriteIf: VersionedMemoryPort["writeIf"] | undefined;
+    let storeDeleteIf: VersionedMemoryPort["deleteIf"] | undefined;
+    let policyEvaluate: PolicyEngine["evaluate"];
+    let auditPublishDecision: MemoryAuditPort["publishDecision"];
+    let auditPublishFailure: MemoryAuditPort["publishFailure"];
     try {
-      store = options.store;
-      policy = options.policy;
-      audit = options.audit;
+      storeRead = captureTrustedMethod(store, "read") as MemoryPort["read"];
+      storeWrite = captureTrustedMethod(store, "write") as MemoryPort["write"];
+      storeDelete = captureTrustedMethod(store, "delete") as MemoryPort["delete"];
+      storeReadVersioned = captureTrustedMethod(store, "readVersioned", true) as VersionedMemoryPort["readVersioned"] | undefined;
+      storeWriteIf = captureTrustedMethod(store, "writeIf", true) as VersionedMemoryPort["writeIf"] | undefined;
+      storeDeleteIf = captureTrustedMethod(store, "deleteIf", true) as VersionedMemoryPort["deleteIf"] | undefined;
+      policyEvaluate = captureTrustedMethod(policy, "evaluate") as PolicyEngine["evaluate"];
+      auditPublishDecision = captureTrustedMethod(audit, "publishDecision") as MemoryAuditPort["publishDecision"];
+      auditPublishFailure = captureTrustedMethod(audit, "publishFailure") as MemoryAuditPort["publishFailure"];
     } catch {
-      throw new TypeError("GuardedMemoryPort dependencies must be readable values.");
-    }
-    if (!hasMethods(store, ["read", "write", "delete"])) {
-      throw new TypeError("GuardedMemoryPort requires a MemoryPort store.");
-    }
-    if (!hasMethods(policy, ["evaluate"])) {
-      throw new TypeError("GuardedMemoryPort requires a PolicyEngine.");
-    }
-    if (!hasMethods(audit, ["publishDecision", "publishFailure"])) {
-      throw new TypeError("GuardedMemoryPort requires a dedicated MemoryAuditPort.");
+      throw new TypeError("GuardedMemoryPort dependencies must expose stable non-Proxy data methods.");
     }
 
-    const maxValueBytes = options.maxValueBytes ?? DEFAULT_MAX_MEMORY_VALUE_BYTES;
-    if (!Number.isSafeInteger(maxValueBytes) || maxValueBytes <= 0) {
+    const maxValueBytes = safeOptions.maxValueBytes ?? DEFAULT_MAX_MEMORY_VALUE_BYTES;
+    if (typeof maxValueBytes !== "number" || !Number.isSafeInteger(maxValueBytes) || maxValueBytes <= 0) {
       throw new TypeError("maxValueBytes must be a positive safe integer.");
     }
-
-    const policyTimeoutMs = options.policyTimeoutMs ?? DEFAULT_MEMORY_POLICY_TIMEOUT_MS;
-    const auditTimeoutMs = options.auditTimeoutMs ?? DEFAULT_MEMORY_AUDIT_TIMEOUT_MS;
+    const policyTimeoutMs = safeOptions.policyTimeoutMs ?? DEFAULT_MEMORY_POLICY_TIMEOUT_MS;
+    const auditTimeoutMs = safeOptions.auditTimeoutMs ?? DEFAULT_MEMORY_AUDIT_TIMEOUT_MS;
     if (!isValidTimeout(policyTimeoutMs)) throw new TypeError(`policyTimeoutMs must be an integer from 1 to ${MAX_TIMEOUT_MS}.`);
     if (!isValidTimeout(auditTimeoutMs)) throw new TypeError(`auditTimeoutMs must be an integer from 1 to ${MAX_TIMEOUT_MS}.`);
 
-    const suppliedScope = options.scope as Partial<MemoryScope> | undefined;
-    // Snapshot each property exactly once before validation. Re-reading accessors
-    // after validation would allow a changing getter to bypass the scope checks.
-    let tenantId: unknown;
-    let actorId: unknown;
-    let moduleId: unknown;
+    let scope: Record<string, unknown>;
     try {
-      tenantId = suppliedScope?.tenantId;
-      actorId = suppliedScope?.actorId;
-      moduleId = suppliedScope?.moduleId;
+      scope = snapshotMemoryOptionRecord(
+        safeOptions.scope,
+        ["tenantId", "actorId", "moduleId"],
+        "Memory scope must contain only stable data properties."
+      );
     } catch {
       throw new MemoryAccessError(
         "MEMORY_INVALID_SCOPE",
         "tenantId, actorId and moduleId must be non-empty strings without control characters."
       );
     }
-    if (
-      !isValidSegment(tenantId, MAX_SCOPE_SEGMENT_LENGTH) ||
-      !isValidSegment(actorId, MAX_SCOPE_SEGMENT_LENGTH) ||
-      !isValidSegment(moduleId, MAX_SCOPE_SEGMENT_LENGTH)
-    ) {
+    const tenantId = scope.tenantId;
+    const actorId = scope.actorId;
+    const moduleId = scope.moduleId;
+    if (!isValidSegment(tenantId, MAX_SCOPE_SEGMENT_LENGTH) ||
+        !isValidSegment(actorId, MAX_SCOPE_SEGMENT_LENGTH) ||
+        !isValidSegment(moduleId, MAX_SCOPE_SEGMENT_LENGTH)) {
       throw new MemoryAccessError(
         "MEMORY_INVALID_SCOPE",
         "tenantId, actorId and moduleId must be non-empty strings without control characters."
       );
     }
 
-    this.#store = store as MemoryPort;
-    this.#policy = policy as PolicyEngine;
-    this.#audit = audit as MemoryAuditPort;
+    this.#storeRead = storeRead!;
+    this.#storeWrite = storeWrite!;
+    this.#storeDelete = storeDelete!;
+    this.#storeReadVersioned = storeReadVersioned;
+    this.#storeWriteIf = storeWriteIf;
+    this.#storeDeleteIf = storeDeleteIf;
+    this.#policyEvaluate = policyEvaluate!;
+    this.#auditPublishDecision = auditPublishDecision!;
+    this.#auditPublishFailure = auditPublishFailure!;
     this.#maxValueBytes = maxValueBytes;
     this.#policyTimeoutMs = policyTimeoutMs;
     this.#auditTimeoutMs = auditTimeoutMs;
-    this.#scope = Object.freeze({
-      tenantId,
-      actorId,
-      moduleId
-    } as MemoryScope);
-    // Modules receive this instance as a capability. Freeze its public surface so
-    // they cannot shadow read/write/delete with unguarded replacements.
+    this.#scope = Object.freeze({ tenantId, actorId, moduleId } as MemoryScope);
+    memoryCapabilityRevokers.set(this, (deadlineAt) => this.revokeAndDrain(deadlineAt));
+    memoryCapabilityScopes.set(this, this.#scope.moduleId);
     Object.freeze(this);
   }
 
@@ -210,7 +276,7 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
     await this.authorize("read", target);
 
     return this.callStore("read", target, async () => {
-      const stored = await this.#store.read(target.inner);
+      const stored = await this.#storeRead(target.inner);
       if (stored === null) return null;
       if (typeof stored !== "string") {
         throw new TypeError("Backing store returned a value that is not a serialized string.");
@@ -226,7 +292,7 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
     const target = this.resolve(address);
     const serialized = this.serialize(value);
     await this.authorize("write", target);
-    await this.callStore("write", target, () => this.#store.write(target.inner, serialized));
+    await this.callStore("write", target, () => this.#storeWrite(target.inner, serialized));
     });
   }
 
@@ -235,7 +301,7 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
     return this.trackOperation(async () => {
     const target = this.resolve(address);
     await this.authorize("delete", target);
-    await this.callStore("delete", target, () => this.#store.delete(target.inner));
+    await this.callStore("delete", target, () => this.#storeDelete(target.inner));
     });
   }
 
@@ -341,10 +407,14 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
   }
 
   private requireVersionedStore(): VersionedMemoryPort {
-    if (!hasMethods(this.#store, ["readVersioned", "writeIf", "deleteIf"])) {
+    if (!this.#storeReadVersioned || !this.#storeWriteIf || !this.#storeDeleteIf) {
       throw new TypeError("The configured memory store does not support atomic versioned operations.");
     }
-    return this.#store as VersionedMemoryPort;
+    return {
+      readVersioned: this.#storeReadVersioned,
+      writeIf: this.#storeWriteIf,
+      deleteIf: this.#storeDeleteIf
+    };
   }
 
   private resolve(address: MemoryAddress): ResolvedTarget {
@@ -425,7 +495,7 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
 
     let decision: NormalizedDecision;
     try {
-      const result = await withTimeout(() => this.#policy.evaluate(request), this.#policyTimeoutMs);
+      const result = await withTimeout(() => this.#policyEvaluate(request), this.#policyTimeoutMs);
       decision = result === TIMED_OUT
         ? { effect: "deny", reason: "Policy evaluation timed out." }
         : normalizeDecision(result);
@@ -444,7 +514,7 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
 
     try {
       const published = await withTimeout(
-        () => this.#audit.publishDecision(audit),
+        () => this.#auditPublishDecision(audit),
         this.#auditTimeoutMs
       );
       if (published !== true) {
@@ -503,7 +573,7 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
       // Failure reporting is best-effort and bounded by the same audit deadline.
       // A stalled subscriber must not delay propagation of the original backend error.
       await withTimeout(
-        () => this.#audit.publishFailure(failure),
+        () => this.#auditPublishFailure(failure),
         this.#auditTimeoutMs
       );
     } catch {
