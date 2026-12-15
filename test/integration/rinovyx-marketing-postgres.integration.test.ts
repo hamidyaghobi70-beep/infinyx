@@ -818,17 +818,17 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       );
       expect(reserved.rows).toEqual([{ reservation_id: reservationId, replay: false }]);
 
-      const dispatched = await client.query<{ dispatched: boolean }>(
-        "SELECT public.rinovyx_agentic_engine_mark_dispatched($1,$2::uuid,$3) AS dispatched",
-        [tenantId, reservationId, fingerprint]
-      );
-      expect(dispatched.rows[0]?.dispatched).toBe(true);
-      const duplicateDispatch = await client.query<{ dispatched: boolean }>(
-        "SELECT public.rinovyx_agentic_engine_mark_dispatched($1,$2::uuid,$3) AS dispatched",
-        [tenantId, reservationId, fingerprint]
-      );
-      expect(duplicateDispatch.rows[0]?.dispatched).toBe(false);
+    });
 
+    const concurrentClaims = await Promise.all([0, 1].map(() => runTenant(async client =>
+      client.query<{ dispatched: boolean }>(
+        "SELECT public.rinovyx_agentic_engine_mark_dispatched($1,$2::uuid,$3) AS dispatched",
+        [tenantId, reservationId, fingerprint]
+      )
+    )));
+    expect(concurrentClaims.map(result => result.rows[0]?.dispatched).sort()).toEqual([false, true]);
+
+    await runTenant(async client => {
       await client.query(
         "SELECT public.rinovyx_agentic_engine_complete($1,$2::uuid,$3,$4,$5,$6,$7::jsonb)",
         [tenantId, reservationId, fingerprint, 1, "operation", resultFingerprint, JSON.stringify({ caption: "draft" })]
