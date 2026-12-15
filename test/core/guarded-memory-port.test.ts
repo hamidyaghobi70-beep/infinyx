@@ -266,7 +266,7 @@ describe("GuardedMemoryPort — authorization", () => {
     expect(requests[0]).toEqual({
       actorId: "actor-1",
       action: "memory.write",
-      resource: "memory://tenant-a/my%20notes/a%2Fb",
+      resource: "memory://tenant-a/module-x/my%20notes/a%2Fb",
       context: { attributes: { tenantId: "tenant-a", moduleId: "module-x", namespace: "my notes" } }
     });
     expect(requests[1]?.action).toBe("memory.read");
@@ -448,7 +448,7 @@ describe("GuardedMemoryPort — input validation", () => {
     expect(keyReads).toBe(1);
     expect(memoryStore.addresses().map((address) => address.key)).toEqual(["valid"]);
     expect(evaluate).toHaveBeenCalledWith(
-      expect.objectContaining({ resource: "memory://tenant-a/n/valid" })
+      expect.objectContaining({ resource: "memory://tenant-a/module-x/n/valid" })
     );
   });
 
