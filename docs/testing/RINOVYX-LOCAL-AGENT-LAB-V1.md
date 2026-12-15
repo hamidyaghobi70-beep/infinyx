@@ -27,6 +27,19 @@ Node.js `>=22.12.0` is required.
 - Smart Marketing Agent draft-only authority checks.
 - Every fixture uses synthetic identifiers and prompts. Temporary databases are deleted after each test.
 
+## Independent OS-isolated platform
+
+The platform layer adds disposable mode-0700 workspaces, safe synthetic fixture writes, a scenario catalog with stable IDs/groups, and a dependency-graph planner for composing the full product from independently testable modules.
+
+On Linux, `BubblewrapLabBackend` is the OS execution adapter. It fails closed unless both bubblewrap and prlimit are available. It starts commands without a shell, uses private user/PID/IPC/UTS/network namespaces, drops capabilities, mounts runtime and declared source paths read-only, exposes only the temporary workspace as writable, clears inherited environment variables, and enforces address-space, CPU-time, process-count, open-file, file-size, wall-time and output limits. Other operating systems currently support the catalog and workspace tests but do not claim OS-level isolation.
+
+The backend is defense-in-depth for trusted, repository-owned test scenarios. It is not a claim that arbitrary hostile code is safe to run. No production secrets, database sockets, host home directory, credentials or network namespace are shared. Full-system scenarios must be assembled from explicit module adapters and synthetic data; a module is not considered integrated merely because it appears in a graph.
+
+Commands:
+- `npm run lab:platform` — iterate on platform tests.
+- `npm run test:lab:platform` — run platform tests once.
+- `npm run lab:run` — run all lab suites once.
+
 ## Extend the lab
 
 1. Add a `*.test.ts` scenario under `test/lab/`.
