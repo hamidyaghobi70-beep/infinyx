@@ -5,39 +5,37 @@ This document describes the implemented V1 boundary and the required acceptance 
 ## Component topology
 
 ```text
-Seller product facts + selected channel + selected character
-                         |
-                         v
-              Central Marketing Engine
-       normalize -> assess completeness -> screen claims
-       choose channel strategy -> prepare local draft
-                         |
-              blocked / needs_input?
-                  |             |
-                 yes            no
-                  |             v
-             safe local     Persona Router
-             result         /           \
-                          Haniyeh only
-                            \           /
-                             v         v
-                       LLM Provider Port
-                    (optional replaceable adapter)
-                             |
-                             v
-                   Strict Output Validator
-          schema / Persian / grounding / angles / safety
-                             |
-                  valid? ----+---- invalid/timeout
-                    |                    |
-                   yes                   v
-                    |               Local fallback
-                    v
-             Merge trusted fields
-          CTA / URL / commercial data stay local
-                    |
-                    v
-          Draft + quality checks + funnel hypothesis
+Seller product facts + selected channel
+                  |
+                  v
+        Central Marketing Engine
+ normalize -> assess completeness -> screen claims
+ choose channel strategy -> prepare local draft
+                  |
+        blocked / needs_input?
+             |          |
+            yes         no
+             |          v
+       safe local    Haniyeh Persona
+       result             |
+                          v
+                  LLM Provider Port
+               (optional replaceable adapter)
+                          |
+                          v
+                Strict Output Validator
+        schema / Persian / grounding / angles / safety
+                          |
+               valid? ----+---- invalid/timeout
+                 |                    |
+                yes                   v
+                 |              Local fallback
+                 v
+          Merge trusted fields
+       CTA / URL / commercial data stay local
+                 |
+                 v
+      Draft + quality checks + funnel hypothesis
 ```
 
 ## Component contracts
