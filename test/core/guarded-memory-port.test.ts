@@ -972,3 +972,19 @@ describe("GuardedMemoryPort trust boundaries", () => {
     expect(memoryStore.size).toBe(0);
   });
 });
+
+describe("GuardedMemoryPort capacity", () => {
+  it("bounds concurrent operations per module capability", async () => {
+    const policy: PolicyEngine = {
+      evaluate: async () => new Promise(() => undefined)
+    };
+    const { guard } = setup({ policy, policyTimeoutMs: 5 });
+    const address = { namespace: "capacity", key: "probe" };
+    const pending = Array.from({ length: 256 }, () => guard.read(address));
+    await expect(guard.read(address)).rejects.toMatchObject({
+      code: "MEMORY_CAPACITY_EXCEEDED"
+    });
+    const outcomes = await Promise.all(pending.map(codeOf));
+    expect(outcomes.every((code) => code === "MEMORY_ACCESS_DENIED")).toBe(true);
+  });
+});
