@@ -1,4 +1,7 @@
+import { Router } from "express";
+import request from "supertest";
 import { describe, expect, it } from "vitest";
+import { createApiApp } from "../../src/api/app.js";
 import { parseRinovyxPublicMarketingDraftInput } from "../../src/api/rinovyx-public-agentic-api-router.js";
 
 const valid = {
@@ -77,6 +80,33 @@ describe("RINOVYX public marketing API request contract", () => {
       ...valid,
       product: { ...valid.product, price: { amount: 100, currency: "usd", extra: true } }
     })).toBeNull();
+  });
+
+  it("authenticates before parsing the bounded public API request body", async () => {
+    const middleware = Router();
+    middleware.use((req, res, next) => {
+      if (req.get("authorization") !== "Bearer test-key") {
+        res.status(401).json({ error: "unauthorized" });
+        return;
+      }
+      next();
+    });
+    const router = Router();
+    router.post("/marketing/drafts", (_req, res) => res.status(200).json({ ok: true }));
+    const app = createApiApp({ agenticPublicApi: { middleware, router } });
+
+    const unauthenticated = await request(app)
+      .post("/v1/marketing/drafts")
+      .set("Content-Type", "application/json")
+      .send("{" + "x".repeat(40_000) + "}");
+    expect(unauthenticated.status).toBe(401);
+
+    const oversized = await request(app)
+      .post("/v1/marketing/drafts")
+      .set("Authorization", "Bearer test-key")
+      .set("Content-Type", "application/json")
+      .send(JSON.stringify({ value: "x".repeat(40_000) }));
+    expect(oversized.status).toBe(413);
   });
 
   it("defaults persona and variants without inventing product facts", () => {
