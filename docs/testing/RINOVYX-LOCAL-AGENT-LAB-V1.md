@@ -17,13 +17,14 @@ Node.js `>=22.12.0` is required.
 
 ## Lab capabilities
 
-- Named scenario runner: add a scenario with an ID, description and isolated run function.
-- Scripted ModelPort: deterministic responses, simulated provider errors, deferred responses and execution trace events.
+- Generic named scenario runner: run any trusted module fixture (agent, commerce, storage, policy or future modules) with an ID, description and typed result. Each scenario receives its own cancellation signal, deterministic event sequence and cleanup registry; cleanup runs in reverse order even after scenario failure.
+- Scripted ModelPort: deterministic responses, simulated provider errors, deferred responses and sequence-numbered traces. Trace ordering does not depend on wall-clock timestamps.
 - Fault injection: pre-dispatch cancellation, non-cooperative timeout, provider failure and oversized output.
 - Synthetic commerce workspace: isolated demo stores, product inventory, order lifecycle transitions, cancellation/restock, event traces and reset between experiments. It has no payment, shipping, messaging or production persistence side effects.
 - Crash/restart simulation: close and reopen a temporary SQLite task store and verify interrupted work becomes `unresolved`, never auto-replayed.
 - Multi-persona smoke tests for the currently implemented HANA, HAMID and RINA task scopes.
-- Tenant/persona task metadata isolation and Smart Marketing Agent draft-only authority checks.
+- Tenant/persona task metadata isolation using the real namespace adapter and identical task IDs across scopes; optimistic revision conflict checks.
+- Smart Marketing Agent draft-only authority checks.
 - Every fixture uses synthetic identifiers and prompts. Temporary databases are deleted after each test.
 
 ## Extend the lab
@@ -31,8 +32,9 @@ Node.js `>=22.12.0` is required.
 1. Add a `*.test.ts` scenario under `test/lab/`.
 2. Use `runLabScenario({ id, description, run })` for named experiments.
 3. Inject a `ScriptedModelPort` into `createLabRuntime` to simulate success, failure or delayed model behavior.
-4. Run one focused suite with `npx vitest run test/lab/<scenario-file>.test.ts`.
-5. Add synthetic fixtures only. Never load real tenant, seller, buyer, bank or production credentials into the lab.
+4. For non-agent modules, use generic `runLabScenario<T>` and return any typed fixture result; emit ordered events with `context.emit`, register cleanup with `context.addCleanup`, and use `context.signal` for cooperative cancellation.
+5. Run one focused suite with `npx vitest run test/lab/<scenario-file>.test.ts`.
+6. Add synthetic fixtures only. Never load real tenant, seller, buyer, bank or production credentials into the lab.
 
 ## Isolation boundary
 
