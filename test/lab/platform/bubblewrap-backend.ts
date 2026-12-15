@@ -121,10 +121,11 @@ export class BubblewrapLabBackend implements LabExecutionBackend {
       if (!isAbsolute(path)) throw new TypeError("Read-only sandbox mounts must use absolute host paths.");
       const canonical = await realpath(path);
       if (!(await stat(canonical)).isDirectory()) throw new TypeError("Read-only sandbox mounts must be directories.");
+      const forbiddenRoots = ["/etc", "/proc", "/sys", "/dev", "/run", "/root", "/var", "/tmp", "/mnt", "/media"];
       if (readOnly.includes(canonical) || within(canonical, workspace) || within(workspace, canonical) ||
           !allowedRoots.some((rootPath) => within(rootPath, canonical)) ||
-          ["/", "/usr", "/bin", "/lib", "/lib64", "/etc", "/proc", "/sys", "/dev", "/run", "/root", "/var", "/tmp", "/mnt", "/media"]
-            .includes(canonical)) {
+          ["/", "/usr", "/bin", "/lib", "/lib64", "/home", ...forbiddenRoots].includes(canonical) ||
+          forbiddenRoots.some((forbidden) => within(forbidden, canonical))) {
         throw new TypeError("Read-only mount is duplicated, overlaps the writable workspace, or is outside approved source roots.");
       }
       readOnly.push(canonical);
