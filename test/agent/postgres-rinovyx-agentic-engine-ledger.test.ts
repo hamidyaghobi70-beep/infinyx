@@ -3,16 +3,17 @@ import type { TenantTransaction } from "../../src/persistence/tenant-transaction
 import { createPostgresRinovyxAgenticLedger } from "../../src/agent/postgres-rinovyx-agentic-engine-ledger.js";
 
 function fixture() {
-  const calls: Array<{ tenantId: string; sql: string; values: readonly unknown[] }> = [];
+  const calls: Array<{ tenantId: string; permission: "marketing.manage" | "marketing.read"; sql: string; values: readonly unknown[] }> = [];
   let transactions = 0;
   const runner = vi.fn(async <Result>(
     tenantId: string,
+    permission: "marketing.manage" | "marketing.read",
     work: (transaction: TenantTransaction) => Promise<Result>
   ): Promise<Result> => {
     transactions += 1;
     const transaction: TenantTransaction = {
       query: async <Row = Record<string, unknown>>(sql: string, values: readonly unknown[] = []) => {
-        calls.push({ tenantId, sql, values });
+        calls.push({ tenantId, permission, sql, values });
         let rows: unknown[] = [];
         if (sql.includes("rinovyx_agentic_engine_reserve")) {
           rows = [{ reservation_id: "00000000-0000-4000-8000-000000000001", replay: false }];
@@ -54,6 +55,9 @@ describe("PostgreSQL agentic engine ledger adapter", () => {
     expect(f.transactions).toBe(5);
     expect(f.runner).toHaveBeenCalledTimes(5);
     expect(f.calls.every(call => call.tenantId === "tenant-a")).toBe(true);
+    expect(f.calls.map(call => call.permission)).toEqual([
+      "marketing.manage", "marketing.manage", "marketing.read", "marketing.read", "marketing.read"
+    ]);
   });
 
   it("rejects tenant mismatch before opening a database transaction", async () => {
