@@ -119,6 +119,87 @@ describe("production RINOVYX domain engines in the local lab", () => {
     await lab.harness.stop();
   });
 
+
+  it("denies cross-tenant dispatch even when the principal is otherwise valid", async () => {
+    const otherTenantId = "00000000-0000-4000-8000-000000000002";
+    let authorizedTenant = "";
+    const lab = createRinovyxProductionLab({
+      authorization: {
+        authorize: async (request) => {
+          authorizedTenant = request.tenantId;
+          return request.tenantId === tenantId;
+        }
+      }
+    });
+    await lab.harness.start();
+    await expect(lab.intelligenceCore.execute({
+      requestId: "cross-tenant-denial",
+      principalId: "lab-principal",
+      tenantId: otherTenantId,
+      agentId: "analytics-agent",
+      capability: "marketing-analytics",
+      input: { leads: "2", customers: "1", orders: "1", revenueMinorUnits: "10", currencyCode: "IRR" }
+    })).resolves.toMatchObject({ status: "denied", reason: "authorization_denied" });
+    expect(authorizedTenant).toBe(otherTenantId);
+    await lab.harness.stop();
+  });
+
+  it("cancels a dispatch while authorization is pending", async () => {
+    let signalAuthorizationStarted!: () => void;
+    const authorizationStarted = new Promise<void>((resolve) => {
+      signalAuthorizationStarted = resolve;
+    });
+    const lab = createRinovyxProductionLab({
+      authorization: {
+        authorize: async (request) => {
+          signalAuthorizationStarted();
+          await new Promise<void>((resolve) => {
+            if (request.signal.aborted) resolve();
+            else request.signal.addEventListener("abort", () => resolve(), { once: true });
+          });
+          return true;
+        }
+      }
+    });
+    await lab.harness.start();
+    const controller = new AbortController();
+    const pending = lab.intelligenceCore.execute({
+      requestId: "cancel-during-authorization",
+      principalId: "lab-principal",
+      tenantId,
+      agentId: "analytics-agent",
+      capability: "marketing-analytics",
+      input: { leads: "2", customers: "1", orders: "1", revenueMinorUnits: "10", currencyCode: "IRR" },
+      signal: controller.signal
+    });
+    await authorizationStarted;
+    controller.abort();
+    await expect(pending).resolves.toMatchObject({ status: "cancelled" });
+    await lab.harness.stop();
+  });
+
+  it("rejects nested payloads and unknown agent IDs before dispatch", async () => {
+    const lab = createRinovyxProductionLab();
+    await lab.harness.start();
+    await expect(lab.intelligenceCore.execute({
+      requestId: "nested-payload-rejected",
+      principalId: "lab-principal",
+      tenantId,
+      agentId: "analytics-agent",
+      capability: "marketing-analytics",
+      input: { nested: { untrusted: true } }
+    })).resolves.toMatchObject({ status: "failed", reason: "agent_execution_failed" });
+    await expect(lab.intelligenceCore.execute({
+      requestId: "unknown-agent-rejected",
+      principalId: "lab-principal",
+      tenantId,
+      agentId: "missing-agent",
+      capability: "missing-capability",
+      input: {}
+    })).resolves.toMatchObject({ status: "unavailable", reason: "agent_missing" });
+    await lab.harness.stop();
+  });
+
   it("registers and starts every discovered production domain engine as a real lab adapter", async () => {
     const harness = new LabSystemHarness();
     const adapters = createRinovyxDomainEngineLabAdapters();
