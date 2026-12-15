@@ -111,7 +111,7 @@ function snapshotProcessOptions(value: unknown): ProcessIsolatedPolicyEngineOpti
       (typeof result.onStateChange !== "function" || types.isProxy(result.onStateChange))) {
     throw new TypeError("onStateChange must be a non-Proxy function.");
   }
-  return Object.freeze(result) as ProcessIsolatedPolicyEngineOptions;
+  return Object.freeze(result) as unknown as ProcessIsolatedPolicyEngineOptions;
 }
 
 function normalizeModuleUrl(value: string): string {
