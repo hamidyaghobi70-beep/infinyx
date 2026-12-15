@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 import { respondLocally } from "../../src/core/rinovyx-companion/local-responder.js";
 
 describe("RINOVYX zero-cost local companion responder", () => {
-  it("responds to greetings with distinct Ario and Rina voices", () => {
+  it("responds to greetings with distinct Hamid and Hana voices and canonical IDs", () => {
     const ario = respondLocally({ characterId: "ario", message: "سلام" });
     const rina = respondLocally({ characterId: "rina", message: "سلام" });
-    expect(ario.intent).toBe("greeting");
+    expect(ario.characterId).toBe("hamid");\n    expect(ario.characterName).toBe("حمید");\n    expect(rina.characterId).toBe("hana");\n    expect(rina.characterName).toBe("هانا");\n    expect(ario.intent).toBe("greeting");
     expect(rina.intent).toBe("greeting");
     expect(ario.reply).not.toBe(rina.reply);
   });
 
-  it("supports casual check-ins without claiming human feelings", () => {
+  it("accepts canonical Hamid and Hana identifiers", () => {\n    expect(respondLocally({ characterId: "hamid", message: "سلام" }).characterName).toBe("حمید");\n    expect(respondLocally({ characterId: "hana", message: "سلام" }).characterName).toBe("هانا");\n  });\n\n  it("supports casual check-ins without claiming human feelings", () => {
     const ario = respondLocally({ characterId: "ario", message: "خوبی؟ چه خبر؟" });
     const rina = respondLocally({ characterId: "rina", message: "حالت چطوره؟" });
     expect(ario.intent).toBe("check_in");
