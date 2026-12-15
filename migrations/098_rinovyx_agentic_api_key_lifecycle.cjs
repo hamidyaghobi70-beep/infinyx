@@ -86,11 +86,11 @@ exports.up = pgm => {
          requested_label IS NULL OR length(trim(requested_label)) NOT BETWEEN 1 AND 80 OR
          requested_scopes IS NULL OR cardinality(requested_scopes) NOT BETWEEN 1 AND 2 OR
          array_position(requested_scopes,NULL) IS NOT NULL OR
-         cardinality(requested_scopes) <> (SELECT count(DISTINCT scope) FROM unnest(requested_scopes) scope) OR
+         cardinality(requested_scopes) <> (SELECT count(DISTINCT item.scope) FROM unnest(requested_scopes) AS item(scope)) OR
          NOT (requested_scopes <@ ARRAY['marketing.draft','marketing.performance.read']::text[]) OR
          requested_actor IS NULL OR
          (requested_expires_at IS NOT NULL AND requested_expires_at <= clock_timestamp()) OR
-         requested_event_type NOT IN ('CREATED','ROTATED') THEN
+         requested_event_type IS NULL OR requested_event_type NOT IN ('CREATED','ROTATED') THEN
         RAISE EXCEPTION 'Agentic API key create authorization or input invalid' USING ERRCODE='42501';
       END IF;
       IF requested_event_type='ROTATED' THEN
