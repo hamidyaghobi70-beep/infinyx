@@ -19,56 +19,63 @@ function validEntry(entry) {
     const canonicalFile = realpathSync(file);
     const canonicalRoot = realpathSync(resolve(root, "test/lab"));
     const canonicalRel = relative(canonicalRoot, canonicalFile);
-    return canonicalRel !== "" && canonicalRel !== ".." && !canonicalRel.startsWith(`..${sep}`) && !isAbsolute(canonicalRel);
-  } catch { return false; }
-}
-if (!Array.isArray(entries) || entries.some((entry) => !validEntry(entry)) ||
-    new Set(entries.map((entry) => entry.id)).size !== entries.length) {
-  process.stderr.write("RINOVYX lab scenario manifest is invalid.\n");
-  process.exitCode = 2;
+    return canonicalRel !== "" && canonicalRel !== ".." &&
+      !canonicalRel.startsWith(`..${sep}`) && !isAbsolute(canonicalRel);
+  } catch {
+    return false;
+  }
 }
 
+const manifestValid = Array.isArray(entries) &&
+  entries.every(validEntry) &&
+  new Set(entries.map((entry) => entry.id)).size === entries.length;
 const [command, value] = process.argv.slice(2);
-if (command === "list") {
-  const selected = entries.filter((entry) => value === undefined || entry.group === value);
+
+if (!manifestValid) {
+  process.stderr.write("RINOVYX lab scenario manifest is invalid.\n");
+  process.exitCode = 2;
+} else if (command === "list") {
   if (value !== undefined && !groups.has(value)) {
     process.stderr.write(`Unknown lab group: ${value}\n`);
     process.exitCode = 2;
+  } else {
+    const selected = entries.filter((entry) => value === undefined || entry.group === value);
+    for (const entry of selected) {
+      process.stdout.write(`[${entry.group}] ${entry.id} — ${entry.description}\n`);
+    }
+    process.exitCode = 0;
   }
-  for (const entry of selected) {
-    process.stdout.write(`[${entry.group}] ${entry.id} — ${entry.description}\n`);
-  }
-  process.exitCode = 0;
-}
-
-if (command === "run") {
+} else if (command === "run") {
   if (typeof value !== "string" || !/^[a-z0-9][a-z0-9-]{1,63}$/u.test(value)) {
     process.stderr.write("Usage: npm run lab:scenario -- <scenario-id>\n");
-    process.exit(2);
+    process.exitCode = 2;
+  } else {
+    const entry = entries.find((candidate) => candidate.id === value);
+    if (!entry) {
+      process.stderr.write(`Unknown lab scenario: ${value}\n`);
+      process.exitCode = 2;
+    } else {
+      const vitestCli = resolve(root, "node_modules/vitest/vitest.mjs");
+      const safeEnvironment = Object.fromEntries(
+        ["PATH", "HOME", "USERPROFILE", "TMP", "TEMP", "SystemRoot", "WINDIR", "LANG", "LC_ALL", "TZ", "CI"]
+          .filter((key) => process.env[key] !== undefined)
+          .map((key) => [key, process.env[key]])
+      );
+      const result = spawnSync(process.execPath, [vitestCli, "run", entry.file], {
+        cwd: root,
+        env: safeEnvironment,
+        shell: false,
+        stdio: "inherit"
+      });
+      if (result.error) {
+        process.stderr.write(`Could not start lab scenario: ${result.error.message}\n`);
+        process.exitCode = 1;
+      } else {
+        process.exitCode = result.status ?? 1;
+      }
+    }
   }
-  const entry = entries.find((candidate) => candidate.id === value);
-  if (!entry) {
-    process.stderr.write(`Unknown lab scenario: ${value}\n`);
-    process.exit(2);
-  }
-  const vitestCli = resolve(root, "node_modules/vitest/vitest.mjs");
-  const safeEnvironment = Object.fromEntries(
-    ["PATH", "HOME", "USERPROFILE", "TMP", "TEMP", "SystemRoot", "WINDIR", "LANG", "LC_ALL", "TZ", "CI"]
-      .filter((key) => process.env[key] !== undefined)
-      .map((key) => [key, process.env[key]])
-  );
-  const result = spawnSync(process.execPath, [vitestCli, "run", entry.file], {
-    cwd: root,
-    env: safeEnvironment,
-    shell: false,
-    stdio: "inherit"
-  });
-  if (result.error) {
-    process.stderr.write(`Could not start lab scenario: ${result.error.message}\n`);
-    process.exit(1);
-  }
-  process.exitCode = result.status ?? 1;
+} else {
+  process.stderr.write("Usage: node scripts/lab.mjs <list [group] | run <scenario-id>>\n");
+  process.exitCode = 2;
 }
-
-process.stderr.write("Usage: node scripts/lab.mjs <list [group] | run <scenario-id>>\n");
-process.exit(2);
