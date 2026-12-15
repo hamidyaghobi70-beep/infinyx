@@ -8,6 +8,7 @@ import { createRinovyxSalesReplySuggestion } from "../../src/core/rinovyx-sales-
 import { RinovyxLocalAgentOrchestrator } from "../../src/core/rinovyx-local-agent-orchestrator.js";
 import { createRinovyxDomainEngineLabAdapters } from "./platform/rinovyx-domain-engine-adapters.js";
 import { LabSystemHarness } from "./platform/module-graph.js";
+import { createRinovyxProductionLab, RINOVYX_LAB_INTEGRATION_GAPS } from "./platform/rinovyx-production-lab.js";
 
 const tenantId = "00000000-0000-4000-8000-000000000001";
 const product = {
@@ -23,6 +24,34 @@ const product = {
 };
 
 describe("production RINOVYX domain engines in the local lab", () => {
+  it("boots one unified lab composition with CoreEngine and every discovered domain engine", async () => {
+    const lab = createRinovyxProductionLab();
+    expect(lab.engineIds).toHaveLength(7);
+    expect(lab.integrationGaps.map((gap) => gap.id)).toEqual([
+      "intelligence-core",
+      "hamid-hana-companion-identity"
+    ]);
+    const started = await lab.harness.start();
+    expect(started.startedModules).toEqual(lab.engineIds);
+    expect(lab.core.state).toBe("running");
+    await expect(lab.agent.execute({
+      taskId: "unified-rinovyx-lab",
+      prompt: "Run the deterministic local model path."
+    })).resolves.toMatchObject({
+      status: "completed",
+      output: "deterministic local lab response"
+    });
+    const stopped = await lab.harness.stop();
+    expect(stopped.stoppedModules).toEqual([...lab.engineIds].reverse());
+    expect(lab.core.state).toBe("stopped");
+  });
+
+  it("keeps explicit blockers visible instead of fabricating missing production engines", () => {
+    expect(RINOVYX_LAB_INTEGRATION_GAPS).toHaveLength(2);
+    expect(RINOVYX_LAB_INTEGRATION_GAPS[0].reason).toContain("No production Intelligence Core");
+    expect(RINOVYX_LAB_INTEGRATION_GAPS[1].reason).toContain("legacy ario/rina");
+  });
+
   it("registers and starts every discovered production domain engine as a real lab adapter", async () => {
     const harness = new LabSystemHarness();
     const adapters = createRinovyxDomainEngineLabAdapters();
