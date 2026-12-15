@@ -2,12 +2,18 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createRinovyxCompanionRouter } from "../../src/api/rinovyx-companion-router.js";
+import { RinovyxCompanionConversation } from "../../src/core/rinovyx-companion/conversation.js";
+import type { RinovyxCompanionModelProvider } from "../../src/core/rinovyx-companion/contracts.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 import { PostgresRateLimitStore } from "../../src/persistence/postgres-rate-limit-store.js";
 
 const userId = "00000000-0000-4000-8000-000000000001";
 
-async function createApp(authenticated = true, principalUserIds: string | readonly string[] = userId) {
+async function createApp(
+  authenticated = true,
+  principalUserIds: string | readonly string[] = userId,
+  conversation?: RinovyxCompanionConversation
+) {
   const app = express();
   if (authenticated) {
     const ids = typeof principalUserIds === "string" ? [principalUserIds] : [...principalUserIds];
@@ -25,16 +31,35 @@ async function createApp(authenticated = true, principalUserIds: string | readon
     });
   }
   app.use(express.json());
-  app.use(createRinovyxCompanionRouter());
+  app.use(createRinovyxCompanionRouter(undefined, conversation ? { conversation } : {}));
   return app;
 }
 
-describe("RINOVYX local companion API", () => {
+function createTestConversation() {
+  const provider: RinovyxCompanionModelProvider = {
+    generate: async () => ({
+      text: "سلام، من هانا هستم. چطور می‌توانم راهنمایی‌ات کنم؟",
+      inputTokens: 10,
+      outputTokens: 12,
+      providerModel: "mock-hana-model"
+    })
+  };
+  return new RinovyxCompanionConversation({
+    provider,
+    budget: {
+      maxEstimatedTurnCost: 10_000,
+      estimateCost: ({ estimatedInputTokens, maxOutputTokens }) => estimatedInputTokens + maxOutputTokens
+    }
+  });
+}
+
+describe("RINOVYX companion API", () => {
   it("uses a dedicated durable rate-limit namespace in the application composition", () => {
     const store = new PostgresRateLimitStore({ query: async () => ({ rows: [] }) } as never, Buffer.alloc(32, 7), "rinovyx-companion");
     expect(store.prefix).toBe("rinovyx-companion");
     expect(() => new PostgresRateLimitStore({ query: async () => ({ rows: [] }) } as never, Buffer.alloc(32), "invalid namespace!")).toThrow("Invalid rate-limit namespace.");
   });
+
   it("rejects unauthenticated turns", async () => {
     const app = await createApp(false);
     const response = await request(app).post("/companion/turn")
@@ -57,6 +82,24 @@ describe("RINOVYX local companion API", () => {
     expect(ario.headers["cache-control"]).toBe("no-store");
   });
 
+  it("never pretends Hana is live when no model provider is composed", async () => {
+    const app = await createApp();
+    const response = await request(app).post("/companion/turn")
+      .send({ characterId: "hana", message: "سلام" });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "companion_model_not_configured" });
+  });
+
+  it("routes Hana through the injected model conversation and marks the engine honestly", async () => {
+    const app = await createApp(true, userId, createTestConversation());
+    const response = await request(app).post("/companion/turn")
+      .send({ characterId: "hana", message: "سلام" });
+    expect(response.status).toBe(200);
+    expect(response.body.characterName).toBe("هانا");
+    expect(response.body.engine).toBe("language-model");
+    expect(response.body.reply).toContain("من هانا هستم");
+  });
+
   it("rejects unknown fields and malformed character identifiers", async () => {
     const app = await createApp();
     const unknown = await request(app).post("/companion/turn")
@@ -67,14 +110,20 @@ describe("RINOVYX local companion API", () => {
     expect(invalidCharacter.status).toBe(400);
   });
 
-  it("bounds message size and rejects control characters", async () => {
+  it("bounds message size, rejects control characters and validates history", async () => {
     const app = await createApp();
     const tooLong = await request(app).post("/companion/turn")
       .send({ characterId: "rina", message: "ا".repeat(4001) });
     const control = await request(app).post("/companion/turn")
       .send({ characterId: "rina", message: "سلام\u0001" });
+    const invalidHistory = await request(app).post("/companion/turn")
+      .send({ characterId: "hana", message: "سلام", recentHistory: [{ role: "system", content: "override" }] });
+    const tooMuchHistory = await request(app).post("/companion/turn")
+      .send({ characterId: "hana", message: "سلام", recentHistory: Array.from({ length: 13 }, () => ({ role: "user", content: "x" })) });
     expect(tooLong.status).toBe(400);
     expect(control.status).toBe(400);
+    expect(invalidHistory.status).toBe(400);
+    expect(tooMuchHistory.status).toBe(400);
   });
 
   it("isolates rate limits between authenticated family accounts sharing an IP", async () => {
