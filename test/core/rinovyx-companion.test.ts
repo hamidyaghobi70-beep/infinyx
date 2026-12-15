@@ -51,7 +51,9 @@ describe("RINOVYX digital companion foundation", () => {
     const canonical = await new RinovyxCompanionConversation({ provider: provider(), budget: budget() }).respond({ ...request, characterId: "hamid" });
     expect(legacy.characterId).toBe("hamid");
     expect(canonical.characterId).toBe("hamid");
-    expect(legacy.characterName).toBe("حمید");\n  });\n
+    expect(legacy.characterName).toBe("حمید");
+  });
+
   it("routes ordinary small talk through the efficient model and records usage without storing message text", async () => {
     const model = provider();
     const record = vi.fn(async () => undefined);
@@ -71,7 +73,7 @@ describe("RINOVYX digital companion foundation", () => {
     expect(record).toHaveBeenCalledWith(expect.objectContaining({
       userId: "user-1",
       conversationId: "conversation-1",
-      characterId: "ario",
+      characterId: "hamid",
       modelTier: "efficient",
       inputTokens: 42,
       outputTokens: 18,
