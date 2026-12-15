@@ -220,7 +220,7 @@ export async function authenticateRinovyxAgenticApiKey(
       !validScopes(row.scopes)) return null;
   const touched = await query.query<{ readonly touched: boolean }>(
     "SELECT public.rinovyx_agentic_api_key_touch($1,$2) AS touched",
-    [parsed.keyId, parsed.key_hash]
+    [parsed.keyId, parsed.digest]
   );
   if (touched.length !== 1 || touched[0]!.touched !== true) return null;
   return Object.freeze({
