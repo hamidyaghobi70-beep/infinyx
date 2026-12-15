@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ProtectedOperationExecutor } from "../../src/core/protected-operation-executor.js";
 import { CoreEngine } from "../../src/core/core-engine.js";
 import type {
   PolicyDecision,
   PolicyRequest,
+  ProtectedOperationChildContext,
   ProtectedOperationHandle
 } from "../../src/core/contracts.js";
 
@@ -683,5 +685,287 @@ describe("ProtectedOperationExecutor capacity", () => {
     expect(results).toHaveLength(256);
     expect(results.every((result) => result.status === "denied")).toBe(true);
     expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe("ProtectedOperationExecutor child activity lifecycle", () => {
+  it("drains detached and nested child activities before module cleanup", async () => {
+    let releaseNested!: () => void;
+    let signalNestedStarted!: () => void;
+    const nestedStarted = new Promise<void>((resolve) => { signalNestedStarted = resolve; });
+    let moduleStops = 0;
+    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    engine.register({
+      id: "child-resource-owner",
+      version: "1.0.0",
+      stop: () => { moduleStops += 1; }
+    });
+    const operation = engine.registerProtectedOperation({
+      id: "records.child-activity",
+      action: "record.write",
+      resource: "record:child-activity",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: (_value, context) => {
+        void context.runChild(async (childContext) => {
+          await childContext.runChild(() => new Promise<void>((resolve) => {
+            releaseNested = resolve;
+            signalNestedStarted();
+          }));
+        });
+        return "handler-returned";
+      }
+    });
+    await ensureStarted(engine);
+    const pending = engine.protectedOperations.execute(
+      operation, { actorId: "child-activity" }, "work"
+    );
+    await nestedStarted;
+
+    const stopping = engine.stop();
+    expect(moduleStops).toBe(0);
+    releaseNested();
+    await stopping;
+
+    expect(await pending).toEqual({ status: "executed", value: "handler-returned" });
+    expect(moduleStops).toBe(1);
+  });
+
+  it("reports detached child failure only after the child settles", async () => {
+    let rejectChild!: (error: Error) => void;
+    let signalChildStarted!: () => void;
+    const childStarted = new Promise<void>((resolve) => { signalChildStarted = resolve; });
+    let moduleStops = 0;
+    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    engine.register({
+      id: "child-failure-resource",
+      version: "1.0.0",
+      stop: () => { moduleStops += 1; }
+    });
+    const operation = engine.registerProtectedOperation({
+      id: "records.child-failure",
+      action: "record.write",
+      resource: "record:child-failure",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: (_value, context) => {
+        void context.runChild(() => new Promise<void>((_resolve, reject) => {
+          rejectChild = reject;
+          signalChildStarted();
+        }));
+        return "handler-returned";
+      }
+    });
+    await ensureStarted(engine);
+    const pending = engine.protectedOperations.execute(
+      operation, { actorId: "child-failure" }, "work"
+    );
+    await childStarted;
+
+    const stopping = engine.stop();
+    expect(moduleStops).toBe(0);
+    rejectChild(new Error("private child failure detail"));
+    await stopping;
+
+    expect(await pending).toEqual({
+      status: "failed",
+      reason: "Protected operation handler or child activity failed."
+    });
+    expect(moduleStops).toBe(1);
+  });
+
+  it("closes child registration scopes when their owning task settles", async () => {
+    let capturedContext: ProtectedOperationChildContext | undefined;
+    let lateChildStarted = false;
+    const { engine } = makeEngine();
+    const operation = engine.registerProtectedOperation({
+      id: "records.closed-child-scope",
+      action: "record.write",
+      resource: "record:closed-child-scope",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: (_value, context) => {
+        capturedContext = context;
+        return "finished";
+      }
+    });
+    await ensureStarted(engine);
+    await expect(engine.protectedOperations.execute(
+      operation, { actorId: "closed-child-scope" }, "work"
+    )).resolves.toEqual({ status: "executed", value: "finished" });
+    await expect(capturedContext?.runChild(() => {
+      lateChildStarted = true;
+    })).rejects.toThrow(/scope is already closed/i);
+    expect(lateChildStarted).toBe(false);
+    await engine.stop();
+  });
+
+  it("rejects child activity beyond the per-operation concurrency limit", async () => {
+    let releaseChildren!: () => void;
+    const childGate = new Promise<void>((resolve) => { releaseChildren = resolve; });
+    let signalRegistered!: () => void;
+    const registered = new Promise<void>((resolve) => { signalRegistered = resolve; });
+    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.child-limit",
+      action: "record.write",
+      resource: "record:bounded",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async (_input, context) => {
+        const children = Array.from({ length: 1_024 }, () =>
+          context.runChild(async () => childGate)
+        );
+        await expect(context.runChild(async () => undefined))
+          .rejects.toThrow(/concurrency limit/i);
+        signalRegistered();
+        await Promise.all(children);
+        return "bounded";
+      }
+    });
+    await ensureStarted(engine);
+
+    const pending = engine.protectedOperations.execute(
+      operation, { actorId: "child-limit" }, "ok"
+    );
+    await registered;
+    releaseChildren();
+    await expect(pending).resolves.toEqual({ status: "executed", value: "bounded" });
+    await engine.stop();
+  });
+
+  it("rejects child activity beyond the maximum nesting depth", async () => {
+    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.child-depth",
+      action: "record.write",
+      resource: "record:depth",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async (_input, context) => {
+        const descend = async (scope: ProtectedOperationChildContext, depth: number): Promise<void> => {
+          if (depth === 64) {
+            await expect(scope.runChild(async () => undefined)).rejects.toThrow(/nesting limit/i);
+            return;
+          }
+          await scope.runChild(async (childScope) => descend(childScope, depth + 1));
+        };
+        await descend(context, 0);
+        return "bounded";
+      }
+    });
+    await ensureStarted(engine);
+    await expect(engine.protectedOperations.execute(
+      operation, { actorId: "child-depth" }, "ok"
+    )).resolves.toEqual({ status: "executed", value: "bounded" });
+    await engine.stop();
+  });
+});
+
+describe("ProtectedOperationExecutor process-wide admission budgets", () => {
+  it("caps admitted operations across executor instances", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let signalAllStarted!: () => void;
+    const allStarted = new Promise<void>((resolve) => { signalAllStarted = resolve; });
+    let startedCount = 0;
+    const pending: Promise<unknown>[] = [];
+
+    for (let index = 0; index < 256; index += 1) {
+      const executor = new ProtectedOperationExecutor({ evaluate: async () => allow }, () => true);
+      const operation = executor.register({
+        id: `records.global-${index}`,
+        action: "record.write",
+        resource: "record:global",
+        validateInput: (value: unknown): value is undefined => value === undefined,
+        handler: async () => {
+          startedCount += 1;
+          if (startedCount === 256) signalAllStarted();
+          await gate;
+          return "complete";
+        }
+      });
+      pending.push(executor.execute(operation, { actorId: `global-${index}` }, undefined));
+    }
+    await allStarted;
+
+    const overflowExecutor = new ProtectedOperationExecutor({ evaluate: async () => allow }, () => true);
+    const overflowOperation = overflowExecutor.register({
+      id: "records.global-overflow",
+      action: "record.write",
+      resource: "record:global",
+      validateInput: (value: unknown): value is undefined => value === undefined,
+      handler: async () => "must-not-run"
+    });
+    await expect(overflowExecutor.execute(
+      overflowOperation, { actorId: "global-overflow" }, undefined
+    )).resolves.toMatchObject({ status: "denied", reason: expect.stringMatching(/concurrency limit/i) });
+
+    release();
+    const results = await Promise.all(pending);
+    expect(results).toHaveLength(256);
+    expect(results.every((result) => (result as { status?: string }).status === "executed")).toBe(true);
+  });
+
+  it("caps detached child work across executor instances and releases the budget on settlement", async () => {
+    let releaseChildren!: () => void;
+    const childGate = new Promise<void>((resolve) => { releaseChildren = resolve; });
+    let signalAllStarted!: () => void;
+    const allStarted = new Promise<void>((resolve) => { signalAllStarted = resolve; });
+    let startedCount = 0;
+    const parents: Promise<unknown>[] = [];
+
+    for (let index = 0; index < 4; index += 1) {
+      const executor = new ProtectedOperationExecutor({ evaluate: async () => allow }, () => true);
+      const operation = executor.register({
+        id: `records.child-global-${index}`,
+        action: "record.write",
+        resource: "record:child-global",
+        validateInput: (value: unknown): value is undefined => value === undefined,
+        handler: (_value, context) => {
+          for (let child = 0; child < 1_024; child += 1) {
+            void context.runChild(() => {
+              startedCount += 1;
+              if (startedCount === 4_096) signalAllStarted();
+              return childGate;
+            });
+          }
+          return "parent-returned";
+        }
+      });
+      parents.push(executor.execute(operation, { actorId: `child-parent-${index}` }, undefined));
+    }
+    await allStarted;
+
+    const overflowExecutor = new ProtectedOperationExecutor({ evaluate: async () => allow }, () => true);
+    const overflowOperation = overflowExecutor.register({
+      id: "records.child-global-overflow",
+      action: "record.write",
+      resource: "record:child-global",
+      validateInput: (value: unknown): value is undefined => value === undefined,
+      handler: async (_value, context) => {
+        await expect(context.runChild(() => undefined)).rejects.toThrow(/global child activity concurrency limit/i);
+        return "overflow-parent";
+      }
+    });
+    await expect(overflowExecutor.execute(
+      overflowOperation, { actorId: "child-overflow" }, undefined
+    )).resolves.toEqual({ status: "executed", value: "overflow-parent" });
+
+    releaseChildren();
+    const results = await Promise.all(parents);
+    expect(results).toHaveLength(4);
+    expect(results.every((result) => (result as { status?: string }).status === "executed")).toBe(true);
+
+    let retryCalls = 0;
+    const retryOperation = overflowExecutor.register({
+      id: "records.child-global-retry",
+      action: "record.write",
+      resource: "record:child-global",
+      validateInput: (value: unknown): value is undefined => value === undefined,
+      handler: async (_value, context) => {
+        await context.runChild(() => { retryCalls += 1; });
+        return "retried";
+      }
+    });
+    await expect(overflowExecutor.execute(
+      retryOperation, { actorId: "child-retry" }, undefined
+    )).resolves.toEqual({ status: "executed", value: "retried" });
+    expect(retryCalls).toBe(1);
   });
 });
