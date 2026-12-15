@@ -68,12 +68,19 @@ function metadataPath(root: string, tenantId: string, objectId: string): string 
   return path.join(root, tenantNamespace, objectId);
 }
 
+function comparableDirectoryPath(value: string): string {
+  const normalized = path.normalize(value);
+  return process.platform === "win32"
+    ? normalized.replace(/^\\\\\\?\\/u, "").toLowerCase()
+    : normalized;
+}
+
 async function assertRealDirectory(directory: string): Promise<void> {
   const info = await lstat(directory);
   if (!info.isDirectory() || info.isSymbolicLink()) {
     throw new Error("Private blob storage path is not a real directory.");
   }
-  if (await realpath(directory) !== directory) {
+  if (comparableDirectoryPath(await realpath(directory)) !== comparableDirectoryPath(directory)) {
     throw new Error("Private blob storage path resolves through a symbolic link.");
   }
 }
