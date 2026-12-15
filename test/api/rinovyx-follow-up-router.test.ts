@@ -66,7 +66,7 @@ function createSuggestionPool(allowedTenantId = tenantId) {
 
 
 
-function createFollowUpCrudPool(role = "manager") {
+function createFollowUpCrudPool(role = "editor") {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   const followUpId = "00000000-0000-4000-8000-000000000031";
   const client = {
