@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { getRinovyxCompanionCharacter } from "../../src/core/rinovyx-companion/character-profile.js";
 import { RinovyxCompanionConversation } from "../../src/core/rinovyx-companion/conversation.js";
 import type { RinovyxCompanionModelProvider } from "../../src/core/rinovyx-companion/contracts.js";
+import type { RinovyxCompanionUsageLedger } from "../../src/core/rinovyx-companion/conversation.js";
+import { createTestPrincipal } from "../security/test-principal.js";
 
 const request = {
   characterId: "ario" as const,
@@ -99,6 +101,76 @@ describe("RINOVYX digital companion foundation", () => {
     expect(result.status).toBe("provider_unavailable");
     expect(result.reply).toContain("کمی بعد");
     expect(result.reply).not.toContain("provider secret");
+  });
+
+  it("reserves and marks dispatch before calling the model, then settles usage", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "hana-ledger-test", userId: "00000000-0000-4000-8000-000000000031"
+    });
+    const events: string[] = [];
+    const model: RinovyxCompanionModelProvider = {
+      providerId: "test-provider",
+      modelIdForTier: () => "test-model",
+      generate: vi.fn(async () => {
+        events.push("provider");
+        return { text: "سلام", inputTokens: 12, outputTokens: 8, providerModel: "test-model" };
+      })
+    };
+    const ledger: RinovyxCompanionUsageLedger = {
+      reserve: vi.fn(async () => {
+        events.push("reserve");
+        return {
+          reservationId: "00000000-0000-4000-8000-000000000032",
+          state: "RESERVED", providerId: "test-provider", modelId: "test-model",
+          maximumInputTokens: 10000, maximumOutputTokens: 1000
+        };
+      }),
+      markDispatched: vi.fn(async () => { events.push("dispatch"); return true; }),
+      markUnknown: vi.fn(async () => { events.push("unknown"); }),
+      settle: vi.fn(async () => { events.push("settle"); return "SETTLED" as const; }),
+      releaseBeforeDispatch: vi.fn(async () => { events.push("release"); })
+    };
+    const service = new RinovyxCompanionConversation({ provider: model, usageLedger: ledger, budget: budget() });
+    const result = await service.respond({
+      characterId: "hana", conversationId: "hana-conversation", userId: principal.userId,
+      principal, tenantId: "tenant-ledger-test",
+      requestId: "00000000-0000-4000-8000-000000000033", message: "سلام"
+    });
+    expect(result.status).toBe("completed");
+    expect(result.usageRecorded).toBe(true);
+    expect(events).toEqual(["reserve", "dispatch", "provider", "settle"]);
+  });
+
+  it("never redispatches a request whose durable reservation is already dispatched", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "hana-ledger-replay-test", userId: "00000000-0000-4000-8000-000000000034"
+    });
+    const model = provider();
+    const ledger: RinovyxCompanionUsageLedger = {
+      reserve: vi.fn(async () => ({
+        reservationId: "00000000-0000-4000-8000-000000000035",
+        state: "DISPATCHED" as const, providerId: "test-provider", modelId: "test-model",
+        maximumInputTokens: 10000, maximumOutputTokens: 1000
+      })),
+      markDispatched: vi.fn(async () => true),
+      markUnknown: vi.fn(async () => undefined),
+      settle: vi.fn(async () => "SETTLED" as const),
+      releaseBeforeDispatch: vi.fn(async () => undefined)
+    };
+    const service = new RinovyxCompanionConversation({
+      provider: { ...model, providerId: "test-provider", modelIdForTier: () => "test-model" },
+      usageLedger: ledger, budget: budget()
+    });
+    const result = await service.respond({
+      characterId: "hana", conversationId: "hana-replay", userId: principal.userId,
+      principal, tenantId: "tenant-ledger-test",
+      requestId: "00000000-0000-4000-8000-000000000036", message: "سلام"
+    });
+    expect(result.status).toBe("request_not_replayed");
+    expect(model.generate).not.toHaveBeenCalled();
+    expect(ledger.markDispatched).not.toHaveBeenCalled();
   });
 
   it("limits supplied history and memory context and rejects blank messages", async () => {
