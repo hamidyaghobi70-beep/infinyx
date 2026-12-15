@@ -45,6 +45,19 @@ export function buildBubblewrapArgs(request: LabExecutionRequest, canonicalPaths
     "--dir", "/workspace",
     "--bind", canonicalPaths.workspace, "/workspace"
   );
+  const existingMountRoots = new Set(["/usr", "/bin", "/lib", "/lib64", "/dev", "/proc", "/tmp", "/workspace"]);
+  const destinationDirectories = new Set<string>();
+  for (const mountPath of canonicalPaths.readOnly) {
+    const segments = mountPath.split("/").filter(Boolean);
+    let current = "";
+    for (const segment of segments) {
+      current += `/${segment}`;
+      if (!existingMountRoots.has(current)) destinationDirectories.add(current);
+    }
+  }
+  for (const directory of [...destinationDirectories].sort((a, b) => a.length - b.length)) {
+    args.push("--dir", directory);
+  }
   for (const path of canonicalPaths.readOnly) args.push("--ro-bind", path, path);
   args.push(
     "--chdir", "/workspace",
