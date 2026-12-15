@@ -69,10 +69,12 @@ function metadataPath(root: string, tenantId: string, objectId: string): string 
 }
 
 function comparableDirectoryPath(value: string): string {
-  const normalized = path.normalize(value);
-  return process.platform === "win32"
-    ? normalized.replace(/^\\\\\\?\\/u, "").toLowerCase()
-    : normalized;
+  let normalized = path.normalize(value);
+  if (process.platform === "win32") {
+    if (normalized.startsWith("\\\\?\\")) normalized = normalized.slice(4);
+    return normalized.toLowerCase();
+  }
+  return normalized;
 }
 
 async function assertRealDirectory(directory: string): Promise<void> {
