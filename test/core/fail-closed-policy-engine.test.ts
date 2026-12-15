@@ -621,3 +621,26 @@ describe("Policy delegate adapter trust boundary", () => {
     expect(getterCalls).toBe(0);
   });
 });
+
+describe("AbortSignal intrinsic access boundary", () => {
+  it("does not invoke caller-overridden signal accessors or listener methods", async () => {
+    const controller = new AbortController();
+    let hostileReads = 0;
+    for (const key of ["aborted", "reason", "addEventListener", "removeEventListener"]) {
+      Object.defineProperty(controller.signal, key, {
+        configurable: true,
+        get() {
+          hostileReads += 1;
+          throw new Error("overridden AbortSignal property must not execute");
+        }
+      });
+    }
+    const policy = new FailClosedPolicyEngine({
+      evaluate: () => new Promise<never>(() => undefined)
+    }, 5_000);
+    const pending = policy.evaluate(request, { signal: controller.signal });
+    controller.abort({ code: "CALLER_CANCELLED" });
+    await expect(pending).resolves.toMatchObject({ effect: "deny" });
+    expect(hostileReads).toBe(0);
+  });
+});
