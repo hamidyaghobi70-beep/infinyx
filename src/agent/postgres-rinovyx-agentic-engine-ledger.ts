@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type { TenantTransaction } from "../persistence/tenant-transaction.js";
+import { TenantPersistenceError, type TenantTransaction } from "../persistence/tenant-transaction.js";
 import type {
   RinovyxAgenticLedger,
   RinovyxAgenticOperation,
+  RinovyxAgenticIdempotencyConflictError,
   RinovyxAgenticStoredResult,
   RinovyxAgenticUsage
 } from "../core/rinovyx-agentic-marketing-engine.js";
@@ -58,11 +59,19 @@ export function createPostgresRinovyxAgenticLedger(
     }): Promise<{ reservationId: string; replay?: boolean } | null> {
       if (input.tenantId !== tenantId) throw new Error("Agentic ledger tenant mismatch.");
       return run("marketing.manage", async transaction => {
-        const rows = await transaction.query<ReservationRow>(
-          `SELECT reservation_id::text, replay
-             FROM public.rinovyx_agentic_engine_reserve_with_quota($1,$2,$3,$4,$5,$6::uuid)`,
-          [tenantId, input.operationId, input.idempotencyKey, input.operation, input.fingerprint, randomUUID()]
-        );
+        let rows: readonly ReservationRow[];
+        try {
+          rows = await transaction.query<ReservationRow>(
+            `SELECT reservation_id::text, replay
+               FROM public.rinovyx_agentic_engine_reserve_with_quota($1,$2,$3,$4,$5,$6::uuid)`,
+            [tenantId, input.operationId, input.idempotencyKey, input.operation, input.fingerprint, randomUUID()]
+          );
+        } catch (error) {
+          if (error instanceof TenantPersistenceError && error.databaseCode === "23505") {
+            throw new RinovyxAgenticIdempotencyConflictError();
+          }
+          throw error;
+        }
         const row = rows[0];
         if (!row) return null;
         if (typeof row.replay !== "boolean" || !row.reservation_id) {
