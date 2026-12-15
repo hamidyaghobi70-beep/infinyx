@@ -103,6 +103,29 @@ describe("GuardedMemoryPort — data handling", () => {
     expect(await guard.read(address)).toEqual({ count: 1, nested: { items: [1, 2] } });
   });
 
+  it("returns a detached deeply immutable snapshot from versioned reads", async () => {
+    const { guard } = setup();
+    const address = { namespace: "notes", key: "versioned-snapshot" };
+    const original = { nested: { values: [1, 2] } };
+
+    await guard.writeIf(address, original, 0);
+    original.nested.values.push(3);
+
+    const first = await guard.readVersioned(address);
+    expect(first.exists).toBe(true);
+    if (!first.exists) throw new Error("Expected the versioned value to exist.");
+    const value = first.value as typeof original;
+    expect(value).toEqual({ nested: { values: [1, 2] } });
+    expect(Object.isFrozen(value)).toBe(true);
+    expect(Object.isFrozen(value.nested)).toBe(true);
+    expect(Object.isFrozen(value.nested.values)).toBe(true);
+    expect(() => value.nested.values.push(99)).toThrow(TypeError);
+    expect(await guard.readVersioned(address)).toMatchObject({
+      exists: true,
+      value: { nested: { values: [1, 2] } }
+    });
+  });
+
   it("returns null for missing entries and treats deleting a missing entry as a no-op", async () => {
     const { guard } = setup();
     const address = { namespace: "notes", key: "missing" };
