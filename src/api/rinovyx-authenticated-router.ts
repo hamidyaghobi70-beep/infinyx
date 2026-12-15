@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Store } from "express-rate-limit";
 import type { Pool } from "pg";
+import type { RinovyxCompanionConversation } from "../core/rinovyx-companion/conversation.js";
 import { createRinovyxCustomerRouter } from "./rinovyx-customer-router.js";
 import { createRinovyxCompanionRouter } from "./rinovyx-companion-router.js";
 import { createRinovyxGrowthRouter } from "./rinovyx-growth-router.js";
@@ -24,23 +25,28 @@ import { createRinovyxWorkspaceRouter } from "./rinovyx-workspace-router.js";
 import { createPlatformFinanceRouter } from "./platform-finance-router.js";
 import type { PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
 
-/**
- * Compose the complete manual RINOVYX MVP API under the authenticated /api
- * boundary. Every child router independently enforces trusted-principal,
- * membership, permission, tenant-transaction and RLS checks.
- *
- * This factory does not activate the router by itself: the host must mount it
- * through createAuthenticatedApiApp so session authentication and CSRF run
- * before route handlers and request-body parsing.
- */
-export function createRinovyxAuthenticatedApiRouter(pool: Pool, mfaPolicy?: PlatformFinanceMfaPolicy, companionRateLimitStore?: Store): Router {
+export interface RinovyxAuthenticatedApiRouterOptions {
+  readonly pool: Pool;
+  readonly mfaPolicy?: PlatformFinanceMfaPolicy;
+  readonly companionRateLimitStore?: Store;
+  readonly companionConversation?: RinovyxCompanionConversation;
+}
+
+/** Compose the complete RINOVYX API under the authenticated /api session and CSRF boundary. */
+export function createRinovyxAuthenticatedApiRouter(
+  pool: Pool,
+  mfaPolicy?: PlatformFinanceMfaPolicy,
+  companionRateLimitStore?: Store,
+  companionConversation?: RinovyxCompanionConversation
+): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
   router.use("/platform", createPlatformFinanceRouter(pool, mfaPolicy));
-  // Companion turns are authenticated and CSRF-protected by the parent /api boundary.
-  router.use(createRinovyxCompanionRouter(companionRateLimitStore));
+  router.use(createRinovyxCompanionRouter(companionRateLimitStore, {
+    ...(companionConversation ? { conversation: companionConversation } : {})
+  }));
   router.use(createTenantRouter(pool));
   router.use(createRinovyxWorkspaceRouter(pool));
   router.use(createRinovyxDashboardRouter(pool));
