@@ -76,9 +76,12 @@ export async function withRinovyxApiKeyTenantTransaction<Result>(
         try {
           const result = await client.query<Row>(sql, values);
           return result.rows;
-        } catch {
+        } catch (error) {
           failed = true;
-          throw new TenantPersistenceError();
+          const databaseCode = error && typeof error === "object" &&
+            "code" in error && (error as { code?: unknown }).code === "23505"
+            ? "23505" : null;
+          throw new TenantPersistenceError(databaseCode);
         }
       }
     });
