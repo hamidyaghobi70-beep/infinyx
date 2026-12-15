@@ -44,8 +44,14 @@
   {
     "id": "full-system-lifecycle",
     "group": "full-system",
-    "description": "Module startup, rollback and reverse-order shutdown.",
+    "description": "Synthetic module startup, rollback and reverse-order shutdown.",
     "file": "test/lab/platform/system-harness.test.ts"
+  },
+  {
+    "id": "real-core-engine-integration",
+    "group": "full-system",
+    "description": "Runs the production CoreEngine registry and real AgentModule lifecycle inside the lab.",
+    "file": "test/lab/real-core-engine-adapter.test.ts"
   },
   {
     "id": "scenario-catalog",
