@@ -16,6 +16,7 @@ import { snapshotBoundedPolicyData } from "./policy-input-snapshot.js";
 
 const handleBrand: unique symbol = Symbol("ProtectedOperationHandle");
 const MAX_PROTECTED_OPERATIONS = 1_024;
+const MAX_ACTIVE_PROTECTED_EXECUTIONS = 256;
 
 interface InternalHandle extends ProtectedOperationHandle {
   readonly [handleBrand]: true;
@@ -165,7 +166,26 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     return handle;
   }
 
+  private activeExecutions = 0;
+
   async execute<TInput, TOutput>(
+    operation: ProtectedOperationHandle<TInput, TOutput>,
+    caller: ProtectedOperationCaller,
+    input: TInput,
+    options?: PolicyEvaluationOptions
+  ): Promise<ProtectedOperationResult<TOutput>> {
+    if (this.activeExecutions >= MAX_ACTIVE_PROTECTED_EXECUTIONS) {
+      return this.denied("Protected operation execution capacity has been reached.");
+    }
+    this.activeExecutions += 1;
+    try {
+      return await this.executeWithinCapacity(operation, caller, input, options);
+    } finally {
+      this.activeExecutions -= 1;
+    }
+  }
+
+  private async executeWithinCapacity<TInput, TOutput>(
     operation: ProtectedOperationHandle<TInput, TOutput>,
     caller: ProtectedOperationCaller,
     input: TInput,
