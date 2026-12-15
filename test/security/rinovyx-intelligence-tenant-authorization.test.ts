@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createAuthenticatedIntelligenceTaskRequest
 } from "../../src/core/intelligence-core.js";
+import { createRinovyxProductionLab } from "../lab/platform/rinovyx-production-lab.js";
 import type { TenantSqlPool } from "../../src/persistence/tenant-transaction.js";
 import { createRinovyxIntelligenceTenantAuthorizationPort } from "../../src/security/rinovyx-intelligence-tenant-authorization.js";
 import { createTestPrincipal } from "./test-principal.js";
