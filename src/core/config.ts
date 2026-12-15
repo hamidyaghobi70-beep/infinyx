@@ -11,6 +11,7 @@ const environmentSchema = z.object({
   RINOVYX_AUTHENTICATED_API_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   RINOVYX_LLM_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
   RINOVYX_LLM_TERMS_APPROVED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
+  RINOVYX_LLM_PROVIDER_ID: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,99}$/u).optional(),
   RINOVYX_LLM_BASE_URL: z.string().min(1).max(2048).optional(),
   RINOVYX_LLM_API_KEY: z.string().min(1).max(4096).optional(),
   RINOVYX_LLM_EFFICIENT_MODEL: z.string().min(1).max(256).optional(),
@@ -53,6 +54,7 @@ const environmentSchema = z.object({
       });
     }
     const requiredLlm: Array<keyof typeof config> = [
+      "RINOVYX_LLM_PROVIDER_ID",
       "RINOVYX_LLM_BASE_URL",
       "RINOVYX_LLM_API_KEY",
       "RINOVYX_LLM_EFFICIENT_MODEL",
