@@ -5,6 +5,7 @@ import type {
 } from "./contracts.js";
 
 export interface OpenAiCompatibleProviderOptions {
+  readonly providerId: string;
   readonly baseUrl: string;
   readonly apiKey: string;
   readonly efficientModel: string;
@@ -41,15 +42,17 @@ function safeBaseUrl(value: string): URL {
  * Never instantiate this adapter with browser-provided credentials or URLs.
  */
 export class OpenAiCompatibleCompanionProvider implements RinovyxCompanionModelProvider {
+  readonly providerId: string;
   private readonly endpoint: URL;
   private readonly fetcher: typeof fetch;
   private readonly timeoutMs: number;
 
   constructor(private readonly options: OpenAiCompatibleProviderOptions) {
-    if (!validText(options.apiKey) || !validText(options.efficientModel) ||
+    if (!validText(options.providerId) || !validText(options.apiKey) || !validText(options.efficientModel) ||
         (options.advancedModel !== undefined && !validText(options.advancedModel))) {
       throw new TypeError("Model provider credentials and model names are required.");
     }
+    this.providerId = options.providerId;
     this.endpoint = safeBaseUrl(options.baseUrl);
     this.endpoint.pathname = this.endpoint.pathname.replace(/\/+$/u, "") + "/chat/completions";
     this.fetcher = options.fetchImplementation ?? fetch;
@@ -59,10 +62,12 @@ export class OpenAiCompatibleCompanionProvider implements RinovyxCompanionModelP
     }
   }
 
+  modelIdForTier(tier: "efficient" | "advanced"): string {
+    return tier === "advanced" ? this.options.advancedModel ?? this.options.efficientModel : this.options.efficientModel;
+  }
+
   async generate(request: RinovyxModelRequest): Promise<RinovyxModelResponse> {
-    const model = request.modelTier === "advanced"
-      ? this.options.advancedModel ?? this.options.efficientModel
-      : this.options.efficientModel;
+    const model = this.modelIdForTier(request.modelTier);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
@@ -110,14 +115,16 @@ export class OpenAiCompatibleCompanionProvider implements RinovyxCompanionModelP
 export function createOpenAiCompatibleCompanionProviderFromEnvironment(
   environment: NodeJS.ProcessEnv = process.env
 ): OpenAiCompatibleCompanionProvider | null {
+  const providerId = environment.RINOVYX_LLM_PROVIDER_ID;
   const apiKey = environment.RINOVYX_LLM_API_KEY;
   const baseUrl = environment.RINOVYX_LLM_BASE_URL;
   const efficientModel = environment.RINOVYX_LLM_EFFICIENT_MODEL;
-  if (!apiKey && !baseUrl && !efficientModel) return null;
-  if (!apiKey || !baseUrl || !efficientModel) {
+  if (!providerId && !apiKey && !baseUrl && !efficientModel) return null;
+  if (!providerId || !apiKey || !baseUrl || !efficientModel) {
     throw new Error("RINOVYX model provider configuration is incomplete.");
   }
   return new OpenAiCompatibleCompanionProvider({
+    providerId,
     apiKey,
     baseUrl,
     efficientModel,
