@@ -101,11 +101,19 @@ function cancellationMessage(reason: PolicyStopReason): string {
 
 function reasonFromSignal(signal: AbortSignal, fallback: PolicyStopReason): PolicyStopReason {
   const reason: unknown = signal.reason;
-  if (typeof reason === "object" && reason !== null && "code" in reason) {
-    const code = reason.code;
-    if (code === "CALLER_CANCELLED" || code === "POLICY_TIMEOUT" ||
-        code === "RUNTIME_SHUTDOWN" || code === "PARENT_CANCELLED") return code;
+  // AbortController.abort(reason) accepts arbitrary caller-owned values. Never
+  // use `in` or property access here: a Proxy trap/getter must not interrupt
+  // cancellation and leave the policy evaluation waiting for its timeout.
+  if (typeof reason !== "object" || reason === null || types.isProxy(reason)) {
+    return fallback;
   }
+  const descriptor = Object.getOwnPropertyDescriptor(reason, "code");
+  if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+    return fallback;
+  }
+  const code: unknown = descriptor.value;
+  if (code === "CALLER_CANCELLED" || code === "POLICY_TIMEOUT" ||
+      code === "RUNTIME_SHUTDOWN" || code === "PARENT_CANCELLED") return code;
   return fallback;
 }
 
