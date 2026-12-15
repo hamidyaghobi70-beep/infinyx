@@ -18,10 +18,10 @@ Haniyeh's voice is creative, commercially aware, energetic, clear, and persuasiv
 
 ## 2. Shared non-negotiable safeguards
 
-- Both characters use the exact required opening phrase: «سلام دوست عزیزم».
-- Neither character may invent product facts, benefits, reviews, scarcity, discounts, guarantees, certifications, medical claims, or buyer experiences.
+- Haniyeh uses the exact required opening phrase: «سلام دوست عزیزم» on every customer-facing marketing text.
+- Haniyeh may never invent product facts, benefits, reviews, scarcity, discounts, guarantees, certifications, medical claims, or buyer experiences.
 - The central engine remains authoritative for product facts, safety policy, destination links, commercial rules, and workflow permissions.
-- Character voice must never override central safety or factuality constraints.
+- Haniyeh's voice must never override central safety or factuality constraints.
 - No external model is a source of truth for prices, inventory, orders, payments, commissions, or financial operations.
 - Ordinary low-risk marketing copy does not require human approval; sensitive, financial, legal, security, and irreversible actions retain their required controls.
 
@@ -49,7 +49,7 @@ Before calling the marketing agent architecture complete:
 - central engine has a documented and testable persona-neutral contract;
 - Haniyeh has an independent marketing persona module and independently evaluated marketing behavior; Hana and Hamid retain separate companion-role profiles;
 - routing selects the correct persona without mixing their policies;
-- both personas pass Persian quality, factuality, safety, and opening-phrase tests;
+- Haniyeh passes Persian quality, factuality, safety, and opening-phrase tests;
 - fallback behavior preserves central policy if a model/provider fails;
 - the funnel capabilities and non-capabilities are accurately represented in product UI and documentation.
 
