@@ -5,6 +5,7 @@ import type {
   CoreLifecycleState,
   CoreModule,
   EventBusPort,
+  EventHandler,
   ModuleContext,
   ModuleLifecycleState,
   PolicyEngine,
@@ -94,13 +95,17 @@ function snapshotEventBusPort(value: unknown): EventBusPort {
   const publishIfSubscribed = captureEventBusMethod(value, "publishIfSubscribed", true);
   const hasSubscribers = captureEventBusMethod(value, "hasSubscribers", true);
   return Object.freeze({
-    subscribe: (type, handler) => subscribe(type, handler),
-    publish: (type, payload) => publish(type, payload),
+    subscribe: <TPayload>(type: string, handler: EventHandler<TPayload>) =>
+      Reflect.apply(subscribe, value, [type, handler]) as () => void,
+    publish: <TPayload>(type: string, payload: TPayload) =>
+      Reflect.apply(publish, value, [type, payload]) as Promise<void>,
     ...(publishIfSubscribed
-      ? { publishIfSubscribed: (type, payload) => Reflect.apply(publishIfSubscribed, value, [type, payload]) as Promise<boolean> }
+      ? { publishIfSubscribed: <TPayload>(type: string, payload: TPayload) =>
+          Reflect.apply(publishIfSubscribed, value, [type, payload]) as Promise<boolean> }
       : {}),
     ...(hasSubscribers
-      ? { hasSubscribers: (type) => Reflect.apply(hasSubscribers, value, [type]) as boolean }
+      ? { hasSubscribers: (type: string) =>
+          Reflect.apply(hasSubscribers, value, [type]) as boolean }
       : {})
   });
 }
