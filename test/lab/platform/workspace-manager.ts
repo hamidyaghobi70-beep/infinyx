@@ -1,4 +1,5 @@
-import { chmod, constants, lstat, mkdir, mkdtemp, open, realpath, rm } from "node:fs/promises";
+import { constants } from "node:fs";
+import { chmod, mkdir, mkdtemp, open, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -56,15 +57,8 @@ export class LabWorkspaceManager {
     await mkdir(dirname(destination), { recursive: true, mode: 0o700 });
     const parent = await realpath(dirname(destination));
     if (!isWithin(active.path, parent)) throw new Error("Lab fixture parent resolves outside its workspace.");
-    try {
-      const existing = await lstat(destination);
-      if (existing.isSymbolicLink() || !existing.isFile()) {
-        throw new Error("Lab fixture destination must be a regular file, not a symlink or directory.");
-      }
-    } catch (error) {
-      if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) throw error;
-    }
-    const handle = await open(destination, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW, 0o600);
+    // O_EXCL makes creation atomic and refuses pre-existing files or symlinks on every OS.
+    const handle = await open(destination, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600);
     try { await handle.writeFile(content); } finally { await handle.close(); }
     return destination;
   }
