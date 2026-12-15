@@ -547,3 +547,44 @@ describe("Policy decision resource boundary", () => {
     await expect(policy.evaluate(request)).resolves.toMatchObject({ effect: "deny" });
   });
 });
+
+describe("Policy evaluation options trust boundary", () => {
+  it("denies Proxy and accessor-backed options without executing traps or getters", async () => {
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("Policy options Proxy trap must not execute");
+    };
+    const proxied = new Proxy({}, {
+      get: trap,
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    let getterCalls = 0;
+    const accessor = Object.defineProperty({}, "deadlineAt", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return performance.now() + 1_000;
+      }
+    });
+    const delegate = { evaluate: vi.fn(async () => ({ effect: "allow", reason: "allowed" } as const)) };
+    const policy = new FailClosedPolicyEngine(delegate);
+
+    await expect(policy.evaluate(request, proxied as never)).resolves.toMatchObject({ effect: "deny" });
+    await expect(policy.evaluate(request, accessor as never)).resolves.toMatchObject({ effect: "deny" });
+    expect(trapCalls).toBe(0);
+    expect(getterCalls).toBe(0);
+    expect(delegate.evaluate).not.toHaveBeenCalled();
+  });
+
+  it("accepts a plain data options object containing a native AbortSignal", async () => {
+    const controller = new AbortController();
+    const policy = new FailClosedPolicyEngine({
+      evaluate: async () => ({ effect: "allow", reason: "allowed" })
+    });
+    await expect(policy.evaluate(request, { signal: controller.signal }))
+      .resolves.toEqual({ effect: "allow", reason: "allowed" });
+  });
+});
