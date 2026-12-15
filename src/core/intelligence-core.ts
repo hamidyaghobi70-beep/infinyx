@@ -168,8 +168,11 @@ export class IntelligenceCore implements CoreModule {
     if (!isPlainRecord(value)) return { status: "failed", requestId, reason: "agent_execution_failed" };
     const allowedKeys = new Set(["requestId", "principalId", "tenantId", "agentId", "capability", "input", "signal"]);
     const descriptors = Object.getOwnPropertyDescriptors(value);
-    if (Reflect.ownKeys(descriptors).some((key) => typeof key !== "string" || !allowedKeys.has(key) ||
-        !("value" in descriptors[key as string]))) {
+    if (Reflect.ownKeys(descriptors).some((key) => {
+      if (typeof key !== "string" || !allowedKeys.has(key)) return true;
+      const descriptor = descriptors[key];
+      return !descriptor || !("value" in descriptor);
+    })) {
       return { status: "failed", requestId, reason: "agent_execution_failed" };
     }
     const data = Object.fromEntries(Object.entries(descriptors).map(([key, descriptor]) => [key, descriptor.value])) as Record<string, unknown>;
