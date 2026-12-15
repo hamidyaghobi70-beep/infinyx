@@ -54,7 +54,16 @@ describe("companion memory document boundary", () => {
       ...validDocument, facts: [{ ...validDocument.facts[0], content: "x".repeat(501) }]
     })).toThrow();
     expect(() => parseCompanionMemoryDocument({
+      ...validDocument, facts: [{ ...validDocument.facts[0], unexpected: "secret" }]
+    })).toThrow();
+    expect(() => parseCompanionMemoryDocument({
       ...validDocument, updatedAt: "yesterday"
+    })).toThrow();
+    expect(() => parseCompanionMemoryDocument({
+      ...validDocument, updatedAt: "2026-02-30T12:00:00.000Z"
+    })).toThrow();
+    expect(() => parseCompanionMemoryDocument({
+      ...validDocument, unexpected: true
     })).toThrow();
     expect(() => parseCompanionMemoryDocument({
       ...validDocument, facts: Array.from({ length: 41 }, (_, i) => ({
