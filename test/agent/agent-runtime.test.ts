@@ -39,6 +39,15 @@ describe("AgentRuntime", () => {
     await runtime.shutdown();
   });
 
+  it("preflights invalid durable requests without reserving task state", () => {
+    const runtime = new AgentRuntime(new DisabledModelPort());
+    expect(runtime.preflight({ taskId: "invalid", prompt: " " }))
+      .toMatchObject({ status: "rejected" });
+    expect(runtime.preflight({ taskId: "valid", prompt: "hello" }))
+      .toMatchObject({ status: "rejected", reason: "Agent runtime is not accepting tasks." });
+    expect(runtime.getTaskStatus("invalid")).toBeUndefined();
+  });
+
   it("rejects duplicate active task identifiers", async () => {
     let release!: (value: string) => void;
     const gate = new Promise<string>((resolve) => { release = resolve; });

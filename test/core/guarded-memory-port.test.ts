@@ -149,6 +149,19 @@ describe("GuardedMemoryPort — tenant isolation", () => {
     expect(await b.read(address)).toEqual({ owner: "b" });
   });
 
+  it("isolates identical memory addresses across modules within one tenant", async () => {
+    const shared = new InMemoryMemoryStore();
+    const first = setup({ store: shared, scope: { ...scopeA, moduleId: "hana-engine" } }).guard;
+    const second = setup({ store: shared, scope: { ...scopeA, moduleId: "hamid-engine" } }).guard;
+    const address = { namespace: "conversation", key: "latest" };
+
+    await first.write(address, { private: "hana-only" });
+    await expect(second.read(address)).resolves.toBeNull();
+    await expect(first.read(address)).resolves.toEqual({ private: "hana-only" });
+    expect(shared.addresses()).toHaveLength(1);
+    expect(shared.addresses()[0]?.namespace).toBe("tenant-a/hana-engine/conversation");
+  });
+
   it("cannot be made to collide through slash-containing tenant or namespace values", async () => {
     const shared = new InMemoryMemoryStore();
     const first = setup({
@@ -176,7 +189,7 @@ describe("GuardedMemoryPort — tenant isolation", () => {
 
     const [raw] = shared.addresses();
     expect(raw?.namespace.startsWith("tenant-a/")).toBe(true);
-    expect(raw?.namespace).toBe("tenant-a/tenant-b%2Fprofile");
+    expect(raw?.namespace).toBe("tenant-a/module-x/tenant-b%2Fprofile");
   });
 });
 
@@ -253,7 +266,7 @@ describe("GuardedMemoryPort — authorization", () => {
     expect(requests[0]).toEqual({
       actorId: "actor-1",
       action: "memory.write",
-      resource: "memory://tenant-a/my%20notes/a%2Fb",
+      resource: "memory://tenant-a/module-x/my%20notes/a%2Fb",
       context: { attributes: { tenantId: "tenant-a", moduleId: "module-x", namespace: "my notes" } }
     });
     expect(requests[1]?.action).toBe("memory.read");
@@ -435,7 +448,7 @@ describe("GuardedMemoryPort — input validation", () => {
     expect(keyReads).toBe(1);
     expect(memoryStore.addresses().map((address) => address.key)).toEqual(["valid"]);
     expect(evaluate).toHaveBeenCalledWith(
-      expect.objectContaining({ resource: "memory://tenant-a/n/valid" })
+      expect.objectContaining({ resource: "memory://tenant-a/module-x/n/valid" })
     );
   });
 
@@ -469,7 +482,7 @@ describe("GuardedMemoryPort — input validation", () => {
 
     await guard.write({ namespace: " padded ", key: " key " }, 1);
 
-    expect(memoryStore.addresses()[0]).toEqual({ namespace: "tenant-a/%20padded%20", key: " key " });
+    expect(memoryStore.addresses()[0]).toEqual({ namespace: "tenant-a/module-x/%20padded%20", key: " key " });
   });
 
   it.each([

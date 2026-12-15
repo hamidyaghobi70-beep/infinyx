@@ -53,3 +53,19 @@ export {
   type AiUsageReservationEvent,
   type AiUsageReservationState
 } from "./ai-usage-reservation.js";
+
+export {
+  SQLiteAgentTaskStore,
+  type AgentTaskStore,
+  type AgentTaskWriteResult,
+  type StoredAgentTaskRecord
+} from "./sqlite-agent-task-store.js";
+export {
+  NamespacedAgentTaskStore,
+  type AgentPersonaId,
+  type AgentTaskScope,
+  type ScopedAgentTaskStore
+} from "./namespaced-agent-task-store.js";
+export { PostgresAgentTaskStore } from "./postgres-agent-task-store.js";
+
+export { DurableAgentTaskExecutor, type DurableAgentTaskPersistence } from "./durable-agent-task-executor.js";

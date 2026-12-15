@@ -95,7 +95,7 @@ interface NormalizedDecision {
  *   1. address and value validation (before any policy or backend call);
  *   2. policy evaluation, default-deny, fail-closed on errors or malformed decisions;
  *   3. audit event publication, fail-closed for allow decisions;
- *   4. backend call against an address that is namespaced by tenant.
+ *   4. backend call against an address that is namespaced by tenant and module identity.
  *
  * Values are stored as canonical JSON strings, so backends never receive live object
  * references and callers never receive references into stored data.
@@ -313,8 +313,8 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
       key,
       // Encoded segments cannot contain "/", so (tenant, namespace) is unambiguous even
       // if a backend flattens namespace and key into a single string.
-      inner: Object.freeze({ namespace: `${tenant}/${encodedNamespace}`, key }),
-      resource: `memory://${tenant}/${encodedNamespace}/${encodeURIComponent(key)}`
+      inner: Object.freeze({ namespace: `${tenant}/${encodeURIComponent(this.#scope.moduleId)}/${encodedNamespace}`, key }),
+      resource: `memory://${tenant}/${encodeURIComponent(this.#scope.moduleId)}/${encodedNamespace}/${encodeURIComponent(key)}`
     };
   }
 
