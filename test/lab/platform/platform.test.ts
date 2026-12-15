@@ -54,7 +54,7 @@ describe("RINOVYX isolated lab platform", () => {
     expect(args).toContain("--clearenv");
     expect(args).toContain("--ro-bind");
     expect(args).toContain("/repo");
-    expect(args).toContain("/dir");
+    expect(args).toContain("--dir");
     expect(args).toContain("--bind");
     expect(args).not.toContain("--share-net");
     expect(args).toContain("NODE_ENV");
