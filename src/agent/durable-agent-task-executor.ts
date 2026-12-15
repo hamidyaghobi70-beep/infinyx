@@ -6,8 +6,7 @@ import type {
 } from "./agent-contracts.js";
 import type { AgentTaskScope } from "./namespaced-agent-task-store.js";
 import type {
-  AgentTaskWriteResult,
-  StoredAgentTaskRecord
+  AgentTaskWriteResult
 } from "./sqlite-agent-task-store.js";
 
 export interface DurableAgentTaskPersistence {
@@ -76,29 +75,45 @@ export class DurableAgentTaskExecutor {
     }
 
     let result: AgentTaskResult;
+    let dispatchOutcomeUnknown = false;
     try {
       result = await dispatch();
     } catch {
-      result = { status: "error", taskId: request.taskId, code: "EXECUTION_FAILED" };
+      // A thrown dispatch boundary does not prove that downstream work never
+      // started. Preserve an unresolved record and never automatically replay it.
+      dispatchOutcomeUnknown = true;
+      result = {
+        status: "error",
+        taskId: request.taskId,
+        code: "EXECUTION_OUTCOME_UNKNOWN"
+      };
     }
 
     const finishedAt = this.now();
-    const terminal: AgentTaskRecord = {
-      taskId: request.taskId,
-      status: result.status,
-      executionState: result.status === "cancelled" || result.status === "timed_out"
-        ? result.executionState
-        : "settled",
-      startedAt,
-      ...(result.status === "cancelled" || result.status === "timed_out"
-        ? result.executionState === "settled" ? { finishedAt } : {}
-        : { finishedAt }),
-      ...(result.status === "rejected"
-        ? { reason: result.reason.slice(0, 512) }
-        : result.status === "error"
-          ? { reason: result.code }
-          : {})
-    };
+    const terminal: AgentTaskRecord = dispatchOutcomeUnknown
+      ? {
+          taskId: request.taskId,
+          status: "error",
+          executionState: "unresolved",
+          startedAt,
+          reason: "EXECUTION_OUTCOME_UNKNOWN"
+        }
+      : {
+          taskId: request.taskId,
+          status: result.status,
+          executionState: result.status === "cancelled" || result.status === "timed_out"
+            ? result.executionState
+            : "settled",
+          startedAt,
+          ...(result.status === "cancelled" || result.status === "timed_out"
+            ? result.executionState === "settled" ? { finishedAt } : {}
+            : { finishedAt }),
+          ...(result.status === "rejected"
+            ? { reason: result.reason.slice(0, 512) }
+            : result.status === "error"
+              ? { reason: result.code }
+              : {})
+        };
 
     let updated: AgentTaskWriteResult;
     try {
