@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createOpenAiCompatibleCompanionProviderFromEnvironment,
   OpenAiCompatibleCompanionProvider
-} from "../../src/core/rinovyx-companion/openai-compatible-provider.js";
+} from "../../../src/core/rinovyx-companion/openai-compatible-provider.js";
 
 const request = {
   modelTier: "efficient" as const,
