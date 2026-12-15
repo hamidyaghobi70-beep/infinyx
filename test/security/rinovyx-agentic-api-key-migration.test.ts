@@ -37,8 +37,8 @@ describe("RINOVYX Agentic API key lifecycle migration 098", () => {
     expect(sql).toContain("rinovyx_agentic_api_key_create");
     expect(sql).toContain("rinovyx_agentic_api_key_revoke");
     expect(sql).toContain("rinovyx_agentic_api_key_list");
-    expect(sql).toContain("requested_key_id !~ '^[a-f0-9]{24}
-  });
+    expect(sql).toContain("requested_key_id !~ '^[a-f0-9]{24}$' THEN");
+    expect(sql).toContain("API key revoke authorization invalid");
 
   it("provides a narrow credential lookup and digest-confirmed last-use touch", () => {
     const sql = sqlText();
