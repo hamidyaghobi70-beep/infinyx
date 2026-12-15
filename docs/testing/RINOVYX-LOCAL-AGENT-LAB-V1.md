@@ -2,31 +2,41 @@
 
 ## Purpose
 
-A repeatable, offline-first test harness for the currently implemented RINOVYX agent foundations. It runs inside the repository's Vitest process and does not start a public server, call a hosted model, contact a queue, or use production tenant data.
+An offline-first, extensible sandbox for repeatable experiments against implemented RINOVYX foundations. It runs in the repository's Vitest process. It is not a public application server and does not connect to production data or external model services.
 
-## Run
+## Commands
 
-- `npm run test:lab` — run the focused local agent-lab scenarios.
+- `npm run test:lab` — run every lab scenario and fault-injection test.
+- `npm run test:lab:watch` — keep the lab suite open in Vitest watch mode for rapid experiment iteration.
 - `npm test` — run the full unit-test suite.
-- `npm run typecheck` — run the TypeScript check.
+- `npm run typecheck` — run the repository TypeScript check.
 
-Node.js `>=22.12.0` is required by the repository.
+Node.js `>=22.12.0` is required.
 
-## What it exercises
+## Lab capabilities
 
-- Deterministic injected `ModelPort` fakes for the current HANA, HAMID and RINA task scopes. These are test doubles, not claims that three independent production model engines are already wired.
-- Tenant + persona task metadata isolation using a temporary SQLite database under the operating-system temp directory.
-- The Smart Marketing Agent's draft-only boundary: content preparation and performance reading are allowed; publishing, outbound messaging, pricing changes, refunds, payouts and settlement actions are denied.
-- Offline execution with no external model provider.
+- Named scenario runner: add a scenario with an ID, description and isolated run function.
+- Scripted ModelPort: deterministic responses, simulated provider errors, deferred responses and execution trace events.
+- Fault injection: pre-dispatch cancellation, non-cooperative timeout, provider failure and oversized output.
+- Crash/restart simulation: close and reopen a temporary SQLite task store and verify interrupted work becomes `unresolved`, never auto-replayed.
+- Multi-persona smoke tests for the currently implemented HANA, HAMID and RINA task scopes.
+- Tenant/persona task metadata isolation and Smart Marketing Agent draft-only authority checks.
+- Every fixture uses synthetic identifiers and prompts. Temporary databases are deleted after each test.
 
-## Isolation and safety
+## Extend the lab
 
-- Every test database is temporary and removed after each test.
-- The lab uses synthetic tenant IDs and synthetic task prompts only.
-- It does not import server composition, seller-panel routes, bank adapters, external identity providers or production credentials.
-- No network client is configured. The model port is injected by each test.
-- The harness never runs migrations against a shared database and never modifies real seller or buyer data.
+1. Add a `*.test.ts` scenario under `test/lab/`.
+2. Use `runLabScenario({ id, description, run })` for named experiments.
+3. Inject a `ScriptedModelPort` into `createLabRuntime` to simulate success, failure or delayed model behavior.
+4. Add synthetic fixtures only. Never load real tenant, seller, buyer, bank or production credentials into the lab.
 
-## Known boundary
+## Isolation boundary
 
-This is a test harness, not a fully interactive visual simulator. The current agent module still has no trusted production composition-root wiring, and HANA/HAMID/RINA do not yet each have a separate production model engine. The lab tests the implemented runtime, task namespace and marketing authority boundaries without pretending those future components exist.
+- No public listener, hosted model, external queue, network integration, production database or real credentials.
+- No seller-panel route or bank adapter is imported.
+- No real publish, message send, refund, payout, settlement or pricing side effect is available.
+- This is a trusted test-code sandbox, not an arbitrary untrusted-code execution service. Do not execute unknown scripts or user-supplied binaries inside the developer process.
+
+## Current implementation boundary
+
+The harness tests the current runtime, task metadata, namespace and marketing permission foundations. The current HANA/HAMID/RINA tests use deterministic test doubles; they do not imply that separate production model engines or trusted production composition-root wiring are complete. Future domain modules can add their own synthetic adapters and scenario suites as those modules become available.
