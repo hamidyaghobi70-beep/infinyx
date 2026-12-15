@@ -121,7 +121,7 @@ export class BubblewrapLabBackend implements LabExecutionBackend {
       if (!isAbsolute(path)) throw new TypeError("Read-only sandbox mounts must use absolute host paths.");
       const canonical = await realpath(path);
       if (!(await stat(canonical)).isDirectory()) throw new TypeError("Read-only sandbox mounts must be directories.");
-      const forbiddenRoots = ["/etc", "/proc", "/sys", "/dev", "/run", "/root", "/var", "/tmp", "/mnt", "/media"];
+      const forbiddenRoots = ["/usr", "/bin", "/lib", "/lib64", "/etc", "/proc", "/sys", "/dev", "/run", "/root", "/var", "/tmp", "/mnt", "/media"];
       if (readOnly.includes(canonical) || within(canonical, workspace) || within(workspace, canonical) ||
           !allowedRoots.some((rootPath) => within(rootPath, canonical)) ||
           ["/", "/usr", "/bin", "/lib", "/lib64", "/home", ...forbiddenRoots].includes(canonical) ||
@@ -174,7 +174,7 @@ export class BubblewrapLabBackend implements LabExecutionBackend {
       let timedOut = false;
       let outputLimitExceeded = false;
       let settled = false;
-      let timer: ReturnType<typeof setTimeout>;
+      let timer: ReturnType<typeof setTimeout> | undefined;
       const terminate = () => {
         if (child.pid) {
           try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); }
@@ -183,7 +183,7 @@ export class BubblewrapLabBackend implements LabExecutionBackend {
       const finish = (error?: Error, code: number | null = null, childSignal: string | null = null) => {
         if (settled) return;
         settled = true;
-        clearTimeout(timer);
+        if (timer !== undefined) clearTimeout(timer);
         signal?.removeEventListener("abort", onAbort);
         if (error) { reject(error); return; }
         resolve(Object.freeze({
