@@ -109,6 +109,7 @@ exports.up = pgm => {
     AS $function$
     DECLARE existing public.rinovyx_agentic_engine_operations%ROWTYPE;
       matching_rows integer;
+      created_reservation_id uuid;
     BEGIN
       IF requested_tenant_id IS NULL OR
          current_setting('app.tenant_id', true) IS DISTINCT FROM requested_tenant_id OR
@@ -126,7 +127,8 @@ exports.up = pgm => {
       ) VALUES (
         requested_reservation_id,requested_tenant_id,requested_operation_id,
         requested_idempotency_key,requested_operation,requested_request_fingerprint
-      ) ON CONFLICT DO NOTHING;
+      ) ON CONFLICT DO NOTHING
+      RETURNING reservation_id INTO created_reservation_id;
 
       SELECT count(*) INTO matching_rows
         FROM public.rinovyx_agentic_engine_operations
@@ -145,6 +147,11 @@ exports.up = pgm => {
          existing.operation <> requested_operation OR
          existing.request_fingerprint <> requested_request_fingerprint THEN
         RAISE EXCEPTION 'Agentic operation idempotency or fingerprint conflict' USING ERRCODE = '23505';
+      END IF;
+      IF created_reservation_id IS NOT NULL THEN
+        INSERT INTO public.rinovyx_agentic_engine_operation_events(
+          event_id,tenant_id,reservation_id,event_type,request_fingerprint
+        ) VALUES (gen_random_uuid(),requested_tenant_id,created_reservation_id,'RESERVED',requested_request_fingerprint);
       END IF;
       RETURN QUERY SELECT existing.reservation_id, existing.reservation_id <> requested_reservation_id;
     END;
@@ -176,6 +183,9 @@ exports.up = pgm => {
       UPDATE public.rinovyx_agentic_engine_operations
          SET state='DISPATCHED',updated_at=clock_timestamp()
        WHERE tenant_id=requested_tenant_id AND reservation_id=requested_reservation_id;
+      INSERT INTO public.rinovyx_agentic_engine_operation_events(
+        event_id,tenant_id,reservation_id,event_type,request_fingerprint
+      ) VALUES (gen_random_uuid(),requested_tenant_id,requested_reservation_id,'DISPATCHED',requested_fingerprint);
       RETURN true;
     END;
     $function$;
@@ -225,6 +235,10 @@ exports.up = pgm => {
          SET state='COMPLETED',usage_quantity=requested_usage_quantity,usage_unit=requested_usage_unit,
              result_fingerprint=requested_result_fingerprint,result=requested_result,updated_at=clock_timestamp()
        WHERE tenant_id=requested_tenant_id AND reservation_id=requested_reservation_id;
+      INSERT INTO public.rinovyx_agentic_engine_operation_events(
+        event_id,tenant_id,reservation_id,event_type,request_fingerprint,result_fingerprint,usage_quantity,usage_unit
+      ) VALUES (gen_random_uuid(),requested_tenant_id,requested_reservation_id,'COMPLETED',
+        requested_fingerprint,requested_result_fingerprint,requested_usage_quantity,requested_usage_unit);
     END;
     $function$;
 
@@ -277,6 +291,9 @@ exports.up = pgm => {
       UPDATE public.rinovyx_agentic_engine_operations
          SET state='UNKNOWN_OUTCOME',updated_at=clock_timestamp()
        WHERE tenant_id=requested_tenant_id AND reservation_id=requested_reservation_id;
+      INSERT INTO public.rinovyx_agentic_engine_operation_events(
+        event_id,tenant_id,reservation_id,event_type,request_fingerprint
+      ) VALUES (gen_random_uuid(),requested_tenant_id,requested_reservation_id,'UNKNOWN_OUTCOME',requested_fingerprint);
     END;
     $function$;
 
