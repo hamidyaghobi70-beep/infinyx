@@ -30,8 +30,7 @@ describe("RINOVYX lab fault injection", () => {
     expect(instance.getTaskStatus("timeout-unresolved"))
       .toMatchObject({ status: "timed_out", executionState: "unresolved" });
     gate.resolve("late but observed");
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise<void>((resolve) => setImmediate(resolve));
     expect(instance.getTaskStatus("timeout-unresolved"))
       .toMatchObject({ status: "timed_out", executionState: "settled" });
   });
