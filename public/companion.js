@@ -92,7 +92,16 @@
     event.preventDefault();
     const message = input.value.trim();
     if (!message || busy || !csrfToken || !activeTenantId) return;
-    const requestIdentity = await requestIdentityFor(message, activeTenantId);
+    busy = true;
+    send.disabled = true;
+    let requestIdentity;
+    try { requestIdentity = await requestIdentityFor(message, activeTenantId); }
+    catch {
+      busy = false;
+      send.disabled = false;
+      status.textContent = "شناسهٔ امن درخواست ساخته نشد؛ دوباره تلاش کن.";
+      return;
+    }
     if (!pendingRequestId || pendingRequestIdentity !== requestIdentity || pendingTenantId !== activeTenantId) {
       clearPendingRequest();
       pendingRequestId = crypto.randomUUID();
@@ -100,8 +109,6 @@
       pendingTenantId = activeTenantId;
       persistPendingRequest();
     }
-    busy = true;
-    send.disabled = true;
     chat.setAttribute("aria-busy", "true");
     status.textContent = "هانا در حال پاسخ‌گویی است";
     addMessage("user", "شما", message);
