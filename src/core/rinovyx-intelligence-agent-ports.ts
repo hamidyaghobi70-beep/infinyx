@@ -36,11 +36,11 @@ function port(
   capabilities: readonly string[],
   execute: (invocation: IntelligenceAgentInvocation) => unknown | Promise<unknown>
 ): IntelligenceAgentPort {
-  return Object.freeze({ id, capabilities: Object.freeze([...capabilities]), execute });
+  return Object.freeze({ id, capabilities: Object.freeze([...capabilities]), execute: async (invocation: IntelligenceAgentInvocation) => execute(invocation) });
 }
 function marketingContext(input: Input): RinovyxMarketingProductContext {
   const channel = string(input, "channel", 16);
-  if (!["instagram", "website", "referral", "offline"].includes(channel)) throw new TypeError("Invalid marketing channel.");
+  if (!(["instagram", "website", "referral", "offline"] as readonly string[]).includes(channel)) throw new TypeError("Invalid marketing channel.");
   const character = input.character === undefined ? undefined : string(input, "character", 16);
   if (character !== undefined && character !== "ario" && character !== "rina") throw new TypeError("Invalid marketing character.");
   return {
@@ -72,7 +72,7 @@ export function createRinovyxIntelligenceAgentPorts(): readonly IntelligenceAgen
     }),
     port("sales-assistant", ["sales-reply-draft"], ({ input }) => {
       const tone = string(input, "tone", 16);
-      if (!["professional", "friendly", "concise"].includes(tone)) throw new TypeError("Invalid sales tone.");
+      if (!(["professional", "friendly", "concise"] as readonly string[]).includes(tone)) throw new TypeError("Invalid sales tone.");
       const result = createRinovyxSalesReplySuggestion({
         storeName: string(input, "storeName", 160),
         productName: string(input, "productName", 160),
@@ -97,7 +97,7 @@ export function createRinovyxIntelligenceAgentPorts(): readonly IntelligenceAgen
       const recordType = string(input, "recordType", 8);
       if (recordType !== "lead" && recordType !== "customer") throw new TypeError("Invalid acquisition record type.");
       const source = string(input, "source", 16);
-      if (!["manual", "instagram", "website", "referral", "other", "unknown"].includes(source)) throw new TypeError("Invalid acquisition source.");
+      if (!(["manual", "instagram", "website", "referral", "other", "unknown"] as readonly string[]).includes(source)) throw new TypeError("Invalid acquisition source.");
       const result = createRinovyxAcquisitionFollowUpPlan({
         customerName: string(input, "customerName", 160),
         recordType,
