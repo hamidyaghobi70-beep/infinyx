@@ -1,7 +1,8 @@
 import { Router, type Request, type Response } from "express";
 import { rateLimit, type Store } from "express-rate-limit";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
-import { respondLocally } from "../core/rinovyx-companion/local-responder.js";\nimport { normalizeRinovyxCompanionCharacterId, type RinovyxCompanionCharacterInput } from "../core/rinovyx-companion/character-profile.js";
+import { respondLocally } from "../core/rinovyx-companion/local-responder.js";
+import { normalizeRinovyxCompanionCharacterId, type RinovyxCompanionCharacterInput } from "../core/rinovyx-companion/character-profile.js";
 
 const CHARACTER_IDS = new Set(["hamid", "hana", "ario", "rina"]);
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
