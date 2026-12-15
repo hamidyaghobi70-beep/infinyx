@@ -23,7 +23,8 @@ export const DEFAULT_MEMORY_POLICY_TIMEOUT_MS = 5_000;
 /** Default deadline for publishing one audit event. A timeout refuses an allowed operation. */
 export const DEFAULT_MEMORY_AUDIT_TIMEOUT_MS = 5_000;
 const MAX_TIMEOUT_MS = 2_147_483_647;
-const TIMED_OUT = Symbol("timed out");\nconst memoryCapabilityRevokers = new WeakMap<object, (deadlineAt?: number) => Promise<void>>();
+const TIMED_OUT = Symbol("timed out");
+const memoryCapabilityRevokers = new WeakMap<object, (deadlineAt?: number) => Promise<void>>();
 const memoryCapabilityScopes = new WeakMap<object, string>();
 
 const MAX_SCOPE_SEGMENT_LENGTH = 128;
@@ -174,7 +175,9 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
   readonly #scope: MemoryScope;
   readonly #maxValueBytes: number;
   readonly #policyTimeoutMs: number;
-  readonly #auditTimeoutMs: number;\n  #revoked = false;\n  readonly #activeOperations = new Set<Promise<void>>();
+  readonly #auditTimeoutMs: number;
+  #revoked = false;
+  readonly #activeOperations = new Set<Promise<void>>();
 
   /** Module identity bound to this capability by the composition root. */
   get scopeModuleId(): string {
