@@ -1,12 +1,12 @@
 import { Router, type Request, type Response } from "express";
 import { rateLimit, type Store } from "express-rate-limit";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
-import { respondLocally } from "../core/rinovyx-companion/local-responder.js";
+import { respondLocally } from "../core/rinovyx-companion/local-responder.js";\nimport { normalizeRinovyxCompanionCharacterId, type RinovyxCompanionCharacterInput } from "../core/rinovyx-companion/character-profile.js";
 
-const CHARACTER_IDS = new Set(["ario", "rina"]);
+const CHARACTER_IDS = new Set(["hamid", "hana", "ario", "rina"]);
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
 
-function readTurnBody(request: Request): { characterId: "ario" | "rina"; message: string } | null {
+function readTurnBody(request: Request): { characterId: RinovyxCompanionCharacterInput; message: string } | null {
   const body: unknown = request.body;
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
   const input = body as Record<string, unknown>;
@@ -16,7 +16,7 @@ function readTurnBody(request: Request): { characterId: "ario" | "rina"; message
       input.message.length > 4000 || CONTROL_CHARACTERS.test(input.message)) {
     return null;
   }
-  return { characterId: input.characterId as "ario" | "rina", message: input.message };
+  return { characterId: normalizeRinovyxCompanionCharacterId(input.characterId as RinovyxCompanionCharacterInput), message: input.message };
 }
 
 /**
