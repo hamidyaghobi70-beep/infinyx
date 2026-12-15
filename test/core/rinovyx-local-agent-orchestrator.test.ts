@@ -55,7 +55,7 @@ describe("RinovyxLocalAgentOrchestrator", () => {
     const context = {
       storeName: "فروشگاه نمونه", businessDescription: "فروش پوشاک زنانه",
       websiteUrl: null, productName: "مانتو",
-      productDescription: "جنس: کتان\\nسایز: M\\nرنگ: آبی\\nقیمت: ۱۲۰۰۰۰ تومان",
+      productDescription: "جنس: کتان\nسایز: M\nرنگ: آبی\nقیمت: ۱۲۰۰۰۰ تومان",
       productCategory: "پوشاک", priceMinorUnits: "1200000", currencyCode: "IRR", channel: "instagram" as const
     };
     const result = await orchestrator.run({
