@@ -444,6 +444,10 @@ describe("CoreEngine constructor options trust boundary", () => {
     });
     expect(() => new CoreEngine(options as never)).toThrow(/plain data object/i);
     expect(trapCalls).toBe(0);
+
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    expect(() => new CoreEngine(revoked.proxy as never)).toThrow(/plain data object/i);
   });
 
   it("rejects accessor-backed and unknown constructor options without invoking getters", () => {
