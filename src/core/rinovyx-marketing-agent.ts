@@ -340,7 +340,7 @@ export function createRinovyxMarketingDraft(
     : "هنوز اطلاعات «" + marketingProductName + "» کامل نیست. بعد از تکمیل مشخصات می‌تونی جزئیاتش رو در صفحه فروشگاه ببینی.");
   const requestedCharacter = context.character ?? "hana";\n  const character: RinovyxCharacter = requestedCharacter === "ario" ? "hamid" : requestedCharacter === "rina" ? "hana" : requestedCharacter;
   const characterName = character === "hamid" ? "حمید" : "هانا";
-  const greetings: [string, string, string] = character === "ario"
+  const greetings: [string, string, string] = character === "hamid"
     ? [
         "سلام دوست عزیزم، بیایید نکته‌های مهم محصول را دقیق بررسی کنیم.",
         "سلام دوست عزیزم، اول اطلاعات واقعی را جدا می‌کنیم و از حدس‌زدن پرهیز می‌کنیم.",
