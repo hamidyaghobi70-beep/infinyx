@@ -71,6 +71,8 @@ export class BubblewrapLabBackend implements LabExecutionBackend {
   readonly isolationLevel = "os-sandbox" as const;
 
   constructor(
+    private readonly workspaceRoot: string,
+    private readonly allowedReadOnlyRoots: readonly string[],
     private readonly bubblewrapPath = "bwrap",
     private readonly prlimitPath = "prlimit"
   ) {}
@@ -89,9 +91,15 @@ export class BubblewrapLabBackend implements LabExecutionBackend {
       throw new TypeError("Lab command and arguments are invalid; shell commands are not accepted.");
     }
 
+    const root = await realpath(this.workspaceRoot);
+    const rootStat = await stat(root);
+    if (!rootStat.isDirectory()) throw new TypeError("Configured lab workspace root must be a directory.");
     const workspace = await realpath(request.workspacePath);
     const workspaceStat = await stat(workspace);
-    if (!workspaceStat.isDirectory()) throw new TypeError("Lab workspace must be a directory.");
+    if (!workspaceStat.isDirectory() || workspace === root || !within(root, workspace)) {
+      throw new TypeError("Writable workspace must be a child of the configured disposable workspace root.");
+    }
+    const allowedRoots = await Promise.all(this.allowedReadOnlyRoots.map((path) => realpath(path)));
     const command = await realpath(request.command);
     const commandStat = await stat(command);
     if (!commandStat.isFile() || (commandStat.mode & 0o111) === 0) throw new TypeError("Lab command must resolve to an executable regular file.");
@@ -100,7 +108,12 @@ export class BubblewrapLabBackend implements LabExecutionBackend {
       if (!isAbsolute(path)) throw new TypeError("Read-only sandbox mounts must use absolute host paths.");
       const canonical = await realpath(path);
       if (!(await stat(canonical)).isDirectory()) throw new TypeError("Read-only sandbox mounts must be directories.");
-      if (readOnly.includes(canonical) || canonical === workspace) throw new TypeError("Sandbox mount list contains duplicates or the writable workspace.");
+      if (readOnly.includes(canonical) || within(canonical, workspace) || within(workspace, canonical) ||
+          !allowedRoots.some((rootPath) => within(rootPath, canonical)) ||
+          ["/", "/usr", "/bin", "/lib", "/lib64", "/etc", "/proc", "/sys", "/dev", "/run", "/root", "/var", "/tmp", "/mnt", "/media"]
+            .includes(canonical)) {
+        throw new TypeError("Read-only mount is duplicated, overlaps the writable workspace, or is outside approved source roots.");
+      }
       readOnly.push(canonical);
     }
     const commandMounted = ["/usr", "/bin", "/lib", "/lib64", ...readOnly]
