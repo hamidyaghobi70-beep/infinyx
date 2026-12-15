@@ -1,4 +1,5 @@
 import { types } from "node:util";
+import { snapshotBoundedPolicyData } from "./policy-input-snapshot.js";
 import type {
   PolicyCancellationCause,
   PolicyDecision,
@@ -25,45 +26,9 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-function isSafeData(value: unknown, ancestors = new Set<object>()): boolean {
-  if (value === null || typeof value === "string" || typeof value === "boolean" ||
-      typeof value === "undefined") return true;
-  if (typeof value === "number") return Number.isFinite(value);
-  if (typeof value !== "object" || ancestors.has(value)) return false;
-  // Reject Proxies before Array.isArray(), prototype inspection, or descriptor
-  // reflection so hostile traps cannot run at this trust boundary.
-  if (types.isProxy(value)) return false;
-  if (!Array.isArray(value) && !isPlainRecord(value)) return false;
-  ancestors.add(value);
-  const descriptors = Object.getOwnPropertyDescriptors(value);
-  for (const key of Reflect.ownKeys(descriptors)) {
-    if (typeof key === "symbol" || (Array.isArray(value) && key === "length")) continue;
-    const descriptor = descriptors[key as keyof typeof descriptors];
-    if (!descriptor || !("value" in descriptor) ||
-        !isSafeData(descriptor.value, ancestors)) {
-      ancestors.delete(value);
-      return false;
-    }
-  }
-  ancestors.delete(value);
-  return true;
-}
-
-function freezeDeep<T>(value: T): T {
-  if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {
-    for (const child of Object.values(value as Record<string, unknown>)) freezeDeep(child);
-    Object.freeze(value);
-  }
-  return value;
-}
-
 export function snapshotPolicyRequest(request: PolicyRequest): PolicyRequest | undefined {
-  try {
-    if (!isSafeData(request)) return undefined;
-    return freezeDeep(structuredClone(request));
-  } catch {
-    return undefined;
-  }
+  const snapshot = snapshotBoundedPolicyData(request);
+  return snapshot.ok ? snapshot.value as PolicyRequest : undefined;
 }
 
 export function isValidPolicyRequest(value: unknown): value is PolicyRequest {
@@ -78,19 +43,46 @@ export function isValidPolicyRequest(value: unknown): value is PolicyRequest {
       Object.keys(attributes).every((key) => key.trim().length > 0));
 }
 
-export function isValidPolicyDecision(value: unknown): value is PolicyDecision {
-  return isPlainRecord(value) &&
-    (value.effect === "allow" || value.effect === "deny") &&
-    isNonEmptyString(value.reason);
-}
-
+/**
+ * Read a policy result through own property descriptors. Never dereference
+ * untrusted properties: accessor getters must not execute at the trust boundary.
+ *
+ * Proxy reflection traps cannot be detected or prevented by JavaScript; any
+ * trap failure is caught by the caller and converted into a deny decision.
+ */
 export function snapshotPolicyDecision(value: unknown): PolicyDecision | undefined {
   try {
-    if (!isValidPolicyDecision(value)) return undefined;
-    return Object.freeze({ effect: value.effect, reason: value.reason });
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) return undefined;
+
+    const descriptors = Object.getOwnPropertyDescriptors(value);
+    const keys = Reflect.ownKeys(descriptors);
+    if (keys.length !== 2 || !keys.includes("effect") || !keys.includes("reason")) {
+      return undefined;
+    }
+
+    const effectDescriptor = descriptors.effect;
+    const reasonDescriptor = descriptors.reason;
+    if (!effectDescriptor || !effectDescriptor.enumerable || !("value" in effectDescriptor) ||
+        !reasonDescriptor || !reasonDescriptor.enumerable || !("value" in reasonDescriptor)) {
+      return undefined;
+    }
+
+    const effect: unknown = effectDescriptor.value;
+    const reason: unknown = reasonDescriptor.value;
+    if ((effect !== "allow" && effect !== "deny") || !isNonEmptyString(reason)) {
+      return undefined;
+    }
+
+    return Object.freeze({ effect, reason });
   } catch {
     return undefined;
   }
+}
+
+export function isValidPolicyDecision(value: unknown): value is PolicyDecision {
+  return snapshotPolicyDecision(value) !== undefined;
 }
 
 function cancellationMessage(reason: PolicyStopReason): string {
