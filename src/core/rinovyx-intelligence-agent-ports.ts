@@ -5,6 +5,8 @@ import { createRinovyxAnalyticsSummary } from "./rinovyx-analytics-agent.js";
 import { createRinovyxQrSvg, createRinovyxQrPayload } from "./rinovyx-growth-engine.js";
 import { createRinovyxMarketingDraft, type RinovyxMarketingProductContext } from "./rinovyx-marketing-agent.js";
 import { createRinovyxSalesReplySuggestion } from "./rinovyx-sales-assistant.js";
+import { RinovyxCompanionConversation } from "./rinovyx-companion/conversation.js";
+import { RinovyxLocalAgentOrchestrator } from "./rinovyx-local-agent-orchestrator.js";
 
 type Input = Readonly<Record<string, unknown>>;
 const string = (input: Input, key: string, maximum = 1000): string => {
@@ -57,9 +59,16 @@ function marketingContext(input: Input): RinovyxMarketingProductContext {
   };
 }
 
+export interface RinovyxIntelligenceAgentPortOptions {
+  /** Injected by an approved host composition root; never created with a network provider here. */
+  readonly companionConversation?: RinovyxCompanionConversation;
+}
+
 /** Production-engine adapters for the policy-gated Central Intelligence Core. */
-export function createRinovyxIntelligenceAgentPorts(): readonly IntelligenceAgentPort[] {
-  return Object.freeze([
+export function createRinovyxIntelligenceAgentPorts(
+  options: RinovyxIntelligenceAgentPortOptions = {}
+): readonly IntelligenceAgentPort[] {
+  const ports: IntelligenceAgentPort[] = [
     port("companion-local", ["companion-local-response"], ({ input }) => {
       const characterId = string(input, "characterId", 8);
       if (characterId !== "ario" && characterId !== "rina") throw new TypeError("Invalid companion character.");
@@ -116,6 +125,29 @@ export function createRinovyxIntelligenceAgentPorts(): readonly IntelligenceAgen
     port("growth-engine", ["growth-qr-payload", "growth-qr-svg"], ({ input }) => {
       const payload = createRinovyxQrPayload(string(input, "url", 2048));
       return Object.freeze({ payload, svg: createRinovyxQrSvg(payload.value) });
+    }),
+    port("local-agent-orchestrator", ["marketing-orchestration"], ({ input }) => {
+      const result = new RinovyxLocalAgentOrchestrator().run({
+        agent: "marketing",
+        context: marketingContext(input)
+      });
+      if (result.campaignBrief.executionMode !== "manual_review_only") {
+        throw new Error("Local orchestration execution policy violated.");
+      }
+      return result;
     })
-  ]);
+  ];
+  if (options.companionConversation) {
+    ports.push(port("companion-conversation", ["companion-conversation"], async ({ input, principalId }) => {
+      const characterId = string(input, "characterId", 8);
+      if (characterId !== "ario" && characterId !== "rina") throw new TypeError("Invalid companion character.");
+      return options.companionConversation!.respond({
+        characterId,
+        userId: principalId,
+        conversationId: string(input, "conversationId", 128),
+        message: string(input, "message", 4000)
+      });
+    }));
+  }
+  return Object.freeze(ports);
 }
