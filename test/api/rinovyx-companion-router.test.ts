@@ -93,7 +93,7 @@ describe("RINOVYX companion API", () => {
   it("routes Hana through the injected model conversation and marks the engine honestly", async () => {
     const app = await createApp(true, userId, createTestConversation());
     const response = await request(app).post("/companion/turn")
-      .send({ characterId: "hana", message: "سلام" });
+      .send({ characterId: "hana", message: "سلام", tenantId: "tenant-test", requestId: "00000000-0000-4000-8000-000000000095" });
     expect(response.status).toBe(200);
     expect(response.body.characterName).toBe("هانا");
     expect(response.body.engine).toBe("language-model");
