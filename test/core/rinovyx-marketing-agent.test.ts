@@ -448,7 +448,9 @@ describe("RINOVYX conversational brand voice", () => {
     expect(ario.variants[1]).toContain("اطلاعات واقعی");
     expect(ario.variants.every(variant => variant.includes(base.productDescription))).toBe(true);
     expect(ario.variants.join(" ")).not.toMatch(/تضمین|بهترین|پرفروش|ارسال رایگان/u);
-    expect(createRinovyxMarketingDraft({ ...base, character: "ario" })).toEqual(ario);\n    expect(createRinovyxMarketingDraft({ ...base, character: "hamid" })).toEqual(ario);\n    expect(createRinovyxMarketingDraft({ ...base, character: "hana" })).toEqual(rina);
+    expect(createRinovyxMarketingDraft({ ...base, character: "ario" })).toEqual(ario);
+    expect(createRinovyxMarketingDraft({ ...base, character: "hamid" })).toEqual(ario);
+    expect(createRinovyxMarketingDraft({ ...base, character: "hana" })).toEqual(rina);
     expect(new Set([...ario.variants, ...rina.variants]).size).toBe(6);
   });
 
