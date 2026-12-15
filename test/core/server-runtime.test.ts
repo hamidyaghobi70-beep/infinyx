@@ -250,7 +250,7 @@ describe("server runtime configuration boundary", () => {
       .rejects.toThrow(/drain timeout/i);
     await expect(startServerRuntime({ ...base, port: 65_536 }))
       .rejects.toThrow(/port/i);
-    await expect(startServerRuntime({ ...base, host: "127.0.0.1\\n" }))
+    await expect(startServerRuntime({ ...base, host: "127.0.0.1" + String.fromCharCode(10) }))
       .rejects.toThrow(/host/i);
     expect(setup.fakeProcess.eventNames()).toEqual([]);
     expect(setup.listen).not.toHaveBeenCalled();
