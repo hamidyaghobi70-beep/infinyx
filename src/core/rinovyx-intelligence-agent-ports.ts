@@ -1,0 +1,121 @@
+import type { IntelligenceAgentInvocation, IntelligenceAgentPort } from "./intelligence-core.js";
+import { respondLocally } from "./rinovyx-companion/local-responder.js";
+import { createRinovyxAcquisitionFollowUpPlan } from "./rinovyx-acquisition-follow-up-agent.js";
+import { createRinovyxAnalyticsSummary } from "./rinovyx-analytics-agent.js";
+import { createRinovyxQrSvg, createRinovyxQrPayload } from "./rinovyx-growth-engine.js";
+import { createRinovyxMarketingDraft, type RinovyxMarketingProductContext } from "./rinovyx-marketing-agent.js";
+import { createRinovyxSalesReplySuggestion } from "./rinovyx-sales-assistant.js";
+
+type Input = Readonly<Record<string, unknown>>;
+const string = (input: Input, key: string, maximum = 1000): string => {
+  const value = input[key];
+  if (typeof value !== "string" || value.length > maximum || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(value)) {
+    throw new TypeError(`Invalid intelligence input: ${key}`);
+  }
+  return value;
+};
+const nullableString = (input: Input, key: string, maximum = 1000): string | null => {
+  const value = input[key];
+  if (value === null) return null;
+  return string(input, key, maximum);
+};
+const integer = (input: Input, key: string, min = 0, max = 100): number => {
+  const value = input[key];
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < min || value > max) {
+    throw new TypeError(`Invalid intelligence input: ${key}`);
+  }
+  return value;
+};
+const boolean = (input: Input, key: string): boolean => {
+  const value = input[key];
+  if (typeof value !== "boolean") throw new TypeError(`Invalid intelligence input: ${key}`);
+  return value;
+};
+function port(
+  id: string,
+  capabilities: readonly string[],
+  execute: (invocation: IntelligenceAgentInvocation) => unknown | Promise<unknown>
+): IntelligenceAgentPort {
+  return Object.freeze({ id, capabilities: Object.freeze([...capabilities]), execute });
+}
+function marketingContext(input: Input): RinovyxMarketingProductContext {
+  const channel = string(input, "channel", 16);
+  if (!["instagram", "website", "referral", "offline"].includes(channel)) throw new TypeError("Invalid marketing channel.");
+  const character = input.character === undefined ? undefined : string(input, "character", 16);
+  if (character !== undefined && character !== "ario" && character !== "rina") throw new TypeError("Invalid marketing character.");
+  return {
+    storeName: string(input, "storeName", 160),
+    businessDescription: nullableString(input, "businessDescription", 500),
+    websiteUrl: nullableString(input, "websiteUrl", 500),
+    productName: string(input, "productName", 160),
+    productDescription: nullableString(input, "productDescription", 1000),
+    productCategory: nullableString(input, "productCategory", 80),
+    priceMinorUnits: string(input, "priceMinorUnits", 24),
+    currencyCode: nullableString(input, "currencyCode", 12),
+    channel: channel as RinovyxMarketingProductContext["channel"],
+    ...(character === undefined ? {} : { character: character as NonNullable<RinovyxMarketingProductContext["character"]> })
+  };
+}
+
+/** Production-engine adapters for the policy-gated Central Intelligence Core. */
+export function createRinovyxIntelligenceAgentPorts(): readonly IntelligenceAgentPort[] {
+  return Object.freeze([
+    port("companion-local", ["companion-local-response"], ({ input }) => {
+      const characterId = string(input, "characterId", 8);
+      if (characterId !== "ario" && characterId !== "rina") throw new TypeError("Invalid companion character.");
+      return respondLocally({ characterId, message: string(input, "message", 4000) });
+    }),
+    port("marketing-agent", ["marketing-draft"], ({ input }) => {
+      const draft = createRinovyxMarketingDraft(marketingContext(input));
+      if (draft.campaignBrief.executionMode !== "manual_review_only") throw new Error("Marketing execution policy violated.");
+      return draft;
+    }),
+    port("sales-assistant", ["sales-reply-draft"], ({ input }) => {
+      const tone = string(input, "tone", 16);
+      if (!["professional", "friendly", "concise"].includes(tone)) throw new TypeError("Invalid sales tone.");
+      const result = createRinovyxSalesReplySuggestion({
+        storeName: string(input, "storeName", 160),
+        productName: string(input, "productName", 160),
+        productDescription: nullableString(input, "productDescription", 700),
+        priceLabel: nullableString(input, "priceLabel", 80),
+        customerMessage: nullableString(input, "customerMessage", 1200),
+        tone: tone as "professional" | "friendly" | "concise"
+      });
+      if (result.externalMessageSent) throw new Error("Sales assistant side-effect policy violated.");
+      return result;
+    }),
+    port("analytics-agent", ["marketing-analytics", "read-only-insights"], ({ input }) =>
+      createRinovyxAnalyticsSummary({
+        leads: string(input, "leads", 18),
+        customers: string(input, "customers", 18),
+        orders: string(input, "orders", 18),
+        revenueMinorUnits: string(input, "revenueMinorUnits", 24),
+        currencyCode: string(input, "currencyCode", 3)
+      })
+    ),
+    port("acquisition-follow-up", ["acquisition-follow-up-plan"], ({ input }) => {
+      const recordType = string(input, "recordType", 8);
+      if (recordType !== "lead" && recordType !== "customer") throw new TypeError("Invalid acquisition record type.");
+      const source = string(input, "source", 16);
+      if (!["manual", "instagram", "website", "referral", "other", "unknown"].includes(source)) throw new TypeError("Invalid acquisition source.");
+      const result = createRinovyxAcquisitionFollowUpPlan({
+        customerName: string(input, "customerName", 160),
+        recordType,
+        source: source as "manual" | "instagram" | "website" | "referral" | "other" | "unknown",
+        createdAt: string(input, "createdAt", 40),
+        now: string(input, "now", 40),
+        openFollowUpCount: integer(input, "openFollowUpCount", 0, 100),
+        lastCompletedFollowUpAt: nullableString(input, "lastCompletedFollowUpAt", 40),
+        hasOrder: boolean(input, "hasOrder")
+      });
+      if (result.taskCreated || result.messageSent || !result.sellerApprovalRequired) {
+        throw new Error("Acquisition follow-up side-effect policy violated.");
+      }
+      return result;
+    }),
+    port("growth-engine", ["growth-qr-payload", "growth-qr-svg"], ({ input }) => {
+      const payload = createRinovyxQrPayload(string(input, "url", 2048));
+      return Object.freeze({ payload, svg: createRinovyxQrSvg(payload.value) });
+    })
+  ]);
+}
