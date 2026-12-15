@@ -292,7 +292,7 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
       const parsed: unknown = JSON.parse(stored);
       const snapshot = snapshotBoundedPolicyData(parsed);
       if (!snapshot.ok) throw new TypeError("Backing store value exceeds bounded structured-data limits.");
-      return snapshot.value;
+      return parsed;
     });
     });
   }
@@ -338,7 +338,7 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
       const parsed: unknown = JSON.parse(result.value);
       const valueSnapshot = snapshotBoundedPolicyData(parsed);
       if (!valueSnapshot.ok) throw new TypeError("Backing store value exceeds bounded structured-data limits.");
-      return { exists: true, value: valueSnapshot.value, version: result.version };
+      return { exists: true, value: parsed, version: result.version };
     });
     });
   }
