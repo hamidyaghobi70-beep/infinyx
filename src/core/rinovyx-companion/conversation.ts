@@ -200,7 +200,8 @@ export class RinovyxCompanionConversation {
       });
       const reply = cleanText(result.text, 12000);
       if (!reply || !Number.isFinite(result.inputTokens) || !Number.isFinite(result.outputTokens) ||
-          result.inputTokens < 0 || result.outputTokens < 0 || typeof result.providerModel !== "string") {
+          result.inputTokens < 0 || result.outputTokens < 0 || typeof result.providerModel !== "string" ||
+          (ledger && reservation && result.providerModel !== reservation.modelId)) {
         throw new Error("Invalid model response.");
       }
 
