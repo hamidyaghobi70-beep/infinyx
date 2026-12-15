@@ -10,6 +10,8 @@ import type {
   VersionedMemoryWriteResult
 } from "./contracts.js";
 import { MemoryAccessError } from "./memory-error.js";
+import { snapshotPolicyDecision } from "./fail-closed-policy-engine.js";
+import { snapshotBoundedPolicyData } from "./policy-input-snapshot.js";
 
 /** Published before every memory operation is executed or refused. */
 export const MEMORY_ACCESS_DECIDED_EVENT = "memory.access.decided";
@@ -281,7 +283,10 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
       if (typeof stored !== "string") {
         throw new TypeError("Backing store returned a value that is not a serialized string.");
       }
-      return JSON.parse(stored) as unknown;
+      const parsed: unknown = JSON.parse(stored);
+      const snapshot = snapshotBoundedPolicyData(parsed);
+      if (!snapshot.ok) throw new TypeError("Backing store value exceeds bounded structured-data limits.");
+      return snapshot.value;
     });
     });
   }
@@ -317,7 +322,10 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
       if (typeof result.value !== "string") {
         throw new TypeError("Backing store returned a value that is not a serialized string.");
       }
-      return { exists: true, value: JSON.parse(result.value) as unknown, version: result.version };
+      const parsed: unknown = JSON.parse(result.value);
+      const valueSnapshot = snapshotBoundedPolicyData(parsed);
+      if (!valueSnapshot.ok) throw new TypeError("Backing store value exceeds bounded structured-data limits.");
+      return { exists: true, value: valueSnapshot.value, version: result.version };
     });
     });
   }
@@ -335,8 +343,11 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
     await this.authorize("write", target);
     return this.callStore("write", target, async () => {
       const result = await this.requireVersionedStore().writeIf(target.inner, serialized, expectedVersion);
-      if (!isValidVersionedWriteResult(result)) throw new TypeError("Backing store returned an invalid compare-and-set result.");
-      return result;
+      const snapshot = snapshotBoundedPolicyData(result);
+      if (!snapshot.ok || !isValidVersionedWriteResult(snapshot.value)) {
+        throw new TypeError("Backing store returned an invalid compare-and-set result.");
+      }
+      return snapshot.value as VersionedMemoryWriteResult;
     });
     });
   }
@@ -352,8 +363,11 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
     await this.authorize("delete", target);
     return this.callStore("delete", target, async () => {
       const result = await this.requireVersionedStore().deleteIf(target.inner, expectedVersion);
-      if (!isValidVersionedDeleteResult(result)) throw new TypeError("Backing store returned an invalid versioned delete result.");
-      return result;
+      const snapshot = snapshotBoundedPolicyData(result);
+      if (!snapshot.ok || !isValidVersionedDeleteResult(snapshot.value)) {
+        throw new TypeError("Backing store returned an invalid versioned delete result.");
+      }
+      return snapshot.value as VersionedMemoryDeleteResult;
     });
     });
   }
@@ -418,25 +432,25 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
   }
 
   private resolve(address: MemoryAddress): ResolvedTarget {
-    const candidate = address as Partial<MemoryAddress> | null | undefined;
-
-    // Read each property exactly once. Validating and then re-reading would let an
-    // address with accessor properties pass validation and return different values later.
     let namespace: unknown;
     let key: unknown;
-    if (candidate && typeof candidate === "object") {
-      try {
-        namespace = candidate.namespace;
-        key = candidate.key;
-      } catch {
-        // A throwing accessor is treated as an invalid address, not an internal error.
-      }
+    try {
+      const snapshot = snapshotMemoryOptionRecord(
+        address,
+        ["namespace", "key"],
+        "Memory address must contain only stable namespace and key data properties."
+      );
+      if (Reflect.ownKeys(snapshot).length !== 2) throw new TypeError("Invalid address shape.");
+      namespace = snapshot.namespace;
+      key = snapshot.key;
+    } catch {
+      throw new MemoryAccessError(
+        "MEMORY_INVALID_ADDRESS",
+        "Memory namespace and key must be own enumerable data properties on a plain record."
+      );
     }
-
-    if (
-      !isValidSegment(namespace, MAX_NAMESPACE_LENGTH) ||
-      !isValidSegment(key, MAX_KEY_LENGTH)
-    ) {
+    if (!isValidSegment(namespace, MAX_NAMESPACE_LENGTH) ||
+        !isValidSegment(key, MAX_KEY_LENGTH)) {
       throw new MemoryAccessError(
         "MEMORY_INVALID_ADDRESS",
         "Memory namespace and key must be non-empty strings without control characters within length limits."
@@ -444,21 +458,25 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
     }
     const tenant = encodeURIComponent(this.#scope.tenantId);
     const encodedNamespace = encodeURIComponent(namespace);
-
     return {
       namespace,
       key,
-      // Encoded segments cannot contain "/", so (tenant, namespace) is unambiguous even
-      // if a backend flattens namespace and key into a single string.
-      inner: Object.freeze({ namespace: `${tenant}/${encodedNamespace}`, key }),
-      resource: `memory://${tenant}/${encodedNamespace}/${encodeURIComponent(key)}`
+      inner: Object.freeze({ namespace: tenant + "/" + encodedNamespace, key }),
+      resource: "memory://" + tenant + "/" + encodedNamespace + "/" + encodeURIComponent(key)
     };
   }
 
   private serialize(value: unknown): string {
+    const snapshot = snapshotBoundedPolicyData(value);
+    if (!snapshot.ok) {
+      throw new MemoryAccessError(
+        "MEMORY_INVALID_VALUE",
+        "Memory value must be safe, bounded structured data."
+      );
+    }
     let serialized: unknown;
     try {
-      serialized = JSON.stringify(value);
+      serialized = JSON.stringify(snapshot.value);
     } catch (cause) {
       throw new MemoryAccessError(
         "MEMORY_INVALID_VALUE",
@@ -466,14 +484,13 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
         { cause }
       );
     }
-
     if (typeof serialized !== "string") {
       throw new MemoryAccessError("MEMORY_INVALID_VALUE", "Memory value must be JSON-serializable.");
     }
     if (Buffer.byteLength(serialized, "utf8") > this.#maxValueBytes) {
       throw new MemoryAccessError(
         "MEMORY_INVALID_VALUE",
-        `Memory value exceeds the ${this.#maxValueBytes} byte limit.`
+        "Memory value exceeds the configured byte limit."
       );
     }
     return serialized;
@@ -561,12 +578,16 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
     target: ResolvedTarget,
     cause: unknown
   ): Promise<void> {
+    const safeErrorName = typeof cause === "object" && cause !== null && !types.isProxy(cause) &&
+      cause instanceof Error
+      ? Object.getOwnPropertyDescriptor(cause, "name")?.value ?? "Error"
+      : "UnknownError";
     const failure: MemoryAccessFailedEvent = Object.freeze({
       ...this.#scope,
       operation,
       namespace: target.namespace,
       key: target.key,
-      errorName: cause instanceof Error ? cause.name : "UnknownError"
+      errorName: typeof safeErrorName === "string" ? safeErrorName.slice(0, 128) : "Error"
     });
 
     try {
@@ -629,12 +650,6 @@ function withTimeout<T>(work: () => Promise<T> | T, ms: number): Promise<T | typ
   });
 }
 
-function hasMethods(value: unknown, names: readonly string[]): boolean {
-  if (!value || typeof value !== "object") return false;
-  const record = value as Record<string, unknown>;
-  return names.every((name) => typeof record[name] === "function");
-}
-
 function isValidSegment(value: unknown, maxLength: number): value is string {
   if (typeof value !== "string") return false;
   if (value.trim().length === 0 || value.length > maxLength) return false;
@@ -649,31 +664,8 @@ function isValidSegment(value: unknown, maxLength: number): value is string {
 }
 
 function normalizeDecision(result: unknown): NormalizedDecision {
-  if (!result || typeof result !== "object" || Array.isArray(result)) {
-    return { effect: "deny", reason: "Policy returned an invalid decision." };
-  }
-
-  const { effect, reason } = result as { effect?: unknown; reason?: unknown };
-  if ((effect !== "allow" && effect !== "deny") || typeof reason !== "string" || !reason.trim()) {
-    return { effect: "deny", reason: "Policy returned an invalid decision." };
-  }
-  return { effect, reason };
-}
-
-
-/** Permanently closes a module memory capability and waits for admitted operations. */
-export async function revokeGuardedMemoryPort(
-  port: GuardedMemoryPort,
-  deadlineAt?: number
-): Promise<void> {
-  const revoke = memoryCapabilityRevokers.get(port);
-  if (!revoke) throw new TypeError("Unknown guarded memory capability.");
-  await revoke(deadlineAt);
-}
-
-/** Checks the exact frozen capability instance and its composition-root module binding. */
-export function isGuardedMemoryPortForModule(value: unknown, moduleId: string): value is GuardedMemoryPort {
-  if (typeof value !== "object" || value === null || types.isProxy(value)) return false;
-  return Object.getPrototypeOf(value) === GuardedMemoryPort.prototype &&
-    memoryCapabilityScopes.get(value) === moduleId;
+  const decision = snapshotPolicyDecision(result);
+  return decision
+    ? { effect: decision.effect, reason: decision.reason }
+    : { effect: "deny", reason: "Policy returned an invalid decision." };
 }
