@@ -300,19 +300,15 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       const agenticEngine = createRinovyxAgenticMarketingEngine({
         authorize: async candidate => {
           if (candidate.tenantId !== tenantId || candidate.subjectId !== principal.userId) return false;
-          try {
-            return await runAuthorizedTenantOperation({
-              pool: tenantPool,
-              principal,
-              tenantId,
-              resourceTenantId: tenantId,
-              permission: "marketing.manage",
-              audit: { sink: auditSink, correlationId },
-              execute: async () => true
-            });
-          } catch {
-            return false;
-          }
+          return runAuthorizedTenantOperation({
+            pool: tenantPool,
+            principal,
+            tenantId,
+            resourceTenantId: tenantId,
+            permission: "marketing.manage",
+            audit: { sink: auditSink, correlationId },
+            execute: async () => true
+          });
         },
         validate: (operation, value) => {
           if (operation !== "marketing_draft" || !value || typeof value !== "object" || Array.isArray(value)) return false;
