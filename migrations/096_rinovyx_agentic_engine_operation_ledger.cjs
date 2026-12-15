@@ -126,13 +126,13 @@ exports.up = pgm => {
         RAISE EXCEPTION 'Agentic operation reservation authorization or input invalid' USING ERRCODE = '42501';
       END IF;
 
-      INSERT INTO public.rinovyx_agentic_engine_operations(
+      INSERT INTO public.rinovyx_agentic_engine_operations AS inserted(
         reservation_id,tenant_id,operation_id,idempotency_key,operation,request_fingerprint
       ) VALUES (
         requested_reservation_id,requested_tenant_id,requested_operation_id,
         requested_idempotency_key,requested_operation,requested_request_fingerprint
       ) ON CONFLICT DO NOTHING
-      RETURNING reservation_id INTO created_reservation_id;
+      RETURNING inserted.reservation_id INTO created_reservation_id;
 
       SELECT count(*) INTO matching_rows
         FROM public.rinovyx_agentic_engine_operations
