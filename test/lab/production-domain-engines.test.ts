@@ -97,7 +97,7 @@ describe("production RINOVYX domain engines in the local lab", () => {
 
   it("executes real growth attribution and QR generation with synthetic tenant data", () => {
     const code = "ABCDEFGHJKLMNPQR";
-    const url = createRinovyxGrowthUrl({
+    const url = buildRinovyxGrowthUrl({
       tenantId,
       storeSlug: "lab-store",
       kind: "store",
