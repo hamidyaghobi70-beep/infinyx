@@ -26,7 +26,10 @@ exports.up = pgm => {
         CHECK (revision BETWEEN 1 AND 9007199254740991),
       created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-      PRIMARY KEY (tenant_id, agent_id, task_id)
+      PRIMARY KEY (tenant_id, agent_id, task_id),
+      CONSTRAINT rinovyx_agent_task_records_tenant_fk
+        FOREIGN KEY (tenant_id)
+        REFERENCES public.tenants(id) ON DELETE CASCADE
     );
 
     CREATE INDEX rinovyx_agent_task_records_tenant_updated_idx
