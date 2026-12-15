@@ -236,6 +236,49 @@ export function createRinovyxPublicAgenticApi(
   const router = Router();
   const orchestrator = new RinovyxLocalAgentOrchestrator(RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER);
 
+  router.get("/operations/:operationId", requireRinovyxAgenticApiKeyScope("marketing.draft"),
+    async (request: Request, response: Response): Promise<void> => {
+      response.setHeader("Cache-Control", "no-store");
+      const credential = response.locals.rinovyxAgenticApiKey as RinovyxAgenticApiKeyCredential | undefined;
+      const operationId = request.params.operationId;
+      if (!credential) { sendError(response, 401, "unauthorized", "کلید دسترسی معتبر ارائه نشده است."); return; }
+      if (typeof operationId !== "string" || !/^[a-f0-9]{64}$/u.test(operationId)) {
+        sendError(response, 400, "invalid_operation_id", "شناسه عملیات معتبر نیست.");
+        return;
+      }
+      try {
+        const rows = await withRinovyxApiKeyTenantTransaction(
+          tenantPool, credential, "marketing.draft",
+          transaction => transaction.query<{
+            operation_id: string;
+            state: "RESERVED" | "DISPATCHED" | "COMPLETED" | "UNKNOWN_OUTCOME";
+            updated_at: Date | string;
+          }>(
+            "SELECT operation_id, state, updated_at FROM public.rinovyx_agentic_engine_get_status($1,$2)",
+            [credential.tenantId, operationId]
+          )
+        );
+        const row = rows[0];
+        if (!row) { sendError(response, 404, "operation_not_found", "عملیات پیدا نشد یا به این کلید تعلق ندارد."); return; }
+        const status = row.state === "RESERVED" ? "accepted" :
+          row.state === "DISPATCHED" ? "running" :
+          row.state === "COMPLETED" ? "completed" : "pending_reconciliation";
+        response.status(200).json({
+          operation_id: row.operation_id,
+          status,
+          updated_at: new Date(row.updated_at).toISOString(),
+          retry_guidance: status === "pending_reconciliation"
+            ? "درخواست را دوباره اجرا نکنید؛ ابتدا با پشتیبانی برای تطبیق نتیجه تماس بگیرید."
+            : status === "completed"
+              ? "برای دریافت امن نتیجه، همان درخواست اولیه را با همان Idempotency-Key تکرار کنید."
+              : "تا مشخص‌شدن وضعیت، همان Idempotency-Key را حفظ کنید و کلید تازه نسازید."
+        });
+      } catch {
+        sendError(response, 503, "temporarily_unavailable", "وضعیت عملیات موقتاً قابل دریافت نیست.", true);
+      }
+    }
+  );
+
   router.post("/marketing/drafts", requireRinovyxAgenticApiKeyScope("marketing.draft"),
     async (request: Request, response: Response): Promise<void> => {
       response.setHeader("Cache-Control", "no-store");
