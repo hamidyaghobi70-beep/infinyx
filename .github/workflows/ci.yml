@@ -37,6 +37,7 @@ on:
       - feat/rinovyx-v1-complete-pilot-20261212
       - feat/rinovyx-seller-onboarding-flow-20261213
       - feat/rinovyx-seller-panel-complete-v1-20261213
+      - feat/rinovyx-hanieh-live-chat-private-20261216
   pull_request:
     branches:
       - integration/rinovyx-v1-technical-candidate-20261213
