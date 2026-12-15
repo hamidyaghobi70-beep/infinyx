@@ -250,38 +250,23 @@ describe("ModuleRegistry trust-boundary snapshots", () => {
     expect(hookCalls).toBe(1);
   });
 
-  it("captures a lifecycle hook descriptor only once", async () => {
+  it("rejects proxied lifecycle metadata before reading descriptors", () => {
     const registry = new ModuleRegistry();
     let descriptorReads = 0;
-    let calls = 0;
-    const first = () => { calls += 1; };
-    const second = () => { calls += 100; };
-    const target = {
-      id: "changing-hook",
-      version: "1.0.0",
-      stop: first
-    } as CoreModule;
-    const module = new Proxy(target, {
-      getOwnPropertyDescriptor(object, key) {
-        if (key === "stop") {
+    const module = new Proxy(
+      { id: "changing-hook", version: "1.0.0", stop: () => undefined } as CoreModule,
+      {
+        getOwnPropertyDescriptor(target, key) {
           descriptorReads += 1;
-          return {
-            configurable: true,
-            enumerable: true,
-            writable: true,
-            value: descriptorReads === 1 ? first : second
-          };
+          return Reflect.getOwnPropertyDescriptor(target, key);
         }
-        return Reflect.getOwnPropertyDescriptor(object, key);
       }
-    });
+    );
 
-    registry.register(module);
-    await registry.get("changing-hook")?.stop?.({} as never);
-    expect(descriptorReads).toBe(1);
-    expect(calls).toBe(1);
-  });
-});
+    expect(() => registry.register(module)).toThrowError(CoreError);
+    expect(descriptorReads).toBe(0);
+    expect(registry.list()).toHaveLength(0);
+  });});
 
 
 describe("ModuleRegistry resource bounds", () => {
@@ -361,20 +346,32 @@ describe("ModuleRegistry resource bounds", () => {
     })).toThrowError(CoreError);
   });
 
-  it("does not reread caller-controlled module properties after snapshotting", () => {
+  it("rejects proxied modules without invoking caller-controlled property traps", () => {
     const engine = new CoreEngine();
-    const target = { id: "stable-module", version: "1.0.0" } as CoreModule;
-    const hostile = new Proxy(target, {
-      get() {
-        throw new Error("untrusted property read");
+    let propertyReads = 0;
+    const hostile = new Proxy(
+      { id: "stable-module", version: "1.0.0" } as CoreModule,
+      {
+        get() {
+          propertyReads += 1;
+          throw new Error("untrusted property read");
+        },
+        getOwnPropertyDescriptor() {
+          propertyReads += 1;
+          throw new Error("untrusted descriptor read");
+        },
+        getPrototypeOf() {
+          propertyReads += 1;
+          throw new Error("untrusted prototype read");
+        }
       }
-    });
+    );
 
-    expect(() => engine.register(hostile)).not.toThrow();
-    expect(engine.getModules().map((module) => module.id)).toEqual(["stable-module"]);
-    expect(engine.getModuleStates().get("stable-module")).toBe("registered");
-  });
-  it("rejects dependency arrays with hidden, symbolic, or extra own properties", () => {
+    expect(() => engine.register(hostile)).toThrowError(CoreError);
+    expect(propertyReads).toBe(0);
+    expect(engine.getModules()).toHaveLength(0);
+    expect(engine.getModuleStates().size).toBe(0);
+  });  it("rejects dependency arrays with hidden, symbolic, or extra own properties", () => {
     const registry = new ModuleRegistry();
 
     const withExtra = ["platform"];
