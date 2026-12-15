@@ -203,5 +203,15 @@ describe("RINOVYX marketing intelligence", () => {
     expect(unknown.requiredEvidence).toContain("نوع محصول یا خدمت");
   });
 
+  it("resolves canonical English category identifiers as well as Persian labels", () => {
+    const result = buildMarketingStrategy({
+      channel: "website", productName: "T-shirt",
+      evidence: { category: "apparel", facts: ["جنس: cotton", "سایز: M", "رنگ: blue"] }
+    });
+    expect(result.verticalId).toBe("apparel");
+    expect(result.verticalKnown).toBe(true);
+    expect(result.requiredEvidence).toEqual([]);
+  });
+
 
 });
