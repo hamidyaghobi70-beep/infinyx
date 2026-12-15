@@ -6,6 +6,8 @@ import { buildRinovyxGrowthUrl, createRinovyxQrSvg, parseRinovyxGrowthTouch, rec
 import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-agent.js";
 import { createRinovyxSalesReplySuggestion } from "../../src/core/rinovyx-sales-assistant.js";
 import { RinovyxLocalAgentOrchestrator } from "../../src/core/rinovyx-local-agent-orchestrator.js";
+import { createRinovyxDomainEngineLabAdapters } from "./platform/rinovyx-domain-engine-adapters.js";
+import { LabSystemHarness } from "./platform/module-graph.js";
 
 const tenantId = "00000000-0000-4000-8000-000000000001";
 const product = {
@@ -21,6 +23,19 @@ const product = {
 };
 
 describe("production RINOVYX domain engines in the local lab", () => {
+  it("registers and starts every discovered production domain engine as a real lab adapter", async () => {
+    const harness = new LabSystemHarness();
+    const adapters = createRinovyxDomainEngineLabAdapters();
+    for (const engine of adapters) harness.register(engine);
+    const started = await harness.start();
+    expect(started.startedModules).toEqual(adapters.map((engine) => engine.id));
+    expect(started.plan.capabilities).toContain("marketing-draft");
+    expect(started.plan.capabilities).toContain("growth-attribution");
+    expect(started.plan.capabilities).toContain("companion-conversation");
+    const stopped = await harness.stop();
+    expect(stopped.stoppedModules).toEqual([...adapters].map((engine) => engine.id).reverse());
+  });
+
   it("executes the real local companion responder with isolated character selection", () => {
     const first = respondLocally({ characterId: "ario", message: "سلام" });
     const second = respondLocally({ characterId: "rina", message: "سلام" });
