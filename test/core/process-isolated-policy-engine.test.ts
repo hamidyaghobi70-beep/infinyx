@@ -335,5 +335,10 @@ describe("ProcessIsolatedPolicyEngine configuration trust boundary", () => {
       moduleUrl: fixtureUrl,
       maxOldSpaceSizeMb: 4_097
     })).toThrow(/resource bounds/i);
+    expect(() => new ProcessIsolatedPolicyEngine({
+      moduleUrl: fixtureUrl,
+      maxConcurrent: 64,
+      maxOldSpaceSizeMb: 128
+    })).toThrow(/aggregate policy child old-space budget/i);
   });
 });
