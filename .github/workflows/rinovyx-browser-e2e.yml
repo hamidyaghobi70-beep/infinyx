@@ -3,32 +3,36 @@ name: RINOVYX Browser E2E
 on:
   push:
     branches:
-      # Keep the isolated RINOVYX attribution remediation under full database, API, and browser verification.
-      - fix/rinovyx-*
-      - feat/rinovyx-private-product-images-v1-20261213
-      - feat/rinovyx-marketing-intelligence-20261215
-      - feat/rinovyx-marketing-llm-quality-20261214
-      - integration/rinovyx-v1-staging-*
-      - feature/security-foundation-v1-integrated
-      - feature/rinovyx-premium-dashboard-skin
-      - feature/rinovyx-v0.1-product-completion
-      - fix/rinovyx-suspension-growth-guard
-      - feat/rinovyx-v1-complete-pilot-20261212
-      - integration/rinovyx-v1-pilot-product-and-agent-20261212
-      - remediation/rinovyx-browser-e2e-v1-triggers-20261213
-      - feat/rinovyx-seller-onboarding-flow-20261213
-      - feat/rinovyx-seller-panel-complete-v1-20261213
+      - main
+      - feat/**
+      - feature/**
+      - fix/**
+      - integration/**
+      - release/**
+      - remediation/**
+      - foundation/**
+      - security/**
+      - build/**
+      - ci/**
+      - beta/**
+      - design/**
+      - architecture/**
   pull_request:
     branches:
-      - integration/rinovyx-v1-technical-candidate-20261213
-      - feat/rinovyx-marketing-llm-quality-20261214
-      - integration/rinovyx-v1-staging-*
-      - release/core-engine-b01-baseline
-      - feature/rinovyx-v0.1-product-completion
-      - feature/security-foundation-v1-integrated
-      - feat/rinovyx-v1-complete-pilot-20261212
-      - integration/rinovyx-v1-pilot-product-and-agent-20261212
-
+      - main
+      - feat/**
+      - feature/**
+      - fix/**
+      - integration/**
+      - release/**
+      - remediation/**
+      - foundation/**
+      - security/**
+      - build/**
+      - ci/**
+      - beta/**
+      - design/**
+      - architecture/**
 permissions:
   contents: read
 
@@ -39,9 +43,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
       - name: Install repository dependencies

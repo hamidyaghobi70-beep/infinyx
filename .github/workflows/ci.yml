@@ -3,68 +3,36 @@ name: CI
 on:
   push:
     branches:
-      # Keep the isolated RINOVYX attribution remediation under full database, API, and browser verification.
-      - fix/rinovyx-*
-      - feat/rinovyx-private-product-images-v1-20261213
-      - feat/rinovyx-marketing-llm-quality-20261214
-      - feat/rinovyx-marketing-intelligence-20261215
-      - integration/rinovyx-v1-staging-*
-      - foundation/repository-foundation
+      - main
+      - feat/**
+      - feature/**
+      - fix/**
+      - integration/**
       - release/**
       - remediation/**
-      - fix/external-identity-session-revocation-038
-      - fix/security-session-revocation-038-pr143-integration
-      - fix/owner-only-financial-mutations
-      - feature/security-foundation-v1-integrated
-      - feature/rinovyx-v0.1-product-completion
-      - fix/rinovyx-suspension-growth-guard
-      - feature/rinovyx-premium-dashboard-skin
-      - feature/rinovyx-revenue-loop-mvp
-      - feature/rinovyx-daily-settlement-mvp
-      - feature/rinovyx-settlement-runtime-mvp
-      - feature/rinovyx-suspension-enforcement-mvp
-      - feature/rinovyx-dispute-workflow-mvp
-      - feature/rinovyx-financial-adjustment-mvp
-      - fix/infinyx-core-policy-cancellation
-      - feat/gap-002-protected-operation-executor
-      - integration/infinyx-core-runtime-v1
-      - feature/rinovyx-private-demo-panel-v0-1
-      - build/rinovyx-migration-check-on-pilot-v2
-      - integration/rinovyx-v1-pilot-product-and-agent-20261212
-      - fix/rinovyx-mediated-checkout-fail-closed-20261212
-      - fix/rinovyx-forward-migration-order-20261212
-      - feat/rinovyx-growth-engine-v1-20261212
-      - feat/rinovyx-v1-complete-pilot-20261212
-      - feat/rinovyx-seller-onboarding-flow-20261213
-      - feat/rinovyx-seller-panel-complete-v1-20261213
+      - foundation/**
+      - security/**
+      - build/**
+      - ci/**
+      - beta/**
+      - design/**
+      - architecture/**
   pull_request:
     branches:
-      - integration/rinovyx-v1-technical-candidate-20261213
-      - feat/rinovyx-marketing-agent-final-copy-20261214
-      - feat/rinovyx-marketing-llm-quality-20261214
-      - feat/rinovyx-marketing-agent-auto-review-20261214
-      - integration/rinovyx-v1-staging-*
-      - feature/security-foundation-v1-integrated
-      - feature/rinovyx-v0.1-product-completion
-      - feature/rinovyx-revenue-loop-mvp
-      - feature/rinovyx-daily-settlement-mvp
-      - feature/rinovyx-suspension-enforcement-mvp
-      - feature/rinovyx-dispute-workflow-mvp
-      - feature/rinovyx-financial-adjustment-mvp
-      - integration/infinyx-core-runtime-v1
-      - foundation/repository-foundation
       - main
-      - release/core-engine-b01-baseline
-      - feat/rinovyx-v1-complete-pilot-20261212
+      - feat/**
+      - feature/**
+      - fix/**
+      - integration/**
       - release/**
-      - feat/gap-002-protected-operation-executor
-      - integration/infinyx-core-runtime-v1
-      - security/revocation-038-review-base
-      - feature/rinovyx-private-demo-panel-v0-1
-      - feat/rinovyx-v1-pilot-product-entitlement
-      - integration/rinovyx-v1-pilot-product-and-agent-20261212
-      - fix/rinovyx-forward-migration-order-20261212
-
+      - remediation/**
+      - foundation/**
+      - security/**
+      - build/**
+      - ci/**
+      - beta/**
+      - design/**
+      - architecture/**
 permissions:
   contents: read
 
@@ -82,9 +50,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ matrix.node-version }}
           cache: npm
@@ -114,11 +82,13 @@ jobs:
         shell: bash
         run: |
           set -e
-          AUDIT_DB_PATH="$RUNNER_TEMP/infinyx-audit.sqlite" HOST=127.0.0.1 PORT=43123 NODE_ENV=test npm start > /tmp/infinyx-alpha-runtime.log 2>&1 &
+          printf 'AUDIT_DB_PATH=%s\nHOST=127.0.0.1\nPORT=43123\nNODE_ENV=test\n' "$RUNNER_TEMP/infinyx-audit.sqlite" > .env
+          npm start > /tmp/infinyx-alpha-runtime.log 2>&1 &
           server_pid=$!
           cleanup() {
             kill -TERM "$server_pid" 2>/dev/null || true
             wait "$server_pid" || true
+            rm -f .env
           }
           trap cleanup EXIT
           for attempt in $(seq 1 30); do
@@ -163,9 +133,9 @@ jobs:
       NODE_ENV: test
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
@@ -259,16 +229,16 @@ jobs:
       NODE_ENV: test
     steps:
       - name: Checkout current pilot migration snapshot
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
       - name: Install dependencies
         run: npm ci
       - name: Checkout historical 36-migration baseline
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: 8e94176ef9070f5dc2eca4197abf4da37dafd1ce
           path: historical-snapshot
@@ -361,9 +331,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
@@ -450,7 +420,7 @@ jobs:
           NODE
       - name: Upload complete npm audit reports
         if: always() && hashFiles('npm-audit.json') != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: dependency-security-audit
           path: |
@@ -483,9 +453,9 @@ jobs:
       NODE_ENV: test
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
