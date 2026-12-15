@@ -36,7 +36,10 @@ describe("production RINOVYX domain engines in the local lab", () => {
     expect(started.startedModules).toEqual(lab.engineIds);
     expect(lab.core.state).toBe("running");
     expect(lab.core.getModules().map((module) => module.id)).toEqual(["agent", "intelligence-core"]);
-    expect(lab.intelligenceCore.registeredAgents.map((agent) => agent.id)).toEqual(["general-agent"]);
+    expect(lab.intelligenceCore.registeredAgents.map((agent) => agent.id)).toEqual([
+      "general-agent", "companion-local", "marketing-agent", "sales-assistant",
+      "analytics-agent", "acquisition-follow-up", "growth-engine"
+    ]);
     await expect(lab.intelligenceCore.execute({
       requestId: "intelligence-lab-task",
       principalId: "lab-principal",
@@ -60,6 +63,35 @@ describe("production RINOVYX domain engines in the local lab", () => {
     const stopped = await lab.harness.stop();
     expect(stopped.stoppedModules).toEqual([...lab.engineIds].reverse());
     expect(lab.core.state).toBe("stopped");
+  });
+
+  it("dispatches every registered production domain port through the same authorization gate", async () => {
+    const lab = createRinovyxProductionLab();
+    await lab.harness.start();
+    const common = { principalId: "lab-principal", tenantId };
+    const cases = [
+      { agentId: "companion-local", capability: "companion-local-response", input: { characterId: "ario", message: "سلام" } },
+      { agentId: "marketing-agent", capability: "marketing-draft", input: { ...product, businessDescription: product.businessDescription, websiteUrl: product.websiteUrl, productCategory: product.productCategory } },
+      { agentId: "sales-assistant", capability: "sales-reply-draft", input: { storeName: product.storeName, productName: product.productName, productDescription: product.productDescription, priceLabel: "120000 IRR", customerMessage: "قیمت چنده؟", tone: "friendly" } },
+      { agentId: "analytics-agent", capability: "marketing-analytics", input: { leads: "20", customers: "8", orders: "5", revenueMinorUnits: "600000", currencyCode: "IRR" } },
+      { agentId: "acquisition-follow-up", capability: "acquisition-follow-up-plan", input: { customerName: "مخاطب آزمایشگاه", recordType: "lead", source: "instagram", createdAt: "2026-12-15T08:00:00.000Z", now: "2026-12-15T10:00:00.000Z", openFollowUpCount: 0, lastCompletedFollowUpAt: null, hasOrder: false } },
+      { agentId: "growth-engine", capability: "growth-qr-svg", input: { url: "https://rinovyx.ir/" } }
+    ] as const;
+    for (const [index, item] of cases.entries()) {
+      await expect(lab.intelligenceCore.execute({
+        requestId: `domain-port-${index}`,
+        ...common,
+        ...item
+      })).resolves.toMatchObject({ status: "completed", agentId: item.agentId });
+    }
+    await expect(lab.intelligenceCore.execute({
+      requestId: "wrong-capability",
+      ...common,
+      agentId: "analytics-agent",
+      capability: "marketing-draft",
+      input: { leads: "1", customers: "1", orders: "1", revenueMinorUnits: "1", currencyCode: "IRR" }
+    })).resolves.toMatchObject({ status: "unavailable", reason: "capability_missing" });
+    await lab.harness.stop();
   });
 
   it("keeps remaining identity alignment gap explicit", () => {
