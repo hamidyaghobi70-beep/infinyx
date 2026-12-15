@@ -7,7 +7,7 @@ import {
   settleDurableAiProviderUsage
 } from "./postgres-ai-provider-usage-ledger.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
-import { getTenantTransactionContext, withTenantTransaction } from "../persistence/tenant-transaction.js";
+import { getTenantTransactionContext, withTenantTransaction, type TenantSqlPool } from "../persistence/tenant-transaction.js";
 import type { RinovyxCompanionUsageLedger, RinovyxCompanionUsageReservation } from "../core/rinovyx-companion/conversation.js";
 
 const OPERATION_CLASS = "companion.hana.chat";
@@ -15,7 +15,7 @@ function evidenceHash(value: unknown): string { return createHash("sha256").upda
 
 /** Durable provider-cost accounting using the existing tenant-scoped SECURITY DEFINER ledger. */
 export class PostgresRinovyxCompanionUsageLedger implements RinovyxCompanionUsageLedger {
-  private readonly tenantPool;
+  private readonly tenantPool: TenantSqlPool;
   constructor(pool: Pool) {
     if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") throw new TypeError("A PostgreSQL pool is required.");
     this.tenantPool = createTenantSqlPool(pool);
