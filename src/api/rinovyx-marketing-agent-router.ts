@@ -1,10 +1,12 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { RinovyxAgentOperationGateway } from "../agent/index.js";
+import { createPostgresRinovyxAgenticLedger } from "../agent/postgres-rinovyx-agentic-engine-ledger.js";
 import { markDurableAiProviderUsageDispatched, markDurableAiProviderUsageUnknown, releaseDurableAiProviderUsageBeforeDispatch, reserveDurableAiProviderUsage, settleDurableAiProviderUsage } from "../agent/postgres-ai-provider-usage-ledger.js";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal, type AuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { type RinovyxMarketingChannel, type RinovyxMarketingProductContext } from "../core/rinovyx-marketing-engine.js";
+import { createRinovyxAgenticMarketingEngine } from "../core/rinovyx-agentic-marketing-engine.js";
 import type { RinovyxCharacter } from "../core/rinovyx-marketing-persona.js";
 import type { RinovyxMarketingUsageGuard } from "../core/rinovyx-marketing-language-provider.js";
 import { RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER } from "../core/rinovyx-marketing-language-model.js";
@@ -205,13 +207,16 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       return;
     }
 
-    const suppliedIdempotencyKey = request.header("Idempotency-Key");
-    const idempotencyKey = suppliedIdempotencyKey === undefined ? null : suppliedIdempotencyKey;
-    if (idempotencyKey !== null && (
+    const idempotencyKey = request.header("Idempotency-Key") ?? null;
+    if (idempotencyKey === null) {
+      response.status(400).json({ error: "idempotency_key_required" });
+      return;
+    }
+    if (
       idempotencyKey.length < 1 || idempotencyKey.length > 200 ||
       idempotencyKey.trim() !== idempotencyKey ||
       /[\u0000-\u001f\u007f-\u009f]/u.test(idempotencyKey)
-    )) {
+    ) {
       response.status(400).json({ error: "invalid_idempotency_key" });
       return;
     }
@@ -259,28 +264,115 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       if (!product) { response.status(404).json({ error: "active_product_not_found" }); return; }
       const { context, observedAt } = product;
 
-      // Never hold a tenant database transaction open across model/network work.
-      const operationResult = await marketingOperationGateway.run({
-        agentId: "marketing",
-        operation: "marketing.content_draft",
-        payload: {
-          context,
-          sellerGoal,
-          evidenceScope: { tenantId, productId, observedAt },
-          usageGuard: createMarketingUsageGuard({
+      // The product engine owns operation-level idempotency. Provider token spend
+      // remains independently guarded by the AI usage ledger inside the orchestrator.
+      const agenticPrincipal = {
+        tenantId,
+        subjectId: principal.userId,
+        permissions: ["marketing.manage", "marketing.read"]
+      } as const;
+      const operationId = createHash("sha256")
+        .update(tenantId + "\\0" + idempotencyKey, "utf8")
+        .digest("hex");
+      const usageGuard = createMarketingUsageGuard({
+        pool: tenantPool,
+        principal,
+        tenantId,
+        correlationId,
+        idempotencyKey,
+        auditSink
+      });
+      const ledger = createPostgresRinovyxAgenticLedger(
+        tenantId,
+        (ledgerTenantId, permission, execute) => {
+          if (ledgerTenantId !== tenantId) throw new TenantAuthorizationError();
+          return runAuthorizedTenantOperation({
             pool: tenantPool,
             principal,
             tenantId,
-            correlationId,
-            idempotencyKey,
-            auditSink
-          })
+            resourceTenantId: tenantId,
+            permission,
+            audit: { sink: auditSink, correlationId },
+            execute
+          });
+        }
+      );
+      const agenticEngine = createRinovyxAgenticMarketingEngine({
+        authorize: async candidate => {
+          if (candidate.tenantId !== tenantId || candidate.subjectId !== principal.userId) return false;
+          try {
+            return await runAuthorizedTenantOperation({
+              pool: tenantPool,
+              principal,
+              tenantId,
+              resourceTenantId: tenantId,
+              permission: "marketing.manage",
+              audit: { sink: auditSink, correlationId },
+              execute: async () => true
+            });
+          } catch {
+            return false;
+          }
+        },
+        validate: (operation, value) => {
+          if (operation !== "marketing_draft" || !value || typeof value !== "object" || Array.isArray(value)) return false;
+          const candidate = value as Record<string, unknown>;
+          return candidate.productId === productId &&
+            candidate.channel === channel &&
+            candidate.context !== null && typeof candidate.context === "object" && !Array.isArray(candidate.context) &&
+            candidate.evidenceScope !== null && typeof candidate.evidenceScope === "object" && !Array.isArray(candidate.evidenceScope) &&
+            (candidate.sellerGoal === null || SELLER_GOALS.has(String(candidate.sellerGoal)));
+        },
+        ledger,
+        execute: async ({ operation, input: value }) => {
+          if (operation !== "marketing_draft" || !value || typeof value !== "object" || Array.isArray(value)) {
+            throw new TypeError("Unsupported agentic marketing operation.");
+          }
+          const payload = value as {
+            readonly context: RinovyxMarketingProductContext;
+            readonly sellerGoal: "awareness" | "consideration" | "purchase_intent" | null;
+            readonly evidenceScope: { readonly tenantId: string; readonly productId: string; readonly observedAt: string };
+          };
+          const operationResult = await marketingOperationGateway.run({
+            agentId: "marketing",
+            operation: "marketing.content_draft",
+            payload: {
+              context: payload.context,
+              ...(payload.sellerGoal === null ? {} : { sellerGoal: payload.sellerGoal }),
+              evidenceScope: payload.evidenceScope,
+              usageGuard
+            }
+          });
+          if (operationResult.status !== "completed") throw new Error("Marketing agent execution failed.");
+          return { output: operationResult.value, usage: { quantity: 1, unit: "operation" as const } };
         }
       });
-      if (operationResult.status !== "completed") {
-        throw new Error("Marketing agent operation was not authorized.");
+      const engineResult = await agenticEngine.run(agenticPrincipal, {
+        tenantId,
+        subjectId: principal.userId,
+        operationId,
+        idempotencyKey,
+        operation: "marketing_draft",
+        input: {
+          productId,
+          channel,
+          character,
+          sellerGoal: sellerGoal ?? null,
+          context,
+          evidenceScope: { tenantId, productId, observedAt }
+        }
+      });
+      if (engineResult.status !== "completed") {
+        const statusCode = engineResult.status === "pending_reconciliation" ? 503 :
+          engineResult.code === "QUOTA_EXCEEDED" ? 429 :
+          engineResult.code === "FORBIDDEN" ? 403 : 400;
+        response.status(statusCode).json({
+          error: engineResult.status === "pending_reconciliation" ? "operation_pending_reconciliation" : engineResult.code.toLowerCase(),
+          operationId
+        });
+        return;
       }
-      const draft = operationResult.value;
+      const draft = engineResult.output;
 
       // Persist the successful operation audit in a short, fresh authorized transaction.
       await runAuthorizedTenantOperation({
