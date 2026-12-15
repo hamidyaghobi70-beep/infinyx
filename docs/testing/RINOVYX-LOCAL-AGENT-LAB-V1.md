@@ -6,7 +6,9 @@ An offline-first, extensible sandbox for repeatable experiments against implemen
 
 ## Commands
 
-- `npm run test:lab` — run every lab scenario and fault-injection test.
+- `npm run lab` — open the lab suite in watch mode for iterative experiments.
+- `npm run lab:run` — run every lab scenario once and exit.
+- `npm run test:lab` — alias for the one-shot lab run.
 - `npm run test:lab:watch` — keep the lab suite open in Vitest watch mode for rapid experiment iteration.
 - `npm test` — run the full unit-test suite.
 - `npm run typecheck` — run the repository TypeScript check.
@@ -29,7 +31,8 @@ Node.js `>=22.12.0` is required.
 1. Add a `*.test.ts` scenario under `test/lab/`.
 2. Use `runLabScenario({ id, description, run })` for named experiments.
 3. Inject a `ScriptedModelPort` into `createLabRuntime` to simulate success, failure or delayed model behavior.
-4. Add synthetic fixtures only. Never load real tenant, seller, buyer, bank or production credentials into the lab.
+4. Run one focused suite with `npx vitest run test/lab/<scenario-file>.test.ts`.
+5. Add synthetic fixtures only. Never load real tenant, seller, buyer, bank or production credentials into the lab.
 
 ## Isolation boundary
 
