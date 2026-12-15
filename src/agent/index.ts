@@ -67,3 +67,5 @@ export {
   type ScopedAgentTaskStore
 } from "./namespaced-agent-task-store.js";
 export { PostgresAgentTaskStore } from "./postgres-agent-task-store.js";
+
+export { DurableAgentTaskExecutor, type DurableAgentTaskPersistence } from "./durable-agent-task-executor.js";
