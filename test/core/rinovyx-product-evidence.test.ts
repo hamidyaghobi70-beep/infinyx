@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { buildRinovyxProductEvidence, normalizeRinovyxEvidenceText } from "../../src/core/rinovyx-product-evidence.js";
+import { buildRinovyxProductEvidence, extractExplicitRinovyxSellerAttributes, normalizeRinovyxEvidenceText } from "../../src/core/rinovyx-product-evidence.js";
 
 const now = "2026-12-15T00:00:00.000Z";
 
 describe("RINOVYX product evidence", () => {
   it("normalizes Persian character variants, numerals and whitespace without changing stored values", () => {
     expect(normalizeRinovyxEvidenceText(" كفش ۱۲٣ يي ")).toBe("کفش 123 یی");
+  });
+
+
+  it("extracts only explicitly labeled product attributes and excludes commercial fields", () => {
+    const facts = extractExplicitRinovyxSellerAttributes(
+      "توضیح آزاد\\nجنس: کتان\\nسایز: M\\nقیمت: ۱۲۰۰۰۰ تومان\\nرنگ: آبی",
+      "product:1:description", now
+    );
+    expect(facts.map(fact => fact.key)).toEqual(["جنس", "سایز", "رنگ"]);
+    expect(facts.every(fact => fact.verification === "seller_declared")).toBe(true);
   });
 
   it("keeps seller claims separate from independently verified platform facts", () => {
