@@ -47,6 +47,7 @@ describe("RinovyxLocalAgentOrchestrator", () => {
     expect(scoped.productEvidence?.productId).toBe("product-a");
     expect(scoped.productEvidence?.sellerClaims).toHaveLength(1);
     expect(scoped.productEvidence?.sellerClaims[0]?.source).toBe("seller_description");
+    expect(scoped.productEvidence?.verifiedFacts.map(fact => fact.key)).toEqual(["نام محصول", "دسته‌بندی", "قیمت ثبت‌شده"]);
   });
 
   it("blocks prompt injection in seller-controlled product facts before model invocation", async () => {
