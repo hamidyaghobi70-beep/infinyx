@@ -31,6 +31,7 @@ const MAX_FACTS = 40;
 const MAX_CONTENT_LENGTH = 500;
 const MAX_DOCUMENT_BYTES = 24_000;
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u;
+const SCOPE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/u;
 
 /** Creates a collision-safe address with tenant, user and character isolation. */
 export function createCompanionMemoryAddress(scope: TrustedCompanionMemoryScope): MemoryAddress {
@@ -40,7 +41,9 @@ export function createCompanionMemoryAddress(scope: TrustedCompanionMemoryScope)
     throw new TypeError("A canonical companion character ID is required.");
   }
   return Object.freeze({
-    namespace: JSON.stringify(["rinovyx", "companion-memory", scope.tenantId, scope.userId, scope.characterId]),
+    // Scope identifiers are restricted to [A-Za-z0-9_-], so the delimiter cannot
+    // occur inside a segment and the resulting namespace stays below GuardedMemoryPort's 128-char limit.
+    namespace: `rcm|${scope.tenantId}|${scope.userId}|${scope.characterId}`,
     key: "profile:v1"
   });
 }
@@ -95,7 +98,7 @@ function parseFact(value: unknown): CompanionMemoryFact {
 }
 
 function assertIdentifier(value: unknown, name: string): asserts value is string {
-  if (typeof value !== "string" || !ID_PATTERN.test(value)) {
+  if (typeof value !== "string" || !SCOPE_ID_PATTERN.test(value)) {
     throw new TypeError(`Trusted companion memory ${name} is invalid.`);
   }
 }
