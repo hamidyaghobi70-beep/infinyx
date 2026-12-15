@@ -122,6 +122,42 @@ export class AgentRuntime {
     return record ? Object.freeze({ ...record }) : undefined;
   }
 
+  /**
+   * Performs the same safe request validation and admission checks before
+   * durable reservation, preventing malformed requests from creating records.
+   * execute() repeats these checks to remain safe against races.
+   */
+  preflight(request: unknown): AgentTaskResult | null {
+    if (!this.accepting) {
+      return { status: "rejected", taskId: "unknown", reason: "Agent runtime is not accepting tasks." };
+    }
+    let validated: ReturnType<typeof validateRequest>;
+    try {
+      validated = validateRequest(request, this.options);
+    } catch {
+      return { status: "rejected", taskId: "unknown", reason: "Task request could not be safely inspected." };
+    }
+    if (!validated.ok) {
+      return { status: "rejected", taskId: "unknown", reason: validated.reason };
+    }
+    const { taskId, signal } = validated;
+    if (this.active.has(taskId)) {
+      return { status: "rejected", taskId, reason: "A task with this identifier is already active." };
+    }
+    if (signal?.aborted) {
+      return { status: "cancelled", taskId, executionState: "settled" };
+    }
+    if (this.active.size >= MAX_ACTIVE_TASKS) {
+      return {
+        status: "rejected",
+        taskId,
+        reason: "Agent runtime has reached its active task limit.",
+        code: "CAPACITY_EXCEEDED"
+      };
+    }
+    return null;
+  }
+
   async execute(request: AgentTaskRequest | unknown): Promise<AgentTaskResult> {
     if (!this.accepting) {
       return { status: "rejected", taskId: "unknown", reason: "Agent runtime is not accepting tasks." };
