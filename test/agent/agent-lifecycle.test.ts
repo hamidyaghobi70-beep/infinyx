@@ -25,12 +25,11 @@ describe("Agent CoreModule lifecycle", () => {
   });
 
   it("rejects malformed durable requests before creating a persistence record", async () => {
-    const create = async () => ({ status: "created" as const, revision: 1 as const });
     let reservations = 0;
     const persistence: DurableAgentTaskPersistence = {
-      create: async (...args) => {
+      create: async () => {
         reservations += 1;
-        return create(...args);
+        return { status: "created" as const, revision: 1 as const };
       },
       update: async () => ({ status: "updated" as const, revision: 2 })
     };
