@@ -66,12 +66,16 @@ exports.up = pgm => {
       event_type varchar(32) NOT NULL CHECK (event_type IN ('RESERVED','DISPATCHED','COMPLETED','UNKNOWN_OUTCOME')),
       request_fingerprint varchar(64) NOT NULL CHECK (request_fingerprint ~ '^[a-f0-9]{64}$'),
       result_fingerprint varchar(64) CHECK (result_fingerprint IS NULL OR result_fingerprint ~ '^[a-f0-9]{64}$'),
-      usage_quantity bigint CHECK (usage_quantity IS NULL OR usage_quantity >= 0),
-      usage_unit varchar(16) CHECK (usage_unit IS NULL OR usage_unit IN ('operation','token','event')),
+      usage_quantity bigint,
+      usage_unit varchar(16),
       metadata jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(metadata) = 'object'),
       created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       FOREIGN KEY (tenant_id, reservation_id)
-        REFERENCES public.rinovyx_agentic_engine_operations(tenant_id, reservation_id) ON DELETE RESTRICT
+        REFERENCES public.rinovyx_agentic_engine_operations(tenant_id, reservation_id) ON DELETE RESTRICT,
+      CONSTRAINT rinovyx_agentic_event_usage CHECK (
+        (usage_quantity IS NULL AND usage_unit IS NULL) OR
+        (usage_quantity >= 0 AND usage_unit IN ('operation','token','event'))
+      )
     );
     CREATE INDEX rinovyx_agentic_operation_events_history_idx
       ON public.rinovyx_agentic_engine_operation_events(tenant_id,reservation_id,created_at);
@@ -209,7 +213,7 @@ exports.up = pgm => {
          NULLIF(current_setting('app.user_id', true), '') IS NULL OR
          requested_fingerprint IS NULL OR requested_fingerprint !~ '^[a-f0-9]{64}$' OR
          requested_usage_quantity IS NULL OR requested_usage_quantity < 0 OR
-         requested_usage_unit NOT IN ('operation','token','event') OR
+         requested_usage_unit IS NULL OR requested_usage_unit NOT IN ('operation','token','event') OR
          requested_result_fingerprint IS NULL OR requested_result_fingerprint !~ '^[a-f0-9]{64}$' OR
          requested_result IS NULL THEN
         RAISE EXCEPTION 'Agentic completion authorization or evidence invalid' USING ERRCODE = '42501';
