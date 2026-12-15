@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
-import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { AuthenticationError, getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import {
   createRinovyxAgenticApiKey,
   listRinovyxAgenticApiKeys,
@@ -45,7 +45,9 @@ function parseKeyInput(value: unknown): RinovyxAgenticApiKeyInput | null {
 }
 
 function sendFailure(response: Response, error: unknown): void {
-  if (error instanceof TenantAuthorizationError) {
+  if (error instanceof AuthenticationError) {
+    response.status(401).json({ error: "unauthorized" });
+  } else if (error instanceof TenantAuthorizationError) {
     response.status(404).json({ error: "tenant_not_found_or_forbidden" });
   } else if (error instanceof TenantPersistenceError) {
     response.status(503).json({ error: "tenant_service_unavailable" });
@@ -63,7 +65,7 @@ async function withManagementTransaction<Result>(
   work: (transaction: TenantTransaction, principal: NonNullable<ReturnType<typeof getAuthenticatedPrincipal>>) => Promise<Result>
 ): Promise<Result> {
   const principal = getAuthenticatedPrincipal(request);
-  if (!principal) throw new TenantAuthorizationError();
+  if (!principal) throw new AuthenticationError();
   return withTenantTransaction(pool, principal, tenantId, transaction => work(transaction, principal));
 }
 
@@ -87,7 +89,7 @@ export function createRinovyxAgenticApiKeyManagementRouter(pool: Pool): Router {
     }
     try {
       const keys = await withManagementTransaction(tenantPool, request, tenantId,
-        transaction => listRinovyxAgenticApiKeys(transaction, getAuthenticatedPrincipal(request)!));
+        (transaction, principal) => listRinovyxAgenticApiKeys(transaction, principal));
       response.status(200).json({ keys });
     } catch (error) { sendFailure(response, error); }
   });
