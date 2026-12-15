@@ -193,7 +193,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
 
     const inputSnapshot = snapshotBoundedPolicyData(input);
     if (!inputSnapshot.ok) return this.denied("Protected operation input is invalid.");
-    const safeInput = inputSnapshot.value as TInput;
+    const safeInput = structuredClone(inputSnapshot.value) as TInput;
     try {
       if (!registration.validateInput(safeInput)) return this.denied("Protected operation input is invalid.");
     } catch {
@@ -220,13 +220,13 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     let parentAbortListener: (() => void) | undefined;
     if (callerSignal) {
       callerAbortListener = () => operationController.abort();
-      callerSignal.addEventListener("abort", callerAbortListener, { once: true });
-      if (callerSignal.aborted) operationController.abort();
+      addSignalListener(callerSignal, callerAbortListener);
+      if (signalAborted(callerSignal)) operationController.abort();
     }
     if (parentSignal) {
       parentAbortListener = () => operationController.abort();
-      parentSignal.addEventListener("abort", parentAbortListener, { once: true });
-      if (parentSignal.aborted) operationController.abort();
+      addSignalListener(parentSignal, parentAbortListener);
+      if (signalAborted(parentSignal)) operationController.abort();
     }
 
     try {
