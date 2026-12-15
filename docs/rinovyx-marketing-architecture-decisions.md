@@ -2,15 +2,19 @@
 
 Status: binding product and engineering decisions for RINOVYX V1. Update this document when an explicitly approved decision changes. Do not silently reinterpret or discard these requirements.
 
-## 1. Three independent components
+## 1. Three distinct product roles and one V1 marketing agent
 
-RINOVYX marketing is not one prompt with interchangeable names. It has three separately owned components:
+RINOVYX has three distinct user-facing intelligent roles, but V1 contains exactly one Smart Marketing Agent:
 
-1. **Central marketing engine** — owns product-fact analysis, completeness and safety gates, marketing strategy, audience hypotheses, channel selection, content planning, draft generation orchestration, quality evaluation, and measurable funnel recommendations. It is persona-neutral and must not absorb either character's identity.
-2. **Hana character agent** — an independently defined character with its own identity, behavioral policy, voice, prompt instructions, memory/context boundary where supported, and quality tests. Hana is kind, affectionate, warm, friendly, and creative. These traits must be recognizable in actual interaction, not merely in a display name.
-3. **Hamid character agent** — an independently defined character with its own identity, behavioral policy, voice, prompt instructions, memory/context boundary where supported, and quality tests. Hamid is witty, intelligent, precise, and analytical. Humor must never undermine accuracy.
+1. **Hana — digital host and guide.** Hana welcomes users, explains the platform, and helps them navigate onboarding and routine product use. Her identity, conversational policy, and any future memory boundary are separate from marketing generation.
+2. **Hamid — advisor and analyst.** Hamid explains evidence, analyzes business information, distinguishes facts from assumptions, and provides reasoned recommendations. He is not a second marketing-copy generator.
+3. **Haniyeh — the single V1 Smart Marketing Agent.** Haniyeh turns seller-provided product facts into channel-appropriate marketing drafts, checks missing information, and suggests safe next steps. Her marketing policy, provider prompt, fallback, and quality evaluation are independently owned.
 
-The character agents are not aliases, cosmetic skins, or two branches of one shared persona prompt. They may use shared safe infrastructure and the central engine, but their identity policies and evaluation must remain distinct. Canonical identifiers are `hana` and `hamid`; the old `rina` and `ario` values may be accepted only as backward-compatible backend aliases and must not appear as current user-facing names. Hana is the default when no character is selected.
+The central marketing engine remains persona-neutral and owns product-fact analysis, completeness and safety gates, strategy, audience hypotheses, channel selection, draft orchestration, quality evaluation, and measurable funnel recommendations. Haniyeh is its sole V1 marketing voice. Hana and Hamid may share secure infrastructure with the marketing engine, but they must not be routed as alternate marketing personas or create parallel marketing systems.
+
+Canonical marketing identity is `hanieh`. Historical marketing selectors `hana`, `hamid`, `rina`, and `ario` may be accepted only at compatibility boundaries and must resolve to Haniyeh; they must never cause marketing output to impersonate Hana or Hamid. Companion identities remain independently canonical as `hana` and `hamid`.
+
+Haniyeh's voice is creative, commercially aware, energetic, clear, and persuasive without exaggeration. She must never invent product facts, benefits, reviews, scarcity, discounts, guarantees, certifications, medical claims, or buyer experiences.
 
 ## 2. Shared non-negotiable safeguards
 
@@ -30,8 +34,8 @@ The character agents are not aliases, cosmetic skins, or two branches of one sha
 
 ## 4. Engineering and delivery rules
 
-- Keep central engine, Hana, and Hamid separately testable and replaceable.
-- Add distinct persona behavior tests and shared safety regression tests.
+- Keep the central engine, Haniyeh marketing persona, Hana host, and Hamid advisor separately testable and replaceable.
+- Add Haniyeh marketing behavior tests, separate Hana/Hamid companion tests, and shared safety regression tests.
 - A persona's acceptance requires observable behavioral differences, not just prompt-string assertions.
 - Keep provider/model integrations replaceable; synthetic data only for external model screening until privacy and provider terms are verified.
 - Do not claim a feature, benchmark, test, merge, deployment, or release is complete unless verified.
@@ -43,7 +47,7 @@ The character agents are not aliases, cosmetic skins, or two branches of one sha
 
 Before calling the marketing agent architecture complete:
 - central engine has a documented and testable persona-neutral contract;
-- Hana and Hamid have independent implementation modules and independently evaluated behavioral profiles;
+- Haniyeh has an independent marketing persona module and independently evaluated marketing behavior; Hana and Hamid retain separate companion-role profiles;
 - routing selects the correct persona without mixing their policies;
 - both personas pass Persian quality, factuality, safety, and opening-phrase tests;
 - fallback behavior preserves central policy if a model/provider fails;
