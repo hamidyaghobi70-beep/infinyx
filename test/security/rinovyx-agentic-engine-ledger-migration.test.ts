@@ -19,6 +19,9 @@ describe("RINOVYX agentic engine operation ledger migration 096", () => {
     expect(sql).toContain("request_fingerprint");
     expect(sql).toContain("result_fingerprint");
     expect(sql).toContain("result jsonb");
+    expect(sql).toContain("rinovyx_agentic_engine_operation_events");
+    expect(sql).toContain("BEFORE UPDATE OR DELETE ON public.rinovyx_agentic_engine_operation_events");
+    expect(sql).toContain("INSERT INTO public.rinovyx_agentic_engine_operation_events");
     expect(sql).toContain("ENABLE ROW LEVEL SECURITY");
     expect(sql).toContain("FORCE ROW LEVEL SECURITY");
     expect(sql).toContain("REVOKE ALL ON public.rinovyx_agentic_engine_operations FROM PUBLIC, infinyx_app");
