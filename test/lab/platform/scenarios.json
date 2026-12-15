@@ -24,6 +24,12 @@
     "file": "test/lab/commerce-sandbox.test.ts"
   },
   {
+    "id": "production-domain-engines",
+    "group": "full-system",
+    "description": "Exercises the real local companion, marketing, sales-assistant, local-agent and growth engines with synthetic data.",
+    "file": "test/lab/production-domain-engines.test.ts"
+  },
+  {
     "id": "generic-scenario-runner",
     "group": "smoke",
     "description": "Generic typed scenarios, deterministic traces and cleanup.",
