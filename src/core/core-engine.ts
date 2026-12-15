@@ -539,6 +539,10 @@ export class CoreEngine {
             // Memory revocation owns its own timeout classification after the
             // stop hook has settled; do not misreport it as a stop-hook timeout.
             if (this.cleanupPhase.get(moduleId) !== "stop") return;
+            // A stop hook that outlives the shutdown budget must not retain an
+            // open memory capability while its completion is unresolved.
+            const memory = this.moduleMemory.get(moduleId);
+            if (memory) void revokeGuardedMemoryPort(memory, deadlineAt).catch(() => undefined);
             reject(new CoreError(
               "MODULE_STOP_TIMEOUT",
               "A module stop hook did not settle before the shared shutdown deadline."
@@ -562,6 +566,8 @@ export class CoreEngine {
       return;
     }
     if (deadlineAt !== undefined && performance.now() >= deadlineAt && module.stop) {
+      const memory = this.moduleMemory.get(module.id);
+      if (memory) void revokeGuardedMemoryPort(memory, deadlineAt).catch(() => undefined);
       throw new CoreError(
         "MODULE_STOP_TIMEOUT",
         "A module stop hook could not start before the shared shutdown deadline."
