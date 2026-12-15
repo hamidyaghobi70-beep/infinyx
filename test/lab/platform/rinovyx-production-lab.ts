@@ -2,6 +2,7 @@ import { AgentModule } from "../../../src/agent/agent-module.js";
 import { createAgentModuleIntelligencePort } from "../../../src/agent/intelligence-agent-port.js";
 import { IntelligenceCore, type IntelligenceAuthorizationPort } from "../../../src/core/intelligence-core.js";
 import { createRinovyxIntelligenceAgentPorts } from "../../../src/core/rinovyx-intelligence-agent-ports.js";
+import { RinovyxCompanionConversation } from "../../../src/core/rinovyx-companion/conversation.js";
 import type { ModelPort } from "../../../src/agent/model-port.js";
 import { CoreEngine } from "../../../src/core/core-engine.js";
 import { createCoreEngineLabAdapter } from "./core-engine-adapter.js";
@@ -33,7 +34,14 @@ export function createRinovyxProductionLab(options: RinovyxProductionLabOptions 
   const agent = new AgentModule({ modelPort });
   core.register(agent);
   const intelligenceCore = new IntelligenceCore(
-    [createAgentModuleIntelligencePort(agent), ...createRinovyxIntelligenceAgentPorts()],
+    [createAgentModuleIntelligencePort(agent), ...createRinovyxIntelligenceAgentPorts({
+      companionConversation: new RinovyxCompanionConversation({
+        provider: {
+          generate: async () => ({ text: "پاسخ قطعی آزمایشگاه", inputTokens: 10, outputTokens: 8, providerModel: "deterministic-lab" })
+        },
+        budget: { maxEstimatedTurnCost: 1, estimateCost: () => 0 }
+      })
+    })],
     options.authorization ?? {
       authorize: async (request) =>
         request.principalId === "lab-principal" &&
