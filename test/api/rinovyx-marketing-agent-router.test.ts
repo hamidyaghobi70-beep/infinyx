@@ -18,9 +18,67 @@ const unavailablePool = {
 
 function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId, productDescription = "توضیحات معتبر و کافی برای معرفی محصول آزمایشی") {
   const statements: string[] = [];
+  const agenticOperations = new Map<string, {
+    reservationId: string; operationId: string; fingerprint: string; state: string;
+    result?: unknown; usageQuantity?: string; usageUnit?: string;
+  }>();
   const client = {
     query: async (sql: string, values?: readonly unknown[]) => {
       statements.push(sql);
+      if (sql.includes("rinovyx_agentic_engine_reserve")) {
+        const operationId = String(values?.[1]);
+        const idempotencyKey = String(values?.[2]);
+        const fingerprint = String(values?.[4]);
+        const requestedReservationId = String(values?.[5]);
+        const existing = agenticOperations.get(idempotencyKey);
+        if (existing) {
+          if (existing.operationId !== operationId || existing.fingerprint !== fingerprint) {
+            throw new Error("Agentic operation idempotency or fingerprint conflict");
+          }
+          return { rows: [{ reservation_id: existing.reservationId, replay: true }], rowCount: 1 };
+        }
+        agenticOperations.set(idempotencyKey, {
+          reservationId: requestedReservationId, operationId, fingerprint, state: "RESERVED"
+        });
+        return { rows: [{ reservation_id: requestedReservationId, replay: false }], rowCount: 1 };
+      }
+      if (sql.includes("rinovyx_agentic_engine_mark_dispatched")) {
+        const reservationId = String(values?.[1]);
+        const operation = [...agenticOperations.values()].find(item => item.reservationId === reservationId);
+        if (!operation || operation.fingerprint !== String(values?.[2])) throw new Error("Agentic operation not found");
+        if (operation.state !== "RESERVED") return { rows: [{ dispatched: false }], rowCount: 1 };
+        operation.state = "DISPATCHED";
+        return { rows: [{ dispatched: true }], rowCount: 1 };
+      }
+      if (sql.includes("rinovyx_agentic_engine_complete")) {
+        const reservationId = String(values?.[1]);
+        const operation = [...agenticOperations.values()].find(item => item.reservationId === reservationId);
+        if (!operation || operation.fingerprint !== String(values?.[2])) throw new Error("Agentic operation not found");
+        operation.state = "COMPLETED";
+        operation.usageQuantity = String(values?.[3]);
+        operation.usageUnit = String(values?.[4]);
+        operation.result = JSON.parse(String(values?.[6]));
+        return { rows: [], rowCount: 1 };
+      }
+      if (sql.includes("rinovyx_agentic_engine_get_completed")) {
+        const operation = [...agenticOperations.values()].find(item =>
+          item.operationId === String(values?.[1]) && item.fingerprint === String(values?.[2]) && item.state === "COMPLETED"
+        );
+        return operation ? {
+          rows: [{
+            result: operation.result,
+            usage_quantity: operation.usageQuantity,
+            usage_unit: operation.usageUnit
+          }],
+          rowCount: 1
+        } : { rows: [], rowCount: 0 };
+      }
+      if (sql.includes("rinovyx_agentic_engine_mark_unknown")) {
+        const reservationId = String(values?.[1]);
+        const operation = [...agenticOperations.values()].find(item => item.reservationId === reservationId);
+        if (operation) operation.state = "UNKNOWN_OUTCOME";
+        return { rows: [], rowCount: 1 };
+      }
       if (sql.includes("infinyx_get_current_tenant_membership")) {
         const matchesTenant = values?.[0] === allowedTenantId;
         return {
