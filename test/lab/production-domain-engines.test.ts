@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { respondLocally } from "../../src/core/rinovyx-companion/local-responder.js";
+import { createRinovyxAcquisitionFollowUpPlan } from "../../src/core/rinovyx-acquisition-follow-up-agent.js";
 import { RinovyxCompanionConversation } from "../../src/core/rinovyx-companion/conversation.js";
 
 import { buildRinovyxGrowthUrl, createRinovyxQrSvg, parseRinovyxGrowthTouch, recordRinovyxAttribution } from "../../src/core/rinovyx-growth-engine.js";
@@ -26,7 +27,8 @@ const product = {
 describe("production RINOVYX domain engines in the local lab", () => {
   it("boots one unified lab composition with CoreEngine and every discovered domain engine", async () => {
     const lab = createRinovyxProductionLab();
-    expect(lab.engineIds).toHaveLength(7);
+    expect(lab.engineIds).toHaveLength(8);
+    expect(lab.engineIds).toContain("acquisition-follow-up-engine");
     expect(lab.integrationGaps.map((gap) => gap.id)).toEqual([
       "intelligence-core",
       "hamid-hana-companion-identity"
@@ -62,6 +64,7 @@ describe("production RINOVYX domain engines in the local lab", () => {
     expect(started.plan.capabilities).toContain("growth-attribution");
     expect(started.plan.capabilities).toContain("companion-conversation");
     const stopped = await harness.stop();
+    expect(started.plan.capabilities).toContain("recovery-suggestion");
     expect(stopped.stoppedModules).toEqual([...adapters].map((engine) => engine.id).reverse());
   });
 
@@ -124,7 +127,25 @@ describe("production RINOVYX domain engines in the local lab", () => {
     expect(result.variants).toHaveLength(3);
   });
 
-  it("executes real growth attribution and QR generation with synthetic tenant data", () => {
+
+  it("executes acquisition follow-up planning without creating tasks or sending messages", () => {
+    const result = createRinovyxAcquisitionFollowUpPlan({
+      customerName: "مخاطب نمونه",
+      recordType: "lead",
+      source: "instagram",
+      createdAt: "2026-12-15T08:00:00.000Z",
+      now: "2026-12-15T10:00:00.000Z",
+      openFollowUpCount: 0,
+      lastCompletedFollowUpAt: null,
+      hasOrder: false
+    });
+    expect(result.capability).toBe("recovery");
+    expect(result.priority).toBe("high");
+    expect(result.sellerApprovalRequired).toBe(true);
+    expect(result.taskCreated).toBe(false);
+    expect(result.messageSent).toBe(false);
+  });
+\n  it("executes real growth attribution and QR generation with synthetic tenant data", () => {
     const code = "ABCDEFGHJKLMNPQR";
     const url = buildRinovyxGrowthUrl({
       tenantId,
