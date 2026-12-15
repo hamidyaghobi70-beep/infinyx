@@ -8,10 +8,15 @@ import {
 } from "./agent-contracts.js";
 import { AgentRuntime } from "./agent-runtime.js";
 import { DisabledModelPort, type ModelPort } from "./model-port.js";
+import type { AuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import type { AgentTaskScope } from "./namespaced-agent-task-store.js";
+import { DurableAgentTaskExecutor, type DurableAgentTaskPersistence } from "./durable-agent-task-executor.js";
 
 export interface AgentModuleOptions {
   readonly modelPort?: ModelPort;
   readonly runtime?: AgentRuntimeOptions;
+  /** Optional PostgreSQL-backed metadata persistence. No provider or queue is created. */
+  readonly taskPersistence?: DurableAgentTaskPersistence;
 }
 
 /**
@@ -22,6 +27,7 @@ export class AgentModule implements CoreModule {
   readonly id = AGENT_MODULE_ID;
   readonly version = AGENT_MODULE_VERSION;
   private readonly runtime: AgentRuntime;
+  private readonly durableExecutor?: DurableAgentTaskExecutor;
   private initialized = false;
   private started = false;
   private shutdownSignal: AbortSignal | undefined;
@@ -33,6 +39,7 @@ export class AgentModule implements CoreModule {
 
   constructor(options: AgentModuleOptions = {}) {
     this.runtime = new AgentRuntime(options.modelPort ?? new DisabledModelPort(), options.runtime);
+    if (options.taskPersistence) this.durableExecutor = new DurableAgentTaskExecutor(options.taskPersistence);
   }
 
   async initialize(context: ModuleContext): Promise<void> {
@@ -61,6 +68,27 @@ export class AgentModule implements CoreModule {
 
   execute(request: AgentTaskRequest | unknown): Promise<AgentTaskResult> {
     return this.runtime.execute(request);
+  }
+
+  executeDurable(
+    request: AgentTaskRequest | unknown,
+    principal: AuthenticatedPrincipal,
+    scope: AgentTaskScope
+  ): Promise<AgentTaskResult> {
+    if (!this.durableExecutor) {
+      return Promise.resolve({
+        status: "error",
+        taskId: typeof request === "object" && request !== null &&
+          "taskId" in request && typeof request.taskId === "string" ? request.taskId : "unknown",
+        code: "TASK_PERSISTENCE_NOT_CONFIGURED"
+      });
+    }
+    return this.durableExecutor.execute(
+      principal,
+      scope,
+      request as AgentTaskRequest,
+      () => this.runtime.execute(request)
+    );
   }
 
   getTaskStatus(taskId: string) {
