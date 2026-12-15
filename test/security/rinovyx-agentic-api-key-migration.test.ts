@@ -35,7 +35,9 @@ describe("RINOVYX Agentic API key lifecycle migration 098", () => {
     expect(sql).toContain("current_setting('app.tenant_id',true) IS DISTINCT FROM requested_tenant_id");
     expect(sql).toContain("current_setting('app.user_id',true) IS DISTINCT FROM requested_actor::text");
     expect(sql).toContain("rinovyx_agentic_api_key_create");
-    expect(sql).toContain("requested_key_id !~ '^[a-f0-9]{24}
+    expect(sql).toContain("requested_key_id !~ '^[a-f0-9]{24}$' OR");
+    expect(sql).toContain("requested_event_type NOT IN ('CREATED','ROTATED') THEN");
+    expect(sql).not.toContain("invalid' USING ERRCODE='42501';$' OR");
     expect(sql).toContain("rinovyx_agentic_api_key_revoke");
     expect(sql).toContain("rinovyx_agentic_api_key_list");
     expect(sql).toContain("requested_key_id !~ '^[a-f0-9]{24}$' THEN");
