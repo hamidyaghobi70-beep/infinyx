@@ -34,7 +34,7 @@ export class ScriptedModelPort implements ModelPort {
   constructor(private readonly steps: readonly ModelStep[]) {}
 
   async complete(request: ModelCompletionRequest): Promise<string> {
-    const taskId = request.prompt.match(/User task:\n([\s\S]*)$/u)?.[1]?.slice(0, 64) ?? "unidentified";
+    const callIndex = this.requests.length + 1;
     this.requests.push(request);
     this.trace.push({ event: "model.started", callIndex, at: Date.now(), aborted: request.signal.aborted });
     const step = this.steps[this.requests.length - 1];
