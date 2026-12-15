@@ -1,6 +1,7 @@
 import { AgentModule } from "../../../src/agent/agent-module.js";
 import { createAgentModuleIntelligencePort } from "../../../src/agent/intelligence-agent-port.js";
 import { IntelligenceCore, type IntelligenceAuthorizationPort } from "../../../src/core/intelligence-core.js";
+import { createRinovyxIntelligenceAgentPorts } from "../../../src/core/rinovyx-intelligence-agent-ports.js";
 import type { ModelPort } from "../../../src/agent/model-port.js";
 import { CoreEngine } from "../../../src/core/core-engine.js";
 import { createCoreEngineLabAdapter } from "./core-engine-adapter.js";
@@ -32,7 +33,7 @@ export function createRinovyxProductionLab(options: RinovyxProductionLabOptions 
   const agent = new AgentModule({ modelPort });
   core.register(agent);
   const intelligenceCore = new IntelligenceCore(
-    [createAgentModuleIntelligencePort(agent)],
+    [createAgentModuleIntelligencePort(agent), ...createRinovyxIntelligenceAgentPorts()],
     options.authorization ?? {
       authorize: async (request) =>
         request.principalId === "lab-principal" &&
