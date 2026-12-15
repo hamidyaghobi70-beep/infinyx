@@ -49,8 +49,10 @@ describe("DurableAgentTaskExecutor", () => {
   });
 
   it("does not dispatch when durable reservation is not confirmed", async () => {
-    const { persistence } = persistenceMock();
-    vi.mocked(persistence.create).mockResolvedValue({ status: "conflict", currentRevision: 1 });
+    const persistence: DurableAgentTaskPersistence = {
+      create: vi.fn(async () => ({ status: "conflict" as const, currentRevision: 1 })),
+      update: vi.fn(async () => ({ status: "updated" as const, revision: 2 }))
+    };
     const dispatch = vi.fn(async () => ({
       status: "completed" as const,
       taskId: "task-conflict",
