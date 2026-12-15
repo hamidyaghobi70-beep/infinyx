@@ -31,7 +31,7 @@ describe("production RINOVYX domain engines in the local lab", () => {
     expect(lab.engineIds).toHaveLength(9);
     expect(lab.engineIds).toContain("analytics-engine");
     expect(lab.engineIds).toContain("acquisition-follow-up-engine");
-    expect(lab.integrationGaps.map((gap) => gap.id)).toEqual(["hamid-hana-companion-identity"]);
+    expect(lab.integrationGaps).toHaveLength(0);
     const started = await lab.harness.start();
     expect(started.startedModules).toEqual(lab.engineIds);
     expect(lab.core.state).toBe("running");
