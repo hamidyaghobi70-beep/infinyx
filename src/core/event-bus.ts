@@ -1,3 +1,4 @@
+import { types } from "node:util";
 import type { EventBusPort, EventEnvelope, EventHandler } from "./contracts.js";
 import { snapshotBoundedPolicyData } from "./policy-input-snapshot.js";
 
@@ -20,8 +21,8 @@ export class InMemoryEventBus implements EventBusPort {
 
   subscribe<TPayload>(type: string, handler: EventHandler<TPayload>): () => void {
     validateEventType(type);
-    if (typeof handler !== "function") {
-      throw new TypeError("Event handler must be a function.");
+    if (typeof handler !== "function" || types.isProxy(handler)) {
+      throw new TypeError("Event handler must be a non-Proxy function.");
     }
 
     const bucket = this.handlers.get(type) ?? new Set<EventHandler<unknown>>();
