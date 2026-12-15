@@ -8,6 +8,8 @@
   const status = document.getElementById("status");
   let csrfToken = "";
   let busy = false;
+  let activeTenantId = "";
+  let pendingRequestId = "";
   const history = [];
 
   function addMessage(kind, label, value) {
@@ -33,6 +35,19 @@
         return;
       }
       csrfToken = session.csrfToken;
+      const workspaceResponse = await fetch("/api/workspaces", { credentials: "same-origin", cache: "no-store" });
+      if (!workspaceResponse.ok) throw new Error("workspace_unavailable");
+      const workspaceData = await workspaceResponse.json();
+      const workspaces = Array.isArray(workspaceData.workspaces) ? workspaceData.workspaces : [];
+      const selector = document.getElementById("workspaceSelect");
+      if (!workspaces.length) throw new Error("no_workspace");
+      for (const workspace of workspaces) {
+        if (typeof workspace.tenantId !== "string" || typeof workspace.name !== "string") continue;
+        const option = document.createElement("option"); option.value = workspace.tenantId; option.textContent = workspace.name; selector.append(option);
+      }
+      activeTenantId = selector.value;
+      selector.addEventListener("change", () => { activeTenantId = selector.value; });
+      selector.hidden = workspaces.length < 2;
       chat.hidden = false;
       status.textContent = "ورود امن برقرار است";
     } catch {
@@ -43,7 +58,8 @@
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const message = input.value.trim();
-    if (!message || busy || !csrfToken) return;
+    if (!message || busy || !csrfToken || !activeTenantId) return;
+    if (!pendingRequestId) pendingRequestId = crypto.randomUUID();
     busy = true;
     send.disabled = true;
     chat.setAttribute("aria-busy", "true");
@@ -56,7 +72,7 @@
         credentials: "same-origin",
         cache: "no-store",
         headers: { "Content-Type": "application/json", "X-Infinyx-CSRF": csrfToken },
-        body: JSON.stringify({ characterId: "hana", message, recentHistory: history.slice(-12) })
+        body: JSON.stringify({ characterId: "hana", message, recentHistory: history.slice(-12), tenantId: activeTenantId, requestId: pendingRequestId })
       });
       const result = await response.json().catch(() => ({}));
       if (response.status === 401 || response.status === 403) {
@@ -73,6 +89,7 @@
           ? "محدودیت موقت درخواست یا بودجه فعال شده است. کمی بعد دوباره امتحان کن."
           : "فعلاً امکان پاسخ‌گویی وجود ندارد. دوباره تلاش کن.");
       }
+      pendingRequestId = "";
       addMessage("assistant", "هانا · مدل زبانی", result.reply);
       history.push({ role: "user", content: message }, { role: "assistant", content: result.reply });
       if (history.length > 12) history.splice(0, history.length - 12);
