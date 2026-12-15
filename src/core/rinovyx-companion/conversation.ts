@@ -162,7 +162,7 @@ export class RinovyxCompanionConversation {
         return { characterId: character.id, characterName: character.displayName, reply: "فضای کاری یا شناسهٔ امن درخواست مشخص نیست.", modelTier: null, status: "provider_unavailable", usageRecorded: false };
       }
       const requestFingerprint = createHash("sha256").update(JSON.stringify({
-        tenantId: request.tenantId, userId: request.userId, characterId: request.characterId, message, history
+        tenantId: request.tenantId, userId: request.userId, characterId: request.characterId, message
       })).digest("hex");
       try {
         reservation = await ledger.reserve({ principal: request.principal, tenantId: request.tenantId, requestId: request.requestId, requestFingerprint });
