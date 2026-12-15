@@ -2,7 +2,7 @@
 
 ## Purpose
 
-An offline-first, extensible sandbox for repeatable experiments against implemented RINOVYX foundations. It runs in the repository's Vitest process. It is not a public application server and does not connect to production data or external model services.
+An offline-first, extensible lab for repeatable experiments against implemented RINOVYX foundations. The deterministic unit harness runs in Vitest; the Linux OS execution backend launches approved test commands in a separate bubblewrap namespace. It is not a public application server and does not connect to production data or external model services.
 
 ## Commands
 
