@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { types } from "node:util";
 import type {
   PolicyEngine,
   PolicyEvaluationOptions,
@@ -11,6 +12,7 @@ import type {
   ProtectedOperationResult
 } from "./contracts.js";
 import { isValidPolicyDecision, isValidPolicyRequest } from "./fail-closed-policy-engine.js";
+import { snapshotBoundedPolicyData } from "./policy-input-snapshot.js";
 
 const handleBrand: unique symbol = Symbol("ProtectedOperationHandle");
 
@@ -26,55 +28,89 @@ interface RegisteredOperation<TInput = unknown, TOutput = unknown> {
   readonly handler: (input: TInput, context: ProtectedOperationContext) => TOutput | Promise<TOutput>;
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+function snapshotProtectedOptions(value: unknown): PolicyEvaluationOptions | undefined {
+  if (value === undefined) return Object.freeze({});
+  if (typeof value !== "object" || value === null || types.isProxy(value) || Array.isArray(value)) {
+    return undefined;
+  }
   const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
-
-/** Clone a policy context without invoking getters; reject cycles and exotic values. */
-function cloneContextValue(value: unknown, ancestors: WeakSet<object>): unknown {
-  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value !== "object") throw new TypeError("Policy context contains a non-cloneable value.");
-  if (ancestors.has(value)) throw new TypeError("Policy context cycles are not supported.");
-  ancestors.add(value);
-  try {
-    if (Array.isArray(value)) {
-      const result = value.map((item) => cloneContextValue(item, ancestors));
-      return result;
-    }
-    if (!isPlainRecord(value)) throw new TypeError("Policy context must contain only plain records and arrays.");
-    if (Object.getOwnPropertySymbols(value).length) throw new TypeError("Policy context symbol keys are not supported.");
-    const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-    for (const key of Object.keys(value)) {
-      const descriptor = Object.getOwnPropertyDescriptor(value, key);
-      if (!descriptor || !("value" in descriptor) || !descriptor.enumerable) {
-        throw new TypeError("Policy context accessors and hidden properties are not supported.");
+  if (prototype !== Object.prototype && prototype !== null) return undefined;
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const allowed = new Set(["signal", "parentSignal", "deadlineAt"]);
+  const result: { signal?: AbortSignal; parentSignal?: AbortSignal; deadlineAt?: number } = {};
+  for (const key of Reflect.ownKeys(descriptors)) {
+    if (typeof key !== "string" || !allowed.has(key)) return undefined;
+    const descriptor = descriptors[key];
+    if (!descriptor || !descriptor.enumerable ||
+        !Object.prototype.hasOwnProperty.call(descriptor, "value")) return undefined;
+    const field: unknown = descriptor.value;
+    if (key === "signal" || key === "parentSignal") {
+      if (field !== undefined &&
+          (typeof field !== "object" || field === null || types.isProxy(field) ||
+           !(field instanceof AbortSignal))) return undefined;
+      if (field !== undefined) {
+        if (key === "signal") result.signal = field as AbortSignal;
+        else result.parentSignal = field as AbortSignal;
       }
-      result[key] = cloneContextValue(descriptor.value, ancestors);
+    } else {
+      if (field !== undefined && (typeof field !== "number" || !Number.isFinite(field))) return undefined;
+      if (field !== undefined) result.deadlineAt = field as number;
     }
-    return result;
-  } finally {
-    ancestors.delete(value);
   }
+  return Object.freeze(result);
 }
 
-function deepFreeze<T>(value: T): T {
-  if (typeof value !== "object" || value === null || Object.isFrozen(value)) return value;
-  for (const key of Reflect.ownKeys(value)) {
-    const child = (value as Record<PropertyKey, unknown>)[key];
-    deepFreeze(child);
-  }
-  return Object.freeze(value);
+function signalAborted(signal: AbortSignal): boolean {
+  const getter = Object.getOwnPropertyDescriptor(AbortSignal.prototype, "aborted")?.get;
+  return getter ? Reflect.apply(getter, signal, []) as boolean : true;
 }
 
-function snapshotPolicyContext(value: unknown): PolicyRequest["context"] | undefined {
-  if (value === undefined) return undefined;
-  if (!isPlainRecord(value)) throw new TypeError("Policy context must be a plain object.");
-  const cloned = cloneContextValue(value, new WeakSet<object>());
-  if (!isPlainRecord(cloned)) throw new TypeError("Policy context snapshot is invalid.");
-  return deepFreeze(cloned) as PolicyRequest["context"];
+function addSignalListener(signal: AbortSignal, listener: () => void): void {
+  Reflect.apply(EventTarget.prototype.addEventListener, signal, ["abort", listener, { once: true }]);
+}
+
+function removeSignalListener(signal: AbortSignal, listener: () => void): void {
+  Reflect.apply(EventTarget.prototype.removeEventListener, signal, ["abort", listener]);
+}
+
+function snapshotRegistration<TInput, TOutput>(
+  definition: ProtectedOperationDefinition<TInput, TOutput>
+): RegisteredOperation<TInput, TOutput> {
+  if (typeof definition !== "object" || definition === null || types.isProxy(definition)) {
+    throw new TypeError("Protected operation registration must be a non-Proxy data record.");
+  }
+  const prototype = Object.getPrototypeOf(definition);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError("Protected operation registration must be a plain data record.");
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(definition);
+  const allowed = new Set(["id", "action", "resource", "validateInput", "handler"]);
+  const values: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const key of Reflect.ownKeys(descriptors)) {
+    if (typeof key !== "string" || !allowed.has(key)) {
+      throw new TypeError("Protected operation registration contains unsupported properties.");
+    }
+    const descriptor = descriptors[key];
+    if (!descriptor || !descriptor.enumerable ||
+        !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw new TypeError("Protected operation registration requires own enumerable data properties.");
+    }
+    values[key] = descriptor.value;
+  }
+  if (typeof values.id !== "string" || !/^[a-z][a-z0-9._-]{0,127}$/.test(values.id) ||
+      typeof values.action !== "string" || !values.action.trim() || values.action.length > 128 ||
+      typeof values.resource !== "string" || !values.resource.trim() || values.resource.length > 512 ||
+      typeof values.validateInput !== "function" || types.isProxy(values.validateInput) ||
+      typeof values.handler !== "function" || types.isProxy(values.handler)) {
+    throw new TypeError("Protected operation registration is invalid.");
+  }
+  return Object.freeze({
+    id: values.id,
+    action: values.action,
+    resource: values.resource,
+    validateInput: values.validateInput as (value: unknown) => value is TInput,
+    handler: values.handler as (input: TInput, context: ProtectedOperationContext) => TOutput | Promise<TOutput>
+  });
 }
 
 /**
@@ -115,20 +151,11 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
   }
 
   register<TInput, TOutput>(definition: ProtectedOperationDefinition<TInput, TOutput>): ProtectedOperationHandle<TInput, TOutput> {
-    if (!definition || typeof definition.id !== "string" || !definition.id.trim() ||
-      typeof definition.action !== "string" || !definition.action.trim() ||
-      typeof definition.resource !== "string" || !definition.resource.trim() ||
-      typeof definition.validateInput !== "function" || typeof definition.handler !== "function") {
-      throw new TypeError("Protected operation registration is invalid.");
-    }
-    if (this.operationIds.has(definition.id)) throw new TypeError("Protected operation ID is already registered.");
-    const handle: InternalHandle = Object.freeze({ id: definition.id, [handleBrand]: true as const });
-    const registration: RegisteredOperation<TInput, TOutput> = Object.freeze({
-      id: definition.id, action: definition.action, resource: definition.resource,
-      validateInput: definition.validateInput, handler: definition.handler
-    });
+    const registration = snapshotRegistration(definition);
+    if (this.operationIds.has(registration.id)) throw new TypeError("Protected operation ID is already registered.");
+    const handle: InternalHandle = Object.freeze({ id: registration.id, [handleBrand]: true as const });
     this.registrations.set(handle, registration as RegisteredOperation);
-    this.operationIds.add(definition.id);
+    this.operationIds.add(registration.id);
     return handle;
   }
 
@@ -143,38 +170,42 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       ? this.registrations.get(operation as object) as RegisteredOperation<TInput, TOutput> | undefined
       : undefined;
     if (!registration) return this.denied("Unknown or unregistered protected operation.");
-    if (!caller || typeof caller !== "object") return this.denied("Protected operation caller request is invalid.");
-
-    let actorId: unknown;
-    let callerContext: unknown;
-    try {
-      actorId = caller.actorId;
-      callerContext = caller.context;
-    } catch {
-      return this.denied("Protected operation caller request could not be read.");
+    if (!caller || typeof caller !== "object" || types.isProxy(caller)) {
+      return this.denied("Protected operation caller request is invalid.");
     }
-
-    let snapshot: PolicyRequest["context"] | undefined;
-    try {
-      snapshot = snapshotPolicyContext(callerContext);
-    } catch {
-      return this.denied("Protected operation policy context is invalid or non-cloneable.");
+    const callerSnapshot = snapshotBoundedPolicyData(caller);
+    if (!callerSnapshot.ok || typeof callerSnapshot.value !== "object" ||
+        callerSnapshot.value === null || Array.isArray(callerSnapshot.value)) {
+      return this.denied("Protected operation caller request is invalid.");
     }
+    const callerRecord = callerSnapshot.value as Record<string, unknown>;
+    const actorId = callerRecord.actorId;
+    const callerContext = callerRecord.context;
     const policyRequestCandidate = {
-      actorId, action: registration.action, resource: registration.resource,
-      ...(snapshot === undefined ? {} : { context: snapshot })
+      actorId,
+      action: registration.action,
+      resource: registration.resource,
+      ...(callerContext === undefined ? {} : { context: callerContext })
     };
-    if (!isValidPolicyRequest(policyRequestCandidate)) return this.denied("Protected operation caller request is invalid.");
+    if (!isValidPolicyRequest(policyRequestCandidate)) {
+      return this.denied("Protected operation caller request is invalid.");
+    }
 
+    const inputSnapshot = snapshotBoundedPolicyData(input);
+    if (!inputSnapshot.ok) return this.denied("Protected operation input is invalid.");
+    const safeInput = inputSnapshot.value as TInput;
     try {
-      if (!registration.validateInput(input)) return this.denied("Protected operation input is invalid.");
+      if (!registration.validateInput(safeInput)) return this.denied("Protected operation input is invalid.");
     } catch {
       return this.denied("Protected operation input validation failed.");
     }
 
-    const callerSignal = options?.signal;
-    const parentSignal = options?.parentSignal;
-    if (callerSignal?.aborted || parentSignal?.aborted) {
+    const safeOptions = snapshotProtectedOptions(options);
+    if (!safeOptions) return this.denied("Protected operation options are invalid.");
+    const callerSignal = safeOptions.signal;
+    const parentSignal = safeOptions.parentSignal;
+    if ((callerSignal && signalAborted(callerSignal)) ||
+        (parentSignal && signalAborted(parentSignal))) {
       return this.denied("Protected operation was cancelled before authorization.");
     }
 
@@ -206,7 +237,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       try {
         decision = await this.policy.evaluate(policyRequestCandidate, {
           signal: operationController.signal,
-          ...(options?.deadlineAt === undefined ? {} : { deadlineAt: options.deadlineAt })
+          ...(safeOptions.deadlineAt === undefined ? {} : { deadlineAt: safeOptions.deadlineAt })
         });
       } catch {
         return this.denied("Policy evaluation failed; protected operation denied.");
@@ -226,7 +257,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       const settled = new Promise<void>((resolve) => { settleInvocation = resolve; });
       this.activeHandlers.set(invocationId, { controller: operationController, settled });
       try {
-        const value = await registration.handler(input, Object.freeze({
+        const value = await registration.handler(safeInput, Object.freeze({
           operationId: invocationId,
           operationDefinitionId: registration.id,
           signal: operationController.signal
@@ -239,8 +270,8 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     } catch {
       return { status: "failed", reason: "Protected operation handler failed." };
     } finally {
-      if (callerSignal && callerAbortListener) callerSignal.removeEventListener("abort", callerAbortListener);
-      if (parentSignal && parentAbortListener) parentSignal.removeEventListener("abort", parentAbortListener);
+      if (callerSignal && callerAbortListener) removeSignalListener(callerSignal, callerAbortListener);
+      if (parentSignal && parentAbortListener) removeSignalListener(parentSignal, parentAbortListener);
     }
   }
 
