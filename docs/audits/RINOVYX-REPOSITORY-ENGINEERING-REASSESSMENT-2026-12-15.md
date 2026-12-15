@@ -110,7 +110,7 @@ These are positive engineering foundations, not proof that every test passes or 
 4. Replaced the obsolete root README with a truthful project and release-status description.
 5. Added `docs/README.md` as a documentation entry point.
 6. Added this exact-snapshot reassessment.
-7. Pinned all first-party GitHub Actions in the seven workflows to immutable commit SHAs resolved from their official v4 refs.
+7. Upgraded checkout v6, setup-node v7, and upload-artifact v6 to Node 24 runtimes and pinned each to immutable commit SHAs. The observed GitHub-hosted runner was 2.338.2, above checkout v6's 2.329.0 minimum.
 8. Added `SECURITY.md` and `CONTRIBUTING.md` without inventing a license or assigning unverified code ownership.
 9. Added an evidence-focused pull request template and linked the governance documents from the README and documentation index.
 
@@ -123,6 +123,8 @@ The first PR validation exposed several defects on its target development branch
 1. Migration 098 contained a malformed API-key validation predicate and a duplicated trailing SQL fragment. The malformed predicate caused PostgreSQL syntax errors in the historical migration upgrade, RLS integration setup, and Keycloak/BFF integration setup. The final corrected predicate is in commit `3feaf18b6bba192c525a186f8584364cae49175c`, preserving the stricter label, scope, expiry and rotation checks. The earlier `c64f23faa39888af44e917bf69258684c19ce6cd` commit is an intermediate repair and is superseded.
 2. The private buyer-contact PostgreSQL integration tests created tenants after migration 097 began seeding agentic quota policy rows, but their cleanup did not remove the dependent quota usage/policy rows first. Five tests consequently failed during fixture cleanup. Cleanup now removes the tenant's quota usage and policy rows before deleting the tenant in commit `098a2db415ac85bce8a19e9785ae8158cfc28a93`.
 3. Added explicit migration-SQL assertions in commit `6104e1d2e095ab8545b9df307f76c94b677618e7`; corrected the assertion file's syntax in commit `ee6f2c82f351ff51d142f3a023117118f1e43a93`, then removed a duplicated trailing test fragment in commit `5e68187cacb73ec41a1554ddc930366373e0bc89` after CI caught the remaining parse error.
+6. CI logs showed that the pinned v4 actions still declared Node 20. All 24 first-party action references across the seven workflows now use Node 24-native checkout v6, setup-node v7, and upload-artifact v6 with immutable SHA pins. The observed runner version was 2.338.2, above the documented checkout v6 minimum of 2.329.0.
+
 5. The same quota fixture cleanup is also included in this repository-hygiene branch in commit `08f43808cbdf57b7f88facc3050b7c9d7197f110`, so its push-only PostgreSQL RLS workflow does not depend on the target branch to supply the fix.
 
 4. The companion API's custom rate-limit key used raw `request.ip` as its fallback. `express-rate-limit` v8 warned that this can allow IPv6 address rotation to evade limits. The fallback now uses `ipKeyGenerator`, while authenticated users retain a namespaced account-ID key, in commit `a92d876920bc9df60ed826cbaf12e24974788d8a`. An IPv6 subnet-normalization regression test was added in commit `b3a9807ddf7f562293215c749066c9f67e73d8f8`.
