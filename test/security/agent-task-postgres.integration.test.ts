@@ -48,6 +48,7 @@ postgresDescribe("PostgreSQL agent task persistence", () => {
   afterAll(async () => {
     if (adminPool) {
       for (const tenantId of [tenantA, tenantB, tenantDenied]) {
+        await adminPool.query("DELETE FROM public.rinovyx_agent_task_records WHERE tenant_id = $1", [tenantId]);
         await adminPool.query("DELETE FROM tenant_memberships WHERE tenant_id = $1", [tenantId]);
         await adminPool.query("DELETE FROM tenants WHERE id = $1", [tenantId]);
       }
