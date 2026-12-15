@@ -65,6 +65,7 @@ describe("RinovyxLocalAgentOrchestrator", () => {
     expect(result.productEvidence?.readiness).toBe("ready");
     expect(result.productEvidence?.sellerClaims.map(fact => fact.key)).toContain("جنس");
     expect(result.productEvidence?.sellerClaims.some(fact => fact.key === "قیمت")).toBe(false);
+    expect(result.marketingIntelligence.requiredEvidence).toEqual([]);
   });
 
   it("blocks prompt injection in seller-controlled product facts before model invocation", async () => {
