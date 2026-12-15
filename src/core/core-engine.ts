@@ -32,7 +32,7 @@ const CORE_ENGINE_OPTION_KEYS = new Set([
 ]);
 
 function snapshotCoreEngineOptions(value: unknown): CoreEngineOptions {
-  if (typeof value !== "object" || value === null || Array.isArray(value) || types.isProxy(value)) {
+  if (typeof value !== "object" || value === null || types.isProxy(value) || Array.isArray(value)) {
     throw new TypeError("CoreEngine options must be a plain data object.");
   }
   const prototype = Object.getPrototypeOf(value);
