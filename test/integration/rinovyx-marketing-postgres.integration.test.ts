@@ -792,14 +792,25 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     const reservationId = randomUUID();
     const fingerprint = "a".repeat(64);
     const resultFingerprint = "b".repeat(64);
-    const client = await appPool.connect();
-    let transactionOpen = false;
-    try {
-      await client.query("BEGIN");
-      transactionOpen = true;
-      await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
-      await client.query("SELECT set_config('app.user_id', $1, true)", [userId]);
 
+    const runTenant = async <Result>(work: (client: import("pg").PoolClient) => Promise<Result>) => {
+      const client = await appPool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+        await client.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+        const result = await work(client);
+        await client.query("COMMIT");
+        return result;
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    };
+
+    await runTenant(async client => {
       const reserved = await client.query<{ reservation_id: string; replay: boolean }>(
         `SELECT reservation_id::text, replay
            FROM public.rinovyx_agentic_engine_reserve($1,$2,$3,$4,$5,$6::uuid)`,
@@ -839,24 +850,17 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
         [tenantId, operationId, idempotencyKey, "marketing_draft", fingerprint, randomUUID()]
       );
       expect(replay.rows).toEqual([{ reservation_id: reservationId, replay: true }]);
+    });
 
-      await expect(client.query(
-        `SELECT * FROM public.rinovyx_agentic_engine_reserve($1,$2,$3,$4,$5,$6::uuid)`,
-        [tenantId, operationId, idempotencyKey, "marketing_draft", "c".repeat(64), randomUUID()]
-      )).rejects.toThrow(/idempotency or fingerprint conflict/u);
+    await expect(runTenant(async client => client.query(
+      `SELECT * FROM public.rinovyx_agentic_engine_reserve($1,$2,$3,$4,$5,$6::uuid)`,
+      [tenantId, operationId, idempotencyKey, "marketing_draft", "c".repeat(64), randomUUID()]
+    ))).rejects.toThrow(/idempotency or fingerprint conflict/u);
 
-      await expect(client.query(
-        "SELECT public.rinovyx_agentic_engine_mark_dispatched($1,$2::uuid,$3)",
-        [foreignTenantId, reservationId, fingerprint]
-      )).rejects.toThrow(/authorization invalid/u);
-      await client.query("ROLLBACK");
-      transactionOpen = false;
-    } catch (error) {
-      if (transactionOpen) await client.query("ROLLBACK");
-      throw error;
-    } finally {
-      client.release();
-    }
+    await expect(runTenant(async client => client.query(
+      "SELECT public.rinovyx_agentic_engine_mark_dispatched($1,$2::uuid,$3)",
+      [foreignTenantId, reservationId, fingerprint]
+    ))).rejects.toThrow(/authorization invalid/u);
 
     const events = await adminPool.query<{ event_type: string }>(
       `SELECT event_type FROM public.rinovyx_agentic_engine_operation_events
@@ -880,6 +884,5 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       events_select: false, events_update: false
     });
   });
-
 
 });
