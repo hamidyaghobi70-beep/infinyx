@@ -9,6 +9,15 @@ const environmentSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   AUDIT_DB_PATH: z.string().min(1).refine(isAbsolute, "AUDIT_DB_PATH must be an absolute path"),
   RINOVYX_AUTHENTICATED_API_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+  RINOVYX_LLM_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
+  RINOVYX_LLM_TERMS_APPROVED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
+  RINOVYX_LLM_BASE_URL: z.string().min(1).max(2048).optional(),
+  RINOVYX_LLM_API_KEY: z.string().min(1).max(4096).optional(),
+  RINOVYX_LLM_EFFICIENT_MODEL: z.string().min(1).max(256).optional(),
+  RINOVYX_LLM_ADVANCED_MODEL: z.string().min(1).max(256).optional(),
+  RINOVYX_LLM_INPUT_COST_PER_MILLION_MICROUSD: z.coerce.number().int().min(0).max(1_000_000_000).optional(),
+  RINOVYX_LLM_OUTPUT_COST_PER_MILLION_MICROUSD: z.coerce.number().int().min(0).max(1_000_000_000).optional(),
+  RINOVYX_LLM_MAX_TURN_COST_MICROUSD: z.coerce.number().int().min(0).max(1_000_000_000).optional(),
   DATABASE_URL: z.string().min(1).max(4096).optional(),
   DATABASE_SSL: z.enum(["require", "disable"]).optional(),
   DATABASE_SSL_CA: z.string().min(1).max(64 * 1024).optional(),
@@ -26,8 +35,6 @@ const environmentSchema = z.object({
   TRANSACTION_ENCRYPTION_KEY_BASE64: z.string().optional(),
   RATE_LIMIT_HASH_KEY_BASE64: z.string().optional()
 }).superRefine((config, context) => {
-  // Production remains loopback-only. Private Staging has its own explicit
-  // deployment mode and does not weaken any Production validation.
   if (config.NODE_ENV === "production" &&
       !["127.0.0.1", "::1", "localhost"].includes(config.HOST)) {
     context.addIssue({
@@ -35,6 +42,46 @@ const environmentSchema = z.object({
       path: ["HOST"],
       message: "Production Core/API must bind to loopback until authenticated route integration is approved."
     });
+  }
+
+  if (config.RINOVYX_LLM_ENABLED) {
+    const requiredLlm: Array<keyof typeof config> = [
+      "RINOVYX_LLM_BASE_URL",
+      "RINOVYX_LLM_API_KEY",
+      "RINOVYX_LLM_EFFICIENT_MODEL",
+      "RINOVYX_LLM_INPUT_COST_PER_MILLION_MICROUSD",
+      "RINOVYX_LLM_OUTPUT_COST_PER_MILLION_MICROUSD",
+      "RINOVYX_LLM_MAX_TURN_COST_MICROUSD"
+    ];
+    for (const key of requiredLlm) {
+      if (config[key] === undefined || config[key] === "") {
+        context.addIssue({
+          code: "custom",
+          path: [key],
+          message: "Required when the RINOVYX companion model is enabled."
+        });
+      }
+    }
+    if (!config.RINOVYX_LLM_TERMS_APPROVED) {
+      context.addIssue({
+        code: "custom",
+        path: ["RINOVYX_LLM_TERMS_APPROVED"],
+        message: "Explicit provider terms and data-processing approval is required before model activation."
+      });
+    }
+    if (config.RINOVYX_LLM_BASE_URL) {
+      try {
+        const endpoint = new URL(config.RINOVYX_LLM_BASE_URL);
+        if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password ||
+            endpoint.search || endpoint.hash) throw new Error("unsafe endpoint");
+      } catch {
+        context.addIssue({
+          code: "custom",
+          path: ["RINOVYX_LLM_BASE_URL"],
+          message: "Model provider endpoint must be a clean HTTPS URL."
+        });
+      }
+    }
   }
 
   if (config.RINOVYX_DEPLOYMENT_ENV === "private-staging") {
