@@ -32,7 +32,7 @@ export function snapshotPolicyRequest(request: PolicyRequest): PolicyRequest | u
   return snapshot.ok ? snapshot.value as PolicyRequest : undefined;
 }
 
-export function isValidPolicyRequest(value: unknown): value is PolicyRequest {
+function isValidPolicyRequestSnapshot(value: unknown): value is PolicyRequest {
   if (!isPlainRecord(value)) return false;
   if (!isNonEmptyString(value.actorId) || !isNonEmptyString(value.action) ||
       !isNonEmptyString(value.resource)) return false;
@@ -42,6 +42,12 @@ export function isValidPolicyRequest(value: unknown): value is PolicyRequest {
   return attributes === undefined ||
     (isPlainRecord(attributes) &&
       Object.keys(attributes).every((key) => key.trim().length > 0));
+}
+
+/** Public validation also snapshots first, so accessors and Proxies are never read. */
+export function isValidPolicyRequest(value: unknown): value is PolicyRequest {
+  const snapshot = snapshotBoundedPolicyData(value);
+  return snapshot.ok && isValidPolicyRequestSnapshot(snapshot.value);
 }
 
 /**
@@ -145,7 +151,7 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     if (this.shuttingDown) return deny("Policy runtime is shutting down; access denied.");
     const input = snapshotPolicyRequest(request);
     if (!input) return deny("Policy request cannot be safely snapshotted; access denied.");
-    if (!isValidPolicyRequest(input)) return deny("Policy request is invalid; access denied.");
+    if (!isValidPolicyRequestSnapshot(input)) return deny("Policy request is invalid; access denied.");
 
     if (options?.signal?.aborted) {
       return deny(cancellationMessage(reasonFromSignal(options.signal, "CALLER_CANCELLED")));
