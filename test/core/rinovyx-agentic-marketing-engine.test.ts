@@ -51,6 +51,18 @@ describe("RINOVYX agentic marketing engine product boundary", () => {
     expect((await engine.run(principal, request)).status).toBe("pending_reconciliation");
     expect(execute).not.toHaveBeenCalled();
   });
+  it("rejects exhausted tenant operation quota before dispatch", async () => {
+    const { ledger, execute, principal, request } = fixture();
+    ledger.reserve = vi.fn(async () => null);
+    const engine = createRinovyxAgenticMarketingEngine({
+      authorize: async () => true, validate: () => true, ledger, execute
+    });
+    expect(await engine.run(principal, request)).toMatchObject({
+      status: "rejected", code: "QUOTA_EXCEEDED"
+    });
+    expect(ledger.markDispatched).not.toHaveBeenCalled();
+    expect(execute).not.toHaveBeenCalled();
+  });
   it("replays the persisted result without redispatching", async () => {
     const { ledger, execute, principal, request } = fixture();
     ledger.reserve = vi.fn(async () => ({ reservationId: "reservation-1", replay: true }));
