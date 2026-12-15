@@ -1130,6 +1130,28 @@ try {
     await editor.context.close();
   }
 
+  // Reduced-motion preferences must disable smooth scrolling and animated transitions.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-reduced-motion", name: "فروشگاه دسترس‌پذیری", role: "owner" }
+    ] } }, { reducedMotion: "reduce" });
+    await test.page.goto(origin);
+    await test.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    const motion = await test.page.evaluate(() => ({
+      preference: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,
+      transitionDuration: getComputedStyle(document.querySelector("#seller-primary-nav a")).transitionDuration,
+      animationDuration: getComputedStyle(document.querySelector("#seller-primary-nav a")).animationDuration
+    }));
+    assert.equal(motion.preference, true, "the browser context must expose the reduced-motion preference");
+    assert.equal(motion.scrollBehavior, "auto", "reduced motion must disable smooth page scrolling");
+    assert.ok(parseFloat(motion.transitionDuration) <= 0.00001,
+      "reduced motion must minimize navigation transitions");
+    assert.ok(parseFloat(motion.animationDuration) <= 0.00001,
+      "reduced motion must minimize navigation animations");
+    await test.context.close();
+  }
+
   console.log("RINOVYX browser E2E passed: seller workspace, sales assistant, commission workflow, isolated platform finance queue, verify/reject UI, CSRF, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();
