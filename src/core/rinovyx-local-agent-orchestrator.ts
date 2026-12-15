@@ -43,6 +43,23 @@ export type RinovyxLocalAgentResult = Awaited<ReturnType<RinovyxMarketingContent
   readonly contentGeneration: "local_rules" | "provider_assisted" | "safe_fallback";
 };
 
+
+export interface RinovyxCompleteMarketingCycleRequest {
+  readonly marketing: RinovyxLocalAgentRequest;
+  readonly campaignId: string;
+  /** Must be loaded by a tenant-authorized persistence boundary, never from an untrusted public payload. */
+  readonly funnelEvents: readonly MarketingFunnelEvent[];
+  readonly variants: readonly VariantPerformance[];
+  readonly learningCandidate: RinovyxLearningCandidate;
+  readonly learningFeedback: readonly RinovyxLearningEvidence[];
+}
+export interface RinovyxCompleteMarketingCycleResult {
+  readonly marketing: RinovyxLocalAgentResult;
+  readonly performance: FunnelSummary;
+  readonly experiment: ExperimentDecision;
+  readonly learning: RinovyxLearningDecision;
+}
+
 /**
  * Central RINOVYX V1 orchestrator. It coordinates evidence, strategy and
  * content modules while analytics and controlled learning operate on their
@@ -143,4 +160,26 @@ export class RinovyxLocalAgentOrchestrator {
   ): RinovyxLearningDecision {
     return evaluateRinovyxLearningCandidate(candidate, feedback, options);
   }
+  /**
+   * Runs the five V1 modules as one explicit cycle. Analytics and learning
+   * inputs must already be tenant-authorized by the persistence/API boundary.
+   * This method evaluates and drafts only; it never publishes or promotes.
+   */
+  async runCompleteMarketingCycle(
+    request: RinovyxCompleteMarketingCycleRequest,
+    usageGuard?: RinovyxMarketingUsageGuard
+  ): Promise<RinovyxCompleteMarketingCycleResult> {
+    const tenantId = request?.marketing?.evidenceScope?.tenantId;
+    if (!tenantId || !request.campaignId.trim() ||
+        request.learningCandidate.tenantId !== tenantId ||
+        request.learningFeedback.some(item => item.tenantId !== tenantId)) {
+      throw new TypeError("A single authorized tenant scope is required for the complete marketing cycle.");
+    }
+    const marketing = await this.run(request.marketing, usageGuard);
+    const performance = this.summarizePerformance(request.campaignId, request.funnelEvents);
+    const experiment = this.evaluateExperiment(request.variants);
+    const learning = this.evaluateLearning(request.learningCandidate, request.learningFeedback);
+    return Object.freeze({ marketing, performance, experiment, learning });
+  }
+
 }
