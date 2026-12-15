@@ -32,7 +32,7 @@ export interface ScopedAgentTaskStore {
 export class NamespacedAgentTaskStore implements ScopedAgentTaskStore {
   constructor(private readonly store: AgentTaskStore) {}
 
-  create(scope: AgentTaskScope, record: AgentTaskRecord): Promise<AgentTaskWriteResult> {
+  async create(scope: AgentTaskScope, record: AgentTaskRecord): Promise<AgentTaskWriteResult> {
     return this.store.create(namespacedRecord(scope, record));
   }
 
@@ -41,7 +41,7 @@ export class NamespacedAgentTaskStore implements ScopedAgentTaskStore {
     return stored ? Object.freeze({ ...stored, taskId }) : null;
   }
 
-  update(
+  async update(
     scope: AgentTaskScope,
     record: AgentTaskRecord,
     expectedRevision: number
