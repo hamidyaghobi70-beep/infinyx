@@ -444,3 +444,56 @@ describe("Policy decision trust boundary", () => {
     expect(getterCalls).toBe(0);
   });
 });
+
+describe("Policy cancellation reason trust boundary", () => {
+  it("does not execute Proxy traps supplied as AbortController reasons", async () => {
+    const controller = new AbortController();
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("Abort reason Proxy trap must not execute");
+    };
+    const hostileReason = new Proxy({ code: "RUNTIME_SHUTDOWN" }, {
+      get: trap,
+      has: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    const policy = new FailClosedPolicyEngine({
+      evaluate: () => new Promise<never>(() => undefined)
+    }, 5_000);
+
+    const decision = policy.evaluate(request, { signal: controller.signal });
+    controller.abort(hostileReason);
+
+    await expect(decision).resolves.toEqual({
+      effect: "deny",
+      reason: "Policy evaluation cancelled by caller; access denied."
+    });
+    expect(trapCalls).toBe(0);
+  });
+
+  it("does not invoke an accessor on a caller-supplied AbortController reason", async () => {
+    const controller = new AbortController();
+    let getterCalls = 0;
+    const hostileReason = Object.defineProperty({}, "code", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        throw new Error("Abort reason getter must not execute");
+      }
+    });
+    const policy = new FailClosedPolicyEngine({
+      evaluate: () => new Promise<never>(() => undefined)
+    }, 5_000);
+
+    const decision = policy.evaluate(request, { signal: controller.signal });
+    controller.abort(hostileReason);
+
+    await expect(decision).resolves.toEqual({
+      effect: "deny",
+      reason: "Policy evaluation cancelled by caller; access denied."
+    });
+    expect(getterCalls).toBe(0);
+  });
+});
