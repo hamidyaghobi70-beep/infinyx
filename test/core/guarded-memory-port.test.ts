@@ -418,25 +418,21 @@ describe("GuardedMemoryPort — input validation", () => {
     expect(backing.size).toBe(0);
   });
 
-  it("reads address properties once, so accessor-based addresses cannot change after validation", async () => {
+  it("rejects accessor-backed addresses without invoking getters", async () => {
     let keyReads = 0;
     const shifting = {
       namespace: "n",
       get key() {
         keyReads += 1;
-        return keyReads === 1 ? "valid" : "bad\u0000key";
+        return "valid";
       }
     };
     const evaluate = vi.fn(async () => ({ effect: "allow" as const, reason: "ok" }));
     const { guard, memoryStore } = setup({ policy: { evaluate } });
-
-    await guard.write(shifting, 1);
-
-    expect(keyReads).toBe(1);
-    expect(memoryStore.addresses().map((address) => address.key)).toEqual(["valid"]);
-    expect(evaluate).toHaveBeenCalledWith(
-      expect.objectContaining({ resource: "memory://tenant-a/n/valid" })
-    );
+    expect(await codeOf(guard.write(shifting, 1))).toBe("MEMORY_INVALID_ADDRESS");
+    expect(keyReads).toBe(0);
+    expect(memoryStore.size).toBe(0);
+    expect(evaluate).not.toHaveBeenCalled();
   });
 
   it("treats an address whose accessor throws as an invalid address", async () => {
@@ -782,38 +778,27 @@ describe("GuardedMemoryPort — construction", () => {
     }
   );
 
-  it("validates and retains the exact dependency references captured from option accessors", async () => {
+  it("rejects accessor-backed dependencies without invoking getters", () => {
     let storeReads = 0;
-    let policyReads = 0;
-    let auditReads = 0;
     const store = new InMemoryMemoryStore();
-    const policy = allowAll;
     const events = new InMemoryEventBus();
     events.subscribe(MEMORY_ACCESS_DECIDED_EVENT, () => undefined);
     const audit = createAuditPort(events);
-    const options = {
-      get store() {
-        storeReads += 1;
-        return storeReads === 1 ? store : ({} as MemoryPort);
+    const options = Object.defineProperties({}, {
+      store: {
+        enumerable: true,
+        get() {
+          storeReads += 1;
+          return store;
+        }
       },
-      get policy() {
-        policyReads += 1;
-        return policyReads === 1 ? policy : ({} as PolicyEngine);
-      },
-      get audit() {
-        auditReads += 1;
-        return auditReads === 1 ? audit : ({} as MemoryAuditPort);
-      },
-      scope: scopeA
-    } as GuardedMemoryPortOptions;
-
-    const guard = new GuardedMemoryPort(options);
-    await guard.write({ namespace: "n", key: "k" }, "captured");
-
-    expect(storeReads).toBe(1);
-    expect(policyReads).toBe(1);
-    expect(auditReads).toBe(1);
-    expect(store.size).toBe(1);
+      policy: { enumerable: true, value: allowAll },
+      audit: { enumerable: true, value: audit },
+      scope: { enumerable: true, value: scopeA }
+    }) as GuardedMemoryPortOptions;
+    expect(() => new GuardedMemoryPort(options)).toThrow(/stable data properties/i);
+    expect(storeReads).toBe(0);
+    expect(store.size).toBe(0);
   });
 
   it("keeps capability internals private and prevents instance method replacement", async () => {
