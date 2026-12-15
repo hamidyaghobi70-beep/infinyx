@@ -7,7 +7,7 @@ const request = {
   characterId: "ario" as const,
   conversationId: "conversation-1",
   userId: "user-1",
-  message: "سلام آریو، امروز چه خبر؟"
+  message: "سلام حمید، امروز چه خبر؟"
 };
 
 function provider(reply = "سلام! چه خبر از تو؟"): RinovyxCompanionModelProvider {
