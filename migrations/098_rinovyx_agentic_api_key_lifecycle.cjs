@@ -82,7 +82,7 @@ exports.up = pgm => {
       IF current_setting('app.tenant_id',true) IS DISTINCT FROM requested_tenant_id OR
          current_setting('app.user_id',true) IS DISTINCT FROM requested_actor::text OR
          requested_key_hash IS NULL OR octet_length(requested_key_hash)<>32 OR
-         requested_key_id !~ '^[a-f0-9]{24}
+         requested_key_id !~ '^[a-f0-9]{24}$' OR
          requested_label IS NULL OR requested_label<>trim(requested_label) OR
          length(requested_label) NOT BETWEEN 1 AND 80 OR requested_label ~ '[[:cntrl:]]' OR
          requested_scopes IS NULL OR cardinality(requested_scopes) NOT BETWEEN 1 AND 2 OR
