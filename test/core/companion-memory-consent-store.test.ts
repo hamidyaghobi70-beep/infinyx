@@ -48,9 +48,9 @@ describe("VersionedCompanionMemoryConsentStore", () => {
   it("persists explicit grants and revocations and reads the latest state", async () => {
     const store = new VersionedCompanionMemoryConsentStore(options(createVersionedMemory()));
     await expect(store.hasActiveConsent({ ...scope, purpose: "memory_read" })).resolves.toBe(false);
-    await store.record({ ...scope, action: "granted", evidence: { hostEvent: "consent-1" } });
+    await store.record({ ...scope, action: "granted", purpose: "memory_read", evidence: { hostEvent: "consent-1" } });
     await expect(store.hasActiveConsent({ ...scope, purpose: "memory_read" })).resolves.toBe(true);
-    await store.record({ ...scope, action: "revoked", evidence: { hostEvent: "revoke-1" } });
+    await store.record({ ...scope, action: "revoked", purpose: "memory_read", evidence: { hostEvent: "revoke-1" } });
     await expect(store.hasActiveConsent({ ...scope, purpose: "memory_read" })).resolves.toBe(false);
     await expect(store.history(scope)).resolves.toMatchObject({
       schemaVersion: 1,
@@ -65,10 +65,24 @@ describe("VersionedCompanionMemoryConsentStore", () => {
     await expect(store.history(scope)).resolves.toEqual({ schemaVersion: 1, events: [] });
   });
 
+  it("keeps memory-read and memory-write consent independent", async () => {
+    const store = new VersionedCompanionMemoryConsentStore(options(createVersionedMemory()));
+    await store.record({ ...scope, action: "granted", purpose: "memory_read", evidence: "read-approved" });
+    await expect(store.hasActiveConsent({ ...scope, purpose: "memory_read" })).resolves.toBe(true);
+    await expect(store.hasActiveConsent({ ...scope, purpose: "memory_write" })).resolves.toBe(false);
+    await store.record({ ...scope, action: "granted", purpose: "memory_write", evidence: "write-approved" });
+    await store.record({ ...scope, action: "revoked", purpose: "memory_read", evidence: "read-revoked" });
+    await expect(store.hasActiveConsent({ ...scope, purpose: "memory_read" })).resolves.toBe(false);
+    await expect(store.hasActiveConsent({ ...scope, purpose: "memory_write" })).resolves.toBe(true);
+    await expect(store.history(scope)).resolves.toMatchObject({
+      events: [{ purpose: "memory_read" }, { purpose: "memory_write" }, { purpose: "memory_read" }]
+    });
+  });
+
   it("isolates each character and tenant scope", async () => {
     const memory = createVersionedMemory();
     const store = new VersionedCompanionMemoryConsentStore(options(memory));
-    await store.record({ ...scope, action: "granted", evidence: "ok" });
+    await store.record({ ...scope, action: "granted", purpose: "memory_read", evidence: "ok" });
     await expect(store.hasActiveConsent({ ...scope, characterId: "hana", purpose: "memory_read" })).resolves.toBe(false);
     const otherTenant = new VersionedCompanionMemoryConsentStore({
       ...options(memory), scopeResolver: { resolve: async ({ userId, characterId }) => ({
@@ -113,7 +127,7 @@ describe("VersionedCompanionMemoryConsentStore", () => {
     const store = new VersionedCompanionMemoryConsentStore(options(memory));
     // Exercise the fixed hard cap without exposing a history-truncation operation.
     for (let i = 0; i < 256; i += 1) {
-      await store.record({ ...scope, action: i % 2 === 0 ? "granted" : "revoked", evidence: "verified" });
+      await store.record({ ...scope, action: i % 2 === 0 ? "granted" : "revoked", purpose: "memory_read", evidence: "verified" });
     }
     await expect(store.record({ ...scope, action: "revoked", evidence: "verified" })).rejects.toThrow(/full/);
     await expect(store.history(scope)).resolves.toMatchObject({ events: { length: 256 } });
