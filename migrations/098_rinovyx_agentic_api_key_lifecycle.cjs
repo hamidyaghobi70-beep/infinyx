@@ -57,6 +57,17 @@ exports.up = pgm => {
       ON public.rinovyx_agentic_api_key_events
       USING (tenant_id IS NOT DISTINCT FROM NULLIF(current_setting('app.tenant_id',true),''))
       WITH CHECK (tenant_id IS NOT DISTINCT FROM NULLIF(current_setting('app.tenant_id',true),''));
+    CREATE FUNCTION public.reject_rinovyx_agentic_api_key_event_mutation()
+    RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public
+    AS $function$
+    BEGIN
+      RAISE EXCEPTION 'RINOVYX API key lifecycle events are append-only' USING ERRCODE='23514';
+    END;
+    $function$;
+    CREATE TRIGGER rinovyx_agentic_api_key_events_append_only
+      BEFORE UPDATE OR DELETE ON public.rinovyx_agentic_api_key_events
+      FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_agentic_api_key_event_mutation();
+    REVOKE ALL ON FUNCTION public.reject_rinovyx_agentic_api_key_event_mutation() FROM PUBLIC, infinyx_app;
     REVOKE ALL ON public.rinovyx_agentic_api_key_events FROM PUBLIC, infinyx_app;
 
     CREATE FUNCTION public.rinovyx_agentic_api_key_create(
@@ -73,7 +84,9 @@ exports.up = pgm => {
          requested_key_hash IS NULL OR octet_length(requested_key_hash)<>32 OR
          requested_key_id !~ '^[a-f0-9]{24}$' OR
          requested_label IS NULL OR length(trim(requested_label)) NOT BETWEEN 1 AND 80 OR
-         cardinality(requested_scopes) NOT BETWEEN 1 AND 2 OR
+         requested_scopes IS NULL OR cardinality(requested_scopes) NOT BETWEEN 1 AND 2 OR
+         array_position(requested_scopes,NULL) IS NOT NULL OR
+         cardinality(requested_scopes) <> (SELECT count(DISTINCT scope) FROM unnest(requested_scopes) scope) OR
          NOT (requested_scopes <@ ARRAY['marketing.draft','marketing.performance.read']::text[]) OR
          requested_actor IS NULL OR
          (requested_expires_at IS NOT NULL AND requested_expires_at <= clock_timestamp()) OR
