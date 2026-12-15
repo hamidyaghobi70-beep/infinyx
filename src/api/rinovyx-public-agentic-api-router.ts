@@ -148,10 +148,18 @@ function outputEnvelope(output: unknown, input: DraftInput, operationId: string,
   }));
   const warnings = [
     "تمام اطلاعات محصول از درخواست مشتری دریافت شده و تأیید مستقل پلتفرم محسوب نمی‌شود.",
-    "قیمت ارسالی در تولید محتوا استفاده نشده و مرجع مالی یا اثبات قیمت نیست.",
+    ...(input.product.priceProvided
+      ? ["قیمت ارسالی در تولید محتوا استفاده نشده و مرجع مالی یا اثبات قیمت نیست."]
+      : []),
     "خروجی پیش‌نویس است؛ انتشار، ارسال پیام یا خرید تبلیغات انجام نشده.",
     ...(Array.isArray(output.safetyNotes) ? output.safetyNotes : [])
   ];
+  const recommendedMetric = typeof intelligence.recommendedMetric === "string"
+    ? intelligence.recommendedMetric
+    : "نرخ تعامل یا کلیک باید با ابزار اندازه‌گیری معتبر ثبت شود.";
+  const experimentHypothesis = typeof intelligence.experimentHypothesis === "string"
+    ? intelligence.experimentHypothesis
+    : "عملکرد نسخه‌ها باید با آزمون مقایسه‌ای و نمونه کافی ارزیابی شود.";
   return {
     request_id: randomUUID(),
     operation_id: operationId,
@@ -171,8 +179,8 @@ function outputEnvelope(output: unknown, input: DraftInput, operationId: string,
     warnings,
     recommended_cta: output.callToAction,
     measurement_plan: [
-      output.marketingIntelligence?.recommendedMetric ?? "نرخ تعامل یا کلیک باید با ابزار اندازه‌گیری معتبر ثبت شود.",
-      output.marketingIntelligence?.experimentHypothesis ?? "عملکرد نسخه‌ها باید با آزمون مقایسه‌ای و نمونه کافی ارزیابی شود.",
+      recommendedMetric,
+      experimentHypothesis,
       "رویداد بازدید یا کلیک به‌تنهایی اثبات‌کننده پرداخت یا رابطه علّی با فروش نیست."
     ]
   };
