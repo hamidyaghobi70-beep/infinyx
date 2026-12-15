@@ -1,6 +1,6 @@
 # RINOVYX Agentic Marketing Engine — Product Architecture
 
-Status: reusable core contracts and five-module orchestration are implemented in the feature branch; durable product adapters, external interfaces and public launch gates remain open.
+Status: reusable core contracts, five-module orchestration, and a tenant-scoped PostgreSQL operation ledger are implemented in the feature branch. Production route wiring, external interfaces and public launch gates remain open.
 
 ## Product
 One provider-neutral, multi-tenant agentic marketing engine. RINOVYX is the first-party tenant and reference customer; external businesses can later use the same engine through authenticated dashboard and API products. The engine is owned by RINOVYX; customers receive scoped service access, not source code or access to other tenants.
@@ -18,7 +18,7 @@ One provider-neutral, multi-tenant agentic marketing engine. RINOVYX is the firs
 `RinovyxLocalAgentOrchestrator.runCompleteMarketingCycle` coordinates product evidence, strategy, content, funnel analytics/experiment evaluation and controlled-learning review in one tenant scope. Analytics events and learning feedback must already be loaded through an authenticated tenant-authorized persistence boundary. The cycle drafts and evaluates; it does not publish, message customers or promote a learning candidate.
 
 ## Agentic application boundary
-`src/core/rinovyx-agentic-marketing-engine.ts` defines the shared product boundary. It validates tenant/subject scope, rejects non-JSON/cyclic/oversized request data, authorizes before quota reservation, requires an atomic durable dispatch claim, and requires result persistence plus usage settlement before returning output. Replays return the stored result without redispatch; unresolved replays remain pending reconciliation. The injected ledger must implement these atomic guarantees in its database adapter; the interface alone is not proof of durable enforcement.
+`src/core/rinovyx-agentic-marketing-engine.ts` defines the shared product boundary. It validates tenant/subject scope, rejects non-JSON/cyclic/oversized request data, authorizes before quota reservation, requires an atomic durable dispatch claim, and requires result persistence plus usage settlement before returning output. Replays return the stored result without redispatch; unresolved replays remain pending reconciliation. The PostgreSQL adapter is `src/agent/postgres-rinovyx-agentic-engine-ledger.ts`; it invokes short-lived tenant transactions so model/network work never holds a database transaction open. Its transaction runner must be created from the authenticated tenant authorization boundary (`runAuthorizedTenantOperation` / `withTenantTransaction`), never from a caller-supplied tenant ID alone. Migration 096 provides SECURITY DEFINER state transitions, RLS, unique idempotency constraints, and append-only lifecycle events. The adapter is not yet wired into the production marketing HTTP route.
 
 ## Vertical packs
 `src/core/rinovyx-business-profile.ts` provides versioned Persian and canonical English industry labels, required evidence and prohibited inferences. Unknown categories fail closed to a general pack. Packs are policy data, not separate autonomous agents.
@@ -50,13 +50,13 @@ Pricing must follow measured cost per operation, support burden and gross margin
 - Customer data is excluded from shared model training by default.
 
 ## Current implementation boundary
-The application engine and five-module orchestration are code-level foundations in the feature branch. There is not yet a production-ready public HTTP API, external tenant dashboard, customer API-key lifecycle, durable idempotency/result-cache adapter for the new engine, subscription billing or external customer onboarding. The existing PostgreSQL AI-provider usage ledger protects optional model-provider calls; it is not automatically a complete commercial billing ledger for the entire product.
+The application engine, five-module orchestration, durable operation/result replay adapter and append-only operation lifecycle evidence are code-level foundations in the feature branch. There is not yet a production-ready public HTTP API, external tenant dashboard, customer API-key lifecycle, operation quota policy, subscription billing or external customer onboarding. The existing PostgreSQL AI-provider usage ledger protects optional model-provider calls; it is not automatically a complete commercial billing ledger for the entire product.
 
 `src/core/rinovyx-growth-engine.ts` remains the separate referral/attribution subsystem and is not overwritten.
 
 ## Public launch gates
 - PostgreSQL tenant isolation/RLS for every customer-owned table and result cache.
-- Atomic concurrent idempotency, dispatch claims, cached result replay and conflict detection.
+- Production wiring of the PostgreSQL ledger through authenticated tenant transactions; atomic concurrent idempotency, dispatch claims, cached result replay and conflict detection must pass live PostgreSQL tests.
 - Quota concurrency, provider usage reconciliation and commercial billing ledger.
 - API authentication, scoped key lifecycle, rotation and revocation.
 - Abuse controls, rate limits, audit trail, data retention and deletion workflows.
