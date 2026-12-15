@@ -146,7 +146,8 @@ describe("production RINOVYX domain engines in the local lab", () => {
     expect(result.metrics.averageOrderValueMinorUnits).toBe("120000");
     expect(result.safetyNotes.join(" ")).toContain("هیچ تغییر مالی");
   });
-\n  it("executes acquisition follow-up planning without creating tasks or sending messages", () => {
+
+  it("executes acquisition follow-up planning without creating tasks or sending messages", () => {
     const result = createRinovyxAcquisitionFollowUpPlan({
       customerName: "مخاطب نمونه",
       recordType: "lead",
@@ -163,7 +164,8 @@ describe("production RINOVYX domain engines in the local lab", () => {
     expect(result.taskCreated).toBe(false);
     expect(result.messageSent).toBe(false);
   });
-\n  it("executes real growth attribution and QR generation with synthetic tenant data", () => {
+
+  it("executes real growth attribution and QR generation with synthetic tenant data", () => {
     const code = "ABCDEFGHJKLMNPQR";
     const url = buildRinovyxGrowthUrl({
       tenantId,
