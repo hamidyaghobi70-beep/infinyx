@@ -523,6 +523,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     const plan = await request(app)
       .post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "integration-draft-" + randomUUID())
       .send({ productId, channel: "instagram" });
     expect(plan.status).toBe(200);
     expect(plan.body.draft.mode).toBe("local_rules_no_external_ai");
