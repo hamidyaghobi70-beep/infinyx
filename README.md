@@ -60,6 +60,8 @@ PostgreSQL-backed integration tests require a disposable test database configure
 ## Engineering entry points
 
 - [Documentation index](docs/README.md)
+- [Contribution guide](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
 - [Architecture overview](docs/architecture/overview.md)
 - [Module boundaries](docs/architecture/module-boundaries.md)
 - [Security baseline](docs/security/security-baseline.md)
