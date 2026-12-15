@@ -6,8 +6,8 @@ This is a read-only inventory of GitHub metadata captured on 2026-12-15. It is n
 
 | Measure | Observed |
 |---|---:|
-| Branch references | 348 |
-| Open pull requests | 187 |
+| Branch references | 349 |
+| Open pull requests | 188 |
 | Branches not used as the head of an open PR | 161 |
 | Branches with the `docs/` prefix | 103 |
 
@@ -22,17 +22,22 @@ The 161 branches without an open PR are **unassociated**, not automatically stal
 | `feat/` | 64 |
 | `feature/` | 27 |
 | `integration/` | 14 |
-| `chore/` | 10 |
+| `remediation/` | 12 |
+| `chore/` | 11 |
 | `test/` | 7 |
 | `security/` | 5 |
 | `work/` | 4 |
-| Other prefixes | 34 |
+| `audit/` | 3 |
+| `build/` | 3 |
+| `release/` | 2 |
+| Single-branch prefixes | 13 |
+| No prefix | 1 |
 
 ### Open pull-request age
 
 | Age at snapshot | Count |
 |---|---:|
-| Under 7 days | 78 |
+| Under 7 days | 79 |
 | 7–30 days | 88 |
 | 30–60 days | 21 |
 | Over 60 days | 0 |
@@ -46,7 +51,7 @@ The open PRs are spread across many target branches rather than one integration 
 | `main` | 24 |
 | `integration/infinyx-core-runtime-v1` | 23 |
 | `feat/rinovyx-v1-complete-pilot-20261212` | 13 |
-| `integration/rinovyx-v1-staging-complete-20261214` | 9 |
+| `integration/rinovyx-v1-staging-complete-20261214` | 10 |
 | `integration/rinovyx-v1-technical-candidate-20261213` | 9 |
 | `feature/rinovyx-private-demo-panel-v0-1` | 6 |
 
