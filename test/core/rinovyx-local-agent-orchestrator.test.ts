@@ -173,6 +173,69 @@ describe("RinovyxLocalAgentOrchestrator", () => {
     expect(result.autoPromotion).toBe(false);
   });
 
+  it("runs evidence, strategy, content, analytics, experiment and offline learning in one tenant-scoped cycle", async () => {
+    const feedback: RinovyxLearningEvidence[] = Array.from({ length: 20 }, (_, index) => ({
+      feedbackId: "cycle-feedback-" + index, tenantId: "tenant-cycle", source: "seller_rating",
+      purpose: "quality_evaluation", consentOrBasisRecorded: true, provenanceRef: "event:" + index,
+      datasetVersion: "cycle-dataset-v1", collectedAt: "2026-12-15T00:00:00.000Z",
+      containsDirectIdentifier: false, duplicate: false, poisoningSignal: false
+    }));
+    const result = await orchestrator.runCompleteMarketingCycle({
+      marketing: {
+        agent: "marketing",
+        context: {
+          storeName: "فروشگاه چرخه", businessDescription: "پوشاک", websiteUrl: null,
+          productName: "مانتو", productDescription: "جنس: کتان\nسایز: M\nرنگ: آبی",
+          productCategory: "پوشاک", priceMinorUnits: "1200000", currencyCode: "IRR", channel: "instagram"
+        },
+        evidenceScope: { tenantId: "tenant-cycle", productId: "product-cycle", observedAt: "2026-12-15T00:00:00.000Z" }
+      },
+      campaignId: "campaign-cycle",
+      funnelEvents: [
+        { eventId: "cycle-visit", campaignId: "campaign-cycle", variantId: "A", type: "storefront_visit", occurredAt: "2026-12-15T00:00:00.000Z" },
+        { eventId: "cycle-view", campaignId: "campaign-cycle", variantId: "A", type: "product_view", occurredAt: "2026-12-15T00:01:00.000Z" }
+      ],
+      variants: [
+        { variantId: "A", eligibleVisits: 100, purchaseInquiries: 20 },
+        { variantId: "B", eligibleVisits: 100, purchaseInquiries: 10 }
+      ],
+      learningCandidate: {
+        candidateId: "cycle-candidate", tenantId: "tenant-cycle", baselineVersion: "v1", candidateVersion: "v2",
+        frozenSuiteVersion: "suite-v1", evaluatedCases: 100, requiredCases: 100,
+        baselineScore: 0.8, candidateScore: 0.85, criticalRegressions: 0,
+        securityRegressions: 0, privacyRegressions: 0, reproducible: true
+      },
+      learningFeedback: feedback
+    });
+    expect(result.marketing.productEvidence?.tenantId).toBe("tenant-cycle");
+    expect(result.marketing.marketingIntelligence.verticalId).toBe("apparel");
+    expect(result.performance.uniqueEvents).toBe(2);
+    expect(result.experiment.requiresOwnerReview).toBe(true);
+    expect(result.learning.autoPromotion).toBe(false);
+  });
+
+  it("rejects mixed-tenant analytics or learning inputs before running the cycle", async () => {
+    await expect(orchestrator.runCompleteMarketingCycle({
+      marketing: {
+        agent: "marketing",
+        context: {
+          storeName: "فروشگاه", businessDescription: null, websiteUrl: null,
+          productName: "محصول", productDescription: null, productCategory: "پوشاک",
+          priceMinorUnits: "1000", currencyCode: "IRR", channel: "website"
+        },
+        evidenceScope: { tenantId: "tenant-a", productId: "product-a", observedAt: "2026-12-15T00:00:00.000Z" }
+      },
+      campaignId: "campaign-a", funnelEvents: [], variants: [],
+      learningCandidate: {
+        candidateId: "candidate", tenantId: "tenant-b", baselineVersion: "v1", candidateVersion: "v2",
+        frozenSuiteVersion: "suite-v1", evaluatedCases: 0, requiredCases: 0,
+        baselineScore: 0, candidateScore: 0, criticalRegressions: 0,
+        securityRegressions: 0, privacyRegressions: 0, reproducible: false
+      },
+      learningFeedback: []
+    })).rejects.toThrow("A single authorized tenant scope is required");
+  });
+
   it("rejects legacy specialist-agent dispatch requests", async () => {
     await expect(orchestrator.run({ agent: "sales", context: {} } as never))
       .rejects.toThrow("Only the RINOVYX Smart Marketing Agent is available.");
