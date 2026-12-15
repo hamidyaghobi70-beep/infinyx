@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { isAuthenticatedPrincipal } from "../core/authenticated-principal.js";
-import type { IntelligenceAuthorizationPort } from "../core/intelligence-core.js";
+import type { IntelligenceAuthorizationPort, IntelligenceAuthorizationRequest } from "../core/intelligence-core.js";
 import { runAuthorizedTenantOperation } from "./authorized-tenant-operation.js";
 import type { TenantSqlPool } from "../persistence/tenant-transaction.js";
 import type { SecurityAuditSink } from "./security-audit.js";
@@ -36,7 +36,7 @@ export function createRinovyxIntelligenceTenantAuthorizationPort(
   const createCorrelationId = options.createCorrelationId ?? randomUUID;
 
   return Object.freeze({
-    authorize: async (request) => {
+    authorize: async (request: IntelligenceAuthorizationRequest) => {
       const principal = request.principal;
       if (!principal || !isAuthenticatedPrincipal(principal) ||
           principal.userId !== request.principalId ||
