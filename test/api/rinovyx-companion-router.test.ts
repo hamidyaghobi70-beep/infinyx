@@ -94,6 +94,21 @@ describe("RINOVYX local companion API", () => {
     expect(firstAccountResponse.status).toBe(429);
   });
 
+  it("normalizes IPv6 fallback rate-limit keys to prevent address rotation bypass", async () => {
+    const app = await createApp(false);
+    app.set("trust proxy", true);
+    for (let index = 0; index < 30; index += 1) {
+      const response = await request(app).post("/companion/turn")
+        .set("x-forwarded-for", "2001:db8:abcd:1200::1")
+        .send({ characterId: "ario", message: "سلام" });
+      expect(response.status).toBe(401);
+    }
+    const sameSubnet = await request(app).post("/companion/turn")
+      .set("x-forwarded-for", "2001:db8:abcd:12ff::1")
+      .send({ characterId: "ario", message: "سلام" });
+    expect(sameSubnet.status).toBe(429);
+  });
+
   it("rate-limits repeated turns at the route boundary", async () => {
     const app = await createApp();
     let last = 0;
