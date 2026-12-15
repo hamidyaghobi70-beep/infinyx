@@ -96,6 +96,45 @@ describe("RINOVYX Intelligence Core verified tenant authorization", () => {
     expect(audit.append).not.toHaveBeenCalled();
   });
 
+
+  it("uses the verified tenant adapter when the real Intelligence Core dispatches a production engine", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "intelligence-core-integration",
+      userId: "00000000-0000-4000-8000-000000000115"
+    });
+    const authorization = createRinovyxIntelligenceTenantAuthorizationPort({
+      pool: createPool({ role: "manager" }),
+      auditSink: createAuditSink(),
+      permissionForCapability: (agentId, capability) =>
+        agentId === "marketing-agent" && capability === "marketing-draft" ? "marketing.manage" : null
+    });
+    const lab = createRinovyxProductionLab({ authorization });
+    await lab.harness.start();
+    const request = createAuthenticatedIntelligenceTaskRequest(principal, {
+      requestId: "verified-core-marketing-dispatch",
+      tenantId,
+      agentId: "marketing-agent",
+      capability: "marketing-draft",
+      input: {
+        storeName: "فروشگاه آزمایشگاه",
+        businessDescription: null,
+        websiteUrl: null,
+        productName: "محصول نمونه",
+        productDescription: null,
+        productCategory: null,
+        priceMinorUnits: "120000",
+        currencyCode: "IRR",
+        channel: "instagram",
+        character: "hana"
+      }
+    });
+    await expect(lab.intelligenceCore.execute(request))
+      .resolves.toMatchObject({ status: "completed", agentId: "marketing-agent" });
+    await lab.harness.stop();
+  });
+
   it("denies missing verified principals, unmapped capabilities, and cross-tenant memberships", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
