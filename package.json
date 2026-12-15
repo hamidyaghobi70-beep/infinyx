@@ -22,7 +22,9 @@
     "lab": "vitest test/lab",
     "lab:run": "vitest run test/lab",
     "lab:platform": "vitest test/lab/platform",
-    "test:lab:platform": "vitest run test/lab/platform"
+    "test:lab:platform": "vitest run test/lab/platform",
+    "lab:catalog": "node scripts/lab.mjs list",
+    "lab:scenario": "node scripts/lab.mjs run"
   },
   "dependencies": {
     "express": "^5.1.0",
