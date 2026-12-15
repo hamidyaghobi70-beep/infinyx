@@ -16,7 +16,9 @@ describe("RINOVYX zero-cost local companion responder", () => {
 
   it("accepts canonical Hamid and Hana identifiers", () => {
     expect(respondLocally({ characterId: "hamid", message: "سلام" }).characterName).toBe("حمید");
-    expect(respondLocally({ characterId: "hana", message: "سلام" }).characterName).toBe("هانا");\n  });\n
+    expect(respondLocally({ characterId: "hana", message: "سلام" }).characterName).toBe("هانا");
+  });
+
   it("supports casual check-ins without claiming human feelings", () => {
     const ario = respondLocally({ characterId: "ario", message: "خوبی؟ چه خبر؟" });
     const rina = respondLocally({ characterId: "rina", message: "حالت چطوره؟" });
