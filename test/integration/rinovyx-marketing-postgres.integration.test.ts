@@ -786,5 +786,100 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     );
     expect(persisted.rows[0]?.count).toBe("0");
   });
+  it("persists agentic operation idempotency, single dispatch, result replay and immutable audit events", async () => {
+    const operationId = randomUUID();
+    const idempotencyKey = "engine-" + randomUUID();
+    const reservationId = randomUUID();
+    const fingerprint = "a".repeat(64);
+    const resultFingerprint = "b".repeat(64);
+    const client = await appPool.connect();
+    let transactionOpen = false;
+    try {
+      await client.query("BEGIN");
+      transactionOpen = true;
+      await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await client.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+
+      const reserved = await client.query<{ reservation_id: string; replay: boolean }>(
+        `SELECT reservation_id::text, replay
+           FROM public.rinovyx_agentic_engine_reserve($1,$2,$3,$4,$5,$6::uuid)`,
+        [tenantId, operationId, idempotencyKey, "marketing_draft", fingerprint, reservationId]
+      );
+      expect(reserved.rows).toEqual([{ reservation_id: reservationId, replay: false }]);
+
+      const dispatched = await client.query<{ dispatched: boolean }>(
+        "SELECT public.rinovyx_agentic_engine_mark_dispatched($1,$2::uuid,$3) AS dispatched",
+        [tenantId, reservationId, fingerprint]
+      );
+      expect(dispatched.rows[0]?.dispatched).toBe(true);
+      const duplicateDispatch = await client.query<{ dispatched: boolean }>(
+        "SELECT public.rinovyx_agentic_engine_mark_dispatched($1,$2::uuid,$3) AS dispatched",
+        [tenantId, reservationId, fingerprint]
+      );
+      expect(duplicateDispatch.rows[0]?.dispatched).toBe(false);
+
+      await client.query(
+        "SELECT public.rinovyx_agentic_engine_complete($1,$2::uuid,$3,$4,$5,$6,$7::jsonb)",
+        [tenantId, reservationId, fingerprint, 1, "operation", resultFingerprint, JSON.stringify({ caption: "draft" })]
+      );
+      const completed = await client.query<{
+        result: { caption: string }; usage_quantity: string; usage_unit: string;
+      }>(
+        `SELECT result, usage_quantity::text, usage_unit
+           FROM public.rinovyx_agentic_engine_get_completed($1,$2,$3)`,
+        [tenantId, operationId, fingerprint]
+      );
+      expect(completed.rows).toEqual([{
+        result: { caption: "draft" }, usage_quantity: "1", usage_unit: "operation"
+      }]);
+
+      const replay = await client.query<{ reservation_id: string; replay: boolean }>(
+        `SELECT reservation_id::text, replay
+           FROM public.rinovyx_agentic_engine_reserve($1,$2,$3,$4,$5,$6::uuid)`,
+        [tenantId, operationId, idempotencyKey, "marketing_draft", fingerprint, randomUUID()]
+      );
+      expect(replay.rows).toEqual([{ reservation_id: reservationId, replay: true }]);
+
+      await expect(client.query(
+        `SELECT * FROM public.rinovyx_agentic_engine_reserve($1,$2,$3,$4,$5,$6::uuid)`,
+        [tenantId, operationId, idempotencyKey, "marketing_draft", "c".repeat(64), randomUUID()]
+      )).rejects.toThrow(/idempotency or fingerprint conflict/u);
+
+      await expect(client.query(
+        "SELECT public.rinovyx_agentic_engine_mark_dispatched($1,$2::uuid,$3)",
+        [foreignTenantId, reservationId, fingerprint]
+      )).rejects.toThrow(/authorization invalid/u);
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+    } catch (error) {
+      if (transactionOpen) await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const events = await adminPool.query<{ event_type: string }>(
+      `SELECT event_type FROM public.rinovyx_agentic_engine_operation_events
+        WHERE tenant_id=$1 AND reservation_id=$2::uuid
+        ORDER BY created_at,event_id`,
+      [tenantId, reservationId]
+    );
+    expect(events.rows.map(row => row.event_type)).toEqual(["RESERVED", "DISPATCHED", "COMPLETED"]);
+
+    const privileges = await adminPool.query<{
+      operations_select: boolean; operations_insert: boolean;
+      events_select: boolean; events_update: boolean;
+    }>(
+      `SELECT has_table_privilege('infinyx_app','public.rinovyx_agentic_engine_operations','SELECT') AS operations_select,
+              has_table_privilege('infinyx_app','public.rinovyx_agentic_engine_operations','INSERT') AS operations_insert,
+              has_table_privilege('infinyx_app','public.rinovyx_agentic_engine_operation_events','SELECT') AS events_select,
+              has_table_privilege('infinyx_app','public.rinovyx_agentic_engine_operation_events','UPDATE') AS events_update`
+    );
+    expect(privileges.rows[0]).toEqual({
+      operations_select: false, operations_insert: false,
+      events_select: false, events_update: false
+    });
+  });
+
 
 });
