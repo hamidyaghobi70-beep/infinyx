@@ -184,4 +184,51 @@ describe("Private Alpha runtime configuration", () => {
       OIDC_REDIRECT_URI: "https://attacker.invalid/auth/callback"
     })).toThrow();
   });
+
+  it("keeps the language model disabled by default", () => {
+    expect(loadConfig({ AUDIT_DB_PATH: auditPath })).toMatchObject({
+      RINOVYX_LLM_ENABLED: false,
+      RINOVYX_LLM_TERMS_APPROVED: false
+    });
+  });
+
+  it("rejects model activation without explicit provider terms approval", () => {
+    expect(() => loadConfig({
+      AUDIT_DB_PATH: auditPath,
+      RINOVYX_LLM_ENABLED: "true",
+      RINOVYX_LLM_BASE_URL: "https://api.example.test/v1",
+      RINOVYX_LLM_API_KEY: "test-secret",
+      RINOVYX_LLM_EFFICIENT_MODEL: "test-model",
+      RINOVYX_LLM_INPUT_COST_PER_MILLION_MICROUSD: "0",
+      RINOVYX_LLM_OUTPUT_COST_PER_MILLION_MICROUSD: "0",
+      RINOVYX_LLM_MAX_TURN_COST_MICROUSD: "0"
+    })).toThrow();
+  });
+
+  it("requires complete cost limits and a secure endpoint before model activation", () => {
+    const approved = {
+      AUDIT_DB_PATH: auditPath,
+      RINOVYX_LLM_ENABLED: "true",
+      RINOVYX_LLM_TERMS_APPROVED: "true",
+      RINOVYX_LLM_API_KEY: "test-secret",
+      RINOVYX_LLM_EFFICIENT_MODEL: "test-model",
+      RINOVYX_LLM_INPUT_COST_PER_MILLION_MICROUSD: "0",
+      RINOVYX_LLM_OUTPUT_COST_PER_MILLION_MICROUSD: "0",
+      RINOVYX_LLM_MAX_TURN_COST_MICROUSD: "0"
+    };
+    expect(() => loadConfig({
+      ...approved,
+      RINOVYX_LLM_BASE_URL: "http://api.example.test/v1"
+    })).toThrow();
+    expect(() => loadConfig({
+      ...approved,
+      RINOVYX_LLM_BASE_URL: "https://api.example.test/v1"
+    })).not.toThrow();
+    expect(() => loadConfig({
+      ...approved,
+      RINOVYX_LLM_BASE_URL: "https://api.example.test/v1",
+      RINOVYX_LLM_INPUT_COST_PER_MILLION_MICROUSD: undefined
+    })).toThrow();
+  });
+
 });
