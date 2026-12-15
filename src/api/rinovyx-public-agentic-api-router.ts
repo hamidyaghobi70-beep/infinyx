@@ -281,7 +281,11 @@ export function createRinovyxPublicAgenticApi(
           value.context.channel === input.channel,
         ledger,
         execute: async () => {
-          const draft = await orchestrator.run({ agent: "marketing", context: toProductContext(input) });
+          const draft = await orchestrator.run({
+            agent: "marketing",
+            context: toProductContext(input),
+            sellerGoal: input.goal
+          });
           return { output: draft, usage: { quantity: 1, unit: "operation" as const } };
         }
       });
