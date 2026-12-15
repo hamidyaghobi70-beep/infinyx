@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { chmodSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type {
@@ -73,8 +73,8 @@ export class SQLiteAgentTaskStore implements AgentTaskStore {
       database = new DatabaseSync(path);
       database.exec("PRAGMA journal_mode = DELETE;");
       database.exec("PRAGMA synchronous = FULL;");
-      database.exec("PRAGMA locking_mode = EXCLUSIVE;");
       database.exec("PRAGMA busy_timeout = 5000;");
+      chmodSync(path, 0o600);
       database.exec(`
         CREATE TABLE IF NOT EXISTS agent_task_records (
           task_id TEXT PRIMARY KEY,
