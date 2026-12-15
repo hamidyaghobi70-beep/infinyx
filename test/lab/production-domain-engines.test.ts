@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { respondLocally } from "../../src/core/rinovyx-companion/local-responder.js";
+import { createRinovyxGrowthUrl, createRinovyxQrSvg, parseRinovyxGrowthTouch, recordRinovyxAttribution } from "../../src/core/rinovyx-growth-engine.js";
+import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-agent.js";
+import { createRinovyxSalesReplySuggestion } from "../../src/core/rinovyx-sales-assistant.js";
+import { RinovyxLocalAgentOrchestrator } from "../../src/core/rinovyx-local-agent-orchestrator.js";
+
+const tenantId = "00000000-0000-4000-8000-000000000001";
+const product = {
+  storeName: "فروشگاه آزمایشگاه",
+  businessDescription: "فروش محصولات خانگی",
+  websiteUrl: "https://shop.rinovyx.ir/",
+  productName: "محصول نمونه",
+  productDescription: "توضیحات واقعی محصول نمونه.",
+  productCategory: "لوازم خانه",
+  priceMinorUnits: "120000",
+  currencyCode: "IRR",
+  channel: "instagram" as const
+};
+
+describe("production RINOVYX domain engines in the local lab", () => {
+  it("executes the real local companion responder with isolated character selection", () => {
+    const first = respondLocally({ characterId: "ario", message: "سلام" });
+    const second = respondLocally({ characterId: "rina", message: "سلام" });
+    expect(first.intent).toBe("greeting");
+    expect(second.intent).toBe("greeting");
+    expect(first.reply).not.toBe(second.reply);
+  });
+
+  it("executes the real Smart Marketing Agent and keeps output review-only", () => {
+    const result = createRinovyxMarketingDraft(product);
+    expect(result.agent).toBe("RINOVYX Smart Marketing Agent");
+    expect(result.variants).toHaveLength(3);
+    expect(result.variants.every((draft) => draft.startsWith("سلام دوست عزیزم"))).toBe(true);
+    expect(result.campaignBrief.executionMode).toBe("manual_review_only");
+  });
+
+  it("executes the real sales assistant without sending customer messages", () => {
+    const result = createRinovyxSalesReplySuggestion({
+      storeName: product.storeName,
+      productName: product.productName,
+      productDescription: product.productDescription,
+      priceLabel: "120000 IRR",
+      customerMessage: "قیمت این محصول چنده؟",
+      tone: "friendly"
+    });
+    expect(result.customerIntent).toBe("price");
+    expect(result.sellerReviewRequired).toBe(true);
+    expect(result.externalMessageSent).toBe(false);
+  });
+
+  it("executes the real local-agent orchestrator without external providers", () => {
+    const result = new RinovyxLocalAgentOrchestrator().run({ agent: "marketing", context: product });
+    expect(result.mode).toBe("local_rules_no_external_ai");
+    expect(result.variants).toHaveLength(3);
+  });
+
+  it("executes real growth attribution and QR generation with synthetic tenant data", () => {
+    const code = "ABCDEFGHJKLMNPQR";
+    const url = createRinovyxGrowthUrl({
+      tenantId,
+      storeSlug: "lab-store",
+      kind: "store",
+      channel: "offline_qr"
+    }, "https://rinovyx.ir", code);
+    const first = parseRinovyxGrowthTouch({
+      eventId: "00000000-0000-4000-8000-000000000005",
+      visitorKey: "a".repeat(64),
+      tenantId,
+      channel: "offline_qr",
+      referralCode: code,
+      occurredAt: new Date("2026-12-15T00:00:00.000Z")
+    });
+    const attribution = recordRinovyxAttribution(null, first);
+    expect(attribution.firstTouch).toEqual(first);
+    expect(createRinovyxQrSvg(url)).toContain("<svg");
+  });
+});
