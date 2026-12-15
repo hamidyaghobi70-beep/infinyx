@@ -11,6 +11,7 @@ import type {
 
 const DEFAULT_POLICY_TIMEOUT_MS = 5_000;
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
+const MAX_ACTIVE_POLICY_EVALUATIONS = 256;
 
 function deny(reason: string): PolicyDecision {
   return Object.freeze({ effect: "deny", reason });
@@ -254,6 +255,9 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     options?: PolicyEvaluationOptions
   ): Promise<PolicyDecision> {
     if (this.shuttingDown) return deny("Policy runtime is shutting down; access denied.");
+    if (this.activeEvaluations.size >= MAX_ACTIVE_POLICY_EVALUATIONS) {
+      return deny("Policy evaluation capacity has been reached; access denied.");
+    }
     const safeOptions = snapshotEvaluationOptions(options);
     if (!safeOptions) return deny("Policy evaluation options are invalid; access denied.");
     const input = snapshotPolicyRequest(request);
