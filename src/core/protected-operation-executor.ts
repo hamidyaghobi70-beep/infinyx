@@ -15,6 +15,7 @@ import { isValidPolicyDecision, isValidPolicyRequest } from "./fail-closed-polic
 import { snapshotBoundedPolicyData } from "./policy-input-snapshot.js";
 
 const handleBrand: unique symbol = Symbol("ProtectedOperationHandle");
+const MAX_PROTECTED_OPERATIONS = 1_024;
 
 interface InternalHandle extends ProtectedOperationHandle {
   readonly [handleBrand]: true;
@@ -98,8 +99,10 @@ function snapshotRegistration<TInput, TOutput>(
     values[key] = descriptor.value;
   }
   if (typeof values.id !== "string" || !/^[a-z][a-z0-9._-]{0,127}$/.test(values.id) ||
-      typeof values.action !== "string" || !values.action.trim() || values.action.length > 128 ||
-      typeof values.resource !== "string" || !values.resource.trim() || values.resource.length > 512 ||
+      typeof values.action !== "string" || !values.action.trim() || values.action.trim() !== values.action ||
+      values.action.length > 128 || /[\\u0000-\\u001f\\u007f-\\u009f]/.test(values.action) ||
+      typeof values.resource !== "string" || !values.resource.trim() || values.resource.trim() !== values.resource ||
+      values.resource.length > 512 || /[\\u0000-\\u001f\\u007f-\\u009f]/.test(values.resource) ||
       typeof values.validateInput !== "function" || types.isProxy(values.validateInput) ||
       typeof values.handler !== "function" || types.isProxy(values.handler)) {
     throw new TypeError("Protected operation registration is invalid.");
@@ -153,6 +156,9 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
   register<TInput, TOutput>(definition: ProtectedOperationDefinition<TInput, TOutput>): ProtectedOperationHandle<TInput, TOutput> {
     const registration = snapshotRegistration(definition);
     if (this.operationIds.has(registration.id)) throw new TypeError("Protected operation ID is already registered.");
+    if (this.operationIds.size >= MAX_PROTECTED_OPERATIONS) {
+      throw new RangeError("Protected operation registration capacity has been reached.");
+    }
     const handle: InternalHandle = Object.freeze({ id: registration.id, [handleBrand]: true as const });
     this.registrations.set(handle, registration as RegisteredOperation);
     this.operationIds.add(registration.id);
@@ -195,7 +201,8 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     if (!inputSnapshot.ok) return this.denied("Protected operation input is invalid.");
     const safeInput = structuredClone(inputSnapshot.value) as TInput;
     try {
-      if (!registration.validateInput(safeInput)) return this.denied("Protected operation input is invalid.");
+      const validInput: unknown = registration.validateInput(safeInput);
+      if (validInput !== true) return this.denied("Protected operation input is invalid.");
     } catch {
       return this.denied("Protected operation input validation failed.");
     }
