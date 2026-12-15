@@ -869,6 +869,12 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       [tenantId, reservationId]
     );
     expect(events.rows.map(row => row.event_type)).toEqual(["RESERVED", "DISPATCHED", "COMPLETED"]);
+    await expect(adminPool.query(
+      `UPDATE public.rinovyx_agentic_engine_operation_events
+          SET metadata = '{"tampered":true}'::jsonb
+        WHERE tenant_id=$1 AND reservation_id=$2::uuid`,
+      [tenantId, reservationId]
+    )).rejects.toThrow(/append-only/u);
 
     const privileges = await adminPool.query<{
       operations_select: boolean; operations_insert: boolean;
