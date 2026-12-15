@@ -21,6 +21,7 @@ describe("RINOVYX agentic engine operation quota migration 097", () => {
     expect(sql).toContain("period_kind IN ('day','month')");
     expect(sql).toContain("SELECT id,'v1-free-2026-12',20,300 FROM public.tenants");
     expect(sql).toContain("AFTER INSERT ON public.tenants");
+    expect(sql).toContain("SET row_security = off");
   });
 
   it("enforces tenant isolation and keeps policy tables inaccessible to the application role", () => {
