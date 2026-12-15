@@ -98,6 +98,59 @@ function captureRuntimeMethod(
 }
 
 function validateServerRuntimeOptions(options: ServerRuntimeOptions): ValidatedServerRuntimeOptions {
+  if (typeof options.host !== "string" || options.host.trim() !== options.host ||
+      options.host.length === 0 || options.host.length > 255 ||
+      /[\\u0000-\\u001f\\u007f-\\u009f]/.test(options.host)) {
+    throw new TypeError("Server host must be a bounded, non-empty string.");
+  }
+  if (!Number.isSafeInteger(options.port) || options.port < 0 || options.port > 65_535) {
+    throw new RangeError("Server port must be an integer between 0 and 65535.");
+  }
+  if (typeof options.environment !== "string" || options.environment.trim() !== options.environment ||
+      options.environment.length === 0 || options.environment.length > 64 ||
+      /[\\u0000-\\u001f\\u007f-\\u009f]/.test(options.environment)) {
+    throw new TypeError("Server environment must be a bounded, non-empty string.");
+  }
+  if (options.drainTimeoutMs !== undefined &&
+      (!Number.isSafeInteger(options.drainTimeoutMs) || options.drainTimeoutMs <= 0 ||
+       options.drainTimeoutMs > MAX_SERVER_TIMER_DELAY_MS)) {
+    throw new RangeError("Server drain timeout must be a positive safe integer within the Node.js timer range.");
+  }
+  if (typeof options.exit !== "function" || types.isProxy(options.exit)) {
+    throw new TypeError("Server runtime exit dependency must be a non-Proxy function.");
+  }
+
+  const appListen = captureRuntimeMethod(options.app, "listen", "app");
+  const coreInitialize = captureRuntimeMethod(options.core, "initialize", "CoreEngine");
+  const coreStart = captureRuntimeMethod(options.core, "start", "CoreEngine");
+  const coreStop = captureRuntimeMethod(options.core, "stop", "CoreEngine");
+  const processOn = captureRuntimeMethod(options.process, "on", "process") as NodeJS.Process["on"];
+  const loggerInfo = captureRuntimeMethod(options.logger, "info", "logger");
+  const loggerError = captureRuntimeMethod(options.logger, "error", "logger");
+
+  return Object.freeze({
+    app: Object.freeze({
+      listen: (port: number, host: string, callback: () => void) =>
+        Reflect.apply(appListen, undefined, [port, host, callback]) as Server
+    }),
+    core: Object.freeze({
+      initialize: () => Reflect.apply(coreInitialize, undefined, []) as Promise<void>,
+      start: () => Reflect.apply(coreStart, undefined, []) as Promise<void>,
+      stop: () => Reflect.apply(coreStop, undefined, []) as Promise<void>
+    }),
+    process: options.process,
+    processOn,
+    exit: options.exit,
+    logger: Object.freeze({
+      info: ((...args: unknown[]) => Reflect.apply(loggerInfo, undefined, args)) as Logger["info"],
+      error: ((...args: unknown[]) => Reflect.apply(loggerError, undefined, args)) as Logger["error"]
+    }),
+    host: options.host,
+    port: options.port,
+    environment: options.environment,
+    ...(options.drainTimeoutMs === undefined ? {} : { drainTimeoutMs: options.drainTimeoutMs })
+  });
+}
 
 class ShutdownController {
   private server: Server | undefined;
@@ -259,7 +312,7 @@ export async function startServerRuntime(
   }
 
   const server = safeOptions.app.listen(safeOptions.port, safeOptions.host, () => {
-    options.logger.info(
+    safeOptions.logger.info(
       {
         host: safeOptions.host,
         port: safeOptions.port,
