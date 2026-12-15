@@ -470,3 +470,41 @@ describe("CoreEngine constructor options trust boundary", () => {
     expect(() => new CoreEngine(options)).not.toThrow();
   });
 });
+
+describe("CoreEngine adapter trust boundaries", () => {
+  it("rejects proxied event bus adapters before reflection traps", () => {
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("event bus adapter Proxy trap must not execute");
+    };
+    const adapter = new Proxy({}, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    expect(() => new CoreEngine({ events: adapter as never })).toThrow(/event bus adapter/i);
+    expect(trapCalls).toBe(0);
+  });
+
+  it("rejects proxied event bus methods and memory factories", () => {
+    const proxiedMethod = new Proxy(() => undefined, {
+      apply() {
+        throw new Error("event bus method Proxy must not execute");
+      }
+    });
+    const adapter = {
+      subscribe: proxiedMethod,
+      publish: async () => undefined
+    };
+    expect(() => new CoreEngine({ events: adapter as never })).toThrow(/non-Proxy functions/i);
+
+    const proxiedFactory = new Proxy(() => undefined, {});
+    expect(() => new CoreEngine({ memory: proxiedFactory as never })).toThrow(/memory factory/i);
+  });
+
+  it("validates the policy timeout at construction", () => {
+    expect(() => new CoreEngine({ policyTimeoutMs: 0 })).toThrow(/policyTimeoutMs/i);
+    expect(() => new CoreEngine({ policyTimeoutMs: 2_147_483_648 })).toThrow(/policyTimeoutMs/i);
+  });
+});
