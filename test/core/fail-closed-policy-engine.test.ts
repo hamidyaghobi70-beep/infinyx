@@ -394,3 +394,35 @@ describe("FailClosedPolicyEngine caller and parent cancellation", () => {
   });
 
 });
+
+
+describe("Policy decision trust boundary", () => {
+  it("rejects a Proxy decision without executing reflection traps", async () => {
+    const trap = vi.fn(() => { throw new Error("decision Proxy trap must not run"); });
+    const decision = new Proxy(
+      { effect: "allow" as const, reason: "untrusted" },
+      { get: trap, getPrototypeOf: trap, ownKeys: trap, getOwnPropertyDescriptor: trap }
+    );
+    const policy = new FailClosedPolicyEngine({
+      evaluate: async () => decision
+    });
+    await expect(policy.evaluate(request)).resolves.toMatchObject({ effect: "deny" });
+    expect(trap).not.toHaveBeenCalled();
+  });
+
+  it("rejects accessor-backed decisions without invoking getters", async () => {
+    let getterCalls = 0;
+    const decision = {
+      get effect() {
+        getterCalls += 1;
+        return "allow";
+      },
+      reason: "untrusted"
+    };
+    const policy = new FailClosedPolicyEngine({
+      evaluate: async () => decision as never
+    });
+    await expect(policy.evaluate(request)).resolves.toMatchObject({ effect: "deny" });
+    expect(getterCalls).toBe(0);
+  });
+});
