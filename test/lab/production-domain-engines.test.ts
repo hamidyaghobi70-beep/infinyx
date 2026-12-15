@@ -31,13 +31,24 @@ describe("production RINOVYX domain engines in the local lab", () => {
     expect(lab.engineIds).toHaveLength(9);
     expect(lab.engineIds).toContain("analytics-engine");
     expect(lab.engineIds).toContain("acquisition-follow-up-engine");
-    expect(lab.integrationGaps.map((gap) => gap.id)).toEqual([
-      "intelligence-core",
-      "hamid-hana-companion-identity"
-    ]);
+    expect(lab.integrationGaps.map((gap) => gap.id)).toEqual(["hamid-hana-companion-identity"]);
     const started = await lab.harness.start();
     expect(started.startedModules).toEqual(lab.engineIds);
-    expect(lab.core.state).toBe("running");\n    expect(lab.core.getModules().map((module) => module.id)).toEqual(["agent", "intelligence-core"]);\n    expect(lab.intelligenceCore.registeredAgents.map((agent) => agent.id)).toEqual(["general-agent"]);\n    await expect(lab.intelligenceCore.execute({\n      requestId: "intelligence-lab-task",\n      principalId: "lab-principal",\n      tenantId,\n      agentId: "general-agent",\n      capability: "general-task-execution",\n      input: { prompt: "Run through Central Intelligence Core." }\n    })).resolves.toMatchObject({\n      status: "completed",\n      agentId: "general-agent",\n      result: { status: "completed", output: "deterministic local lab response" }\n    });
+    expect(lab.core.state).toBe("running");
+    expect(lab.core.getModules().map((module) => module.id)).toEqual(["agent", "intelligence-core"]);
+    expect(lab.intelligenceCore.registeredAgents.map((agent) => agent.id)).toEqual(["general-agent"]);
+    await expect(lab.intelligenceCore.execute({
+      requestId: "intelligence-lab-task",
+      principalId: "lab-principal",
+      tenantId,
+      agentId: "general-agent",
+      capability: "general-task-execution",
+      input: { prompt: "Run through Central Intelligence Core." }
+    })).resolves.toMatchObject({
+      status: "completed",
+      agentId: "general-agent",
+      result: { status: "completed", output: "deterministic local lab response" }
+    });\n    expect(lab.core.getModules().map((module) => module.id)).toEqual(["agent", "intelligence-core"]);\n    expect(lab.intelligenceCore.registeredAgents.map((agent) => agent.id)).toEqual(["general-agent"]);\n    await expect(lab.intelligenceCore.execute({\n      requestId: "intelligence-lab-task",\n      principalId: "lab-principal",\n      tenantId,\n      agentId: "general-agent",\n      capability: "general-task-execution",\n      input: { prompt: "Run through Central Intelligence Core." }\n    })).resolves.toMatchObject({\n      status: "completed",\n      agentId: "general-agent",\n      result: { status: "completed", output: "deterministic local lab response" }\n    });
     await expect(lab.agent.execute({
       taskId: "unified-rinovyx-lab",
       prompt: "Run the deterministic local model path."
@@ -50,10 +61,27 @@ describe("production RINOVYX domain engines in the local lab", () => {
     expect(lab.core.state).toBe("stopped");
   });
 
-  it("keeps explicit blockers visible instead of fabricating missing production engines", () => {
-    expect(RINOVYX_LAB_INTEGRATION_GAPS).toHaveLength(2);
-    expect(RINOVYX_LAB_INTEGRATION_GAPS[0].reason).toContain("No production Intelligence Core");
-    expect(RINOVYX_LAB_INTEGRATION_GAPS[1].reason).toContain("legacy ario/rina");
+  it("keeps remaining identity alignment gap explicit", () => {
+    expect(RINOVYX_LAB_INTEGRATION_GAPS).toHaveLength(1);
+    expect(RINOVYX_LAB_INTEGRATION_GAPS[0].reason).toContain("legacy ario/rina");
+  });
+
+  it("fails closed when the Intelligence Core authorization port denies access", async () => {
+    const lab = createRinovyxProductionLab({ authorization: { authorize: async () => false } });
+    await lab.harness.start();
+    await expect(lab.intelligenceCore.execute({
+      requestId: "denied-intelligence-task",
+      principalId: "lab-principal",
+      tenantId,
+      agentId: "general-agent",
+      capability: "general-task-execution",
+      input: { prompt: "This must not execute." }
+    })).resolves.toEqual({
+      status: "denied",
+      requestId: "denied-intelligence-task",
+      reason: "authorization_denied"
+    });
+    await lab.harness.stop();
   });
 
   it("registers and starts every discovered production domain engine as a real lab adapter", async () => {
