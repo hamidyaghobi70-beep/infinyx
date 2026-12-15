@@ -18,6 +18,7 @@ Node.js `>=22.12.0` is required.
 - Named scenario runner: add a scenario with an ID, description and isolated run function.
 - Scripted ModelPort: deterministic responses, simulated provider errors, deferred responses and execution trace events.
 - Fault injection: pre-dispatch cancellation, non-cooperative timeout, provider failure and oversized output.
+- Synthetic commerce workspace: isolated demo stores, product inventory, order lifecycle transitions, cancellation/restock, event traces and reset between experiments. It has no payment, shipping, messaging or production persistence side effects.
 - Crash/restart simulation: close and reopen a temporary SQLite task store and verify interrupted work becomes `unresolved`, never auto-replayed.
 - Multi-persona smoke tests for the currently implemented HANA, HAMID and RINA task scopes.
 - Tenant/persona task metadata isolation and Smart Marketing Agent draft-only authority checks.
