@@ -64,7 +64,7 @@ export function createRinovyxDomainEngineLabAdapters(): readonly LabModuleAdapte
         budget: { maxEstimatedTurnCost: 1, estimateCost: () => 0 }
       });
       const result = await service.respond({
-        characterId: "ario",
+        characterId: "hamid",
         userId: "lab-user",
         conversationId: "lab-conversation",
         message: "سلام"
