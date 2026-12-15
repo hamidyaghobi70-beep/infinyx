@@ -232,3 +232,28 @@ describe("server shutdown runtime", () => {
     expect(setup.fakeProcess.exitCode).toBe(0);
   });
 });
+
+describe("server runtime configuration boundary", () => {
+  it("rejects invalid network and timer bounds before installing process handlers", async () => {
+    const setup = fixture();
+    const base = {
+      app: { listen: setup.listen } as unknown as Express,
+      core: setup.core,
+      process: setup.fakeProcess as unknown as NodeJS.Process,
+      exit: setup.exit,
+      logger: setup.logger,
+      host: "127.0.0.1",
+      port: 3_000,
+      environment: "test"
+    };
+    await expect(startServerRuntime({ ...base, drainTimeoutMs: 0 }))
+      .rejects.toThrow(/drain timeout/i);
+    await expect(startServerRuntime({ ...base, port: 65_536 }))
+      .rejects.toThrow(/port/i);
+    await expect(startServerRuntime({ ...base, host: "127.0.0.1\\n" }))
+      .rejects.toThrow(/host/i);
+    expect(setup.fakeProcess.eventNames()).toEqual([]);
+    expect(setup.listen).not.toHaveBeenCalled();
+    expect(setup.core.initialize).not.toHaveBeenCalled();
+  });
+});
