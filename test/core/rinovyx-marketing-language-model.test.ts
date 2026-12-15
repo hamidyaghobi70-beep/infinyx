@@ -11,7 +11,7 @@ const context = {
   priceMinorUnits: "1250000",
   currencyCode: "IRR",
   channel: "instagram" as const,
-  character: "rina" as const
+  character: "hanieh" as const
 };
 
 const validOutput = {
@@ -134,19 +134,24 @@ describe("RINOVYX marketing language model adapter", () => {
   });
 
 
-  it("normalizes legacy Hana and Hamid selectors to Haniyeh in the provider prompt", async () => {
-    configureProvider();
-    const fetchMock = mockProviderOutput(validOutput);
-    await expect(generateRinovyxMarketingLanguage({ ...context, character: "hamid" }, testUsageGuard())).resolves.toEqual(validOutput);
-    const requestBody = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body)) as {
-      messages: Array<{ role: string; content: string }>;
-    };
-    const systemPrompt = requestBody.messages.find(message => message.role === "system")?.content ?? "";
-    const userPrompt = requestBody.messages.find(message => message.role === "user")?.content ?? "";
-    expect(systemPrompt).toContain("شخصیت فعال: هانیه");
-    expect(systemPrompt).toContain("خلاق، باانرژی، خوش‌بیان و بازاریاب حرفه‌ای باش");
-    expect(systemPrompt).not.toContain("دقیق، تحلیل‌گر، باهوش و دارای شوخ‌طبعی ملایم باش");
-    expect(userPrompt).toContain("هانیه");
+  it("normalizes every legacy companion selector to Haniyeh at the provider boundary", async () => {
+    for (const legacyCharacter of ["hana", "hamid", "rina", "ario"] as const) {
+      configureProvider();
+      const fetchMock = mockProviderOutput(validOutput);
+      await expect(generateRinovyxMarketingLanguage(
+        { ...context, character: legacyCharacter },
+        testUsageGuard()
+      )).resolves.toEqual(validOutput);
+      const requestBody = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body)) as {
+        messages: Array<{ role: string; content: string }>;
+      };
+      const systemPrompt = requestBody.messages.find(message => message.role === "system")?.content ?? "";
+      const userPrompt = requestBody.messages.find(message => message.role === "user")?.content ?? "";
+      expect(systemPrompt).toContain("شخصیت فعال: هانیه");
+      expect(systemPrompt).toContain("خلاق، باانرژی، خوش‌بیان و بازاریاب حرفه‌ای باش");
+      expect(systemPrompt).not.toContain("دقیق، تحلیل‌گر، باهوش و دارای شوخ‌طبعی ملایم باش");
+      expect(userPrompt).toContain("هانیه");
+    }
   });
 
   it("keeps seller-controlled prompt injection in the untrusted user-data payload", async () => {
