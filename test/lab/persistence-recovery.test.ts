@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { NamespacedAgentTaskStore } from "../../src/agent/namespaced-agent-task-store.js";
 import { SQLiteAgentTaskStore } from "../../src/agent/sqlite-agent-task-store.js";
 
 const directories: string[] = [];
@@ -37,23 +38,48 @@ describe("RINOVYX lab persistence and crash simulation", () => {
     }
   });
 
-  it("keeps task IDs and task metadata isolated across multiple tenants and personas", async () => {
-    const path = databasePath();
-    const store = new SQLiteAgentTaskStore(path);
+  it("proves actual tenant and persona isolation for identical task IDs", async () => {
+    const raw = new SQLiteAgentTaskStore(databasePath());
+    const scoped = new NamespacedAgentTaskStore(raw);
+    const task = {
+      taskId: "same-task",
+      status: "completed" as const,
+      executionState: "settled" as const,
+      startedAt: 200,
+      finishedAt: 210
+    };
+    const scopes = [
+      { tenantId: "tenant-a", agentId: "hana" as const },
+      { tenantId: "tenant-a", agentId: "hamid" as const },
+      { tenantId: "tenant-a", agentId: "rina" as const },
+      { tenantId: "tenant-b", agentId: "hana" as const }
+    ];
     try {
-      for (const [index, taskId] of ["tenant-a-hana", "tenant-a-hamid", "tenant-a-rina", "tenant-b-hana"].entries()) {
-        expect(await store.create({
-          taskId,
-          status: "completed",
-          executionState: "settled",
-          startedAt: 200 + index,
-          finishedAt: 210 + index
-        })).toMatchObject({ status: "created", revision: 1 });
+      for (const scope of scopes) {
+        expect(await scoped.create(scope, task)).toEqual({ status: "created", revision: 1 });
       }
-      expect(await store.read("tenant-a-rina")).toMatchObject({ status: "completed", executionState: "settled" });
-      expect(await store.read("tenant-c-hana")).toBeNull();
+      for (const scope of scopes) {
+        await expect(scoped.read(scope, "same-task"))
+          .resolves.toMatchObject({ taskId: "same-task", status: "completed" });
+      }
+      await expect(scoped.read({ tenantId: "tenant-b", agentId: "hamid" }, "same-task"))
+        .resolves.toBeNull();
+      await expect(scoped.read({ tenantId: "tenant-a", agentId: "hana" }, "other-task"))
+        .resolves.toBeNull();
+      expect(await scoped.update(
+        { tenantId: "tenant-a", agentId: "hana" },
+        { ...task, status: "cancelled", executionState: "settled" },
+        1
+      )).toEqual({ status: "updated", revision: 2 });
+      expect(await scoped.update(
+        { tenantId: "tenant-a", agentId: "hana" },
+        { ...task, status: "completed" },
+        1
+      )).toEqual({ status: "conflict", currentRevision: 2 });
+      await expect(scoped.read({ tenantId: "tenant-a", agentId: "hamid" }, "same-task"))
+        .resolves.toMatchObject({ status: "completed", revision: 1 });
     } finally {
-      store.close();
+      raw.close();
     }
   });
 });
