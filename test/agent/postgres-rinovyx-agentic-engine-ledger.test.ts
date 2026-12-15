@@ -55,6 +55,7 @@ describe("PostgreSQL agentic engine ledger adapter", () => {
     expect(f.transactions).toBe(5);
     expect(f.runner).toHaveBeenCalledTimes(5);
     expect(f.calls.every(call => call.tenantId === "tenant-a")).toBe(true);
+    expect(f.calls[0]?.sql).toContain("rinovyx_agentic_engine_reserve_with_quota");
     expect(f.calls.map(call => call.permission)).toEqual([
       "marketing.manage", "marketing.manage", "marketing.read", "marketing.read", "marketing.read"
     ]);
