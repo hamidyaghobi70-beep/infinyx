@@ -6,7 +6,7 @@ import { app, createApiApp } from "../../src/api/app.js";
 
 describe("HTTP foundation", () => {
   const demoApp = createApiApp({ demoAccessPassword: "test-secret", demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes", demoOnly: true });
-  it("serves the Ario and Rina companion page with restrictive browser security", async () => {
+  it("serves the private Hana chat page with restrictive browser security", async () => {
     const [page, script] = await Promise.all([
       request(app).get("/companion"),
       request(app).get("/companion.js")
@@ -17,9 +17,9 @@ describe("HTTP foundation", () => {
     expect(page.headers["referrer-policy"]).toBe("no-referrer");
     expect(page.headers["x-content-type-options"]).toBe("nosniff");
     expect(page.headers["content-security-policy"]).toContain("script-src 'self'");
-    expect(page.text).toContain("هم‌صحبت روزمره‌ات را انتخاب کن");
-    expect(page.text).toContain('data-character="ario"');
-    expect(page.text).toContain('data-character="rina"');
+    expect(page.text).toContain("سلام، من هانا هستم");
+    expect(page.text).toContain("دستیار هوش مصنوعی هستم");
+    expect(page.text).not.toContain("data-character=");
     expect(page.text).toContain('src="/companion.js"');
     expect(page.text).not.toContain("<script>");
     expect(page.text).not.toContain("localStorage");
@@ -32,6 +32,8 @@ describe("HTTP foundation", () => {
     expect(script.text).toContain("/auth/session");
     expect(script.text).toContain("/api/companion/turn");
     expect(script.text).toContain("X-Infinyx-CSRF");
+    expect(script.text).toContain('characterId: "hana"');
+    expect(script.text).toContain('result.engine !== "language-model"');
   });
 
   it("serves the authenticated growth-management dashboard route", async () => {
