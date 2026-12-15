@@ -8,6 +8,7 @@ import { respondLocally } from "../core/rinovyx-companion/local-responder.js";
 
 const CHARACTER_IDS = new Set(["ario", "rina", "hana"]);
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
 interface CompanionRouterOptions {
   readonly conversation?: RinovyxCompanionConversation;
@@ -17,13 +18,15 @@ interface TurnBody {
   readonly characterId: "ario" | "rina" | "hana";
   readonly message: string;
   readonly recentHistory: readonly RinovyxCompanionMessage[];
+  readonly tenantId?: string;
+  readonly requestId?: string;
 }
 
 function readTurnBody(request: Request): TurnBody | null {
   const body: unknown = request.body;
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
   const input = body as Record<string, unknown>;
-  if (Object.keys(input).some(key => !["characterId", "message", "recentHistory"].includes(key)) ||
+  if (Object.keys(input).some(key => !["characterId", "message", "recentHistory", "tenantId", "requestId"].includes(key)) ||
       typeof input.characterId !== "string" || !CHARACTER_IDS.has(input.characterId) ||
       typeof input.message !== "string" || input.message.trim().length < 1 ||
       input.message.length > 4000 || CONTROL_CHARACTERS.test(input.message)) {
@@ -42,11 +45,12 @@ function readTurnBody(request: Request): TurnBody | null {
       history.push({ role: entry.role, content: entry.content });
     }
   }
-  return {
-    characterId: input.characterId as TurnBody["characterId"],
-    message: input.message,
-    recentHistory: history
-  };
+  if (input.tenantId !== undefined && (typeof input.tenantId !== "string" || input.tenantId.trim().length < 1 || input.tenantId.length > 256 || CONTROL_CHARACTERS.test(input.tenantId))) return null;
+  if (input.requestId !== undefined && (typeof input.requestId !== "string" || !UUID_PATTERN.test(input.requestId))) return null;
+  if (input.characterId === "hana" && (typeof input.tenantId !== "string" || typeof input.requestId !== "string")) return null;
+  return { characterId: input.characterId as TurnBody["characterId"], message: input.message, recentHistory: history,
+    ...(typeof input.tenantId === "string" ? { tenantId: input.tenantId } : {}),
+    ...(typeof input.requestId === "string" ? { requestId: input.requestId } : {}) };
 }
 
 /**
@@ -102,14 +106,18 @@ export function createRinovyxCompanionRouter(
         characterId: "hana",
         conversationId: randomUUID(),
         userId: principal.userId,
+        principal,
+        tenantId: input.tenantId!,
+        requestId: input.requestId!,
         message: input.message,
         recentHistory: input.recentHistory
       });
       if (result.status !== "completed") {
-        response.status(result.status === "budget_protected" ? 429 : 503).json({
+        const statusCode = result.status === "budget_protected" ? 429 : result.status === "request_not_replayed" ? 409 : 503;
+        response.status(statusCode).json({
           error: result.status === "budget_protected"
             ? "companion_budget_protected"
-            : "companion_provider_unavailable",
+            : result.status === "request_not_replayed" ? "companion_request_not_replayed" : result.status === "usage_reconciliation_required" ? "companion_usage_reconciliation_required" : "companion_provider_unavailable",
           reply: result.reply
         });
         return;
