@@ -438,6 +438,9 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
       throw new TypeError("The configured memory store does not support atomic versioned operations.");
     }
     return {
+      read: this.#storeRead,
+      write: this.#storeWrite,
+      delete: this.#storeDelete,
       readVersioned: this.#storeReadVersioned,
       writeIf: this.#storeWriteIf,
       deleteIf: this.#storeDeleteIf
