@@ -9,9 +9,11 @@ This is a read-only inventory of GitHub metadata captured on 2026-12-15. It is n
 | Branch references | 349 |
 | Open pull requests | 188 |
 | Branches not used as the head of an open PR | 161 |
+| Branches used as neither head nor base of an open PR | 149 |
+| Exact duplicate branch-tip groups | 9 groups (18 refs) |
 | Branches with the `docs/` prefix | 103 |
 
-The 161 branches without an open PR are **unassociated**, not automatically stale. They may contain unique work, migration history, release candidates, or dependencies used by other branches.
+The 161 branches without an open PR as their head are **unassociated**, not automatically stale. Of these, 12 are still used as a base by at least one open PR. The remaining 149 are neither an open PR head nor base, but may still be referenced by workflows, releases, issues, deployment configuration, or descendant branches. They may contain unique work, migration history, or release evidence.
 
 ### Branch prefixes
 
@@ -59,16 +61,35 @@ This is a branch-model problem, not a reason to bulk-retarget PRs. Each target m
 
 ## Branch protection
 
-The repository has one active ruleset in the inspected snapshot. It applies to `~DEFAULT_BRANCH` only and enforces:
+The active ruleset `26853226` is named `هانیه پروانه` and applies only to `~DEFAULT_BRANCH` (currently `main`). The ruleset is active and includes:
 
 - pull requests before updates;
 - signed commits;
 - linear history;
-- protection against branch deletion and non-fast-forward updates.
+- protection against branch deletion, creation, and non-fast-forward updates;
+- a required-deployments rule with an empty environment list (therefore no named deployment gate);
+- **zero required approving reviews**;
+- no required CI status-check contexts.
 
-The same ruleset currently requires **zero approving reviews** and does not specify required CI status checks or required deployment environments. No equivalent active ruleset was observed for the active RINOVYX development branch.
+Nine bypass actors are configured with `always` bypass mode, including repository roles, integrations, and a deploy key. This substantially weakens the practical enforcement of the ruleset and must be reviewed by a repository administrator.
 
-A human-approval requirement is not proposed here. The engineering gap is that required automated checks are not enforced by the ruleset.
+No equivalent active ruleset was observed for the active RINOVYX development branch. The current ruleset therefore does not enforce required CI or review gates on the staging integration branch.
+
+## Duplicate branch tips
+
+Nine groups of branch refs currently point to identical commit SHAs (18 refs total). This is evidence of duplicate pointers, not by itself authorization to delete either name.
+
+| Shared commit | Branch refs |
+|---|---|
+| `7a8ababf933a8014040ecc8e49caa6d6223cee66` | `chore/rinovyx-package-identity-v1-20261213`, `remediation/rinovyx-package-identity-v1-20261213` |
+| `5afdd9dceb57f44e1517146921fdba203f4cf9db` | `docs/charter-consolidated-human-review`, `docs/infinyx-engineering-execution-charter-2026-11-16` |
+| `e878e14859a68d24318882d2ecc8a06d604d5fe5` | `docs/consolidate-human-review-gates`, `docs/global-quality-roadmap` |
+| `7e037497891902f59e5b38797e3ccce2d53b79b3` | `docs/rinovyx-v1-engineering-readme-20261213`, `remediation/rinovyx-v1-engineering-readme-20261213` |
+| `5efd0308b5e43e68ce212e34fc3c12b98a8372eb` | `feat/infinyx-public-site-shell`, `feat/site-accessibility-seo-hardening` |
+| `4bdc889671ea50de7f52c44bdd6e1557e67e37e3` | `feature/rinovyx-v0.1-product-completion`, `integration/rinovyx-v0.1-product-unification-20261211` |
+| `54eb8d8b2c027da26eb3246b2aa7e634e8a0f250` | `fix/rinovyx-browser-e2e-v1-triggers-20261213`, `remediation/rinovyx-browser-e2e-v1-triggers-20261213` |
+| `a7b3bd3ae47eafbcb59860211ad06515090e1f00` | `infra/qwen3-runpod-serverless-20261214`, `main` |
+| `32e7792223809f5e4607412ccdc116c0dcbe3420` | `remediation/rinovyx-repo-governance-final-20261213`, `remediation/rinovyx-repo-governance-validate-20261213` |
 
 ## Safe cleanup policy
 
