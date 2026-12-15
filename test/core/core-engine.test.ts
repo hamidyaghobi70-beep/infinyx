@@ -539,3 +539,52 @@ describe("CoreEngine bounded module shutdown", () => {
     expect(stopCalls).toBe(1);
   });
 });
+
+describe("CoreEngine guarded memory shutdown", () => {
+  it("revokes module memory immediately and waits for admitted operations before retry", async () => {
+    let release!: () => void;
+    let markStarted!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const started = new Promise<void>((resolve) => { markStarted = resolve; });
+    const { GuardedMemoryPort } = await import("../../src/core/guarded-memory-port.js");
+    const { MemoryAccessError } = await import("../../src/core/memory-error.js");
+    const memory = new GuardedMemoryPort({
+      store: {
+        read: async () => null,
+        write: async () => {
+          markStarted();
+          await gate;
+        },
+        delete: async () => undefined
+      },
+      policy: { evaluate: async () => ({ effect: "allow", reason: "test allow" }) },
+      audit: { publishDecision: async () => true, publishFailure: async () => undefined },
+      scope: { tenantId: "tenant-1", actorId: "actor-1", moduleId: "memory-worker" }
+    });
+    const engine = new CoreEngine({
+      memory: () => memory,
+      policyShutdownTimeoutMs: 20,
+      protectedOperationDrainTimeoutMs: 20
+    });
+    let moduleMemory: typeof memory | undefined;
+    engine.register({
+      id: "memory-worker",
+      version: "1.0.0",
+      initialize: (context) => { moduleMemory = context.memory as typeof memory; }
+    });
+    await engine.initialize();
+    await engine.start();
+
+    const pendingWrite = memory.write({ namespace: "notes", key: "one" }, { value: 1 });
+    await started;
+    await expect(engine.stop()).rejects.toMatchObject({ code: "MODULE_MEMORY_DRAIN_TIMEOUT" });
+    expect(engine.state).toBe("unresolved");
+    await expect(moduleMemory!.read({ namespace: "notes", key: "one" }))
+      .rejects.toBeInstanceOf(MemoryAccessError);
+
+    release();
+    await pendingWrite;
+    await engine.stop();
+    expect(engine.state).toBe("stopped");
+  });
+});
