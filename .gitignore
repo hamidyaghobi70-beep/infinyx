@@ -13,3 +13,15 @@ npm-debug.log*
 *.key
 *.p12
 *.pfx
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-journal
+*.tsbuildinfo
+.cache/
+.turbo/
+.next/
+playwright-report/
+test-results/
