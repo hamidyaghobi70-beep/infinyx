@@ -32,6 +32,9 @@ describe("production RINOVYX domain engines in the local lab", () => {
     expect(lab.engineIds).toContain("analytics-engine");
     expect(lab.engineIds).toContain("acquisition-follow-up-engine");
     expect(lab.integrationGaps).toHaveLength(0);
+    expect(lab.companionEngines.hamid).not.toBe(lab.companionEngines.hana);
+    expect(lab.companionEngines.hamid.characterId).toBe("hamid");
+    expect(lab.companionEngines.hana.characterId).toBe("hana");
     const started = await lab.harness.start();
     expect(started.startedModules).toEqual(lab.engineIds);
     expect(lab.core.state).toBe("running");
@@ -78,7 +81,7 @@ describe("production RINOVYX domain engines in the local lab", () => {
       { agentId: "acquisition-follow-up", capability: "acquisition-follow-up-plan", input: { customerName: "مخاطب آزمایشگاه", recordType: "lead", source: "instagram", createdAt: "2026-12-15T08:00:00.000Z", now: "2026-12-15T10:00:00.000Z", openFollowUpCount: 0, lastCompletedFollowUpAt: null, hasOrder: false } },
       { agentId: "growth-engine", capability: "growth-qr-svg", input: { url: "https://rinovyx.ir/" } },
       { agentId: "local-agent-orchestrator", capability: "marketing-orchestration", input: product },
-      { agentId: "companion-conversation", capability: "companion-conversation", input: { characterId: "hana", conversationId: "lab-conversation-central", message: "سلام" } }
+      { agentId: "companion-conversation", capability: "companion-conversation", input: { characterId: "hana", conversationId: "lab-conversation-central", message: "سلام", memoryConsent: false } }
     ] as const;
     for (const [index, item] of cases.entries()) {
       await expect(lab.intelligenceCore.execute({
