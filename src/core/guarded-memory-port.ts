@@ -1,3 +1,4 @@
+import { types } from "node:util";
 import type {
   MemoryAddress,
   MemoryPort,
@@ -21,6 +22,7 @@ export const DEFAULT_MEMORY_POLICY_TIMEOUT_MS = 5_000;
 export const DEFAULT_MEMORY_AUDIT_TIMEOUT_MS = 5_000;
 const MAX_TIMEOUT_MS = 2_147_483_647;
 const TIMED_OUT = Symbol("timed out");\nconst memoryCapabilityRevokers = new WeakMap<object, (deadlineAt?: number) => Promise<void>>();
+const memoryCapabilityScopes = new WeakMap<object, string>();
 
 const MAX_SCOPE_SEGMENT_LENGTH = 128;
 const MAX_NAMESPACE_LENGTH = 128;
@@ -597,4 +599,11 @@ export async function revokeGuardedMemoryPort(
   const revoke = memoryCapabilityRevokers.get(port);
   if (!revoke) throw new TypeError("Unknown guarded memory capability.");
   await revoke(deadlineAt);
+}
+
+/** Checks the exact frozen capability instance and its composition-root module binding. */
+export function isGuardedMemoryPortForModule(value: unknown, moduleId: string): value is GuardedMemoryPort {
+  if (typeof value !== "object" || value === null || types.isProxy(value)) return false;
+  return Object.getPrototypeOf(value) === GuardedMemoryPort.prototype &&
+    memoryCapabilityScopes.get(value) === moduleId;
 }
