@@ -669,3 +669,21 @@ function normalizeDecision(result: unknown): NormalizedDecision {
     ? { effect: decision.effect, reason: decision.reason }
     : { effect: "deny", reason: "Policy returned an invalid decision." };
 }
+
+
+/** Permanently closes a module memory capability and waits for admitted operations. */
+export async function revokeGuardedMemoryPort(
+  port: GuardedMemoryPort,
+  deadlineAt?: number
+): Promise<void> {
+  const revoke = memoryCapabilityRevokers.get(port);
+  if (!revoke) throw new TypeError("Unknown guarded memory capability.");
+  await revoke(deadlineAt);
+}
+
+/** Checks the exact frozen capability instance and its composition-root module binding. */
+export function isGuardedMemoryPortForModule(value: unknown, moduleId: string): value is GuardedMemoryPort {
+  if (typeof value !== "object" || value === null || types.isProxy(value)) return false;
+  return Object.getPrototypeOf(value) === GuardedMemoryPort.prototype &&
+    memoryCapabilityScopes.get(value) === moduleId;
+}
