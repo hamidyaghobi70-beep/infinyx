@@ -107,26 +107,27 @@ export class IntelligenceCore implements CoreModule {
   readonly version = "1.0.0";
   readonly dependencies = Object.freeze(["agent"]);
   private readonly agents = new Map<string, IntelligenceAgentPort>();
-  private context?: ModuleContext;
+  private context: ModuleContext | undefined;
   private running = false;
 
   constructor(
     agents: readonly IntelligenceAgentPort[],
     private readonly authorization?: IntelligenceAuthorizationPort
   ) {
-    if (!Array.isArray(agents) || agents.length === 0) {
+    if (!agents || agents.length === 0) {
       throw new TypeError("Intelligence Core requires at least one registered agent.");
     }
     for (const agent of agents) {
-      if (!agent || !ID.test(agent.id) || !Array.isArray(agent.capabilities) ||
-          agent.capabilities.length === 0 ||
-          agent.capabilities.some((capability) => typeof capability !== "string" || !ID.test(capability)) ||
+      const capabilities: unknown = agent?.capabilities;
+      if (!agent || typeof agent.id !== "string" || !ID.test(agent.id) || !Array.isArray(capabilities) ||
+          capabilities.length === 0 ||
+          capabilities.some((capability: unknown) => typeof capability !== "string" || !ID.test(capability)) ||
           this.agents.has(agent.id)) {
         throw new TypeError("Intelligence agent registration is invalid or duplicated.");
       }
       this.agents.set(agent.id, Object.freeze({
         id: agent.id,
-        capabilities: Object.freeze([...new Set(agent.capabilities)]),
+        capabilities: Object.freeze([...new Set(capabilities as string[])]),
         execute: agent.execute.bind(agent)
       }));
     }
@@ -160,7 +161,8 @@ export class IntelligenceCore implements CoreModule {
   async execute(value: IntelligenceTaskRequest | unknown): Promise<IntelligenceTaskResult> {
     const requestId = isPlainRecord(value) && typeof value.requestId === "string" && REQUEST_ID.test(value.requestId)
       ? value.requestId : "invalid-request";
-    if (!this.running || !this.context) {
+    const moduleContext = this.context;
+    if (!this.running || !moduleContext) {
       return { status: "unavailable", requestId, reason: "agent_missing" };
     }
     if (!isPlainRecord(value)) return { status: "failed", requestId, reason: "agent_execution_failed" };
@@ -186,7 +188,7 @@ export class IntelligenceCore implements CoreModule {
     if (!agent.capabilities.includes(data.capability)) {
       return { status: "unavailable", requestId, reason: "capability_missing" };
     }
-    const linked = linkSignals(data.signal as AbortSignal | undefined, this.context.shutdownSignal);
+    const linked = linkSignals(data.signal as AbortSignal | undefined, moduleContext.shutdownSignal);
     try {
       if (linked.signal.aborted) return { status: "cancelled", requestId };
       if (!this.authorization) {
