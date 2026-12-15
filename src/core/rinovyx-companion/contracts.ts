@@ -1,3 +1,4 @@
+import type { AuthenticatedPrincipal } from "../authenticated-principal.js";
 import type { RinovyxCompanionCharacterId } from "./character-profile.js";
 
 export type RinovyxCompanionMessageRole = "user" | "assistant";
@@ -11,6 +12,9 @@ export interface RinovyxCompanionTurnRequest {
   readonly characterId: RinovyxCompanionCharacterId;
   readonly conversationId: string;
   readonly userId: string;
+  readonly principal?: AuthenticatedPrincipal;
+  readonly tenantId?: string;
+  readonly requestId?: string;
   readonly message: string;
   readonly recentHistory?: readonly RinovyxCompanionMessage[];
   /** A compact summary may be supplied only when the customer has enabled memory. */
@@ -34,6 +38,8 @@ export interface RinovyxModelResponse {
 }
 
 export interface RinovyxCompanionModelProvider {
+  readonly providerId?: string;
+  modelIdForTier?(tier: RinovyxModelTier): string;
   generate(request: RinovyxModelRequest): Promise<RinovyxModelResponse>;
 }
 
@@ -57,6 +63,6 @@ export interface RinovyxCompanionTurnResult {
   readonly characterName: "آریو" | "رینا" | "هانا";
   readonly reply: string;
   readonly modelTier: RinovyxModelTier | null;
-  readonly status: "completed" | "provider_unavailable" | "budget_protected";
+  readonly status: "completed" | "provider_unavailable" | "budget_protected" | "request_not_replayed" | "usage_reconciliation_required";
   readonly usageRecorded: boolean;
 }
