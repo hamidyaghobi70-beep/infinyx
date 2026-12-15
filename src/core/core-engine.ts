@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { types } from "node:util";
-import { GuardedMemoryPort, isGuardedMemoryPortForModule, revokeGuardedMemoryPort } from "./guarded-memory-port.js";
+import { GuardedMemoryPort, getGuardedMemoryPortModuleId, revokeGuardedMemoryPort } from "./guarded-memory-port.js";
 import type {
   CoreLifecycleState,
   CoreModule,
@@ -460,14 +460,22 @@ export class CoreEngine {
     let memory = this.moduleMemory.get(moduleId);
     if (!memory) {
       const candidate = this.options.memory(moduleId);
-      if (!isGuardedMemoryPortForModule(candidate, moduleId)) {
+      const candidateModuleId = getGuardedMemoryPortModuleId(candidate);
+      if (candidateModuleId === undefined) {
+        throw new CoreError(
+          "INVALID_MEMORY_CAPABILITY",
+          "Core Engine requires an exact GuardedMemoryPort capability."
+        );
+      }
+      // Retain a valid but mis-scoped capability so rollback can revoke it.
+      memory = candidate;
+      this.moduleMemory.set(moduleId, memory);
+      if (candidateModuleId !== moduleId) {
         throw new CoreError(
           "INVALID_MEMORY_CAPABILITY",
           "Core Engine requires a GuardedMemoryPort bound to the receiving module."
         );
       }
-      memory = candidate;
-      this.moduleMemory.set(moduleId, memory);
     }
     return Object.freeze({
       ...base,
