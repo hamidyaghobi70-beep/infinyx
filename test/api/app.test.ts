@@ -55,7 +55,27 @@ describe("HTTP foundation", () => {
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toContain("text/html");
     expect(response.text).toContain("RINOVYX");
+    expect(response.text).toContain("--rinovyx-orange:#ff6a00");
+    expect(response.text).toContain("--rinovyx-orange-light:#ff7a0a");
+    expect(response.text).not.toContain("#12d9ff");
+    expect(response.text).not.toContain("#367cff");
+    expect(response.text).not.toContain("#6b4eff");
+    expect(response.text).toContain(".brand strong{color:#fff!important");
+    expect(response.text).toContain(".action-button{");
+    expect(response.text).toContain("color:#050607!important;font-weight:800!important");
+    expect(response.text).toContain(".seller-help-panel{background:#000!important;color:#fff!important}");
+    expect(response.text).toContain(".section-head h2");
+    expect(response.text).toContain("prefers-reduced-motion:reduce");
+    expect(response.text).toContain(".nav-label");
+    expect(response.text).toContain(".notice b");
+    expect(response.text).toContain(".stat-label");
+    expect(response.text).toContain(".mvp-row-actions button");
+    expect(response.text).toContain("--rinovyx-black:#050607");
     expect(response.text).toContain("داشبورد فروشگاه");
+    expect(response.text).toContain('id="seller-help-panel"');
+    expect(response.text).toContain('id="seller-help-open"');
+    expect(response.text).toContain("راهنمای پنل");
+    expect(response.text).toContain("بارگذاری تصویر محصول از مسیر امن API فعال نشده");
     expect(response.headers["x-powered-by"]).toBeUndefined();
   });
 

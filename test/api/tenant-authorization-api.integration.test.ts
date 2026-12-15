@@ -17,7 +17,7 @@ function authorizationPool(role: string) {
       if (sql.includes("INSERT INTO security_audit_events")) {
         return { rows: [{ event_id: "50000000-0000-4000-8000-000000000005" }], rowCount: 1 };
       }
-      if (sql.includes("FROM tenant_memberships") && sql.includes("FOR SHARE")) {
+      if (sql.includes("infinyx_get_current_tenant_membership")) {
         return {
           rows: [{
             membership_id: "30000000-0000-4000-8000-000000000003",
@@ -29,7 +29,7 @@ function authorizationPool(role: string) {
           rowCount: 1
         };
       }
-      if (sql.includes("FROM tenant_memberships") && sql.includes("FOR UPDATE")) {
+      if (sql.includes("infinyx_lock_managed_tenant_membership")) {
         return {
           rows: [{
             membership_id: targetMembershipId,
@@ -109,7 +109,7 @@ describe("RINOVYX tenant authorization API role boundaries", () => {
 
       expect(response.status).toBe(404);
       expect(response.body).toEqual({ error: "tenant_not_found" });
-      expect(statements.some(sql => sql.includes("FROM tenant_memberships") && sql.includes("FOR UPDATE"))).toBe(false);
+      expect(statements.some(sql => sql.includes("infinyx_lock_managed_tenant_membership"))).toBe(false);
       expect(statements.some(sql => sql.includes("UPDATE tenant_memberships"))).toBe(false);
       expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
       expect(statements.at(-1)).toBe("COMMIT");
@@ -127,7 +127,7 @@ describe("RINOVYX tenant authorization API role boundaries", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: "updated" });
-    expect(statements.some(sql => sql.includes("FROM tenant_memberships") && sql.includes("FOR UPDATE"))).toBe(true);
+    expect(statements.some(sql => sql.includes("infinyx_lock_managed_tenant_membership"))).toBe(true);
     expect(statements.some(sql => sql.includes("UPDATE tenant_memberships"))).toBe(true);
     expect(statements.some(sql => sql.includes("INSERT INTO tenant_membership_audit_events"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");

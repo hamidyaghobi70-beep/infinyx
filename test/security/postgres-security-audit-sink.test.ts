@@ -22,10 +22,11 @@ function fakePool(failOn?: string, failRollback = false) {
         throw new Error("database password must not escape");
       }
       let rows: unknown[] = [];
-      if (sql.includes("FROM tenant_memberships")) {
+      if (sql.includes("infinyx_get_current_tenant_membership")) {
         rows = [{
           membership_id: "30000000-0000-4000-8000-000000000001",
           role: "viewer",
+          status: "active",
           generation: 1,
           version: 1
         }];
@@ -78,11 +79,12 @@ describe("PostgresSecurityAuditSink", () => {
     expect(db.calls.map((call) => call.sql)).toEqual([
       "BEGIN",
       "SELECT set_config('app.tenant_id', $1, true)",
-      expect.stringContaining("FROM tenant_memberships"),
+      "SELECT set_config('app.user_id', $1, true)",
+      expect.stringContaining("infinyx_get_current_tenant_membership"),
       expect.stringContaining("INSERT INTO security_audit_events"),
       "COMMIT"
     ]);
-    expect(db.calls[3]?.values?.[5]).toBe(tenantA);
+    expect(db.calls[4]?.values?.[5]).toBe(tenantA);
     expect(db.release).toHaveBeenCalledWith(undefined);
   });
 

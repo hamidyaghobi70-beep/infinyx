@@ -15,7 +15,7 @@ function createFulfillmentPool() {
   const client = {
     query: async (sql: string, values: unknown[] = []) => {
       calls.push({ sql, values });
-      if (sql.includes("FROM tenant_memberships")) {
+      if (sql.includes("infinyx_get_current_tenant_membership")) {
         return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "owner", generation: 1, version: "1" }], rowCount: 1 };
       }
       if (sql.includes("FROM orders") && sql.includes("FOR UPDATE")) {

@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101827">
+  <meta name="theme-color" content="#050607">
   <meta name="description" content="پیش‌نمایش پنل مدیریت فروشگاه RINOVYX">
   <title>RINOVYX | داشبورد فروشگاه</title>
   <style>
-    :root{color-scheme:dark;--bg:#0b1220;--surface:#111c2d;--surface2:#17253a;--line:#26384f;--text:#eef4fc;--muted:#91a3bb;--cyan:#65d4e5;--green:#65d6a2;--amber:#f0c779;--red:#ee8c8c;--radius:18px}
-    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 80% -20%,#1b4057 0,transparent 42%),var(--bg);color:var(--text);font-family:Tahoma,"Segoe UI",sans-serif}
+    :root{color-scheme:dark;--bg:#0b1220;--surface:#111c2d;--surface2:#17253a;--line:#26384f;--text:#eef4fc;--muted:#91a3bb;--cyan:#ff6a00;--green:#65d6a2;--amber:#f0c779;--red:#ee8c8c;--radius:18px}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 80% -20%,#24170f 0,transparent 42%),var(--bg);color:var(--text);font-family:Tahoma,"Segoe UI",sans-serif}
     a{color:inherit;text-decoration:none}button{font:inherit}.layout{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
     .sidebar{position:sticky;top:0;height:100vh;padding:26px 17px;background:#0d1727;border-left:1px solid var(--line);display:flex;flex-direction:column}
-    .brand{display:flex;align-items:center;gap:12px;padding:2px 8px 30px}.logo{width:43px;height:43px;border-radius:14px;background:#123448;border:1px solid #2b7184;display:grid;place-items:center;color:var(--cyan);font-size:24px}.brand strong{font-size:18px;letter-spacing:2px}.brand small{display:block;color:var(--muted);font-size:11px;margin-top:5px;letter-spacing:0}
-    .nav-label{padding:0 11px 10px;color:#6f829c;font-size:10px;letter-spacing:1px}.nav{display:grid;gap:6px}.nav a{display:flex;align-items:center;gap:12px;padding:12px;border-radius:11px;color:#aebdd0;font-size:13px;transition:background .15s,color .15s}.nav a:hover,.nav a:focus-visible,.nav a.active{background:#172b40;color:#eafaff;outline:none}.nav a.active{box-shadow:inset -3px 0 var(--cyan)}.nav-icon{width:20px;text-align:center;color:var(--cyan);font-size:16px}
+    .brand{display:flex;align-items:center;gap:12px;padding:2px 8px 30px}.logo{width:43px;height:43px;border-radius:14px;background:#24170f;border:1px solid #75401f;display:grid;place-items:center;color:var(--cyan);font-size:24px}.brand strong{font-size:18px;letter-spacing:2px}.brand small{display:block;color:var(--muted);font-size:11px;margin-top:5px;letter-spacing:0}
+    .nav-label{padding:0 11px 10px;color:#6f829c;font-size:10px;letter-spacing:1px}.nav{display:grid;gap:6px}.nav a{display:flex;align-items:center;gap:12px;padding:12px;border-radius:11px;color:#aebdd0;font-size:13px;transition:background .15s,color .15s}.nav a:hover,.nav a:focus-visible,.nav a.active{background:#201811;color:#fff;outline:none}.nav a.active{box-shadow:inset -3px 0 var(--cyan)}.nav-icon{width:20px;text-align:center;color:var(--cyan);font-size:16px}
     .side-note{margin-top:auto;padding:14px;border:1px solid var(--line);border-radius:13px;background:#111f31}.side-note b{display:block;font-size:12px;margin-bottom:7px}.side-note p{margin:0;color:var(--muted);font-size:11px;line-height:1.9}
     main{min-width:0;padding:28px clamp(16px,3vw,42px) 42px;max-width:1500px;width:100%;margin:0 auto}.topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:34px}.crumb{color:var(--muted);font-size:12px}.top-actions{display:flex;align-items:center;gap:10px}.mode{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #66532d;border-radius:999px;background:#302818;color:var(--amber);font-size:11px}.mode i{width:7px;height:7px;border-radius:50%;background:var(--amber)}
-    .profile{display:flex;align-items:center;gap:10px;padding:7px 11px;border:1px solid var(--line);border-radius:12px;background:#111d2e;color:#cbd7e6;font-size:12px}.avatar{width:29px;height:29px;border-radius:9px;background:#1c3b50;color:var(--cyan);display:grid;place-items:center;font-weight:bold}
+    .profile{display:flex;align-items:center;gap:10px;padding:7px 11px;border:1px solid var(--line);border-radius:12px;background:#111d2e;color:#cbd7e6;font-size:12px}.avatar{width:29px;height:29px;border-radius:9px;background:#392316;color:var(--cyan);display:grid;place-items:center;font-weight:bold}
     .heading{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:24px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:1.3px}.heading h1{font-size:clamp(25px,3vw,34px);margin:9px 0 8px}.heading p{margin:0;color:var(--muted);font-size:13px;line-height:1.9}.date-chip{white-space:nowrap;border:1px solid var(--line);background:#111d2e;color:#b9c9dc;padding:10px 13px;border-radius:11px;font-size:11px}
     .notice{display:flex;gap:12px;align-items:flex-start;padding:15px 17px;border:1px solid #5c4c2b;border-radius:14px;background:#292316;margin-bottom:22px}.notice-mark{width:25px;height:25px;flex:none;border-radius:8px;display:grid;place-items:center;background:#493a1d;color:var(--amber)}.notice b{display:block;font-size:12px;color:#f4d99f;margin-bottom:5px}.notice p{margin:0;color:#c8b991;font-size:11px;line-height:1.9}
     .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 13px}.section-head h2{font-size:15px;margin:0}.section-head span{font-size:11px;color:var(--muted)}
@@ -30,46 +30,46 @@
     @media(max-width:760px){.layout{display:block}.sidebar{position:sticky;z-index:5;top:0;height:auto;padding:10px 12px;border-left:0;border-bottom:1px solid var(--line);display:block}.brand{padding:0 3px 10px}.logo{width:34px;height:34px;font-size:19px}.brand strong{font-size:15px}.brand small{font-size:9px}.nav-label,.side-note{display:none}.nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:2px}.nav a{white-space:nowrap;padding:9px 10px;font-size:10px}.nav-icon{font-size:13px;width:auto}.topbar{margin-bottom:25px}.heading{align-items:flex-start;flex-direction:column}.date-chip{display:none}main{padding:19px 14px 30px}.mode{font-size:10px}.profile{font-size:10px}.order-counts{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:390px){.stats{grid-template-columns:1fr 1fr;gap:9px}.stat{padding:13px}.stat-value{font-size:23px}.nav a{padding:8px}.nav-icon{display:none}.top-actions{gap:6px}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
-    .mvp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}.mvp-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:15px}.mvp-form label{display:grid;gap:6px;color:#aebdd0;font-size:11px}.mvp-form input,.mvp-form select,.mvp-form textarea{width:100%;min-width:0;padding:10px 11px;border:1px solid #30445d;border-radius:9px;background:#0b1727;color:#eef4fc;font:inherit;font-size:12px}.mvp-form textarea{min-height:68px;resize:vertical}.mvp-form .wide{grid-column:1/-1}.action-button{border:1px solid #24758a;border-radius:9px;padding:10px 14px;background:#12384a;color:#e8fbff;font-size:11px;cursor:pointer}.action-button:disabled{opacity:.45;cursor:not-allowed}.mvp-list{display:grid;gap:8px;margin-top:14px}.mvp-row{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:11px;border:1px solid #26384f;border-radius:10px;background:#0d1929;min-width:0}.mvp-row-main{min-width:0;display:grid;gap:5px}.mvp-row-main b{font-size:12px;overflow-wrap:anywhere}.growth-url{direction:ltr;text-align:left;overflow-wrap:anywhere;word-break:break-word}.growth-qr{width:116px;height:116px;object-fit:contain;background:#fff;border-radius:10px;padding:6px;border:1px solid #d7dce5;align-self:flex-start}.growth-field[hidden]{display:none!important}.mvp-row-main span{font-size:10px;color:#91a3bb;overflow-wrap:anywhere;white-space:pre-wrap}.mvp-row-actions{display:flex;gap:6px;flex:none}.mvp-row-actions button{border:1px solid #3b5874;border-radius:8px;padding:7px 9px;background:#172b40;color:#dce8f5;font:inherit;font-size:10px;cursor:pointer}.form-status{min-height:18px;margin:8px 0 0;color:#91a3bb;font-size:10px;line-height:1.8}.form-status[data-kind="error"]{color:#ee9b9b}.form-status[data-kind="success"]{color:#65d6a2}.mvp-hint{margin-top:10px;color:#91a3bb;font-size:10px;line-height:1.9}@media(max-width:850px){.mvp-grid{grid-template-columns:1fr}}@media(max-width:520px){.mvp-form{grid-template-columns:1fr}.mvp-form .wide{grid-column:auto}.mvp-row{align-items:flex-start;flex-direction:column}.mvp-row-actions{width:100%;min-width:0;max-width:100%;flex-wrap:wrap}.mvp-row-actions select{width:100%;min-width:0;max-width:100%;flex:1 1 100%}.mvp-row-actions button{min-width:0;max-width:100%;white-space:normal;flex:1 1 auto}}
+    .mvp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}.mvp-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:15px}.mvp-form label{display:grid;gap:6px;color:#aebdd0;font-size:11px}.mvp-form input,.mvp-form select,.mvp-form textarea{width:100%;min-width:0;padding:10px 11px;border:1px solid #49382d;border-radius:9px;background:#0b1727;color:#eef4fc;font:inherit;font-size:12px}.mvp-form textarea{min-height:68px;resize:vertical}.mvp-form .wide{grid-column:1/-1}.action-button{border:1px solid #ff6a00;border-radius:9px;padding:10px 14px;background:#ff6a00;color:#e8fbff;font-size:11px;cursor:pointer}.action-button:disabled{opacity:.45;cursor:not-allowed}.mvp-list{display:grid;gap:8px;margin-top:14px}.mvp-row{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:11px;border:1px solid #26384f;border-radius:10px;background:#0d1929;min-width:0}.mvp-row-main{min-width:0;display:grid;gap:5px}.mvp-row-main b{font-size:12px;overflow-wrap:anywhere}.growth-url{direction:ltr;text-align:left;overflow-wrap:anywhere;word-break:break-word}.growth-qr{width:116px;height:116px;object-fit:contain;background:#fff;border-radius:10px;padding:6px;border:1px solid #d7dce5;align-self:flex-start}.growth-field[hidden]{display:none!important}.mvp-row-main span{font-size:10px;color:#91a3bb;overflow-wrap:anywhere;white-space:pre-wrap}.mvp-row-actions{display:flex;gap:6px;flex:none}.mvp-row-actions button{border:1px solid #4a3528;border-radius:8px;padding:7px 9px;background:#201811;color:#dce8f5;font:inherit;font-size:10px;cursor:pointer}.form-status{min-height:18px;margin:8px 0 0;color:#91a3bb;font-size:10px;line-height:1.8}.form-status[data-kind="error"]{color:#ee9b9b}.form-status[data-kind="success"]{color:#65d6a2}.mvp-hint{margin-top:10px;color:#91a3bb;font-size:10px;line-height:1.9}@media(max-width:850px){.mvp-grid{grid-template-columns:1fr}}@media(max-width:520px){.mvp-form{grid-template-columns:1fr}.mvp-form .wide{grid-column:auto}.mvp-row{align-items:flex-start;flex-direction:column}.mvp-row-actions{width:100%;min-width:0;max-width:100%;flex-wrap:wrap}.mvp-row-actions select{width:100%;min-width:0;max-width:100%;flex:1 1 100%}.mvp-row-actions button{min-width:0;max-width:100%;white-space:normal;flex:1 1 auto}}
   .workspace-control{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}.workspace-control select{max-width:220px;min-width:130px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--text);font:inherit}.workspace-control select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}.retry-button{border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--surface2);color:var(--text);font:inherit;cursor:pointer}.retry-button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}@media(max-width:700px){.workspace-control select{max-width:145px;min-width:100px}.top-actions{flex-wrap:wrap;justify-content:flex-end}}    /* RINOVYX premium visual identity — presentation-only layer */
     :root{
       --bg:#07090f;--surface:#10131d;--surface2:#171b29;--line:#2a3042;
-      --text:#f4f6fb;--muted:#9aa4b8;--cyan:#ff7a1a;--green:#65d6a2;
+      --text:#f4f6fb;--muted:#9aa4b8;--cyan:#ff6a00;--green:#65d6a2;
       --amber:#ffb454;--red:#ee8c8c;--radius:18px;
     }
     body{
       background:
         radial-gradient(ellipse at 86% -12%,rgba(255,111,24,.16),transparent 36%),
-        radial-gradient(ellipse at 12% 24%,rgba(64,112,255,.10),transparent 34%),
+        radial-gradient(ellipse at 12% 24%,rgba(255,122,10,.10),transparent 34%),
         radial-gradient(ellipse at 72% 82%,rgba(139,76,255,.08),transparent 38%),
         var(--bg);
     }
     .sidebar{background:rgba(9,12,20,.94);border-left-color:#252b3b;backdrop-filter:blur(18px)}
     .logo{
       background:linear-gradient(145deg,#24150f,#151a2b);
-      border:1px solid rgba(255,122,26,.68);
-      box-shadow:0 0 22px rgba(255,105,20,.18),inset 0 0 18px rgba(255,122,26,.10);
+      border:1px solid rgba(255,106,0,.68);
+      box-shadow:0 0 22px rgba(255,105,20,.18),inset 0 0 18px rgba(255,106,0,.10);
       color:#ff8124;
     }
     .infinity-mark{font-family:Georgia,"Times New Roman",serif;font-size:30px;font-style:italic;font-weight:700;line-height:1;transform:translateX(-1px);text-shadow:0 0 10px rgba(255,112,25,.75),0 0 24px rgba(255,112,25,.35)}
-    .logo{background:transparent!important;border:0!important;box-shadow:none!important;padding:0;overflow:visible}.logo img{display:block;width:43px;height:43px;object-fit:contain;filter:drop-shadow(0 0 9px rgba(103,77,255,.35))}.infinity-mark{display:none!important}.brand strong{letter-spacing:2.5px}
-    .nav a:hover,.nav a:focus-visible,.nav a.active{background:linear-gradient(90deg,rgba(255,122,26,.13),rgba(67,111,255,.08));color:#fff;box-shadow:inset -3px 0 #ff7a1a}
+    .logo{background:transparent!important;border:0!important;box-shadow:none!important;padding:0;overflow:visible}.logo img{display:block;width:43px;height:43px;object-fit:contain;filter:drop-shadow(0 0 7px rgba(255,106,0,.18))}.infinity-mark{display:none!important}.brand strong{letter-spacing:2.5px}
+    .nav a:hover,.nav a:focus-visible,.nav a.active{background:linear-gradient(90deg,rgba(255,106,0,.13),rgba(255,122,10,.08));color:#fff;box-shadow:inset -3px 0 #ff6a00}
     .nav-icon,.eyebrow,.stat-icon{color:#ff8735}
     .stat,.panel{background:linear-gradient(145deg,rgba(22,27,42,.96),rgba(12,16,27,.96));border-color:#2b3246;box-shadow:0 12px 34px rgba(0,0,0,.18)}
-    .stat-icon{background:linear-gradient(145deg,rgba(255,122,26,.16),rgba(70,105,255,.13));border:1px solid rgba(255,122,26,.18)}
-    .action-button{border-color:rgba(255,122,26,.65);background:linear-gradient(110deg,#8e3b12,#452313);box-shadow:0 0 18px rgba(255,105,20,.10)}
+    .stat-icon{background:linear-gradient(145deg,rgba(255,106,0,.16),rgba(255,122,10,.13));border:1px solid rgba(255,106,0,.18)}
+    .action-button{border-color:rgba(255,106,0,.65);background:linear-gradient(110deg,#8e3b12,#452313);box-shadow:0 0 18px rgba(255,105,20,.10)}
     .action-button:hover{filter:brightness(1.16)}
     .mvp-row,.order-count,.follow-row{background:rgba(8,13,23,.72);border-color:#2a344b}
     .mvp-row-actions button,.retry-button{border-color:#39435d;background:#171e30}
-    .mvp-row-actions button:hover,.retry-button:hover{border-color:#ff7a1a}
-    .workspace-control select:focus-visible,.mvp-form input:focus-visible,.mvp-form select:focus-visible,.mvp-form textarea:focus-visible{outline:2px solid #ff7a1a;outline-offset:2px}
+    .mvp-row-actions button:hover,.retry-button:hover{border-color:#ff6a00}
+    .workspace-control select:focus-visible,.mvp-form input:focus-visible,.mvp-form select:focus-visible,.mvp-form textarea:focus-visible{outline:2px solid #ff6a00;outline-offset:2px}
     .mode{border-color:rgba(255,167,76,.45);background:rgba(77,43,17,.42);color:#ffc078}
     .notice{border-color:rgba(255,167,76,.38);background:rgba(50,34,19,.58)}
-    .notice-mark{background:rgba(255,122,26,.16);color:#ffb06d}
+    .notice-mark{background:rgba(255,106,0,.16);color:#ffb06d}
     .notice b{color:#ffd2a6}.notice p{color:#c7ad94}
     .side-note{background:linear-gradient(145deg,#151b2a,#101522);border-color:#30374c}
     .totals b{color:#ff9a4f}
-    button:focus-visible,a:focus-visible{outline:2px solid #ff8a36;outline-offset:3px}
+    button:focus-visible,a:focus-visible{outline:2px solid #ff6a00;outline-offset:3px}
     @media(prefers-reduced-motion:no-preference){
       .stat,.panel,.action-button,.nav a{transition:background .2s ease,border-color .2s ease,box-shadow .2s ease,transform .2s ease}
       .stat:hover,.panel:hover{border-color:#48506a}
@@ -77,7 +77,179 @@
     }
 
   
-</style>
+
+/* Seller experience refinement: premium, calm, task-first and responsive. */
+:root{--seller-accent:#ff6a00;--seller-accent-soft:rgba(255,106,0,.12);--seller-border:rgba(148,163,184,.16)}
+html{scroll-padding-top:28px}
+body{background:radial-gradient(ellipse at 88% -18%,rgba(255,106,0,.17),transparent 38%),radial-gradient(ellipse at 8% 30%,rgba(255,122,10,.10),transparent 34%),#080b13}
+.layout{grid-template-columns:260px minmax(0,1fr)}
+.sidebar{background:rgba(9,12,20,.96);border-left:1px solid var(--seller-border)}
+.brand{padding-bottom:34px}.brand strong{font-size:19px;letter-spacing:2.8px}
+.nav{gap:7px}.nav a{min-height:44px;padding:12px 13px;border:1px solid transparent}
+.nav a:hover,.nav a:focus-visible{border-color:rgba(255,106,0,.2)}
+main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions{flex-wrap:wrap}
+.auth-entry{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:9px 15px;border:1px solid rgba(255,106,0,.5);border-radius:12px;background:linear-gradient(120deg,rgba(132,58,20,.55),rgba(47,29,25,.75));color:#ffe2cc;font-size:12px;font-weight:700;box-shadow:0 8px 26px rgba(0,0,0,.18);transition:transform .18s ease,border-color .18s ease,background .18s ease}
+.auth-entry:hover{transform:translateY(-1px);border-color:#ff9b55;background:linear-gradient(120deg,rgba(155,66,21,.7),rgba(59,34,27,.85))}
+.auth-entry[hidden]{display:none}.auth-entry .auth-entry-icon{font-size:16px;color:#ffad70}
+.heading{margin-bottom:20px}.heading h1{letter-spacing:-.5px}
+.notice{border-radius:16px;padding:16px 18px;box-shadow:0 12px 32px rgba(0,0,0,.12)}
+.seller-quickstart[hidden]{display:none}.seller-quickstart{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(0,1.2fr);gap:20px;align-items:center;margin:0 0 24px;padding:22px;border:1px solid rgba(255,106,0,.24);border-radius:20px;background:linear-gradient(115deg,rgba(49,30,24,.76),rgba(17,22,35,.94) 56%,rgba(19,27,45,.92));box-shadow:0 18px 48px rgba(0,0,0,.18)}
+.seller-quickstart .eyebrow{font-size:10px;letter-spacing:1.6px}
+.seller-quickstart h2{margin:8px 0 7px;font-size:20px;line-height:1.6}
+.seller-quickstart p{margin:0;color:#b5bdcc;font-size:12px;line-height:2}
+.seller-quickstart-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#seller-quickstart .seller-quickstart-actions{grid-template-columns:minmax(0,1fr)}
+.seller-quickstart-actions a{display:flex;min-height:82px;flex-direction:column;justify-content:center;gap:8px;padding:13px;border:1px solid var(--seller-border);border-radius:14px;background:rgba(7,11,19,.48);color:#e9edf5;font-size:12px;font-weight:700;line-height:1.7;transition:transform .18s ease,border-color .18s ease,background .18s ease}
+.seller-quickstart-actions a span{color:#ffad70;font-size:10px;font-weight:600}
+.seller-quickstart-actions .seller-quickstart-primary{min-height:82px;align-items:center;text-align:center;border-color:#ff6a00;background:#ff6a00;color:#171717!important;box-shadow:0 10px 26px rgba(255,106,0,.12)}
+.seller-quickstart-actions .seller-quickstart-primary span{color:#171717!important;opacity:.78}
+.seller-quickstart-actions .seller-quickstart-primary:hover{background:#ff7a0a;border-color:#ff7a0a;color:#111!important}
+.seller-quickstart-actions a:hover{transform:translateY(-2px);border-color:rgba(255,106,0,.48);background:rgba(255,106,0,.08)}
+.panel,.stat{border-color:var(--seller-border);box-shadow:0 14px 36px rgba(0,0,0,.16)}
+.panel{padding:21px;border-radius:19px}.panel h2{font-size:17px;margin:0 0 6px}.panel h3{font-size:14px}
+.section-head{margin:30px 0 14px}.section-head h2{font-size:16px}
+.mvp-form{gap:14px;margin-top:18px}.mvp-form label{gap:8px;color:#d0d6e2;font-size:12px;font-weight:600}
+.mvp-form input,.mvp-form select,.mvp-form textarea,.workspace-control select{min-height:44px;padding:12px 13px;border:1px solid #354057;border-radius:11px;background:#0c1220;color:#f4f6fb;font:inherit;font-size:13px;transition:border-color .16s ease,box-shadow .16s ease,background .16s ease}
+.mvp-form textarea{min-height:92px;line-height:1.9}.mvp-form input::placeholder,.mvp-form textarea::placeholder{color:#718096}
+.mvp-form input:focus,.mvp-form select:focus,.mvp-form textarea:focus,.workspace-control select:focus{outline:none;border-color:#ff6a00;box-shadow:0 0 0 3px rgba(255,106,0,.13);background:#101827}
+.action-button{min-height:44px;padding:11px 18px;border-radius:11px;font-size:12px;font-weight:700}
+.action-button:focus-visible,.auth-entry:focus-visible,.seller-quickstart-actions a:focus-visible{outline:2px solid #ffad70;outline-offset:3px}
+.mvp-row{padding:14px;border-radius:13px}.mvp-row-actions button{min-height:36px;border-radius:9px}
+.stat{padding:19px;border-radius:17px}.stat-value{font-size:29px}.empty{padding:42px 18px}
+.form-status{font-size:11px;line-height:1.9}
+@media(max-width:980px){.layout{grid-template-columns:220px minmax(0,1fr)}.seller-quickstart{grid-template-columns:1fr}.seller-quickstart-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.layout{display:block}.sidebar{padding:10px 12px}.brand{padding-bottom:9px}.topbar{align-items:flex-start;flex-direction:column}.top-actions{width:100%;justify-content:space-between}.seller-quickstart{padding:17px}.seller-quickstart-actions{grid-template-columns:1fr}.seller-quickstart-actions a{min-height:58px}.panel{padding:16px}}
+@media(max-width:420px){.top-actions{align-items:stretch}.auth-entry{flex:1}.profile{display:none}.seller-quickstart h2{font-size:18px}}
+@media(prefers-reduced-motion:reduce){.auth-entry,.seller-quickstart-actions a{transition:none}}
+
+  
+/* Contextual seller help — restrained electric orange, accessible and responsive */
+
+/* High-contrast help panel: prevent inherited dark text on the dark surface. */
+.seller-help-panel{background:#000!important;color:#fff!important}
+.seller-help-panel .seller-help-head h2{color:#fff!important}
+.seller-help-panel .seller-help-copy,
+.seller-help-panel .seller-help-copy p,
+.seller-help-panel .seller-help-copy li{color:#fff!important}
+.seller-help-panel .seller-help-links a{color:#fff!important;background:#111!important;border-color:#444!important}
+.seller-help-panel .seller-help-close{color:#fff!important}
+
+.context-help-trigger{display:inline-grid;place-items:center;flex:0 0 25px;width:25px;height:25px;margin-inline-start:8px;padding:0;border:1px solid rgba(242,122,45,.42);border-radius:50%;background:rgba(242,122,45,.08);color:#f4a06c;font-size:13px;font-weight:800;line-height:1;cursor:pointer;vertical-align:middle;transition:background .16s ease,border-color .16s ease}
+.context-help-trigger:hover,.context-help-trigger:focus-visible{background:rgba(242,122,45,.16);border-color:#f28a48;outline:2px solid rgba(242,122,45,.22);outline-offset:2px}
+.context-help-trigger:focus:not(:focus-visible){outline:none}
+.seller-help-fab{position:fixed;z-index:90;inset:auto 22px 22px auto;display:flex;align-items:center;gap:9px;min-height:46px;padding:0 16px;border:1px solid rgba(242,122,45,.42);border-radius:999px;background:#171a20;color:#ffd9c2;box-shadow:0 8px 26px rgba(0,0,0,.28);font-weight:700;cursor:pointer}
+.seller-help-fab .help-glyph{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:rgba(242,122,45,.14);color:#ff9b60}
+.seller-help-fab:hover,.seller-help-fab:focus-visible{border-color:#f28a48;background:#20232a;outline:2px solid rgba(242,122,45,.2);outline-offset:2px}
+.seller-help-panel{position:fixed;z-index:100;inset:auto 22px 80px auto;width:min(380px,calc(100vw - 28px));max-height:min(72vh,620px);overflow:auto;padding:20px;border:1px solid #343943;border-radius:18px;background:#151820;color:#f4f5f7;box-shadow:0 18px 54px rgba(0,0,0,.46)}
+.seller-help-panel[hidden]{display:none}
+.seller-help-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.seller-help-head h2{margin:0;font-size:17px}
+.seller-help-close{width:34px;height:34px;border:1px solid #414651;border-radius:10px;background:#20242c;color:#fff;cursor:pointer}
+.seller-help-copy{color:#c3c8d1;font-size:13px;line-height:1.9}
+.seller-help-copy p{margin:0 0 10px}
+.seller-help-copy ol,.seller-help-copy ul{margin:8px 0;padding-inline-start:22px}
+.seller-help-copy li{margin:5px 0}
+.seller-help-links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:15px}
+.seller-help-links a{padding:10px;border:1px solid #353b46;border-radius:10px;background:#1b2029;color:#f3b18a;font-size:12px;text-align:center}
+.seller-help-links a:hover{border-color:rgba(242,122,45,.5);background:rgba(242,122,45,.08)}
+@media(max-width:640px){.seller-help-fab{inset:auto 14px 14px auto}.seller-help-panel{inset:auto 14px 70px 14px;width:auto;max-height:70vh}.context-help-trigger{width:27px;height:27px}}
+@media(prefers-reduced-motion:reduce){.context-help-trigger,.seller-help-fab{transition:none}}
+
+
+
+    /* RINOVYX approved visual system — matte graphite, white and restrained electric orange. */
+    :root{
+      color-scheme:dark;
+      --rinovyx-black:#050607;
+      --rinovyx-surface:#0c0e11;
+      --rinovyx-surface-raised:#121519;
+      --rinovyx-line:#292e34;
+      --rinovyx-white:#fff;
+      --rinovyx-orange-deep:#e85c00;--rinovyx-orange:#ff6a00;
+      --rinovyx-orange-light:#ff7a0a;
+      --rinovyx-orange-dark:#e85c00;
+      --rinovyx-orange-glow:rgba(255,106,0,.18);
+    }
+    html,body{background:var(--rinovyx-black);color:var(--rinovyx-white)}
+    body{
+      background:radial-gradient(ellipse at 92% -16%,rgba(255,106,0,.075),transparent 34%),radial-gradient(ellipse at 8% 12%,rgba(255,106,0,.14),transparent 38%),var(--rinovyx-black);
+    }
+    .layout{background:transparent}
+    .sidebar{background:#050607;border-color:var(--rinovyx-line)}
+    .brand strong{color:#fff!important;text-shadow:none!important;letter-spacing:2.4px}
+    .brand small,.crumb,.profile,.nav a,.nav-label,.heading p,.section-head span,
+    .stat-label,.stat-foot,.panel p,.panel-sub,.notice p,.follow-row span,.follow-row b,
+    .mvp-form label,.mvp-row-main span,.empty,.empty strong,.form-status,.seller-quickstart p{
+      color:#fff!important;
+    }
+    .nav a{border-color:transparent;background:transparent}
+    .nav a:hover,.nav a:focus-visible{background:#111418;border-color:rgba(255,106,0,.28)}
+    .nav a.active{background:rgba(255,106,0,.09);border-color:rgba(255,106,0,.24);box-shadow:inset -3px 0 #ff6a00}
+    .nav-icon,.stat-icon,.avatar,.auth-entry .auth-entry-icon,.context-help-trigger,
+    .seller-help-fab .help-glyph,.notice-mark{color:#ff6a00!important}
+    .heading h1,.section-head h2,.panel h2,.panel h3,.table-title h3,
+    .seller-quickstart h2,.seller-help-head h2,.notice b,.nav-label{
+      color:#ff6a00!important;
+      text-shadow:0 0 16px rgba(255,106,0,.10);
+    }
+    .eyebrow,.totals b,.seller-quickstart .eyebrow{color:#ff6a00!important}
+    .panel,.stat,.notice,.seller-quickstart{
+      background:#0c0e11;
+      border:1px solid #292e34;
+      box-shadow:0 14px 36px rgba(0,0,0,.24);
+    }
+    .seller-quickstart{
+      background:linear-gradient(115deg,#15132b 0%,#0c0e11 58%,#101317 100%);
+      border-color:rgba(255,106,0,.28);
+    }
+    .seller-quickstart-actions a,.mvp-row,.follow-row{
+      background:#101317;color:#fff;border-color:#292e34;
+    }
+    .seller-quickstart-actions a span{color:#ff6a00}
+    .seller-quickstart-actions a:hover{border-color:#ff6a00;background:#151b32}
+    .mvp-form input,.mvp-form select,.mvp-form textarea,.workspace-control select{
+      background:#080a0c;color:#fff;border-color:#343a41;
+    }
+    .mvp-form input::placeholder,.mvp-form textarea::placeholder{color:#fff;opacity:.72}
+    .mvp-form input:focus,.mvp-form select:focus,.mvp-form textarea:focus,.workspace-control select:focus{
+      outline:none;border-color:#ff6a00;box-shadow:0 0 0 3px rgba(255,106,0,.16);background:#0d1013;
+    }
+    .action-button{
+      border:1px solid #ff6a00!important;
+      background:linear-gradient(135deg,#ff7a0a 0%,#e85c00 100%)!important;
+      color:#050607!important;font-weight:800!important;
+      box-shadow:0 4px 14px rgba(255,106,0,.17)!important;
+    }
+    .action-button:hover:not(:disabled){filter:brightness(1.06);box-shadow:0 6px 18px rgba(255,106,0,.23)!important}
+    .action-button:disabled{background:#493323!important;border-color:#76502f!important;color:#fff!important;box-shadow:none!important}
+    .action-button:focus-visible,.auth-entry:focus-visible,.retry-button:focus-visible,
+    .seller-quickstart-actions a:focus-visible,.context-help-trigger:focus-visible{
+      outline:2px solid #ff6a00;outline-offset:3px;
+    }
+    .auth-entry{background:#15132b;border-color:rgba(255,106,0,.55);color:#fff}
+    .auth-entry:hover{border-color:#ff6a00;background:#171b35}
+    .stat-icon{background:rgba(255,106,0,.12);border:1px solid rgba(255,106,0,.28)}
+    .mvp-row-actions button,.retry-button{
+      background:#15181c;border-color:#343a41;color:#fff;
+    }
+    .mvp-row-actions button:hover,.retry-button:hover{border-color:#ff6a00}
+    .seller-help-fab{background:#0c0e11;border-color:rgba(255,106,0,.5);color:#fff}
+    .seller-help-fab:hover{border-color:#ff6a00}
+    .context-help-trigger{background:rgba(255,106,0,.10);border-color:rgba(255,106,0,.55)}
+    .seller-help-panel{background:#000!important;color:#fff!important;border-color:#343434}
+    .seller-help-panel .seller-help-head h2,.seller-help-panel .seller-help-copy,
+    .seller-help-panel .seller-help-copy p,.seller-help-panel .seller-help-copy li,
+    .seller-help-panel .seller-help-links a,.seller-help-panel .seller-help-close{color:#fff!important}
+    .seller-help-panel .seller-help-links a{background:#111!important;border-color:#444!important}
+    .seller-help-panel .seller-help-links a:hover{border-color:#ff6a00!important}
+    .form-status[data-kind="error"]{color:#ff8b8b!important}
+    .form-status[data-kind="success"]{color:#fff!important}
+    @media(prefers-reduced-motion:reduce){
+      *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+    }
+
+  </style>
+  <link rel="stylesheet" href="/rinovyx-seller-panel.css">
 </head>
 <body>
   <div class="layout">
@@ -104,6 +276,7 @@
       <header class="topbar">
         <div class="crumb">RINOVYX <span aria-hidden="true">/</span> فضای کاری <span aria-hidden="true">/</span> داشبورد</div>
         <div class="top-actions">
+          <a class="auth-entry" id="auth-entry" href="/auth/login"><span class="auth-entry-icon" aria-hidden="true">↗</span><span>ورود امن / شروع فروشندگی</span></a>
           <span class="mode" id="connection-state" role="status"><i aria-hidden="true"></i>در حال بررسی نشست امن</span><label class="workspace-control" for="workspace-select">فروشگاه <select id="workspace-select" disabled><option value="">در حال بارگذاری…</option></select></label><button class="retry-button" id="retry-load" type="button">تلاش دوباره</button>
           <div class="profile"><span class="avatar" aria-hidden="true">R</span><span>حساب فروشگاه</span></div>
         </div>
@@ -117,14 +290,21 @@
           <span class="notice-mark" aria-hidden="true">!</span>
           <div><b id="notice-title">در حال بررسی دسترسی فروشگاه‌ها</b><p id="notice-message">اطلاعات فقط پس از تأیید نشست و انتخاب فروشگاه از API امن بارگذاری می‌شود.</p></div>
         </div>
+        <section class="seller-quickstart" id="seller-quickstart" aria-label="شروع سریع فروشندگی">
+          <div><div class="eyebrow">شروع سریع</div><h2>فروشگاهت رو بساز</h2><p>اسم فروشگاهت و واحد پولش رو وارد کن؛ بعد محصولت رو اضافه کن و لینکت رو برای مشتری‌ها بفرست. همین‌قدر ساده.</p></div>
+          <div class="seller-quickstart-actions">
+            <a class="seller-quickstart-primary" id="seller-quickstart-action" href="/auth/login"><span>شروع رایگان</span>ساخت فروشگاه من</a>
+          </div>
+        </section>
       </section>
       <section id="workspace-onboarding" class="panel" hidden aria-labelledby="workspace-onboarding-title">
         <h2 id="workspace-onboarding-title">ساخت فروشگاه جدید</h2>
         <p class="panel-sub">فروشگاه و عضویت مالک در یک تراکنش امن ساخته می‌شوند. ارز را آگاهانه انتخاب کنید؛ پس از ثبت محصول یا سفارش، تغییر ارز قفل می‌شود.</p>
         <form class="mvp-form" id="workspace-create-form">
           <label>نام فروشگاه<input name="name" maxlength="160" required autocomplete="organization"></label>
-          <label>منطقه زمانی<select name="timezone"><option value="UTC" selected>UTC</option><option value="Asia/Tehran">تهران (Asia/Tehran)</option><option value="Europe/London">لندن (Europe/London)</option><option value="Europe/Istanbul">استانبول (Europe/Istanbul)</option><option value="Asia/Dubai">دبی (Asia/Dubai)</option></select></label>
-          <label>کد ارز ISO 4217<input name="currencyCode" maxlength="3" minlength="3" pattern="[A-Za-z]{3}" placeholder="IRR" required autocapitalize="characters"></label>
+          <input type="hidden" name="timezone" value="UTC">
+          <label>واحد پول فروشگاه<input name="currencyCode" maxlength="3" minlength="3" pattern="[A-Za-z]{3}" placeholder="مثلاً IRR، EUR یا USD" required autocapitalize="characters" aria-describedby="workspace-currency-help"></label>
+          <p class="form-hint wide" id="workspace-currency-help">واحد پولی را انتخاب کن که قیمت محصولاتت با آن نمایش داده می‌شود؛ مثلاً IRR، EUR یا USD. بعد از ثبت اولین محصول یا سفارش، تغییر آن محدود می‌شود.</p>
           <div class="wide"><button class="action-button" type="submit">ایجاد فروشگاه</button><p class="form-status" id="workspace-create-status" role="status"></p></div>
         </form>
       </section>
@@ -132,8 +312,9 @@
         <h2 id="storefront-management-title">فروشگاه اینترنتی مستقل</h2>
         <p class="panel-sub">نشانی هر فروشگاه به شکل نامک.rinovyx.ir است. ابتدا نشانی را ذخیره کنید؛ انتشار فقط پس از تکمیل ارز، پذیرش کمیسیون و دسته‌بندی همه محصولات فعال ممکن است.</p>
         <form class="mvp-form" id="storefront-form">
-          <label>نشانی اختصاصی فروشگاه<input name="slug" maxlength="40" minlength="2" pattern="[a-z0-9][a-z0-9-]{0,38}[a-z0-9]" placeholder="my-store" required autocapitalize="off" spellcheck="false"></label>
-          <div class="wide"><button class="action-button" type="submit" id="storefront-save">ذخیره نشانی</button><p class="form-status" id="storefront-status" role="status"></p></div>
+          <label>نشانی اختصاصی فروشگاه<input name="slug" maxlength="40" minlength="2" pattern="[a-z0-9][a-z0-9-]{0,38}[a-z0-9]" placeholder="my-store" required autocapitalize="off" spellcheck="false" aria-describedby="storefront-slug-help"></label>
+          <p class="mvp-hint wide" id="storefront-slug-help">نشانی از نام فروشگاه پیشنهاد می‌شود؛ می‌توانی آن را ویرایش کنی. اگر قبلاً انتخاب شده باشد، یک نام دیگر امتحان کن.</p>
+          <div class="wide"><button class="action-button" type="submit" id="storefront-save">ذخیره نشانی و ساخت لینک</button><p class="form-status" id="storefront-status" role="status"></p></div>
         </form>
         <div class="mvp-row"><div class="mvp-row-main"><b id="storefront-current">هنوز نشانی ثبت نشده است</b><span id="storefront-url">پس از ذخیره، پیوند فروشگاه اینجا نمایش داده می‌شود.</span></div><div class="mvp-row-actions"><button type="button" id="storefront-publish">انتشار فروشگاه</button><button type="button" id="storefront-unpublish">مخفی‌کردن فروشگاه</button></div></div>
         <p class="mvp-hint">ثبت سفارش عمومی فعلاً غیرفعال است. تا زمانی که مسیر امن خرید میانجی، حفاظت از اطلاعات خریدار، رسید خصوصی و راستی‌آزمایی مستقل پرداخت تکمیل نشده، این صفحه فقط برای نمایش فروشگاه استفاده می‌شود.</p>
@@ -214,7 +395,21 @@
       <section id="product-workflow" aria-labelledby="product-workflow-title">
         <div class="section-head"><h2 id="product-workflow-title">مدیریت محصولات</h2><span>ثبت و مشاهده محصولات فروشگاه</span></div>
         <div class="mvp-grid"><article class="panel"><h3>افزودن محصول</h3><div class="panel-sub">قیمت با ارز فروشگاه و بدون گرد کردن ثبت می‌شود.</div>
-          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><label>دسته‌بندی<select name="categoryCode" required><option value="">انتخاب دسته‌بندی</option><option value="jewelry_accessories">جواهرات و اکسسوری</option><option value="apparel">پوشاک</option><option value="bags_shoes">کیف و کفش</option><option value="decor_handicrafts_art">دکور، صنایع‌دستی و هنر</option><option value="cosmetics_personal_care">آرایشی و مراقبت شخصی</option><option value="home_kitchen">خانه و آشپزخانه</option><option value="furniture_large_appliances">مبلمان و لوازم بزرگ</option><option value="toys_children">اسباب‌بازی و کودک</option><option value="books_stationery_cultural">کتاب، نوشت‌افزار و فرهنگی</option><option value="food_home_made">مواد غذایی و خوراکی خانگی</option><option value="tools_equipment_parts">ابزار، تجهیزات و قطعات</option><option value="mobile_computer_electronics">موبایل، رایانه و الکترونیک</option></select></label><label>موجودی (اختیاری)<input name="stockQuantity" type="number" min="0" max="2147483647" step="1" placeholder="خالی = بدون کنترل تعداد"></label><p class="mvp-hint wide">نرخ کمیسیون هر دسته در بخش صورتحساب نمایش داده می‌شود. موجودی صفر، محصول را ناموجود می‌کند؛ خالی گذاشتن موجودی یعنی کنترل تعداد غیرفعال است.</p><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
+          <form class="mvp-form seller-product-create-form" id="product-form">
+            <label>نام محصول<input name="name" maxlength="160" required autocomplete="off" placeholder="مثلاً کیف دست‌دوز"></label>
+            <label>قیمت با واحد پول فروشگاه<input name="price" type="text" inputmode="decimal" autocomplete="off" required aria-describedby="product-price-help" placeholder="قیمت محصول"></label>
+            <label class="wide">دسته‌بندی<select name="categoryCode" required><option value="">دسته‌بندی محصول را انتخاب کن</option><option value="jewelry_accessories">جواهرات و اکسسوری</option><option value="apparel">پوشاک</option><option value="bags_shoes">کیف و کفش</option><option value="decor_handicrafts_art">دکور، صنایع‌دستی و هنر</option><option value="cosmetics_personal_care">آرایشی و مراقبت شخصی</option><option value="home_kitchen">خانه و آشپزخانه</option><option value="furniture_large_appliances">مبلمان و لوازم بزرگ</option><option value="toys_children">اسباب‌بازی و کودک</option><option value="books_stationery_cultural">کتاب، نوشت‌افزار و فرهنگی</option><option value="food_home_made">مواد غذایی و خوراکی خانگی</option><option value="tools_equipment_parts">ابزار، تجهیزات و قطعات</option><option value="mobile_computer_electronics">موبایل، رایانه و الکترونیک</option></select></label>
+            <details class="seller-product-optional-fields wide">
+              <summary>جزئیات بیشتر (اختیاری)</summary>
+              <div class="seller-product-optional-grid">
+                <label>شناسه محصول / SKU<input name="sku" maxlength="64" autocomplete="off"></label>
+                <label class="wide">توضیحات<textarea name="description" maxlength="2000" placeholder="ویژگی‌ها و توضیحات محصول"></textarea></label>
+                <label>موجودی<input name="stockQuantity" type="number" min="0" max="2147483647" step="1" placeholder="خالی = بدون کنترل تعداد"></label>
+              </div>
+            </details>
+            <p class="mvp-hint wide" id="product-price-help">قیمت را با واحد پول همین فروشگاه وارد کن. تعداد رقم اعشار مجاز بر اساس ارز فروشگاه کنترل می‌شود.</p>
+            <div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div>
+          </form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
         </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">حداکثر ۱۰۰ محصول فعال</div><div class="mvp-list" id="product-list"></div></article></div>
       </section>
       <section id="customer-workflow" aria-labelledby="customer-workflow-title">
@@ -412,7 +607,8 @@
   let selectedTenantId = null;
   let requestGeneration = 0;
   let csrfToken = null;
-  let selectedWorkspaceRole = null;
+  let selectedWorkspaceCapabilities = null;
+  const hasSelectedCapability = name => selectedWorkspaceCapabilities?.[name] === true;
   let storeCurrencyCode = null;
   let storeTimezone = "UTC";
   let products = [];
@@ -423,6 +619,7 @@
   let commissionPolicy = null;
   let currentMarketingPlan = null;
   let activeCommissionSubmission = null;
+  let focusProductAfterWorkspaceCreation = false;
 
   async function api(path, method = "GET", body) {
     const headers = { "Accept": "application/json" };
@@ -524,7 +721,7 @@
         const due=formatCommissionMinorUnits(item.amount_due_minor_units,exponent);
         const stateLabel=item.has_pending_payment_submission===true?"در انتظار بررسی مسئول مالی":(labels[item.state]||item.state||"نامشخص");
         const actions=[];
-        if(item.state==="closed"&&item.has_pending_payment_submission!==true&&/^[0-9]+$/u.test(payableMinor)&&BigInt(payableMinor)>0n&&selectedWorkspaceRole==="owner"){
+        if(item.state==="closed"&&item.has_pending_payment_submission!==true&&/^[0-9]+$/u.test(payableMinor)&&BigInt(payableMinor)>0n&&hasSelectedCapability("canManageCommissions")){
           actions.push({label:"ثبت درخواست بررسی واریز",run:()=>{
             activeCommissionSubmission={statementId:String(item.statement_id),amountMinorUnits:payableMinor,currencyCode:String(item.currency_code||""),idempotencyKey:crypto.randomUUID()};
             $("commission-payment-summary").textContent="مبلغ دقیق قابل پرداخت: "+payable+" "+String(item.currency_code||"")+" · دوره "+String(item.settlement_date||"—")+". پس از انتقال بانکی، شناسه پیگیری را در صورت وجود وارد کنید.";
@@ -554,7 +751,7 @@
   });
   $("commission-payment-form").addEventListener("submit",async event=>{
     event.preventDefault();
-    if(!selectedTenantId||!activeCommissionSubmission||selectedWorkspaceRole!=="owner")return;
+    if(!selectedTenantId||!activeCommissionSubmission||!hasSelectedCapability("canManageCommissions"))return;
     const button=$("commission-payment-submit");
     const data=new FormData($("commission-payment-form"));
     button.disabled=true;
@@ -607,7 +804,7 @@
         const latest=history.length?history[history.length-1]:null;
         const detail=(reasonLabels[item.reasonCode]||item.reasonCode)+" · "+(stateLabels[item.state]||item.state)+(item.sellerResponseCode?" · پاسخ: "+(responseLabels[item.sellerResponseCode]||item.sellerResponseCode):"")+(item.buyerResponseCode?" · پاسخ خریدار: "+item.buyerResponseCode:"")+(latest?" · آخرین رویداد: "+latest.event:"");
         const actions=[];
-        if(item.state!=="closed"){
+        if(item.state!=="closed" && hasSelectedCapability("canUpdateOrders")){
           [["received","ثبت دریافت"],["reviewing","در حال بررسی"],["need_buyer_action","درخواست اقدام خریدار"],["cannot_process","عدم امکان انجام"],["closed_no_order_change","بستن پرونده بدون تغییر سفارش"]].forEach(([code,label])=>{
             actions.push({label,run:async()=>{
               try{
@@ -628,20 +825,42 @@
     }
   }
 
+  function suggestStorefrontSlug(name, tenantId) {
+    const letters = {
+      "ا":"a","آ":"a","أ":"a","إ":"e","ب":"b","پ":"p","ت":"t","ث":"s","ج":"j","چ":"ch","ح":"h","خ":"kh",
+      "د":"d","ذ":"z","ر":"r","ز":"z","ژ":"zh","س":"s","ش":"sh","ص":"s","ض":"z","ط":"t","ظ":"z","ع":"a",
+      "غ":"gh","ف":"f","ق":"gh","ک":"k","ك":"k","گ":"g","ل":"l","م":"m","ن":"n","و":"u","ه":"h","ۀ":"h",
+      "ة":"h","ی":"ye","ي":"ye","ئ":"ye","ؤ":"u","ء":""," " : "-",
+      "۰":"0","۱":"1","۲":"2","۳":"3","۴":"4","۵":"5","۶":"6","۷":"7","۸":"8","۹":"9"
+    };
+    const transliterated = Array.from(String(name || "").normalize("NFKC").toLowerCase())
+      .map(character => letters[character] ?? (/[a-z0-9]/.test(character) ? character : "-"))
+      .join("");
+    const slug = transliterated.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/g, "");
+    if (slug.length >= 2) return slug;
+    const suffix = String(tenantId || "newstore").replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase() || "newstore";
+    return "store-" + suffix;
+  }
+
   function renderMvpData() {
-    const canManageBusiness=["owner","admin","manager","editor"].includes(selectedWorkspaceRole);
-    const canManageFollowUps=["owner","admin","editor"].includes(selectedWorkspaceRole);
+    const canUpdateProducts=hasSelectedCapability("canUpdateProducts");
+    const canUpdateCustomers=hasSelectedCapability("canUpdateCustomers");
+    const canManageFollowUps=hasSelectedCapability("canManageFollowUps");
+    const canUpdateOrders=hasSelectedCapability("canUpdateOrders");
+    const canCancelOrders=hasSelectedCapability("canCancelOrders");
+    const canReadOrders=hasSelectedCapability("canReadOrders");
     const productList=$("product-list");productList.textContent="";
     if(!products.length)showEmpty(productList,"محصولی ثبت نشده است","برای شروع، یک محصول فعال اضافه کنید.");
     const productCategoryLabels={jewelry_accessories:"جواهرات و اکسسوری",apparel:"پوشاک",bags_shoes:"کیف و کفش",apparel_bags_shoes:"پوشاک، کیف و کفش (دسته قدیمی)",decor_handicrafts_art:"دکور، صنایع‌دستی و هنر",cosmetics_personal_care:"آرایشی و مراقبت شخصی",home_kitchen:"خانه و آشپزخانه",furniture_large_appliances:"مبلمان و لوازم بزرگ",toys_children:"اسباب‌بازی و کودک",books_stationery_cultural:"کتاب، نوشت‌افزار و فرهنگی",food_home_made:"مواد غذایی و خوراکی خانگی",tools_equipment_parts:"ابزار، تجهیزات و قطعات",mobile_computer_electronics:"موبایل، رایانه و الکترونیک"};
     products.forEach(item=>{
-      const row=document.createElement("div");row.className="mvp-row";
-      const main=document.createElement("div");main.className="mvp-row-main";
-      const name=document.createElement("b");name.textContent=item.name;
-      const detail=document.createElement("span");detail.textContent=[item.sku||"بدون SKU",productCategoryLabels[item.categoryCode]||"دسته‌بندی تعیین نشده",item.currencyCode+" "+item.price,item.stockTrackingEnabled?(item.stockQuantity===0?"ناموجود":"موجودی: "+item.stockQuantity):"بدون کنترل تعداد"].join(" · ");
-      main.append(name,detail);row.append(main);
-      if(canManageBusiness){
-        const actions=document.createElement("div");actions.className="mvp-row-actions";
+      const row=document.createElement("article");row.className="mvp-row seller-product-row seller-product-card";
+      const main=document.createElement("div");main.className="mvp-row-main seller-product-summary";
+      const name=document.createElement("b");name.className="seller-product-name";name.textContent=item.name;
+      const price=document.createElement("strong");price.className="seller-product-price";price.textContent=(item.currencyCode||storeCurrencyCode||"")+" "+item.price;
+      const detail=document.createElement("span");detail.className="seller-product-meta";detail.textContent=[item.sku||"بدون شناسه",productCategoryLabels[item.categoryCode]||"دسته‌بندی تعیین نشده",item.stockTrackingEnabled?(item.stockQuantity===0?"ناموجود":"موجودی: "+item.stockQuantity):"بدون کنترل تعداد"].join(" · ");
+      main.append(name,price,detail);row.append(main);
+      if(canUpdateProducts){
+        const actions=document.createElement("div");actions.className="mvp-row-actions seller-product-management-controls";
         const categorySelect=document.createElement("select");categorySelect.setAttribute("aria-label","دسته‌بندی محصول "+item.name);
         const categoryOptions=[["","انتخاب دسته‌بندی"],["jewelry_accessories","جواهرات و اکسسوری"],["apparel","پوشاک"],["bags_shoes","کیف و کفش"],["decor_handicrafts_art","دکور، صنایع‌دستی و هنر"],["cosmetics_personal_care","آرایشی و مراقبت شخصی"],["home_kitchen","خانه و آشپزخانه"],["furniture_large_appliances","مبلمان و لوازم بزرگ"],["toys_children","اسباب‌بازی و کودک"],["books_stationery_cultural","کتاب، نوشت‌افزار و فرهنگی"],["food_home_made","مواد غذایی و خوراکی خانگی"],["tools_equipment_parts","ابزار، تجهیزات و قطعات"],["mobile_computer_electronics","موبایل، رایانه و الکترونیک"],["apparel_bags_shoes","پوشاک، کیف و کفش (دسته قدیمی)"]];
         categoryOptions.forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;categorySelect.append(option);});
@@ -656,6 +875,71 @@
           catch{setFormStatus("product-status","ذخیره دسته‌بندی انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");saveCategory.disabled=false;}
         });
         actions.append(categorySelect,saveCategory);
+
+        const editDetails=document.createElement("details");
+        editDetails.className="seller-product-edit";
+        const editSummary=document.createElement("summary");
+        editSummary.textContent="ویرایش مشخصات محصول";
+        const editForm=document.createElement("form");
+        editForm.className="seller-product-edit-form";
+        const addField=(labelText,name,type,value,maxLength)=>{
+          const label=document.createElement("label");
+          label.textContent=labelText;
+          const input=type==="textarea"?document.createElement("textarea"):document.createElement("input");
+          input.name=name;
+          if(type!=="textarea")input.type=type;
+          input.value=value??"";
+          if(maxLength)input.maxLength=maxLength;
+          if(name==="name"||name==="price")input.required=true;
+          if(name==="price")input.inputMode="decimal";
+          label.append(input);
+          return label;
+        };
+        editForm.append(
+          addField("نام محصول","name","text",item.name,160),
+          addField("شناسه / SKU","sku","text",item.sku,64),
+          addField("توضیحات","description","textarea",item.description,2000),
+          addField("قیمت با ارز فروشگاه","price","text",item.price,32)
+        );
+        const editActions=document.createElement("div");
+        editActions.className="seller-product-edit-actions";
+        const saveProduct=document.createElement("button");
+        saveProduct.type="submit";
+        saveProduct.className="action-button";
+        saveProduct.textContent="ذخیره مشخصات";
+        const cancelEdit=document.createElement("button");
+        cancelEdit.type="button";
+        cancelEdit.className="seller-product-cancel";
+        cancelEdit.textContent="انصراف";
+        cancelEdit.addEventListener("click",()=>{editForm.reset();editDetails.open=false;});
+        editActions.append(saveProduct,cancelEdit);
+        editForm.append(editActions);
+        editForm.addEventListener("submit",async event=>{
+          event.preventDefault();
+          if(!selectedTenantId||!hasSelectedCapability("canUpdateProducts"))return;
+          const data=new FormData(editForm);
+          const body={
+            name:String(data.get("name")||"").trim(),
+            sku:String(data.get("sku")||"").trim()||null,
+            description:String(data.get("description")||"").trim()||null,
+            price:String(data.get("price")||"").trim()
+          };
+          saveProduct.disabled=true;
+          try{
+            await api("/store/products/"+encodeURIComponent(item.productId)+"?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",body);
+            await loadDashboard(selectedTenantId);
+            setFormStatus("product-status","مشخصات محصول با موفقیت به‌روزرسانی شد.","success");
+          }catch(error){
+            const reason=error instanceof Error?error.message:"";
+            const message=reason==="invalid_product_price"?"قیمت را با تعداد اعشار مجاز ارز فروشگاه وارد کنید."
+              :reason==="store_currency_required"?"ابتدا ارز فروشگاه را تنظیم کنید."
+              :"به‌روزرسانی محصول انجام نشد؛ ورودی‌ها، دسترسی و اتصال را بررسی کنید.";
+            setFormStatus("product-status",message,"error");
+            saveProduct.disabled=false;
+          }
+        });
+        editDetails.append(editSummary,editForm);
+
         const stockInput=document.createElement("input");stockInput.type="number";stockInput.min="0";stockInput.max="2147483647";stockInput.step="1";stockInput.placeholder="تعداد";stockInput.setAttribute("aria-label","موجودی "+item.name);stockInput.value=item.stockQuantity===null||item.stockQuantity===undefined?"":String(item.stockQuantity);
         const availabilitySelect=document.createElement("select");availabilitySelect.setAttribute("aria-label","وضعیت موجودی "+item.name);
         [["active","فعال"],["out_of_stock","ناموجود"],["inactive","غیرفعال"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;availabilitySelect.append(option);});
@@ -679,7 +963,16 @@
           try{await api("/store/products/"+encodeURIComponent(item.productId)+"/archive?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{archived:true});await loadDashboard(selectedTenantId);}
           catch{setFormStatus("product-status","بایگانی محصول انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");archive.disabled=false;}
         });
-        actions.append(archive);row.append(actions);
+        actions.append(archive);
+        const manageDetails=document.createElement("details");
+        manageDetails.className="seller-product-manage";
+        const manageSummary=document.createElement("summary");
+        manageSummary.textContent="موجودی و دسته‌بندی";
+        const manageContent=document.createElement("div");
+        manageContent.className="seller-product-manage-content";
+        manageContent.append(actions);
+        manageDetails.append(manageSummary,manageContent);
+        row.append(editDetails,manageDetails);
       }
       productList.append(row);
     });
@@ -687,11 +980,11 @@
     if(!customers.length)showEmpty(customerList,"فرصت خرید و فروش یا مشتری ثبت نشده است","رکوردها به‌صورت دستی ثبت می‌شوند.");
     customers.forEach(item=>{
       const actions=[];
-      if(canManageBusiness && item.recordType==="lead")actions.push({label:"تبدیل به مشتری",run:async()=>{
+      if(canUpdateCustomers && item.recordType==="lead")actions.push({label:"تبدیل به مشتری",run:async()=>{
         try{await api("/store/customers/"+encodeURIComponent(item.customerId)+"/convert?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("customer-status","تبدیل فرصت به مشتری انجام نشد.","error");}
       }});
-      if(canManageBusiness)actions.push({label:"بایگانی",run:async()=>{
+      if(canUpdateCustomers)actions.push({label:"بایگانی",run:async()=>{
         try{await api("/store/customers/"+encodeURIComponent(item.customerId)+"/archive?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{archived:true});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("customer-status","بایگانی رکورد انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");}
       }});
@@ -723,18 +1016,18 @@
     const orderLabels={draft:"پیش‌نویس",confirmed:"تأییدشده",fulfilled:"تکمیل‌شده",cancelled:"لغوشده"};
     orders.forEach(item=>{
       const actions=[];
-      if(canManageBusiness && item.status==="draft")actions.push({label:"تأیید سفارش",run:async()=>{
+      if(canUpdateOrders && item.status==="draft")actions.push({label:"تأیید سفارش",run:async()=>{
         try{if(item.orderOrigin==="storefront"&&!window.confirm("این سفارش با مبنای محدودِ مبلغ کالا تأیید می‌شود؛ هزینه‌های ارسال، مالیات و سایر مبالغ خارج از این snapshot هستند. فقط پس از توافق نهایی با خریدار ادامه دهید."))return;await api("/store/orders/"+encodeURIComponent(item.orderId)+"/confirm?tenantId="+encodeURIComponent(selectedTenantId),"POST",item.orderOrigin==="storefront"?{confirmSubtotalOnly:true}:{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","تأیید سفارش انجام نشد.","error");}
       }});
       const fulfillment=item.fulfillmentStatus||"not_started";
       const fulfillmentNext={not_started:{value:"preparing",label:"شروع آماده‌سازی"},preparing:{value:"dispatched",label:"ثبت ارسال"},dispatched:{value:"completed",label:"تکمیل سفارش"}};
-      if(canManageBusiness&&(item.status==="confirmed"||item.status==="fulfilled")&&fulfillmentNext[fulfillment])actions.push({label:fulfillmentNext[fulfillment].label,run:async()=>{
+      if(canUpdateOrders&&(item.status==="confirmed"||item.status==="fulfilled")&&fulfillmentNext[fulfillment])actions.push({label:fulfillmentNext[fulfillment].label,run:async()=>{
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/fulfillment/advance?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","تغییر مرحله آماده‌سازی یا ارسال انجام نشد.","error");}
       }});
-      if(canManageBusiness && item.orderOrigin==="storefront")actions.push({label:"پرونده‌های خریدار",run:async()=>{await loadOrderCases(item.orderId);}});
-      if(canManageBusiness && (item.status==="draft"||item.status==="confirmed"))actions.push({label:"لغو سفارش",run:async()=>{
+      if(canReadOrders && item.orderOrigin==="storefront")actions.push({label:"پرونده‌های خریدار",run:async()=>{await loadOrderCases(item.orderId);}});
+      if(canCancelOrders && (item.status==="draft"||item.status==="confirmed"))actions.push({label:"لغو سفارش",run:async()=>{
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/cancel?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","لغو سفارش انجام نشد.","error");}
       }});
@@ -748,7 +1041,7 @@
       $("commission-policy-terms").textContent=typeof commissionPolicy.termsText==="string"?commissionPolicy.termsText:"متن رسمی شرایط در دسترس نیست.";
       $("commission-policy-confirm").checked=false;
       $("commission-policy-accept").textContent=commissionPolicy.acceptedAt?"شرایط کمیسیون پذیرفته شده است":"پذیرش شرایط کمیسیون";
-      $("commission-policy-accept").disabled=!selectedTenantId||!["owner","admin"].includes(selectedWorkspaceRole)||Boolean(commissionPolicy.acceptedAt)||!commissionPolicy.termsText||!$("commission-policy-confirm").checked;
+      $("commission-policy-accept").disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||Boolean(commissionPolicy.acceptedAt)||!commissionPolicy.termsText||!$("commission-policy-confirm").checked;
     }else{
       $("commission-policy-basis").textContent="اطلاعات شرایط کمیسیون هنوز از سرور دریافت نشده است.";
       $("commission-policy-terms").textContent="";
@@ -756,49 +1049,61 @@
       $("commission-policy-accept").disabled=true;
     }
     const storefrontSlugInput=$("storefront-form").elements.slug;
-    storefrontSlugInput.value=storefront?.slug??"";
+    const selectedWorkspace=workspaces.find(item=>item.tenantId===selectedTenantId);
+    const currentTenantKey=String(selectedTenantId??"");
+    if(storefront?.slug) storefrontSlugInput.value=storefront.slug;
+    else if(storefrontSlugInput.dataset.tenantId!==currentTenantKey||!storefrontSlugInput.value)
+      storefrontSlugInput.value=suggestStorefrontSlug(selectedWorkspace?.name,selectedTenantId);
+    storefrontSlugInput.dataset.tenantId=currentTenantKey;
     $("storefront-current").textContent=storefront?.status==="published"?"فروشگاه منتشر شده":storefront?.status==="suspended"?"فروشگاه تعلیق شده":storefront?.slug?"نشانی ذخیره شده؛ فروشگاه هنوز عمومی نیست":"هنوز نشانی ثبت نشده است";
     $("storefront-url").textContent=storefront?.url??"پس از ذخیره نشانی، پیوند اینجا نمایش داده می‌شود.";
-    $("storefront-save").disabled=!selectedTenantId||!canManageBusiness||storefront?.status==="published";
-    $("storefront-publish").disabled=!selectedTenantId||!canManageBusiness||!storefront?.slug||storefront?.status!=="draft";
-    $("storefront-unpublish").disabled=!selectedTenantId||!canManageBusiness||storefront?.status!=="published";
+    $("storefront-save").disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||storefront?.status==="published";
+    $("storefront-publish").disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||!storefront?.slug||storefront?.status!=="draft";
+    $("storefront-unpublish").disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||storefront?.status!=="published";
     const currencyReady=typeof storeCurrencyCode==="string"&&storeCurrencyCode.length===3;
-    $("product-submit").disabled=!selectedTenantId||!canManageBusiness||!currencyReady;
-    $("customer-form").querySelector('button[type="submit"]').disabled=!selectedTenantId||!canManageBusiness;
-    $("followup-form").querySelector('button[type="submit"]').disabled=!selectedTenantId||!canManageFollowUps||customers.length===0;
-    $("order-submit").disabled=!selectedTenantId||!canManageBusiness||!currencyReady||products.length===0;
-    $("marketing-generate").disabled=!selectedTenantId||!canManageBusiness||products.length===0;
-    $("sales-suggest-button").disabled=!selectedTenantId||!canManageBusiness||products.length===0;
+    $("product-submit").disabled=!selectedTenantId||!hasSelectedCapability("canCreateProducts")||!currencyReady;
+    $("customer-form").querySelector('button[type="submit"]').disabled=!selectedTenantId||!hasSelectedCapability("canCreateCustomers");
+    $("followup-form").querySelector('button[type="submit"]').disabled=!selectedTenantId||!hasSelectedCapability("canManageFollowUps")||customers.length===0;
+    $("order-submit").disabled=!selectedTenantId||!hasSelectedCapability("canCreateOrders")||!currencyReady||products.length===0;
+    $("marketing-generate").disabled=!selectedTenantId||!hasSelectedCapability("canManageMarketing")||products.length===0;
+    $("sales-suggest-button").disabled=!selectedTenantId||!hasSelectedCapability("canSuggestSalesReplies")||products.length===0;
     $("currency-hint").textContent=currencyReady?"ارز فروشگاه: "+storeCurrencyCode+". دقت اعشاری مطابق استاندارد همان ارز کنترل می‌شود.":"برای ثبت محصول و سفارش، ابتدا باید ارز فروشگاه تعیین شود؛ ارز پیش‌فرض حدس زده نمی‌شود.";
   }
   async function bindCreateForm(formId,statusId,path,buildBody) {
     const form=$(formId);
+    const requiredCapability = {
+      "product-form": "canCreateProducts",
+      "customer-form": "canCreateCustomers",
+      "followup-form": "canManageFollowUps",
+      "order-form": "canCreateOrders"
+    }[formId];
     form.addEventListener("submit",async event=>{
-      event.preventDefault();if(!selectedTenantId)return;
+      event.preventDefault();
+      if(!selectedTenantId||!requiredCapability||!hasSelectedCapability(requiredCapability))return;
       const button=form.querySelector('button[type="submit"]');button.disabled=true;setFormStatus(statusId,"در حال ثبت…");
       try{await api(path+"?tenantId="+encodeURIComponent(selectedTenantId),"POST",buildBody(new FormData(form)));
         form.reset();await loadDashboard(selectedTenantId);setFormStatus(statusId,"با موفقیت ثبت شد.","success");
       }catch(error){setFormStatus(statusId,error instanceof Error&&error.message==="store_currency_required"?"ابتدا ارز فروشگاه باید تعیین شود.":"ثبت انجام نشد؛ ورودی‌ها، مجوز و اتصال را بررسی کنید.","error");}
-      finally{button.disabled=!selectedTenantId||((formId==="product-form"||formId==="order-form")&&(!storeCurrencyCode||(formId==="order-form"&&!products.length)));}
+      finally{button.disabled=!selectedTenantId||!requiredCapability||!hasSelectedCapability(requiredCapability)||((formId==="product-form"||formId==="order-form")&&(!storeCurrencyCode||(formId==="order-form"&&!products.length)));}
     });
   }
   $("commission-policy-confirm").addEventListener("change",()=>{
     $("commission-policy-accept").disabled=!selectedTenantId||!commissionPolicy||!commissionPolicy.termsText||
-      !["owner","admin"].includes(selectedWorkspaceRole)||Boolean(commissionPolicy.acceptedAt)||!$("commission-policy-confirm").checked;
+      !hasSelectedCapability("canManageStoreSettings")||Boolean(commissionPolicy.acceptedAt)||!$("commission-policy-confirm").checked;
   });
   $("commission-policy-accept").addEventListener("click",async()=>{
     if(!selectedTenantId||!commissionPolicy||!commissionPolicy.termsText||
-       !$("commission-policy-confirm").checked||!["owner","admin"].includes(selectedWorkspaceRole))return;
+       !$("commission-policy-confirm").checked||!hasSelectedCapability("canManageStoreSettings"))return;
     const button=$("commission-policy-accept");button.disabled=true;
     try{
       await api("/commission/policy/accept?tenantId="+encodeURIComponent(selectedTenantId),"POST",{policyVersion:commissionPolicy.version,termsDigest:commissionPolicy.termsDigest});
       await loadDashboard(selectedTenantId);
       setFormStatus("commission-policy-status","پذیرش شرایط کمیسیون با موفقیت ثبت شد.","success");
     }catch{setFormStatus("commission-policy-status","پذیرش ثبت نشد؛ شرایط و دسترسی را بررسی کنید.","error");}
-    finally{button.disabled=!selectedTenantId||!commissionPolicy||!["owner","admin"].includes(selectedWorkspaceRole)||Boolean(commissionPolicy?.acceptedAt);}
+    finally{button.disabled=!selectedTenantId||!commissionPolicy||!hasSelectedCapability("canManageStoreSettings")||Boolean(commissionPolicy?.acceptedAt);}
   });
   $("storefront-form").addEventListener("submit",async event=>{
-    event.preventDefault();if(!selectedTenantId)return;
+    event.preventDefault();if(!selectedTenantId||!hasSelectedCapability("canManageStoreSettings"))return;
     const button=$("storefront-save");button.disabled=true;
     const slug=String(new FormData(event.currentTarget).get("slug")||"").trim();
     try{
@@ -811,22 +1116,22 @@
         :reason==="storefront_not_editable"?"نشانی فروشگاه منتشرشده از این بخش قابل تغییر نیست."
         :"ذخیره نشانی انجام نشد؛ اتصال و دسترسی را بررسی کنید.";
       setFormStatus("storefront-status",message,"error");
-    }finally{button.disabled=!selectedTenantId||!["owner","admin"].includes(selectedWorkspaceRole)||storefront?.status==="published";}
+    }finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||storefront?.status==="published";}
   });
   $("storefront-publish").addEventListener("click",async()=>{
-    if(!selectedTenantId)return;const button=$("storefront-publish");button.disabled=true;
+    if(!selectedTenantId||!hasSelectedCapability("canManageStoreSettings"))return;const button=$("storefront-publish");button.disabled=true;
     try{await api("/store/storefront/publish?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);setFormStatus("storefront-status","فروشگاه منتشر شد.","success");}
     catch(error){
       const reason=error instanceof Error?error.message:"";
       const messages={store_currency_required:"ابتدا ارز فروشگاه را تعیین کنید.",commission_policy_acceptance_required:"ابتدا شرایط کمیسیون را مشاهده و بپذیرید.",active_products_required:"حداقل یک محصول فعال لازم است.",product_categories_required:"دسته‌بندی همه محصولات فعال را مشخص کنید.",storefront_slug_required:"ابتدا نشانی فروشگاه را ذخیره کنید."};
       setFormStatus("storefront-status",messages[reason]||"انتشار فروشگاه انجام نشد؛ پیش‌نیازها و دسترسی را بررسی کنید.","error");
-    }finally{button.disabled=!selectedTenantId||!["owner","admin"].includes(selectedWorkspaceRole)||!storefront?.slug||storefront?.status!=="draft";}
+    }finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||!storefront?.slug||storefront?.status!=="draft";}
   });
   $("storefront-unpublish").addEventListener("click",async()=>{
-    if(!selectedTenantId)return;const button=$("storefront-unpublish");button.disabled=true;
+    if(!selectedTenantId||!hasSelectedCapability("canManageStoreSettings"))return;const button=$("storefront-unpublish");button.disabled=true;
     try{await api("/store/storefront/unpublish?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);setFormStatus("storefront-status","فروشگاه از دسترس عمومی خارج شد.","success");}
     catch{setFormStatus("storefront-status","مخفی‌کردن فروشگاه انجام نشد.","error");}
-    finally{button.disabled=!selectedTenantId||!["owner","admin"].includes(selectedWorkspaceRole)||storefront?.status!=="published";}
+    finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||storefront?.status!=="published";}
   });
   void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||""),categoryCode:String(d.get("categoryCode")||""),stockQuantity:String(d.get("stockQuantity")||"").trim()===""?null:Number(d.get("stockQuantity"))}));
   void bindCreateForm("customer-form","customer-status","/store/customers",d=>({recordType:String(d.get("recordType")||"lead"),name:String(d.get("name")||""),email:String(d.get("email")||"")||null,phone:String(d.get("phone")||"")||null,source:String(d.get("source")||"unknown"),sourceCode:String(d.get("sourceCode")||"").trim().toUpperCase()||null,notes:String(d.get("notes")||"")||null}));
@@ -834,7 +1139,7 @@
   void bindCreateForm("order-form","order-status","/store/orders",d=>({customerId:String(d.get("customerId")||"")||null,notes:String(d.get("notes")||"")||null,items:[{productId:String(d.get("productId")||""),quantity:Number(d.get("quantity"))}]}));
   $("marketing-agent-form").addEventListener("submit",async event=>{
     event.preventDefault();
-    if(!selectedTenantId||!products.length||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole))return;
+    if(!selectedTenantId||!products.length||!hasSelectedCapability("canManageMarketing"))return;
     const form=$("marketing-agent-form");
     const button=$("marketing-generate");
     const tenantId=selectedTenantId;
@@ -889,13 +1194,13 @@
       setFormStatus("marketing-status",message,"error");
     }finally{
       if(generation===requestGeneration&&tenantId===selectedTenantId){
-        button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||products.length===0;
+        button.disabled=!selectedTenantId||!hasSelectedCapability("canManageMarketing")||products.length===0;
       }
     }
   });
   $("sales-assistant-form").addEventListener("submit",async event=>{
     event.preventDefault();
-    if(!selectedTenantId||!products.length)return;
+    if(!selectedTenantId||!products.length||!hasSelectedCapability("canSuggestSalesReplies"))return;
     const button=$("sales-suggest-button");
     const form=$("sales-assistant-form");
     const data=new FormData(form);
@@ -933,12 +1238,12 @@
       const reason=error instanceof Error?error.message:"";
       setFormStatus("sales-assistant-status",reason==="tenant_service_unavailable"?"سرویس فروشگاه موقتاً در دسترس نیست.":"تهیه پیشنهاد انجام نشد؛ محصول، مجوز و اتصال را بررسی کنید.","error");
     }finally{
-      button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||products.length===0;
+      button.disabled=!selectedTenantId||!hasSelectedCapability("canSuggestSalesReplies")||products.length===0;
     }
   });
   $("agent-recovery-form").addEventListener("submit",async event=>{
     event.preventDefault();
-    if(!selectedTenantId||selectedWorkspaceRole===null)return;
+    if(!selectedTenantId||!hasSelectedCapability("canReadCustomers"))return;
     const customerId=String(new FormData($("agent-recovery-form")).get("customerId")||"");
     if(!customerId)return;
     const button=$("agent-recovery-submit");
@@ -1045,7 +1350,7 @@
           ? currencyTotals.map(total=>total.currencyCode+" "+formatMarketingMinor(total.recordedOrderValueMinorUnits,total.currencyMinorUnitExponent)).join(" · ")
           : "بدون سفارش منتسب";
         const actions=[];
-        if(item.status==="draft"&&["owner","admin","manager","editor"].includes(selectedWorkspaceRole)){
+        if(item.status==="draft"&&hasSelectedCapability("canManageMarketing")){
           actions.push({label:"فعال‌سازی کد رهگیری",run:async()=>{
             try{
               await api("/marketing/campaigns/"+encodeURIComponent(item.campaignId)+"?tenantId="+encodeURIComponent(tenantId),"PATCH",{status:"active"});
@@ -1080,9 +1385,13 @@
     title.textContent = heading;
     message.textContent = detail;
     notice.hidden = false;
+    const authEntry = $("auth-entry");
+    if (authEntry) authEntry.hidden = name === "متصل";
+    const quickstart = $("seller-quickstart");
+    if (quickstart) quickstart.hidden = name === "متصل";
   };
   const clearDashboard = () => {
-    products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; commissionPolicy=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceRole=null;
+    products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; commissionPolicy=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceCapabilities=null;
     ["leads","customers","products","followups"].forEach(id => $("metric-"+id).textContent = "—");
     ["draft","confirmed","fulfilled","cancelled"].forEach(id => $("order-"+id).textContent = "—");
     ["open","overdue","due","completed"].forEach(id => $("follow-"+id).textContent = "—");
@@ -1178,7 +1487,7 @@
   function renderGrowthLinks(items) {
     const list=$("growth-link-list");list.textContent="";
     if(!items.length){showEmpty(list,"هنوز لینکی ساخته نشده است","نوع لینک و کانال جذب را انتخاب و اولین لینک را ایجاد کنید.");return;}
-    const canManage=["owner","admin","manager","editor"].includes(selectedWorkspaceRole);
+    const canManage=hasSelectedCapability("canManageMarketing");
     items.forEach(item=>{
       const row=document.createElement("div");row.className="mvp-row";
       const main=document.createElement("div");main.className="mvp-row-main";
@@ -1260,7 +1569,7 @@
 
   async function loadGrowthLinks(tenantId,generation) {
     populateGrowthProducts();
-    $("growth-link-submit").disabled=!["owner","admin","manager","editor"].includes(selectedWorkspaceRole);
+    $("growth-link-submit").disabled=!hasSelectedCapability("canManageMarketing");
     $("growth-link-list").textContent="";
     try{
       const result=await api("/growth/links?tenantId="+encodeURIComponent(tenantId));
@@ -1278,7 +1587,7 @@
     const generation = ++requestGeneration;
     selectedTenantId = tenantId;
     clearDashboard();
-    selectedWorkspaceRole = workspaces.find(item => item.tenantId === tenantId)?.role ?? null;
+    selectedWorkspaceCapabilities = workspaces.find(item => item.tenantId === tenantId)?.capabilities ?? null;
     setState("در حال بارگذاری داشبورد", "دریافت اطلاعات فروشگاه", "داده‌ها با مجوز گزارش‌خوانی و در محدوده فروشگاه انتخاب‌شده دریافت می‌شوند.");
     try {
       const response = await fetch("/api/workspaces/" + encodeURIComponent(tenantId) + "/dashboard", {
@@ -1361,6 +1670,17 @@
       void loadMarketingPerformance(tenantId,generation);
       void loadAgentAnalysis(tenantId,generation);
       setState("متصل", "اطلاعات فروشگاه بارگذاری شد", "زمان‌ها بر اساس منطقه زمانی فروشگاه نمایش داده می‌شوند. مبالغ، مبالغ ثبت‌شده سفارش هستند و اثبات پرداخت یا سود نیستند.");
+      if (focusProductAfterWorkspaceCreation) {
+        focusProductAfterWorkspaceCreation = false;
+        const productSection = $("product-workflow");
+        const productName = $("product-form").elements.namedItem("name");
+        productSection.scrollIntoView({
+          behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          block: "start"
+        });
+        productName.focus({ preventScroll: true });
+        setFormStatus("product-status", "فروشگاه آماده است؛ اولین محصولت را از همین‌جا اضافه کن.", "success");
+      }
     } catch (error) {
       if (generation !== requestGeneration) return;
       clearDashboard();
@@ -1368,8 +1688,17 @@
     }
   }
   function signedOut() {
-    requestGeneration++; selectedTenantId = null; csrfToken = null; storeCurrencyCode = null; $("workspace-onboarding").hidden = true; clearDashboard();
+    requestGeneration++; selectedTenantId = null; csrfToken = null; storeCurrencyCode = null; $("workspace-onboarding").hidden = true;
+    $("seller-quickstart").hidden = false;
+    $("seller-quickstart-action").href = "/auth/login";
+    clearDashboard();
     select.disabled = true;
+    select.textContent = "";
+    const signedOutOption = document.createElement("option");
+    signedOutOption.value = "";
+    signedOutOption.textContent = "برای ورود اقدام کنید";
+    select.append(signedOutOption);
+    select.dispatchEvent(new Event("change"));
     setState("نشست لازم است", "برای مشاهده فروشگاه وارد شوید", "نشست معتبر احراز هویت در دسترس نیست. ورود فقط پس از پیکربندی رسمی OIDC فعال خواهد شد.");
   }
   async function loadWorkspaces() {
@@ -1378,6 +1707,12 @@
     workspaces = [];
     $("workspace-onboarding").hidden = true;
     select.disabled = true;
+    select.textContent = "";
+    const loadingOption = document.createElement("option");
+    loadingOption.value = "";
+    loadingOption.textContent = "در حال بارگذاری…";
+    select.append(loadingOption);
+    select.dispatchEvent(new Event("change"));
     clearDashboard();
     setState("در حال بررسی نشست", "در حال دریافت فروشگاه‌های مجاز", "فهرست فقط بر اساس عضویت‌های فعال حساب احراز هویت‌شده تهیه می‌شود.");
     try {
@@ -1396,6 +1731,8 @@
       workspaces = body.workspaces;
       select.textContent = "";
       if (!workspaces.length) {
+        $("seller-quickstart").hidden = false;
+        $("seller-quickstart-action").href = "#workspace-onboarding";
         $("workspace-onboarding").hidden = false;
         select.disabled = true;
         const option = document.createElement("option"); option.textContent = "فروشگاهی در دسترس نیست"; select.append(option);
@@ -1403,10 +1740,15 @@
         return;
       }
      
+      $("seller-quickstart").hidden = true;
       $("workspace-onboarding").hidden = true;
       workspaces.forEach(item => {
         const option = document.createElement("option");
-        option.value = item.tenantId; option.textContent = item.name; select.append(option);
+        option.value = item.tenantId; option.textContent = item.name;
+        option.dataset.canManageStoreSettings = item.capabilities?.canManageStoreSettings === true ? "true" : "false";
+        option.dataset.canReadMembers = item.capabilities?.canReadMembers === true ? "true" : "false";
+        option.dataset.canManageMembers = item.capabilities?.canManageMembers === true ? "true" : "false";
+        select.append(option);
       });
       select.disabled = false;
       if (workspaces.length === 1) {
@@ -1426,6 +1768,8 @@
     const form = $("workspace-create-form");
     const button = form.querySelector('button[type="submit"]');
     const data = new FormData(form);
+    try { data.set("timezone", Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"); }
+    catch { data.set("timezone", "UTC"); }
     button.disabled = true;
     setFormStatus("workspace-create-status", "در حال ایجاد فروشگاه…");
     try {
@@ -1436,9 +1780,11 @@
         ...(readSellerReferralCookie() ? { referralCode: readSellerReferralCookie() } : {})
       });
       clearSellerReferralCookie();
-      setFormStatus("workspace-create-status", "فروشگاه ایجاد شد؛ در حال بارگذاری فضای کاری…", "success");
+      focusProductAfterWorkspaceCreation = true;
+      setFormStatus("workspace-create-status", "فروشگاه ایجاد شد؛ در حال آماده‌کردن اولین قدم…", "success");
       await loadWorkspaces();
     } catch (error) {
+      focusProductAfterWorkspaceCreation = false;
       const reason = error instanceof Error ? error.message : "";
       const message = reason === "invalid_store_currency"
         ? "کد ارز معتبر ISO 4217 وارد کنید."
@@ -1458,7 +1804,7 @@
   updateGrowthForm();
   $("growth-link-form").addEventListener("submit",async event=>{
     event.preventDefault();
-    if(!selectedTenantId)return;
+    if(!selectedTenantId||!hasSelectedCapability("canManageMarketing"))return;
     const kind=$("growth-link-kind").value;
     const body={kind,channel:$("growth-link-channel").value};
     if(kind==="product"){
@@ -1485,7 +1831,7 @@
         :reason==="tenant_not_found"?"به این فروشگاه دسترسی ندارید."
         :"ساخت لینک انجام نشد؛ مجوز بازاریابی و تنظیمات دامنه را بررسی کنید.";
       setFormStatus("growth-link-status",message,"error");
-    }finally{button.disabled=!["owner","admin","manager","editor"].includes(selectedWorkspaceRole);}
+    }finally{button.disabled=!hasSelectedCapability("canManageMarketing");}
   });
   $("retry-load").addEventListener("click", () => loadWorkspaces());
   select.addEventListener("change", () => {
@@ -1496,6 +1842,72 @@
   });
   loadWorkspaces();
 })();
+
 </script>
+
+  <button type="button" class="seller-help-fab" id="seller-help-open" aria-haspopup="dialog" aria-controls="seller-help-panel">
+    <span class="help-glyph" aria-hidden="true">؟</span><span>راهنمای پنل</span>
+  </button>
+  <aside class="seller-help-panel" id="seller-help-panel" role="dialog" aria-modal="false" aria-labelledby="seller-help-title" hidden>
+    <div class="seller-help-head"><h2 id="seller-help-title">راهنمای RINOVYX</h2><button type="button" class="seller-help-close" id="seller-help-close" aria-label="بستن راهنما">×</button></div>
+    <div class="seller-help-copy" id="seller-help-copy" aria-live="polite"></div>
+    <nav class="seller-help-links" aria-label="رفتن به بخش‌های پنل">
+      <a href="#product-workflow">محصولات</a><a href="#storefront-management">فروشگاه</a>
+      <a href="#order-workflow">سفارش‌ها</a><a href="#marketing-agent">بازاریابی</a>
+    </nav>
+  </aside>
+
+<script>
+  // Accessible, contextual seller guidance. All content is static and contains no customer data.
+  (() => {
+    const guides = {
+      overview: ["نمای کلی فروشگاه", "این صفحه خلاصه وضعیت فروشگاه را نشان می‌دهد. ابتدا اتصال امن حساب را کامل و از فهرست بالا فروشگاه موردنظر را انتخاب کنید؛ اعداد فقط پس از دریافت داده واقعی نمایش داده می‌شوند.", ["وضعیت اتصال و پیام‌های بالای صفحه را بررسی کنید.", "برای کارهای پرتکرار از میان‌برهای همین صفحه استفاده کنید.", "برای راهنمای دقیق‌تر، علامت ؟ کنار عنوان هر بخش را بزنید."]],
+      "workspace-onboarding": ["ساخت فروشگاه", "برای شروع فقط نام فروشگاه و واحد پولی را وارد کنید. منطقه زمانی به‌صورت خودکار از دستگاه شما دریافت می‌شود و لازم نیست تنظیمش کنید. بعد از ساخت فروشگاه، مستقیم به افزودن اولین محصول می‌روید.", ["نامی انتخاب کنید که مشتری‌ها فروشگاهتان را با آن بشناسند.", "واحد پولی را انتخاب کنید که قیمت محصولات با آن نمایش داده می‌شود؛ این انتخاب بعداً ممکن است قابل تغییر نباشد.", "ساخت فروشگاه را بزنید؛ قدم بعدی افزودن اولین محصول است."]],
+      "storefront-management": ["تنظیم و انتشار فروشگاه", "ابتدا یک نشانی کوتاه و انگلیسی برای فروشگاه انتخاب کنید. انتشار فقط وقتی فعال می‌شود که پیش‌نیازهای نمایش فروشگاه تکمیل شده باشند. سفارش عمومی در نسخه فعلی غیرفعال است.", ["نامک را با حروف کوچک لاتین، عدد و خط تیره بنویسید.", "شرایط کمیسیون و تنظیمات لازم را تکمیل کنید.", "قبل از انتشار، محصولات فعال و دسته‌بندی آن‌ها را بازبینی کنید."]],
+      customers: ["شاخص‌های اصلی", "این کارت‌ها تعداد فرصت‌های فروش، مشتریان، محصولات و پیگیری‌ها را از داده‌های واقعی فضای کاری خلاصه می‌کنند. خط تیره یعنی داده هنوز بارگذاری نشده است."],
+      "acquisition-performance": ["عملکرد جذب و تبدیل", "این بخش نشان می‌دهد فرصت‌های ثبت‌شده چگونه به مشتری تبدیل شده‌اند. منبع جذب به‌تنهایی اثبات انتساب نیست؛ برای انتساب معتبر باید کد کمپین معتبر وجود داشته باشد."],
+      orders: ["وضعیت سفارش‌ها", "وضعیت‌ها تعداد سفارش‌ها را بر اساس مرحله ثبت‌شده نشان می‌دهند. مبلغ ثبت‌شده به‌تنهایی به معنی پرداخت قطعی یا درآمد دریافت‌شده نیست."],
+      followups: ["پیگیری‌های مشتریان", "این قسمت کارهای نزدیک و سررسیدگذشته را برای برنامه‌ریزی روزانه نمایش می‌دهد. ثبت پیگیری به معنی ارسال پیام خودکار نیست."],
+      "product-workflow": ["مدیریت محصولات", "برای افزودن کالا، نام، قیمت و دسته‌بندی را وارد کنید. شناسه کالا و موجودی در صورت نیاز قابل ثبت‌اند. در حال حاضر بارگذاری تصویر محصول از مسیر امن API فعال نشده؛ بنابراین این پنل نباید کنترل بارگذاری غیرعملیاتی نمایش دهد.", ["نام محصول را واضح و قابل جست‌وجو بنویسید.", "قیمت را با ارز انتخاب‌شده فروشگاه وارد کنید.", "دسته‌بندی درست را انتخاب کنید و موجودی را فقط در صورت کنترل تعداد ثبت کنید.", "پس از ثبت، محصول را در فهرست محصولات بازبینی کنید."]],
+      "customer-workflow": ["مشتریان و فرصت‌های فروش", "اطلاعات مشتری را فقط در صورت داشتن مجوز و مبنای مناسب ثبت کنید. منبع جذب و کد کمپین را دقیق وارد کنید؛ اطلاعات تماس محافظت‌شده ممکن است برای برخی رکوردها قابل نمایش نباشد."],
+      "followup-workflow": ["ثبت پیگیری", "یک مشتری یا فرصت فروش را انتخاب کنید، عنوان و زمان پیگیری را با منطقه زمانی مشخص وارد کنید و یادداشت داخلی را در حد نیاز بنویسید. این ابزار یادآور داخلی است."],
+      "order-workflow": ["ثبت سفارش دستی", "ثبت سفارش دستی یک رکورد عملیاتی ایجاد می‌کند و به معنی دریافت وجه نیست. محصول و تعداد را با دقت انتخاب کنید و پیش از تأیید، اطلاعات را بازبینی کنید."],
+      "commission-workflow": ["صورتحساب پورسانت", "نرخ‌ها و شرایط کمیسیون را کامل بخوانید. مبالغ و درخواست بررسی واریز، تأیید پرداخت محسوب نمی‌شوند؛ تأیید نهایی باید توسط مسئول مالی مجاز انجام شود."],
+      "marketing-agent": ["عامل بازاریابی هوشمند", "برای دریافت پیشنهاد، یک محصول واقعی و کانال بازاریابی را انتخاب کنید. متن‌ها پیش‌نویس هستند؛ قبل از استفاده، ادعاها، قیمت و موجودی را بررسی کنید. انتشار خودکار انجام نمی‌شود."],
+      "sales-assistant": ["پیشنهاد پاسخ به مشتری", "محصول و لحن پاسخ را انتخاب کنید. اگر پیام مشتری را وارد می‌کنید، فقط اطلاعات لازم را بنویسید. خروجی پیش‌نویس است و باید پیش از ارسال بازبینی شود."],
+      "growth-engine": ["رشد و معرفی فروشگاه", "لینک‌های قابل رهگیری را برای محصول یا کمپین بسازید. مقصد باید با سیاست دامنه مجاز سازگار باشد. ساخت لینک به معنی انتشار تبلیغ یا ارسال پیام نیست."]
+    };
+    const panel=document.getElementById("seller-help-panel"),title=document.getElementById("seller-help-title"),copy=document.getElementById("seller-help-copy"),close=document.getElementById("seller-help-close"),open=document.getElementById("seller-help-open");
+    if(!panel||!title||!copy||!close||!open)return;
+    let returnFocusTarget=open;
+    const render=(key,trigger=open)=>{
+      returnFocusTarget=trigger;
+      const data=guides[key]||["راهنمای این بخش","از توضیح کنار عنوان و پیام‌های داخل فرم برای تکمیل این قسمت استفاده کنید. اگر داده‌ای نمایش داده نمی‌شود، ابتدا اتصال حساب و انتخاب فروشگاه را بررسی کنید."];
+      title.textContent=data[0];copy.replaceChildren();
+      const p=document.createElement("p");p.textContent=data[1];copy.append(p);
+      if(Array.isArray(data[2])&&data[2].length){const list=document.createElement("ol");data[2].forEach(item=>{const li=document.createElement("li");li.textContent=item;list.append(li)});copy.append(list)}
+      panel.hidden=false;close.focus();
+    };
+    const dismiss=()=>{
+      panel.hidden=true;
+      (returnFocusTarget?.isConnected?returnFocusTarget:open).focus();
+    };
+    const attach=(heading)=>{
+      if(heading.querySelector(":scope > .context-help-trigger"))return;
+      const section=heading.closest("section[id]"),key=section?.id||"overview";
+      const button=document.createElement("button");button.type="button";button.className="context-help-trigger";button.textContent="?";
+      button.setAttribute("aria-label","راهنمای "+(guides[key]?.[0]||heading.textContent.trim()));
+      button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","seller-help-panel");
+      button.addEventListener("click",()=>render(key,button));heading.append(button);
+    };
+    document.querySelectorAll("section[id] > h2, .section-head h2, article.panel > h3").forEach(attach);
+    open.addEventListener("click",()=>render("overview",open));
+    close.addEventListener("click",dismiss);
+    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!panel.hidden)dismiss()});
+    panel.querySelectorAll("a[href^='#']").forEach(link=>link.addEventListener("click",()=>{panel.hidden=true}));
+  })();
+</script>
+
+  <script src="/rinovyx-seller-navigation.js" defer></script>
 </body>
 </html>

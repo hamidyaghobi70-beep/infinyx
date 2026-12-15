@@ -26,6 +26,11 @@ interface TenantMemberRow {
   readonly version: string | number;
 }
 
+interface TenantMemberSummaryRow {
+  readonly role: "owner" | "admin" | "manager" | "editor" | "viewer";
+  readonly status: "active" | "suspended" | "removed";
+}
+
 const TENANT_ID_MAX_LENGTH = 256;
 const MEMBERSHIP_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
@@ -235,6 +240,8 @@ export function createTenantRouter(pool: Pool): Router {
   });
 
   router.get("/tenant/members", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Pragma", "no-cache");
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) {
       response.status(401).json({ error: "unauthorized" });
@@ -250,9 +257,8 @@ export function createTenantRouter(pool: Pool): Router {
       resourceTenantId: tenantId,
       permission: "tenant.members.read",
       audit: { sink: auditSink, correlationId: randomUUID() },
-      execute: async transaction => transaction.query<TenantMemberRow>(
-        `SELECT membership_id::text AS membership_id, user_id::text AS user_id,
-                role, status, generation, version
+      execute: async transaction => transaction.query<TenantMemberSummaryRow>(
+        `SELECT DISTINCT ON (user_id) role, status
            FROM tenant_memberships
           WHERE tenant_id = $1
           ORDER BY user_id, generation DESC`,
@@ -261,12 +267,8 @@ export function createTenantRouter(pool: Pool): Router {
     }).then(members => {
       response.status(200).json({
         members: members.map(member => ({
-          membershipId: member.membership_id,
-          userId: member.user_id,
           role: member.role,
-          status: member.status,
-          generation: member.generation,
-          version: String(member.version)
+          status: member.status
         }))
       });
     }).catch(error => handleOperationError(response, error));
@@ -304,9 +306,7 @@ export function createTenantRouter(pool: Pool): Router {
         const targetRows = await transaction.query<TenantMemberRow>(
           `SELECT membership_id::text AS membership_id, user_id::text AS user_id,
                   role, status, generation, version
-             FROM tenant_memberships
-            WHERE tenant_id = $1 AND membership_id = $2::uuid
-            FOR UPDATE`,
+             FROM public.infinyx_lock_managed_tenant_membership($1, $2::uuid)`,
           [tenantId, membershipId]
         );
         const target = targetRows[0];

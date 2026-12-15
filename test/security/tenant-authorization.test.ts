@@ -1,7 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { evaluateTenantPermission, TENANT_PERMISSIONS } from "../../src/security/tenant-authorization.js";
+import { evaluateTenantPermission, getTenantUiCapabilities, TENANT_PERMISSIONS } from "../../src/security/tenant-authorization.js";
 
 describe("central tenant permission policy", () => {
+
+  it("projects seller UI capabilities from the central role policy", () => {
+    const owner = getTenantUiCapabilities("owner");
+    expect(owner.canManageStoreSettings).toBe(true);
+    expect(owner.canManageMembers).toBe(true);
+    expect(owner.canManageCommissions).toBe(true);
+    expect(owner.canRecordOrderPaymentReceipt).toBe(true);
+
+    const admin = getTenantUiCapabilities("admin");
+    expect(admin.canManageStoreSettings).toBe(true);
+    expect(admin.canManageMembers).toBe(true);
+    expect(admin.canManageCommissions).toBe(false);
+    expect(admin.canRecordOrderPaymentReceipt).toBe(false);
+
+    const manager = getTenantUiCapabilities("manager");
+    expect(manager.canManageStoreSettings).toBe(false);
+    expect(manager.canManageMembers).toBe(false);
+    expect(manager.canCancelOrders).toBe(true);
+    expect(manager.canSuggestSalesReplies).toBe(true);
+    expect(manager.canManageFollowUps).toBe(false);
+
+    const editor = getTenantUiCapabilities("editor");
+    expect(editor.canManageStoreSettings).toBe(false);
+    expect(editor.canManageMembers).toBe(false);
+    expect(editor.canUpdateProducts).toBe(true);
+    expect(editor.canUpdateOrders).toBe(true);
+    expect(editor.canCancelOrders).toBe(false);
+    expect(editor.canSuggestSalesReplies).toBe(false);
+    expect(editor.canManageFollowUps).toBe(true);
+
+    const viewer = getTenantUiCapabilities("viewer");
+    expect(viewer.canReadCustomers).toBe(true);
+    expect(viewer.canReadOrders).toBe(true);
+    expect(viewer.canReadCommissions).toBe(true);
+    expect(viewer.canCreateProducts).toBe(false);
+    expect(viewer.canUpdateOrders).toBe(false);
+    expect(viewer.canManageMarketing).toBe(false);
+  });
+
   it("grants owner the declared tenant permission set", () => {
     expect(evaluateTenantPermission("owner", "security.audit.read")).toBe(true);
     expect(evaluateTenantPermission("owner", "tenant.members.manage")).toBe(true);
