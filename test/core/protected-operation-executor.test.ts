@@ -604,3 +604,50 @@ describe("ProtectedOperationExecutor trust boundaries", () => {
     await engine.stop();
   });
 });
+
+describe("ProtectedOperationExecutor bounded registration and validation", () => {
+  it("fails closed when a runtime validator returns a Promise instead of true", async () => {
+    const evaluate = vi.fn(async () => allow);
+    const handler = vi.fn(async () => "should-not-run");
+    const engine = new CoreEngine({ policy: { evaluate } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.async-validator",
+      action: "record.read",
+      resource: "record:fixed",
+      validateInput: (() => Promise.resolve(true)) as unknown as (value: unknown) => value is { value: string },
+      handler
+    });
+    await ensureStarted(engine);
+    const result = await engine.protectedOperations.execute(
+      operation, { actorId: "caller-async-validator" }, { value: "x" }
+    );
+    expect(result).toMatchObject({ status: "denied" });
+    expect(evaluate).not.toHaveBeenCalled();
+    expect(handler).not.toHaveBeenCalled();
+    await engine.stop();
+  });
+
+  it("bounds operation registration and rejects malformed action metadata", () => {
+    const engine = new CoreEngine();
+    const definition = (id: string) => ({
+      id,
+      action: "record.read",
+      resource: "record:fixed",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: (value: string) => value
+    });
+    for (let index = 0; index < 1_024; index += 1) {
+      engine.registerProtectedOperation(definition(`records.operation-${index}`));
+    }
+    expect(() => engine.registerProtectedOperation(definition("records.operation-overflow")))
+      .toThrow(/capacity/i);
+    expect(() => engine.registerProtectedOperation({
+      ...definition("records.invalid-action"),
+      action: " record.read"
+    })).toThrow(/registration is invalid/i);
+    expect(() => engine.registerProtectedOperation({
+      ...definition("records.control-action"),
+      action: "record.\\u0000read"
+    })).toThrow(/registration is invalid/i);
+  });
+});
