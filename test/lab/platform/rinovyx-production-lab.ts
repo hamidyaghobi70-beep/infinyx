@@ -1,6 +1,8 @@
 import { AgentModule } from "../../../src/agent/agent-module.js";
 import { createAgentModuleIntelligencePort } from "../../../src/agent/intelligence-agent-port.js";
 import { IntelligenceCore, type IntelligenceAuthorizationPort } from "../../../src/core/intelligence-core.js";
+import { createAgentModuleIntelligencePort } from "../../../src/agent/intelligence-agent-port.js";
+import { IntelligenceCore, type IntelligenceAuthorizationPort } from "../../../src/core/intelligence-core.js";
 import type { ModelPort } from "../../../src/agent/model-port.js";
 import { CoreEngine } from "../../../src/core/core-engine.js";
 import { createCoreEngineLabAdapter } from "./core-engine-adapter.js";
@@ -10,14 +12,9 @@ import { createRinovyxDomainEngineLabAdapters } from "./rinovyx-domain-engine-ad
 
 /**
  * Explicit inventory gaps. These are intentionally not represented by fake
- * engines: the production source does not currently expose an Intelligence
- * Core CoreModule, and companion profiles still use legacy ario/rina IDs.
+ * engines: companion profiles still use legacy ario/rina IDs.
  */
 export const RINOVYX_LAB_INTEGRATION_GAPS = Object.freeze([
-  Object.freeze({
-    id: "intelligence-core",
-    reason: "No production Intelligence Core module is currently present in the source tree."
-  }),
   Object.freeze({
     id: "hamid-hana-companion-identity",
     reason: "The production companion profile still exposes the legacy ario/rina identifiers."
@@ -26,6 +23,7 @@ export const RINOVYX_LAB_INTEGRATION_GAPS = Object.freeze([
 
 export interface RinovyxProductionLabOptions {
   readonly modelPort?: ModelPort;
+  readonly authorization?: IntelligenceAuthorizationPort;
 }
 
 export function createRinovyxProductionLab(options: RinovyxProductionLabOptions = {}) {
@@ -35,6 +33,15 @@ export function createRinovyxProductionLab(options: RinovyxProductionLabOptions 
   const core = new CoreEngine();
   const agent = new AgentModule({ modelPort });
   core.register(agent);
+  const intelligenceCore = new IntelligenceCore(
+    [createAgentModuleIntelligencePort(agent)],
+    options.authorization ?? {
+      authorize: async (request) =>
+        request.principalId === "lab-principal" &&
+        request.tenantId === "00000000-0000-4000-8000-000000000001"
+    }
+  );
+  core.register(intelligenceCore);
 
   const harness = new LabSystemHarness();
   harness.register(createCoreEngineLabAdapter(core));
@@ -55,6 +62,7 @@ export function createRinovyxProductionLab(options: RinovyxProductionLabOptions 
     harness,
     core,
     agent,
+    intelligenceCore,
     engineIds: Object.freeze([
       "rinovyx-core-engine",
       ...domainAdapters.map((adapter) => adapter.id)
