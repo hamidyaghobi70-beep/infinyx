@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: RINOVYX Marketing API
   version: 1.0.0
-  description: Proposed V1 contract only. Routes are not yet implemented or enabled. Draft generation never publishes or messages.
+  description: Proposed V1 contract only. Routes are not yet implemented or enabled. Draft generation never publishes or messages. Every product field is caller-supplied and unverified; it is not platform-verified or authoritative financial evidence.
 servers:
   - url: https://api.rinovyx.ir/v1
     description: Reserved production URL; not active.
@@ -106,6 +106,7 @@ components:
       schema: { type: string, minLength: 1, maxLength: 200 }
   schemas:
     Product:
+      description: Caller-supplied, unverified product context. Values may guide draft wording after safety checks but must never be represented as platform-verified facts or authoritative order/payment/revenue data.
       type: object
       additionalProperties: false
       required: [name]
