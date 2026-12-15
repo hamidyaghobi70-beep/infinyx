@@ -50,6 +50,23 @@ describe("RinovyxLocalAgentOrchestrator", () => {
     expect(scoped.productEvidence?.verifiedFacts.map(fact => fact.key)).toEqual(["نام محصول", "دسته‌بندی", "قیمت ثبت‌شده"]);
   });
 
+
+  it("uses only explicitly labeled seller attributes to complete product evidence", async () => {
+    const context = {
+      storeName: "فروشگاه نمونه", businessDescription: "فروش پوشاک زنانه",
+      websiteUrl: null, productName: "مانتو",
+      productDescription: "جنس: کتان\\nسایز: M\\nرنگ: آبی\\nقیمت: ۱۲۰۰۰۰ تومان",
+      productCategory: "پوشاک", priceMinorUnits: "1200000", currencyCode: "IRR", channel: "instagram" as const
+    };
+    const result = await orchestrator.run({
+      agent: "marketing", context,
+      evidenceScope: { tenantId: "tenant-a", productId: "product-a", observedAt: "2026-12-15T00:00:00.000Z" }
+    });
+    expect(result.productEvidence?.readiness).toBe("ready");
+    expect(result.productEvidence?.sellerClaims.map(fact => fact.key)).toContain("جنس");
+    expect(result.productEvidence?.sellerClaims.some(fact => fact.key === "قیمت")).toBe(false);
+  });
+
   it("blocks prompt injection in seller-controlled product facts before model invocation", async () => {
     const provider = languageProvider.generate;
     const result = await orchestrator.run({
