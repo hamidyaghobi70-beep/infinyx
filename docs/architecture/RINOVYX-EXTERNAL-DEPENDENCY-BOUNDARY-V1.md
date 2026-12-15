@@ -55,13 +55,19 @@ For V1, automated social posting, promotional messaging and other previously exc
 | AI | ModelPort currently has a disabled safe default; no live provider is enabled by this code | Implement local inference adapter and server-side allowlisted registry; no hosted LLM |
 | Task queue | Existing in-process scheduler foundations and durable task metadata | Use local workers + PostgreSQL leases/records; no hosted queue |
 | Memory | Guarded memory ports and local stores | Keep tenant/persona isolation; no hosted memory/vector service |
-| File/object storage | Private S3-compatible URL signer exists, but it is not itself a storage engine | Do not configure a third-party object store for V1; implement/use a local filesystem storage adapter and retain an optional adapter boundary only if needed |
+| File/object storage | Tenant-scoped local private filesystem blob store now supports atomic no-overwrite writes, 0600 files, tenant namespace isolation, bounded size/type validation, SHA-256 metadata, safe reads and deletes; S3 URL signer remains separate legacy adapter code | Use the local filesystem store for V1; PostgreSQL remains authoritative for ownership/content-type/hash metadata. HTTP upload/download authorization and DB metadata integration remain required before production use |
 | Payments | Subscription payment processing is a provider-neutral reconciliation/application contract, not a live gateway integration | Use official bank/gateway rails only where required; keep all accounting and idempotency inside RINOVYX |
 | SMS/social/email | No V1 permission to add automatic promotional delivery or social posting | Keep out of V1 unless a mandatory authentication/transactional requirement is separately approved |
 | Observability | Pino/local runtime logging | Keep local; no observability SaaS requirement |
 | Deployment | Application runtime is independent of Cloudflare Workers | Do not make Cloudflare or another edge deployment product a runtime prerequisite |
 
 This is a repository snapshot, not proof that every path has passed production validation. Any new connector or SDK must be added to this inventory before use.
+
+### Local private blob store implementation boundary
+
+`src/storage/local-private-blob-store.ts` is an internal filesystem implementation, not a complete upload API. It writes opaque object IDs beneath a SHA-256 tenant namespace, rejects symlinked root/tenant directories, creates files with owner-only permissions, uses a same-directory temporary file plus atomic no-overwrite link, enforces an administrator-configured byte ceiling and allowlisted media types, and returns SHA-256/size metadata. Reads return bytes plus a freshly computed hash; the caller must compare that hash and size with the authoritative PostgreSQL metadata row. Content type is intentionally not inferred from the filesystem. The store does not expose filesystem paths or public URLs.
+
+Not yet implemented: authenticated HTTP upload/download routes, streaming multipart parsing, malware scanning, database metadata lifecycle, quota reservation/settlement, orphan reconciliation, backup/restore integration, and production filesystem mount hardening. Do not mark the blob path production-ready until those gates pass.
 
 ## Engineering rules
 
