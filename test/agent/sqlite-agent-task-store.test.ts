@@ -117,7 +117,7 @@ describe("SQLiteAgentTaskStore", () => {
       executionState: "settled",
       startedAt: 1,
       finishedAt: 2,
-      reason: "unsafe\\u0000reason"
+      reason: "unsafe\u0000reason"
     })).rejects.toThrow("Task reason is invalid.");
     store.close();
   });
