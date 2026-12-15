@@ -492,13 +492,13 @@ try {
     assert.equal(await invalidFollowUpForm.evaluate(form => form.checkValidity()), false);
     assert.equal(await invalidOrderForm.evaluate(form => form.checkValidity()), false);
     assert.equal(await invalidSalesForm.evaluate(form => form.checkValidity()), false);
-    await invalidProductForm.locator("button[type=submit]").click();
+    await invalidProductForm.evaluate(form => form.requestSubmit());
     await invalidCustomerForm.locator("[name=name]").fill("مشتری نامعتبر");
     await invalidCustomerForm.locator("[name=email]").fill("not-an-email");
-    await invalidCustomerForm.locator("button[type=submit]").click();
-    await invalidFollowUpForm.locator("button[type=submit]").click();
-    await invalidOrderForm.locator("button[type=submit]").click();
-    await invalidSalesForm.locator("button[type=submit]").click();
+    await invalidCustomerForm.evaluate(form => form.requestSubmit());
+    await invalidFollowUpForm.evaluate(form => form.requestSubmit());
+    await invalidOrderForm.evaluate(form => form.requestSubmit());
+    await invalidSalesForm.evaluate(form => form.requestSubmit());
     assert.equal(test.apiState.products.length, 0, "invalid product form must not create a product");
     assert.equal(test.apiState.customers.length, 0, "invalid customer email must not create a customer");
     assert.equal(test.apiState.followUps.length, 0, "invalid follow-up form must not create a reminder");
