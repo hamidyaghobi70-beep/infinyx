@@ -6,6 +6,8 @@ import { logger } from "./core/logger.js";
 import { startServerRuntime } from "./core/server-runtime.js";
 import { createPostgresPool } from "./persistence/postgres-pool.js";
 import { assertRinovyxSchemaReady } from "./persistence/rinovyx-schema-readiness.js";
+import { RinovyxCompanionConversation } from "./core/rinovyx-companion/conversation.js";
+import { createOpenAiCompatibleCompanionProviderFromEnvironment } from "./core/rinovyx-companion/openai-compatible-provider.js";
 
 function requiredRuntimeValue(value: string | undefined, name: string): string {
   if (typeof value !== "string" || value.length === 0) {
@@ -28,9 +30,26 @@ try {
       return closePromise;
     };
 
-    // Fail startup before accepting HTTP traffic if the private database is unavailable.
     await pool.query("SELECT 1");
     await assertRinovyxSchemaReady(pool);
+
+    let companionConversation: RinovyxCompanionConversation | undefined;
+    if (config.RINOVYX_LLM_ENABLED) {
+      const provider = createOpenAiCompatibleCompanionProviderFromEnvironment(process.env);
+      if (!provider) throw new Error("Companion model provider configuration is incomplete.");
+      const inputRate = config.RINOVYX_LLM_INPUT_COST_PER_MILLION_MICROUSD!;
+      const outputRate = config.RINOVYX_LLM_OUTPUT_COST_PER_MILLION_MICROUSD!;
+      const maxTurnCost = config.RINOVYX_LLM_MAX_TURN_COST_MICROUSD!;
+      companionConversation = new RinovyxCompanionConversation({
+        provider,
+        budget: {
+          maxEstimatedTurnCost: maxTurnCost,
+          estimateCost: ({ estimatedInputTokens, maxOutputTokens }) => Math.ceil(
+            (estimatedInputTokens * inputRate + maxOutputTokens * outputRate) / 1_000_000
+          )
+        }
+      });
+    }
 
     apiApp = await createRinovyxAuthenticatedApiApp({
       pool,
@@ -58,11 +77,10 @@ try {
         requiredRuntimeValue(config.RATE_LIMIT_HASH_KEY_BASE64, "RATE_LIMIT_HASH_KEY_BASE64"),
         "base64"
       ),
-      apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE")
+      apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE"),
+      ...(companionConversation ? { companionConversation } : {})
     });
 
-    // Core shutdown runs only after the HTTP server has drained. Register the
-    // pool as a lifecycle resource so it is closed after requests have stopped.
     core.register({
       id: "rinovyx-postgres-pool",
       version: "1.0.0",
@@ -84,14 +102,11 @@ try {
     shutdownBudgetMs: 30_000
   });
 } catch (error) {
-  // Covers configuration/discovery/startup failures before the lifecycle
-  // controller can complete its normal Core shutdown path.
   if (closePostgresPool) {
     try {
       await closePostgresPool();
     } catch {
-      // Preserve the original startup failure; the pool's shutdown error is not
-      // allowed to mask the configuration or initialization cause.
+      // Preserve the original startup failure.
     }
   }
   throw error;
