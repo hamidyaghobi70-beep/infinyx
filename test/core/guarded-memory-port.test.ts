@@ -850,7 +850,7 @@ describe("GuardedMemoryPort — construction", () => {
       store,
       audit: createAuditPort(events),
       scope
-    })).toThrow(/stable data properties/i);
+    })).toThrowError(MemoryAccessError);
     expect(tenantReads).toBe(0);
   });
 });
