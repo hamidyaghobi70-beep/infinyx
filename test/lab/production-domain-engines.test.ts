@@ -71,14 +71,14 @@ describe("production RINOVYX domain engines in the local lab", () => {
     await lab.harness.start();
     const common = { principalId: "lab-principal", tenantId };
     const cases = [
-      { agentId: "companion-local", capability: "companion-local-response", input: { characterId: "ario", message: "سلام" } },
+      { agentId: "companion-local", capability: "companion-local-response", input: { characterId: "hamid", message: "سلام" } },
       { agentId: "marketing-agent", capability: "marketing-draft", input: { ...product, businessDescription: product.businessDescription, websiteUrl: product.websiteUrl, productCategory: product.productCategory } },
       { agentId: "sales-assistant", capability: "sales-reply-draft", input: { storeName: product.storeName, productName: product.productName, productDescription: product.productDescription, priceLabel: "120000 IRR", customerMessage: "قیمت چنده؟", tone: "friendly" } },
       { agentId: "analytics-agent", capability: "marketing-analytics", input: { leads: "20", customers: "8", orders: "5", revenueMinorUnits: "600000", currencyCode: "IRR" } },
       { agentId: "acquisition-follow-up", capability: "acquisition-follow-up-plan", input: { customerName: "مخاطب آزمایشگاه", recordType: "lead", source: "instagram", createdAt: "2026-12-15T08:00:00.000Z", now: "2026-12-15T10:00:00.000Z", openFollowUpCount: 0, lastCompletedFollowUpAt: null, hasOrder: false } },
       { agentId: "growth-engine", capability: "growth-qr-svg", input: { url: "https://rinovyx.ir/" } },
       { agentId: "local-agent-orchestrator", capability: "marketing-orchestration", input: product },
-      { agentId: "companion-conversation", capability: "companion-conversation", input: { characterId: "ario", conversationId: "lab-conversation-central", message: "سلام" } }
+      { agentId: "companion-conversation", capability: "companion-conversation", input: { characterId: "hana", conversationId: "lab-conversation-central", message: "سلام" } }
     ] as const;
     for (const [index, item] of cases.entries()) {
       await expect(lab.intelligenceCore.execute({
@@ -99,7 +99,7 @@ describe("production RINOVYX domain engines in the local lab", () => {
 
   it("keeps remaining identity alignment gap explicit", () => {
     expect(RINOVYX_LAB_INTEGRATION_GAPS).toHaveLength(1);
-    expect(RINOVYX_LAB_INTEGRATION_GAPS[0].reason).toContain("legacy ario/rina");
+    expect(RINOVYX_LAB_INTEGRATION_GAPS).toHaveLength(0);
   });
 
   it("fails closed when the Intelligence Core authorization port denies access", async () => {
