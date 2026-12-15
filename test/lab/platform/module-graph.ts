@@ -71,6 +71,7 @@ export class LabSystemHarness {
   readonly #started: LabModuleAdapter[] = [];
   readonly #events: Array<{ sequence: number; name: string; details: Readonly<Record<string, string | number | boolean | null>> }> = [];
   #context?: LabSystemContext;
+  #transitioning = false;
 
   get trace() {
     return Object.freeze(this.#events.map((event) => Object.freeze({
@@ -80,7 +81,7 @@ export class LabSystemHarness {
   }
 
   register(adapter: LabModuleAdapter): void {
-    if (this.#context) throw new Error("Cannot register modules while a lab system is running.");
+    if (this.#context || this.#transitioning) throw new Error("Cannot register modules while a lab system is running or changing state.");
     if (!adapter || typeof adapter.start !== "function" || typeof adapter.stop !== "function" ||
         !/^[a-z][a-z0-9-]{1,63}$/u.test(adapter.id) || !Array.isArray(adapter.dependsOn) ||
         !Array.isArray(adapter.capabilities) ||
@@ -100,8 +101,9 @@ export class LabSystemHarness {
   }
 
   async start(signal: AbortSignal = new AbortController().signal): Promise<LabSystemRunResult> {
-    if (this.#context) throw new Error("Lab system is already running.");
+    if (this.#context || this.#transitioning) throw new Error("Lab system is already running or changing state.");
     const plan = resolveLabModulePlan([...this.#adapters.values()]);
+    this.#transitioning = true;
     const context: LabSystemContext = Object.freeze({
       signal,
       state: new Map<string, unknown>(),
@@ -140,22 +142,30 @@ export class LabSystemHarness {
       if (cleanupErrors.length === 0) this.#context = undefined;
       if (cleanupErrors.length) throw new AggregateError([startupError, ...cleanupErrors], "Lab system startup and rollback failed.");
       throw startupError;
+    } finally {
+      this.#transitioning = false;
     }
   }
 
   async stop(): Promise<LabSystemRunResult> {
+    if (this.#transitioning) throw new Error("Lab system is already changing state.");
     const context = this.#context;
     if (!context) throw new Error("Lab system is not running.");
+    this.#transitioning = true;
     const plan = resolveLabModulePlan([...this.#adapters.values()]);
     const startedModules = this.#started.map((adapter) => adapter.id);
-    const cleanupErrors = await this.#stopStarted(context);
-    if (cleanupErrors.length) throw new AggregateError(cleanupErrors, "One or more lab modules failed to stop.");
-    this.#context = undefined;
-    return Object.freeze({
-      plan,
-      startedModules: Object.freeze(startedModules),
-      stoppedModules: Object.freeze([...startedModules].reverse())
-    });
+    try {
+      const cleanupErrors = await this.#stopStarted(context);
+      if (cleanupErrors.length) throw new AggregateError(cleanupErrors, "One or more lab modules failed to stop.");
+      this.#context = undefined;
+      return Object.freeze({
+        plan,
+        startedModules: Object.freeze(startedModules),
+        stoppedModules: Object.freeze([...startedModules].reverse())
+      });
+    } finally {
+      this.#transitioning = false;
+    }
   }
 
   async #stopStarted(context: LabSystemContext): Promise<unknown[]> {
