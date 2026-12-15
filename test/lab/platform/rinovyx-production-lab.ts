@@ -10,16 +10,8 @@ import type { LabModuleAdapter } from "./module-graph.js";
 import { LabSystemHarness } from "./module-graph.js";
 import { createRinovyxDomainEngineLabAdapters } from "./rinovyx-domain-engine-adapters.js";
 
-/**
- * Explicit inventory gaps. These are intentionally not represented by fake
- * engines: companion profiles still use legacy ario/rina IDs.
- */
-export const RINOVYX_LAB_INTEGRATION_GAPS = Object.freeze([
-  Object.freeze({
-    id: "hamid-hana-companion-identity",
-    reason: "The production companion profile still exposes the legacy ario/rina identifiers."
-  })
-]);
+/** No known companion identity gaps remain in the canonical production profile. */
+export const RINOVYX_LAB_INTEGRATION_GAPS: readonly Readonly<{ id: string; reason: string }>[] = Object.freeze([]);
 
 export interface RinovyxProductionLabOptions {
   readonly modelPort?: ModelPort;
