@@ -1,5 +1,6 @@
 import { respondLocally } from "../../../src/core/rinovyx-companion/local-responder.js";
 import { createRinovyxAcquisitionFollowUpPlan } from "../../../src/core/rinovyx-acquisition-follow-up-agent.js";
+import { createRinovyxAnalyticsSummary } from "../../../src/core/rinovyx-analytics-agent.js";
 import { RinovyxCompanionConversation } from "../../../src/core/rinovyx-companion/conversation.js";
 import { buildRinovyxGrowthUrl, createRinovyxQrSvg, parseRinovyxGrowthTouch, recordRinovyxAttribution } from "../../../src/core/rinovyx-growth-engine.js";
 import { createRinovyxMarketingDraft } from "../../../src/core/rinovyx-marketing-agent.js";
@@ -93,6 +94,20 @@ export function createRinovyxDomainEngineLabAdapters(): readonly LabModuleAdapte
     adapter("local-agent-orchestrator", ["local-agent-dispatch"], (context) => {
       const result = new RinovyxLocalAgentOrchestrator().run({ agent: "marketing", context: product });
       context.state.set("rinovyx.engine.local-agent-orchestrator", result);
+    }),
+    adapter("analytics-engine", ["marketing-analytics", "read-only-insights"], (context) => {
+      const result = createRinovyxAnalyticsSummary({
+        leads: "20",
+        customers: "8",
+        orders: "5",
+        revenueMinorUnits: "600000",
+        currencyCode: "IRR"
+      });
+      if (result.mode !== "local_rules_no_external_ai" ||
+          result.safetyNotes.length === 0) {
+        throw new Error("Analytics engine lab probe did not preserve its read-only contract.");
+      }
+      context.state.set("rinovyx.engine.analytics-engine", result);
     }),
     adapter("acquisition-follow-up-engine", ["acquisition-follow-up-plan", "recovery-suggestion"], (context) => {
       const result = createRinovyxAcquisitionFollowUpPlan({
