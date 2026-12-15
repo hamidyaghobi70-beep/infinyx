@@ -96,7 +96,10 @@ describe("GuardedMemoryPort — data handling", () => {
     const first = (await guard.read(address)) as typeof original;
     expect(first).toEqual({ count: 1, nested: { items: [1, 2] } });
 
-    first.nested.items.push(99);
+    expect(Object.isFrozen(first)).toBe(true);
+    expect(Object.isFrozen(first.nested)).toBe(true);
+    expect(Object.isFrozen(first.nested.items)).toBe(true);
+    expect(() => first.nested.items.push(99)).toThrow(TypeError);
     expect(await guard.read(address)).toEqual({ count: 1, nested: { items: [1, 2] } });
   });
 
