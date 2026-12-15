@@ -54,7 +54,9 @@ function readLifecycleHook(
 
 function snapshotDependencies(value: unknown): readonly string[] {
   if (value === undefined) return Object.freeze([]);
-  if (!Array.isArray(value)) throw invalidModule();
+  if (typeof value !== "object" || value === null || types.isProxy(value) || !Array.isArray(value)) {
+    throw invalidModule();
+  }
 
   const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
   if (!lengthDescriptor ||
