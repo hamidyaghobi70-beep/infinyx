@@ -30,6 +30,7 @@ const memoryCapabilityScopes = new WeakMap<object, string>();
 const MAX_SCOPE_SEGMENT_LENGTH = 128;
 const MAX_NAMESPACE_LENGTH = 128;
 const MAX_KEY_LENGTH = 256;
+const MAX_ACTIVE_MEMORY_OPERATIONS = 256;
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/;
 
@@ -391,6 +392,12 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
       return Promise.reject(new MemoryAccessError(
         "MEMORY_CAPABILITY_REVOKED",
         "Memory capability is closed and no longer accepts operations."
+      ));
+    }
+    if (this.#activeOperations.size >= MAX_ACTIVE_MEMORY_OPERATIONS) {
+      return Promise.reject(new MemoryAccessError(
+        "MEMORY_CAPACITY_EXCEEDED",
+        "Memory operation capacity has been reached."
       ));
     }
     let settle!: () => void;
