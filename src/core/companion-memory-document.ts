@@ -47,7 +47,8 @@ export function createCompanionMemoryAddress(scope: TrustedCompanionMemoryScope)
 
 /** Strictly validates the versioned, bounded memory document before persistence or use. */
 export function parseCompanionMemoryDocument(value: unknown): CompanionMemoryDocumentV1 {
-  if (!isRecord(value) || value.schemaVersion !== 1 ||
+  if (!isRecord(value) || !hasExactKeys(value, ["schemaVersion", "updatedAt", "facts"]) ||
+      value.schemaVersion !== 1 ||
       typeof value.updatedAt !== "string" || !isIsoDate(value.updatedAt) ||
       !Array.isArray(value.facts) || value.facts.length > MAX_FACTS) {
     throw new TypeError("Companion memory document is invalid.");
@@ -72,7 +73,8 @@ export function parseCompanionMemoryDocument(value: unknown): CompanionMemoryDoc
 }
 
 function parseFact(value: unknown): CompanionMemoryFact {
-  if (!isRecord(value) || typeof value.id !== "string" || !ID_PATTERN.test(value.id) ||
+  if (!isRecord(value) || !hasExactKeys(value, ["id", "kind", "content", "createdAt", "expiresAt"]) ||
+      typeof value.id !== "string" || !ID_PATTERN.test(value.id) ||
       typeof value.kind !== "string" || !FACT_KINDS.has(value.kind as CompanionMemoryFactKind) ||
       typeof value.content !== "string" || value.content.trim().length === 0 ||
       value.content.length > MAX_CONTENT_LENGTH ||
