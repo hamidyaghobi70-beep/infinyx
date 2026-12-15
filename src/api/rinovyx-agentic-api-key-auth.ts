@@ -66,8 +66,8 @@ export function createRinovyxAgenticApiKeyAuthMiddleware(
       try {
         const credential = await authenticateRinovyxAgenticApiKey({
           query: async <Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]) => {
-            const result = await pool.query<Row>(sql, values ? [...values] : []);
-            return result.rows;
+            const result = await pool.query(sql, values ? [...values] as any[] : []);
+            return result.rows as Row[];
           }
         }, match[1], now());
         if (!credential) {
