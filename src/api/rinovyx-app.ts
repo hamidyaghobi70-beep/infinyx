@@ -5,8 +5,12 @@ import { createAuthenticatedApiApp } from "./authenticated-app.js";
 import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-router.js";
 import { createRinovyxPublicStorefrontRouter } from "./rinovyx-public-storefront-router.js";
 import { createRinovyxBuyerOrderCaseRouter } from "./rinovyx-buyer-order-case-router.js";
+import { createRinovyxPublicAgenticApi } from "./rinovyx-public-agentic-api-router.js";
 
-export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router">;
+export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router" | "agenticPublicApi"> & {
+  /** External bearer-key API remains off unless an operator explicitly opts in. */
+  readonly publicAgenticApiEnabled?: boolean;
+};
 
 /**
  * One-step composition of the RINOVYX manual MVP API behind the OIDC BFF,
@@ -28,5 +32,13 @@ export async function createRinovyxAuthenticatedApiApp(
   const publicRouter = Router();
   publicRouter.use(createRinovyxPublicStorefrontRouter(options.pool));
   publicRouter.use(createRinovyxBuyerOrderCaseRouter(options.pool));
-  return createAuthenticatedApiApp({ ...options, router, publicRouter });
+  const agenticPublicApi = options.publicAgenticApiEnabled === true
+    ? createRinovyxPublicAgenticApi(options.pool, options.rateLimitHashKey)
+    : undefined;
+  return createAuthenticatedApiApp({
+    ...options,
+    router,
+    publicRouter,
+    ...(agenticPublicApi ? { agenticPublicApi } : {})
+  });
 }
