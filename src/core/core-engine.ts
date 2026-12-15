@@ -588,6 +588,7 @@ export class CoreEngine {
         () => {
           if (this.cleanupInFlight.get(module.id) === cleanup) {
             this.cleanupInFlight.delete(module.id);
+            this.cleanupPhase.delete(module.id);
           }
         }
       );
