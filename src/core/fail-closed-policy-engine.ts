@@ -54,8 +54,8 @@ export function isValidPolicyRequest(value: unknown): value is PolicyRequest {
  * Read a policy result through own property descriptors. Never dereference
  * untrusted properties: accessor getters must not execute at the trust boundary.
  *
- * Proxy reflection traps cannot be detected or prevented by JavaScript; any
- * trap failure is caught by the caller and converted into a deny decision.
+ * The bounded snapshot rejects Proxy inputs before reflection. The descriptor
+ * checks below therefore inspect only detached, non-Proxy data.
  */
 export function snapshotPolicyDecision(value: unknown): PolicyDecision | undefined {
   try {
