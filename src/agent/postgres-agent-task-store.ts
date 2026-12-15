@@ -2,7 +2,7 @@ import type { AuthenticatedPrincipal } from "../core/authenticated-principal.js"
 import { TenantAuthorizationError, getTenantTransactionContext, withTenantTransaction, type TenantSqlPool, type TenantTransaction } from "../persistence/tenant-transaction.js";
 import type { AgentTaskRecord, AgentTaskStatus, AgentExecutionState } from "./agent-contracts.js";
 import type { AgentTaskWriteResult, StoredAgentTaskRecord } from "./sqlite-agent-task-store.js";
-import type { AgentPersonaId, AgentTaskScope } from "./namespaced-agent-task-store.js";
+import type { AgentTaskScope } from "./namespaced-agent-task-store.js";
 
 interface TaskRow {
   readonly task_id: string;
