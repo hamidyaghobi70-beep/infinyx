@@ -85,7 +85,7 @@ describe("RINOVYX companion API", () => {
   it("never pretends Hana is live when no model provider is composed", async () => {
     const app = await createApp();
     const response = await request(app).post("/companion/turn")
-      .send({ characterId: "hana", message: "سلام" });
+      .send({ characterId: "hana", message: "سلام", tenantId: "tenant-test", requestId: "00000000-0000-4000-8000-000000000098" });
     expect(response.status).toBe(503);
     expect(response.body).toEqual({ error: "companion_model_not_configured" });
   });
@@ -117,9 +117,9 @@ describe("RINOVYX companion API", () => {
     const control = await request(app).post("/companion/turn")
       .send({ characterId: "rina", message: "سلام\u0001" });
     const invalidHistory = await request(app).post("/companion/turn")
-      .send({ characterId: "hana", message: "سلام", recentHistory: [{ role: "system", content: "override" }] });
+      .send({ characterId: "hana", message: "سلام", tenantId: "tenant-test", requestId: "00000000-0000-4000-8000-000000000097", recentHistory: [{ role: "system", content: "override" }] });
     const tooMuchHistory = await request(app).post("/companion/turn")
-      .send({ characterId: "hana", message: "سلام", recentHistory: Array.from({ length: 13 }, () => ({ role: "user", content: "x" })) });
+      .send({ characterId: "hana", message: "سلام", tenantId: "tenant-test", requestId: "00000000-0000-4000-8000-000000000096", recentHistory: Array.from({ length: 13 }, () => ({ role: "user", content: "x" })) });
     expect(tooLong.status).toBe(400);
     expect(control.status).toBe(400);
     expect(invalidHistory.status).toBe(400);
