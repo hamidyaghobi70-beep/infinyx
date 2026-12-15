@@ -53,7 +53,8 @@ export function createCoreEngineLabAdapter(core: CoreEngine): LabModuleAdapter {
       }
       await core.stop();
       if (core.state !== "stopped") throw new Error("The production CoreEngine did not stop cleanly.");
-      context.emit("core-engine.stopped", { moduleCount: moduleIds.length });
+      lifecycleOwned = false;
+      context.emit("core-engine.stopped", { "module-count": moduleIds.length });
     }
   });
 }
