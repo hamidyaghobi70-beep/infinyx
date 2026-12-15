@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -97,6 +97,27 @@ describe("SQLiteAgentTaskStore", () => {
       startedAt: 1,
       finishedAt: 2,
       reason: "x".repeat(513)
+    })).rejects.toThrow("Task reason is invalid.");
+    store.close();
+  });
+  it("creates the local database with owner-only permissions on POSIX systems", async () => {
+    const path = createDatabasePath();
+    const store = new SQLiteAgentTaskStore(path);
+    if (process.platform !== "win32") {
+      expect(statSync(path).mode & 0o777).toBe(0o600);
+    }
+    store.close();
+  });
+
+  it("rejects control characters in task reasons", async () => {
+    const store = new SQLiteAgentTaskStore(createDatabasePath());
+    await expect(store.create({
+      taskId: "control-character",
+      status: "error",
+      executionState: "settled",
+      startedAt: 1,
+      finishedAt: 2,
+      reason: "unsafe\\u0000reason"
     })).rejects.toThrow("Task reason is invalid.");
     store.close();
   });
