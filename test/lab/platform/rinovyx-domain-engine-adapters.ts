@@ -109,19 +109,21 @@ export function createRinovyxDomainEngineLabAdapters(): readonly LabModuleAdapte
       }
       context.state.set("rinovyx.engine.analytics-engine", result);
     }),
-    adapter("acquisition-follow-up-engine", ["acquisition-follow-up-plan", "recovery-suggestion"], (context) => {
+    adapter("acquisition-follow-up-engine", ["acquisition-follow-up-plan", "recovery-suggestion", "customer-recovery-suggestion"], (context) => {
       const result = createRinovyxAcquisitionFollowUpPlan({
-        customerName: "مخاطب آزمایشگاه",
-        recordType: "lead",
+        customerName: "مشتری غیرفعال آزمایشگاه",
+        recordType: "customer",
         source: "instagram",
-        createdAt: "2026-12-15T08:00:00.000Z",
+        createdAt: "2026-11-15T08:00:00.000Z",
         now: "2026-12-15T10:00:00.000Z",
         openFollowUpCount: 0,
-        lastCompletedFollowUpAt: null,
+        lastCompletedFollowUpAt: "2026-12-10T00:00:00.000Z",
         hasOrder: false
       });
-      if (result.taskCreated || result.messageSent || !result.sellerApprovalRequired) {
-        throw new Error("Acquisition follow-up engine exceeded its suggestion-only authority.");
+      if (result.priority !== "high" ||
+          result.suggestedTaskTitle !== "بازگرداندن مشتری غیرفعال" ||
+          result.taskCreated || result.messageSent || !result.sellerApprovalRequired) {
+        throw new Error("Customer recovery engine exceeded its suggestion-only authority.");
       }
       context.state.set("rinovyx.engine.acquisition-follow-up-engine", result);
     }),

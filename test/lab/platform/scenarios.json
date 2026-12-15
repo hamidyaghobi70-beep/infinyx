@@ -30,6 +30,12 @@
     "file": "test/lab/production-domain-engines.test.ts"
   },
   {
+    "id": "customer-recovery",
+    "group": "full-system",
+    "description": "Runs the production customer recovery planner against an inactive synthetic customer and verifies approval-only, no-message behavior.",
+    "file": "test/lab/customer-recovery-agent.test.ts"
+  },
+  {
     "id": "generic-scenario-runner",
     "group": "smoke",
     "description": "Generic typed scenarios, deterministic traces and cleanup.",

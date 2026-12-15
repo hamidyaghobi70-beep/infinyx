@@ -114,7 +114,7 @@ export function createRinovyxIntelligenceAgentPorts(
         currencyCode: string(input, "currencyCode", 3)
       })
     ),
-    port("acquisition-follow-up", ["acquisition-follow-up-plan"], ({ input }) => {
+    port("acquisition-follow-up", ["acquisition-follow-up-plan", "customer-recovery-suggestion"], ({ input }) => {
       const recordType = string(input, "recordType", 8);
       if (recordType !== "lead" && recordType !== "customer") throw new TypeError("Invalid acquisition record type.");
       const source = string(input, "source", 16);

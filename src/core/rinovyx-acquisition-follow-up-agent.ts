@@ -78,6 +78,11 @@ export function createRinovyxAcquisitionFollowUpPlan(
     reason = "سرنخ تازه ثبت شده و هنوز پیگیری بازی برای آن وجود ندارد.";
     recommendedAction = "نیاز مشتری و موجودی/قیمت فعلی محصول را بررسی و پاسخ انسانی متناسب آماده کنید.";
     dueInHours = 4;
+  } else if (context.recordType === "customer" && sinceLastTouchHours >= 72) {
+    priority = "high";
+    reason = "مشتری ثبت‌شده بیش از ۷۲ ساعت است که پیگیری مؤثری نداشته و برای بازگشت او باید اقدام پیشنهادی بررسی شود.";
+    recommendedAction = "یک پیشنهاد بازگشت متناسب و محترمانه آماده کنید؛ پیش از هر تماس یا پیام، رضایت و تأیید فروشنده را بررسی کنید.";
+    dueInHours = 8;
   } else if (sinceLastTouchHours >= 72) {
     priority = "high";
     reason = "از آخرین پیگیری ثبت‌شده بیش از ۷۲ ساعت گذشته است.";
@@ -99,7 +104,11 @@ export function createRinovyxAcquisitionFollowUpPlan(
     priority,
     reason,
     recommendedAction,
-    suggestedTaskTitle: context.hasOrder ? "پیگیری رضایت پس از خرید" : "پیگیری سرنخ و نیاز مشتری",
+    suggestedTaskTitle: context.hasOrder
+      ? "پیگیری رضایت پس از خرید"
+      : context.recordType === "customer"
+        ? "بازگرداندن مشتری غیرفعال"
+        : "پیگیری سرنخ و نیاز مشتری",
     suggestedDueAt,
     sellerApprovalRequired: true,
     taskCreated: false,
