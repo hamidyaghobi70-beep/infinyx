@@ -1,6 +1,7 @@
 import {
   TenantAuthorizationError,
   TenantPersistenceError,
+  type TenantSqlClient,
   type TenantSqlPool,
   type TenantTransaction
 } from "./tenant-transaction.js";
@@ -39,7 +40,7 @@ export async function withRinovyxApiKeyTenantTransaction<Result>(
     throw new TenantAuthorizationError();
   }
 
-  let client;
+  let client: TenantSqlClient;
   try {
     client = await pool.connect();
   } catch {
