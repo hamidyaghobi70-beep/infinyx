@@ -214,9 +214,10 @@ export async function authenticateRinovyxAgenticApiKey(
     [parsed.keyId]
   );
   const row = rows[0];
+  const expiry = row?.expires_at === null ? null : new Date(row?.expires_at ?? Number.NaN).getTime();
   if (!row || !verifyRinovyxAgenticApiKeyDigest(parsed.digest, row.key_hash) ||
       row.revoked_at !== null ||
-      (row.expires_at !== null && new Date(row.expires_at).getTime() <= now.getTime()) ||
+      (expiry !== null && (!Number.isFinite(expiry) || expiry <= now.getTime())) ||
       !validScopes(row.scopes)) return null;
   const touched = await query.query<{ readonly touched: boolean }>(
     "SELECT public.rinovyx_agentic_api_key_touch($1,$2) AS touched",
