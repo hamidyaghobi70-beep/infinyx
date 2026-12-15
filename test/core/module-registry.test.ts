@@ -415,3 +415,29 @@ describe("ModuleRegistry resource bounds", () => {
 
 });
 
+describe("ModuleRegistry prototype trust boundary", () => {
+  it("rejects Proxy objects in the lifecycle prototype chain before invoking traps", () => {
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("Proxy prototype trap must not execute");
+    };
+    const hostilePrototype = new Proxy({}, {
+      get: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap,
+      ownKeys: trap
+    });
+    const module = Object.create(hostilePrototype) as {
+      id: string;
+      version: string;
+    };
+    module.id = "proxy-prototype";
+    module.version = "1.0.0";
+
+    const registry = new ModuleRegistry();
+    expect(() => registry.register(module as CoreModule)).toThrowError(CoreError);
+    expect(trapCalls).toBe(0);
+    expect(registry.list()).toHaveLength(0);
+  });
+});
