@@ -182,8 +182,27 @@ function capturePolicyMethod(
   throw new TypeError("Policy delegate is missing its evaluate method.");
 }
 
+function readAbortSignalAborted(signal: AbortSignal): boolean {
+  const getter = Object.getOwnPropertyDescriptor(AbortSignal.prototype, "aborted")?.get;
+  if (!getter) return true;
+  return Reflect.apply(getter, signal, []) as boolean;
+}
+
+function readAbortSignalReason(signal: AbortSignal): unknown {
+  const getter = Object.getOwnPropertyDescriptor(AbortSignal.prototype, "reason")?.get;
+  return getter ? Reflect.apply(getter, signal, []) : undefined;
+}
+
+function addAbortListener(signal: AbortSignal, listener: () => void): void {
+  Reflect.apply(EventTarget.prototype.addEventListener, signal, ["abort", listener, { once: true }]);
+}
+
+function removeAbortListener(signal: AbortSignal, listener: () => void): void {
+  Reflect.apply(EventTarget.prototype.removeEventListener, signal, ["abort", listener]);
+}
+
 function reasonFromSignal(signal: AbortSignal, fallback: PolicyStopReason): PolicyStopReason {
-  const reason: unknown = signal.reason;
+  const reason: unknown = readAbortSignalReason(signal);
   // AbortController.abort(reason) accepts arbitrary caller-owned values. Never
   // use `in` or property access here: a Proxy trap/getter must not interrupt
   // cancellation and leave the policy evaluation waiting for its timeout.
@@ -241,10 +260,10 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     if (!input) return deny("Policy request cannot be safely snapshotted; access denied.");
     if (!isValidPolicyRequestSnapshot(input)) return deny("Policy request is invalid; access denied.");
 
-    if (safeOptions.signal?.aborted) {
+    if (safeOptions.signal !== undefined && readAbortSignalAborted(safeOptions.signal)) {
       return deny(cancellationMessage(reasonFromSignal(safeOptions.signal, "CALLER_CANCELLED")));
     }
-    if (safeOptions.parentSignal?.aborted) {
+    if (safeOptions.parentSignal !== undefined && readAbortSignalAborted(safeOptions.parentSignal)) {
       return deny(cancellationMessage("PARENT_CANCELLED"));
     }
 
@@ -282,18 +301,18 @@ export class FailClosedPolicyEngine implements PolicyEngine {
 
     if (safeOptions.signal) {
       callerAbort = () => stop(reasonFromSignal(safeOptions.signal!, "CALLER_CANCELLED"));
-      safeOptions.signal.addEventListener("abort", callerAbort, { once: true });
+      addAbortListener(safeOptions.signal, callerAbort);
     }
     if (safeOptions.parentSignal) {
       parentAbort = () => stop("PARENT_CANCELLED");
-      safeOptions.parentSignal.addEventListener("abort", parentAbort, { once: true });
+      addAbortListener(safeOptions.parentSignal, parentAbort);
     }
 
     timeout = setTimeout(() => stop("POLICY_TIMEOUT"), effectiveTimeoutMs);
 
     try {
-      if (safeOptions.signal?.aborted) stop(reasonFromSignal(safeOptions.signal, "CALLER_CANCELLED"));
-      if (safeOptions.parentSignal?.aborted) stop("PARENT_CANCELLED");
+      if (safeOptions.signal !== undefined && readAbortSignalAborted(safeOptions.signal)) stop(reasonFromSignal(safeOptions.signal, "CALLER_CANCELLED"));
+      if (safeOptions.parentSignal !== undefined && readAbortSignalAborted(safeOptions.parentSignal)) stop("PARENT_CANCELLED");
 
       const delegateOptions: PolicyEvaluationOptions = {
         signal: controller.signal,
@@ -327,10 +346,10 @@ export class FailClosedPolicyEngine implements PolicyEngine {
       this.activeStops.delete(stop);
       if (timeout !== undefined) clearTimeout(timeout);
       if (callerAbort && safeOptions.signal) {
-        safeOptions.signal.removeEventListener("abort", callerAbort);
+        removeAbortListener(safeOptions.signal, callerAbort);
       }
       if (parentAbort && safeOptions.parentSignal) {
-        safeOptions.parentSignal.removeEventListener("abort", parentAbort);
+        removeAbortListener(safeOptions.parentSignal, parentAbort);
       }
     }
   }
