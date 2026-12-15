@@ -37,6 +37,7 @@ on:
       - feat/rinovyx-seller-onboarding-flow-20261213
       - feat/rinovyx-seller-panel-complete-v1-20261213
       - feat/rinovyx-local-agent-lab-20261215
+      - feat/rinovyx-real-engine-lab-adapters-20261215
   pull_request:
     branches:
       - integration/rinovyx-v1-technical-candidate-20261213
@@ -62,6 +63,7 @@ on:
       - integration/rinovyx-v1-pilot-product-and-agent-20261212
       - fix/rinovyx-forward-migration-order-20261212
       - feat/rinovyx-durable-agent-task-store-20261215
+      - feat/rinovyx-local-agent-lab-20261215
 
 permissions:
   contents: read
