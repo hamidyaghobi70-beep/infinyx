@@ -2,7 +2,7 @@
 
 ## Snapshot
 
-This is a read-only inventory of GitHub metadata captured on 2026-12-15. It is not a deletion or merge plan.
+This is a read-only inventory of GitHub metadata captured on 2026-12-15 at 08:30 UTC. It is not a deletion or merge plan.
 
 | Measure | Observed |
 |---|---:|
@@ -40,9 +40,22 @@ The 161 branches without an open PR as their head are **unassociated**, not auto
 | Age at snapshot | Count |
 |---|---:|
 | Under 7 days | 79 |
-| 7–30 days | 88 |
-| 30–60 days | 21 |
+| 7–30 days | 86 |
+| 30–60 days | 23 |
 | Over 60 days | 0 |
+
+### Pull-request activity and dependency topology
+
+| Measure | Observed |
+|---|---:|
+| Draft PRs | 168 |
+| Ready-for-review PRs | 20 |
+| PRs not updated for more than 14 days | 86 |
+| PRs not updated for more than 30 days | 12 |
+| PRs whose base branch is another open PR's head branch | 139 |
+| Open PR head branches used as the base of another open PR | 64 |
+
+A large portion of the open PR set is deliberately or accidentally stacked. The 139 dependent PRs and 64 upstream PRs demonstrate why inactivity alone is not a safe closure criterion. In particular, the historical Stage 4/Core Engine PRs include multi-level base/head chains. Review these as dependency graphs and reconcile source changes before closing or retargeting any item.
 
 ### Pull-request target distribution
 
