@@ -39,7 +39,11 @@ const REQUIRED_RINOVYX_TABLES = Object.freeze([
   "rinovyx_ai_provider_usage_events",
   "rinovyx_ai_provider_cost_observations",
   "rinovyx_agentic_engine_operations",
-  "rinovyx_agentic_engine_operation_events"
+  "rinovyx_agentic_engine_operation_events",
+  "rinovyx_agentic_engine_quota_policies",
+  "rinovyx_agentic_engine_quota_usage",
+  "rinovyx_agentic_api_keys",
+  "rinovyx_agentic_api_key_events"
 ] as const);
 
 export class RinovyxSchemaReadinessError extends Error {
