@@ -111,7 +111,7 @@ describe("RINOVYX Dashboard API boundary", () => {
     const app = await appWithPrincipal();
     const missing = await request(app).get("/store/dashboard");
     const blank = await request(app).get("/store/dashboard").query({ tenantId: " " });
-    const control = await request(app).get("/store/dashboard").query({ tenantId: "tenant\\u0000a" });
+    const control = await request(app).get("/store/dashboard").query({ tenantId: "tenant\u0000a" });
     expect(missing.status).toBe(400);
     expect(blank.status).toBe(400);
     expect(control.status).toBe(400);
