@@ -22,6 +22,11 @@ on:
     paths:
       - "src/core/rinovyx-marketing-agent.ts"
       - "src/core/rinovyx-agentic-marketing-engine.ts"
+      - "src/agent/postgres-rinovyx-agentic-engine-ledger.ts"
+      - "migrations/096_rinovyx_agentic_engine_operation_ledger.cjs"
+      - "src/persistence/rinovyx-schema-readiness.ts"
+      - "test/agent/postgres-rinovyx-agentic-engine-ledger.test.ts"
+      - "test/security/rinovyx-agentic-engine-ledger-migration.test.ts"
       - "src/core/rinovyx-business-profile.ts"
       - "test/core/rinovyx-agentic-marketing-engine.test.ts"
       - "src/core/rinovyx-marketing-intelligence.ts"
@@ -81,4 +86,4 @@ jobs:
       - name: Type check application
         run: npm run typecheck
       - name: Run focused marketing agent tests
-        run: npx vitest run test/core/rinovyx-agentic-marketing-engine.test.ts test/core/rinovyx-marketing-agent.test.ts test/core/rinovyx-local-agent-orchestrator.test.ts test/core/rinovyx-marketing-language-model.test.ts test/core/rinovyx-marketing-live-benchmark.test.ts test/core/rinovyx-marketing-intelligence.test.ts test/core/rinovyx-product-evidence.test.ts test/core/rinovyx-controlled-learning.test.ts test/core/rinovyx-marketing-content-generation.test.ts test/core/rinovyx-marketing-analytics.test.ts test/api/rinovyx-marketing-agent-router.test.ts test/agent/postgres-ai-provider-usage-ledger.test.ts test/security/rinovyx-ai-provider-usage-ledger-migration.test.ts
+        run: npx vitest run test/agent/postgres-rinovyx-agentic-engine-ledger.test.ts test/security/rinovyx-agentic-engine-ledger-migration.test.ts test/core/rinovyx-agentic-marketing-engine.test.ts test/core/rinovyx-marketing-agent.test.ts test/core/rinovyx-local-agent-orchestrator.test.ts test/core/rinovyx-marketing-language-model.test.ts test/core/rinovyx-marketing-live-benchmark.test.ts test/core/rinovyx-marketing-intelligence.test.ts test/core/rinovyx-product-evidence.test.ts test/core/rinovyx-controlled-learning.test.ts test/core/rinovyx-marketing-content-generation.test.ts test/core/rinovyx-marketing-analytics.test.ts test/api/rinovyx-marketing-agent-router.test.ts test/agent/postgres-ai-provider-usage-ledger.test.ts test/security/rinovyx-ai-provider-usage-ledger-migration.test.ts
