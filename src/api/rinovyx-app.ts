@@ -1,5 +1,6 @@
 import { Router, type Express } from "express";
 import { PostgresRateLimitStore } from "../persistence/postgres-rate-limit-store.js";
+import type { RinovyxCompanionConversation } from "../core/rinovyx-companion/conversation.js";
 import type { AuthenticatedApiAppOptions } from "./authenticated-app.js";
 import { createAuthenticatedApiApp } from "./authenticated-app.js";
 import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-router.js";
@@ -11,16 +12,10 @@ import { createRinovyxAgenticApiKeyManagementRouter } from "./rinovyx-agentic-ap
 export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router" | "agenticPublicApi"> & {
   /** External bearer-key API remains off unless an operator explicitly opts in. */
   readonly publicAgenticApiEnabled?: boolean;
+  /** Optional, explicitly composed server-side companion model. Never supplied by a browser. */
+  readonly companionConversation?: RinovyxCompanionConversation;
 };
 
-/**
- * One-step composition of the RINOVYX manual MVP API behind the OIDC BFF,
- * PostgreSQL session authentication and CSRF boundary.
- *
- * The caller still owns database pool lifecycle, secrets, listener lifecycle,
- * provider configuration and deployment. This factory never listens or applies
- * migrations.
- */
 export async function createRinovyxAuthenticatedApiApp(
   options: RinovyxAuthenticatedApiAppOptions
 ): Promise<Express> {
@@ -28,7 +23,8 @@ export async function createRinovyxAuthenticatedApiApp(
   const router = createRinovyxAuthenticatedApiRouter(
     options.pool,
     options.oidc.platformFinanceMfaPolicy,
-    companionRateLimitStore
+    companionRateLimitStore,
+    options.companionConversation
   );
   router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();
