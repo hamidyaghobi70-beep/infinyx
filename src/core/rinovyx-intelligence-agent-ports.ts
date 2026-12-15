@@ -1,5 +1,5 @@
 import type { IntelligenceAgentInvocation, IntelligenceAgentPort } from "./intelligence-core.js";
-import { respondLocally } from "./rinovyx-companion/local-responder.js";
+import { respondLocally } from "./rinovyx-companion/local-responder.js";\nimport { normalizeRinovyxCompanionCharacterId, type RinovyxCompanionCharacterInput } from "./rinovyx-companion/character-profile.js";
 import { createRinovyxAcquisitionFollowUpPlan } from "./rinovyx-acquisition-follow-up-agent.js";
 import { createRinovyxAnalyticsSummary } from "./rinovyx-analytics-agent.js";
 import { createRinovyxQrSvg, createRinovyxQrPayload } from "./rinovyx-growth-engine.js";
@@ -44,7 +44,7 @@ function marketingContext(input: Input): RinovyxMarketingProductContext {
   const channel = string(input, "channel", 16);
   if (!(["instagram", "website", "referral", "offline"] as readonly string[]).includes(channel)) throw new TypeError("Invalid marketing channel.");
   const character = input.character === undefined ? undefined : string(input, "character", 16);
-  if (character !== undefined && character !== "ario" && character !== "rina") throw new TypeError("Invalid marketing character.");
+  if (character !== undefined && !["hamid", "hana", "ario", "rina"].includes(character)) throw new TypeError("Invalid marketing character.");
   return {
     storeName: string(input, "storeName", 160),
     businessDescription: nullableString(input, "businessDescription", 500),
