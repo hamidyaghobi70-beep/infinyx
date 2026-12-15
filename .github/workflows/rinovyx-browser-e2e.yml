@@ -7,7 +7,9 @@ on:
       - fix/rinovyx-*
       - feat/rinovyx-private-product-images-v1-20261213
       - feat/rinovyx-marketing-intelligence-20261215
+      - feat/rinovyx-hanieh-marketing-persona-20261215
       - feat/rinovyx-marketing-llm-quality-20261214
+      - feat/rinovyx-marketing-intelligence-20261215
       - integration/rinovyx-v1-staging-*
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-premium-dashboard-skin
