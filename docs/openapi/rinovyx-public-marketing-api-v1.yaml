@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: RINOVYX Marketing API
   version: 1.0.0
-  description: Proposed V1 contract only. Routes are not yet implemented or enabled. Draft generation never publishes or messages. Every product field is caller-supplied and unverified; it is not platform-verified or authoritative financial evidence.
+  description: Draft and operation-status handlers are implemented behind an explicit application opt-in and remain disabled by default. Performance reporting is reserved and not implemented. Draft generation never publishes or messages. Every product field is caller-supplied and unverified; it is not platform-verified or authoritative financial evidence.
 servers:
   - url: https://api.rinovyx.ir/v1
     description: Reserved production URL; not active.
@@ -15,7 +15,7 @@ paths:
     post:
       operationId: createMarketingDraft
       summary: Generate product-grounded draft variants
-      description: Requires marketing.draft scope. Result is a draft for review, not a published campaign.
+      description: Implemented behind the explicit publicAgenticApiEnabled application option; disabled by default. Requires marketing.draft scope. Uses local generation only while provider usage accounting for service credentials is not enabled. Caller-supplied price is validated but ignored. Result is a draft for review, not a published campaign.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -56,7 +56,7 @@ paths:
     get:
       operationId: getMarketingPerformance
       summary: Read supported tenant performance metrics
-      description: Requires marketing.performance.read. Events are not proof of payment or sales causality.
+      description: Reserved contract only; this endpoint is not implemented or mounted. Requires marketing.performance.read. Events are not proof of payment or sales causality.
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date } }
         - { name: to, in: query, required: true, schema: { type: string, format: date } }
@@ -75,11 +75,153 @@ paths:
     get:
       operationId: getOperationStatus
       summary: Retrieve operation status for safe recovery
+      description: Implemented behind the explicit publicAgenticApiEnabled application option; disabled by default. Requires marketing.draft scope.
       parameters:
         - name: operation_id
           in: path
           required: true
-          schema: { type: string, minLength: 16, maxLength: 128 }
+          schema: { type: string, minLength: 64, maxLength: 64, pattern: '^[a-f0-9]{64}
+      responses:
+        '200':
+          description: Pending reconciliation must not be force-redispatched by the client.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationStatus'
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { description: Not found or not visible to this tenant. }
+        '503': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    bearerApiKey:
+      type: http
+      scheme: bearer
+      bearerFormat: RINOVYX API key
+      description: Scoped expiring secret; shown once and never accepted in query parameters.
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Same key and canonical request replays; same key with a different request returns 409.
+      schema: { type: string, minLength: 1, maxLength: 200 }
+  schemas:
+    Product:
+      description: Caller-supplied, unverified product context. Values may guide draft wording after safety checks but must never be represented as platform-verified facts or authoritative order/payment/revenue data.
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 5000 }
+        category: { type: string, maxLength: 80 }
+        price:
+          type: object
+          additionalProperties: false
+          required: [amount, currency]
+          properties:
+            amount: { type: number, exclusiveMinimum: 0 }
+            currency: { type: string, minLength: 3, maxLength: 3 }
+        attributes:
+          type: array
+          maxItems: 40
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, value]
+            properties:
+              name: { type: string, minLength: 1, maxLength: 80 }
+              value: { type: string, minLength: 1, maxLength: 300 }
+    MarketingDraftRequest:
+      type: object
+      additionalProperties: false
+      required: [product, channel, goal]
+      properties:
+        product: { $ref: '#/components/schemas/Product' }
+        channel: { type: string, enum: [instagram, website, referral, offline] }
+        goal: { type: string, enum: [awareness, consideration, purchase_intent] }
+        persona: { type: string, enum: [hana, hamid], default: hana }
+        language: { type: string, enum: [fa], default: fa }
+        variants: { type: integer, minimum: 1, maximum: 3, default: 3 }
+    DraftVariant:
+      type: object
+      required: [angle, text]
+      properties:
+        angle: { type: string }
+        text: { type: string }
+        rationale: { type: string }
+    MarketingDraftResponse:
+      type: object
+      required: [request_id, operation_id, status, engine_version, policy_version, variants, evidence_used, assumptions, missing_information, warnings, recommended_cta, measurement_plan]
+      properties:
+        request_id: { type: string }
+        operation_id: { type: string }
+        status: { type: string, enum: [completed] }
+        engine_version: { type: string }
+        policy_version: { type: string }
+        replayed: { type: boolean }
+        variants:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items: { $ref: '#/components/schemas/DraftVariant' }
+        evidence_used: { type: array, items: { type: string } }
+        assumptions: { type: array, items: { type: string } }
+        missing_information: { type: array, items: { type: string } }
+        warnings: { type: array, items: { type: string } }
+        recommended_cta: { type: string }
+        measurement_plan: { type: array, items: { type: string } }
+        usage:
+          type: object
+          properties:
+            consumed_operations: { type: integer }
+            remaining_operations: { type: integer }
+            resets_at: { type: string, format: date-time }
+    PerformanceResponse:
+      type: object
+      required: [from, to, metrics, instrumentation_gaps]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        metrics:
+          type: array
+          items:
+            type: object
+            required: [name, value, definition]
+            properties:
+              name: { type: string }
+              value: { type: number }
+              definition: { type: string }
+        instrumentation_gaps: { type: array, items: { type: string } }
+    OperationStatus:
+      type: object
+      required: [operation_id, status, updated_at]
+      properties:
+        operation_id: { type: string }
+        status: { type: string, enum: [accepted, running, completed, pending_reconciliation] }
+        updated_at: { type: string, format: date-time }
+        retry_guidance: { type: string }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id, retryable, details]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            request_id: { type: string }
+            retryable: { type: boolean }
+            details: { type: array, items: { type: object, additionalProperties: true } }
+  responses:
+    Error:
+      description: Stable machine-readable error envelope.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+ }
       responses:
         '200':
           description: Pending reconciliation must not be force-redispatched by the client.
