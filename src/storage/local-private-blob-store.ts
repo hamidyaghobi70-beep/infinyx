@@ -24,8 +24,16 @@ export interface PrivateBlobMetadata {
   readonly sha256: string;
 }
 
+export interface PrivateBlobReadMetadata {
+  readonly tenantId: string;
+  readonly objectId: string;
+  readonly sizeBytes: number;
+  readonly sha256: string;
+}
+
 export interface PrivateBlobReadResult {
-  readonly metadata: PrivateBlobMetadata;
+  /** Content type remains authoritative in the PostgreSQL metadata row. */
+  readonly metadata: PrivateBlobReadMetadata;
   readonly bytes: Buffer;
 }
 
@@ -186,7 +194,6 @@ export function createLocalPrivateBlobStore(options: PrivateBlobStoreOptions) {
         metadata: Object.freeze({
           tenantId,
           objectId,
-          contentType: "application/octet-stream",
           sizeBytes: bytes.byteLength,
           sha256: digest(bytes)
         }),
