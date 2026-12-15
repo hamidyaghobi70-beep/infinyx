@@ -5,7 +5,8 @@ export type MemoryErrorCode =
   | "MEMORY_ACCESS_DENIED"
   | "MEMORY_AUDIT_UNAVAILABLE"
   | "MEMORY_BACKEND_FAILED"
-  | "MEMORY_CAPABILITY_REVOKED";
+  | "MEMORY_CAPABILITY_REVOKED"
+  | "MEMORY_CAPACITY_EXCEEDED";
 
 /**
  * Error raised by the memory boundary. Messages are deliberately generic: policy
