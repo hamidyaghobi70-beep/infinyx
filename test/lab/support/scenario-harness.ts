@@ -22,7 +22,7 @@ export type ModelStep =
 
 export interface LabTraceEntry {
   readonly event: "model.started" | "model.returned" | "model.failed";
-  readonly taskId: string;
+  readonly callIndex: number;
   readonly at: number;
   readonly aborted: boolean;
 }
@@ -36,7 +36,7 @@ export class ScriptedModelPort implements ModelPort {
   async complete(request: ModelCompletionRequest): Promise<string> {
     const taskId = request.prompt.match(/User task:\n([\s\S]*)$/u)?.[1]?.slice(0, 64) ?? "unidentified";
     this.requests.push(request);
-    this.trace.push({ event: "model.started", taskId, at: Date.now(), aborted: request.signal.aborted });
+    this.trace.push({ event: "model.started", callIndex, at: Date.now(), aborted: request.signal.aborted });
     const step = this.steps[this.requests.length - 1];
     if (!step) throw new Error("Lab script has no response for this model call.");
     try {
@@ -44,10 +44,10 @@ export class ScriptedModelPort implements ModelPort {
       if (step.kind === "return") output = step.output;
       else if (step.kind === "throw") throw new Error(step.message);
       else output = await step.gate.promise;
-      this.trace.push({ event: "model.returned", taskId, at: Date.now(), aborted: request.signal.aborted });
+      this.trace.push({ event: "model.returned", callIndex, at: Date.now(), aborted: request.signal.aborted });
       return output;
     } catch (error) {
-      this.trace.push({ event: "model.failed", taskId, at: Date.now(), aborted: request.signal.aborted });
+      this.trace.push({ event: "model.failed", callIndex, at: Date.now(), aborted: request.signal.aborted });
       throw error;
     }
   }
