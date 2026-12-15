@@ -7,10 +7,11 @@ import type {
 import type { RinovyxCompanionCharacterId } from "./rinovyx-companion/character-profile.js";
 
 export type CompanionMemoryConsentAction = "granted" | "revoked";
+export type CompanionMemoryConsentPurpose = "memory_read" | "memory_write";
 export interface CompanionMemoryConsentEvent {
   readonly eventId: string;
   readonly action: CompanionMemoryConsentAction;
-  readonly purpose: "memory_read";
+  readonly purpose: CompanionMemoryConsentPurpose;
   readonly recordedAt: string;
 }
 export interface CompanionMemoryConsentHistory {
@@ -86,19 +87,21 @@ export class VersionedCompanionMemoryConsentStore implements CompanionMemoryCons
     readonly tenantId: string;
     readonly userId: string;
     readonly characterId: RinovyxCompanionCharacterId;
-    readonly purpose: "memory_read";
+    readonly purpose: "memory_read" | "memory_write";
   }): Promise<boolean> {
-    if (!input || input.purpose !== "memory_read") return false;
+    if (!input || (input.purpose !== "memory_read" && input.purpose !== "memory_write")) return false;
     const scope = await this.#resolveTrustedScope(input.userId, input.characterId, input.tenantId);
     const snapshot = await this.#memory.readVersioned(addressFor(scope));
     if (!snapshot.exists) return false;
     const ledger = parseHistory(snapshot.value);
-    return ledger.events.length > 0 && ledger.events[ledger.events.length - 1].action === "granted";
+    const relevant = ledger.events.filter(event => event.purpose === input.purpose);
+    return relevant.length > 0 && relevant[relevant.length - 1].action === "granted";
   }
 
   async record(input: CompanionMemoryConsentCommand): Promise<CompanionMemoryConsentEvent> {
     if (!input || (input.action !== "granted" && input.action !== "revoked") ||
         (input.characterId !== "hamid" && input.characterId !== "hana") ||
+        (input.purpose !== "memory_read" && input.purpose !== "memory_write") ||
         typeof input.userId !== "string" || input.userId.length === 0) {
       throw new TypeError("A valid host-authorized companion consent command is required.");
     }
@@ -108,6 +111,7 @@ export class VersionedCompanionMemoryConsentStore implements CompanionMemoryCons
       userId: scope.userId,
       characterId: scope.characterId,
       action: input.action,
+      purpose: input.purpose,
       evidence: input.evidence
     });
     if (verified !== true) throw new Error("Explicit companion memory consent evidence was not verified.");
@@ -123,7 +127,7 @@ export class VersionedCompanionMemoryConsentStore implements CompanionMemoryCons
     const event = Object.freeze({
       eventId,
       action: input.action,
-      purpose: "memory_read" as const,
+      purpose: input.purpose,
       recordedAt: timestamp.toISOString()
     });
     const address = addressFor(scope);
@@ -194,7 +198,7 @@ function parseHistory(value: unknown): CompanionMemoryConsentHistory {
     if (!isRecord(candidate) || !hasExactKeys(candidate, ["eventId", "action", "purpose", "recordedAt"]) ||
         typeof candidate.eventId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/u.test(candidate.eventId) ||
         (candidate.action !== "granted" && candidate.action !== "revoked") ||
-        candidate.purpose !== "memory_read" ||
+        (candidate.purpose !== "memory_read" && candidate.purpose !== "memory_write") ||
         typeof candidate.recordedAt !== "string" || !isCanonicalUtc(candidate.recordedAt) ||
         ids.has(candidate.eventId)) {
       throw new TypeError("Companion memory consent event is invalid.");
@@ -203,7 +207,7 @@ function parseHistory(value: unknown): CompanionMemoryConsentHistory {
     return Object.freeze({
       eventId: candidate.eventId,
       action: candidate.action,
-      purpose: "memory_read",
+      purpose: candidate.purpose,
       recordedAt: candidate.recordedAt
     });
   });
