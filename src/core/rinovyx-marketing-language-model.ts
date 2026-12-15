@@ -1,8 +1,6 @@
 import { createHash } from "node:crypto";
 import type { RinovyxMarketingProductContext } from "./rinovyx-marketing-engine.js";
-import { RINOVYX_HANA_MARKETING_AGENT } from "./rinovyx-hana-marketing-agent.js";
-import { RINOVYX_HAMID_MARKETING_AGENT } from "./rinovyx-hamid-marketing-agent.js";
-import { isRinovyxHamidPersona } from "./rinovyx-marketing-persona.js";
+import { RINOVYX_HANIEH_MARKETING_AGENT } from "./rinovyx-hanieh-marketing-agent.js";
 
 import type { RinovyxMarketingLanguageOutput, RinovyxMarketingUsageGuard, RinovyxMarketingUsageReservation } from "./rinovyx-marketing-language-provider.js";
 const MAX_OUTPUT_CHARS = 12_000;
@@ -264,9 +262,7 @@ export async function generateRinovyxMarketingLanguage(
   const config = readConfig();
   if (!config || !usageGuard) return null;
 
-  const characterAgent = isRinovyxHamidPersona(context.character)
-    ? RINOVYX_HAMID_MARKETING_AGENT
-    : RINOVYX_HANA_MARKETING_AGENT;
+  const characterAgent = RINOVYX_HANIEH_MARKETING_AGENT;
   const requestBody = JSON.stringify({
     model: config.model,
     temperature: 0.35,
@@ -303,7 +299,7 @@ export async function generateRinovyxMarketingLanguage(
           productDescription: context.productDescription,
           productCategory: context.productCategory,
           channel: context.channel,
-          character: isRinovyxHamidPersona(context.character) ? "حمید" : "هانا"
+          character: "هانیه"
         })
       }
     ]
