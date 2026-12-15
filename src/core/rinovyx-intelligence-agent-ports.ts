@@ -7,6 +7,7 @@ import { createRinovyxQrSvg, createRinovyxQrPayload } from "./rinovyx-growth-eng
 import { createRinovyxMarketingDraft, type RinovyxMarketingProductContext } from "./rinovyx-marketing-agent.js";
 import { createRinovyxSalesReplySuggestion } from "./rinovyx-sales-assistant.js";
 import { RinovyxCompanionConversation } from "./rinovyx-companion/conversation.js";
+import { RinovyxCompanionCharacterEngine } from "./rinovyx-companion/character-engine.js";
 import { RinovyxLocalAgentOrchestrator } from "./rinovyx-local-agent-orchestrator.js";
 
 type Input = Readonly<Record<string, unknown>>;
@@ -62,6 +63,9 @@ function marketingContext(input: Input): RinovyxMarketingProductContext {
 
 export interface RinovyxIntelligenceAgentPortOptions {
   /** Injected by an approved host composition root; never created with a network provider here. */
+  /** Preferred: two independently configured character runtimes. */
+  readonly companionEngines?: Readonly<Record<"hamid" | "hana", RinovyxCompanionCharacterEngine>>;
+  /** Legacy compatibility path; do not use for a production dual-character composition. */
   readonly companionConversation?: RinovyxCompanionConversation;
 }
 
@@ -69,6 +73,14 @@ export interface RinovyxIntelligenceAgentPortOptions {
 export function createRinovyxIntelligenceAgentPorts(
   options: RinovyxIntelligenceAgentPortOptions = {}
 ): readonly IntelligenceAgentPort[] {
+  if (options.companionEngines && options.companionConversation) {
+    throw new TypeError("Configure either isolated companionEngines or the legacy conversation adapter, not both.");
+  }
+  if (options.companionEngines &&
+      (options.companionEngines.hamid.characterId !== "hamid" || options.companionEngines.hana.characterId !== "hana" ||
+       options.companionEngines.hamid === options.companionEngines.hana)) {
+    throw new TypeError("Hamid and Hana require distinct character engine instances.");
+  }
   const ports: IntelligenceAgentPort[] = [
     port("companion-local", ["companion-local-response"], ({ input }) => {
       const characterId = normalizeRinovyxCompanionCharacterId(string(input, "characterId", 8) as RinovyxCompanionCharacterInput);
@@ -137,7 +149,18 @@ export function createRinovyxIntelligenceAgentPorts(
       return result;
     })
   ];
-  if (options.companionConversation) {
+  if (options.companionEngines) {
+    ports.push(port("companion-conversation", ["companion-conversation"], async ({ input, principalId }) => {
+      const characterId = normalizeRinovyxCompanionCharacterId(string(input, "characterId", 8) as RinovyxCompanionCharacterInput);
+      const memoryConsent = boolean(input, "memoryConsent");
+      return options.companionEngines![characterId].respond({
+        characterId,
+        userId: principalId,
+        conversationId: string(input, "conversationId", 128),
+        message: string(input, "message", 4000)
+      }, { memoryConsent });
+    }));
+  } else if (options.companionConversation) {
     ports.push(port("companion-conversation", ["companion-conversation"], async ({ input, principalId }) => {
       const characterId = normalizeRinovyxCompanionCharacterId(string(input, "characterId", 8) as RinovyxCompanionCharacterInput);
       return options.companionConversation!.respond({
