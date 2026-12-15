@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { types } from "node:util";
 import { GuardedMemoryPort } from "./guarded-memory-port.js";
 import type {
   CoreLifecycleState,
@@ -21,6 +22,37 @@ import { ModuleRegistry } from "./module-registry.js";
 import { ProtectedOperationExecutor } from "./protected-operation-executor.js";
 
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
+const CORE_ENGINE_OPTION_KEYS = new Set([
+  "events",
+  "policy",
+  "memory",
+  "policyTimeoutMs",
+  "policyShutdownTimeoutMs",
+  "protectedOperationDrainTimeoutMs"
+]);
+
+function snapshotCoreEngineOptions(value: unknown): CoreEngineOptions {
+  if (typeof value !== "object" || value === null || Array.isArray(value) || types.isProxy(value)) {
+    throw new TypeError("CoreEngine options must be a plain data object.");
+  }
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError("CoreEngine options must be a plain data object.");
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const snapshot: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const key of Reflect.ownKeys(descriptors)) {
+    if (typeof key !== "string" || !CORE_ENGINE_OPTION_KEYS.has(key)) {
+      throw new TypeError("CoreEngine options contain an unsupported property.");
+    }
+    const descriptor = descriptors[key];
+    if (!descriptor || !descriptor.enumerable || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw new TypeError("CoreEngine options must use enumerable data properties.");
+    }
+    snapshot[key] = descriptor.value;
+  }
+  return Object.freeze(snapshot) as CoreEngineOptions;
+}
 
 function assertTimerDelay(name: string, value: number | undefined): void {
   if (value === undefined) return;
@@ -63,12 +95,15 @@ export class CoreEngine {
   private stopPromise: Promise<void> | undefined;
   private readonly moduleMemory = new Map<string, GuardedMemoryPort>();
 
-  constructor(private readonly options: CoreEngineOptions = {}) {
-    assertTimerDelay("policyShutdownTimeoutMs", options.policyShutdownTimeoutMs);
-    assertTimerDelay("protectedOperationDrainTimeoutMs", options.protectedOperationDrainTimeoutMs);
-    this.events = options.events ?? new InMemoryEventBus();
-    this.policy = options.policy
-      ? new FailClosedPolicyEngine(options.policy, options.policyTimeoutMs)
+  private readonly options: CoreEngineOptions;
+
+  constructor(options: CoreEngineOptions = {}) {
+    this.options = snapshotCoreEngineOptions(options);
+    assertTimerDelay("policyShutdownTimeoutMs", this.options.policyShutdownTimeoutMs);
+    assertTimerDelay("protectedOperationDrainTimeoutMs", this.options.protectedOperationDrainTimeoutMs);
+    this.events = this.options.events ?? new InMemoryEventBus();
+    this.policy = this.options.policy
+      ? new FailClosedPolicyEngine(this.options.policy, this.options.policyTimeoutMs)
       : new DefaultDenyPolicyEngine();
     this.protectedOperationExecutor = new ProtectedOperationExecutor(
       this.policy,
