@@ -436,14 +436,19 @@ export class CoreEngine {
 
     const errors = await this.cleanupInitializedModules(new Set(), deadlineAt);
     const moduleStopTimedOut = errors.some((error) => hasCoreErrorCode(error, "MODULE_STOP_TIMEOUT"));
-    this.lifecycle = moduleStopTimedOut ? "unresolved" : errors.length ? "failed" : "stopped";
+    const moduleMemoryTimedOut = errors.some((error) => hasCoreErrorCode(error, "MODULE_MEMORY_DRAIN_TIMEOUT"));
+    const moduleDrainUnresolved = moduleStopTimedOut || moduleMemoryTimedOut;
+    this.lifecycle = moduleDrainUnresolved ? "unresolved" : errors.length ? "failed" : "stopped";
 
     if (errors.length) {
       throw new CoreError(
-        moduleStopTimedOut ? "MODULE_STOP_TIMEOUT" : "MODULE_STOP_FAILED",
+        moduleStopTimedOut ? "MODULE_STOP_TIMEOUT" :
+          moduleMemoryTimedOut ? "MODULE_MEMORY_DRAIN_TIMEOUT" : "MODULE_STOP_FAILED",
         moduleStopTimedOut
           ? "One or more module stop hooks did not settle before the shared shutdown deadline."
-          : "One or more modules failed to stop.",
+          : moduleMemoryTimedOut
+            ? "One or more module memory capabilities did not drain before the shared shutdown deadline."
+            : "One or more modules failed to stop.",
         { cause: new AggregateError(errors) }
       );
     }
