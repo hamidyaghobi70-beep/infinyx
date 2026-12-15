@@ -53,3 +53,10 @@ export {
   type AiUsageReservationEvent,
   type AiUsageReservationState
 } from "./ai-usage-reservation.js";
+
+export {
+  SQLiteAgentTaskStore,
+  type AgentTaskStore,
+  type AgentTaskWriteResult,
+  type StoredAgentTaskRecord
+} from "./sqlite-agent-task-store.js";
