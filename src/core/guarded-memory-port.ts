@@ -313,7 +313,7 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
       key,
       // Encoded segments cannot contain "/", so (tenant, namespace) is unambiguous even
       // if a backend flattens namespace and key into a single string.
-      inner: Object.freeze({ namespace: `${tenant}/${encodedNamespace}`, key }),
+      inner: Object.freeze({ namespace: `${tenant}/${encodeURIComponent(this.#scope.moduleId)}/${encodedNamespace}`, key }),
       resource: `memory://${tenant}/${encodedNamespace}/${encodeURIComponent(key)}`
     };
   }
