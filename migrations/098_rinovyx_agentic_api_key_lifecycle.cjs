@@ -128,9 +128,9 @@ exports.up = pgm => {
     AS $function$
     BEGIN
       IF current_setting('app.tenant_id',true) IS DISTINCT FROM requested_tenant_id OR
+         current_setting('app.user_id',true) IS DISTINCT FROM requested_actor::text OR requested_actor IS NULL OR
          requested_key_id !~ '^[a-f0-9]{24}$' THEN
         RAISE EXCEPTION 'Agentic API key revoke authorization invalid' USING ERRCODE='42501';
-         requested_key_id !~ '^[a-f0-9]{24}
       END IF;
       UPDATE public.rinovyx_agentic_api_keys SET revoked_at=clock_timestamp()
        WHERE tenant_id=requested_tenant_id AND key_id=requested_key_id AND revoked_at IS NULL;
