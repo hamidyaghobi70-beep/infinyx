@@ -75,6 +75,24 @@ Nine bypass actors are configured with `always` bypass mode, including repositor
 
 No equivalent active ruleset was observed for the active RINOVYX development branch. The current ruleset therefore does not enforce required CI or review gates on the staging integration branch.
 
+### Candidate required CI contexts
+
+The current workflow files and exact successful job names observed on PR validation runs identify the following candidate contexts for a future ruleset. A repository administrator must confirm the exact context strings GitHub exposes before enabling them; do not copy this list blindly into a ruleset.
+
+- `verify (ubuntu-latest, 22)`
+- `verify (ubuntu-latest, 24)`
+- `verify (macos-latest, 22)`
+- `verify (macos-latest, 24)`
+- `verify (windows-latest, 22)`
+- `verify (windows-latest, 24)`
+- `PostgreSQL RLS Integration`
+- `PostgreSQL Historical Migration Upgrade`
+- `Dependency Security Audit`
+- `Keycloak OIDC and PostgreSQL BFF Interoperability`
+- `RINOVYX RTL Browser E2E`
+
+These contexts are candidates for the canonical RINOVYX integration/release policy. The marketing-agent quality workflow is specialized and should be required only on the relevant marketing stream, not indiscriminately on every repository PR.
+
 ## Duplicate branch tips
 
 Nine groups of branch refs currently point to identical commit SHAs (18 refs total). This is evidence of duplicate pointers, not by itself authorization to delete either name.
