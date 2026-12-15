@@ -1,3 +1,4 @@
+import { types } from "node:util";
 import { Server } from "node:http";
 import type { Express } from "express";
 import type { Logger } from "pino";
@@ -22,7 +23,134 @@ export interface ServerRuntime {
 
 const MAX_SERVER_TIMER_DELAY_MS = 2_147_483_647;
 
-function validateServerRuntimeOptions(options: ServerRuntimeOptions): void {
+interface ValidatedServerRuntimeOptions {
+  readonly app: { readonly listen: (port: number, host: string, callback: () => void) => Server };
+  readonly core: {
+    readonly initialize: () => Promise<void>;
+    readonly start: () => Promise<void>;
+    readonly stop: () => Promise<void>;
+  };
+  readonly process: NodeJS.Process;
+  readonly processOn: NodeJS.Process["on"];
+  readonly exit: (code: number) => void;
+  readonly logger: Pick<Logger, "info" | "error">;
+  readonly host: string;
+  readonly port: number;
+  readonly environment: string;
+  readonly drainTimeoutMs?: number;
+}
+
+const SERVER_RUNTIME_OPTION_KEYS = new Set([
+  "app", "core", "process", "exit", "logger", "host", "port", "environment", "drainTimeoutMs"
+]);
+
+function snapshotServerRuntimeOptions(value: unknown): ServerRuntimeOptions {
+  if (typeof value !== "object" || value === null || types.isProxy(value) || Array.isArray(value)) {
+    throw new TypeError("Server runtime options must be a plain data object.");
+  }
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError("Server runtime options must be a plain data object.");
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const snapshot: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const key of Reflect.ownKeys(descriptors)) {
+    if (typeof key !== "string" || !SERVER_RUNTIME_OPTION_KEYS.has(key)) {
+      throw new TypeError("Server runtime options contain an unsupported property.");
+    }
+    const descriptor = descriptors[key];
+    if (!descriptor || !descriptor.enumerable || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw new TypeError("Server runtime options must use enumerable data properties.");
+    }
+    snapshot[key] = descriptor.value;
+  }
+  return Object.freeze(snapshot) as unknown as ServerRuntimeOptions;
+}
+
+function captureRuntimeMethod(
+  target: unknown,
+  name: string,
+  label: string
+): (...args: unknown[]) => unknown {
+  if ((typeof target !== "object" && typeof target !== "function") ||
+      target === null || types.isProxy(target)) {
+    throw new TypeError(`Server runtime ${label} dependency is invalid.`);
+  }
+  let current: object | null = target as object;
+  const visited = new Set<object>();
+  while (current !== null) {
+    if (visited.has(current) || visited.size >= 64 || types.isProxy(current)) {
+      throw new TypeError(`Server runtime ${label} dependency is invalid.`);
+    }
+    visited.add(current);
+    const descriptor = Object.getOwnPropertyDescriptor(current, name);
+    if (descriptor) {
+      if (!Object.prototype.hasOwnProperty.call(descriptor, "value") ||
+          typeof descriptor.value !== "function" || types.isProxy(descriptor.value)) {
+        throw new TypeError(`Server runtime ${label} method must be a non-Proxy data function.`);
+      }
+      const method = descriptor.value as (...args: unknown[]) => unknown;
+      return (...args: unknown[]) => Reflect.apply(method, target, args);
+    }
+    current = Object.getPrototypeOf(current) as object | null;
+  }
+  throw new TypeError(`Server runtime ${label} method is missing.`);
+}
+
+function validateServerRuntimeOptions(options: ServerRuntimeOptions): ValidatedServerRuntimeOptions {
+  if (typeof options.host !== "string" || options.host.trim() !== options.host ||
+      options.host.length === 0 || options.host.length > 255 ||
+      /[\\u0000-\\u001f\\u007f-\\u009f]/.test(options.host)) {
+    throw new TypeError("Server host must be a bounded, non-empty string.");
+  }
+  if (!Number.isSafeInteger(options.port) || options.port < 0 || options.port > 65_535) {
+    throw new RangeError("Server port must be an integer between 0 and 65535.");
+  }
+  if (typeof options.environment !== "string" || options.environment.trim() !== options.environment ||
+      options.environment.length === 0 || options.environment.length > 64 ||
+      /[\\u0000-\\u001f\\u007f-\\u009f]/.test(options.environment)) {
+    throw new TypeError("Server environment must be a bounded, non-empty string.");
+  }
+  if (options.drainTimeoutMs !== undefined &&
+      (!Number.isSafeInteger(options.drainTimeoutMs) || options.drainTimeoutMs <= 0 ||
+       options.drainTimeoutMs > MAX_SERVER_TIMER_DELAY_MS)) {
+    throw new RangeError("Server drain timeout must be a positive safe integer within the Node.js timer range.");
+  }
+  if (typeof options.exit !== "function" || types.isProxy(options.exit)) {
+    throw new TypeError("Server runtime exit dependency must be a non-Proxy function.");
+  }
+
+  const appListen = captureRuntimeMethod(options.app, "listen", "app");
+  const coreInitialize = captureRuntimeMethod(options.core, "initialize", "CoreEngine");
+  const coreStart = captureRuntimeMethod(options.core, "start", "CoreEngine");
+  const coreStop = captureRuntimeMethod(options.core, "stop", "CoreEngine");
+  const processOn = captureRuntimeMethod(options.process, "on", "process") as NodeJS.Process["on"];
+  const loggerInfo = captureRuntimeMethod(options.logger, "info", "logger");
+  const loggerError = captureRuntimeMethod(options.logger, "error", "logger");
+
+  return Object.freeze({
+    app: Object.freeze({
+      listen: (port: number, host: string, callback: () => void) =>
+        Reflect.apply(appListen, undefined, [port, host, callback]) as Server
+    }),
+    core: Object.freeze({
+      initialize: () => Reflect.apply(coreInitialize, undefined, []) as Promise<void>,
+      start: () => Reflect.apply(coreStart, undefined, []) as Promise<void>,
+      stop: () => Reflect.apply(coreStop, undefined, []) as Promise<void>
+    }),
+    process: options.process,
+    processOn,
+    exit: options.exit,
+    logger: Object.freeze({
+      info: ((...args: unknown[]) => Reflect.apply(loggerInfo, undefined, args)) as Logger["info"],
+      error: ((...args: unknown[]) => Reflect.apply(loggerError, undefined, args)) as Logger["error"]
+    }),
+    host: options.host,
+    port: options.port,
+    environment: options.environment,
+    ...(options.drainTimeoutMs === undefined ? {} : { drainTimeoutMs: options.drainTimeoutMs })
+  });
+}
   if (typeof options.host !== "string" || options.host.trim() !== options.host ||
       options.host.length === 0 || options.host.length > 255 ||
       /[\u0000-\u001f\u007f-\u009f]/.test(options.host)) {
@@ -61,19 +189,19 @@ class ShutdownController {
   private shutdownRequested = false;
   private finalExitCode = 0;
 
-  constructor(private readonly options: ServerRuntimeOptions) {}
+  constructor(private readonly options: ValidatedServerRuntimeOptions) {}
 
   install(): void {
-    this.options.process.on("SIGINT", () => {
+    this.options.processOn("SIGINT", () => {
       void this.shutdown("SIGINT");
     });
-    this.options.process.on("SIGTERM", () => {
+    this.options.processOn("SIGTERM", () => {
       void this.shutdown("SIGTERM");
     });
-    this.options.process.on("uncaughtException", (error: Error) => {
+    this.options.processOn("uncaughtException", (error: Error) => {
       void this.shutdown("uncaughtException", true, error);
     });
-    this.options.process.on("unhandledRejection", (reason: unknown) => {
+    this.options.processOn("unhandledRejection", (reason: unknown) => {
       void this.shutdown("unhandledRejection", true, reason);
     });
   }
@@ -180,16 +308,16 @@ class ShutdownController {
 export async function startServerRuntime(
   options: ServerRuntimeOptions
 ): Promise<ServerRuntime> {
-  validateServerRuntimeOptions(options);
-  const shutdown = new ShutdownController(options);
+  const safeOptions = validateServerRuntimeOptions(snapshotServerRuntimeOptions(options));
+  const shutdown = new ShutdownController(safeOptions);
   // Install handlers and publish the startup promise before any startup hook runs.
   shutdown.install();
 
   const startupPromise = Promise.resolve().then(async () => {
-    await options.core.initialize();
+    await safeOptions.core.initialize();
     // If a signal arrived during initialization, do not start modules just to stop them.
     if (!shutdown.isShutdownRequested()) {
-      await options.core.start();
+      await safeOptions.core.start();
     }
   });
   shutdown.attachStartup(startupPromise);
@@ -212,12 +340,12 @@ export async function startServerRuntime(
     };
   }
 
-  const server = options.app.listen(options.port, options.host, () => {
+  const server = safeOptions.app.listen(safeOptions.port, safeOptions.host, () => {
     options.logger.info(
       {
-        host: options.host,
-        port: options.port,
-        environment: options.environment
+        host: safeOptions.host,
+        port: safeOptions.port,
+        environment: safeOptions.environment
       },
       "INFINYX HTTP server started"
     );
