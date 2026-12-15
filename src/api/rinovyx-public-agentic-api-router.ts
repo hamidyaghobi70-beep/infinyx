@@ -139,11 +139,12 @@ function outputEnvelope(output: unknown, input: DraftInput, operationId: string,
       typeof output.caption !== "string" || typeof output.callToAction !== "string") {
     throw new TypeError("Marketing engine returned an invalid draft shape.");
   }
+  const intelligence = record(output.marketingIntelligence) ? output.marketingIntelligence : {};
   const variants = output.variants.slice(0, input.variants).map((text: unknown, index: number) => ({
     angle: Array.isArray(output.variantAngles) ? output.variantAngles[index] : "مشخصه مستند",
     text,
-    rationale: Array.isArray(output.marketingIntelligence?.variantRationales)
-      ? output.marketingIntelligence.variantRationales[index] : undefined
+    rationale: Array.isArray(intelligence.variantRationales)
+      ? intelligence.variantRationales[index] : undefined
   }));
   const warnings = [
     "تمام اطلاعات محصول از درخواست مشتری دریافت شده و تأیید مستقل پلتفرم محسوب نمی‌شود.",
