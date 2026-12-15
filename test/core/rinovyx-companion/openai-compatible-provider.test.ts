@@ -22,6 +22,7 @@ describe("OpenAI-compatible companion provider", () => {
       }), { status: 200, headers: { "content-type": "application/json" } });
     });
     const provider = new OpenAiCompatibleCompanionProvider({
+      providerId: "test-provider",
       baseUrl: "https://api.example.test/v1",
       apiKey: "server-secret",
       efficientModel: "test-model",
@@ -61,11 +62,13 @@ describe("OpenAI-compatible companion provider", () => {
 
   it("rejects insecure remote endpoints and malformed provider configuration", () => {
     expect(() => new OpenAiCompatibleCompanionProvider({
+      providerId: "test-provider",
       baseUrl: "http://api.example.test/v1",
       apiKey: "secret",
       efficientModel: "model"
     })).toThrow("HTTPS");
     expect(() => new OpenAiCompatibleCompanionProvider({
+      providerId: "test-provider",
       baseUrl: "https://user:pass@api.example.test/v1",
       apiKey: "secret",
       efficientModel: "model"
@@ -75,6 +78,7 @@ describe("OpenAI-compatible companion provider", () => {
   it("does not create a provider until all server environment values exist", () => {
     expect(createOpenAiCompatibleCompanionProviderFromEnvironment({})).toBeNull();
     expect(() => createOpenAiCompatibleCompanionProviderFromEnvironment({
+      RINOVYX_LLM_PROVIDER_ID: "test-provider",
       RINOVYX_LLM_API_KEY: "secret"
     } as NodeJS.ProcessEnv)).toThrow("incomplete");
   });
@@ -84,6 +88,7 @@ describe("OpenAI-compatible companion provider", () => {
       baseUrl: "https://api.example.test/v1",
       apiKey: "server-secret",
       efficientModel: "test-model",
+      providerId: "test-provider",
       fetchImplementation: vi.fn(async () => new Response("sensitive provider diagnostic", { status: 500 }))
     });
     await expect(provider.generate(request)).rejects.toThrow("Model provider request failed.");
