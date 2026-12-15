@@ -133,6 +133,7 @@ function canonicalizeEvidenceKey(value: string): string {
   return normalized;
 }
 const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/u;
+const UNSAFE_VALUE_CONTROLS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u;
 
 export function normalizeRinovyxEvidenceText(value: string): string {
   return value
