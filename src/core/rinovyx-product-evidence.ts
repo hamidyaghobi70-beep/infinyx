@@ -210,13 +210,14 @@ export function buildRinovyxProductEvidence(input: RinovyxProductEvidenceInput):
   if (!Number.isFinite(now)) throw new TypeError("Evidence evaluation time must be a valid timestamp.");
 
   const facts: RinovyxProductFact[] = input.facts.map(item => {
-    if (!item || !validId(item.key) || !validId(item.sourceId) ||
-        typeof item.value !== "string" || item.value.trim().length === 0 ||
-        item.value.length > 4000 || CONTROL_CHARS.test(item.value) ||
-        !["seller_description", "seller_attribute", "platform_record", "manufacturer_document", "image_analysis"].includes(item.source) ||
-        !["seller_declared", "system_verified", "externally_verified", "model_observed"].includes(item.verification)) {
-      throw new TypeError("Invalid product evidence fact.");
-    }
+    const invalidFields: string[] = [];
+    if (!item || !validId(item.key)) invalidFields.push("key");
+    if (!item || !validId(item.sourceId)) invalidFields.push("sourceId");
+    if (!item || typeof item.value !== "string" || item.value.trim().length === 0 ||
+        item.value.length > 4000 || CONTROL_CHARS.test(item.value)) invalidFields.push("value");
+    if (!item || !["seller_description", "seller_attribute", "platform_record", "manufacturer_document", "image_analysis"].includes(item.source)) invalidFields.push("source");
+    if (!item || !["seller_declared", "system_verified", "externally_verified", "model_observed"].includes(item.verification)) invalidFields.push("verification");
+    if (invalidFields.length) throw new TypeError("Invalid product evidence fact: " + invalidFields.join(",") + ".");
     if (!isValidVerificationSource(item.source, item.verification)) {
       throw new TypeError("Evidence verification level does not match its source.");
     }
