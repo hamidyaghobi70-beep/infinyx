@@ -66,4 +66,38 @@ describe("RINOVYX customer recovery agent in the local lab", () => {
     expect(result.taskCreated).toBe(false);
     expect(result.messageSent).toBe(false);
   });
+
+  it("rejects impossible calendar dates and invalid clock fields", () => {
+    const base = {
+      customerName: "مشتری آزمایشگاهی",
+      recordType: "customer" as const,
+      source: "website" as const,
+      now: "2026-03-01T10:00:00.000Z",
+      openFollowUpCount: 0,
+      lastCompletedFollowUpAt: null,
+      hasOrder: false
+    };
+    expect(() => createRinovyxAcquisitionFollowUpPlan({
+      ...base,
+      createdAt: "2026-02-30T08:00:00.000Z"
+    })).toThrow("real calendar date-times");
+    expect(() => createRinovyxAcquisitionFollowUpPlan({
+      ...base,
+      createdAt: "2026-02-28T25:00:00.000Z"
+    })).toThrow("real calendar date-times");
+  });
+
+  it("accepts a valid leap-day timestamp", () => {
+    const result = createRinovyxAcquisitionFollowUpPlan({
+      customerName: "مشتری سال کبیسه",
+      recordType: "customer",
+      source: "website",
+      createdAt: "2024-02-29T08:00:00.000Z",
+      now: "2024-03-01T10:00:00.000Z",
+      openFollowUpCount: 0,
+      lastCompletedFollowUpAt: null,
+      hasOrder: false
+    });
+    expect(result.capability).toBe("recovery");
+  });
 });
