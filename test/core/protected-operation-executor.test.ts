@@ -651,3 +651,37 @@ describe("ProtectedOperationExecutor bounded registration and validation", () =>
     })).toThrow(/registration is invalid/i);
   });
 });
+
+describe("ProtectedOperationExecutor capacity", () => {
+  it("bounds concurrent policy-and-handler admission and drains admitted requests", async () => {
+    const { engine, operation, handler } = makeEngine((_request, options) =>
+      new Promise<PolicyDecision>((resolve) => {
+        const signal = options?.signal;
+        if (!signal || signal.aborted) {
+          resolve(deny);
+          return;
+        }
+        signal.addEventListener("abort", () => resolve(deny), { once: true });
+      })
+    );
+    await ensureStarted(engine);
+    const pending = Array.from({ length: 256 }, (_, index) =>
+      engine.protectedOperations.execute(
+        operation,
+        { actorId: `capacity-${index}` },
+        { value: "x" }
+      )
+    );
+    const overflow = await engine.protectedOperations.execute(
+      operation,
+      { actorId: "capacity-overflow" },
+      { value: "x" }
+    );
+    expect(overflow).toMatchObject({ status: "denied", reason: expect.stringMatching(/capacity/i) });
+    await engine.stop();
+    const results = await Promise.all(pending);
+    expect(results).toHaveLength(256);
+    expect(results.every((result) => result.status === "denied")).toBe(true);
+    expect(handler).not.toHaveBeenCalled();
+  });
+});
