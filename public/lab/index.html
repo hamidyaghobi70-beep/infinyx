@@ -19,9 +19,35 @@ button,input{font:inherit}button{cursor:pointer}.app{position:relative;z-index:1
 @media(max-width:760px){.nav{padding-bottom:2px}.nav button{flex:none}.nav .nav-label{display:none}.view .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .lang-select{background:rgba(20,28,62,.92);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-size:11px;cursor:pointer}.nav-cta{border:1px solid #54e8f566!important;background:linear-gradient(100deg,#5135a955,#167b8c33)!important}.label{display:block;color:var(--muted);font-size:11px;margin:12px 0}.label .field{display:block;margin-top:7px;width:100%}.view .field{background:rgba(6,11,29,.72);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px;font:inherit}.view form{display:grid;gap:6px}.view form .btn{justify-self:start}.view .divider{height:1px;background:var(--line);margin:18px 0}.view .tag{display:inline-flex;border:1px solid #54e8f544;border-radius:20px;padding:7px 11px;color:var(--cyan);font-size:10px}
-</style>
+
+/* Public landing page before the workspace */
+body.landing-mode .app{display:none}
+.landing{display:none;position:relative;z-index:1;min-height:100vh;max-width:1500px;margin:auto;padding:22px clamp(18px,5vw,76px) 18px}
+body.landing-mode .landing{display:block}
+.landing-nav{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.landing-nav .brand{padding:0}.landing-nav-actions{display:flex;align-items:center;gap:9px}
+.landing-content{min-height:490px;display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:24px;padding:44px 0 28px}
+.landing-copy{max-width:660px}.landing-copy h1{font-size:clamp(32px,5vw,58px);line-height:1.45;margin:18px 0 13px;letter-spacing:-1px}
+.landing-copy>p{max-width:590px;color:#c1c9e7;font-size:14px;line-height:2.2}
+.landing-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:25px}.landing-actions .btn{padding:13px 18px}
+.landing-note{font-size:10px;color:#aab5d6;margin-top:17px}
+.landing-visual{height:390px;position:relative;display:grid;place-items:center;isolation:isolate}
+.landing-visual:before{content:"";position:absolute;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,#7e5cff33,transparent 68%);filter:blur(10px);z-index:-2}
+.landing-planet{width:220px;height:220px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 32% 25%,#b5faff,#7770e8 35%,#35246e 68%,#10152e 100%);border:1px solid #c5c9ff99;box-shadow:inset -22px -20px 50px #090b29aa,0 0 55px #8c77ff99,0 0 130px #36d8e844}
+.landing-planet span{font-size:112px;font-weight:900;color:#fff;text-shadow:0 0 25px #fff8}
+.orbit{position:absolute;width:340px;height:130px;border:1px solid #8cecff88;border-radius:50%;transform:rotate(-24deg);box-shadow:0 0 18px #4ed9ed22}
+.orbit-two{width:390px;height:170px;border-color:#b48aff77;transform:rotate(31deg)}
+.landing-float{position:absolute;padding:10px 14px;border:1px solid #9a9aff66;border-radius:12px;background:#101b3dcc;backdrop-filter:blur(12px);font-size:10px;letter-spacing:1px;box-shadow:0 8px 30px #0005}
+.float-one{top:17%;right:3%}.float-two{bottom:16%;left:0}
+.landing-features{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin:10px 0 22px}
+.landing-features article{padding:19px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#1a2348b8,#0c1733c9)}
+.landing-features article span{display:block;color:var(--cyan);font-size:10px;margin-bottom:12px}
+.landing-features article b{font-size:13px}.landing-features article p{font-size:10px;line-height:1.9;color:var(--muted);margin:8px 0 0}
+.landing-footer{text-align:center;color:#7783ad;font-size:9px;letter-spacing:2px;padding:15px}
+@media(max-width:760px){.landing{padding:14px 15px}.landing-content{grid-template-columns:1fr;min-height:auto;padding:54px 0 18px}.landing-visual{height:270px;grid-row:1}.landing-planet{width:150px;height:150px}.landing-planet span{font-size:78px}.orbit{width:240px;height:95px}.orbit-two{width:275px;height:125px}.landing-copy h1{font-size:32px}.landing-copy>p{font-size:12px}.landing-features{grid-template-columns:1fr}.landing-nav .brand small{font-size:8px}}
+\n</style>
 </head>
-<body>
+<body class="landing-mode">
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
 <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
 <symbol id="i-store" viewBox="0 0 24 24"><path d="M3 10h18l-1.5-6h-15zM5 10v10h14V10M9 20v-6h6v6M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/></symbol>
@@ -52,11 +78,43 @@ button,input{font:inherit}button{cursor:pointer}.app{position:relative;z-index:1
 <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></symbol>
 <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
 </svg>
-<div class="app">
+
+<section id="landing" class="landing">
+  <header class="landing-nav">
+    <div class="brand"><div class="logo">R</div><div><strong>RINOVYX</strong><small>THE FUTURE IS HERE</small></div></div>
+    <div class="landing-nav-actions">
+      <select id="landingLanguage" class="lang-select" aria-label="Language"><option value="fa">فارسی</option><option value="en">English</option><option value="ar">العربية</option></select>
+      <button class="btn" data-enter>ورود به پنل</button>
+    </div>
+  </header>
+  <main class="landing-content">
+    <div class="landing-copy">
+      <div class="eyebrow">INNOVATE · AUTOMATE · GROW</div>
+      <h1 id="landingTitle">آینده همینجاست؛ کسب‌وکارت را هوشمندتر رشد بده.</h1>
+      <p id="landingDescription">رینوویکس، فضای یکپارچه‌ای برای معرفی محصولات، مدیریت فروشگاه و کمک‌گرفتن از عامل بازاریابی هوشمند رینا است.</p>
+      <div class="landing-actions">
+        <button class="btn primary" data-enter id="landingPrimary">ورود به فضای آزمایشگاهی</button>
+        <button class="btn" data-enter id="landingSecondary">مشاهده پنل مدیریتی</button>
+      </div>
+      <div class="landing-note" id="landingNote">نسخه آزمایشی · اطلاعات و تعامل‌ها نمایشی هستند.</div>
+    </div>
+    <div class="landing-visual" aria-hidden="true">
+      <div class="landing-planet"><span>R</span></div><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+      <div class="landing-float float-one">AI · RINA</div><div class="landing-float float-two">SELLER SPACE</div>
+    </div>
+  </main>
+  <section class="landing-features">
+    <article><span>01</span><b id="landingFeature1">پنل فروشندگان</b><p id="landingFeature1Desc">مدیریت محصولات و صفحه اختصاصی فروشگاه</p></article>
+    <article><span>02</span><b id="landingFeature2">رینا؛ عامل بازاریابی</b><p id="landingFeature2Desc">کمک به نوشتن متن و معرفی بهتر محصولات</p></article>
+    <article><span>03</span><b id="landingFeature3">مرکز مدیریت</b><p id="landingFeature3Desc">نمای یکپارچه بخش‌های کلیدی کسب‌وکار</p></article>
+  </section>
+  <footer class="landing-footer">RINOVYX <span>·</span> THE FUTURE IS HERE</footer>
+</section>
+\n<div class="app">
 <aside class="sidebar">
 <div class="brand"><div class="logo">R</div><div><strong>RINOVYX</strong><small>THE FUTURE IS HERE</small></div></div>
 <div class="nav-label">WORKSPACE</div>
-<nav class="nav" aria-label="منوی آزمایشگاه">
+<nav class="nav" aria-label="منوی آزمایشگاه">\n<button data-home id="homeNav"><svg><use href="#i-grid"/></svg>صفحه اصلی</button>
 <button class="active" data-view="overview"><svg><use href="#i-grid"/></svg>داشبورد مدیریتی</button>
 <button data-view="seller"><svg><use href="#i-store"/></svg>پنل فروشندگان</button>
 <button class="rina-link" data-view="rina"><svg><use href="#i-spark"/></svg>رینا · عامل بازاریابی</button>
@@ -155,6 +213,11 @@ button,input{font:inherit}button{cursor:pointer}.app{position:relative;z-index:1
 <script>
 (()=>{const $=id=>document.getElementById(id);let toastTimer;const toast=msg=>{const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600)};
 function show(name){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===name));document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));const titles={overview:'مرکز فرمان رینوویکس',seller:'پنل فروشندگان',rina:'رینا، عامل بازاریابی',agents:'شخصیت‌های هوشمند',recovery:'بازیابی مشتری',orders:'مدیریت سفارش‌ها',finance:'مالی و کمیسیون',links:'لینک فروشگاه و QR',reports:'گزارش‌ها و عملکرد',settings:'تنظیمات فروشگاه',support:'اعتماد و پشتیبانی',onboarding:'راه‌اندازی فروشگاه',invites:'دعوت از فروشندگان',aiusage:'سهمیه هوش مصنوعی',policies:'قوانین و قراردادها',auth:'ثبت‌نام و ورود'};const activeLang=langPack[document.documentElement.lang]||langPack.fa;document.title='RINOVYX | '+(activeLang.titles[name]||titles[name]);const pageHeading=document.querySelector('#'+name+' h1');if(pageHeading)pageHeading.textContent=activeLang.titles[name]||titles[name];window.scrollTo({top:0,behavior:'smooth'})}
+
+function enterWorkspace(){document.body.classList.remove('landing-mode');show('overview');}
+function returnLanding(){document.body.classList.add('landing-mode');document.querySelectorAll('.nav [data-view]').forEach(b=>b.classList.remove('active'));window.scrollTo({top:0,behavior:'smooth'});}
+document.querySelectorAll('[data-enter]').forEach(b=>b.addEventListener('click',enterWorkspace));
+$('homeNav')?.addEventListener('click',returnLanding);
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.go)));
 $('refresh').addEventListener('click',()=>toast('نمایش آزمایشگاهی تازه‌سازی شد؛ داده‌ها نمونه هستند.'));
 document.addEventListener('click',e=>{const d=e.target.closest('[data-demo]');if(d)toast(d.dataset.demo+' — داده نمایشی')});
@@ -173,8 +236,11 @@ fa:{dir:'rtl',crumb:'فضای کاری هوشمند',auth:'ثبت‌نام / و�
 en:{dir:'ltr',crumb:'Intelligent Workspace',auth:'Sign up / Log in',nav:['Dashboard','Seller Panel','Rina · Marketing Agent','AI Characters','Customer Recovery','Orders','Finance & Commission','Store Link & QR','Analytics','Store Settings','Trust & Support','Store Setup','Invite Sellers','AI Usage & Quotas','Policies & Contracts','Sign up / Log in'],titles:{overview:'RINOVYX Command Center',seller:'Seller Panel',rina:'Rina Marketing Agent',agents:'AI Characters',recovery:'Customer Recovery',orders:'Order Management',finance:'Finance & Commission',links:'Store Link & QR',reports:'Analytics & Performance',settings:'Store Settings',support:'Trust & Support',onboarding:'Store Setup',invites:'Invite Sellers',aiusage:'AI Usage & Quotas',policies:'Policies & Contracts',auth:'Sign up / Log in'}},
 ar:{dir:'rtl',crumb:'مساحة العمل الذكية',auth:'إنشاء حساب / تسجيل الدخول',nav:['لوحة التحكم','لوحة البائع','رينا · وكيل التسويق','الشخصيات الذكية','استعادة العملاء','إدارة الطلبات','المالية والعمولة','رابط المتجر ورمز QR','التقارير والأداء','إعدادات المتجر','الثقة والدعم','إعداد المتجر','دعوة البائعين','استهلاك الذكاء الاصطناعي','السياسات والعقود','إنشاء حساب / دخول'],titles:{overview:'مركز تحكم رينوڤيكس',seller:'لوحة البائع',rina:'رينا، وكيل التسويق',agents:'الشخصيات الذكية',recovery:'استعادة العملاء',orders:'إدارة الطلبات',finance:'المالية والعمولة',links:'رابط المتجر ورمز QR',reports:'التقارير والأداء',settings:'إعدادات المتجر',support:'الثقة والدعم',onboarding:'إعداد المتجر',invites:'دعوة البائعين',aiusage:'استهلاك الذكاء الاصطناعي',policies:'السياسات والعقود',auth:'إنشاء حساب / دخول'}}
 };
-function setLanguage(code){const p=langPack[code]||langPack.fa;document.documentElement.lang=code;document.documentElement.dir=p.dir;document.getElementById('crumbText').textContent=p.crumb;document.getElementById('authTopLabel').textContent=p.auth;document.querySelectorAll('.nav [data-view]').forEach((b,i)=>{const svg=b.querySelector('svg');b.textContent=p.nav[i]||b.textContent;if(svg)b.prepend(svg)});const active=document.querySelector('.view.active');if(active){const h=active.querySelector('h1');if(h&&p.titles[active.id])h.textContent=p.titles[active.id];document.title='RINOVYX | '+(p.titles[active.id]||'Workspace')}document.querySelectorAll('.nav-label').forEach((el,i)=>{el.textContent=code==='en'?(i===0?'AI LAB':'GROWTH & CONTROL'):code==='ar'?(i===0?'مختبر الذكاء الاصطناعي':'النمو والتحكم'):(i===0?'AI LAB':'GROWTH & CONTROL')});localStorage.setItem('rinovyx-demo-lang',code)}
-$('languageSelect').addEventListener('change',e=>setLanguage(e.target.value));const savedLang=localStorage.getItem('rinovyx-demo-lang')||'fa';$('languageSelect').value=savedLang;setLanguage(savedLang);
+function setLanguage(code){const p=langPack[code]||langPack.fa;
+const landingText={fa:['آینده همینجاست؛ کسب‌وکارت را هوشمندتر رشد بده.','رینوویکس، فضای یکپارچه‌ای برای معرفی محصولات، مدیریت فروشگاه و کمک‌گرفتن از عامل بازاریابی هوشمند رینا است.','ورود به فضای آزمایشگاهی','مشاهده پنل مدیریتی','نسخه آزمایشی · اطلاعات و تعامل‌ها نمایشی هستند.','پنل فروشندگان','مدیریت محصولات و صفحه اختصاصی فروشگاه','رینا؛ عامل بازاریابی','کمک به نوشتن متن و معرفی بهتر محصولات','مرکز مدیریت','نمای یکپارچه بخش‌های کلیدی کسب‌وکار','ورود به پنل'],en:['The future is here. Grow your business smarter.','RINOVYX brings product presentation, store management and Rina, your intelligent marketing agent, into one workspace.','Enter the interactive lab','Explore the management panel','Demo version · Data and interactions are illustrative.','Seller workspace','Manage products and your dedicated storefront','Rina · Marketing agent','Create better product copy and marketing ideas','Command center','A unified view of essential business tools','Open workspace'],ar:['المستقبل هنا. طوّر أعمالك بذكاء أكبر.','تجمع رينوڤيكس عرض المنتجات وإدارة المتجر ورينا، وكيلة التسويق الذكية، في مساحة عمل واحدة.','الدخول إلى المختبر التفاعلي','استكشاف لوحة الإدارة','نسخة تجريبية · البيانات والتفاعلات للعرض فقط.','مساحة البائع','إدارة المنتجات وصفحة المتجر الخاصة','رينا · وكيلة التسويق','صياغة محتوى أفضل وتسويق المنتجات','مركز الإدارة','عرض موحد للأدوات الأساسية للأعمال','الدخول إلى مساحة العمل']}[code]||null;
+if(landingText){['landingTitle','landingDescription','landingPrimary','landingSecondary','landingNote','landingFeature1','landingFeature1Desc','landingFeature2','landingFeature2Desc','landingFeature3','landingFeature3Desc'].forEach((id,i)=>{const el=$(id);if(el)el.textContent=landingText[i]});document.querySelectorAll('[data-enter]').forEach((b,i)=>{if(i===0)b.textContent=landingText[11]});}
+$('landingLanguage').value=code;document.documentElement.lang=code;document.documentElement.dir=p.dir;document.getElementById('crumbText').textContent=p.crumb;document.getElementById('authTopLabel').textContent=p.auth;document.querySelectorAll('.nav [data-view]').forEach((b,i)=>{const svg=b.querySelector('svg');b.textContent=p.nav[i]||b.textContent;if(svg)b.prepend(svg)});const active=document.querySelector('.view.active');if(active){const h=active.querySelector('h1');if(h&&p.titles[active.id])h.textContent=p.titles[active.id];document.title='RINOVYX | '+(p.titles[active.id]||'Workspace')}document.querySelectorAll('.nav-label').forEach((el,i)=>{el.textContent=code==='en'?(i===0?'AI LAB':'GROWTH & CONTROL'):code==='ar'?(i===0?'مختبر الذكاء الاصطناعي':'النمو والتحكم'):(i===0?'AI LAB':'GROWTH & CONTROL')});localStorage.setItem('rinovyx-demo-lang',code)}
+$('languageSelect').addEventListener('change',e=>{ $('landingLanguage').value=e.target.value; setLanguage(e.target.value); });\n$('landingLanguage').addEventListener('change',e=>{ $('languageSelect').value=e.target.value; setLanguage(e.target.value); });const savedLang=localStorage.getItem('rinovyx-demo-lang')||'fa';$('languageSelect').value=savedLang;setLanguage(savedLang);
 $('copyInvite')?.addEventListener('click',()=>{const v=$('inviteLink').value;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(v).then(()=>toast('لینک دعوت کپی شد.')).catch(()=>toast(v));else toast(v)});
 $('signupForm')?.addEventListener('submit',e=>{e.preventDefault();toast('ثبت‌نام نمایشی انجام شد؛ حساب واقعی ساخته نشده است.');});
 $('loginForm')?.addEventListener('submit',e=>{e.preventDefault();toast('ورود نمایشی است؛ احراز هویت واقعی متصل نیست.');});
