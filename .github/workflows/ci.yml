@@ -82,11 +82,13 @@ jobs:
         shell: bash
         run: |
           set -e
-          AUDIT_DB_PATH="$RUNNER_TEMP/infinyx-audit.sqlite" HOST=127.0.0.1 PORT=43123 NODE_ENV=test npm start > /tmp/infinyx-alpha-runtime.log 2>&1 &
+          printf 'AUDIT_DB_PATH=%s\nHOST=127.0.0.1\nPORT=43123\nNODE_ENV=test\n' "$RUNNER_TEMP/infinyx-audit.sqlite" > .env
+          npm start > /tmp/infinyx-alpha-runtime.log 2>&1 &
           server_pid=$!
           cleanup() {
             kill -TERM "$server_pid" 2>/dev/null || true
             wait "$server_pid" || true
+            rm -f .env
           }
           trap cleanup EXIT
           for attempt in $(seq 1 30); do
