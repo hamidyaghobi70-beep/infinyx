@@ -119,7 +119,7 @@ Nine groups of branch refs currently point to identical commit SHAs (18 refs tot
 | `5efd0308b5e43e68ce212e34fc3c12b98a8372eb` | `feat/infinyx-public-site-shell`, `feat/site-accessibility-seo-hardening` |
 | `4bdc889671ea50de7f52c44bdd6e1557e67e37e3` | `feature/rinovyx-v0.1-product-completion`, `integration/rinovyx-v0.1-product-unification-20261211` |
 | `54eb8d8b2c027da26eb3246b2aa7e634e8a0f250` | `fix/rinovyx-browser-e2e-v1-triggers-20261213`, `remediation/rinovyx-browser-e2e-v1-triggers-20261213` |
-| `a7b3bd3ae47eafbcb59882d115b2237b8813e698` | `infra/qwen3-runpod-serverless-20261214`, `main` |
+| `a7b3bd3ae47eafbcb59860211ad06515090e1f00` | `infra/qwen3-runpod-serverless-20261214`, `main` |
 | `32e7792223809f5e4607412ccdc116c0dcbe3420` | `remediation/rinovyx-repo-governance-final-20261213`, `remediation/rinovyx-repo-governance-validate-20261213` |
 
 ## Safe cleanup policy
