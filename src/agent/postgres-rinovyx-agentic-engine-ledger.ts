@@ -9,6 +9,7 @@ import type {
 
 export type RinovyxAgenticTenantTransactionRunner = <Result>(
   tenantId: string,
+  permission: "marketing.manage" | "marketing.read",
   work: (transaction: TenantTransaction) => Promise<Result>
 ) => Promise<Result>;
 
@@ -47,8 +48,8 @@ export function createPostgresRinovyxAgenticLedger(
   runInTenantTransaction: RinovyxAgenticTenantTransactionRunner
 ): RinovyxAgenticLedger {
   if (!tenantId || tenantId.trim().length === 0) throw new TypeError("A tenant scope is required.");
-  const run = <Result>(work: (transaction: TenantTransaction) => Promise<Result>) =>
-    runInTenantTransaction(tenantId, work);
+  const run = <Result>(permission: "marketing.manage" | "marketing.read", work: (transaction: TenantTransaction) => Promise<Result>) =>
+    runInTenantTransaction(tenantId, permission, work);
 
   return Object.freeze({
     async reserve(input: {
@@ -56,7 +57,7 @@ export function createPostgresRinovyxAgenticLedger(
       fingerprint: string; operation: RinovyxAgenticOperation;
     }): Promise<{ reservationId: string; replay?: boolean } | null> {
       if (input.tenantId !== tenantId) throw new Error("Agentic ledger tenant mismatch.");
-      return run(async transaction => {
+      return run("marketing.manage", async transaction => {
         const rows = await transaction.query<ReservationRow>(
           `SELECT reservation_id::text, replay
              FROM public.rinovyx_agentic_engine_reserve($1,$2,$3,$4,$5,$6::uuid)`,
@@ -73,7 +74,7 @@ export function createPostgresRinovyxAgenticLedger(
 
     async markDispatched(input: { tenantId: string; reservationId: string; fingerprint: string }): Promise<boolean> {
       if (input.tenantId !== tenantId) throw new Error("Agentic ledger tenant mismatch.");
-      return run(async transaction => {
+      return run("marketing.manage", async transaction => {
         const rows = await transaction.query<{ dispatched: boolean }>(
           "SELECT public.rinovyx_agentic_engine_mark_dispatched($1,$2::uuid,$3) AS dispatched",
           [tenantId, input.reservationId, input.fingerprint]
@@ -92,7 +93,7 @@ export function createPostgresRinovyxAgenticLedger(
         throw new RangeError("Agentic usage receipt is invalid.");
       }
       const result = serializeResult(input.result);
-      await run(async transaction => {
+      await run("marketing.read", async transaction => {
         await transaction.query(
           "SELECT public.rinovyx_agentic_engine_complete($1,$2::uuid,$3,$4,$5,$6,$7::jsonb)",
           [tenantId, input.reservationId, input.fingerprint, input.usage.quantity,
@@ -105,7 +106,7 @@ export function createPostgresRinovyxAgenticLedger(
       tenantId: string; operationId: string; fingerprint: string;
     }): Promise<RinovyxAgenticStoredResult | null> {
       if (input.tenantId !== tenantId) throw new Error("Agentic ledger tenant mismatch.");
-      return run(async transaction => {
+      return run("marketing.read", async transaction => {
         const rows = await transaction.query<CompletedRow>(
           `SELECT result, usage_quantity::text, usage_unit
              FROM public.rinovyx_agentic_engine_get_completed($1,$2,$3)`,
@@ -122,7 +123,7 @@ export function createPostgresRinovyxAgenticLedger(
 
     async markUnknown(input: { tenantId: string; reservationId: string; fingerprint: string }): Promise<void> {
       if (input.tenantId !== tenantId) throw new Error("Agentic ledger tenant mismatch.");
-      await run(async transaction => {
+      await run("marketing.read", async transaction => {
         await transaction.query(
           "SELECT public.rinovyx_agentic_engine_mark_unknown($1,$2::uuid,$3)",
           [tenantId, input.reservationId, input.fingerprint]
