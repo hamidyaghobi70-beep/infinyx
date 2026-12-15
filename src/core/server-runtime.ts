@@ -100,7 +100,7 @@ function captureRuntimeMethod(
 function validateServerRuntimeOptions(options: ServerRuntimeOptions): ValidatedServerRuntimeOptions {
   if (typeof options.host !== "string" || options.host.trim() !== options.host ||
       options.host.length === 0 || options.host.length > 255 ||
-      /[\\u0000-\\u001f\\u007f-\\u009f]/.test(options.host)) {
+      /[\u0000-\u001f\u007f-\u009f]/.test(options.host)) {
     throw new TypeError("Server host must be a bounded, non-empty string.");
   }
   if (!Number.isSafeInteger(options.port) || options.port < 0 || options.port > 65_535) {
@@ -108,7 +108,7 @@ function validateServerRuntimeOptions(options: ServerRuntimeOptions): ValidatedS
   }
   if (typeof options.environment !== "string" || options.environment.trim() !== options.environment ||
       options.environment.length === 0 || options.environment.length > 64 ||
-      /[\\u0000-\\u001f\\u007f-\\u009f]/.test(options.environment)) {
+      /[\u0000-\u001f\u007f-\u009f]/.test(options.environment)) {
     throw new TypeError("Server environment must be a bounded, non-empty string.");
   }
   if (options.drainTimeoutMs !== undefined &&
