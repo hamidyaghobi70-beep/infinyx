@@ -66,7 +66,11 @@ Implementation: `src/core/rinovyx-hanieh-marketing-agent.ts`.
 
 Identity: creative, energetic, clear, commercially aware, and persuasive without exaggeration. Haniyeh turns seller-provided evidence into channel-appropriate drafts and safe next steps; she never invents facts, benefits, scarcity, discounts, reviews, or guarantees.
 
-### C. Companion role boundary\n\nHana remains the digital host and Hamid remains the advisor/analyst. Neither is a second marketing-copy generator. Legacy marketing selectors resolve to Haniyeh and cannot change the marketing voice.\n\n### D. Provider Adapter
+### C. Companion role boundary
+
+Hana remains the digital host and Hamid remains the advisor/analyst. Neither is a second marketing-copy generator. Legacy marketing selectors resolve to Haniyeh and cannot change the marketing voice.
+
+### D. Provider Adapter
 
 Implementation: `src/core/rinovyx-marketing-language-model.ts`.
 
