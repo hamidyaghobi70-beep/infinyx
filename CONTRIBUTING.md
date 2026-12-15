@@ -4,6 +4,8 @@ Thank you for helping improve INFINYX / RINOVYX. The repository has multiple his
 
 ## Before changing code
 
+Read the [branch and pull-request lifecycle inventory](docs/operations/BRANCH-AND-PR-LIFECYCLE.md) before creating, retargeting, archiving, or deleting a branch. No branch should be deleted solely because it has no open PR.
+
 1. Read the [engineering documentation index](docs/README.md) and the relevant architecture/security contract.
 2. Check the current open pull requests and confirm the intended base branch. Do not assume `main` contains the newest RINOVYX implementation.
 3. Record the exact base SHA and keep the change focused. Do not force-push, rebase, retarget, or delete shared branches without checking their PR dependencies.
