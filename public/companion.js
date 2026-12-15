@@ -10,6 +10,7 @@
   let busy = false;
   let activeTenantId = "";
   let pendingRequestId = "";
+  let pendingRequestIdentity = "";
   const history = [];
 
   function addMessage(kind, label, value) {
@@ -59,7 +60,11 @@
     event.preventDefault();
     const message = input.value.trim();
     if (!message || busy || !csrfToken || !activeTenantId) return;
-    if (!pendingRequestId) pendingRequestId = crypto.randomUUID();
+    const requestIdentity = JSON.stringify({ message, tenantId: activeTenantId });
+    if (!pendingRequestId || pendingRequestIdentity !== requestIdentity) {
+      pendingRequestId = crypto.randomUUID();
+      pendingRequestIdentity = requestIdentity;
+    }
     busy = true;
     send.disabled = true;
     chat.setAttribute("aria-busy", "true");
@@ -84,12 +89,18 @@
       if (response.status === 503 && result.error === "companion_model_not_configured") {
         throw new Error("اتصال مدل زبانی هنوز روی سرور فعال نشده است؛ برای جلوگیری از نمایش پاسخ ساختگی، فعلاً پاسخی تولید نمی‌کنم.");
       }
+      if (response.status === 409) {
+        pendingRequestId = "";
+        pendingRequestIdentity = "";
+        throw new Error("درخواست قبلی قبلاً ارسال شده یا در حال پردازش است؛ برای جلوگیری از اجرای تکراری، همان درخواست دوباره اجرا نشد.");
+      }
       if (!response.ok || typeof result.reply !== "string" || result.engine !== "language-model") {
         throw new Error(response.status === 429
           ? "محدودیت موقت درخواست یا بودجه فعال شده است. کمی بعد دوباره امتحان کن."
           : "فعلاً امکان پاسخ‌گویی وجود ندارد. دوباره تلاش کن.");
       }
       pendingRequestId = "";
+      pendingRequestIdentity = "";
       addMessage("assistant", "هانا · مدل زبانی", result.reply);
       history.push({ role: "user", content: message }, { role: "assistant", content: result.reply });
       if (history.length > 12) history.splice(0, history.length - 12);
