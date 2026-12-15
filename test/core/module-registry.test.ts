@@ -441,3 +441,27 @@ describe("ModuleRegistry prototype trust boundary", () => {
     expect(registry.list()).toHaveLength(0);
   });
 });
+
+describe("ModuleRegistry lifecycle hook trust boundary", () => {
+  it("rejects proxied lifecycle functions before binding or invoking traps", () => {
+    let trapCalls = 0;
+    const proxiedHook = new Proxy(function lifecycle() { return undefined; }, {
+      get() {
+        trapCalls += 1;
+        throw new Error("Lifecycle function Proxy trap must not execute");
+      },
+      apply() {
+        trapCalls += 1;
+        throw new Error("Lifecycle function Proxy must not execute");
+      }
+    });
+    const registry = new ModuleRegistry();
+    expect(() => registry.register({
+      id: "proxy-hook",
+      version: "1.0.0",
+      start: proxiedHook
+    })).toThrowError(CoreError);
+    expect(trapCalls).toBe(0);
+    expect(registry.list()).toHaveLength(0);
+  });
+});
