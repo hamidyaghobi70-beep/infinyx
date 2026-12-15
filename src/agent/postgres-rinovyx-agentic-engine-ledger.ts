@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { getTenantTransactionContext, type TenantTransaction } from "../persistence/tenant-transaction.js";
+import type { TenantTransaction } from "../persistence/tenant-transaction.js";
 import type {
   RinovyxAgenticLedger,
   RinovyxAgenticOperation,
@@ -19,11 +19,6 @@ interface CompletedRow {
   usage_unit: RinovyxAgenticUsage["unit"];
 }
 
-function assertTenant(transaction: TenantTransaction, tenantId: string): void {
-  if (getTenantTransactionContext(transaction).tenantId !== tenantId) {
-    throw new Error("Agentic ledger tenant does not match the authenticated transaction.");
-  }
-}
 function serializeResult(result: unknown): string {
   const serialized = JSON.stringify(result);
   if (serialized === undefined) throw new TypeError("Agentic result must be JSON serializable.");
@@ -49,10 +44,7 @@ export function createPostgresRinovyxAgenticLedger(
 ): RinovyxAgenticLedger {
   if (!tenantId || tenantId.trim().length === 0) throw new TypeError("A tenant scope is required.");
   const run = <Result>(work: (transaction: TenantTransaction) => Promise<Result>) =>
-    runInTenantTransaction(tenantId, async transaction => {
-      assertTenant(transaction, tenantId);
-      return work(transaction);
-    });
+    runInTenantTransaction(tenantId, work);
 
   return Object.freeze({
     async reserve(input: {
