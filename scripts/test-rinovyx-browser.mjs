@@ -544,6 +544,7 @@ try {
     assert.equal(test.apiState.salesSuggestions[0].productId, test.apiState.products[0].productId);
     assert.deepEqual(test.apiState.salesSuggestionHeaders, ["browser-test-csrf"]);
 
+    await page.locator("#customer-form [name=email]").fill("");
     await page.locator("#customer-form [name=recordType]").selectOption("lead");
     await page.locator("#customer-form [name=name]").fill("سرنخ آزمایشی");
     await page.locator("#customer-form [name=source]").selectOption("instagram");
