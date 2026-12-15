@@ -28,6 +28,7 @@ const DEFAULT_TERMINATION_GRACE_MS = 100;
 const DEFAULT_KILL_WAIT_MS = 1_000;
 const DEFAULT_MAX_CONCURRENT = 4;
 const DEFAULT_MAX_OLD_SPACE_SIZE_MB = 128;
+const MAX_TOTAL_OLD_SPACE_SIZE_MB = 4_096;
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
 interface Candidate {
@@ -192,6 +193,9 @@ export class ProcessIsolatedPolicyEngine implements PolicyEngine {
         !Number.isInteger(this.maxConcurrent) || this.maxConcurrent < 1 || this.maxConcurrent > 64 ||
         !Number.isInteger(this.maxOldSpaceSizeMb) || this.maxOldSpaceSizeMb < 16 || this.maxOldSpaceSizeMb > 4_096) {
       throw new RangeError("Policy runtime limits must be finite and positive, and within configured resource bounds.");
+    }
+    if (this.maxConcurrent * this.maxOldSpaceSizeMb > MAX_TOTAL_OLD_SPACE_SIZE_MB) {
+      throw new RangeError("Aggregate policy child old-space budget exceeds the configured resource ceiling.");
     }
   }
 
