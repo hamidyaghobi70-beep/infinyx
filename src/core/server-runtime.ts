@@ -20,6 +20,39 @@ export interface ServerRuntime {
   readonly shutdown: (reason?: string, fatal?: boolean) => Promise<void>;
 }
 
+const MAX_SERVER_TIMER_DELAY_MS = 2_147_483_647;
+
+function validateServerRuntimeOptions(options: ServerRuntimeOptions): void {
+  if (typeof options.host !== "string" || options.host.trim() !== options.host ||
+      options.host.length === 0 || options.host.length > 255 ||
+      /[\\u0000-\\u001f\\u007f-\\u009f]/.test(options.host)) {
+    throw new TypeError("Server host must be a bounded, non-empty string.");
+  }
+  if (!Number.isSafeInteger(options.port) || options.port < 0 || options.port > 65_535) {
+    throw new RangeError("Server port must be an integer between 0 and 65535.");
+  }
+  if (typeof options.environment !== "string" || options.environment.trim() !== options.environment ||
+      options.environment.length === 0 || options.environment.length > 64 ||
+      /[\\u0000-\\u001f\\u007f-\\u009f]/.test(options.environment)) {
+    throw new TypeError("Server environment must be a bounded, non-empty string.");
+  }
+  if (options.drainTimeoutMs !== undefined &&
+      (!Number.isSafeInteger(options.drainTimeoutMs) || options.drainTimeoutMs <= 0 ||
+       options.drainTimeoutMs > MAX_SERVER_TIMER_DELAY_MS)) {
+    throw new RangeError("Server drain timeout must be a positive safe integer within the Node.js timer range.");
+  }
+  if (typeof options.exit !== "function" ||
+      typeof options.process?.on !== "function" ||
+      typeof options.logger?.info !== "function" ||
+      typeof options.logger?.error !== "function" ||
+      typeof options.app?.listen !== "function" ||
+      typeof options.core?.initialize !== "function" ||
+      typeof options.core?.start !== "function" ||
+      typeof options.core?.stop !== "function") {
+    throw new TypeError("Server runtime dependencies are incomplete.");
+  }
+}
+
 class ShutdownController {
   private server: Server | undefined;
   private startupPromise: Promise<void> | undefined;
@@ -147,6 +180,7 @@ class ShutdownController {
 export async function startServerRuntime(
   options: ServerRuntimeOptions
 ): Promise<ServerRuntime> {
+  validateServerRuntimeOptions(options);
   const shutdown = new ShutdownController(options);
   // Install handlers and publish the startup promise before any startup hook runs.
   shutdown.install();
