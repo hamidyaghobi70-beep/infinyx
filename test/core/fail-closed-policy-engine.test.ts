@@ -14,6 +14,23 @@ afterEach(() => {
 });
 
 describe("FailClosedPolicyEngine", () => {
+  it("rejects proxied records before invoking reflection traps in the public request validator", async () => {
+    const { isValidPolicyRequest } = await import("../../src/core/fail-closed-policy-engine.js");
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("Proxy trap must not execute");
+    };
+    const hostile = new Proxy({ ...request }, {
+      get: trap,
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    expect(isValidPolicyRequest(hostile)).toBe(false);
+    expect(trapCalls).toBe(0);
+  });
+
   it("preserves an explicit allow decision from the evaluator", async () => {
     const policy = new FailClosedPolicyEngine({
       evaluate: async () => ({ effect: "allow", reason: "Explicit test grant." })
