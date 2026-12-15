@@ -252,6 +252,10 @@ export class CoreEngine {
         failedModule ? new Set([failedModule]) : new Set(),
         rollbackDeadlineAt
       );
+      if (cleanupErrors.some((error) =>
+        hasCoreErrorCode(error, "MODULE_STOP_TIMEOUT") ||
+        hasCoreErrorCode(error, "MODULE_MEMORY_DRAIN_TIMEOUT")
+      )) this.lifecycle = "unresolved";
       const failure = new CoreError(
         "MODULE_INITIALIZATION_FAILED",
         "Core Engine module initialization failed.",
@@ -286,6 +290,10 @@ export class CoreEngine {
         failedModule ? new Set([failedModule]) : new Set(),
         rollbackDeadlineAt
       );
+      if (cleanupErrors.some((error) =>
+        hasCoreErrorCode(error, "MODULE_STOP_TIMEOUT") ||
+        hasCoreErrorCode(error, "MODULE_MEMORY_DRAIN_TIMEOUT")
+      )) this.lifecycle = "unresolved";
       const failure = new CoreError(
         "MODULE_START_FAILED",
         "Core Engine module startup failed.",
