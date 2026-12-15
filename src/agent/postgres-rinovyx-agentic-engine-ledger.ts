@@ -109,7 +109,7 @@ export function createPostgresRinovyxAgenticLedger(
         );
         const row = rows[0];
         if (!row) return null;
-        if (row.result === undefined || row.result === null) {
+        if (row.result === undefined) {
           throw new Error("Completed agentic operation has no persisted result.");
         }
         return Object.freeze({ output: row.result, usage: mapUsage(row.usage_quantity, row.usage_unit) });
