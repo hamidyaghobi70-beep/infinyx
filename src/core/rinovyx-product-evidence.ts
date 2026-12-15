@@ -146,6 +146,49 @@ export function normalizeRinovyxEvidenceText(value: string): string {
     .toLocaleLowerCase("fa-IR");
 }
 
+const EXPLICIT_ATTRIBUTE_KEYS = new Set([
+  "جنس", "پارچه", "متریال", "سایز", "اندازه", "ابعاد", "رنگ", "مدل",
+  "ترکیبات", "مواد اولیه", "مواد تشکیل‌دهنده", "وزن", "حجم", "تاریخ تولید",
+  "تاریخ انقضا", "شرایط نگهداری", "نگهداری", "روش مصرف", "نحوه مصرف",
+  "هشدار", "ظرفیت", "اقلام همراه", "اجزای همراه", "رده سنی", "گروه سنی",
+  "نویسنده", "ناشر", "نسخه", "زبان", "تعداد صفحات", "صفحات", "تعداد برگ",
+  "مشخصات فنی", "سازگاری", "مدل دقیق", "تعداد قطعات"
+].map(value => normalizeRinovyxEvidenceText(value)));
+
+/**
+ * Extract only explicitly labeled seller attributes. Free-form prose is never
+ * converted into structured facts; commercial fields such as price are not
+ * on the allowlist and remain authoritative-platform-only.
+ */
+export function extractExplicitRinovyxSellerAttributes(
+  description: string,
+  sourceId: string,
+  observedAt: string
+): RinovyxProductFactInput[] {
+  if (typeof description !== "string" || description.length > 2000 ||
+      !validId(sourceId) || !Number.isFinite(Date.parse(observedAt))) return [];
+  const facts: RinovyxProductFactInput[] = [];
+  const lines = description.split(/\\r?\\n/u).slice(0, 100);
+  lines.forEach((line, index) => {
+    const match = /^([^:：]{1,60})[:：]\\s*(.{1,500})$/u.exec(line.trim());
+    if (!match) return;
+    const key = match[1]!.trim();
+    const normalizedKey = normalizeRinovyxEvidenceText(key);
+    const value = match[2]!.trim();
+    if (!EXPLICIT_ATTRIBUTE_KEYS.has(normalizedKey) || !value ||
+        CONTROL_CHARS.test(value) || facts.length >= 100) return;
+    facts.push({
+      key,
+      value,
+      source: "seller_description",
+      sourceId: sourceId + ":line:" + (index + 1),
+      verification: "seller_declared",
+      observedAt
+    });
+  });
+  return facts;
+}
+
 function validId(value: string): boolean {
   return typeof value === "string" && value.length > 0 && value.length <= 128 && !CONTROL_CHARS.test(value);
 }
