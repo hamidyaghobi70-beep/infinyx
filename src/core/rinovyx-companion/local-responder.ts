@@ -122,7 +122,7 @@ const RULES: readonly Rule[] = [
 ];
 
 export function respondLocally(turn: RinovyxLocalTurn): RinovyxLocalReply {
-  const characterName = characterId === "hamid" ? "آریو" : "رینا";
+  const characterName = characterId === "hamid" ? "حمید" : "هانا";
   const message = typeof turn.message === "string" ? turn.message.slice(0, 4000) : "";
   const normalized = normalizePersian(message);
   const rule = RULES.find(candidate => candidate.pattern.test(normalized));
