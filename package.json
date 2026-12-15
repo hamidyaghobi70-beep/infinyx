@@ -20,7 +20,9 @@
     "test:lab": "vitest run test/lab",
     "test:lab:watch": "vitest test/lab",
     "lab": "vitest test/lab",
-    "lab:run": "vitest run test/lab"
+    "lab:run": "vitest run test/lab",
+    "lab:platform": "vitest test/lab/platform",
+    "test:lab:platform": "vitest run test/lab/platform"
   },
   "dependencies": {
     "express": "^5.1.0",
