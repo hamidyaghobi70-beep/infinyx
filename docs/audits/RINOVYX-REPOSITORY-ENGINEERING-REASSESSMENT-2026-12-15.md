@@ -122,9 +122,9 @@ The first PR validation exposed two defects on its target development branch, no
 
 1. Migration 098 contained a malformed API-key validation predicate and a duplicated trailing SQL fragment. The malformed predicate caused PostgreSQL syntax errors in the historical migration upgrade, RLS integration setup, and Keycloak/BFF integration setup. The final corrected predicate is in commit `3feaf18b6bba192c525a186f8584364cae49175c`, preserving the stricter label, scope, expiry and rotation checks. The earlier `c64f23faa39888af44e917bf69258684c19ce6cd` commit is an intermediate repair and is superseded.
 2. The private buyer-contact PostgreSQL integration tests created tenants after migration 097 began seeding agentic quota policy rows, but their cleanup did not remove the dependent quota usage/policy rows first. Five tests consequently failed during fixture cleanup. Cleanup now removes the tenant's quota usage and policy rows before deleting the tenant in commit `098a2db415ac85bce8a19e9785ae8158cfc28a93`.
-3. Added explicit migration-SQL assertions to catch the malformed predicate pattern in commit `6104e1d2e095ab8545b9df307f76c94b677618e7`.
+3. Added explicit migration-SQL assertions in commit `6104e1d2e095ab8545b9df307f76c94b677618e7`; corrected the assertion file's syntax in commit `ee6f2c82f351ff51d142f3a023117118f1e43a93` after CI caught the malformed test string.
 
-CI has been started on the final target-branch head `3feaf18b6bba192c525a186f8584364cae49175c`. These fixes are not considered validated until PostgreSQL migration, RLS, Keycloak/BFF, unit/API and browser checks complete successfully on the exact updated commit.
+At target head `3feaf18b6bba192c525a186f8584364cae49175c`, PostgreSQL historical migration upgrade and RLS integration passed; the unit/security suites correctly caught the malformed added test assertion. The assertion syntax is corrected at target head `ee6f2c82f351ff51d142f3a023117118f1e43a93`; its fresh CI, Keycloak/BFF and browser checks remain pending. These fixes are not considered validated until the full suite passes on that exact updated commit.
 
 ## 6. Remaining risks outside this PR
 
