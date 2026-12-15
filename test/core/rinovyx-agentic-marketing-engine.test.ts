@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { createRinovyxAgenticMarketingEngine, type RinovyxAgenticLedger, type RinovyxAgenticStoredResult } from "../../src/core/rinovyx-agentic-marketing-engine.js";
+import {
+  createRinovyxAgenticMarketingEngine,
+  RinovyxAgenticIdempotencyConflictError,
+  type RinovyxAgenticLedger,
+  type RinovyxAgenticStoredResult
+} from "../../src/core/rinovyx-agentic-marketing-engine.js";
 
 function fixture() {
   let stored: RinovyxAgenticStoredResult | null = null;
@@ -43,6 +48,18 @@ describe("RINOVYX agentic marketing engine product boundary", () => {
     });
     expect(await engine.run(principal, request)).toMatchObject({ status: "rejected", code: "FORBIDDEN" });
     expect(ledger.reserve).not.toHaveBeenCalled();
+  });
+  it("returns an explicit conflict when an idempotency key is bound to another request", async () => {
+    const { ledger, execute, principal, request } = fixture();
+    ledger.reserve = vi.fn(async () => { throw new RinovyxAgenticIdempotencyConflictError(); });
+    const engine = createRinovyxAgenticMarketingEngine({
+      authorize: async () => true, validate: () => true, ledger, execute
+    });
+    expect(await engine.run(principal, request)).toMatchObject({
+      status: "rejected", code: "IDEMPOTENCY_CONFLICT"
+    });
+    expect(ledger.markDispatched).not.toHaveBeenCalled();
+    expect(execute).not.toHaveBeenCalled();
   });
   it("fails closed when the usage ledger is unavailable", async () => {
     const { ledger, execute, principal, request } = fixture();
