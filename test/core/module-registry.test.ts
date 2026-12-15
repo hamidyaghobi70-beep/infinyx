@@ -96,6 +96,27 @@ describe("ModuleRegistry", () => {
 
 
 describe("ModuleRegistry trust-boundary snapshots", () => {
+  it("rejects proxied dependency arrays before invoking reflection traps", () => {
+    const registry = new ModuleRegistry();
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      return undefined;
+    };
+    const dependencies = new Proxy(["platform"], {
+      getOwnPropertyDescriptor: trap,
+      ownKeys: trap,
+      getPrototypeOf: trap
+    });
+    expect(() => registry.register({
+      id: "proxy-dependencies",
+      version: "1.0.0",
+      dependencies
+    })).toThrowError(CoreError);
+    expect(trapCalls).toBe(0);
+    expect(registry.list()).toHaveLength(0);
+  });
+
   it("rejects accessor metadata without invoking its getter", () => {
     const registry = new ModuleRegistry();
     let getterCalls = 0;
