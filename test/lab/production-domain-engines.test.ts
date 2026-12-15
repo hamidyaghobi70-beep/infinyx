@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { respondLocally } from "../../src/core/rinovyx-companion/local-responder.js";
 import { createRinovyxAcquisitionFollowUpPlan } from "../../src/core/rinovyx-acquisition-follow-up-agent.js";
+import { createRinovyxAnalyticsSummary } from "../../src/core/rinovyx-analytics-agent.js";
 import { RinovyxCompanionConversation } from "../../src/core/rinovyx-companion/conversation.js";
 
 import { buildRinovyxGrowthUrl, createRinovyxQrSvg, parseRinovyxGrowthTouch, recordRinovyxAttribution } from "../../src/core/rinovyx-growth-engine.js";
@@ -27,7 +28,8 @@ const product = {
 describe("production RINOVYX domain engines in the local lab", () => {
   it("boots one unified lab composition with CoreEngine and every discovered domain engine", async () => {
     const lab = createRinovyxProductionLab();
-    expect(lab.engineIds).toHaveLength(8);
+    expect(lab.engineIds).toHaveLength(9);
+    expect(lab.engineIds).toContain("analytics-engine");
     expect(lab.engineIds).toContain("acquisition-follow-up-engine");
     expect(lab.integrationGaps.map((gap) => gap.id)).toEqual([
       "intelligence-core",
@@ -128,7 +130,23 @@ describe("production RINOVYX domain engines in the local lab", () => {
   });
 
 
-  it("executes acquisition follow-up planning without creating tasks or sending messages", () => {
+
+  it("executes read-only analytics calculations with synthetic aggregate data", () => {
+    const result = createRinovyxAnalyticsSummary({
+      leads: "20",
+      customers: "8",
+      orders: "5",
+      revenueMinorUnits: "600000",
+      currencyCode: "IRR"
+    });
+    expect(result.capability).toBe("analysis");
+    expect(result.mode).toBe("local_rules_no_external_ai");
+    expect(result.metrics.leadToCustomerBasisPoints).toBe(4000);
+    expect(result.metrics.customerToOrderBasisPoints).toBe(6250);
+    expect(result.metrics.averageOrderValueMinorUnits).toBe("120000");
+    expect(result.safetyNotes.join(" ")).toContain("هیچ تغییر مالی");
+  });
+\n  it("executes acquisition follow-up planning without creating tasks or sending messages", () => {
     const result = createRinovyxAcquisitionFollowUpPlan({
       customerName: "مخاطب نمونه",
       recordType: "lead",
