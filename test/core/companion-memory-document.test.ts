@@ -26,9 +26,13 @@ describe("companion memory document boundary", () => {
   });
 
   it("uses collision-safe namespace encoding", () => {
-    const left = createCompanionMemoryAddress({ tenantId: "a", userId: "b:c", characterId: "hamid" });
-    const right = createCompanionMemoryAddress({ tenantId: "a:b", userId: "c", characterId: "hamid" });
+    const left = createCompanionMemoryAddress({ tenantId: "ab", userId: "c", characterId: "hamid" });
+    const right = createCompanionMemoryAddress({ tenantId: "a", userId: "bc", characterId: "hamid" });
     expect(left.namespace).not.toBe(right.namespace);
+    const maximum = createCompanionMemoryAddress({
+      tenantId: "t".repeat(48), userId: "u".repeat(48), characterId: "hana"
+    });
+    expect(maximum.namespace.length).toBeLessThanOrEqual(128);
   });
 
   it("accepts and freezes a valid bounded document", () => {
