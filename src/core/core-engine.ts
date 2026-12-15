@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { types } from "node:util";
-import { GuardedMemoryPort } from "./guarded-memory-port.js";
+import { GuardedMemoryPort, revokeGuardedMemoryPort } from "./guarded-memory-port.js";
 import type {
   CoreLifecycleState,
   CoreModule,
@@ -155,7 +155,7 @@ export class CoreEngine {
   private lifecycle: CoreLifecycleState = "created";
   private readonly moduleStates = new Map<string, ModuleLifecycleState>();
   private initializedModules: CoreModule[] = [];
-  private readonly cleanupInFlight = new Map<string, Promise<void>>();
+  private readonly cleanupInFlight = new Map<string, Promise<void>>();\n  private readonly cleanupPhase = new Map<string, "stop" | "memory" | "complete">();\n  private readonly completedStopHooks = new Set<string>();
   private readonly cleanupContext = new AsyncLocalStorage<CleanupExecutionContext>();
   private stopPromise: Promise<void> | undefined;
   private readonly moduleMemory = new Map<string, GuardedMemoryPort>();
@@ -498,6 +498,9 @@ export class CoreEngine {
         cleanup,
         new Promise<never>((_resolve, reject) => {
           timer = setTimeout(() => {
+            // Memory revocation owns its own timeout classification after the
+            // stop hook has settled; do not misreport it as a stop-hook timeout.
+            if (this.cleanupPhase.get(moduleId) !== "stop") return;
             reject(new CoreError(
               "MODULE_STOP_TIMEOUT",
               "A module stop hook did not settle before the shared shutdown deadline."
@@ -528,11 +531,31 @@ export class CoreEngine {
     }
     const cleanup = (async (): Promise<void> => {
       this.moduleStates.set(module.id, "cleaning");
+      this.cleanupPhase.set(module.id, "stop");
       const context: CleanupExecutionContext = { engine: this, active: true };
       try {
         await this.cleanupContext.run(context, async () => {
-          await module.stop?.(this.createContext(module.id));
+          if (!this.completedStopHooks.has(module.id)) {
+            await module.stop?.(this.createContext(module.id));
+            this.completedStopHooks.add(module.id);
+          }
         });
+        this.cleanupPhase.set(module.id, "memory");
+        const memory = this.moduleMemory.get(module.id);
+        if (memory) {
+          try {
+            await revokeGuardedMemoryPort(memory, deadlineAt);
+          } catch (cause) {
+            throw new CoreError(
+              "MODULE_MEMORY_DRAIN_TIMEOUT",
+              "Module memory operations did not drain before the shutdown deadline.",
+              { cause }
+            );
+          }
+        }
+        this.cleanupPhase.set(module.id, "complete");
+        this.moduleMemory.delete(module.id);
+        this.completedStopHooks.delete(module.id);
         this.moduleStates.set(module.id, preserveFailure ? "failed" : "stopped");
         // Successful hooks leave the retry queue. Failed hooks remain queued
         // for an explicit later stop() call; successful siblings never rerun.
@@ -559,6 +582,7 @@ export class CoreEngine {
         () => {
           if (this.cleanupInFlight.get(module.id) === cleanup) {
             this.cleanupInFlight.delete(module.id);
+            this.cleanupPhase.delete(module.id);
           }
         },
         () => {
