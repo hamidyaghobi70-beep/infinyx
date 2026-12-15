@@ -107,7 +107,8 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
 
     const productId = input.productId as string;
     const channel = input.channel as RinovyxMarketingChannel;
-    const requestedCharacter = (input.character ?? "hana") as RinovyxCharacterInput;\n    const character: RinovyxCharacter = requestedCharacter === "ario" ? "hamid" : requestedCharacter === "rina" ? "hana" : requestedCharacter;
+    const requestedCharacter = (input.character ?? "hana") as RinovyxCharacterInput;
+    const character: RinovyxCharacter = requestedCharacter === "ario" ? "hamid" : requestedCharacter === "rina" ? "hana" : requestedCharacter;
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool,
