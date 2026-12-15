@@ -13,6 +13,7 @@ postgresDescribe("PostgreSQL agent task persistence", () => {
   const tenantA = `agent-task-a-${randomUUID()}`;
   const tenantB = `agent-task-b-${randomUUID()}`;
   const tenantDenied = `agent-task-denied-${randomUUID()}`;
+  const tenantViewer = `agent-task-viewer-${randomUUID()}`;
   const userId = randomUUID();
   let adminPool: Pool;
   let appPool: Pool;
@@ -24,7 +25,7 @@ postgresDescribe("PostgreSQL agent task persistence", () => {
     appPool = createPostgresPool();
     store = new PostgresAgentTaskStore(createTenantSqlPool(appPool));
     await adminPool.query("INSERT INTO users (id) VALUES ($1::uuid)", [userId]);
-    for (const tenantId of [tenantA, tenantB, tenantDenied]) {
+    for (const tenantId of [tenantA, tenantB, tenantDenied, tenantViewer]) {
       await adminPool.query(
         "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, 'USD', 2)",
         [tenantId, "Agent task persistence fixture"]
@@ -37,6 +38,10 @@ postgresDescribe("PostgreSQL agent task persistence", () => {
         [tenantId, userId]
       );
     }
+    await adminPool.query(
+      "INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role) VALUES ($1, $2::text, $2::uuid, 'viewer')",
+      [tenantViewer, userId]
+    );
     principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
@@ -97,6 +102,22 @@ postgresDescribe("PostgreSQL agent task persistence", () => {
     )).rejects.toThrow();
   });
 
+  it("enforces persona-specific permissions within the authenticated tenant", async () => {
+    const task = {
+      taskId: "permission-check",
+      status: "running" as const,
+      executionState: "running" as const,
+      startedAt: Date.now()
+    };
+    await expect(store.create(principal, { tenantId: tenantViewer, agentId: "hana" }, task))
+      .resolves.toEqual({ status: "created", revision: 1 });
+    await expect(store.create(principal, { tenantId: tenantViewer, agentId: "hamid" }, {
+      ...task, taskId: "report-check"
+    })).resolves.toEqual({ status: "created", revision: 1 });
+    await expect(store.create(principal, { tenantId: tenantViewer, agentId: "rina" }, {
+      ...task, taskId: "marketing-check"
+    })).rejects.toThrow();
+  });
   it("keeps the table forced-RLS and denies deletion to the app role", async () => {
     const result = await adminPool.query<{
       rls_enabled: boolean;
