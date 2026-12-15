@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
@@ -139,6 +140,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     app.use(createRinovyxMarketingAgentRouter(unavailablePool as never));
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "instagram" });
     expect(response.status).toBe(401);
   });
@@ -147,15 +149,19 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = await createApp(unavailablePool);
     const unknown = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "instagram", publishNow: true });
     const unsupported = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "scrape-social" });
     const invalidCharacter = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "instagram", character: "unknown" });
     const invalidGoal = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "instagram", sellerGoal: "maximize_revenue_now" });
     expect(unknown.status).toBe(400);
     expect(unsupported.status).toBe(400);
@@ -163,10 +169,22 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(invalidGoal.status).toBe(400);
   });
 
+  it("requires an idempotency key before any product or model operation", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .send({ productId, channel: "instagram" });
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "idempotency_key_required" });
+    expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(false);
+  });
+
   it("validates a product identifier before database access", async () => {
     const app = await createApp(unavailablePool);
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId: "not-a-uuid", channel: "instagram" });
     expect(response.status).toBe(400);
   });
@@ -176,6 +194,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = await createApp(pool);
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "instagram", character: "ario" });
 
     expect(response.status).toBe(200);
@@ -210,6 +229,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = await createApp(pool);
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "referral", sellerGoal: "purchase_intent" });
 
     expect(response.status).toBe(200);
@@ -255,6 +275,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = await createApp(pool);
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "instagram", character: "ario" });
 
     expect(response.status).toBe(200);
@@ -270,6 +291,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = await createApp(pool);
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "instagram" });
 
     expect(response.status).toBe(404);
