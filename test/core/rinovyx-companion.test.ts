@@ -32,8 +32,8 @@ describe("RINOVYX digital companion foundation", () => {
   it("keeps Ario and Rina distinct while sharing transparency and non-coercion rules", () => {
     const ario = getRinovyxCompanionCharacter("ario");
     const rina = getRinovyxCompanionCharacter("rina");
-    expect(ario.displayName).toBe("آریو");
-    expect(rina.displayName).toBe("رینا");
+    expect(ario.id).toBe("hamid");\n    expect(ario.displayName).toBe("حمید");
+    expect(rina.id).toBe("hana");\n    expect(rina.displayName).toBe("هانا");
     expect(ario.voice).toContain("تحلیل‌گر");
     expect(rina.voice).toContain("مهربان");
     for (const profile of [ario, rina]) {
@@ -44,7 +44,7 @@ describe("RINOVYX digital companion foundation", () => {
     expect(ario.systemInstruction).not.toBe(rina.systemInstruction);
   });
 
-  it("routes ordinary small talk through the efficient model and records usage without storing message text", async () => {
+  it("normalizes legacy identifiers while exposing canonical character identity", async () => {\n    const legacy = await new RinovyxCompanionConversation({ provider: provider(), budget: budget() }).respond(request);\n    const canonical = await new RinovyxCompanionConversation({ provider: provider(), budget: budget() }).respond({ ...request, characterId: "hamid" });\n    expect(legacy.characterId).toBe("hamid");\n    expect(canonical.characterId).toBe("hamid");\n    expect(legacy.characterName).toBe("حمید");\n  });\n\n  it("routes ordinary small talk through the efficient model and records usage without storing message text", async () => {
     const model = provider();
     const record = vi.fn(async () => undefined);
     const service = new RinovyxCompanionConversation({
@@ -56,7 +56,7 @@ describe("RINOVYX digital companion foundation", () => {
     const result = await service.respond(request);
     expect(result.status).toBe("completed");
     expect(result.modelTier).toBe("efficient");
-    expect(result.characterName).toBe("آریو");
+    expect(result.characterId).toBe("hamid");\n    expect(result.characterName).toBe("حمید");
     expect(result.reply).toBe("سلام! چه خبر از تو؟");
     expect(model.generate).toHaveBeenCalledOnce();
     expect(record).toHaveBeenCalledWith(expect.objectContaining({
