@@ -191,7 +191,7 @@ export class ProcessIsolatedPolicyEngine implements PolicyEngine {
         !Number.isSafeInteger(this.killWaitMs) || this.killWaitMs <= 0 || this.killWaitMs > MAX_TIMER_DELAY_MS ||
         !Number.isInteger(this.maxConcurrent) || this.maxConcurrent < 1 || this.maxConcurrent > 64 ||
         !Number.isInteger(this.maxOldSpaceSizeMb) || this.maxOldSpaceSizeMb < 16 || this.maxOldSpaceSizeMb > 4_096) {
-      throw new RangeError("Policy runtime limits must be finite and within configured resource bounds.");
+      throw new RangeError("Policy runtime limits must be finite and positive, and within configured resource bounds.");
     }
   }
 
