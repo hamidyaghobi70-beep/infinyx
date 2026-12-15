@@ -11,6 +11,8 @@
   let activeTenantId = "";
   let pendingRequestId = "";
   let pendingRequestIdentity = "";
+  let pendingTenantId = "";
+  const pendingStorageKey = "rinovyx.hana.pending.v1";
   const history = [];
 
   function addMessage(kind, label, value) {
@@ -24,6 +26,23 @@
     node.append(caption, body);
     messages.append(node);
     messages.scrollTop = messages.scrollHeight;
+  }
+
+  async function requestIdentityFor(message, tenantId) {
+    const bytes = new TextEncoder().encode(JSON.stringify({ message, tenantId }));
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  }
+
+  function persistPendingRequest() {
+    try { sessionStorage.setItem(pendingStorageKey, JSON.stringify({ requestId: pendingRequestId, identity: pendingRequestIdentity, tenantId: pendingTenantId })); } catch { /* Idempotency still applies for this page lifetime. */ }
+  }
+
+  function clearPendingRequest() {
+    pendingRequestId = "";
+    pendingRequestIdentity = "";
+    pendingTenantId = "";
+    try { sessionStorage.removeItem(pendingStorageKey); } catch { /* Storage may be unavailable. */ }
   }
 
   async function initialize() {
@@ -46,8 +65,21 @@
         if (typeof workspace.tenantId !== "string" || typeof workspace.name !== "string") continue;
         const option = document.createElement("option"); option.value = workspace.tenantId; option.textContent = workspace.name; selector.append(option);
       }
+      let savedPending = null;
+      try { savedPending = JSON.parse(sessionStorage.getItem(pendingStorageKey) || "null"); } catch { savedPending = null; }
+      if (savedPending && typeof savedPending.requestId === "string" && /^[0-9a-f-]{36}$/iu.test(savedPending.requestId) &&
+          typeof savedPending.identity === "string" && /^[a-f0-9]{64}$/u.test(savedPending.identity) &&
+          typeof savedPending.tenantId === "string" && workspaces.some(workspace => workspace.tenantId === savedPending.tenantId)) {
+        selector.value = savedPending.tenantId;
+        pendingRequestId = savedPending.requestId;
+        pendingRequestIdentity = savedPending.identity;
+        pendingTenantId = savedPending.tenantId;
+      }
       activeTenantId = selector.value;
-      selector.addEventListener("change", () => { activeTenantId = selector.value; });
+      selector.addEventListener("change", () => {
+        activeTenantId = selector.value;
+        if (pendingTenantId && pendingTenantId !== activeTenantId) clearPendingRequest();
+      });
       selector.hidden = workspaces.length < 2;
       chat.hidden = false;
       status.textContent = "ورود امن برقرار است";
@@ -60,10 +92,13 @@
     event.preventDefault();
     const message = input.value.trim();
     if (!message || busy || !csrfToken || !activeTenantId) return;
-    const requestIdentity = JSON.stringify({ message, tenantId: activeTenantId });
-    if (!pendingRequestId || pendingRequestIdentity !== requestIdentity) {
+    const requestIdentity = await requestIdentityFor(message, activeTenantId);
+    if (!pendingRequestId || pendingRequestIdentity !== requestIdentity || pendingTenantId !== activeTenantId) {
+      clearPendingRequest();
       pendingRequestId = crypto.randomUUID();
       pendingRequestIdentity = requestIdentity;
+      pendingTenantId = activeTenantId;
+      persistPendingRequest();
     }
     busy = true;
     send.disabled = true;
@@ -90,8 +125,7 @@
         throw new Error("اتصال مدل زبانی هنوز روی سرور فعال نشده است؛ برای جلوگیری از نمایش پاسخ ساختگی، فعلاً پاسخی تولید نمی‌کنم.");
       }
       if (response.status === 409) {
-        pendingRequestId = "";
-        pendingRequestIdentity = "";
+        clearPendingRequest();
         throw new Error("درخواست قبلی قبلاً ارسال شده یا در حال پردازش است؛ برای جلوگیری از اجرای تکراری، همان درخواست دوباره اجرا نشد.");
       }
       if (!response.ok || typeof result.reply !== "string" || result.engine !== "language-model") {
@@ -99,8 +133,7 @@
           ? "محدودیت موقت درخواست یا بودجه فعال شده است. کمی بعد دوباره امتحان کن."
           : "فعلاً امکان پاسخ‌گویی وجود ندارد. دوباره تلاش کن.");
       }
-      pendingRequestId = "";
-      pendingRequestIdentity = "";
+      clearPendingRequest();
       addMessage("assistant", "هانا · مدل زبانی", result.reply);
       history.push({ role: "user", content: message }, { role: "assistant", content: result.reply });
       if (history.length > 12) history.splice(0, history.length - 12);
