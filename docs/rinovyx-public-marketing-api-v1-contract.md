@@ -1,6 +1,16 @@
 # RINOVYX Public Marketing API — V1 Product and Engineering Contract
 
-Status: design contract for implementation. This document does not expose a route, issue credentials, activate provider calls, or authorize external production access.
+Status: implementation contract. The draft and operation-status handlers now exist behind an explicit application opt-in; they are disabled by default, no public hostname is activated, no credentials are issued, and external production access is not authorized. Performance reporting remains unimplemented.
+
+## Current implementation boundary
+
+- Implemented: `POST /v1/marketing/drafts` and `GET /v1/operations/{operation_id}` in the opt-in public API router.
+- Not mounted by default: the authenticated app factory requires `publicAgenticApiEnabled: true`; the normal server composition does not enable it.
+- Draft generation uses local deterministic rules only. The remote language-model adapter is deliberately not called from service-key requests until a durable service-credential provider-usage guard is implemented and tested.
+- Per-key and per-tenant PostgreSQL rate limits are currently 30 and 120 requests per minute respectively. These are engineering safety limits, not commercial entitlements.
+- Operation quota admission and durable idempotency are backed by PostgreSQL. Reusing an idempotency key with a different canonical request returns a conflict. The status endpoint reveals only the operation state and timestamp, not payloads or stored output.
+- Caller-supplied product data remains unverified. A supplied price is shape-validated but excluded from generation and never treated as financial evidence.
+- Not implemented: `GET /v1/marketing/performance`, public key-management UI, customer onboarding automation, billing, production DNS, production enablement, SLOs, load test, or external security review.
 
 ## Product promise
 
@@ -36,7 +46,7 @@ Base path: `/v1`.
 ### `POST /v1/marketing/drafts`
 
 Request fields:
-- `product`: name (required), description (optional), category (optional canonical category code), price (optional structured amount/currency), and explicitly supplied attributes.
+- `product`: name (required), description (optional), category (optional category code), optional structured price, and explicitly supplied attributes. The current implementation validates but ignores `price`; it is not included in draft generation.
 
 **Evidence and trust boundary:** every field in `product` is caller-supplied and therefore unverified input, even when the caller labels it as a product fact. The API must preserve that provenance as `request_supplied`/seller-declared, never upgrade it to a platform-verified fact, and never use the supplied price as an authoritative order, payment, commission, refund, or revenue value. These fields may guide draft wording only after safety checks. The public API does not silently resolve private seller-panel products or accept tenant/user identifiers from the caller.
 - `channel`: one of the supported channels.
@@ -62,7 +72,7 @@ Read-only, tenant-scoped summary over supported, validated event records only. I
 
 ### `GET /v1/operations/{operation_id}`
 
-Read-only operation status for safe client recovery: `accepted`, `running`, `completed`, `failed`, or `pending_reconciliation`. A pending reconciliation response must explain that the client should poll the operation status and must not submit a new key to force a duplicate dispatch.
+Read-only operation status for safe client recovery: `accepted`, `running`, `completed`, or `pending_reconciliation`. The current endpoint returns only status and update time. A completed result can be recovered by replaying the original POST with the same idempotency key and identical body. A pending reconciliation response must not be force-redispatched.
 
 ## Error contract
 
@@ -92,7 +102,7 @@ Required codes include:
 
 ## Abuse and reliability controls
 
-- Shared PostgreSQL-backed rate limiting, with independent per-key and per-tenant budgets; fail closed if the limiter cannot establish a safe decision.
+- Shared PostgreSQL-backed rate limiting, with independent per-key (30/minute) and per-tenant (120/minute) budgets in the current opt-in implementation; fail closed if the limiter cannot establish a safe decision.
 - Daily/monthly operation quotas and provider-token reservations are separate controls. Neither is a commercial invoice or billing ledger.
 - Enforce body-size, field-length, variant-count, concurrency, timeout, response-size, and output-token ceilings.
 - Validate and authorize before quota reservation; reserve before dispatch; persist idempotency and operation state durably.
