@@ -25,6 +25,7 @@ export interface CompanionMemoryConsentEvidenceVerifier {
     readonly userId: string;
     readonly characterId: RinovyxCompanionCharacterId;
     readonly action: CompanionMemoryConsentAction;
+    readonly purpose: CompanionMemoryConsentPurpose;
     readonly evidence: unknown;
   }): Promise<boolean>;
 }
@@ -41,6 +42,7 @@ export interface CompanionMemoryConsentCommand {
   readonly userId: string;
   readonly characterId: RinovyxCompanionCharacterId;
   readonly action: CompanionMemoryConsentAction;
+  readonly purpose: CompanionMemoryConsentPurpose;
   /** Opaque evidence issued by the authenticated host after an explicit user interaction. */
   readonly evidence: unknown;
 }
