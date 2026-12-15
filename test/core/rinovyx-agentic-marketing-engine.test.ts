@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { createRinovyxAgenticMarketingEngine, type RinovyxAgenticLedger } from "../../src/core/rinovyx-agentic-marketing-engine.js";
+import { createRinovyxAgenticMarketingEngine, type RinovyxAgenticLedger, type RinovyxAgenticStoredResult } from "../../src/core/rinovyx-agentic-marketing-engine.js";
 
 function fixture() {
+  let stored: RinovyxAgenticStoredResult | null = null;
   const ledger: RinovyxAgenticLedger = {
     reserve: vi.fn(async () => ({ reservationId: "reservation-1" })),
-    settle: vi.fn(async () => undefined),
+    markDispatched: vi.fn(async () => true),
+    complete: vi.fn(async (input) => { stored = { output: input.result, usage: input.usage }; }),
+    getCompleted: vi.fn(async () => stored),
     markUnknown: vi.fn(async () => undefined)
   };
   const execute = vi.fn(async () => ({ output: { caption: "سلام دوست عزیزم" }, usage: { quantity: 1, unit: "operation" as const } }));
@@ -16,13 +19,14 @@ function fixture() {
   return { ledger, execute, engine, principal, request };
 }
 describe("RINOVYX agentic marketing engine product boundary", () => {
-  it("authorizes, reserves usage, executes and settles before exposing output", async () => {
+  it("authorizes, reserves, atomically claims dispatch and persists result before exposing output", async () => {
     const { ledger, execute, engine, principal, request } = fixture();
     const result = await engine.run(principal, request);
-    expect(result.status).toBe("completed");
+    expect(result).toMatchObject({ status: "completed", replayed: false });
     expect(execute).toHaveBeenCalledOnce();
     expect(ledger.reserve).toHaveBeenCalledOnce();
-    expect(ledger.settle).toHaveBeenCalledOnce();
+    expect(ledger.markDispatched).toHaveBeenCalledOnce();
+    expect(ledger.complete).toHaveBeenCalledOnce();
   });
   it("rejects cross-tenant scope before touching quota or execution", async () => {
     const { ledger, execute, engine, principal, request } = fixture();
@@ -43,19 +47,39 @@ describe("RINOVYX agentic marketing engine product boundary", () => {
   it("fails closed when the usage ledger is unavailable", async () => {
     const { ledger, execute, principal, request } = fixture();
     ledger.reserve = vi.fn(async () => { throw new Error("db unavailable"); });
-    const engine = createRinovyxAgenticMarketingEngine({
-      authorize: async () => true, validate: () => true, ledger, execute
-    });
+    const engine = createRinovyxAgenticMarketingEngine({ authorize: async () => true, validate: () => true, ledger, execute });
     expect((await engine.run(principal, request)).status).toBe("pending_reconciliation");
     expect(execute).not.toHaveBeenCalled();
   });
-  it("never dispatches a replayed reservation", async () => {
+  it("replays the persisted result without redispatching", async () => {
     const { ledger, execute, principal, request } = fixture();
     ledger.reserve = vi.fn(async () => ({ reservationId: "reservation-1", replay: true }));
-    const engine = createRinovyxAgenticMarketingEngine({
-      authorize: async () => true, validate: () => true, ledger, execute
-    });
+    ledger.getCompleted = vi.fn(async () => ({ output: { caption: "cached" }, usage: { quantity: 1, unit: "operation" as const } }));
+    const engine = createRinovyxAgenticMarketingEngine({ authorize: async () => true, validate: () => true, ledger, execute });
+    expect(await engine.run(principal, request)).toMatchObject({ status: "completed", replayed: true, output: { caption: "cached" } });
+    expect(execute).not.toHaveBeenCalled();
+    expect(ledger.markDispatched).not.toHaveBeenCalled();
+  });
+  it("does not redispatch a replay whose completed result is not yet recoverable", async () => {
+    const { ledger, execute, principal, request } = fixture();
+    ledger.reserve = vi.fn(async () => ({ reservationId: "reservation-1", replay: true }));
+    const engine = createRinovyxAgenticMarketingEngine({ authorize: async () => true, validate: () => true, ledger, execute });
     expect((await engine.run(principal, request)).status).toBe("pending_reconciliation");
+    expect(execute).not.toHaveBeenCalled();
+  });
+  it("blocks concurrent duplicate dispatch when the atomic claim was already taken", async () => {
+    const { ledger, execute, principal, request } = fixture();
+    ledger.markDispatched = vi.fn(async () => false);
+    const engine = createRinovyxAgenticMarketingEngine({ authorize: async () => true, validate: () => true, ledger, execute });
+    expect((await engine.run(principal, request)).status).toBe("pending_reconciliation");
+    expect(execute).not.toHaveBeenCalled();
+  });
+  it("fails closed on cyclic, non-JSON, or oversized request data before quota reservation", async () => {
+    const { ledger, execute, engine, principal, request } = fixture();
+    const cyclic: Record<string, unknown> = {}; cyclic.self = cyclic;
+    const result = await engine.run(principal, { ...request, input: cyclic });
+    expect(result).toMatchObject({ status: "rejected", code: "INVALID_INPUT" });
+    expect(ledger.reserve).not.toHaveBeenCalled();
     expect(execute).not.toHaveBeenCalled();
   });
   it("marks ambiguous post-dispatch outcomes unknown", async () => {
@@ -67,9 +91,9 @@ describe("RINOVYX agentic marketing engine product boundary", () => {
     expect((await engine.run(principal, request)).status).toBe("pending_reconciliation");
     expect(ledger.markUnknown).toHaveBeenCalledOnce();
   });
-  it("does not return generated output when usage settlement fails", async () => {
+  it("does not return generated output when atomic usage and result persistence fails", async () => {
     const { ledger, principal, request } = fixture();
-    ledger.settle = vi.fn(async () => { throw new Error("settlement failed"); });
+    ledger.complete = vi.fn(async () => { throw new Error("settlement failed"); });
     const engine = createRinovyxAgenticMarketingEngine({
       authorize: async () => true, validate: () => true, ledger,
       execute: async () => ({ output: { secret: "must-not-leak" }, usage: { quantity: 1, unit: "operation" } })
