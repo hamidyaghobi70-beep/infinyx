@@ -220,7 +220,7 @@ function validateRecord(record: AgentTaskRecord): void {
   }
   if (record.reason !== undefined &&
       (typeof record.reason !== "string" || record.reason.length > 512 ||
-       /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/u.test(record.reason))) {
+       /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/u.test(record.reason))) {
     throw new TypeError("Task reason is invalid.");
   }
 }
