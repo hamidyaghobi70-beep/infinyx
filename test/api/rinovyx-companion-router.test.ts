@@ -51,10 +51,17 @@ describe("RINOVYX local companion API", () => {
     ]);
     expect(ario.status).toBe(200);
     expect(rina.status).toBe(200);
-    expect(ario.body.characterId).toBe("hamid");\n    expect(ario.body.characterName).toBe("حمید");\n    expect(rina.body.characterId).toBe("hana");\n    expect(rina.body.characterName).toBe("هانا");\n    expect(ario.body.engine).toBe("local-rules");
+    expect(ario.body.characterId).toBe("hamid");
+    expect(ario.body.characterName).toBe("حمید");
+    expect(rina.body.characterId).toBe("hana");
+    expect(rina.body.characterName).toBe("هانا");
+    expect(ario.body.engine).toBe("local-rules");
     expect(rina.body.engine).toBe("local-rules");
     expect(ario.body.reply).not.toBe(rina.body.reply);
-    const legacy = await request(app).post("/companion/turn").send({ characterId: "ario", message: "سلام" });\n    expect(legacy.status).toBe(200);\n    expect(legacy.body.characterId).toBe("hamid");\n    expect(ario.headers["cache-control"]).toBe("no-store");
+    const legacy = await request(app).post("/companion/turn").send({ characterId: "ario", message: "سلام" });
+    expect(legacy.status).toBe(200);
+    expect(legacy.body.characterId).toBe("hamid");
+    expect(ario.headers["cache-control"]).toBe("no-store");
   });
 
   it("rejects unknown fields and malformed character identifiers", async () => {
