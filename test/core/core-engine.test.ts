@@ -622,3 +622,25 @@ describe("CoreEngine guarded memory capability identity", () => {
     expect(trapCalls).toBe(0);
   });
 });
+
+describe("CoreEngine mis-scoped memory rollback", () => {
+  it("revokes a valid capability returned for the wrong module", async () => {
+    const { GuardedMemoryPort } = await import("../../src/core/guarded-memory-port.js");
+    const { InMemoryMemoryStore } = await import("../../src/core/in-memory-memory-store.js");
+    const { MemoryAccessError } = await import("../../src/core/memory-error.js");
+    const capability = new GuardedMemoryPort({
+      store: new InMemoryMemoryStore(),
+      policy: { evaluate: async () => ({ effect: "deny", reason: "deny" }) },
+      audit: { publishDecision: async () => true, publishFailure: async () => undefined },
+      scope: { tenantId: "tenant", actorId: "actor", moduleId: "wrong-module" }
+    });
+    const engine = new CoreEngine({ memory: () => capability });
+    engine.register({
+      id: "worker",
+      version: "1.0.0",
+      initialize: () => undefined
+    });
+    await expect(engine.initialize()).rejects.toMatchObject({ code: "MODULE_INITIALIZATION_FAILED" });
+    await expect(capability.read({ namespace: "n", key: "k" })).rejects.toBeInstanceOf(MemoryAccessError);
+  });
+});
