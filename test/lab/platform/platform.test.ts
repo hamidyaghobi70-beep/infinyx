@@ -24,7 +24,7 @@ describe("RINOVYX isolated lab platform", () => {
     expect(manager.activeCount).toBe(0);
   });
 
-  it("rejects workspace symlink escapes before writing fixtures", async () => {
+  it.skipIf(process.platform === "win32")("rejects workspace symlink escapes before writing fixtures", async () => {
     const root = await mkdtemp(join(tmpdir(), "rinovyx-lab-symlink-"));
     roots.push(root);
     const manager = await LabWorkspaceManager.create(resolve(root, "workspaces"));
