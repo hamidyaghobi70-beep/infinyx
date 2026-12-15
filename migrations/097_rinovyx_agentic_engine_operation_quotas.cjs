@@ -56,6 +56,7 @@ exports.up = pgm => {
     CREATE FUNCTION public.seed_rinovyx_agentic_engine_quota_policy()
     RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
     SET search_path = pg_catalog, public
+    SET row_security = off
     AS $function$
     BEGIN
       INSERT INTO public.rinovyx_agentic_engine_quota_policies
