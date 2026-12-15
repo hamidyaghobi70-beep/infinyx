@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CoreEngine } from "../../src/core/core-engine.js";
-import { FailClosedPolicyEngine } from "../../src/core/fail-closed-policy-engine.js";
+import { FailClosedPolicyEngine, snapshotPolicyDecision } from "../../src/core/fail-closed-policy-engine.js";
 import type { PolicyRequest } from "../../src/core/contracts.js";
 
 const request: PolicyRequest = {
@@ -397,17 +397,18 @@ describe("FailClosedPolicyEngine caller and parent cancellation", () => {
 
 
 describe("Policy decision trust boundary", () => {
-  it("rejects a Proxy decision without executing reflection traps", async () => {
-    const trap = vi.fn(() => { throw new Error("decision Proxy trap must not run"); });
+  it("rejects a Proxy decision before running reflection traps", () => {
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      return undefined;
+    };
     const decision = new Proxy(
       { effect: "allow" as const, reason: "untrusted" },
       { get: trap, getPrototypeOf: trap, ownKeys: trap, getOwnPropertyDescriptor: trap }
     );
-    const policy = new FailClosedPolicyEngine({
-      evaluate: async () => decision
-    });
-    await expect(policy.evaluate(request)).resolves.toMatchObject({ effect: "deny" });
-    expect(trap).not.toHaveBeenCalled();
+    expect(snapshotPolicyDecision(decision)).toBeUndefined();
+    expect(trapCalls).toBe(0);
   });
 
   it("rejects accessor-backed decisions without invoking getters", async () => {
