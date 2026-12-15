@@ -9,7 +9,7 @@ import { createRinovyxSalesReplySuggestion } from "./rinovyx-sales-assistant.js"
 type Input = Readonly<Record<string, unknown>>;
 const string = (input: Input, key: string, maximum = 1000): string => {
   const value = input[key];
-  if (typeof value !== "string" || value.length > maximum || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(value)) {
+  if (typeof value !== "string" || value.length > maximum || Array.from(value).some((character) => { const code = character.codePointAt(0) ?? 0; return code <= 31 || (code >= 127 && code <= 159); })) {
     throw new TypeError(`Invalid intelligence input: ${key}`);
   }
   return value;
