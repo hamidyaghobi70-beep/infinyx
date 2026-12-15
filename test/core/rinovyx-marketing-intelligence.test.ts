@@ -183,5 +183,25 @@ describe("RINOVYX marketing intelligence", () => {
     expect(Object.getPrototypeOf(result.sourceCounts)).toBeNull();
   });
 
+  it("uses the shared versioned vertical pack and fails closed for unknown categories", () => {
+    const apparel = buildMarketingStrategy({
+      channel: "instagram", productName: "مانتو",
+      evidence: { category: "پوشاک", facts: ["جنس پارچه", "سایز ۳۸", "رنگ مشکی"] }
+    });
+    expect(apparel.verticalId).toBe("apparel");
+    expect(apparel.verticalKnown).toBe(true);
+    expect(apparel.verticalPackVersion).toBe("1.0.0");
+    expect(apparel.requiredEvidence).toEqual([]);
+
+    const unknown = buildMarketingStrategy({
+      channel: "website", productName: "خدمت ناشناخته",
+      evidence: { category: "حوزه تخصصی ناشناخته", facts: ["محصول: خدمت"] }
+    });
+    expect(unknown.verticalId).toBe("general");
+    expect(unknown.verticalKnown).toBe(false);
+    expect(unknown.prohibitedInferences.length).toBeGreaterThan(0);
+    expect(unknown.requiredEvidence).toContain("نوع محصول یا خدمت");
+  });
+
 
 });
