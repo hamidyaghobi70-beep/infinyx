@@ -46,11 +46,11 @@ A character engine may read memory only after its own policy authorizes the turn
 
 ## Durable consent ledger — implemented building block
 
-`VersionedCompanionMemoryConsentStore` stores a versioned append-only event history for the `memory_read` purpose:
+`VersionedCompanionMemoryConsentStore` stores a versioned append-only event history for the independent `memory_read` and `memory_write` purposes:
 
 - Grant and revocation events are written with atomic compare-and-set against the versioned memory contract.
 - Every command requires a host-injected evidence verifier to validate proof of an explicit user action. A request-body boolean is not consent evidence.
-- The active state is determined by the latest valid event. Revocation therefore blocks subsequent reads without deleting the audit history.
+- The active state is determined by the latest valid event for each purpose. Read and write consent are independent; revoking one does not silently grant or revoke the other.
 - The ledger is isolated by tenant, user and canonical character identity, and its reads/writes must pass through the encrypted, guarded memory capability.
 - The history has a hard limit of 256 events. It fails closed when full rather than silently truncating history; archival/retention policy is not yet defined.
 - History retrieval is available to the authenticated host for a future user-facing review surface. The store does not itself expose an HTTP route or UI.
