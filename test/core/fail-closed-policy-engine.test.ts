@@ -497,3 +497,38 @@ describe("Policy cancellation reason trust boundary", () => {
     expect(getterCalls).toBe(0);
   });
 });
+
+describe("Public policy request validator trust boundary", () => {
+  it("rejects accessor-backed request and nested context fields without invoking getters", async () => {
+    const { isValidPolicyRequest } = await import("../../src/core/fail-closed-policy-engine.js");
+    let getterCalls = 0;
+    const accessorRequest = Object.defineProperties({}, {
+      actorId: {
+        enumerable: true,
+        get() {
+          getterCalls += 1;
+          return "actor-1";
+        }
+      },
+      action: { enumerable: true, value: "record.read" },
+      resource: { enumerable: true, value: "record:123" }
+    });
+    const nestedContext = Object.defineProperty({}, "attributes", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return { role: "admin" };
+      }
+    });
+    const nestedAccessorRequest = {
+      actorId: "actor-1",
+      action: "record.read",
+      resource: "record:123",
+      context: nestedContext
+    };
+
+    expect(isValidPolicyRequest(accessorRequest)).toBe(false);
+    expect(isValidPolicyRequest(nestedAccessorRequest)).toBe(false);
+    expect(getterCalls).toBe(0);
+  });
+});
