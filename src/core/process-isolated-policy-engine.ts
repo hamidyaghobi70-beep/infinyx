@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { fork } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { types } from "node:util";
 import { dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { CoreError } from "./core-error.js";
@@ -78,6 +79,41 @@ function makeRecord(
   });
 }
 
+function snapshotProcessOptions(value: unknown): ProcessIsolatedPolicyEngineOptions {
+  if (typeof value !== "object" || value === null || types.isProxy(value) || Array.isArray(value)) {
+    throw new TypeError("Process-isolated policy options must be a plain data record.");
+  }
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError("Process-isolated policy options must be a plain data record.");
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const allowed = new Set([
+    "moduleUrl", "timeoutMs", "terminationGraceMs", "killWaitMs",
+    "maxConcurrent", "maxOldSpaceSizeMb", "onStateChange"
+  ]);
+  const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const key of Reflect.ownKeys(descriptors)) {
+    if (typeof key !== "string" || !allowed.has(key)) {
+      throw new TypeError("Process-isolated policy options contain unsupported properties.");
+    }
+    const descriptor = descriptors[key];
+    if (!descriptor || !descriptor.enumerable ||
+        !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      throw new TypeError("Process-isolated policy options require own enumerable data properties.");
+    }
+    result[key] = descriptor.value;
+  }
+  if (typeof result.moduleUrl !== "string" || result.moduleUrl.length > 4_096) {
+    throw new TypeError("A valid bounded policy evaluator module URL is required.");
+  }
+  if (result.onStateChange !== undefined &&
+      (typeof result.onStateChange !== "function" || types.isProxy(result.onStateChange))) {
+    throw new TypeError("onStateChange must be a non-Proxy function.");
+  }
+  return Object.freeze(result) as ProcessIsolatedPolicyEngineOptions;
+}
+
 function normalizeModuleUrl(value: string): string {
   if (typeof value !== "string" || value.trim().length === 0) {
     throw new TypeError("A policy evaluator module URL is required.");
@@ -141,20 +177,21 @@ export class ProcessIsolatedPolicyEngine implements PolicyEngine {
   private shuttingDown = false;
 
   constructor(options: ProcessIsolatedPolicyEngineOptions) {
-    this.moduleUrl = normalizeModuleUrl(options.moduleUrl);
-    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-    this.terminationGraceMs = options.terminationGraceMs ?? DEFAULT_TERMINATION_GRACE_MS;
-    this.killWaitMs = options.killWaitMs ?? DEFAULT_KILL_WAIT_MS;
-    this.maxConcurrent = options.maxConcurrent ?? DEFAULT_MAX_CONCURRENT;
-    this.maxOldSpaceSizeMb = options.maxOldSpaceSizeMb ?? DEFAULT_MAX_OLD_SPACE_SIZE_MB;
-    this.onStateChange = options.onStateChange;
+    const safeOptions = snapshotProcessOptions(options);
+    this.moduleUrl = normalizeModuleUrl(safeOptions.moduleUrl);
+    this.timeoutMs = safeOptions.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.terminationGraceMs = safeOptions.terminationGraceMs ?? DEFAULT_TERMINATION_GRACE_MS;
+    this.killWaitMs = safeOptions.killWaitMs ?? DEFAULT_KILL_WAIT_MS;
+    this.maxConcurrent = safeOptions.maxConcurrent ?? DEFAULT_MAX_CONCURRENT;
+    this.maxOldSpaceSizeMb = safeOptions.maxOldSpaceSizeMb ?? DEFAULT_MAX_OLD_SPACE_SIZE_MB;
+    this.onStateChange = safeOptions.onStateChange;
 
     if (!Number.isSafeInteger(this.timeoutMs) || this.timeoutMs <= 0 || this.timeoutMs > MAX_TIMER_DELAY_MS ||
         !Number.isSafeInteger(this.terminationGraceMs) || this.terminationGraceMs < 0 || this.terminationGraceMs > MAX_TIMER_DELAY_MS ||
         !Number.isSafeInteger(this.killWaitMs) || this.killWaitMs <= 0 || this.killWaitMs > MAX_TIMER_DELAY_MS ||
-        !Number.isInteger(this.maxConcurrent) || this.maxConcurrent < 1 ||
-        !Number.isInteger(this.maxOldSpaceSizeMb) || this.maxOldSpaceSizeMb < 16) {
-      throw new RangeError("Policy runtime limits must be finite and positive.");
+        !Number.isInteger(this.maxConcurrent) || this.maxConcurrent < 1 || this.maxConcurrent > 64 ||
+        !Number.isInteger(this.maxOldSpaceSizeMb) || this.maxOldSpaceSizeMb < 16 || this.maxOldSpaceSizeMb > 4_096) {
+      throw new RangeError("Policy runtime limits must be finite and within configured resource bounds.");
     }
   }
 
