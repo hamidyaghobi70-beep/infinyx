@@ -110,6 +110,9 @@ These are positive engineering foundations, not proof that every test passes or 
 4. Replaced the obsolete root README with a truthful project and release-status description.
 5. Added `docs/README.md` as a documentation entry point.
 6. Added this exact-snapshot reassessment.
+7. Pinned all first-party GitHub Actions in the seven workflows to immutable commit SHAs resolved from their official v4 refs.
+8. Added `SECURITY.md` and `CONTRIBUTING.md` without inventing a license or assigning unverified code ownership.
+9. Added an evidence-focused pull request template and linked the governance documents from the README and documentation index.
 
 No business logic, financial calculation, database migration, customer-data path, payment behavior, provider activation, production secret, deployment configuration, or existing branch was changed.
 
