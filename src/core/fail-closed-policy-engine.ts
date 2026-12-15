@@ -1,3 +1,4 @@
+import { types } from "node:util";
 import type {
   PolicyCancellationCause,
   PolicyDecision,
@@ -29,6 +30,9 @@ function isSafeData(value: unknown, ancestors = new Set<object>()): boolean {
       typeof value === "undefined") return true;
   if (typeof value === "number") return Number.isFinite(value);
   if (typeof value !== "object" || ancestors.has(value)) return false;
+  // Reject Proxies before Array.isArray(), prototype inspection, or descriptor
+  // reflection so hostile traps cannot run at this trust boundary.
+  if (types.isProxy(value)) return false;
   if (!Array.isArray(value) && !isPlainRecord(value)) return false;
   ancestors.add(value);
   const descriptors = Object.getOwnPropertyDescriptors(value);
