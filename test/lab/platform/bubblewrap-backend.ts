@@ -43,15 +43,14 @@ export function buildBubblewrapArgs(request: LabExecutionRequest, canonicalPaths
     "--proc", "/proc",
     "--tmpfs", "/tmp",
     "--dir", "/workspace",
-    "--bind", canonicalPaths.workspace, "/workspace",
-    "--dir", "/workspace/home"
+    "--bind", canonicalPaths.workspace, "/workspace"
   );
   for (const path of canonicalPaths.readOnly) args.push("--ro-bind", path, path);
   args.push(
     "--chdir", "/workspace",
     "--clearenv",
     "--setenv", "PATH", "/usr/bin:/bin",
-    "--setenv", "HOME", "/workspace/home",
+    "--setenv", "HOME", "/workspace",
     "--setenv", "TMPDIR", "/tmp",
     "--setenv", "LANG", "C.UTF-8"
   );
@@ -95,7 +94,7 @@ export class BubblewrapLabBackend implements LabExecutionBackend {
     if (!workspaceStat.isDirectory()) throw new TypeError("Lab workspace must be a directory.");
     const command = await realpath(request.command);
     const commandStat = await stat(command);
-    if (!commandStat.isFile()) throw new TypeError("Lab command must resolve to a regular executable file.");
+    if (!commandStat.isFile() || (commandStat.mode & 0o111) === 0) throw new TypeError("Lab command must resolve to an executable regular file.");
     const readOnly: string[] = [];
     for (const path of request.readOnlyPaths) {
       if (!isAbsolute(path)) throw new TypeError("Read-only sandbox mounts must use absolute host paths.");
@@ -108,6 +107,9 @@ export class BubblewrapLabBackend implements LabExecutionBackend {
       .some((root) => within(root, command));
     if (!commandMounted) throw new TypeError("Executable is not inside a read-only mounted runtime path.");
 
+    const bwrapCheck = spawnSync(this.bubblewrapPath, ["--version"], { encoding: "utf8", timeout: 2_000 });
+    const prlimitCheck = spawnSync(this.prlimitPath, ["--version"], { encoding: "utf8", timeout: 2_000 });
+    if (bwrapCheck.status !== 0 || prlimitCheck.status !== 0) throw new LabIsolationUnavailableError();
     const limits = resolveLabLimits(request.limits);
     const bwrapArgs = buildBubblewrapArgs(request, { workspace, command, readOnly });
     const prlimitArgs = [
@@ -169,8 +171,8 @@ export class BubblewrapLabBackend implements LabExecutionBackend {
       };
       const onAbort = () => { terminate(); finish(signal?.reason instanceof Error ? signal.reason : new Error("Lab execution cancelled.")); };
       const collect = (target: Buffer[], chunk: Buffer) => {
-        outputBytes += chunk.length;
-        const remaining = Math.max(0, maxOutputBytes - (target.reduce((sum, item) => sum + item.length, 0)));
+        const remaining = Math.max(0, maxOutputBytes - outputBytes);
+        outputBytes += Math.min(chunk.length, remaining);
         if (chunk.length > remaining) {
           if (remaining > 0) target.push(chunk.subarray(0, remaining));
           outputLimitExceeded = true;
@@ -179,6 +181,7 @@ export class BubblewrapLabBackend implements LabExecutionBackend {
       };
       timer = setTimeout(() => { timedOut = true; terminate(); }, timeoutMs);
       signal?.addEventListener("abort", onAbort, { once: true });
+      if (signal?.aborted) { onAbort(); return; }
       child.stdout?.on("data", (chunk: Buffer) => collect(stdout, chunk));
       child.stderr?.on("data", (chunk: Buffer) => collect(stderr, chunk));
       child.once("error", () => finish(new LabIsolationUnavailableError("Sandbox process could not be started.")));
