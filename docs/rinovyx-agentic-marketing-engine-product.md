@@ -1,18 +1,27 @@
 # RINOVYX Agentic Marketing Engine — Product Architecture
 
-Status: core application boundary implemented; adapters and public launch gates remain open.
+Status: reusable core contracts and five-module orchestration are implemented in the feature branch; durable product adapters, external interfaces and public launch gates remain open.
 
 ## Product
 One provider-neutral, multi-tenant agentic marketing engine. RINOVYX is the first-party tenant and reference customer; external businesses can later use the same engine through authenticated dashboard and API products. The engine is owned by RINOVYX; customers receive scoped service access, not source code or access to other tenants.
 
 ## Shared engine capabilities
-- Product evidence and versioned vertical packs.
-- Strategy selection and experiment hypotheses.
-- Persian-first content generation and claim validation.
-- Analytics over authorized, attributable events.
-- Controlled offline evaluation and versioned learning.
-- Workflow orchestration, policy enforcement, recovery and observability.
-- Tenant quotas, usage reservation, settlement and reconciliation.
+- Product evidence with provenance and versioned vertical packs.
+- Goal- and channel-aware marketing strategy.
+- Persian-first content drafting with deterministic claim and safety validation.
+- Performance analytics and experiment evaluation over authorized event data.
+- Controlled offline learning evaluation; no automatic model promotion.
+- Central orchestration, policy enforcement and conservative failure handling.
+- Tenant quotas, usage reservation, settlement and reconciliation contracts.
+
+## Five-module execution
+`RinovyxLocalAgentOrchestrator.runCompleteMarketingCycle` coordinates product evidence, strategy, content, funnel analytics/experiment evaluation and controlled-learning review in one tenant scope. Analytics events and learning feedback must already be loaded through an authenticated tenant-authorized persistence boundary. The cycle drafts and evaluates; it does not publish, message customers or promote a learning candidate.
+
+## Agentic application boundary
+`src/core/rinovyx-agentic-marketing-engine.ts` defines the shared product boundary. It validates tenant/subject scope, rejects non-JSON/cyclic/oversized request data, authorizes before quota reservation, requires an atomic durable dispatch claim, and requires result persistence plus usage settlement before returning output. Replays return the stored result without redispatch; unresolved replays remain pending reconciliation. The injected ledger must implement these atomic guarantees in its database adapter; the interface alone is not proof of durable enforcement.
+
+## Vertical packs
+`src/core/rinovyx-business-profile.ts` provides versioned Persian and canonical English industry labels, required evidence and prohibited inferences. Unknown categories fail closed to a general pack. Packs are policy data, not separate autonomous agents.
 
 ## Interfaces to build
 1. First-party integration: RINOVYX invokes the same application boundary as external tenants.
@@ -27,21 +36,31 @@ One provider-neutral, multi-tenant agentic marketing engine. RINOVYX is the firs
 - Enterprise license, support and isolated deployment.
 - Outcome-linked fee only when attribution, refunds and dispute handling are contractually and technically reliable.
 
+Pricing must follow measured cost per operation, support burden and gross margin. Do not promise unlimited AI usage while provider cost is variable.
+
 ## Security invariants
-- All persisted business data, events, usage and idempotency records are tenant-scoped.
-- Tenant identity must come from authenticated server context, not a caller-controlled request body.
-- Authorization and validation precede quota reservation; reservation precedes execution.
-- Durable idempotency key is scoped to tenant, operation and request fingerprint.
+- All persisted business data, events, usage, result cache and idempotency records are tenant-scoped.
+- Tenant identity comes from authenticated server context, not a caller-controlled request body.
+- Authorization and validation precede quota reservation; quota reservation and an atomic dispatch claim precede execution.
+- Durable idempotency is scoped to tenant, operation, key and canonical request fingerprint.
 - No cross-tenant retrieval, training, analytics or cache reuse.
 - Provider credentials stay server-side; callers cannot supply arbitrary provider URLs or headers.
 - External execution is draft-only by default. Publishing, outbound messaging, payments and refunds need separate permissions and policy gates.
 - Ambiguous outcomes are marked unknown and reconciled; they are never silently retried or refunded.
 - Customer data is excluded from shared model training by default.
 
-## Implemented boundary
-src/core/rinovyx-agentic-marketing-engine.ts provides a provider-neutral application boundary with injected authorization, input validation, durable usage ledger and operation executor. It currently permits only marketing_draft and performance_report operation types. It is not an HTTP API and does not implement external authentication, API key management, database persistence or payment collection.
+## Current implementation boundary
+The application engine and five-module orchestration are code-level foundations in the feature branch. There is not yet a production-ready public HTTP API, external tenant dashboard, customer API-key lifecycle, durable idempotency/result-cache adapter for the new engine, subscription billing or external customer onboarding. The existing PostgreSQL AI-provider usage ledger protects optional model-provider calls; it is not automatically a complete commercial billing ledger for the entire product.
 
-src/core/rinovyx-business-profile.ts provides versioned vertical packs. Existing src/core/rinovyx-growth-engine.ts remains the separate referral/attribution subsystem and is not overwritten.
+`src/core/rinovyx-growth-engine.ts` remains the separate referral/attribution subsystem and is not overwritten.
 
 ## Public launch gates
-PostgreSQL tenant isolation/RLS; concurrent idempotency and cached replay; quota concurrency/reconciliation; API auth and key lifecycle; abuse/rate controls; audit and retention; quality/adversarial tests; measured per-operation cost and sustainable gross margin. No external tenant access before these gates pass.
+- PostgreSQL tenant isolation/RLS for every customer-owned table and result cache.
+- Atomic concurrent idempotency, dispatch claims, cached result replay and conflict detection.
+- Quota concurrency, provider usage reconciliation and commercial billing ledger.
+- API authentication, scoped key lifecycle, rotation and revocation.
+- Abuse controls, rate limits, audit trail, data retention and deletion workflows.
+- Persian content quality, factuality, adversarial and prompt-injection suites.
+- Measured per-operation cost, support cost and sustainable gross margin.
+- External security review and incident/recovery runbooks.
+- No external tenant access until these gates pass.
