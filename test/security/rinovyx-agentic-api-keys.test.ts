@@ -39,8 +39,8 @@ describe("RINOVYX Agentic API key credential boundary", () => {
           scopes: ["marketing.draft"],
           expires_at: "2027-01-01T00:00:00.000Z",
           revoked_at: null
-        }] as Row[];
-        return [{ touched: true }] as Row[];
+        }] as unknown as Row[];
+        return [{ touched: true }] as unknown as Row[];
       }
     }, token, new Date("2026-12-15T00:00:00.000Z"));
     expect(result).toEqual({
@@ -57,8 +57,8 @@ describe("RINOVYX Agentic API key credential boundary", () => {
     const parsed = parseRinovyxAgenticApiKey(token)!;
     const lookup = (row: Record<string, unknown>) => ({
       query: async <Row>(sql: string): Promise<readonly Row[]> => {
-        if (sql.includes("api_key_lookup")) return [row] as Row[];
-        return [{ touched: true }] as Row[];
+        if (sql.includes("api_key_lookup")) return [row] as unknown as Row[];
+        return [{ touched: true }] as unknown as Row[];
       }
     });
     const base = {
