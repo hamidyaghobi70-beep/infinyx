@@ -60,7 +60,7 @@ export function createPostgresRinovyxAgenticLedger(
       return run("marketing.manage", async transaction => {
         const rows = await transaction.query<ReservationRow>(
           `SELECT reservation_id::text, replay
-             FROM public.rinovyx_agentic_engine_reserve($1,$2,$3,$4,$5,$6::uuid)`,
+             FROM public.rinovyx_agentic_engine_reserve_with_quota($1,$2,$3,$4,$5,$6::uuid)`,
           [tenantId, input.operationId, input.idempotencyKey, input.operation, input.fingerprint, randomUUID()]
         );
         const row = rows[0];
