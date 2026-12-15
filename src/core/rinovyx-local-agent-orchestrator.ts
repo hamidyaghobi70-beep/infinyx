@@ -63,16 +63,40 @@ export class RinovyxLocalAgentOrchestrator {
           tenantId: request.evidenceScope.tenantId,
           productId: request.evidenceScope.productId,
           category: request.context.productCategory ?? null,
-          facts: request.context.productDescription?.trim()
-            ? [{
-                key: "توضیحات محصول",
-                value: request.context.productDescription,
-                source: "seller_description",
-                sourceId: "product:" + request.evidenceScope.productId,
-                verification: "seller_declared",
-                observedAt: request.evidenceScope.observedAt
-              }]
-            : []
+          facts: [
+            {
+              key: "نام محصول",
+              value: request.context.productName,
+              source: "platform_record",
+              sourceId: "product:" + request.evidenceScope.productId + ":name",
+              verification: "system_verified",
+              observedAt: request.evidenceScope.observedAt
+            },
+            ...(request.context.productCategory ? [{
+              key: "دسته‌بندی",
+              value: request.context.productCategory,
+              source: "platform_record" as const,
+              sourceId: "product:" + request.evidenceScope.productId + ":category",
+              verification: "system_verified" as const,
+              observedAt: request.evidenceScope.observedAt
+            }] : []),
+            {
+              key: "قیمت ثبت‌شده",
+              value: request.context.priceMinorUnits + " " + (request.context.currencyCode ?? "UNKNOWN"),
+              source: "platform_record",
+              sourceId: "product:" + request.evidenceScope.productId + ":price",
+              verification: "system_verified",
+              observedAt: request.evidenceScope.observedAt
+            },
+            ...(request.context.productDescription?.trim() ? [{
+              key: "توضیحات محصول",
+              value: request.context.productDescription,
+              source: "seller_description" as const,
+              sourceId: "product:" + request.evidenceScope.productId + ":description",
+              verification: "seller_declared" as const,
+              observedAt: request.evidenceScope.observedAt
+            }] : [])
+          ]
         })
       : null;
     const marketingIntelligence = buildMarketingStrategy({
