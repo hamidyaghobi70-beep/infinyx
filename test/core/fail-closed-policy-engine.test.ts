@@ -588,3 +588,36 @@ describe("Policy evaluation options trust boundary", () => {
       .resolves.toEqual({ effect: "allow", reason: "allowed" });
   });
 });
+
+describe("Policy delegate adapter trust boundary", () => {
+  it("rejects proxied delegates before invoking reflection traps", () => {
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("Policy delegate Proxy trap must not execute");
+    };
+    const delegate = new Proxy({
+      evaluate: async () => ({ effect: "allow", reason: "allowed" })
+    }, {
+      get: trap,
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    expect(() => new FailClosedPolicyEngine(delegate as never)).toThrow(/non-Proxy object/i);
+    expect(trapCalls).toBe(0);
+  });
+
+  it("rejects accessor-backed delegate methods without invoking getters", () => {
+    let getterCalls = 0;
+    const delegate = Object.defineProperty({}, "evaluate", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return async () => ({ effect: "allow", reason: "allowed" });
+      }
+    });
+    expect(() => new FailClosedPolicyEngine(delegate as never)).toThrow(/data properties/i);
+    expect(getterCalls).toBe(0);
+  });
+});
