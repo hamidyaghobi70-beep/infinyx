@@ -7,7 +7,9 @@ on:
       - fix/core-engine-shutdown-v4
       - fix/core-engine-shutdown-v5
       - fix/core-engine-shutdown-v6
+      - integration/infinyx-core-runtime-v1
       - work/core-engine-v1-hardening
+      - work/rinovyx-core-engine-completion-20261215
   pull_request:
     branches:
       - foundation/repository-foundation
