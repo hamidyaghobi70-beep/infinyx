@@ -26,7 +26,7 @@
   {
     "id": "production-domain-engines",
     "group": "full-system",
-    "description": "Boots one unified lab composition with the production CoreEngine/AgentModule and all discovered domain engines; reports missing production modules and legacy companion identity explicitly.",
+    "description": "Boots the production CoreEngine, AgentModule and policy-gated Central Intelligence Core with all discovered domain engines; verifies local dispatch and explicit authorization denial.",
     "file": "test/lab/production-domain-engines.test.ts"
   },
   {
