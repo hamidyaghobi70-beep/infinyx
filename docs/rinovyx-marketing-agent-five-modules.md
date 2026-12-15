@@ -57,7 +57,7 @@ Hard rules:
 - Apply the exact opening phrase «سلام دوست عزیزم» where the configured marketing-copy policy requires it.
 - Never invent discounts, scarcity, reviews, guarantees, medical outcomes, certifications, authenticity, delivery promises or customer experiences.
 - Run the same deterministic validation after local and provider-assisted generation.
-- Hana and Hamid are distinct persona policies over shared runtime infrastructure, not separate model deployments.
+- Haniyeh is the single V1 marketing persona over the shared runtime. Hana is the digital host and Hamid is the advisor; neither is an alternate marketing persona or separate model deployment.
 
 Acceptance: blinded Persian evaluator set; factuality and safety as hard gates; channel/voice/distinctiveness scoring; prompt-injection, malformed-output and prohibited-claim regression tests.
 
