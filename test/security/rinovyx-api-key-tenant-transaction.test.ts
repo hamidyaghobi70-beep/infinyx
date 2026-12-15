@@ -14,13 +14,17 @@ const credential = Object.freeze({
   scopes: Object.freeze(["marketing.draft"] as const)
 });
 
-function fakePool(options: { failSql?: string } = {}) {
+function fakePool(options: { failSql?: string; failCode?: string } = {}) {
   const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
   const release = vi.fn();
   const client: TenantSqlClient = {
     query: async <Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]) => {
       calls.push({ sql, values });
-      if (options.failSql === sql) throw new Error("database unavailable");
+      if (options.failSql === sql) {
+        const error = new Error("database unavailable") as Error & { code?: string };
+        if (options.failCode) error.code = options.failCode;
+        throw error;
+      }
       return { rows: [] as Row[], rowCount: 0 };
     },
     release
@@ -95,6 +99,14 @@ describe("RINOVYX API-key tenant transaction boundary", () => {
     )).rejects.toBeInstanceOf(TenantPersistenceError);
     expect(db.calls.at(-1)?.sql).toBe("ROLLBACK");
     expect(db.release).toHaveBeenCalledWith(false);
+  });
+
+  it("preserves only the safe unique-conflict code for idempotency classification", async () => {
+    const db = fakePool({ failSql: "SELECT conflicting_reservation", failCode: "23505" });
+    await expect(withRinovyxApiKeyTenantTransaction(
+      db.pool, credential, "marketing.draft",
+      transaction => transaction.query("SELECT conflicting_reservation")
+    )).rejects.toMatchObject({ databaseCode: "23505" });
   });
 
   it("invalidates the transaction handle after commit", async () => {
