@@ -97,8 +97,7 @@ describe("production RINOVYX domain engines in the local lab", () => {
     await lab.harness.stop();
   });
 
-  it("keeps remaining identity alignment gap explicit", () => {
-    expect(RINOVYX_LAB_INTEGRATION_GAPS).toHaveLength(1);
+  it("confirms all companion identities are canonical in the lab composition", () => {
     expect(RINOVYX_LAB_INTEGRATION_GAPS).toHaveLength(0);
   });
 
