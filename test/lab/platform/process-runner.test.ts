@@ -41,6 +41,15 @@ describe("RINOVYX isolated process runner", () => {
     expect(manager.activeCount).toBe(0);
   });
 
+  it("refuses an in-process backend instead of silently weakening isolation", async () => {
+    const root = await mkdtemp(join(tmpdir(), "rinovyx-lab-process-policy-"));
+    roots.push(root);
+    const manager = await LabWorkspaceManager.create(resolve(root, "workspaces"));
+    const unsafe = { ...new RecordingBackend(), isolationLevel: "process" as const };
+    expect(() => new LabProcessRunner(manager, unsafe)).toThrow("OS isolation backend");
+    expect(manager.activeCount).toBe(0);
+  });
+
   it("rejects malformed process scenario IDs before allocating a workspace", async () => {
     const root = await mkdtemp(join(tmpdir(), "rinovyx-lab-process-invalid-"));
     roots.push(root);
