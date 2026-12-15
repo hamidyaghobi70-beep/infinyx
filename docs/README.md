@@ -4,6 +4,10 @@ This index is the starting point for engineers and reviewers. It distinguishes d
 
 ## Start here
 
+- [Contribution guide](../CONTRIBUTING.md)
+- [Security policy](../SECURITY.md)
+- [Pull request template](../.github/PULL_REQUEST_TEMPLATE.md)
+- [Latest repository engineering reassessment](audits/RINOVYX-REPOSITORY-ENGINEERING-REASSESSMENT-2026-12-15.md)
 1. [Architecture overview](architecture/overview.md)
 2. [Module boundaries](architecture/module-boundaries.md)
 3. [Security baseline](security/security-baseline.md)
