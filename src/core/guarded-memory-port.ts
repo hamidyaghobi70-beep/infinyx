@@ -20,7 +20,7 @@ export const DEFAULT_MEMORY_POLICY_TIMEOUT_MS = 5_000;
 /** Default deadline for publishing one audit event. A timeout refuses an allowed operation. */
 export const DEFAULT_MEMORY_AUDIT_TIMEOUT_MS = 5_000;
 const MAX_TIMEOUT_MS = 2_147_483_647;
-const TIMED_OUT = Symbol("timed out");
+const TIMED_OUT = Symbol("timed out");\nconst memoryCapabilityRevokers = new WeakMap<object, (deadlineAt?: number) => Promise<void>>();
 
 const MAX_SCOPE_SEGMENT_LENGTH = 128;
 const MAX_NAMESPACE_LENGTH = 128;
@@ -110,7 +110,7 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
   readonly #scope: MemoryScope;
   readonly #maxValueBytes: number;
   readonly #policyTimeoutMs: number;
-  readonly #auditTimeoutMs: number;
+  readonly #auditTimeoutMs: number;\n  #revoked = false;\n  readonly #activeOperations = new Set<Promise<void>>();
 
   /** Module identity bound to this capability by the composition root. */
   get scopeModuleId(): string {
@@ -202,7 +202,8 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
     Object.freeze(this);
   }
 
-  async read(address: MemoryAddress): Promise<unknown | null> {
+  read(address: MemoryAddress): Promise<unknown | null> {
+    return this.trackOperation(async () => {
     const target = this.resolve(address);
     await this.authorize("read", target);
 
@@ -214,22 +215,31 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
       }
       return JSON.parse(stored) as unknown;
     });
+    });
   }
 
-  async write(address: MemoryAddress, value: unknown): Promise<void> {
+
+  write(address: MemoryAddress, value: unknown): Promise<void> {
+    return this.trackOperation(async () => {
     const target = this.resolve(address);
     const serialized = this.serialize(value);
     await this.authorize("write", target);
     await this.callStore("write", target, () => this.#store.write(target.inner, serialized));
+    });
   }
 
-  async delete(address: MemoryAddress): Promise<void> {
+
+  delete(address: MemoryAddress): Promise<void> {
+    return this.trackOperation(async () => {
     const target = this.resolve(address);
     await this.authorize("delete", target);
     await this.callStore("delete", target, () => this.#store.delete(target.inner));
+    });
   }
 
-  async readVersioned(address: MemoryAddress): Promise<VersionedMemoryRead> {
+
+  readVersioned(address: MemoryAddress): Promise<VersionedMemoryRead> {
+    return this.trackOperation(async () => {
     const target = this.resolve(address);
     await this.authorize("read", target);
     return this.callStore("read", target, async () => {
@@ -241,13 +251,16 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
       }
       return { exists: true, value: JSON.parse(result.value) as unknown, version: result.version };
     });
+    });
   }
 
-  async writeIf(
+
+  writeIf(
     address: MemoryAddress,
     value: unknown,
     expectedVersion: number
   ): Promise<VersionedMemoryWriteResult> {
+    return this.trackOperation(async () => {
     const target = this.resolve(address);
     const serialized = this.serialize(value);
     assertExpectedVersion(expectedVersion);
@@ -257,12 +270,15 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
       if (!isValidVersionedWriteResult(result)) throw new TypeError("Backing store returned an invalid compare-and-set result.");
       return result;
     });
+    });
   }
 
-  async deleteIf(
+
+  deleteIf(
     address: MemoryAddress,
     expectedVersion: number
   ): Promise<VersionedMemoryDeleteResult> {
+    return this.trackOperation(async () => {
     const target = this.resolve(address);
     assertExpectedVersion(expectedVersion);
     await this.authorize("delete", target);
@@ -271,6 +287,55 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
       if (!isValidVersionedDeleteResult(result)) throw new TypeError("Backing store returned an invalid versioned delete result.");
       return result;
     });
+    });
+  }
+
+
+  private trackOperation<T>(action: () => Promise<T>): Promise<T> {
+    if (this.#revoked) {
+      return Promise.reject(new MemoryAccessError(
+        "MEMORY_CAPABILITY_REVOKED",
+        "Memory capability is closed and no longer accepts operations."
+      ));
+    }
+    let settle!: () => void;
+    const settled = new Promise<void>((resolve) => { settle = resolve; });
+    this.#activeOperations.add(settled);
+    return (async () => {
+      try {
+        return await action();
+      } finally {
+        this.#activeOperations.delete(settled);
+        settle();
+      }
+    })();
+  }
+
+  private async revokeAndDrain(deadlineAt?: number): Promise<void> {
+    this.#revoked = true;
+    const drain = (async () => {
+      while (this.#activeOperations.size > 0) {
+        await Promise.all([...this.#activeOperations]);
+      }
+    })();
+    if (deadlineAt === undefined || this.#activeOperations.size === 0) {
+      await drain;
+      return;
+    }
+    const remainingMs = Math.max(0, deadlineAt - performance.now());
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        drain,
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => reject(new Error(
+            "Module memory operations did not drain before the shutdown deadline."
+          )), remainingMs);
+        })
+      ]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
   }
 
   private requireVersionedStore(): VersionedMemoryPort {
@@ -521,4 +586,15 @@ function normalizeDecision(result: unknown): NormalizedDecision {
     return { effect: "deny", reason: "Policy returned an invalid decision." };
   }
   return { effect, reason };
+}
+
+
+/** Permanently closes a module memory capability and waits for admitted operations. */
+export async function revokeGuardedMemoryPort(
+  port: GuardedMemoryPort,
+  deadlineAt?: number
+): Promise<void> {
+  const revoke = memoryCapabilityRevokers.get(port);
+  if (!revoke) throw new TypeError("Unknown guarded memory capability.");
+  await revoke(deadlineAt);
 }
