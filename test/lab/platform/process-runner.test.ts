@@ -46,7 +46,7 @@ describe("RINOVYX isolated process runner", () => {
     roots.push(root);
     const manager = await LabWorkspaceManager.create(resolve(root, "workspaces"));
     const unsafe = { ...new RecordingBackend(), isolationLevel: "process" as const };
-    expect(() => new LabProcessRunner(manager, unsafe)).toThrow("OS isolation backend");
+    expect(() => new LabProcessRunner(manager, unsafe)).toThrow("operating-system isolation backend");
     expect(manager.activeCount).toBe(0);
   });
 
