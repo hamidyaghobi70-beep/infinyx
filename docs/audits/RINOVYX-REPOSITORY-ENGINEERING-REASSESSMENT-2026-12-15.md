@@ -116,7 +116,41 @@ These are positive engineering foundations, not proof that every test passes or 
 
 No business logic, financial calculation, database migration, customer-data path, payment behavior, provider activation, production secret, deployment configuration, or existing branch was changed.
 
-## 5. Verification still required
+## 5. Remaining risks outside this PR
+
+These items remain open and must not be interpreted as fixed by the repository-hygiene changes above.
+
+### P1 — Branch protection and required checks
+
+The active default-branch ruleset requires pull requests, signed commits and linear history, and prevents deletion/non-fast-forward updates. It does not currently require named CI status checks, and it requires zero approving reviews. The active development branch is not protected by a matching ruleset.
+
+No mandatory human approval gate was added. Required CI checks should still be configured for the canonical integration branch once the exact job names and branch target are settled. The available GitHub connection did not expose a ruleset-write operation, so this could not be changed here.
+
+### P1 — Branch and PR lifecycle remains unresolved
+
+At least 300 branch references and 197 open issues were visible during this review. The branch list contains active feature work, integration bases, historical audit records and potentially unique migration history. No branch or issue was deleted or closed. A dependency inventory and exact-commit comparison are required before any archival or deletion.
+
+### P2 — Financial acceptance edge cases remain incomplete
+
+The earlier repository audit identified missing PostgreSQL-backed cases for mixed-category commission assessment, every approved category rate, non-zero discounts and gross-before-discount basis when introduced, idempotency-digest mismatch, concurrent stock changes, and transaction rollback. This PR changes no financial business logic or acceptance tests; those cases remain separate engineering work.
+
+### P2 — Lint and coverage gates remain absent
+
+The package exposes typecheck, build, unit/API, process and migration checks, but no repository lint command or coverage threshold. A reliable coverage baseline and a chosen lint toolchain are needed before introducing gates. No arbitrary percentage threshold was added.
+
+### P2 — Legal and ownership metadata remains incomplete
+
+`SECURITY.md` and `CONTRIBUTING.md` are now present. A `LICENSE` was not invented because the owner must make the legal licensing decision. A `CODEOWNERS` file was not added because path ownership has not been confirmed.
+
+### P1 — Full application security audit is not complete
+
+This reassessment is not a route-by-route or database security certification. A separate exact-head audit is still required for authentication/authorization and tenant scoping on every route; PostgreSQL RLS and SECURITY DEFINER grants; financial invariants and migration rollback; private object storage; agent/provider authority; logging, secrets, rate limits and trusted-proxy assumptions; and backup/restore and operational recovery.
+
+### P1 — Do not merge the full product history into `main` blindly
+
+The current development line and `main` are highly divergent (3,924 commits ahead and 14 behind at the reviewed comparison). Existing branch-model documentation treats `main` as a preserved historical foundation. This PR targets the active feature line only. Selecting a canonical integration/release branch and reconciling migration history remains a separate decision.
+
+## 6. Verification still required
 
 - Run the exact branch's CI workflow, including typecheck, build, unit/API tests, process tests, migration checks, PostgreSQL integration, historical migration upgrade, dependency audit, and Keycloak/BFF interoperability.
 - Run the browser E2E workflow on the exact PR head.
