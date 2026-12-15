@@ -32,7 +32,7 @@ const SOURCES = new Set<RinovyxAcquisitionSource>(["manual", "instagram", "websi
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
 
 function validInstant(value: string): number {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?(Z|([+-])(\\d{2}):(\\d{2}))$/u.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?(Z|([+-])(\d{2}):(\d{2}))$/u.exec(value);
   if (!match) {
     throw new TypeError("Acquisition timestamps must be offset-aware ISO date-times.");
   }
