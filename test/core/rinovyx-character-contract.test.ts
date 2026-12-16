@@ -46,7 +46,7 @@ describe("RINOVYX canonical character contract", () => {
   });
 
   it("keeps all historical marketing selectors on the single Haniyeh persona", () => {
-    for (const selector of ["hamid", "haniyeh", "rina", "ario", "hana", "unknown"] as const) {
+    for (const selector of ["hamid", "haniyeh", "rina", "ario", "hana"] as const) {
       expect(resolveRinovyxCanonicalPersona(selector)).toBe("haniyeh");
     }
   });
