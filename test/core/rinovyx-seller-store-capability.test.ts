@@ -47,6 +47,9 @@ function database() {
       if (sql.includes("FROM tenants WHERE id = $1")) {
         return { rows: [profile as Row], rowCount: 1 };
       }
+      if (sql.includes("UPDATE tenants SET")) {
+        return { rows: [{ id: "tenant-a" } as Row], rowCount: 1 };
+      }
       if (sql.includes("UPDATE products") && sql.includes("SET")) {
         return { rows: [{ product_id: "00000000-0000-4000-8000-000000000101" } as Row], rowCount: 1 };
       }
@@ -140,6 +143,56 @@ describe("RINOVYX Core seller-store capability", () => {
       )
     ).rejects.toBeInstanceOf(RinovyxSellerStoreCapabilityUnavailableError);
     expect(db.releaseCount).toBe(4);
+  });
+
+  it("updates only allow-listed store profile fields inside the live tenant transaction", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    const db = database();
+
+    await expect(
+      withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+        capability.port.updateProfile(transaction, principal, [
+          { field: "name", value: "Updated Pilot Store" }
+        ])
+      )
+    ).rejects.toBeInstanceOf(RinovyxSellerStoreCapabilityUnavailableError);
+
+    await core.initialize();
+    await core.start();
+    const updated = await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.updateProfile(transaction, principal, [
+        { field: "name", value: "Updated Pilot Store" },
+        { field: "businessDescription", value: "Small home business" }
+      ])
+    );
+
+    expect(updated).toBe(true);
+    const query = db.calls.find(call => call.sql.includes("UPDATE tenants SET"));
+    expect(query?.sql).toContain("name = $1");
+    expect(query?.sql).toContain("business_description = $2");
+    expect(query?.sql).toContain("WHERE id = $3");
+    expect(query?.values).toEqual(["Updated Pilot Store", "Small home business", "tenant-a"]);
+
+    await expect(
+      withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+        capability.port.updateProfile(transaction, principal, [
+          { field: "name", value: " " }
+        ])
+      )
+    ).rejects.toThrow("Store name is invalid.");
+    expect(db.calls.filter(call => call.sql.includes("UPDATE tenants SET"))).toHaveLength(1);
+
+    await core.stop();
+    await expect(
+      withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+        capability.port.updateProfile(transaction, principal, [
+          { field: "name", value: "After stop" }
+        ])
+      )
+    ).rejects.toBeInstanceOf(RinovyxSellerStoreCapabilityUnavailableError);
+    expect(db.calls.filter(call => call.sql.includes("UPDATE tenants SET"))).toHaveLength(1);
   });
 
   it("reads the bounded product catalogue using the live tenant transaction", async () => {
