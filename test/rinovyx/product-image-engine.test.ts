@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   normalizeProductImage,
   readSupportedSourceWebpDimensions,
+  isStructurallyValidCanonicalWebp,
   ProductImageProcessingBusyError,
   ProductImageRejectedError,
   type DecodedImageMetadata,
@@ -68,6 +69,7 @@ describe("RINOVYX canonical product image engine", () => {
     source.writeUInt32LE(source.length - 8, 4);
 
     expect(readSupportedSourceWebpDimensions(source)).toEqual({ width: 800, height: 600 });
+    expect(isStructurallyValidCanonicalWebp(source)).toBe(false);
 
     const animated = Buffer.from(source);
     animated[20] = 0x2e;
