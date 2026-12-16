@@ -86,6 +86,16 @@ export interface RinovyxSellerStoreCapabilityPort {
     product: RinovyxSellerProductCreate
   ): Promise<void>;
   /**
+   * Archive or restore a product inside the already-authorized tenant
+   * transaction. Capacity policy remains in the application route.
+   */
+  archiveProduct(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    productId: string,
+    archived: boolean
+  ): Promise<boolean>;
+  /**
    * Update only explicitly supported product fields inside the caller's
    * already-authorized tenant transaction.
    */
@@ -216,6 +226,31 @@ export function createRinovyxSellerStoreCapability(): {
            product.stockQuantity, availabilityStatus]
         );
       }
+    },
+    async archiveProduct(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      productId: string,
+      archived: boolean
+    ) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(productId)) {
+        throw new TypeError("productId must be a UUID.");
+      }
+      if (typeof archived !== "boolean") {
+        throw new TypeError("archived must be a boolean.");
+      }
+      const rows = await transaction.query<{ product_id: string }>(
+        `UPDATE products
+            SET archived_at = CASE WHEN $1::boolean THEN COALESCE(archived_at, now())
+                                   ELSE NULL END,
+                updated_at = now()
+          WHERE tenant_id = $2 AND product_id = $3::uuid
+        RETURNING product_id::text AS product_id`,
+        [archived, context.tenantId, productId]
+      );
+      return rows.length === 1;
     },
     async updateProduct(
       transaction: TenantTransaction,
