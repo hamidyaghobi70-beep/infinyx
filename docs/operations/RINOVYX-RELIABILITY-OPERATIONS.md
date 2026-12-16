@@ -25,9 +25,11 @@ Readiness is deliberately fail-closed. The authenticated server runtime wires `r
 
 The current default server still serves the legacy `/health` response. Do not configure an orchestrator to interpret that endpoint as database readiness.
 
+The legacy and explicit health endpoints are excluded from the general per-IP API rate limit so frequent orchestrator probes cannot consume the public request budget or be mistaken for service failure. This exemption is limited to the exact `/health`, `/health/live` and `/health/ready` paths; it does not exempt application API routes.
+
 ### Logging and sensitive data
 
-The Pino logger redacts authorization, cookie and API-key headers, common credential fields, token fields, and nested secret-like fields. Redaction is defense in depth, not permission to log request bodies or connection strings.
+The Pino logger recursively redacts sensitive field names at every depth, including nested objects and arrays and common snake_case/camelCase variants (for example password, access/refresh tokens, client secrets, API keys, authorization and cookies). Non-plain values such as Date and Buffer objects are preserved. Redaction is defense in depth, not permission to log request bodies or connection strings.
 
 Operational logging rules:
 
@@ -102,7 +104,7 @@ Alerts must have an owner, severity, runbook link, deduplication key and recover
 
 **Status: CI disposable-database rehearsal added; real Staging rehearsal remains blocked.**
 
-The `PostgreSQL Disposable Backup and Restore Rehearsal` CI job creates two isolated databases on an ephemeral PostgreSQL 16 service, writes synthetic fixture rows, performs a custom-format `pg_dump`, restores with `pg_restore`, verifies restored fixture content, records a SHA-256 checksum and elapsed time, and drops both databases on exit. This demonstrates that the repository's backup/restore toolchain works against disposable PostgreSQL; it does not prove backup freshness, retention, encryption, RPO or RTO for a separately operated Staging database.
+The `PostgreSQL Disposable Backup and Restore Rehearsal` CI job creates a random one-run marker in the ephemeral PostgreSQL 16 service, then passes that marker to the rehearsal container. Before any destructive database command, the script verifies that the exact marker exists in the connected `postgres` database, in addition to checking the expected CI environment and connection settings. It then creates two isolated databases, writes synthetic fixture rows, performs a custom-format `pg_dump`, restores with `pg_restore`, verifies restored fixture content, records a SHA-256 checksum and elapsed time, and drops both test databases on exit. The random marker makes environment-variable imitation alone insufficient to pass the guard. This demonstrates that the repository's backup/restore toolchain works against disposable PostgreSQL; it does not prove backup freshness, retention, encryption, RPO or RTO for a separately operated Staging database.
 
 Before Staging approval, the database owner must provide a disposable PostgreSQL target and approved test credentials. Perform the rehearsal only against a newly created disposable database, never the persistent Staging or Production database.
 
