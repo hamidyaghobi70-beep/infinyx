@@ -1808,7 +1808,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(product.status).toBe(201);
     const productId = product.body.productId as string;
 
-    const customer = await request(app).post("/store/customers").query({ tenantId: tenantA })
+    const customer = await request(app).post("/api/store/customers").query({ tenantId: tenantA })
       .send({
         recordType: "customer",
         name: "E2E Sample Customer",
@@ -1821,7 +1821,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const customerId = customer.body.customerId as string;
 
     const dueAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-    const followUp = await request(app).post("/store/follow-ups").query({ tenantId: tenantA })
+    const followUp = await request(app).post("/api/store/follow-ups").query({ tenantId: tenantA })
       .send({
         customerId,
         title: "E2E customer follow-up",
@@ -1831,7 +1831,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(followUp.status).toBe(201);
     expect(followUp.body.followUpId).toMatch(/^[0-9a-f-]{36}$/iu);
 
-    const order = await request(app).post("/store/orders").query({ tenantId: tenantA })
+    const order = await request(app).post("/api/store/orders").query({ tenantId: tenantA })
       .send({
         customerId,
         notes: "E2E_PRIVATE_ORDER_NOTE",
@@ -1840,7 +1840,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(order.status).toBe(201);
     const orderId = order.body.orderId as string;
 
-    const confirmation = await request(app).post(`/store/orders/${orderId}/confirm`)
+    const confirmation = await request(app).post(`/api/store/orders/${orderId}/confirm`)
       .query({ tenantId: tenantA }).send({});
     expect(confirmation.status).toBe(200);
 
