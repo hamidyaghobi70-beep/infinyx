@@ -8,6 +8,7 @@ on:
       - feat/rinovyx-marketing-llm-provider-20261214
       - feat/rinovyx-marketing-llm-quality-20261214
       - feat/rinovyx-marketing-intelligence-20261215
+      - feat/rinovyx-hanieh-marketing-persona-20261215
       - feat/rinovyx-marketing-agent-final-copy-20261214
       - feat/rinovyx-marketing-agent-strategy-engine-20261213
   pull_request:
@@ -18,6 +19,7 @@ on:
       - feat/rinovyx-marketing-agent-auto-review-20261214
       - feat/rinovyx-marketing-llm-provider-20261214
       - feat/rinovyx-marketing-llm-quality-20261214
+      - feat/rinovyx-marketing-intelligence-20261215
       - integration/rinovyx-v1-staging-*
     paths:
       - "src/core/rinovyx-marketing-agent.ts"
@@ -70,6 +72,12 @@ on:
       - "docs/openapi/rinovyx-public-marketing-api-v1.yaml"
       - "src/core/rinovyx-local-agent-orchestrator.ts"
       - "src/core/rinovyx-marketing-language-model.ts"
+      - "src/core/rinovyx-hanieh-marketing-agent.ts"
+      - "src/core/rinovyx-marketing-persona.ts"
+      - "src/core/rinovyx-marketing-engine.ts"
+      - "docs/rinovyx-marketing-agent-architecture.md"
+      - "docs/rinovyx-marketing-architecture-decisions.md"
+      - "docs/rinovyx-marketing-agent-five-modules.md"
       - "src/core/rinovyx-marketing-language-provider.ts"
       - "src/api/rinovyx-marketing-agent-router.ts"
       - "src/agent/postgres-ai-provider-usage-ledger.ts"
