@@ -160,8 +160,8 @@ export function readSupportedSourceWebpDimensions(bytes: Buffer): { readonly wid
       height = 1 + bytes.readUIntLE(payloadStart + 7, 3);
       extended = true;
     } else if (type === "ALPH") {
-      if (!extended || alphaSeen || imageSeen || length < 1 ||
-          (flags & 0x10) === 0 || (bytes[payloadStart]! & 0xc0) !== 0) return null;
+      if (!extended || alphaSeen || imageSeen || length < 2 ||
+          (flags & 0x10) === 0 || (bytes[payloadStart]! & 0xc3) !== 0) return null;
       alphaSeen = true;
     } else if (type === "VP8 ") {
       const frameTag = bytes[payloadStart]! |
@@ -264,8 +264,8 @@ export function isStructurallyValidCanonicalWebp(bytes: Buffer): boolean {
       canvasHeight = 1 + bytes.readUIntLE(payloadStart + 7, 3);
       extendedHeaderSeen = true;
     } else if (type === "ALPH") {
-      if (!extendedHeaderSeen || alphaChunkSeen || imageChunkSeen || length < 1 ||
-          (bytes[20]! & 0x10) === 0 || (bytes[payloadStart]! & 0xc0) !== 0) return false;
+      if (!extendedHeaderSeen || alphaChunkSeen || imageChunkSeen || length < 2 ||
+          (bytes[20]! & 0x10) === 0 || (bytes[payloadStart]! & 0xc3) !== 0) return false;
       alphaChunkSeen = true;
     } else if (type === "VP8 ") {
       const frameTag = bytes[payloadStart]! |
