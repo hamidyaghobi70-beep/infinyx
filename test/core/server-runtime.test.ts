@@ -295,6 +295,8 @@ describe("server shutdown runtime", () => {
 
     await expect(setup.start()).rejects.toBe(failure);
     expect(onCoreStarted).not.toHaveBeenCalled();
+    expect(setup.core.stop).toHaveBeenCalledOnce();
+    expect(setup.exit).toHaveBeenCalledWith(1);
     expect(setup.listen).not.toHaveBeenCalled();
   });
 
@@ -307,6 +309,11 @@ describe("server shutdown runtime", () => {
     await expect(setup.start()).rejects.toBe(failure);
     expect(setup.core.start).toHaveBeenCalledOnce();
     expect(setup.core.stop).toHaveBeenCalledOnce();
+    expect(setup.exit).toHaveBeenCalledWith(1);
+    const [stopOptions] = setup.stop.mock.calls[0] as [
+      { readonly deadlineAtMonotonic?: number } | undefined
+    ];
+    expect(stopOptions?.deadlineAtMonotonic).toEqual(expect.any(Number));
     expect(setup.listen).not.toHaveBeenCalled();
   });
 
