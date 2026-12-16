@@ -1,0 +1,131 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  normalizeProductImage,
+  ProductImageRejectedError,
+  type DecodedImageMetadata,
+  type ImageCodec,
+  type ImageCodecPipeline
+} from "../../src/rinovyx/images/product-image-engine.js";
+
+function codecFor(metadataQueue: DecodedImageMetadata[], output = Buffer.from("RIFF-webp-canonical")) {
+  const calls: Array<{ method: string; args?: unknown }> = [];
+  const pipeline: ImageCodecPipeline = {
+    metadata: vi.fn(async () => { calls.push({ method: "metadata" }); return metadataQueue.shift() ?? { format: "webp", width: 800, height: 600 }; }),
+    timeout: vi.fn((args) => { calls.push({ method: "timeout", args }); return pipeline; }),
+    rotate: vi.fn(() => { calls.push({ method: "rotate" }); return pipeline; }),
+    resize: vi.fn((args) => { calls.push({ method: "resize", args }); return pipeline; }),
+    webp: vi.fn((args) => { calls.push({ method: "webp", args }); return pipeline; }),
+    toBuffer: vi.fn(async () => output)
+  };
+  const codec = vi.fn((_input: Buffer, _options: Parameters<ImageCodec>[1]) => pipeline) as ImageCodec;
+  return { codec, pipeline, calls };
+}
+
+describe("RINOVYX canonical product image engine", () => {
+  it("decodes, rotates, bounds and re-encodes a JPEG as canonical WebP", async () => {
+    const { codec, pipeline, calls } = codecFor([
+      { format: "jpeg", width: 4_000, height: 3_000, pages: 1 },
+      { format: "webp", width: 2_048, height: 1_536, pages: 1 }
+    ]);
+    const result = await normalizeProductImage(Buffer.from("jpeg-input"), codec);
+
+    expect(result.contentType).toBe("image/webp");
+    expect(result.extension).toBe("webp");
+    expect(result.width).toBe(2_048);
+    expect(result.height).toBe(1_536);
+    expect(result.byteSize).toBe(result.bytes.length);
+    expect(result.sha256).toMatch(/^[a-f0-9]{64}$/u);
+    expect(calls.map((call) => call.method)).toEqual(["timeout", "metadata", "rotate", "resize", "webp", "timeout", "metadata"]);
+    expect(calls[0]?.args).toEqual({ seconds: 15 });
+    expect(calls[5]?.args).toEqual({ seconds: 15 });
+    expect(pipeline.toBuffer).toHaveBeenCalledOnce();
+    expect(codec).toHaveBeenCalledWith(expect.any(Buffer), expect.objectContaining({
+      failOn: "warning",
+      limitInputPixels: 40_000_000,
+      animated: true
+    }));
+  });
+
+  it("rejects empty and oversized source buffers before invoking the decoder", async () => {
+    const { codec } = codecFor([]);
+    await expect(normalizeProductImage(Buffer.alloc(0), codec)).rejects.toMatchObject({
+      reason: "empty_input"
+    });
+    await expect(normalizeProductImage(Buffer.alloc(5 * 1024 * 1024 + 1), codec)).rejects.toMatchObject({
+      reason: "input_too_large"
+    });
+    expect(codec).not.toHaveBeenCalled();
+  });
+
+  it("rejects unsupported decoded formats even when the upload extension might look valid", async () => {
+    const { codec } = codecFor([{ format: "svg", width: 10, height: 10 }]);
+    await expect(normalizeProductImage(Buffer.from("payload"), codec)).rejects.toMatchObject({
+      reason: "unsupported_format"
+    });
+  });
+
+  it("rejects pixel bombs and malformed dimensions", async () => {
+    const pixelBomb = codecFor([{ format: "png", width: 10_000, height: 10_000 }]);
+    await expect(normalizeProductImage(Buffer.from("payload"), pixelBomb.codec)).rejects.toMatchObject({
+      reason: "pixel_limit_exceeded"
+    });
+
+    const malformed = codecFor([{ format: "png", width: 0, height: 10 }]);
+    await expect(normalizeProductImage(Buffer.from("payload"), malformed.codec)).rejects.toMatchObject({
+      reason: "invalid_dimensions"
+    });
+  });
+
+  it("rejects animated and multi-page image inputs", async () => {
+    const animated = codecFor([{ format: "webp", width: 100, height: 100, pages: 3, isAnimated: true }]);
+    await expect(normalizeProductImage(Buffer.from("payload"), animated.codec)).rejects.toMatchObject({
+      reason: "animated_image"
+    });
+  });
+
+  it("classifies decoder-native timeouts distinctly", async () => {
+    const { codec, pipeline } = codecFor([
+      { format: "jpeg", width: 100, height: 100 }
+    ]);
+    vi.mocked(pipeline.toBuffer).mockRejectedValueOnce(new Error("Vips operation timeout"));
+    await expect(normalizeProductImage(Buffer.from("payload"), codec)).rejects.toMatchObject({
+      reason: "processing_timeout"
+    });
+  });
+
+
+  it("classifies metadata parsing timeouts distinctly", async () => {
+    const { codec, pipeline } = codecFor([]);
+    vi.mocked(pipeline.metadata).mockRejectedValueOnce(new Error("Vips metadata timeout"));
+    await expect(normalizeProductImage(Buffer.from("payload"), codec)).rejects.toMatchObject({
+      reason: "processing_timeout"
+    });
+  });
+
+  it("rejects canonical outputs above the storage ceiling", async () => {
+    const hugeOutput = Buffer.alloc(5 * 1024 * 1024 + 1);
+    const { codec } = codecFor([{ format: "png", width: 100, height: 100 }], hugeOutput);
+    await expect(normalizeProductImage(Buffer.from("payload"), codec)).rejects.toMatchObject({
+      reason: "output_too_large"
+    });
+  });
+
+  it("rejects a WebP encoder result that violates the canonical output dimensions", async () => {
+    const { codec } = codecFor([
+      { format: "png", width: 5_000, height: 5_000 },
+      { format: "webp", width: 4_096, height: 2_048 }
+    ]);
+    await expect(normalizeProductImage(Buffer.from("payload"), codec)).rejects.toMatchObject({
+      reason: "decode_failed"
+    });
+  });
+
+  it("fails closed when the decoder reports corrupt content", async () => {
+    const codec = vi.fn(() => {
+      throw new Error("corrupt input");
+    }) as unknown as ImageCodec;
+    await expect(normalizeProductImage(Buffer.from("payload"), codec)).rejects.toBeInstanceOf(
+      ProductImageRejectedError
+    );
+  });
+});
