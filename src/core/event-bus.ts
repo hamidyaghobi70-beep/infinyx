@@ -22,6 +22,7 @@ export class InMemoryEventBus implements EventBusPort {
   private readonly activeDeliveries = new Set<Promise<void>>();
 
   subscribe<TPayload>(type: string, handler: EventHandler<TPayload>): () => void {
+    if (this.closed) throw new Error("Event bus is closed to new subscriptions.");
     validateEventType(type);
     if (typeof handler !== "function" || types.isProxy(handler)) {
       throw new TypeError("Event handler must be a non-Proxy function.");
