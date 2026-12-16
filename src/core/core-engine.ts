@@ -405,8 +405,10 @@ export class CoreEngine {
           timer = setTimeout(() => {
             const pendingIndex = work.findIndex((_item, index) => !settled.has(index));
             if (pendingIndex < 0) return;
+            const pendingWork = work[pendingIndex];
+            if (pendingWork === undefined) return;
             reject(new CoreError(
-              work[pendingIndex].code,
+              pendingWork.code,
               "Runtime shutdown work did not settle before the rollback deadline; module cleanup was not started."
             ));
           }, Math.max(0, deadlineAt - performance.now()));
