@@ -126,11 +126,11 @@ describe("RINOVYX canonical product image engine", () => {
     const gate = new Promise<void>(resolve => { release = resolve; });
     const first = codecFor([{ format: "png", width: 10, height: 10 }]);
     const second = codecFor([{ format: "png", width: 10, height: 10 }]);
-    vi.mocked(first.pipeline.metadata).mockImplementation(async () => {
+    vi.mocked(first.pipeline.metadata).mockImplementationOnce(async () => {
       await gate;
       return { format: "png", width: 10, height: 10 };
     });
-    vi.mocked(second.pipeline.metadata).mockImplementation(async () => {
+    vi.mocked(second.pipeline.metadata).mockImplementationOnce(async () => {
       await gate;
       return { format: "png", width: 10, height: 10 };
     });
