@@ -49,5 +49,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain("pendingMarketingRequest.fingerprint");
     expect(page.text).toContain("activeMarketingRequest");
     expect(page.text).toContain("pendingMarketingRequest===activeMarketingRequest");
+    expect(page.text).toContain("const currentFormData=new FormData(form)");
+    expect(page.text).toContain("currentFingerprint!==requestFingerprint");
+    expect(page.text).toContain("مشخصات محصول یا هدف تغییر کرد");
   });
 });
