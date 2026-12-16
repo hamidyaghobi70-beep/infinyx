@@ -3,6 +3,7 @@ import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
 import type { RinovyxOrderReadCapabilityPort } from "../../src/core/rinovyx-order-read-capability.js";
+import type { RinovyxOrderDraftCapabilityPort } from "../../src/core/rinovyx-order-draft-capability.js";
 import { encryptBuyerContact } from "../../src/security/rinovyx-buyer-contact-encryption.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
@@ -136,7 +137,7 @@ function createSellerPaymentAttestationPool() {
   };
 }
 
-async function appWithPool(pool: unknown, orderReadCapability?: RinovyxOrderReadCapabilityPort) {
+async function appWithPool(\n  pool: unknown, orderReadCapability?: RinovyxOrderReadCapabilityPort,\n  orderDraftCapability?: RinovyxOrderDraftCapabilityPort\n) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
     audience: "infinyx-test",
@@ -149,7 +150,7 @@ async function appWithPool(pool: unknown, orderReadCapability?: RinovyxOrderRead
     next();
   });
   app.use(express.json());
-  app.use(createRinovyxOrderRouter(pool as never, orderReadCapability));
+  app.use(createRinovyxOrderRouter(pool as never, orderReadCapability, orderDraftCapability));
   return app;
 }
 async function appWithPrincipal() { return appWithPool(unusedPool); }
@@ -231,6 +232,34 @@ describe("RINOVYX Order API boundary", () => {
     expect(forgedCampaign.status).toBe(400);
     expect(forgedCampaign.body).toEqual({ error: "invalid_order_fields" });
     expect(malformed.status).toBe(400);
+  });
+
+  it("delegates draft creation and updates to Core only after existing permission checks", async () => {
+    const { pool, calls } = createOrderPool();
+    const capability = {
+      createDraftOrder: vi.fn(async () => "created" as const),
+      updateDraftOrder: vi.fn(async () => "updated" as const)
+    } as unknown as RinovyxOrderDraftCapabilityPort;
+    const app = await appWithPool(pool, undefined, capability);
+
+    const created = await request(app).post("/store/orders").query({ tenantId })
+      .send({ customerId, notes: "Draft note", items: [{ productId, quantity: 2 }] });
+    const updated = await request(app).patch("/store/orders/00000000-0000-4000-8000-000000000050")
+      .query({ tenantId }).send({ notes: "Revised note" });
+
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ status: "draft" });
+    expect(updated.status).toBe(200);
+    expect(updated.body).toEqual({ status: "updated" });
+    expect(capability.createDraftOrder).toHaveBeenCalledOnce();
+    expect(capability.updateDraftOrder).toHaveBeenCalledOnce();
+    expect(capability.createDraftOrder.mock.calls[0]?.[3]).toMatchObject({
+      customerId, notes: "Draft note", items: [{ productId, quantity: 2 }]
+    });
+    expect(capability.updateDraftOrder.mock.calls[0]?.[3]).toEqual({ notes: "Revised note" });
+    expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("INSERT INTO orders") || call.sql.includes("UPDATE orders"))).toBe(false);
   });
 
   it("delegates the order list to Core only after the existing order.read authorization boundary", async () => {
