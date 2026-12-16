@@ -115,7 +115,7 @@ describe("RINOVYX authenticated API router", () => {
       .find(layer => layer.route?.path === "/store/products/:productId/image" && layer.route.methods.post);
     expect(imageUpload).toBeDefined();
 
-    const limiter = imageUpload!.route!.stack[1]!.handle as typeof imageUpload.route.stack[number]["handle"] & {
+    const limiter = imageUpload!.route!.stack[1]!.handle as {
       resetKey?: (key: string) => Promise<void>;
     };
     expect(limiter.resetKey).toBeTypeOf("function");
