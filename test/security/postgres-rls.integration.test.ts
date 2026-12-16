@@ -2602,6 +2602,18 @@ const fixtureClient = await adminPool.connect();
     app.use(express.json());
     app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
 
+    const missingReceipt = await request(app)
+      .post(`/api/commission/orders/${orderId}/assess`)
+      .query({ tenantId: rateTenant })
+      .send({});
+    expect(missingReceipt.status).toBe(409);
+    expect(missingReceipt.body).toEqual({ error: "payment_receipt_required" });
+    const noReceiptAssessment = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM rinovyx_commission_assessments WHERE tenant_id = $1 AND order_id = $2::uuid",
+      [rateTenant, orderId]
+    );
+    expect(noReceiptAssessment.rows[0]!.count).toBe(0);
+
     const paymentReceipt = await request(app)
       .post(`/api/store/orders/${orderId}/payment-receipt`)
       .query({ tenantId: rateTenant })
