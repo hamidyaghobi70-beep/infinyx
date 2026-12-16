@@ -309,9 +309,9 @@ export class ProcessIsolatedPolicyEngine implements PolicyEngine {
 
     const executionId = randomUUID();
     const timeoutMs = Math.min(this.timeoutMs, deadlineRemaining);
-    const deadlineAt = options?.deadlineAt === undefined
+    const deadlineAt = safeOptions.deadlineAt === undefined
       ? performance.now() + timeoutMs
-      : Math.min(options.deadlineAt, performance.now() + this.timeoutMs);
+      : Math.min(safeOptions.deadlineAt, performance.now() + this.timeoutMs);
     const runner = getChildRunnerPath();
     const child = fork(runner.path, [this.moduleUrl], {
       cwd: process.cwd(),
@@ -361,8 +361,8 @@ export class ProcessIsolatedPolicyEngine implements PolicyEngine {
     };
 
     const removeAbortListeners = (): void => {
-      if (callerAbort && options?.signal) removeSignalListener(safeOptions.signal, callerAbort);
-      if (parentAbort && options?.parentSignal) {
+      if (callerAbort && safeOptions.signal) removeSignalListener(safeOptions.signal, callerAbort);
+      if (parentAbort && safeOptions.parentSignal) {
         removeSignalListener(safeOptions.parentSignal, parentAbort);
       }
     };
@@ -425,13 +425,13 @@ export class ProcessIsolatedPolicyEngine implements PolicyEngine {
     notify("CREATED");
     notify("AUTHORIZING");
 
-    if (options?.signal) {
-      callerAbort = () => requestStop(reasonFromSignal(options.signal!, "CALLER_CANCELLED"));
-      options.signal.addEventListener("abort", callerAbort, { once: true });
+    if (safeOptions.signal) {
+      callerAbort = () => requestStop(reasonFromSignal(safeOptions.signal!, "CALLER_CANCELLED"));
+      addSignalListener(safeOptions.signal, callerAbort);
     }
-    if (options?.parentSignal) {
+    if (safeOptions.parentSignal) {
       parentAbort = () => requestStop("PARENT_CANCELLED");
-      options.parentSignal.addEventListener("abort", parentAbort, { once: true });
+      addSignalListener(safeOptions.parentSignal, parentAbort);
     }
     timeout = setTimeout(() => requestStop("POLICY_TIMEOUT"), timeoutMs);
 
@@ -529,9 +529,9 @@ export class ProcessIsolatedPolicyEngine implements PolicyEngine {
       ));
     });
 
-    if (options?.signal?.aborted) {
-      requestStop(reasonFromSignal(options.signal, "CALLER_CANCELLED"));
-    } else if (options?.parentSignal?.aborted) {
+    if (safeOptions.signal !== undefined && signalAborted(safeOptions.signal)) {
+      requestStop(reasonFromSignal(safeOptions.signal, "CALLER_CANCELLED"));
+    } else if (safeOptions.parentSignal !== undefined && signalAborted(safeOptions.parentSignal)) {
       requestStop("PARENT_CANCELLED");
     }
 
