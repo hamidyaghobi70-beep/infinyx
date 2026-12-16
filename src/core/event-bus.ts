@@ -118,7 +118,7 @@ export class InMemoryEventBus implements EventBusPort {
       get occurredAt(): Date { return new Date(occurredAt); }
     }) as unknown as EventEnvelope<TPayload>;
 
-    try {
+    const delivery = (async (): Promise<void> => {
       const results = await Promise.allSettled(
         handlers.map((handler) =>
           Promise.resolve().then(() => handler(envelope as EventEnvelope<unknown>))
@@ -127,12 +127,16 @@ export class InMemoryEventBus implements EventBusPort {
       const failures = results
         .filter((result): result is PromiseRejectedResult => result.status === "rejected")
         .map((result) => result.reason);
-
       if (failures.length > 0) {
         throw new AggregateError(failures, "One or more event handlers failed.");
       }
+    })();
+    this.activeDeliveries.add(delivery);
+    try {
+      await delivery;
       return true;
     } finally {
+      this.activeDeliveries.delete(delivery);
       this.activeDispatches -= 1;
     }
   }
