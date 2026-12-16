@@ -1,4 +1,4 @@
-import pino, { type DestinationStream } from "pino";
+import pino, { type DestinationStream, type Logger } from "pino";
 
 const sensitiveFieldNames = new Set([
   "password",
@@ -57,6 +57,22 @@ function redactSensitiveFields(value: unknown): unknown {
   return value;
 }
 
+/**
+ * Pino does not pass child bindings through formatters.bindings. Wrap child()
+ * so every child binding is sanitized before Pino stores or serializes it.
+ */
+function withRedactedChildBindings(instance: Logger): Logger {
+  const originalChild = instance.child.bind(instance);
+  instance.child = ((bindings, options) =>
+    withRedactedChildBindings(
+      originalChild(
+        redactSensitiveFields(bindings) as Record<string, unknown>,
+        options
+      )
+    )) as Logger["child"];
+  return instance;
+}
+
 /** Create the shared structured logger; destination injection keeps redaction testable. */
 export function createLogger(destination?: DestinationStream) {
   const options = {
@@ -70,7 +86,8 @@ export function createLogger(destination?: DestinationStream) {
       }
     }
   };
-  return destination ? pino(options, destination) : pino(options);
+  const instance = destination ? pino(options, destination) : pino(options);
+  return withRedactedChildBindings(instance);
 }
 
 export const logger = createLogger();
