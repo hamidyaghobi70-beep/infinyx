@@ -1,0 +1,334 @@
+import { randomUUID } from "node:crypto";
+import type { AuthenticatedPrincipal } from "./authenticated-principal.js";
+import type { CoreModule } from "./contracts.js";
+import { isRinovyxProductCategoryCode } from "./rinovyx-product-categories.js";
+import {
+  getTenantTransactionContext,
+  type TenantTransaction
+} from "../persistence/tenant-transaction.js";
+
+export interface RinovyxSellerStoreProfile {
+  readonly id: string;
+  readonly name: string;
+  readonly business_description: string | null;
+  readonly public_business_email: string | null;
+  readonly public_business_phone: string | null;
+  readonly website_url: string | null;
+  readonly timezone: string;
+  readonly currency_code: string | null;
+  readonly currency_minor_unit_exponent: number | null;
+}
+
+export interface RinovyxSellerProductRecord {
+  readonly product_id: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly sku: string | null;
+  readonly category_code: string | null;
+  readonly price_minor_units: string;
+  readonly stock_quantity: number | null;
+  readonly availability_status: "active" | "out_of_stock" | "inactive";
+  readonly archived_at: Date | string | null;
+  readonly created_at: Date | string;
+  readonly updated_at: Date | string;
+  readonly currency_code: string;
+  readonly currency_minor_unit_exponent: number;
+}
+
+export interface RinovyxSellerProductCreate {
+  readonly name: string;
+  readonly description: string | null;
+  readonly sku: string | null;
+  readonly categoryCode: string | null;
+  readonly priceMinorUnits: string;
+  readonly stockQuantity: number | null;
+}
+
+export type RinovyxSellerProductUpdateField =
+  | "name"
+  | "description"
+  | "sku"
+  | "categoryCode"
+  | "priceMinorUnits";
+
+export interface RinovyxSellerProductUpdate {
+  readonly field: RinovyxSellerProductUpdateField;
+  readonly value: string | null;
+}
+
+export interface RinovyxSellerStoreCapabilityPort {
+  /**
+   * Read the profile for the tenant bound to the live, authorized transaction.
+   * Tenant identity is derived from the opaque transaction capability, never
+   * from a request selector or caller-provided tenant ID.
+   */
+  readProfile(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal
+  ): Promise<RinovyxSellerStoreProfile | null>;
+  /**
+   * Read the bounded seller catalogue through the same live authorized tenant
+   * transaction. The request's tenant selector is never accepted by this port.
+   */
+  readProducts(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    includeArchived: boolean
+  ): Promise<readonly RinovyxSellerProductRecord[]>;
+  /**
+   * Persist a seller-created product and its initial inventory evidence using
+   * the caller's already-authorized tenant transaction.
+   */
+  createProduct(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    productId: string,
+    product: RinovyxSellerProductCreate
+  ): Promise<void>;
+  /**
+   * Archive or restore a product inside the already-authorized tenant
+   * transaction. Capacity policy remains in the application route.
+   */
+  archiveProduct(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    productId: string,
+    archived: boolean
+  ): Promise<boolean>;
+  /**
+   * Update only explicitly supported product fields inside the caller's
+   * already-authorized tenant transaction.
+   */
+  updateProduct(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    productId: string,
+    updates: readonly RinovyxSellerProductUpdate[]
+  ): Promise<boolean>;
+}
+
+export class RinovyxSellerStoreCapabilityUnavailableError extends Error {
+  constructor() {
+    super("RINOVYX seller-store capability is not running.");
+    this.name = "RinovyxSellerStoreCapabilityUnavailableError";
+  }
+}
+
+/**
+ * First request-path capability owned by the Core lifecycle.
+ *
+ * The route remains responsible for authenticated-principal extraction and
+ * tenant.read authorization. This port accepts only the live transaction
+ * capability produced by that existing authorization boundary.
+ */
+export function createRinovyxSellerStoreCapability(): {
+  readonly module: CoreModule;
+  readonly port: RinovyxSellerStoreCapabilityPort;
+} {
+  let active = false;
+
+  const port: RinovyxSellerStoreCapabilityPort = Object.freeze({
+    async readProfile(transaction: TenantTransaction, principal: AuthenticatedPrincipal) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      const rows = await transaction.query<RinovyxSellerStoreProfile>(
+        `SELECT id, name, business_description, public_business_email,
+                public_business_phone, website_url, timezone, currency_code,
+                currency_minor_unit_exponent
+           FROM tenants WHERE id = $1`,
+        [context.tenantId]
+      );
+      return rows[0] ?? null;
+    },
+    async readProducts(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      includeArchived: boolean
+    ) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      if (typeof includeArchived !== "boolean") {
+        throw new TypeError("includeArchived must be a boolean.");
+      }
+      const context = getTenantTransactionContext(transaction, principal);
+      return transaction.query<RinovyxSellerProductRecord>(
+        `SELECT p.product_id::text AS product_id, p.name, p.description, p.sku, p.category_code,
+                p.price_minor_units::text AS price_minor_units, p.stock_quantity, p.availability_status,
+                p.archived_at, p.created_at, p.updated_at, t.currency_code,
+                t.currency_minor_unit_exponent
+           FROM products p
+           JOIN tenants t ON t.id = p.tenant_id
+          WHERE p.tenant_id = $1
+            AND ($2::boolean OR p.archived_at IS NULL)
+          ORDER BY p.created_at DESC, p.product_id DESC
+          LIMIT 100`,
+        [context.tenantId, includeArchived]
+      );
+    },
+    async createProduct(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      productId: string,
+      product: RinovyxSellerProductCreate
+    ) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(productId)) {
+        throw new TypeError("productId must be a UUID.");
+      }
+      if (!product || typeof product !== "object") {
+        throw new TypeError("Product input is invalid.");
+      }
+      if (typeof product.name !== "string" || product.name !== product.name.trim() ||
+          product.name.length < 1 || product.name.length > 160) {
+        throw new TypeError("Product name is invalid.");
+      }
+      if (product.description !== null &&
+          (typeof product.description !== "string" || product.description !== product.description.trim() ||
+           product.description.length > 2000)) {
+        throw new TypeError("Product description is invalid.");
+      }
+      if (product.sku !== null &&
+          (typeof product.sku !== "string" || product.sku !== product.sku.trim() ||
+           product.sku.length < 1 || product.sku.length > 64)) {
+        throw new TypeError("Product SKU is invalid.");
+      }
+      if (product.categoryCode !== null && !isRinovyxProductCategoryCode(product.categoryCode)) {
+        throw new TypeError("Product category is invalid.");
+      }
+      if (typeof product.priceMinorUnits !== "string" ||
+          !/^(0|[1-9][0-9]{0,18})$/u.test(product.priceMinorUnits) ||
+          BigInt(product.priceMinorUnits) > 9223372036854775807n) {
+        throw new TypeError("Product price in minor units is invalid.");
+      }
+      if (product.stockQuantity !== null &&
+          (!Number.isSafeInteger(product.stockQuantity) ||
+           product.stockQuantity < 0 || product.stockQuantity > 2147483647)) {
+        throw new TypeError("Product stock quantity is invalid.");
+      }
+
+      const availabilityStatus = product.stockQuantity === 0 ? "out_of_stock" : "active";
+      await transaction.query(
+        `INSERT INTO products
+           (product_id, tenant_id, name, description, sku, category_code, price_minor_units,
+            stock_quantity, availability_status)
+         VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [productId, context.tenantId, product.name, product.description, product.sku,
+         product.categoryCode, product.priceMinorUnits, product.stockQuantity, availabilityStatus]
+      );
+      if (product.stockQuantity !== null) {
+        await transaction.query(
+          `INSERT INTO rinovyx_inventory_events
+             (event_id, tenant_id, product_id, actor_user_id,
+              previous_stock_quantity, new_stock_quantity,
+              previous_availability_status, new_availability_status, reason)
+           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, NULL, $5, 'active', $6, 'seller_update')`,
+          [randomUUID(), context.tenantId, productId, context.userId,
+           product.stockQuantity, availabilityStatus]
+        );
+      }
+    },
+    async archiveProduct(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      productId: string,
+      archived: boolean
+    ) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(productId)) {
+        throw new TypeError("productId must be a UUID.");
+      }
+      if (typeof archived !== "boolean") {
+        throw new TypeError("archived must be a boolean.");
+      }
+      const rows = await transaction.query<{ product_id: string }>(
+        `UPDATE products
+            SET archived_at = CASE WHEN $1::boolean THEN COALESCE(archived_at, now())
+                                   ELSE NULL END,
+                updated_at = now()
+          WHERE tenant_id = $2 AND product_id = $3::uuid
+        RETURNING product_id::text AS product_id`,
+        [archived, context.tenantId, productId]
+      );
+      return rows.length === 1;
+    },
+    async updateProduct(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      productId: string,
+      updates: readonly RinovyxSellerProductUpdate[]
+    ) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(productId)) {
+        throw new TypeError("productId must be a UUID.");
+      }
+      if (!Array.isArray(updates) || updates.length === 0 || updates.length > 5) {
+        throw new TypeError("At least one supported product update is required.");
+      }
+
+      const columns: Record<RinovyxSellerProductUpdateField, string> = {
+        name: "name",
+        description: "description",
+        sku: "sku",
+        categoryCode: "category_code",
+        priceMinorUnits: "price_minor_units"
+      };
+      const seen = new Set<RinovyxSellerProductUpdateField>();
+      const assignments: string[] = [];
+      const values: unknown[] = [];
+      for (const update of updates) {
+        if (!update || !Object.hasOwn(columns, update.field) || seen.has(update.field) ||
+            (update.value !== null && typeof update.value !== "string")) {
+          throw new TypeError("Product update contains an unsupported or duplicate field.");
+        }
+        if (update.field === "name" &&
+            (update.value === null || update.value.trim().length === 0 || update.value.length > 160)) {
+          throw new TypeError("Product name is invalid.");
+        }
+        if (update.field === "description" &&
+            update.value !== null && update.value.length > 2000) {
+          throw new TypeError("Product description is invalid.");
+        }
+        if (update.field === "sku" &&
+            update.value !== null && (update.value.trim().length === 0 || update.value.length > 64)) {
+          throw new TypeError("Product SKU is invalid.");
+        }
+        if (update.field === "categoryCode" &&
+            update.value !== null && !isRinovyxProductCategoryCode(update.value)) {
+          throw new TypeError("Product category is invalid.");
+        }
+        if (update.field === "priceMinorUnits" &&
+            (update.value === null || !/^(0|[1-9][0-9]{0,18})$/u.test(update.value) ||
+             BigInt(update.value) > 9223372036854775807n)) {
+          throw new TypeError("Product price in minor units is invalid.");
+        }
+        seen.add(update.field);
+        values.push(update.value);
+        assignments.push(columns[update.field as RinovyxSellerProductUpdateField] + " = $" + values.length);
+      }
+
+      values.push(new Date());
+      assignments.push("updated_at = $" + values.length);
+      values.push(context.tenantId, productId);
+      const rows = await transaction.query<{ product_id: string }>(
+        `UPDATE products SET ${assignments.join(", ")}
+          WHERE tenant_id = $${values.length - 1}
+            AND product_id = $${values.length}::uuid
+          RETURNING product_id::text AS product_id`,
+        values
+      );
+      return rows.length === 1;
+    }
+  });
+
+  const module: CoreModule = Object.freeze({
+    id: "rinovyx-seller-store-operations",
+    version: "1.0.0",
+    dependencies: ["rinovyx-seller-store"],
+    start: async () => { active = true; },
+    stop: async () => { active = false; }
+  });
+
+  return Object.freeze({ module, port });
+}

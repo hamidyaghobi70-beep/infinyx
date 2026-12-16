@@ -7,10 +7,25 @@ import { createRinovyxPublicStorefrontRouter } from "./rinovyx-public-storefront
 import { createRinovyxBuyerOrderCaseRouter } from "./rinovyx-buyer-order-case-router.js";
 import { createRinovyxPublicAgenticApi } from "./rinovyx-public-agentic-api-router.js";
 import { createRinovyxAgenticApiKeyManagementRouter } from "./rinovyx-agentic-api-key-management-router.js";
+import type { RinovyxSellerStoreCapabilityPort } from "../core/rinovyx-seller-store-capability.js";
+import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
+import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draft-capability.js";
+import type { RinovyxOrderFulfillmentCapabilityPort } from "../core/rinovyx-order-fulfillment-capability.js";
+import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
 
 export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router" | "agenticPublicApi"> & {
   /** External bearer-key API remains off unless an operator explicitly opts in. */
   readonly publicAgenticApiEnabled?: boolean;
+  /** Core-owned seller-store read port; existing route authorization remains authoritative. */
+  readonly sellerStoreCapability?: RinovyxSellerStoreCapabilityPort;
+  /** Core-owned order reads; route authorization and tenant transaction remain authoritative. */
+  readonly orderReadCapability?: RinovyxOrderReadCapabilityPort;
+  /** Core-owned draft order writes; host authorization and transaction remain authoritative. */
+  readonly orderDraftCapability?: RinovyxOrderDraftCapabilityPort;
+  /** Core-owned fulfillment transitions; route authorization and transaction remain authoritative. */
+  readonly orderFulfillmentCapability?: RinovyxOrderFulfillmentCapabilityPort;
+  /** Core-owned stock reservation; financial snapshot writes remain outside this capability. */
+  readonly orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort;
 };
 
 /**
@@ -28,7 +43,12 @@ export async function createRinovyxAuthenticatedApiApp(
   const router = createRinovyxAuthenticatedApiRouter(
     options.pool,
     options.oidc.platformFinanceMfaPolicy,
-    companionRateLimitStore
+    companionRateLimitStore,
+    options.sellerStoreCapability,
+    options.orderReadCapability,
+    options.orderDraftCapability,
+    options.orderFulfillmentCapability,
+    options.orderInventoryCapability
   );
   router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();

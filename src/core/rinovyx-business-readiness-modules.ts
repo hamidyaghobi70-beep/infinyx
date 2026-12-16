@@ -41,7 +41,7 @@ export function createRinovyxBusinessReadinessModules(
       id: "rinovyx-order-fulfillment",
       version: "1.0.0",
       dependencies: ["rinovyx-product-catalogue"],
-      tables: ["orders", "order_items", "rinovyx_order_payment_receipts"]
+      tables: ["orders", "order_items", "rinovyx_order_payment_receipts", "rinovyx_order_financial_snapshots", "rinovyx_order_fulfillment_events"]
     },
     {
       id: "rinovyx-finance-trust",

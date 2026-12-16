@@ -1,6 +1,11 @@
 import { app as defaultApp } from "./api/app.js";
 import { createRinovyxAuthenticatedApiApp } from "./api/rinovyx-app.js";
 import { createPrivateAlphaCore } from "./core/private-alpha-core.js";
+import { createRinovyxSellerStoreCapability } from "./core/rinovyx-seller-store-capability.js";
+import { createRinovyxOrderReadCapability } from "./core/rinovyx-order-read-capability.js";
+import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-capability.js";
+import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fulfillment-capability.js";
+import { createRinovyxOrderInventoryCapability } from "./core/rinovyx-order-inventory-capability.js";
 import type { CoreModule } from "./core/contracts.js";
 import { createRinovyxBusinessReadinessModules } from "./core/rinovyx-business-readiness-modules.js";
 import { loadConfig } from "./core/config.js";
@@ -20,7 +25,7 @@ const config = loadConfig();
 const core = createPrivateAlphaCore(config.AUDIT_DB_PATH);
 let apiApp = defaultApp;
 let closePostgresPool: (() => Promise<void>) | undefined;
-let rinovyxCapabilityModules: readonly CoreModule[] = [];
+let rinovyxCoreModules: readonly CoreModule[] = [];
 
 try {
   if (config.RINOVYX_AUTHENTICATED_API_ENABLED) {
@@ -35,6 +40,11 @@ try {
     await pool.query("SELECT 1");
     await assertRinovyxSchemaReady(pool);
 
+    const sellerStoreCapability = createRinovyxSellerStoreCapability();
+    const orderReadCapability = createRinovyxOrderReadCapability();
+    const orderDraftCapability = createRinovyxOrderDraftCapability();
+    const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability();
+    const orderInventoryCapability = createRinovyxOrderInventoryCapability();
     apiApp = await createRinovyxAuthenticatedApiApp({
       pool,
       oidc: {
@@ -61,7 +71,12 @@ try {
         requiredRuntimeValue(config.RATE_LIMIT_HASH_KEY_BASE64, "RATE_LIMIT_HASH_KEY_BASE64"),
         "base64"
       ),
-      apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE")
+      apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE"),
+      sellerStoreCapability: sellerStoreCapability.port,
+      orderReadCapability: orderReadCapability.port,
+      orderDraftCapability: orderDraftCapability.port,
+      orderFulfillmentCapability: orderFulfillmentCapability.port,
+      orderInventoryCapability: orderInventoryCapability.port
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the
@@ -72,8 +87,15 @@ try {
       dependencies: ["audit-persistence"],
       stop: () => closePostgresPool!()
     });
-    rinovyxCapabilityModules = createRinovyxBusinessReadinessModules(pool);
-    for (const module of rinovyxCapabilityModules) {
+    rinovyxCoreModules = [
+      ...createRinovyxBusinessReadinessModules(pool),
+      sellerStoreCapability.module,
+      orderReadCapability.module,
+      orderDraftCapability.module,
+      orderFulfillmentCapability.module,
+      orderInventoryCapability.module
+    ];
+    for (const module of rinovyxCoreModules) {
       core.register(module);
     }
   }
@@ -92,7 +114,7 @@ try {
     shutdownBudgetMs: 30_000,
     ...(config.RINOVYX_AUTHENTICATED_API_ENABLED ? {
       onCoreStarted: async () => {
-        for (const module of rinovyxCapabilityModules) {
+        for (const module of rinovyxCoreModules) {
           await core.events.publish("rinovyx.core.capability.ready", {
             moduleId: module.id,
             version: module.version
