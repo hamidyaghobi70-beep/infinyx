@@ -46,9 +46,11 @@ export function createRinovyxMarketingAgentCapability(
       if (!input.context || typeof input.context !== "object" ||
           !input.usageGuard || typeof input.usageGuard !== "object" ||
           !input.evidenceScope || typeof input.evidenceScope !== "object" ||
-          typeof input.evidenceScope.tenantId !== "string" ||
-          typeof input.evidenceScope.productId !== "string" ||
-          typeof input.evidenceScope.observedAt !== "string") {
+          typeof input.evidenceScope.tenantId !== "string" || input.evidenceScope.tenantId.length === 0 ||
+          typeof input.evidenceScope.productId !== "string" || input.evidenceScope.productId.length === 0 ||
+          typeof input.evidenceScope.observedAt !== "string" || input.evidenceScope.observedAt.length === 0 ||
+          (input.sellerGoal !== undefined &&
+            !["awareness", "consideration", "purchase_intent"].includes(input.sellerGoal))) {
         throw new TypeError("Authorized marketing evidence and usage guard are required.");
       }
       return orchestrator.run({
