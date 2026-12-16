@@ -384,3 +384,14 @@ describe("Process-isolated policy AbortSignal intrinsic boundary", () => {
     expect(getterCalls).toBe(0);
   });
 });
+
+describe("Process-isolated policy native AbortSignal brand validation", () => {
+  it("rejects prototype-forged signals before spawning a child", async () => {
+    const fakeSignal = Object.create(AbortSignal.prototype) as AbortSignal;
+    const engine = new ProcessIsolatedPolicyEngine({ moduleUrl: fixtureUrl });
+    const result = await engine.evaluateDetailed(request(), { signal: fakeSignal });
+    expect(result.outcome).toBe("DENIED");
+    expect(result.runtimeStatus).toBe("NOT_STARTED");
+    expect(engine.activeExecutionCount).toBe(0);
+  });
+});
