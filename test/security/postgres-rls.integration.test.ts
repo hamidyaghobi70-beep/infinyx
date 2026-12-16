@@ -1931,6 +1931,151 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     }
   });
 
+  it("rejects cross-tenant order cancellation without changing the owning Store inventory", async () => {
+    const tenantBUserId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [tenantBUserId]);
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'owner')`,
+      [tenantB, tenantBUserId]
+    );
+
+    const tenantBPrincipal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-cross-tenant-cancel-owner",
+      userId: tenantBUserId
+    });
+    const tenantAPrincipal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-cross-tenant-cancel-attacker",
+      userId: adminUserId
+    });
+
+    const core = new CoreEngine();
+    const capability = createRinovyxOrderInventoryCapability();
+    core.register({ id: "rinovyx-order-fulfillment", version: "1.0.0" });
+    core.register(capability.module);
+    await core.initialize();
+    await core.start();
+
+    try {
+      const tenantBApp = express();
+      tenantBApp.use((_request, response, next) => {
+        response.locals.authenticatedPrincipal = tenantBPrincipal;
+        next();
+      });
+      tenantBApp.use(express.json());
+      tenantBApp.use(createRinovyxStoreRouter(appPool));
+      tenantBApp.use(createRinovyxOrderRouter(appPool, undefined, undefined, capability.port));
+
+      const tenantAApp = express();
+      tenantAApp.use((_request, response, next) => {
+        response.locals.authenticatedPrincipal = tenantAPrincipal;
+        next();
+      });
+      tenantAApp.use(express.json());
+      tenantAApp.use(createRinovyxOrderRouter(appPool, undefined, undefined, capability.port));
+
+      const product = await request(tenantBApp).post("/store/products")
+        .query({ tenantId: tenantB })
+        .send({
+          name: "Cross-tenant cancellation isolation item",
+          sku: "CROSS-CANCEL-" + randomUUID(),
+          price: "18.00",
+          stockQuantity: 2
+        });
+      expect(product.status, JSON.stringify(product.body)).toBe(201);
+      const productId = product.body.productId as string;
+
+      const createdOrder = await request(tenantBApp).post("/store/orders")
+        .query({ tenantId: tenantB })
+        .send({
+          notes: "Cross-tenant cancellation isolation",
+          items: [{ productId, quantity: 1 }]
+        });
+      expect(createdOrder.status, JSON.stringify(createdOrder.body)).toBe(201);
+      const orderId = createdOrder.body.orderId as string;
+
+      const confirmed = await request(tenantBApp).post(`/store/orders/${orderId}/confirm`)
+        .query({ tenantId: tenantB })
+        .send({});
+      expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+      expect(confirmed.body).toEqual({ status: "confirmed" });
+
+      const beforeAttack = await adminPool.query<{
+        stock_quantity: number;
+        status: string;
+        active_reservations: string;
+      }>(
+        `SELECT products.stock_quantity, orders.status,
+                (SELECT count(*)::text
+                   FROM rinovyx_order_stock_reservations reservations
+                  WHERE reservations.tenant_id = $1
+                    AND reservations.order_id = $2::uuid
+                    AND reservations.released_at IS NULL) AS active_reservations
+           FROM products
+           JOIN orders ON orders.tenant_id = products.tenant_id
+          WHERE products.tenant_id = $1
+            AND products.product_id = $3::uuid
+            AND orders.order_id = $2::uuid`,
+        [tenantB, orderId, productId]
+      );
+      expect(beforeAttack.rows).toEqual([{
+        stock_quantity: 1,
+        status: "confirmed",
+        active_reservations: "1"
+      }]);
+
+      const rejected = await request(tenantAApp).post(`/store/orders/${orderId}/cancel`)
+        .query({ tenantId: tenantA })
+        .send({});
+      expect(rejected.status).toBe(409);
+      expect(rejected.body).toEqual({ error: "order_transition_not_allowed" });
+
+      const afterAttack = await adminPool.query<{
+        stock_quantity: number;
+        status: string;
+        active_reservations: string;
+        released_reservations: string;
+        release_events: string;
+      }>(
+        `SELECT products.stock_quantity, orders.status,
+                (SELECT count(*)::text
+                   FROM rinovyx_order_stock_reservations reservations
+                  WHERE reservations.tenant_id = $1
+                    AND reservations.order_id = $2::uuid
+                    AND reservations.released_at IS NULL) AS active_reservations,
+                (SELECT count(*)::text
+                   FROM rinovyx_order_stock_reservations reservations
+                  WHERE reservations.tenant_id = $1
+                    AND reservations.order_id = $2::uuid
+                    AND reservations.released_at IS NOT NULL) AS released_reservations,
+                (SELECT count(*)::text
+                   FROM rinovyx_inventory_events events
+                  WHERE events.tenant_id = $1
+                    AND events.product_id = $3::uuid
+                    AND events.reason = 'order_release') AS release_events
+           FROM products
+           JOIN orders ON orders.tenant_id = products.tenant_id
+          WHERE products.tenant_id = $1
+            AND products.product_id = $3::uuid
+            AND orders.order_id = $2::uuid`,
+        [tenantB, orderId, productId]
+      );
+      expect(afterAttack.rows).toEqual([{
+        stock_quantity: 1,
+        status: "confirmed",
+        active_reservations: "1",
+        released_reservations: "0",
+        release_events: "0"
+      }]);
+    } finally {
+      await core.stop();
+    }
+  });
+
   it("discovers only the verified user's active Stores under real PostgreSQL RLS", async () => {
     const userA = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
