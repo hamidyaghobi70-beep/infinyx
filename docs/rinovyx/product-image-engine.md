@@ -8,7 +8,7 @@ This module canonicalizes seller-uploaded product images before they enter priva
 
 1. Authenticate the seller and authorize the product update in the selected tenant.
 2. Accept only JPEG, PNG, or WebP input with a maximum body size of 5 MiB. The route checks the declared MIME type against file signatures and validates container structure before native decoding.
-3. Decode with the exact `sharp@0.35.6` dependency, a 40-megapixel ceiling, 10,000-pixel source dimension ceiling, and a 15-second decoder timeout.
+3. Decode with the exact `sharp@0.35.6` dependency, a 40-megapixel ceiling, 10,000-pixel source dimension ceiling, and a 15-second Sharp/libvips processing timeout. This is not a hard end-to-end wall-clock deadline.
 4. Reject unsupported, malformed, truncated, animated, multi-page, or oversized images. Apply EXIF orientation, resize inside 2048×2048 without upscaling, preserve alpha, and encode canonical WebP at quality 84 / effort 5. Output is capped at 5 MiB; source metadata is not copied.
 5. Native decoding is bounded to two concurrent jobs per application process. Excess requests receive HTTP 503 with `Retry-After`.
 6. Upload the canonical bytes to private S3-compatible object storage using a short-lived, object-specific signed URL.
@@ -35,6 +35,7 @@ If any required storage setting is missing, the endpoint fails closed with servi
 - Decoder concurrency: 2 jobs per application process; the engine rejects excess work instead of queueing unbounded image buffers.
 - Because both controls are process-local, a multi-instance deployment must also apply a distributed user-level upload limit at the gateway or shared rate-limit store. Do not treat the in-process limit as a cluster-wide quota.
 - Provider requests use short-lived signatures, HTTPS, redirect rejection, and request timeouts.
+- Sharp's `timeout({ seconds })` applies to libvips processing after the input is opened; its documented clock excludes time waiting for a libuv worker. Sharp's `metadata()` is a separate header-only metadata operation. Therefore the current 15-second setting does not prove a strict 15-second bound across metadata inspection, native queue wait, transformation, and the complete request. A hard wall-clock deadline with safe cancellation/isolation remains an explicit engineering gate; do not describe the current setting as an end-to-end timeout.
 - Object keys are generated server-side and are never accepted from the seller.
 - Private image bytes and signed object URLs are not returned in API metadata.
 
