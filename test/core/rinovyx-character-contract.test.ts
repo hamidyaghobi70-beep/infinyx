@@ -15,7 +15,7 @@ describe("RINOVYX canonical character contract", () => {
 
   it("resolves historical selectors without making them canonical identities", () => {
     expect(resolveRinovyxCharacterId("ario")).toBe("hamid");
-    expect(resolveRinovyxCharacterId("hana")).toBe("haniyeh");
+    expect(resolveRinovyxCharacterId("hana")).toBe("haniyeh");\n    expect(resolveRinovyxCharacterId("hanieh")).toBe("haniyeh");
     expect(resolveRinovyxCharacterId("hamid")).toBe("hamid");
     expect(resolveRinovyxCharacterId("haniyeh")).toBe("haniyeh");
     expect(resolveRinovyxCharacterId("rina")).toBe("rina");
@@ -46,7 +46,7 @@ describe("RINOVYX canonical character contract", () => {
   });
 
   it("keeps all historical marketing selectors on the single Haniyeh persona", () => {
-    for (const selector of ["hamid", "haniyeh", "rina", "ario", "hana"] as const) {
+    for (const selector of ["hamid", "haniyeh", "rina", "ario", "hana", "hanieh"] as const) {
       expect(resolveRinovyxCanonicalPersona(selector)).toBe("haniyeh");
     }
   });
