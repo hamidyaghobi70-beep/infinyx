@@ -729,7 +729,7 @@ export function createRinovyxStoreRouter(
       value: string | null
     ) => {
       values.push(value);
-      assignments.push(`${column} = ${values.length}`);
+      assignments.push(column + " = $" + values.length);
       coreUpdates.push({ field: coreFieldByColumn[column], value });
     };
     if (Object.hasOwn(body, "name")) {
@@ -805,7 +805,7 @@ export function createRinovyxStoreRouter(
           );
         } else {
           values.push(new Date());
-          assignments.push(`updated_at = ${values.length}`);
+          assignments.push("updated_at = $" + values.length);
           values.push(tenantId, productId);
           const rows = await transaction.query<{ product_id: string }>(
             `UPDATE products SET ${assignments.join(", ")}
