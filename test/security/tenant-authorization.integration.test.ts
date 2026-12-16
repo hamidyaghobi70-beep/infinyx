@@ -6,6 +6,7 @@ import {
 import {
   getTenantTransactionContext,
   withTenantTransaction,
+  type TenantTransaction,
   MerchantSuspendedError,
   type SqlQueryResult,
   type TenantSqlClient,
@@ -271,7 +272,7 @@ describe("tenant permission guard", () => {
 
   it("passes the live authorized transaction capability into protected work and expires it afterward", async () => {
     const identity = await principal();
-    let capturedTransaction: Parameters<Parameters<typeof runAuthorizedTenantOperation>[0]["execute"]>[0] | undefined;
+    let capturedTransaction: TenantTransaction | undefined;
     let observedContext: ReturnType<typeof getTenantTransactionContext> | undefined;
     const sink = { append: vi.fn(async () => undefined) } as unknown as SecurityAuditSink;
 
