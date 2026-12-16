@@ -39,7 +39,7 @@ describe("RINOVYX business readiness modules", () => {
     ]);
   });
 
-  it("fails closed when the runtime database role cannot read a required table", async () => {
+  it("fails closed when a required schema relation is missing", async () => {
     const query = vi.fn()
       .mockResolvedValueOnce({ rows: [{ present: true }] })
       .mockResolvedValueOnce({ rows: [{ present: false }] });
