@@ -15,6 +15,8 @@ export interface ServerRuntimeOptions {
   readonly environment: string;
   /** One monotonic budget shared by startup-hook settlement, HTTP drain, and Core drain. Defaults to 30 seconds. */
   readonly shutdownBudgetMs?: number;
+  /** Host callback invoked only after CoreEngine.start() has completed successfully. */
+  readonly onCoreStarted?: () => Promise<void>;
 }
 
 function assertShutdownBudgetMs(value: number | undefined): void {
@@ -229,6 +231,21 @@ export async function startServerRuntime(
     // If a signal arrived during initialization, do not start modules just to stop them.
     if (!shutdown.isShutdownRequested()) {
       await options.core.start();
+      if (!shutdown.isShutdownRequested() && options.onCoreStarted) {
+        try {
+          await options.onCoreStarted();
+        } catch (error) {
+          try {
+            await options.core.stop();
+          } catch (cleanupError) {
+            throw new AggregateError(
+              [error, cleanupError],
+              "Post-start readiness notification and Core rollback failed."
+            );
+          }
+          throw error;
+        }
+      }
     }
   });
   shutdown.attachStartup(startupPromise);
