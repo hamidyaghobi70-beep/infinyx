@@ -263,6 +263,20 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(deletedKeys).toEqual([firstRow.rows[0]!.object_key]);
       expect(objects.has(firstRow.rows[0]!.object_key)).toBe(false);
 
+      corruptedNextGetResponse = true;
+      const corruptedReadbackUpload = await upload();
+      expect(corruptedReadbackUpload.status).toBe(503);
+      const afterCorruptedReadback = await adminPool.query<{ object_key: string }>(
+        `SELECT object_key FROM rinovyx_private_product_images
+          WHERE tenant_id = $1 AND product_id = $2::uuid`,
+        [tenantA, productId]
+      );
+      expect(afterCorruptedReadback.rows).toEqual(secondRow.rows);
+      expect(objects.has(secondRow.rows[0]!.object_key)).toBe(true);
+      expect(deletedKeys).toHaveLength(2);
+      expect(deletedKeys[1]).not.toBe(secondRow.rows[0]!.object_key);
+      expect(objects.has(deletedKeys[1]!)).toBe(false);
+
       mismatchNextHeadResponse = true;
       const rejectedReplacement = await upload();
       expect(rejectedReplacement.status).toBe(503);
@@ -273,9 +287,9 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       );
       expect(afterRejectedReplacement.rows).toEqual(secondRow.rows);
       expect(objects.has(secondRow.rows[0]!.object_key)).toBe(true);
-      expect(deletedKeys).toHaveLength(2);
-      expect(deletedKeys[1]).not.toBe(secondRow.rows[0]!.object_key);
-      expect(objects.has(deletedKeys[1]!)).toBe(false);
+      expect(deletedKeys).toHaveLength(3);
+      expect(deletedKeys[2]).not.toBe(secondRow.rows[0]!.object_key);
+      expect(objects.has(deletedKeys[2]!)).toBe(false);
 
       oversizedNextGetResponse = true;
       const oversizedRead = await request(app)
@@ -317,7 +331,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(crossTenantRead.body).toEqual({ error: "product_image_not_found" });
       expect(crossTenantUpload.status).toBe(404);
       expect(crossTenantUpload.body).toEqual({ error: "product_not_found" });
-      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "GET", "PUT", "HEAD", "GET", "DELETE", "PUT", "HEAD", "DELETE", "GET", "GET", "GET"]);
+      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "GET", "PUT", "HEAD", "GET", "DELETE", "PUT", "HEAD", "GET", "DELETE", "PUT", "HEAD", "DELETE", "GET", "GET", "GET"]);
 
       for (let attempt = 0; attempt < 6; attempt += 1) {
         const rateLimitWarmup = await request(app)
