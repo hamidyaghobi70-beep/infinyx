@@ -16,6 +16,11 @@ export interface RinovyxOrderInventoryCapabilityPort {
     principal: AuthenticatedPrincipal,
     orderId: string
   ): Promise<RinovyxOrderInventoryReservationResult>;
+  releaseOrderInventory(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    orderId: string
+  ): Promise<"released" | "not_found" | "not_cancellable">;
 }
 
 export class RinovyxOrderInventoryCapabilityUnavailableError extends Error {
@@ -138,6 +143,106 @@ export function createRinovyxOrderInventoryCapability(): {
         );
       }
       return "reserved";
+    },
+    async releaseOrderInventory(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      orderId: string
+    ): Promise<"released" | "not_found" | "not_cancellable"> {
+      if (!active) throw new RinovyxOrderInventoryCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      if (typeof orderId !== "string" || !UUID.test(orderId)) {
+        throw new TypeError("orderId must be a UUID.");
+      }
+
+      // Keep the same lock order as reservation: order first, then reservations,
+      // then products in stable product_id order. All writes remain in the caller's
+      // tenant transaction, so a failed release cannot partially restore stock.
+      const orders = await transaction.query<{ status: string }>(
+        `SELECT status FROM orders
+          WHERE tenant_id = $1 AND order_id = $2::uuid
+          FOR UPDATE`,
+        [context.tenantId, orderId]
+      );
+      const order = orders[0];
+      if (!order) return "not_found";
+      if (order.status !== "draft" && order.status !== "confirmed") return "not_cancellable";
+
+      const reservations = await transaction.query<{ product_id: string; quantity: number }>(
+        `SELECT product_id::text AS product_id, quantity
+           FROM rinovyx_order_stock_reservations
+          WHERE tenant_id = $1 AND order_id = $2::uuid AND released_at IS NULL
+          ORDER BY product_id ASC
+          FOR UPDATE`,
+        [context.tenantId, orderId]
+      );
+      if (reservations.length === 0) return "released";
+
+      const quantities = new Map<string, number>();
+      for (const reservation of reservations) {
+        if (!UUID.test(reservation.product_id) || !Number.isSafeInteger(reservation.quantity) ||
+            reservation.quantity < 1 || reservation.quantity > MAX_STOCK) {
+          throw new TypeError("Order inventory reservation is invalid.");
+        }
+        const total = (quantities.get(reservation.product_id) ?? 0) + reservation.quantity;
+        if (!Number.isSafeInteger(total) || total > MAX_STOCK) {
+          throw new RangeError("Order inventory release quantity exceeds the supported limit.");
+        }
+        quantities.set(reservation.product_id, total);
+      }
+
+      const productIds = [...quantities.keys()].sort();
+      const products = await transaction.query<ProductInventory>(
+        `SELECT product_id::text AS product_id, stock_quantity,
+                availability_status, archived_at
+           FROM products
+          WHERE tenant_id = $1 AND product_id = ANY($2::uuid[])
+          ORDER BY product_id ASC
+          FOR UPDATE`,
+        [context.tenantId, productIds]
+      );
+      if (products.length !== productIds.length) {
+        throw new Error("A reserved inventory product is missing; release aborted.");
+      }
+      const byId = new Map(products.map(product => [product.product_id, product]));
+      for (const productId of productIds) {
+        const product = byId.get(productId)!;
+        const quantity = quantities.get(productId)!;
+        if (product.stock_quantity === null || !Number.isSafeInteger(product.stock_quantity) ||
+            product.stock_quantity < 0 || product.stock_quantity + quantity > MAX_STOCK) {
+          throw new RangeError("Restored inventory quantity is outside the supported range.");
+        }
+      }
+
+      for (const productId of productIds) {
+        const product = byId.get(productId)!;
+        const restoredQuantity = product.stock_quantity! + quantities.get(productId)!;
+        const restoredStatus: AvailabilityStatus = product.archived_at !== null
+          ? "inactive"
+          : restoredQuantity > 0 ? "active" : "out_of_stock";
+        await transaction.query(
+          `UPDATE products
+              SET stock_quantity = $1, availability_status = $2, updated_at = now()
+            WHERE tenant_id = $3 AND product_id = $4::uuid`,
+          [restoredQuantity, restoredStatus, context.tenantId, productId]
+        );
+        await transaction.query(
+          `INSERT INTO rinovyx_inventory_events
+             (event_id, tenant_id, product_id, actor_user_id,
+              previous_stock_quantity, new_stock_quantity,
+              previous_availability_status, new_availability_status, reason)
+           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, 'order_release')`,
+          [randomUUID(), context.tenantId, productId, principal.userId,
+           product.stock_quantity, restoredQuantity, product.availability_status, restoredStatus]
+        );
+      }
+      await transaction.query(
+        `UPDATE rinovyx_order_stock_reservations
+            SET released_at = now()
+          WHERE tenant_id = $1 AND order_id = $2::uuid AND released_at IS NULL`,
+        [context.tenantId, orderId]
+      );
+      return "released";
     }
   });
 
