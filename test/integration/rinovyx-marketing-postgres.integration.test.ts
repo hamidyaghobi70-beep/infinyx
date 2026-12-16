@@ -10,6 +10,9 @@ import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-rout
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
 import { createRinovyxFulfillmentRouter } from "../../src/api/rinovyx-fulfillment-router.js";
 import { createRinovyxCommissionRouter } from "../../src/api/rinovyx-commission-router.js";
+import { CoreEngine } from "../../src/core/core-engine.js";
+import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
+import { createRinovyxMarketingAgentCapability } from "../../src/core/rinovyx-marketing-agent-capability.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -25,6 +28,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
   let productId: string;
   let app: express.Express;
   let ownerApp: express.Express;
+  let core: CoreEngine | undefined;
 
   beforeAll(async () => {
     adminPool = new Pool({ connectionString: databaseUrl, ssl: false });
@@ -86,6 +90,16 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       subject: "rinovyx-marketing-integration-user",
       userId
     });
+    core = new CoreEngine();
+    core.register({ id: "rinovyx-postgres-pool", version: "1.0.0" });
+    for (const module of createRinovyxBusinessReadinessModules(adminPool)) {
+      core.register(module);
+    }
+    const marketingCapability = createRinovyxMarketingAgentCapability();
+    core.register(marketingCapability.module);
+    await core.initialize();
+    await core.start();
+
     app = express();
     app.use((_request, response, next) => {
       response.locals.authenticatedPrincipal = principal;
@@ -93,7 +107,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     });
     app.use(express.json());
     app.use(createRinovyxMarketingRouter(appPool));
-    app.use(createRinovyxMarketingAgentRouter(appPool));
+    app.use(createRinovyxMarketingAgentRouter(appPool, marketingCapability.port));
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
     app.use(createRinovyxFulfillmentRouter(appPool));
@@ -116,6 +130,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
   }, 30_000);
 
   afterAll(async () => {
+    await core?.stop();
     await appPool?.end();
     if (adminPool) {
       if (roleName) {
