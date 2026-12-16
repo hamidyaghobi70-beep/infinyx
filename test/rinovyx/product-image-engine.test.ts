@@ -82,6 +82,16 @@ describe("RINOVYX canonical product image engine", () => {
     });
   });
 
+  it("classifies decoder-native timeouts distinctly", async () => {
+    const { codec, pipeline } = codecFor([
+      { format: "jpeg", width: 100, height: 100 }
+    ]);
+    vi.mocked(pipeline.toBuffer).mockRejectedValueOnce(new Error("Vips operation timeout"));
+    await expect(normalizeProductImage(Buffer.from("payload"), codec)).rejects.toMatchObject({
+      reason: "processing_timeout"
+    });
+  });
+
   it("rejects canonical outputs above the storage ceiling", async () => {
     const hugeOutput = Buffer.alloc(5 * 1024 * 1024 + 1);
     const { codec } = codecFor([{ format: "png", width: 100, height: 100 }], hugeOutput);
