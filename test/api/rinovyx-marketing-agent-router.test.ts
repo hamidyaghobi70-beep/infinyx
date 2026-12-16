@@ -158,7 +158,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = await createApp(pool);
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
-      .send({ productId, channel: "instagram" });
+      .send({ productId, channel: "instagram", sellerGoal: "consideration" });
 
     expect(response.status).toBe(200);
     expect(response.body.draft.agent).toBe("RINOVYX Smart Marketing Agent");

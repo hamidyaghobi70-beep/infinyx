@@ -472,9 +472,10 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             <form class="mvp-form" id="marketing-agent-form">
               <label class="wide">محصول<select name="productId" id="marketing-product-select" required><option value="">ابتدا محصول ثبت کنید</option></select></label>
               <label>کانال<select name="channel"><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی مشتری</option><option value="offline">بازاریابی حضوری</option></select></label>
+              <label>هدف بازاریابی<select name="sellerGoal"><option value="awareness">آگاهی از محصول</option><option value="consideration" selected>بررسی و مقایسه</option><option value="purchase_intent">علاقه‌مندی به خرید</option></select></label>
               <div class="wide"><button class="action-button" id="marketing-generate" type="submit">تولید برنامه بازاریابی</button><p class="form-status" id="marketing-status" role="status"></p></div>
             </form>
-            <p class="mvp-hint">نسخه فعلی از موتور قواعد محلی استفاده می‌کند؛ اتصال هوش مصنوعی خارجی و Meta هنوز فعال نشده است.</p>
+            <p class="mvp-hint">نسخه فعلی از موتور قواعد محلی استفاده می‌کند؛ هدف انتخابی با اتصال نسخه جدید موتور اعمال می‌شود. اتصال مدل خارجی و Meta فعال نیست.</p>
           </article>
           <article class="panel">
             <h3>سه متن پیشنهادی عامل</h3><div class="panel-sub">پیش‌نویس‌ها از موتور قواعد محلی ساخته می‌شوند؛ هر متن را جداگانه کپی و بازبینی کنید.</div>
@@ -618,10 +619,11 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   let storefront = null;
   let commissionPolicy = null;
   let currentMarketingPlan = null;
+  let pendingMarketingRequest = null;
   let activeCommissionSubmission = null;
   let focusProductAfterWorkspaceCreation = false;
 
-  async function api(path, method = "GET", body) {
+  async function api(path, method = "GET", body, idempotencyKey) {
     const headers = { "Accept": "application/json" };
     if (method !== "GET" && method !== "HEAD") {
       if (!csrfToken) {
@@ -632,6 +634,9 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       }
       headers["Content-Type"] = "application/json";
       headers["x-infinyx-csrf"] = csrfToken;
+    }
+    if (typeof idempotencyKey === "string" && idempotencyKey.length > 0) {
+      headers["Idempotency-Key"] = idempotencyKey;
     }
     const response = await fetch("/api" + path, { method, credentials:"same-origin", cache:"no-store", headers,
       ...(body === undefined ? {} : { body:JSON.stringify(body) }) });
@@ -1152,12 +1157,20 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       const data=new FormData(form);
       const productId=String(data.get("productId")||"");
       const channel=String(data.get("channel")||"instagram");
-      const result=await api("/marketing/agent/draft?tenantId="+encodeURIComponent(tenantId),"POST",{productId,channel});
-      if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
+      const sellerGoal=String(data.get("sellerGoal")||"consideration");
+      const requestBody={productId,channel,sellerGoal};
+      const requestFingerprint=JSON.stringify({tenantId,productId,channel,sellerGoal});
+      if(!pendingMarketingRequest||pendingMarketingRequest.fingerprint!==requestFingerprint){
+        if(typeof globalThis.crypto?.randomUUID!=="function")throw new Error("secure_idempotency_unavailable");
+        pendingMarketingRequest={fingerprint:requestFingerprint,key:globalThis.crypto.randomUUID()};
+      }
+      const result=await api("/marketing/agent/draft?tenantId="+encodeURIComponent(tenantId),"POST",requestBody,pendingMarketingRequest.key);
+      if(generation!==requestGeneration||tenantId!==selectedTenantId){pendingMarketingRequest=null;return;}
       const draft=result.draft;
       if(!draft||!Array.isArray(draft.variants)||draft.variants.length!==3||
         draft.variants.some(item=>typeof item!=="string")||typeof draft.callToAction!=="string"||
         !Array.isArray(draft.missingInformation)||!Array.isArray(draft.safetyNotes))throw new Error("invalid_draft");
+      pendingMarketingRequest=null;
       const output=$("marketing-plan-output");
       draft.variants.forEach((variant,index)=>{
         const row=document.createElement("div");row.className="mvp-row";
@@ -1188,7 +1201,8 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       setFormStatus("marketing-status","سه پیش‌نویس ساخته شد. هیچ کمپین، پیام یا محتوایی ذخیره یا منتشر نشده است.","success");
     }catch(error){
       const reason=error instanceof Error?error.message:"";
-      const message=reason==="marketing.manage"?"این حساب مجوز ساخت پیش‌نویس بازاریابی ندارد.":
+      const message=reason==="secure_idempotency_unavailable"?"مرورگر شناسه امن لازم برای ثبت درخواست را پشتیبانی نمی‌کند.":
+        reason==="marketing.manage"?"این حساب مجوز ساخت پیش‌نویس بازاریابی ندارد.":
         reason==="tenant_service_unavailable"?"سرویس فروشگاه موقتاً در دسترس نیست.":
         "تولید متن انجام نشد؛ محصول، دسترسی و اتصال را بررسی کنید.";
       setFormStatus("marketing-status",message,"error");
