@@ -4,7 +4,7 @@ import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { resolveRinovyxCharacterId } from "../core/rinovyx-character-contract.js";
 import { respondLocally } from "../core/rinovyx-companion/local-responder.js";
 
-const CONTROL_CHARACTERS = /[\\u0000-\\u001f\\u007f-\\u009f]/u;
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
 
 interface CompanionTurnInput {
   readonly characterId: "ario" | "rina";
