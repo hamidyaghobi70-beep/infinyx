@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   normalizeProductImage,
+  readSupportedSourceWebpDimensions,
   ProductImageProcessingBusyError,
   ProductImageRejectedError,
   type DecodedImageMetadata,
@@ -43,6 +44,40 @@ function codecFor(metadataQueue: DecodedImageMetadata[], output = canonicalWebp(
 }
 
 describe("RINOVYX canonical product image engine", () => {
+  it("accepts valid metadata-bearing WebP sources while rejecting animation and malformed chunks", () => {
+    const chunk = (type: string, payload: Buffer): Buffer => {
+      const header = Buffer.alloc(8);
+      header.write(type, 0, "ascii");
+      header.writeUInt32LE(payload.length, 4);
+      return Buffer.concat([header, payload, payload.length % 2 ? Buffer.from([0]) : Buffer.alloc(0)]);
+    };
+    const extended = Buffer.alloc(10);
+    extended[0] = 0x2c;
+    extended.writeUIntLE(799, 4, 3);
+    extended.writeUIntLE(599, 7, 3);
+    const lossless = canonicalWebp().subarray(20, 25);
+    const body = Buffer.concat([
+      Buffer.from("WEBP", "ascii"),
+      chunk("VP8X", extended),
+      chunk("ICCP", Buffer.from([1])),
+      chunk("VP8L", lossless),
+      chunk("EXIF", Buffer.from([2])),
+      chunk("XMP ", Buffer.from([3]))
+    ]);
+    const source = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), body]);
+    source.writeUInt32LE(source.length - 8, 4);
+
+    expect(readSupportedSourceWebpDimensions(source)).toEqual({ width: 800, height: 600 });
+
+    const animated = Buffer.from(source);
+    animated[20] = 0x2e;
+    expect(readSupportedSourceWebpDimensions(animated)).toBeNull();
+
+    const malformed = Buffer.from(source);
+    malformed.writeUInt32LE(0xffff, 16);
+    expect(readSupportedSourceWebpDimensions(malformed)).toBeNull();
+  });
+
   it("decodes, rotates, bounds and re-encodes a JPEG as canonical WebP", async () => {
     const { codec, pipeline, calls } = codecFor([
       { format: "jpeg", width: 4_000, height: 3_000, pages: 1 },
