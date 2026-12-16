@@ -42,7 +42,9 @@ If any required storage setting is missing, the endpoint fails closed with servi
 
 The repository CI covers deterministic policy tests, native Sharp tests (JPEG/PNG/WebP, EXIF orientation, alpha preservation, metadata stripping, truncation and pixel ceiling), API upload tests, and PostgreSQL tenant-isolation / upload-replace-readback / corruption-cleanup / rate-limit tests.
 
-The current CI storage tests use a controlled S3-compatible storage double. Before production enablement, run the image path against the actual deployment provider and verify its private-bucket policy with anonymous access blocked. The private-bucket confirmation flag must not be enabled merely because signed URLs work.
+The main CI storage tests use a controlled S3-compatible storage double. The optional CI job `RINOVYX Live Private Object Storage Smoke` runs `scripts/check-rinovyx-private-image-storage.mjs` when all five provider credentials are configured as repository secrets. It uploads a random temporary WebP object, verifies signed PUT/HEAD/GET and SHA-256, confirms that an anonymous GET is denied, and deletes the temporary object. If credentials are absent, the job reports a skip; that is not evidence of live-provider verification.
+
+Before production enablement, require a successful live-provider smoke and verify the provider's bucket privacy controls. The private-bucket confirmation flag must not be enabled merely because signed URLs work.
 
 ## Release gates
 
