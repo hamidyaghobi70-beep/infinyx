@@ -1,21 +1,33 @@
 import type { EventBusPort, EventEnvelope, EventHandler } from "./contracts.js";
 
+interface EventSubscription {
+  readonly handler: EventHandler<unknown>;
+}
+
 export class InMemoryEventBus implements EventBusPort {
-  private readonly handlers = new Map<string, Set<EventHandler<unknown>>>();
+  private readonly handlers = new Map<string, Set<EventSubscription>>();
 
   subscribe<TPayload>(type: string, handler: EventHandler<TPayload>): () => void {
     if (!type.trim()) {
       throw new TypeError("Event type must be a non-empty string.");
     }
+    if (typeof handler !== "function") {
+      throw new TypeError("Event handler must be a function.");
+    }
 
-    const bucket = this.handlers.get(type) ?? new Set<EventHandler<unknown>>();
-    const registeredHandler = handler as EventHandler<unknown>;
-    bucket.add(registeredHandler);
+    const bucket = this.handlers.get(type) ?? new Set<EventSubscription>();
+    const subscription: EventSubscription = { handler: handler as EventHandler<unknown> };
+    bucket.add(subscription);
     this.handlers.set(type, bucket);
 
+    let active = true;
     return () => {
-      bucket.delete(registeredHandler);
-      if (bucket.size === 0) this.handlers.delete(type);
+      if (!active) return;
+      active = false;
+      bucket.delete(subscription);
+      if (bucket.size === 0 && this.handlers.get(type) === bucket) {
+        this.handlers.delete(type);
+      }
     };
   }
 
@@ -44,7 +56,7 @@ export class InMemoryEventBus implements EventBusPort {
       throw new TypeError("Event type must be a non-empty string.");
     }
 
-    const handlers = [...(this.handlers.get(type) ?? [])];
+    const handlers = [...(this.handlers.get(type) ?? [])].map(subscription => subscription.handler);
     if (requireSubscriber && handlers.length === 0) return false;
 
     const envelope: EventEnvelope<TPayload> = Object.freeze({

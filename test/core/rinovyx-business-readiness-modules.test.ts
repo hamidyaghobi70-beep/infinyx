@@ -30,13 +30,7 @@ describe("RINOVYX business readiness modules", () => {
 
     expect(core.state).toBe("running");
     expect(query).toHaveBeenCalledTimes(15);
-    expect(ready).toEqual([
-      "rinovyx-seller-store",
-      "rinovyx-product-catalogue",
-      "rinovyx-order-fulfillment",
-      "rinovyx-finance-trust",
-      "rinovyx-marketing-growth"
-    ]);
+    expect(ready).toEqual([]);
   });
 
   it("fails closed when a required schema relation is missing", async () => {

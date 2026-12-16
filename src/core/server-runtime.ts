@@ -15,6 +15,8 @@ export interface ServerRuntimeOptions {
   readonly environment: string;
   /** One monotonic budget shared by startup-hook settlement, HTTP drain, and Core drain. Defaults to 30 seconds. */
   readonly shutdownBudgetMs?: number;
+  /** Host callback invoked only after CoreEngine.start() has completed successfully. */
+  readonly onCoreStarted?: () => Promise<void>;
 }
 
 function assertShutdownBudgetMs(value: number | undefined): void {
@@ -229,6 +231,9 @@ export async function startServerRuntime(
     // If a signal arrived during initialization, do not start modules just to stop them.
     if (!shutdown.isShutdownRequested()) {
       await options.core.start();
+      if (!shutdown.isShutdownRequested() && options.onCoreStarted) {
+        await options.onCoreStarted();
+      }
     }
   });
   shutdown.attachStartup(startupPromise);
@@ -236,9 +241,10 @@ export async function startServerRuntime(
   try {
     await startupPromise;
   } catch (error) {
-    if (shutdown.isShutdownRequested()) {
-      await shutdown.shutdown("startup-failed", true, error);
-    }
+    // Every startup failure, including a failed post-start host hook, uses the
+    // same bounded shutdown path. This avoids unbounded inline Core.stop() calls
+    // and ensures partially initialized resources are cleaned up exactly once.
+    await shutdown.shutdown("startup-failed", true, error);
     throw error;
   }
 

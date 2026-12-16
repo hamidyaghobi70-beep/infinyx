@@ -1,6 +1,7 @@
 import { app as defaultApp } from "./api/app.js";
 import { createRinovyxAuthenticatedApiApp } from "./api/rinovyx-app.js";
 import { createPrivateAlphaCore } from "./core/private-alpha-core.js";
+import type { CoreModule } from "./core/contracts.js";
 import { createRinovyxBusinessReadinessModules } from "./core/rinovyx-business-readiness-modules.js";
 import { loadConfig } from "./core/config.js";
 import { logger } from "./core/logger.js";
@@ -19,6 +20,7 @@ const config = loadConfig();
 const core = createPrivateAlphaCore(config.AUDIT_DB_PATH);
 let apiApp = defaultApp;
 let closePostgresPool: (() => Promise<void>) | undefined;
+let rinovyxCapabilityModules: readonly CoreModule[] = [];
 
 try {
   if (config.RINOVYX_AUTHENTICATED_API_ENABLED) {
@@ -70,7 +72,8 @@ try {
       dependencies: ["audit-persistence"],
       stop: () => closePostgresPool!()
     });
-    for (const module of createRinovyxBusinessReadinessModules(pool)) {
+    rinovyxCapabilityModules = createRinovyxBusinessReadinessModules(pool);
+    for (const module of rinovyxCapabilityModules) {
       core.register(module);
     }
   }
@@ -86,7 +89,17 @@ try {
     environment: config.RINOVYX_DEPLOYMENT_ENV === "private-staging"
       ? "private-staging"
       : config.NODE_ENV,
-    shutdownBudgetMs: 30_000
+    shutdownBudgetMs: 30_000,
+    ...(config.RINOVYX_AUTHENTICATED_API_ENABLED ? {
+      onCoreStarted: async () => {
+        for (const module of rinovyxCapabilityModules) {
+          await core.events.publish("rinovyx.core.capability.ready", {
+            moduleId: module.id,
+            version: module.version
+          });
+        }
+      }
+    } : {})
   });
 } catch (error) {
   // Covers configuration/discovery/startup failures before the lifecycle
