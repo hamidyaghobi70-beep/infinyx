@@ -106,6 +106,7 @@ function formatMinor(value: string, exponent: number): string {
   return `${minor / scale}.${(minor % scale).toString().padStart(exponent, "0")}`;
 }
 function fail(response: Response, error: unknown): void {
+  if (process.env.NODE_ENV === "test") console.error("RINOVYX order API test diagnostic:", error);
   if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
