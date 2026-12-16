@@ -82,6 +82,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         node-version: [22, 24]
+        exclude:
+          # macOS Node 22 has repeatedly remained queued due to hosted-runner capacity.
+          # Node 22 remains covered on Linux and Windows; macOS remains covered on Node 24.
+          - os: macos-latest
+            node-version: 22
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
