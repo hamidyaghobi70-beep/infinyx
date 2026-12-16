@@ -173,6 +173,32 @@ describe("RINOVYX Core seller-store capability", () => {
     await core.stop();
   });
 
+  it("archives products using the tenant derived from the live transaction", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database();
+    const productId = "00000000-0000-4000-8000-000000000101";
+
+    const archived = await withTenantTransaction(
+      db.pool,
+      principal,
+      "tenant-a",
+      transaction => capability.port.archiveProduct(transaction, principal, productId, true)
+    );
+
+    expect(archived).toBe(true);
+    const query = db.calls.find(call => call.sql.includes("UPDATE products SET"));
+    expect(query?.sql).toContain("archived_at = CASE WHEN $1::boolean");
+    expect(query?.sql).toContain("WHERE tenant_id = $2 AND product_id = $3::uuid");
+    expect(query?.values).toEqual([true, "tenant-a", productId]);
+    expect(db.releaseCount).toBe(1);
+
+    await core.stop();
+  });
+
   it("creates a product and append-only initial inventory evidence in one tenant transaction", async () => {
     const core = new CoreEngine();
     const capability = createRinovyxSellerStoreCapability();
