@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   normalizeProductImage,
+  ProductImageProcessingBusyError,
   ProductImageRejectedError,
   type DecodedImageMetadata,
   type ImageCodec,
@@ -118,6 +119,32 @@ describe("RINOVYX canonical product image engine", () => {
     await expect(normalizeProductImage(Buffer.from("payload"), codec)).rejects.toMatchObject({
       reason: "decode_failed"
     });
+  });
+
+  it("bounds concurrent native decodes and releases capacity after completion", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const first = codecFor([{ format: "png", width: 10, height: 10 }]);
+    const second = codecFor([{ format: "png", width: 10, height: 10 }]);
+    vi.mocked(first.pipeline.metadata).mockImplementation(async () => {
+      await gate;
+      return { format: "png", width: 10, height: 10 };
+    });
+    vi.mocked(second.pipeline.metadata).mockImplementation(async () => {
+      await gate;
+      return { format: "png", width: 10, height: 10 };
+    });
+
+    const firstWork = normalizeProductImage(Buffer.from("first"), first.codec);
+    const secondWork = normalizeProductImage(Buffer.from("second"), second.codec);
+    await expect(normalizeProductImage(Buffer.from("third"), codecFor([]).codec))
+      .rejects.toBeInstanceOf(ProductImageProcessingBusyError);
+
+    release();
+    await expect(Promise.all([firstWork, secondWork])).resolves.toHaveLength(2);
+    await expect(normalizeProductImage(Buffer.from("after-release"), codecFor([
+      { format: "png", width: 10, height: 10 }
+    ]).codec)).resolves.toMatchObject({ contentType: "image/webp" });
   });
 
   it("fails closed when the decoder reports corrupt content", async () => {
