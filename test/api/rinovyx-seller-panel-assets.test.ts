@@ -48,5 +48,6 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain("globalThis.crypto.randomUUID()");
     expect(page.text).toContain("pendingMarketingRequest.fingerprint");
     expect(page.text).toContain("activeMarketingRequest");
+    expect(page.text).toContain("pendingMarketingRequest===activeMarketingRequest");
   });
 });
