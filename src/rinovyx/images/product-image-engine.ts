@@ -86,6 +86,35 @@ function validDimensions(width: number | undefined, height: number | undefined):
     width! * height! <= RINOVYX_IMAGE_LIMITS.maxInputPixels;
 }
 
+/** Read dimensions from the already-validated canonical WebP bitstream. */
+export function readCanonicalWebpDimensions(bytes: Buffer): { readonly width: number; readonly height: number } | null {
+  if (!isStructurallyValidCanonicalWebp(bytes)) return null;
+  const firstChunk = bytes.toString("ascii", 12, 16);
+  if (firstChunk === "VP8X") {
+    return {
+      width: 1 + bytes.readUIntLE(24, 3),
+      height: 1 + bytes.readUIntLE(27, 3)
+    };
+  }
+  if (firstChunk === "VP8L") {
+    const b1 = bytes[21]!;
+    const b2 = bytes[22]!;
+    const b3 = bytes[23]!;
+    const b4 = bytes[24]!;
+    return {
+      width: 1 + (((b2 & 0x3f) << 8) | b1),
+      height: 1 + (((b4 & 0x0f) << 10) | (b3 << 2) | ((b2 & 0xc0) >> 6))
+    };
+  }
+  if (firstChunk === "VP8 ") {
+    return {
+      width: bytes.readUInt16LE(26) & 0x3fff,
+      height: bytes.readUInt16LE(28) & 0x3fff
+    };
+  }
+  return null;
+}
+
 /** Validate the complete RIFF chunk envelope before trusting or persisting WebP bytes. */
 export function isStructurallyValidCanonicalWebp(bytes: Buffer): boolean {
   if (!Buffer.isBuffer(bytes) || bytes.length < 20 ||
@@ -224,9 +253,8 @@ async function normalizeProductImageWithCodec(
   if (output.length > RINOVYX_IMAGE_LIMITS.maxOutputBytes) {
     throw new ProductImageRejectedError("output_too_large");
   }
-  if (!isStructurallyValidCanonicalWebp(output)) {
-    throw new ProductImageRejectedError("decode_failed");
-  }
+  const outputContainerDimensions = readCanonicalWebpDimensions(output);
+  if (!outputContainerDimensions) throw new ProductImageRejectedError("decode_failed");
 
   // Re-read the canonical output to bind persisted dimensions to the bytes actually stored.
   let outputMetadata: DecodedImageMetadata;
@@ -244,6 +272,8 @@ async function normalizeProductImageWithCodec(
       !validDimensions(outputMetadata.width, outputMetadata.height) ||
       outputMetadata.width! > RINOVYX_IMAGE_LIMITS.maxOutputWidth ||
       outputMetadata.height! > RINOVYX_IMAGE_LIMITS.maxOutputHeight ||
+      outputContainerDimensions.width !== outputMetadata.width ||
+      outputContainerDimensions.height !== outputMetadata.height ||
       (outputMetadata.pages ?? 1) !== 1 || outputMetadata.isAnimated === true) {
     throw new ProductImageRejectedError("decode_failed");
   }
@@ -299,6 +329,10 @@ function canonicalImageFromWorker(response: Extract<WorkerResponse, { ok: true }
       response.width <= 0 || response.height <= 0 ||
       response.width > RINOVYX_IMAGE_LIMITS.maxOutputWidth ||
       response.height > RINOVYX_IMAGE_LIMITS.maxOutputHeight) {
+    throw new ProductImageRejectedError("decode_failed");
+  }
+  const dimensions = readCanonicalWebpDimensions(bytes);
+  if (!dimensions || dimensions.width !== response.width || dimensions.height !== response.height) {
     throw new ProductImageRejectedError("decode_failed");
   }
   return Object.freeze({
