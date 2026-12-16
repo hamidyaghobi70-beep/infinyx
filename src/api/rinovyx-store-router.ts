@@ -16,7 +16,7 @@ import { getCurrencyMetadata } from "../money/iso4217.js";
 import { getActiveProductLimit } from "../subscriptions/product-capacity.js";
 import { isValidRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
-import { normalizeProductImage, readSupportedSourceWebpDimensions, ProductImageProcessingBusyError, ProductImageRejectedError, type CanonicalProductImage } from "../rinovyx/images/product-image-engine.js";
+import { normalizeProductImage, readSupportedSourceWebpDimensions, isStructurallyValidCanonicalWebp, ProductImageProcessingBusyError, ProductImageRejectedError, type CanonicalProductImage } from "../rinovyx/images/product-image-engine.js";
 
 interface StoreProfileRow {
   readonly id: string;
@@ -1079,7 +1079,8 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           }
           const readbackBytes = await readBoundedPrivateImageResponse(readbackResponse, bytes.length);
           if (createHash("sha256").update(readbackBytes).digest("hex") !== canonicalImage.sha256 ||
-              detectProductImageContentType(readbackBytes) !== canonicalContentType) {
+              detectProductImageContentType(readbackBytes) !== canonicalContentType ||
+              !isStructurallyValidCanonicalWebp(readbackBytes)) {
             throw new Error("Private object readback integrity verification failed.");
           }
           uploadVerified = true;
@@ -1205,7 +1206,8 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         const bytes = await readBoundedPrivateImageResponse(objectResponse, expectedBytes);
         if (bytes.length !== storedLength ||
             !createHash("sha256").update(bytes).digest().equals(image.sha256) ||
-            detectProductImageContentType(bytes) !== image.content_type) {
+            detectProductImageContentType(bytes) !== image.content_type ||
+            (image.content_type === "image/webp" && !isStructurallyValidCanonicalWebp(bytes))) {
           throw new Error("Private product image integrity check failed.");
         }
         response.status(200);
