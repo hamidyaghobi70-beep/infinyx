@@ -25,6 +25,11 @@ function decodeWorkerInput(inputBase64: string): Buffer {
   if (input.toString("base64") !== inputBase64) {
     throw new ProductImageRejectedError("decode_failed");
   }
+  // Encoded-length bounds can admit one extra decoded byte at a 3-byte
+  // Base64 boundary; enforce the byte limit after canonical decoding too.
+  if (input.length > RINOVYX_IMAGE_LIMITS.maxInputBytes) {
+    throw new ProductImageRejectedError("input_too_large");
+  }
   return input;
 }
 
