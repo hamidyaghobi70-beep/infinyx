@@ -262,7 +262,9 @@ describe("server shutdown runtime", () => {
       throw new Error("Expected a TCP address from the HTTP server.");
     }
 
-    const pendingResponse = fetch(`http://127.0.0.1:${address.port}/slow-probe`);
+    const pendingResponse = fetch(`http://127.0.0.1:${address.port}/slow-probe`, {
+      headers: { connection: "close" }
+    });
     await entered;
     fakeProcess.emit("SIGTERM");
     await new Promise<void>((resolve) => setImmediate(resolve));
