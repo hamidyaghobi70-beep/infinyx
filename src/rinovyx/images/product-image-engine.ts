@@ -269,11 +269,20 @@ function normalizeProductImageIsolated(input: Buffer): Promise<CanonicalProductI
 
   try {
     const workerPath = fileURLToPath(new URL("./product-image-worker.js", import.meta.url));
+    const workerEnvironment: NodeJS.ProcessEnv = { VIPS_CONCURRENCY: "1" };
+    for (const key of [
+      "PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "TMPDIR", "HOME",
+      "USERPROFILE", "APPDATA", "LOCALAPPDATA", "LD_LIBRARY_PATH",
+      "DYLD_LIBRARY_PATH", "NODE_ENV"
+    ]) {
+      const value = process.env[key];
+      if (value) workerEnvironment[key] = value;
+    }
     child = fork(workerPath, [], {
       stdio: ["ignore", "ignore", "ignore", "ipc"],
       serialization: "advanced",
       execArgv: [],
-      env: { ...process.env, VIPS_CONCURRENCY: "1" }
+      env: workerEnvironment
     });
   } catch {
     clearTimeout(deadline);
