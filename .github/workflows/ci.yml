@@ -302,7 +302,7 @@ jobs:
             await pool.end();
           }
           NODE
-      - name: Upgrade historical baseline to current 80 migrations
+      - name: Upgrade historical baseline to current migration set
         run: npm run db:migrate:up
       - name: Verify forward upgrade and rerun idempotency
         run: |
