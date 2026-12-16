@@ -13,6 +13,8 @@ import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draf
 import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../core/rinovyx-order-payment-receipt-capability.js";
 import { RinovyxOrderPaymentReceiptCapabilityUnavailableError } from "../core/rinovyx-order-payment-receipt-capability.js";
+import type { RinovyxOrderStateTransitionCapabilityPort } from "../core/rinovyx-order-state-transition-capability.js";
+import { RinovyxOrderStateTransitionCapabilityUnavailableError } from "../core/rinovyx-order-state-transition-capability.js";
 
 type OrderStatus = "draft" | "confirmed" | "fulfilled" | "cancelled";
 interface ProductSnapshotRow {
@@ -111,6 +113,7 @@ function fail(response: Response, error: unknown): void {
   if (error instanceof RinovyxOrderPaymentReceiptCapabilityUnavailableError) {
     response.status(503).json({ error: "order_payment_receipt_capability_unavailable" });
   }
+  else if (error instanceof RinovyxOrderStateTransitionCapabilityUnavailableError) response.status(503).json({ error: "order_state_transition_capability_unavailable" });
   else if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
@@ -126,7 +129,8 @@ export function createRinovyxOrderRouter(
   orderReadCapability?: RinovyxOrderReadCapabilityPort,
   orderDraftCapability?: RinovyxOrderDraftCapabilityPort,
   orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort,
-  orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort
+  orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort,
+  orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -708,7 +712,7 @@ export function createRinovyxOrderRouter(
         permission: action === "cancel" ? "order.cancel" : "order.update",
         audit: { sink: auditSink, correlationId },
         execute: async tx => {
-          if (action === "fulfill") {
+          if (action === "fulfill" && !orderStateTransitionCapability) {
             const fulfillment = await tx.query<{ status: OrderStatus; fulfillment_status: string }>(
               "SELECT status, fulfillment_status FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE",
               [tenantId, orderId]
@@ -851,16 +855,21 @@ export function createRinovyxOrderRouter(
               }
             }
           }
-          const column = action === "confirm" ? "confirmed_at" : action === "fulfill" ? "fulfilled_at" : "cancelled_at";
-          const from = action === "confirm" ? ["draft"] : action === "fulfill" ? ["confirmed"] : ["draft", "confirmed"];
-          const rows = await tx.query<{ order_id: string }>(
-            `UPDATE orders SET status = $1, ${column} = now(), updated_at = now()
-              WHERE tenant_id = $2 AND order_id = $3::uuid AND status = ANY($4::text[])
-              RETURNING order_id::text AS order_id`,
-            [action === "confirm" ? "confirmed" : action === "fulfill" ? "fulfilled" : "cancelled",
-             tenantId, orderId, from]
-          );
-          if (rows.length !== 1) return "not_transitionable" as const;
+          if (orderStateTransitionCapability) {
+            const result = await orderStateTransitionCapability.transitionOrder(tx, principal, orderId, action);
+            if (result !== "updated") return result;
+          } else {
+            const column = action === "confirm" ? "confirmed_at" : action === "fulfill" ? "fulfilled_at" : "cancelled_at";
+            const from = action === "confirm" ? ["draft"] : action === "fulfill" ? ["confirmed"] : ["draft", "confirmed"];
+            const rows = await tx.query<{ order_id: string }>(
+              `UPDATE orders SET status = $1, ${column} = now(), updated_at = now()
+                WHERE tenant_id = $2 AND order_id = $3::uuid AND status = ANY($4::text[])
+                RETURNING order_id::text AS order_id`,
+              [action === "confirm" ? "confirmed" : action === "fulfill" ? "fulfilled" : "cancelled",
+               tenantId, orderId, from]
+            );
+            if (rows.length !== 1) return "not_transitionable" as const;
+          }
           await recordSecurityAuditEvent(auditSink, {
             type: "privileged.action", outcome: "succeeded", correlationId,
             actorUserId: principal.userId, tenantId, resourceType: "order", resourceId: orderId
