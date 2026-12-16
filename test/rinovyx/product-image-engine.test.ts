@@ -90,7 +90,7 @@ describe("RINOVYX canonical product image engine", () => {
     ]);
     vi.mocked(pipeline.toBuffer).mockRejectedValueOnce(new Error("Vips operation timeout"));
     await expect(normalizeProductImage(Buffer.from("payload"), codec)).rejects.toMatchObject({
-      reason: "processing_timeout"
+      reason: "native_decoder_timeout"
     });
   });
 
@@ -99,7 +99,7 @@ describe("RINOVYX canonical product image engine", () => {
     const { codec, pipeline } = codecFor([]);
     vi.mocked(pipeline.metadata).mockRejectedValueOnce(new Error("Vips metadata timeout"));
     await expect(normalizeProductImage(Buffer.from("payload"), codec)).rejects.toMatchObject({
-      reason: "processing_timeout"
+      reason: "native_decoder_timeout"
     });
   });
 
