@@ -26,7 +26,7 @@ export function createRinovyxBusinessReadinessModules(
       id: "rinovyx-seller-store",
       version: "1.0.0",
       dependencies: ["rinovyx-postgres-pool"],
-      tables: ["tenants", "tenant_memberships", "users"]
+      tables: ["tenants", "tenant_memberships"]
     },
     {
       id: "rinovyx-product-catalogue",
@@ -58,10 +58,7 @@ export function createRinovyxBusinessReadinessModules(
       dependencies: ["rinovyx-product-catalogue"],
       tables: [
         "marketing_campaigns",
-        "rinovyx_ai_provider_usage_reservations",
-        "rinovyx_ai_provider_usage_events",
-        "rinovyx_agentic_engine_operations",
-        "rinovyx_agentic_engine_operation_events"
+        "rinovyx_growth_links"
       ]
     }
   ];
