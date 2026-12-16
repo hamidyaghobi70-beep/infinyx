@@ -1,0 +1,127 @@
+import { describe, expect, it } from "vitest";
+import { CoreEngine } from "../../src/core/core-engine.js";
+import { createRinovyxSellerStoreCapability, RinovyxSellerStoreCapabilityUnavailableError } from "../../src/core/rinovyx-seller-store-capability.js";
+import { createTestPrincipal } from "../security/test-principal.js";
+import {
+  withTenantTransaction,
+  type SqlQueryResult,
+  type TenantSqlClient,
+  type TenantSqlPool
+} from "../../src/persistence/tenant-transaction.js";
+
+const principal = await createTestPrincipal({
+  issuer: "https://identity.infinyx.test",
+  audience: "infinyx-api",
+  subject: "seller-store-capability-test",
+  userId: "10000000-0000-4000-8000-000000000001",
+  tenantId: "tenant-a"
+});
+
+function database() {
+  const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
+  let releaseCount = 0;
+  const profile = {
+    id: "tenant-a",
+    name: "Pilot Store",
+    business_description: "Home-made goods",
+    public_business_email: null,
+    public_business_phone: null,
+    website_url: null,
+    timezone: "Asia/Tehran",
+    currency_code: "IRR",
+    currency_minor_unit_exponent: 0
+  };
+  const client: TenantSqlClient = {
+    async query<Row>(sql: string, values?: readonly unknown[]): Promise<SqlQueryResult<Row>> {
+      calls.push({ sql, values });
+      if (sql.includes("infinyx_get_current_tenant_membership")) {
+        return { rows: [{
+          membership_id: "00000000-0000-4000-8000-000000000010",
+          role: "owner",
+          status: "active",
+          generation: 1,
+          version: "1"
+        } as Row], rowCount: 1 };
+      }
+      if (sql.includes("FROM tenants WHERE id = $1")) {
+        return { rows: [profile as Row], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release() { releaseCount += 1; }
+  };
+  const pool: TenantSqlPool = { async connect() { return client; } };
+  return { calls, pool, get releaseCount() { return releaseCount; } };
+}
+
+describe("RINOVYX Core seller-store capability", () => {
+  it("admits profile reads only while its lifecycle module is running and derives tenant from the transaction", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    core.register({ id: "rinovyx-seller-store", version: "1.0.0" });
+    core.register(capability.module);
+    const db = database();
+
+    await expect(
+      withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+        capability.port.readProfile(transaction, principal)
+      )
+    ).rejects.toBeInstanceOf(RinovyxSellerStoreCapabilityUnavailableError);
+
+    await core.initialize();
+    await core.start();
+
+    const profile = await withTenantTransaction(
+      db.pool,
+      principal,
+      "tenant-a",
+      transaction => capability.port.readProfile(transaction, principal)
+    );
+
+    expect(profile).toMatchObject({
+      id: "tenant-a",
+      name: "Pilot Store",
+      currency_code: "IRR"
+    });
+    const profileQuery = db.calls.find(call => call.sql.includes("FROM tenants WHERE id = $1"));
+    expect(profileQuery?.values).toEqual(["tenant-a"]);
+    expect(db.releaseCount).toBe(2);
+
+    await core.stop();
+
+    await expect(
+      withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+        capability.port.readProfile(transaction, principal)
+      )
+    ).rejects.toBeInstanceOf(RinovyxSellerStoreCapabilityUnavailableError);
+    expect(db.releaseCount).toBe(3);
+  });
+
+  it("does not allow a transaction from another principal to reach the profile query", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    core.register({ id: "rinovyx-seller-store", version: "1.0.0" });
+    core.register(capability.module);
+    await core.initialize();
+    await core.start();
+
+    const otherPrincipal = await createTestPrincipal({
+      issuer: "https://identity.infinyx.test",
+      audience: "infinyx-api",
+      subject: "other-user",
+      userId: "20000000-0000-4000-8000-000000000002",
+      tenantId: "tenant-a"
+    });
+    const db = database();
+
+    await expect(
+      withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+        capability.port.readProfile(transaction, otherPrincipal)
+      )
+    ).rejects.toThrow("Tenant authorization failed.");
+    expect(db.calls.some(call => call.sql.includes("FROM tenants WHERE id = $1"))).toBe(false);
+    expect(db.releaseCount).toBe(1);
+
+    await core.stop();
+  });
+});
