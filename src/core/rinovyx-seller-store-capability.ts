@@ -208,28 +208,29 @@ export function createRinovyxSellerStoreCapability(): {
       const assignments: string[] = [];
       const values: unknown[] = [];
       for (const update of updates) {
-        if (!update || !Object.hasOwn(columns, update.field) || seen.has(update.field)) {
+        const field = update.field as RinovyxSellerStoreProfileUpdateField;
+        if (!update || !Object.hasOwn(columns, field) || seen.has(field)) {
           throw new TypeError("Store profile update contains an unsupported or duplicate field.");
         }
-        if (update.field === "currencyMinorUnitExponent") {
+        if (field === "currencyMinorUnitExponent") {
           if (typeof update.value !== "number" || !Number.isInteger(update.value) ||
               update.value < 0 || update.value > 4) {
             throw new TypeError("Store currency exponent is invalid.");
           }
         } else {
-          const maximum = maximums[update.field]!;
+          const maximum = maximums[field]!;
           if (update.value !== null &&
               (typeof update.value !== "string" || update.value.length > maximum)) {
             throw new TypeError("Store profile field value is invalid.");
           }
-          if (update.field === "name" &&
+          if (field === "name" &&
               (typeof update.value !== "string" || update.value.trim().length === 0)) {
             throw new TypeError("Store name is invalid.");
           }
         }
-        seen.add(update.field);
+        seen.add(field);
         values.push(update.value);
-        assignments.push(columns[update.field] + " = $" + values.length);
+        assignments.push(columns[field] + " = $" + values.length);
       }
       values.push(context.tenantId);
       const rows = await transaction.query<{ id: string }>(
