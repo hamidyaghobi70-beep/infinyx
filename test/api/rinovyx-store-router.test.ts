@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import express from "express";
+import sharp from "sharp";
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
@@ -280,4 +282,128 @@ describe("RINOVYX Store API boundary", () => {
     expect(list.status).toBe(400);
     expect(list.body).toEqual({ error: "invalid_include_archived" });
   });
+  it("stores only canonical WebP bytes and persists their canonical metadata", async () => {
+    const statements: Array<{ sql: string; values: unknown[] }> = [];
+    let storedBytes = Buffer.alloc(0);
+    const productId = "00000000-0000-4000-8000-000000000002";
+    const tenantId = "tenant-image-engine";
+    const pool = {
+      connect: async () => ({
+        query: async <Row = Record<string, unknown>>(sql: string, values: unknown[] = []) => {
+          statements.push({ sql, values });
+          let rows: unknown[] = [];
+          if (sql.includes("infinyx_get_active_tenant_membership")) {
+            rows = [{
+              membership_id: "00000000-0000-4000-8000-000000000010",
+              role: "owner",
+              generation: 1,
+              version: "1"
+            }];
+          } else if (sql.includes("infinyx_get_active_merchant_suspension")) {
+            rows = [];
+          } else if (sql.includes("FROM products")) {
+            rows = [{ product_id: productId }];
+          } else if (sql.includes("FROM rinovyx_private_product_images")) {
+            rows = [];
+          } else if (sql.includes("INSERT INTO rinovyx_private_product_images")) {
+            rows = [{ asset_id: "00000000-0000-4000-8000-000000000011" }];
+          } else if (sql.includes("INSERT INTO security_audit_events")) {
+            rows = [{ event_id: "00000000-0000-4000-8000-000000000012" }];
+          }
+          return { rows: rows as Row[], rowCount: rows.length };
+        },
+        release: () => undefined
+      })
+    };
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-image-upload-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(pool as never));
+
+    const envKeys = [
+      "RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED",
+      "RINOVYX_OBJECT_STORAGE_ENDPOINT",
+      "RINOVYX_OBJECT_STORAGE_BUCKET",
+      "RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID",
+      "RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY",
+      "RINOVYX_OBJECT_STORAGE_REGION"
+    ] as const;
+    const previousEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
+    process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = "true";
+    process.env.RINOVYX_OBJECT_STORAGE_ENDPOINT = "https://storage.example.test";
+    process.env.RINOVYX_OBJECT_STORAGE_BUCKET = "rinovyx-private";
+    process.env.RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID = "test-access";
+    process.env.RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY = "test-secret";
+    process.env.RINOVYX_OBJECT_STORAGE_REGION = "eu-central-1";
+
+    vi.stubGlobal("fetch", vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        storedBytes = Buffer.from(init.body as Uint8Array);
+        return new Response(null, { status: 200 });
+      }
+      if (init?.method === "HEAD") {
+        return new Response(null, {
+          status: 200,
+          headers: {
+            "content-length": String(storedBytes.length),
+            "content-type": "image/webp",
+            "cache-control": "private, no-store, max-age=0"
+          }
+        });
+      }
+      return new Response(null, { status: 404 });
+    }));
+
+    try {
+      const source = await sharp({
+        create: {
+          width: 120,
+          height: 80,
+          channels: 4,
+          background: { r: 220, g: 40, b: 90, alpha: 0.6 }
+        }
+      }).png().toBuffer();
+      const response = await request(app)
+        .post(`/store/products/${productId}/image`)
+        .query({ tenantId })
+        .set("Content-Type", "image/png")
+        .send(source);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({
+        status: "ready",
+        contentType: "image/webp",
+        byteSize: storedBytes.length
+      });
+      const storedMetadata = await sharp(storedBytes).metadata();
+      expect(storedMetadata.format).toBe("webp");
+      expect(storedMetadata.width).toBe(120);
+      expect(storedMetadata.height).toBe(80);
+      expect(storedMetadata.hasAlpha).toBe(true);
+
+      const insert = statements.find(entry => entry.sql.includes("INSERT INTO rinovyx_private_product_images"));
+      expect(insert?.values[4]).toBe("image/webp");
+      expect(insert?.values[5]).toBe(storedBytes.length);
+      expect(Buffer.isBuffer(insert?.values[6])).toBe(true);
+      expect(insert?.values[6]).toEqual(createHash("sha256").update(storedBytes).digest());
+      expect(storedBytes.subarray(0, 4).toString("ascii")).toBe("RIFF");
+    } finally {
+      vi.unstubAllGlobals();
+      for (const key of envKeys) {
+        const value = previousEnv[key];
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+
 });
