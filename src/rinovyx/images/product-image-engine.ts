@@ -96,6 +96,8 @@ export function isStructurallyValidCanonicalWebp(bytes: Buffer): boolean {
   let offset = 12;
   let imageChunkSeen = false;
   let firstChunk = true;
+  let extendedHeaderSeen = false;
+  let alphaChunkSeen = false;
   while (offset < bytes.length) {
     if (offset + 8 > bytes.length) return false;
     const type = bytes.toString("ascii", offset, offset + 4);
@@ -105,16 +107,25 @@ export function isStructurallyValidCanonicalWebp(bytes: Buffer): boolean {
     const paddedEnd = payloadEnd + (length & 1);
     if (payloadEnd > bytes.length || paddedEnd > bytes.length) return false;
 
-    if (firstChunk && type !== "VP8X" && type !== "VP8 " && type !== "VP8L") return false;
     if (type === "VP8X") {
-      if (!firstChunk || length !== 10 || (bytes[payloadStart]! & 0x02) !== 0) return false;
+      // Canonical output may carry the extended alpha feature, but never
+      // animation, ICC, EXIF, XMP, or reserved feature bits.
+      if (!firstChunk || extendedHeaderSeen || length !== 10 ||
+          (bytes[payloadStart]! & 0xef) !== 0) return false;
+      extendedHeaderSeen = true;
+    } else if (type === "ALPH") {
+      if (!extendedHeaderSeen || alphaChunkSeen || imageChunkSeen || length < 1) return false;
+      alphaChunkSeen = true;
     } else if (type === "VP8 ") {
-      if (length < 10 || bytes.toString("hex", payloadStart + 3, payloadStart + 6) !== "9d012a") return false;
+      if (imageChunkSeen || length < 10 ||
+          bytes.toString("hex", payloadStart + 3, payloadStart + 6) !== "9d012a") return false;
       imageChunkSeen = true;
     } else if (type === "VP8L") {
-      if (length < 5 || bytes[payloadStart] !== 0x2f) return false;
+      if (imageChunkSeen || alphaChunkSeen || length < 5 || bytes[payloadStart] !== 0x2f) return false;
       imageChunkSeen = true;
-    } else if (type === "ANIM" || type === "ANMF") {
+    } else {
+      // The canonical encoder strips metadata; reject unknown, duplicate,
+      // animation, and trailing chunks instead of silently accepting them.
       return false;
     }
 
@@ -123,7 +134,6 @@ export function isStructurallyValidCanonicalWebp(bytes: Buffer): boolean {
   }
   return offset === bytes.length && imageChunkSeen;
 }
-
 
 function rejectionForDecoderError(error: unknown): ProductImageRejectedError {
   if (error instanceof Error && /timeout/iu.test(error.message)) {
