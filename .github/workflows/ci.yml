@@ -536,9 +536,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Install PostgreSQL client tools
+      - name: Install PostgreSQL 16 client tools
         run: |
           sudo apt-get update
-          sudo apt-get install --yes postgresql-client
+          sudo apt-get install --yes postgresql-client-16
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+      - name: Verify PostgreSQL client/server major versions
+        run: |
+          pg_dump --version
+          pg_restore --version
+          server_version="$(psql --no-psqlrc --tuples-only --no-align --command='SHOW server_version_num')"
+          server_major="$((server_version / 10000))"
+          client_major="$(pg_dump --version | sed -E 's/.* ([0-9]+)(\\..*)?/\\1/')"
+          if [[ "$server_major" != "16" || "$client_major" != "$server_major" ]]; then
+            echo "Expected matching PostgreSQL 16 client and server; found client $client_major and server $server_major." >&2
+            exit 1
+          fi
       - name: Run isolated pg_dump and pg_restore rehearsal
         run: bash scripts/test-postgres-backup-restore.sh
