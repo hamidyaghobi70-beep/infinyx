@@ -230,6 +230,8 @@ jobs:
             await admin.end();
           }
           NODE
+      - name: Run RINOVYX private product image PostgreSQL integration
+        run: npm run test:rinovyx-image-postgres
       - name: Run real PostgreSQL RLS and session integration tests
         run: npm run test:postgres
 
