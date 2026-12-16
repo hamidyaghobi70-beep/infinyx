@@ -1902,10 +1902,16 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       );
       expect(beforeCancel.rows).toEqual([{ stock_quantity: 1 }]);
 
-      const cancelled = await request(app).post(`/store/orders/${orderId}/cancel`)
-        .query({ tenantId: tenantA }).send({});
-      expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200);
-      expect(cancelled.body).toEqual({ status: "cancelled" });
+      const concurrentCancels = await Promise.all([
+        request(app).post(`/store/orders/${orderId}/cancel`).query({ tenantId: tenantA }).send({}),
+        request(app).post(`/store/orders/${orderId}/cancel`).query({ tenantId: tenantA }).send({})
+      ]);
+      expect(concurrentCancels.filter(result => result.status === 200)).toHaveLength(1);
+      expect(concurrentCancels.filter(result => result.status === 409)).toHaveLength(1);
+      expect(concurrentCancels.find(result => result.status === 200)?.body).toEqual({ status: "cancelled" });
+      expect(concurrentCancels.find(result => result.status === 409)?.body).toEqual({
+        error: "order_transition_not_allowed"
+      });
 
       const repeatedCancel = await request(app).post(`/store/orders/${orderId}/cancel`)
         .query({ tenantId: tenantA }).send({});
