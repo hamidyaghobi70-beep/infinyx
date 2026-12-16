@@ -134,7 +134,8 @@ export function isStructurallyValidCanonicalWebp(bytes: Buffer): boolean {
     const payloadStart = offset + 8;
     const payloadEnd = payloadStart + length;
     const paddedEnd = payloadEnd + (length & 1);
-    if (payloadEnd > bytes.length || paddedEnd > bytes.length) return false;
+    if (payloadEnd > bytes.length || paddedEnd > bytes.length ||
+        ((length & 1) !== 0 && bytes[payloadEnd] !== 0)) return false;
 
     if (type === "VP8X") {
       // Canonical output may carry the extended alpha feature, but never
