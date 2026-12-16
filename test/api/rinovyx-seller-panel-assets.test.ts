@@ -36,4 +36,17 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).toContain("IntersectionObserver");
     expect(response.text).not.toContain("innerHTML");
   });
+
+  it("submits Haniyeh marketing drafts with a seller goal and an idempotency key", async () => {
+    const page = await request(app).get("/");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('name="sellerGoal"');
+    expect(page.text).toContain('value="awareness"');
+    expect(page.text).toContain('value="consideration"');
+    expect(page.text).toContain('value="purchase_intent"');
+    expect(page.text).toContain('headers["Idempotency-Key"] = idempotencyKey');
+    expect(page.text).toContain("globalThis.crypto.randomUUID()");
+    expect(page.text).toContain("pendingMarketingRequest.fingerprint");
+    expect(page.text).toContain("activeMarketingRequest");
+  });
 });
