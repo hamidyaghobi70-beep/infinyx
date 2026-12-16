@@ -493,6 +493,7 @@ export function createRinovyxStoreRouter(
       permission: "tenant.settings.manage",
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        let updated: boolean;
         if (sellerStoreCapability) {
           const fieldsByColumn: Record<string, RinovyxSellerStoreProfileUpdateField> = {
             name: "name",
@@ -504,21 +505,23 @@ export function createRinovyxStoreRouter(
             currency_code: "currencyCode",
             currency_minor_unit_exponent: "currencyMinorUnitExponent"
           };
-          return sellerStoreCapability.updateProfile(
+          updated = await sellerStoreCapability.updateProfile(
             transaction,
             principal,
             updates.map(item => ({ field: fieldsByColumn[item.column]!, value: item.value }))
           );
+        } else {
+          const assignments = updates.map((item, index) => `${item.column} = ${index + 1}`);
+          const values: unknown[] = updates.map(item => item.value);
+          values.push(tenantId);
+          const rows = await transaction.query<{ id: string }>(
+            `UPDATE tenants SET ${assignments.join(", ")}
+              WHERE id = ${values.length} RETURNING id`,
+            values
+          );
+          updated = rows.length === 1;
         }
-        const assignments = updates.map((item, index) => `${item.column} = ${index + 1}`);
-        const values: unknown[] = updates.map(item => item.value);
-        values.push(tenantId);
-        const rows = await transaction.query<{ id: string }>(
-          `UPDATE tenants SET ${assignments.join(", ")}
-            WHERE id = ${values.length} RETURNING id`,
-          values
-        );
-        if (rows.length !== 1) return false;
+        if (!updated) return false;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
