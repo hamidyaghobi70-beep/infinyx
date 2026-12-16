@@ -39,7 +39,7 @@ describe("RINOVYX canonical product image engine", () => {
     expect(codec).toHaveBeenCalledWith(expect.any(Buffer), expect.objectContaining({
       failOn: "warning",
       limitInputPixels: 40_000_000,
-      animated: false
+      animated: true
     }));
   });
 
