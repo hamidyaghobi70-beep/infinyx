@@ -5,7 +5,7 @@ import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authe
 describe("RINOVYX authenticated API router", () => {
   it("composes the approved manual MVP endpoints under the protected /api mount", () => {
     const pool = { connect() {}, query() {} } as unknown as Pool;
-    const router = createRinovyxAuthenticatedApiRouter(pool);
+    const router = createRinovyxAuthenticatedApiRouter(pool, Buffer.alloc(32, 42));
     const mounted = router.stack.flatMap(layer => layer.handle.stack ?? []);
     const routes = mounted
       .filter(layer => layer.route)
@@ -100,9 +100,37 @@ describe("RINOVYX authenticated API router", () => {
     ]);
   });
 
+  it("uses the shared PostgreSQL counter store for product-image upload throttling", async () => {
+    const queries: Array<{ sql: string; values: unknown[] }> = [];
+    const pool = {
+      connect() {},
+      query: async (sql: string, values: unknown[] = []) => {
+        queries.push({ sql, values });
+        return { rows: [], rowCount: 1 };
+      }
+    } as unknown as Pool;
+    const router = createRinovyxAuthenticatedApiRouter(pool, Buffer.alloc(32, 42));
+    const imageUpload = router.stack
+      .flatMap(layer => layer.handle.stack ?? [])
+      .find(layer => layer.route?.path === "/store/products/:productId/image" && layer.route.methods.post);
+    expect(imageUpload).toBeDefined();
+
+    const limiter = imageUpload!.route!.stack[1]!.handle as {
+      resetKey?: (key: string) => Promise<void>;
+    };
+    expect(limiter.resetKey).toBeTypeOf("function");
+    await limiter.resetKey!("rinovyx-product-image:test-user");
+
+    expect(queries).toHaveLength(1);
+    expect(queries[0]!.sql).toContain("DELETE FROM api_rate_limit_counters");
+    expect(Buffer.isBuffer(queries[0]!.values[0])).toBe(true);
+    expect((queries[0]!.values[0] as Buffer)).toHaveLength(32);
+    expect(queries[0]!.values[0]).not.toBe("rinovyx-product-image:test-user");
+  });
+
   it("exposes only the Smart Marketing Agent in the V1 authenticated API", () => {
     const pool = { connect() {}, query() {} } as unknown as Pool;
-    const router = createRinovyxAuthenticatedApiRouter(pool);
+    const router = createRinovyxAuthenticatedApiRouter(pool, Buffer.alloc(32, 42));
     const mounted = router.stack.flatMap(layer => layer.handle.stack ?? []);
     const paths = mounted.filter(layer => layer.route).map(layer => layer.route.path);
 
@@ -116,7 +144,7 @@ describe("RINOVYX authenticated API router", () => {
   });
 
   it("rejects a missing pool before composing route handlers", () => {
-    expect(() => createRinovyxAuthenticatedApiRouter(null as never))
+    expect(() => createRinovyxAuthenticatedApiRouter(null as never, Buffer.alloc(32, 42)))
       .toThrow("A PostgreSQL pool is required.");
   });
 });

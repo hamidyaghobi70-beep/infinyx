@@ -143,8 +143,10 @@ export function readPrivateObjectStorageConfig(
   const accessKeyId = environment.RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID;
   const secretAccessKey = environment.RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY;
   const region = environment.RINOVYX_OBJECT_STORAGE_REGION;
-  if (![endpoint, bucket, accessKeyId, secretAccessKey, region].every(value =>
-    typeof value === "string" && value.length > 0
-  )) return null;
+  const privateBucketConfirmed = environment.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+  if (privateBucketConfirmed !== "true" ||
+      ![endpoint, bucket, accessKeyId, secretAccessKey, region].every(value =>
+        typeof value === "string" && value.length > 0
+      )) return null;
   return { endpoint: endpoint!, bucket: bucket!, accessKeyId: accessKeyId!, secretAccessKey: secretAccessKey!, region: region! };
 }

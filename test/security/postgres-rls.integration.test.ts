@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -50,6 +50,65 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   let targetMembershipId: string;
 
 
+
+  it("grants only the shared rate-limit counter operations required by the app role", async () => {
+    const result = await adminPool.query<{
+      can_select: boolean;
+      can_insert: boolean;
+      can_update: boolean;
+      can_delete: boolean;
+      app_is_owner: boolean;
+      app_is_superuser: boolean;
+      public_can_select: boolean;
+      public_can_insert: boolean;
+      public_can_update: boolean;
+      public_can_delete: boolean;
+    }>(
+      `SELECT
+         has_table_privilege('infinyx_app', relation.oid, 'SELECT') AS can_select,
+         has_table_privilege('infinyx_app', relation.oid, 'INSERT') AS can_insert,
+         has_table_privilege('infinyx_app', relation.oid, 'UPDATE') AS can_update,
+         has_table_privilege('infinyx_app', relation.oid, 'DELETE') AS can_delete,
+         relation.relowner = app_role.oid AS app_is_owner,
+         app_role.rolsuper AS app_is_superuser,
+         EXISTS (
+           SELECT 1
+             FROM aclexplode(COALESCE(relation.relacl, acldefault('r', relation.relowner))) AS acl
+            WHERE acl.grantee = 0 AND acl.privilege_type = 'SELECT'
+         ) AS public_can_select,
+         EXISTS (
+           SELECT 1
+             FROM aclexplode(COALESCE(relation.relacl, acldefault('r', relation.relowner))) AS acl
+            WHERE acl.grantee = 0 AND acl.privilege_type = 'INSERT'
+         ) AS public_can_insert,
+         EXISTS (
+           SELECT 1
+             FROM aclexplode(COALESCE(relation.relacl, acldefault('r', relation.relowner))) AS acl
+            WHERE acl.grantee = 0 AND acl.privilege_type = 'UPDATE'
+         ) AS public_can_update,
+         EXISTS (
+           SELECT 1
+             FROM aclexplode(COALESCE(relation.relacl, acldefault('r', relation.relowner))) AS acl
+            WHERE acl.grantee = 0 AND acl.privilege_type = 'DELETE'
+         ) AS public_can_delete
+       FROM pg_class relation
+       CROSS JOIN pg_roles app_role
+       WHERE relation.oid = 'public.api_rate_limit_counters'::regclass
+         AND app_role.rolname = 'infinyx_app'`
+    );
+    expect(result.rows).toEqual([{
+      can_select: true,
+      can_insert: true,
+      can_update: true,
+      can_delete: true,
+      app_is_owner: false,
+      app_is_superuser: false,
+      public_can_select: false,
+      public_can_insert: false,
+      public_can_update: false,
+      public_can_delete: false
+    }]);
+  });
 
   it("keeps private product image metadata tenant-forced with least-privilege app grants", async () => {
     const result = await adminPool.query<{
@@ -218,7 +277,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         next();
       });
       app.use(express.json());
-      app.use(createRinovyxStoreRouter(appPool));
+      app.use(createRinovyxStoreRouter(appPool, Buffer.alloc(32, 42)));
 
       const upload = () => request(app)
         .post(`/store/products/${productId}/image`)
@@ -228,21 +287,31 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
       const firstUpload = await upload();
       expect(firstUpload.status, JSON.stringify(firstUpload.body)).toBe(200);
-      expect(firstUpload.body).toEqual({ status: "ready", contentType: "image/png", byteSize: png.length });
-      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD"]);
+      expect(firstUpload.body.status).toBe("ready");
+      expect(firstUpload.body.contentType).toBe("image/webp");
+      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "GET"]);
 
-      const firstRow = await adminPool.query<{ object_key: string; sha256: Buffer }>(
-        `SELECT object_key, sha256 FROM rinovyx_private_product_images
+      const firstRow = await adminPool.query<{ object_key: string; sha256: Buffer; content_type: string; byte_size: number | string }>(
+        `SELECT object_key, sha256, content_type, byte_size FROM rinovyx_private_product_images
           WHERE tenant_id = $1 AND product_id = $2::uuid`,
         [tenantA, productId]
       );
       expect(firstRow.rows).toHaveLength(1);
       expect(firstRow.rows[0]!.object_key).toMatch(/^product-images\/[0-9a-f-]{36}$/u);
       expect(firstRow.rows[0]!.sha256).toHaveLength(32);
+      const firstObject = objects.get(firstRow.rows[0]!.object_key);
+      expect(firstObject).toBeDefined();
+      expect(firstObject!.contentType).toBe("image/webp");
+      expect(firstObject!.bytes.subarray(0, 4).toString("ascii")).toBe("RIFF");
+      expect(firstRow.rows[0]!.content_type).toBe("image/webp");
+      expect(Number(firstRow.rows[0]!.byte_size)).toBe(firstObject!.bytes.length);
+      expect(firstUpload.body.byteSize).toBe(firstObject!.bytes.length);
+      expect(firstRow.rows[0]!.sha256).toEqual(createHash("sha256").update(firstObject!.bytes).digest());
       expect(objects.has(firstRow.rows[0]!.object_key)).toBe(true);
 
       const secondUpload = await upload();
       expect(secondUpload.status, JSON.stringify(secondUpload.body)).toBe(200);
+      expect(secondUpload.body.contentType).toBe("image/webp");
       const secondRow = await adminPool.query<{ object_key: string }>(
         `SELECT object_key FROM rinovyx_private_product_images
           WHERE tenant_id = $1 AND product_id = $2::uuid`,
@@ -252,6 +321,20 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(secondRow.rows[0]!.object_key).not.toBe(firstRow.rows[0]!.object_key);
       expect(deletedKeys).toEqual([firstRow.rows[0]!.object_key]);
       expect(objects.has(firstRow.rows[0]!.object_key)).toBe(false);
+
+      corruptedNextGetResponse = true;
+      const corruptedReadbackUpload = await upload();
+      expect(corruptedReadbackUpload.status).toBe(503);
+      const afterCorruptedReadback = await adminPool.query<{ object_key: string }>(
+        `SELECT object_key FROM rinovyx_private_product_images
+          WHERE tenant_id = $1 AND product_id = $2::uuid`,
+        [tenantA, productId]
+      );
+      expect(afterCorruptedReadback.rows).toEqual(secondRow.rows);
+      expect(objects.has(secondRow.rows[0]!.object_key)).toBe(true);
+      expect(deletedKeys).toHaveLength(2);
+      expect(deletedKeys[1]).not.toBe(secondRow.rows[0]!.object_key);
+      expect(objects.has(deletedKeys[1]!)).toBe(false);
 
       mismatchNextHeadResponse = true;
       const rejectedReplacement = await upload();
@@ -263,9 +346,9 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       );
       expect(afterRejectedReplacement.rows).toEqual(secondRow.rows);
       expect(objects.has(secondRow.rows[0]!.object_key)).toBe(true);
-      expect(deletedKeys).toHaveLength(2);
-      expect(deletedKeys[1]).not.toBe(secondRow.rows[0]!.object_key);
-      expect(objects.has(deletedKeys[1]!)).toBe(false);
+      expect(deletedKeys).toHaveLength(3);
+      expect(deletedKeys[2]).not.toBe(secondRow.rows[0]!.object_key);
+      expect(objects.has(deletedKeys[2]!)).toBe(false);
 
       oversizedNextGetResponse = true;
       const oversizedRead = await request(app)
@@ -286,8 +369,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         .query({ tenantId: tenantA });
       expect(read.status).toBe(200);
       expect(Buffer.isBuffer(read.body)).toBe(true);
-      expect(read.body.equals(png)).toBe(true);
-      expect(read.headers["content-type"]).toContain("image/png");
+      const secondObject = objects.get(secondRow.rows[0]!.object_key);
+      expect(secondObject).toBeDefined();
+      expect(read.body.equals(secondObject!.bytes)).toBe(true);
+      expect(read.headers["content-type"]).toContain("image/webp");
       expect(read.headers["cache-control"]).toContain("no-store");
       expect(read.headers["x-content-type-options"]).toBe("nosniff");
       expect(read.headers["content-security-policy"]).toContain("sandbox");
@@ -305,7 +390,67 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(crossTenantRead.body).toEqual({ error: "product_image_not_found" });
       expect(crossTenantUpload.status).toBe(404);
       expect(crossTenantUpload.body).toEqual({ error: "product_not_found" });
-      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "PUT", "HEAD", "DELETE", "PUT", "HEAD", "DELETE", "GET", "GET", "GET"]);
+      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "GET", "PUT", "HEAD", "GET", "DELETE", "PUT", "HEAD", "GET", "DELETE", "PUT", "HEAD", "DELETE", "GET", "GET", "GET"]);
+
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const rateLimitWarmup = await request(app)
+          .post(`/store/products/${productId}/image`)
+          .query({ tenantId: tenantA })
+          .set("Content-Type", "text/plain")
+          .send("not-an-image");
+        expect(rateLimitWarmup.status).toBe(415);
+      }
+      const rateLimitedUpload = await request(app)
+        .post(`/store/products/${productId}/image`)
+        .query({ tenantId: tenantA })
+        .set("Content-Type", "text/plain")
+        .send("not-an-image");
+      expect(rateLimitedUpload.status).toBe(429);
+      expect(rateLimitedUpload.body).toEqual({ error: "product_image_rate_limited" });
+      expect(rateLimitedUpload.headers["retry-after"]).toBe("60");
+
+      // A hard product delete must enqueue the still-active private object
+      // through the metadata FK cascade, using the tenant app role and RLS.
+      await withTenantTransaction(
+        createTenantSqlPool(appPool),
+        principal,
+        tenantA,
+        transaction => transaction.query(
+          "DELETE FROM products WHERE tenant_id = $1 AND product_id = $2::uuid RETURNING product_id",
+          [tenantA, productId]
+        )
+      ).then(result => expect(result).toHaveLength(1));
+
+      const cascadeCleanup = await adminPool.query<{
+        tenant_id: string; object_key: string; status: string; lease_token: string | null;
+      }>(
+        `SELECT tenant_id, object_key, status, lease_token
+           FROM rinovyx_private_product_image_cleanup
+          WHERE tenant_id = $1 AND object_key = $2`,
+        [tenantA, secondRow.rows[0]!.object_key]
+      );
+      expect(cascadeCleanup.rows).toEqual([{
+        tenant_id: tenantA,
+        object_key: secondRow.rows[0]!.object_key,
+        status: "pending_delete",
+        lease_token: null
+      }]);
+
+      const crossTenantCleanupVisibility = await withTenantTransaction(
+        createTenantSqlPool(appPool),
+        principal,
+        imageOtherTenantId,
+        transaction => transaction.query<{ cleanup_id: string }>(
+          `SELECT cleanup_id::text AS cleanup_id
+             FROM public.rinovyx_private_product_image_cleanup
+            WHERE tenant_id = $1 AND object_key = $2`,
+          [tenantA, secondRow.rows[0]!.object_key]
+        )
+      );
+      expect(crossTenantCleanupVisibility).toHaveLength(0);
+      // The trigger records work; it never performs an unsafe synchronous
+      // object deletion inside the product transaction.
+      expect(objects.has(secondRow.rows[0]!.object_key)).toBe(true);
     } finally {
       vi.unstubAllGlobals();
       await adminPool.query(
@@ -1107,7 +1252,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxStoreRouter(appPool));
+    app.use(createRinovyxStoreRouter(appPool, Buffer.alloc(32, 42)));
 
     const profile = await request(app)
       .get("/store/profile")
@@ -1265,7 +1410,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const orderApp = express();
     orderApp.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
     orderApp.use(express.json());
-    orderApp.use(createRinovyxStoreRouter(appPool));
+    orderApp.use(createRinovyxStoreRouter(appPool, Buffer.alloc(32, 42)));
     orderApp.use(createRinovyxOrderRouter(appPool));
     const product = await request(orderApp).post("/store/products").query({ tenantId: tenantA })
       .send({ name: "Provenance snapshot item", sku: "PROV-" + randomUUID().slice(0, 8), price: "12.50", stockQuantity: 2 });
@@ -1379,7 +1524,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxStoreRouter(appPool));
+    app.use(createRinovyxStoreRouter(appPool, Buffer.alloc(32, 42)));
     app.use(createRinovyxOrderRouter(appPool));
     app.use(createRinovyxFulfillmentRouter(appPool));
     app.use(createRinovyxDashboardRouter(appPool));
@@ -1612,11 +1757,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxStoreRouter(appPool));
+    app.use(createRinovyxStoreRouter(appPool, Buffer.alloc(32, 42)));
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxFollowUpRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const workspaces = await request(app).get("/api/workspaces");
     expect(workspaces.status).toBe(200);
@@ -1709,7 +1854,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(foreignWorkspace.body).toEqual({ error: "tenant_not_found" });
 
     const anonymousApp = express();
-    anonymousApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    anonymousApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
     const anonymous = await request(anonymousApp).get("/api/workspaces");
     expect(anonymous.status).toBe(401);
     expect(anonymous.body).toEqual({ error: "unauthorized" });
@@ -1784,7 +1929,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     profileApp.use(express.json());
-    profileApp.use(createRinovyxStoreRouter(appPool));
+    profileApp.use(createRinovyxStoreRouter(appPool, Buffer.alloc(32, 42)));
     const currencyUpdate = await request(profileApp).patch("/store/profile")
       .query({ tenantId }).send({ currencyCode: "EUR" });
     expect(currencyUpdate.status).toBe(200);
@@ -1824,7 +1969,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const start = await request(app).post("/api/commission/suspensions/start")
       .query({ tenantId: tenantA }).send({});
@@ -1900,7 +2045,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     verifierApp.use(express.json());
-    verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const commissionReviews = await request(verifierApp)
       .get("/api/platform/finance/commission-reviews");
@@ -2131,7 +2276,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const deniedManagerSubmission = await request(app)
       .post(`/api/commission/assessments/${assessmentIds[0]}/disputes`)
@@ -2318,7 +2463,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const response = await request(app)
       .post("/api/commission/suspensions/start")
@@ -2430,7 +2575,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const paymentReceipt = await request(app)
       .post(`/api/store/orders/${orderId}/payment-receipt`)
@@ -2673,7 +2818,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const deniedManagerDispute = await request(app)
       .post(`/api/commission/assessments/${disputedAssessmentId}/disputes`)
@@ -2840,7 +2985,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const campaignId = randomUUID();
     const secondCampaignId = randomUUID();
@@ -2943,7 +3088,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const campaignId = randomUUID();
     const secondCampaignId = randomUUID();
@@ -3046,7 +3191,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const campaignId = randomUUID();
     const secondCampaignId = randomUUID();
@@ -3151,10 +3296,10 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxStoreRouter(appPool));
+    app.use(createRinovyxStoreRouter(appPool, Buffer.alloc(32, 42)));
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const createdCampaign = await request(app)
       .post("/api/marketing/campaigns").query({ tenantId: tenantA })
@@ -3341,7 +3486,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     accessAdminApp.use(express.json());
-    accessAdminApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    accessAdminApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
     const accessAdminAttempt = await request(accessAdminApp)
       .post(`/api/platform/finance/payment-submissions/${paymentSubmissionId}/verify`)
       .send({});
@@ -3395,7 +3540,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     verifierApp.use(express.json());
-    verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const verified = await request(verifierApp)
       .post(`/api/platform/finance/payment-submissions/${paymentSubmissionId}/verify`)
@@ -3469,7 +3614,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const callerDateAttempt = await request(app)
       .post("/api/commission/suspensions/start")
@@ -3598,7 +3743,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxStoreRouter(appPool));
+    app.use(createRinovyxStoreRouter(appPool, Buffer.alloc(32, 42)));
 
     const before = await adminPool.query<{ active_count: number | string }>(
       "SELECT count(*)::int AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       # Keep the isolated RINOVYX attribution remediation under full database, API, and browser verification.
+      - feat/rinovyx-image-engine-v1-20261216
       - fix/rinovyx-*
       - feat/rinovyx-private-product-images-v1-20261213
       - integration/rinovyx-v1-staging-*
@@ -95,6 +96,8 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
+      - name: RINOVYX isolated image worker integration
+        run: npm run test:rinovyx-image-worker
       - name: Validate PostgreSQL migration sources
         run: npm run db:migrate:check
       - name: Full unit and API suite (Node 22)
@@ -164,6 +167,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Build runtime worker artifacts
+        run: npm run build
       - name: Provision intended runtime role before migrations
         run: |
           node --input-type=module <<'NODE'
@@ -225,6 +230,8 @@ jobs:
             await admin.end();
           }
           NODE
+      - name: Run RINOVYX private product image PostgreSQL integration
+        run: npm run test:rinovyx-image-postgres
       - name: Run real PostgreSQL RLS and session integration tests
         run: npm run test:postgres
 
@@ -295,7 +302,7 @@ jobs:
             await pool.end();
           }
           NODE
-      - name: Upgrade historical baseline to current 80 migrations
+      - name: Upgrade historical baseline to current migration set
         run: npm run db:migrate:up
       - name: Verify forward upgrade and rerun idempotency
         run: |
@@ -306,7 +313,7 @@ jobs:
           import pg from 'pg';
 
           const expectedHistoricalCount = 36;
-          const expectedCurrentCount = 89;
+          const expectedCurrentCount = 92;
           const readLedger = async () => {
             const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
             try {
@@ -488,4 +495,60 @@ jobs:
         run: npm run db:migrate:up
       - name: Run disposable Keycloak, BFF, and PostgreSQL session integration
         run: npm run test:keycloak
+
+  rinovyx-private-storage-smoke:
+    name: RINOVYX Live Private Object Storage Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      RINOVYX_OBJECT_STORAGE_ENDPOINT: ${{ secrets.RINOVYX_OBJECT_STORAGE_ENDPOINT }}
+      RINOVYX_OBJECT_STORAGE_BUCKET: ${{ secrets.RINOVYX_OBJECT_STORAGE_BUCKET }}
+      RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID: ${{ secrets.RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID }}
+      RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY: ${{ secrets.RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY }}
+      RINOVYX_OBJECT_STORAGE_REGION: ${{ secrets.RINOVYX_OBJECT_STORAGE_REGION }}
+      RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED: ${{ secrets.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED }}
+    steps:
+      - name: Detect provider credentials and private-bucket confirmation without exposing values
+        id: provider
+        shell: bash
+        run: |
+          if [ -n "${RINOVYX_OBJECT_STORAGE_ENDPOINT:-}" ] &&
+             [ -n "${RINOVYX_OBJECT_STORAGE_BUCKET:-}" ] &&
+             [ -n "${RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID:-}" ] &&
+             [ -n "${RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY:-}" ] &&
+             [ -n "${RINOVYX_OBJECT_STORAGE_REGION:-}" ] &&
+             [ "${RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED:-}" = "true" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Live private object-storage settings and explicit bucket confirmation are configured."
+            {
+              echo "### Live private object-storage smoke"
+              echo "- Status: provider settings and explicit private-bucket confirmation are present; live verification will run."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Live private object-storage smoke skipped: provider settings or explicit private-bucket confirmation are missing."
+            {
+              echo "### Live private object-storage smoke"
+              echo "- Status: **NOT VERIFIED** — required provider settings or explicit private-bucket confirmation are not configured."
+              echo "- No live object was uploaded; a successful job status does not establish provider privacy."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Checkout
+        if: steps.provider.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        if: steps.provider.outputs.enabled == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        if: steps.provider.outputs.enabled == 'true'
+        run: npm ci
+      - name: Build provider adapter
+        if: steps.provider.outputs.enabled == 'true'
+        run: npm run build
+      - name: Verify live private object storage and clean up smoke object
+        if: steps.provider.outputs.enabled == 'true'
+        run: node scripts/check-rinovyx-private-image-storage.mjs
 
