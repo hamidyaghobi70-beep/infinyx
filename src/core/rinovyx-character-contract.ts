@@ -1,11 +1,9 @@
 /**
  * Canonical, non-privileged character contract shared by RINOVYX capabilities.
- *
- * A character is a presentation/profile choice only. Authentication, tenant
- * identity, consent, policy and protected operations remain host/Core-owned.
+ * Authentication, tenant identity, consent, policy and protected operations
+ * remain owned by the authenticated host and Core.
  */
 export const RINOVYX_CHARACTER_IDS = ["hamid", "haniyeh", "rina"] as const;
-
 export type RinovyxCharacterId = typeof RINOVYX_CHARACTER_IDS[number];
 
 export interface RinovyxCharacterProfile {
@@ -15,7 +13,6 @@ export interface RinovyxCharacterProfile {
   readonly voice: string;
   readonly permittedProductDomains: readonly string[];
   readonly prohibitedActions: readonly string[];
-  /** Profiles never grant permissions or establish caller identity. */
   readonly authorization: "authenticated-host-only";
   readonly virtualDisclosure: string;
 }
@@ -41,7 +38,7 @@ const CHARACTER_PROFILES: Record<RinovyxCharacterId, RinovyxCharacterProfile> = 
     prohibitedActions: SHARED_PROHIBITIONS,
     authorization: "authenticated-host-only",
     virtualDisclosure: VIRTUAL_DISCLOSURE
-  },
+  }),
   haniyeh: Object.freeze({
     id: "haniyeh",
     displayName: "هانیه",
@@ -51,7 +48,7 @@ const CHARACTER_PROFILES: Record<RinovyxCharacterId, RinovyxCharacterProfile> = 
     prohibitedActions: SHARED_PROHIBITIONS,
     authorization: "authenticated-host-only",
     virtualDisclosure: VIRTUAL_DISCLOSURE
-  },
+  }),
   rina: Object.freeze({
     id: "rina",
     displayName: "رینا",
@@ -61,7 +58,7 @@ const CHARACTER_PROFILES: Record<RinovyxCharacterId, RinovyxCharacterProfile> = 
     prohibitedActions: SHARED_PROHIBITIONS,
     authorization: "authenticated-host-only",
     virtualDisclosure: VIRTUAL_DISCLOSURE
-  }
+  })
 };
 
 export const RINOVYX_CHARACTER_PROFILES: Readonly<
@@ -70,10 +67,10 @@ export const RINOVYX_CHARACTER_PROFILES: Readonly<
 
 const LEGACY_CHARACTER_IDS: Readonly<Record<string, RinovyxCharacterId>> = Object.freeze({
   ario: "hamid",
-  hana: "haniyeh"
+  hana: "haniyeh",
+  hanieh: "haniyeh"
 });
 
-/** Resolve canonical IDs and explicitly supported historical selectors. */
 export function resolveRinovyxCharacterId(value: unknown): RinovyxCharacterId | null {
   if (typeof value !== "string") return null;
   if (Object.hasOwn(RINOVYX_CHARACTER_PROFILES, value)) {
