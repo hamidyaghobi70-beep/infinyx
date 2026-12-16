@@ -9,7 +9,7 @@ export const RINOVYX_IMAGE_LIMITS = Object.freeze({
   maxDimension: 10_000,
   maxOutputWidth: 2_048,
   maxOutputHeight: 2_048,
-  processingTimeoutMs: 15_000
+  libvipsTimeoutMs: 15_000
 });
 
 export type SupportedSourceFormat = "jpeg" | "png" | "webp";
@@ -64,7 +64,7 @@ export class ProductImageRejectedError extends Error {
   constructor(readonly reason:
     | "empty_input" | "input_too_large" | "unsupported_format"
     | "invalid_dimensions" | "pixel_limit_exceeded" | "animated_image"
-    | "decode_failed" | "output_too_large" | "processing_timeout") {
+    | "decode_failed" | "output_too_large" | "native_decoder_timeout") {
     super(`Product image rejected: ${reason}`);
     this.name = "ProductImageRejectedError";
   }
@@ -85,7 +85,7 @@ function validDimensions(width: number | undefined, height: number | undefined):
 
 function rejectionForDecoderError(error: unknown): ProductImageRejectedError {
   if (error instanceof Error && /timeout/iu.test(error.message)) {
-    return new ProductImageRejectedError("processing_timeout");
+    return new ProductImageRejectedError("native_decoder_timeout");
   }
   if (error instanceof Error && /(pixel limit|exceeds? (?:the )?pixel|too many pixels)/iu.test(error.message)) {
     return new ProductImageRejectedError("pixel_limit_exceeded");
@@ -130,7 +130,7 @@ async function normalizeProductImageWithCodec(
       limitInputPixels: RINOVYX_IMAGE_LIMITS.maxInputPixels,
       animated: true,
       sequentialRead: true
-    }).timeout({ seconds: RINOVYX_IMAGE_LIMITS.processingTimeoutMs / 1_000 });
+    }).timeout({ seconds: RINOVYX_IMAGE_LIMITS.libvipsTimeoutMs / 1_000 });
     metadata = await pipeline.metadata();
   } catch (error) {
     throw rejectionForDecoderError(error);
@@ -181,7 +181,7 @@ async function normalizeProductImageWithCodec(
       limitInputPixels: RINOVYX_IMAGE_LIMITS.maxInputPixels,
       animated: true,
       sequentialRead: true
-    }).timeout({ seconds: RINOVYX_IMAGE_LIMITS.processingTimeoutMs / 1_000 }).metadata();
+    }).timeout({ seconds: RINOVYX_IMAGE_LIMITS.libvipsTimeoutMs / 1_000 }).metadata();
   } catch (error) {
     throw rejectionForDecoderError(error);
   }
