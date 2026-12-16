@@ -185,6 +185,73 @@ describe("RINOVYX Store API boundary", () => {
     expect(releaseCount).toBe(1);
   });
 
+  it("delegates product updates to Core only after product.update authorization", async () => {
+    const order: string[] = [];
+    let releaseCount = 0;
+    const client = {
+      async query(sql: string) {
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          order.push("membership-verified");
+          return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000010",
+            role: "owner",
+            generation: 1,
+            version: "1"
+          }], rowCount: 1 };
+        }
+        if (sql.includes("infinyx_get_active_merchant_suspension")) {
+          order.push("suspension-checked");
+          return { rows: [], rowCount: 0 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
+          order.push("audit-written");
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000099" }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release() { releaseCount += 1; }
+    };
+    const pool = {
+      connect: async () => client,
+      query: async () => ({ rows: [], rowCount: 0 })
+    };
+    const sellerStoreCapability = {
+      readProfile: vi.fn(async () => null),
+      readProducts: vi.fn(async () => []),
+      updateProduct: vi.fn(async (_transaction: unknown, _principal: unknown, productId: string, updates: readonly { field: string; value: string | null }[]) => {
+        order.push("core-product-update");
+        expect(productId).toBe("00000000-0000-4000-8000-000000000101");
+        expect(updates).toEqual([{ field: "name", value: "Updated handmade item" }]);
+        return true;
+      })
+    } as unknown as RinovyxSellerStoreCapabilityPort;
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-product-update-api-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(pool as never, sellerStoreCapability));
+
+    const response = await request(app)
+      .patch("/store/products/00000000-0000-4000-8000-000000000101")
+      .query({ tenantId: "tenant-a" })
+      .send({ name: "Updated handmade item" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ status: "updated" });
+    expect(sellerStoreCapability.updateProduct).toHaveBeenCalledOnce();
+    expect(order.indexOf("membership-verified")).toBeLessThan(order.indexOf("core-product-update"));
+    expect(order).toEqual(["membership-verified", "suspension-checked", "core-product-update", "audit-written"]);
+    expect(releaseCount).toBe(1);
+  });
+
   it("never invokes the Core capability when tenant membership is missing", async () => {
     let connectCount = 0;
     const tenantStatements: string[] = [];
