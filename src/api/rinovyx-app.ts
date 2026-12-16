@@ -8,12 +8,15 @@ import { createRinovyxBuyerOrderCaseRouter } from "./rinovyx-buyer-order-case-ro
 import { createRinovyxPublicAgenticApi } from "./rinovyx-public-agentic-api-router.js";
 import { createRinovyxAgenticApiKeyManagementRouter } from "./rinovyx-agentic-api-key-management-router.js";
 import type { RinovyxSellerStoreCapabilityPort } from "../core/rinovyx-seller-store-capability.js";
+import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
 
 export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router" | "agenticPublicApi"> & {
   /** External bearer-key API remains off unless an operator explicitly opts in. */
   readonly publicAgenticApiEnabled?: boolean;
   /** Core-owned seller-store read port; existing route authorization remains authoritative. */
   readonly sellerStoreCapability?: RinovyxSellerStoreCapabilityPort;
+  /** Core-owned order reads; route authorization and tenant transaction remain authoritative. */
+  readonly orderReadCapability?: RinovyxOrderReadCapabilityPort;
 };
 
 /**
@@ -32,7 +35,8 @@ export async function createRinovyxAuthenticatedApiApp(
     options.pool,
     options.oidc.platformFinanceMfaPolicy,
     companionRateLimitStore,
-    options.sellerStoreCapability
+    options.sellerStoreCapability,
+    options.orderReadCapability
   );
   router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();
