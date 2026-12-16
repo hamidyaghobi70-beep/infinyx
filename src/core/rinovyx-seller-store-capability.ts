@@ -50,7 +50,7 @@ export function createRinovyxSellerStoreCapability(): {
   let active = false;
 
   const port: RinovyxSellerStoreCapabilityPort = Object.freeze({
-    async readProfile(transaction, principal) {
+    async readProfile(transaction: TenantTransaction, principal: AuthenticatedPrincipal) {
       if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
       const context = getTenantTransactionContext(transaction, principal);
       const rows = await transaction.query<RinovyxSellerStoreProfile>(
