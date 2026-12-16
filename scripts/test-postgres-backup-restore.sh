@@ -21,6 +21,14 @@ if [[ "$source_db" == "$restore_db" ]]; then
   exit 2
 fi
 
+client_major="$(pg_dump --version | sed -E 's/.* ([0-9]+)(\\..*)?$/\\1/')"
+server_version="$(psql --no-psqlrc --tuples-only --no-align --command='SHOW server_version_num')"
+server_major="$((server_version / 10000))"
+if [[ "$client_major" != "$server_major" ]]; then
+  echo "Refusing mismatched PostgreSQL client/server majors: client $client_major, server $server_major." >&2
+  exit 2
+fi
+
 backup_file="$(mktemp "${TMPDIR:-/tmp}/infinyx-backup-restore.XXXXXX.dump")"
 cleanup() {
   dropdb --if-exists --maintenance-db=postgres "$restore_db" >/dev/null 2>&1 || true
