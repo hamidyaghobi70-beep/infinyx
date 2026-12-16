@@ -11,6 +11,9 @@ export class InMemoryEventBus implements EventBusPort {
     if (!type.trim()) {
       throw new TypeError("Event type must be a non-empty string.");
     }
+    if (typeof handler !== "function") {
+      throw new TypeError("Event handler must be a function.");
+    }
 
     const bucket = this.handlers.get(type) ?? new Set<EventSubscription>();
     const subscription: EventSubscription = { handler: handler as EventHandler<unknown> };
