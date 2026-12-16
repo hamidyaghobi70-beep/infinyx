@@ -68,7 +68,7 @@ export const RINOVYX_CHARACTER_PROFILES: Readonly<
 const LEGACY_CHARACTER_IDS: Readonly<Record<string, RinovyxCharacterId>> = Object.freeze({
   ario: "hamid",
   hana: "hanieh",
-  hanieh: "hanieh"
+  haniyeh: "hanieh"
 });
 
 export function resolveRinovyxCharacterId(value: unknown): RinovyxCharacterId | null {
