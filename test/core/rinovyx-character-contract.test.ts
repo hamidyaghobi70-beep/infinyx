@@ -22,8 +22,17 @@ describe("RINOVYX canonical character contract", () => {
     expect(resolveRinovyxCharacterId("rina")).toBe("rina");
     expect(resolveRinovyxCharacterId("unknown")).toBeNull();
     expect(resolveRinovyxCharacterId("__proto__")).toBeNull();
-    expect(resolveRinovyxCharacterId("constructor")).toBeNull();\n    expect(resolveRinovyxCharacterId("__proto__")).toBeNull();\n    expect(resolveRinovyxCharacterId("constructor")).toBeNull();
+    expect(resolveRinovyxCharacterId("constructor")).toBeNull();
     expect(resolveRinovyxCharacterId({ id: "rina" })).toBeNull();
+  });
+
+  it("freezes the registry, profiles, and nested profile collections", () => {
+    expect(Object.isFrozen(RINOVYX_CHARACTER_PROFILES)).toBe(true);
+    for (const profile of Object.values(RINOVYX_CHARACTER_PROFILES)) {
+      expect(Object.isFrozen(profile)).toBe(true);
+      expect(Object.isFrozen(profile.permittedProductDomains)).toBe(true);
+      expect(Object.isFrozen(profile.prohibitedActions)).toBe(true);
+    }
   });
 
   it("keeps character selection separate from authorization", () => {
