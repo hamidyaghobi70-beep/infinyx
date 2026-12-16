@@ -208,6 +208,9 @@ async function normalizeProductImageWithCodec(
 
 
 export async function normalizeProductImageInWorker(input: Buffer): Promise<CanonicalProductImage> {
+  if (!process.connected || typeof process.send !== "function") {
+    throw new Error("RINOVYX_IMAGE_WORKER_IPC_REQUIRED");
+  }
   return normalizeProductImageWithCodec(input, loadSharpCodec());
 }
 
