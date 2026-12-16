@@ -292,6 +292,7 @@ describe("RINOVYX Store API boundary", () => {
     const cleanupRows: Array<{ cleanup_id: string; tenant_id: string; object_key: string; status: string; lease_token?: string; last_error?: string }> = [];
     let currentObjectKey = previousObjectKey;
     let deleteFailuresRemaining = 1;
+    let simulateArchiveBetweenImageChecks = false;
     const productId = "00000000-0000-4000-8000-000000000002";
     const tenantId = "tenant-image-engine";
     const pool = {
@@ -310,7 +311,10 @@ describe("RINOVYX Store API boundary", () => {
           } else if (sql.includes("infinyx_get_active_merchant_suspension")) {
             rows = [];
           } else if (sql.includes("FROM products")) {
-            rows = [{ product_id: productId }];
+            // Simulate an archive occurring after the initial eligibility read
+            // but before the final row-locked image-pointer transaction.
+            rows = sql.includes("FOR UPDATE") && simulateArchiveBetweenImageChecks &&
+              sql.includes("archived_at IS NULL") ? [] : [{ product_id: productId }];
           } else if (sql.includes("FROM rinovyx_private_product_images")) {
             rows = [{ object_key: currentObjectKey }];
           } else if (sql.includes("INSERT INTO rinovyx_private_product_images")) {
@@ -470,6 +474,24 @@ describe("RINOVYX Store API boundary", () => {
         `/rinovyx-private/${firstUploadedObjectKey}`
       ]);
       expect(cleanupRows).toHaveLength(0);
+
+      // The product is archived after the initial read. The final row lock must
+      // re-check archived_at and refuse to attach the newly uploaded object.
+      simulateArchiveBetweenImageChecks = true;
+      const metadataInsertCountBeforeArchiveRace = statements.filter(entry =>
+        entry.sql.includes("INSERT INTO rinovyx_private_product_images")
+      ).length;
+      const archivedDuringUpload = await request(app)
+        .post(`/store/products/${productId}/image`)
+        .query({ tenantId })
+        .set("Content-Type", "image/png")
+        .send(source);
+      expect(archivedDuringUpload.status).toBe(404);
+      expect(archivedDuringUpload.body).toEqual({ error: "product_not_found" });
+      expect(statements.filter(entry =>
+        entry.sql.includes("INSERT INTO rinovyx_private_product_images")
+      )).toHaveLength(metadataInsertCountBeforeArchiveRace);
+
       expect(response.body).toMatchObject({
         status: "ready",
         contentType: "image/webp",
