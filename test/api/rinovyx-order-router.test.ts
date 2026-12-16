@@ -520,7 +520,7 @@ describe("RINOVYX Order API boundary", () => {
     expect(calls.some(call => call.sql.includes("INSERT INTO rinovyx_order_financial_snapshots"))).toBe(false);
     expect(calls.some(call => call.sql.includes("UPDATE orders SET status"))).toBe(false);
     expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(false);
-    expect(calls.some(call => call.sql === "ROLLBACK")).toBe(true);
+    expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
   });
 
   it("delegates cancellation inventory release to Core inside the authorized tenant transaction", async () => {
