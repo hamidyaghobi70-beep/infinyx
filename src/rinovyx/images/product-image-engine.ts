@@ -151,8 +151,11 @@ export function readSupportedSourceWebpDimensions(bytes: Buffer): { readonly wid
     if (type === "VP8X") {
       if (!firstChunk || extended || imageSeen || length !== 10) return null;
       flags = bytes[payloadStart]!;
-      // Animation and all reserved feature bits are unsupported.
-      if ((flags & 0xc3) !== 0) return null;
+      // Animation, reserved feature bits, and all three reserved bytes are unsupported.
+      if ((flags & 0xc3) !== 0 ||
+          bytes[payloadStart + 1] !== 0 ||
+          bytes[payloadStart + 2] !== 0 ||
+          bytes[payloadStart + 3] !== 0) return null;
       width = 1 + bytes.readUIntLE(payloadStart + 4, 3);
       height = 1 + bytes.readUIntLE(payloadStart + 7, 3);
       extended = true;
@@ -161,13 +164,15 @@ export function readSupportedSourceWebpDimensions(bytes: Buffer): { readonly wid
       alphaSeen = true;
     } else if (type === "VP8 ") {
       if (imageSeen || length < 10 ||
-          bytes.toString("hex", payloadStart + 3, payloadStart + 6) !== "9d012a") return null;
+          bytes.toString("hex", payloadStart + 3, payloadStart + 6) !== "9d012a" ||
+          (extended && (((flags & 0x10) !== 0) !== alphaSeen))) return null;
       if (!extended) {
         width = bytes.readUInt16LE(payloadStart + 6) & 0x3fff;
         height = bytes.readUInt16LE(payloadStart + 8) & 0x3fff;
       }
       imageSeen = true;
     } else if (type === "VP8L") {
+      // VP8L carries alpha in its own bitstream; it must not be paired with ALPH.
       if (imageSeen || alphaSeen || length < 5 || bytes[payloadStart] !== 0x2f) return null;
       if (!extended) {
         const b1 = bytes[payloadStart + 1]!;
@@ -226,17 +231,21 @@ export function isStructurallyValidCanonicalWebp(bytes: Buffer): boolean {
         ((length & 1) !== 0 && bytes[payloadEnd] !== 0)) return false;
 
     if (type === "VP8X") {
-      // Canonical output may carry the extended alpha feature, but never
-      // animation, ICC, EXIF, XMP, or reserved feature bits.
+      // Canonical output may carry alpha, but never metadata, animation, or reserved bits.
       if (!firstChunk || extendedHeaderSeen || length !== 10 ||
-          (bytes[payloadStart]! & 0xef) !== 0) return false;
+          (bytes[payloadStart]! & 0xef) !== 0 ||
+          bytes[payloadStart + 1] !== 0 ||
+          bytes[payloadStart + 2] !== 0 ||
+          bytes[payloadStart + 3] !== 0) return false;
       extendedHeaderSeen = true;
     } else if (type === "ALPH") {
-      if (!extendedHeaderSeen || alphaChunkSeen || imageChunkSeen || length < 1) return false;
+      if (!extendedHeaderSeen || alphaChunkSeen || imageChunkSeen || length < 1 ||
+          (bytes[20]! & 0x10) === 0) return false;
       alphaChunkSeen = true;
     } else if (type === "VP8 ") {
       if (imageChunkSeen || length < 10 ||
-          bytes.toString("hex", payloadStart + 3, payloadStart + 6) !== "9d012a") return false;
+          bytes.toString("hex", payloadStart + 3, payloadStart + 6) !== "9d012a" ||
+          (extendedHeaderSeen && (((bytes[20]! & 0x10) !== 0) !== alphaChunkSeen))) return false;
       imageChunkSeen = true;
     } else if (type === "VP8L") {
       if (imageChunkSeen || alphaChunkSeen || length < 5 || bytes[payloadStart] !== 0x2f) return false;
