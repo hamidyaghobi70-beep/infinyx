@@ -218,7 +218,8 @@ export function createRinovyxOrderInventoryCapability(): {
       for (const productId of productIds) {
         const product = byId.get(productId)!;
         const restoredQuantity = product.stock_quantity! + quantities.get(productId)!;
-        const restoredStatus: AvailabilityStatus = product.archived_at !== null
+        const restoredStatus: AvailabilityStatus = product.archived_at !== null ||
+          product.availability_status === "inactive"
           ? "inactive"
           : restoredQuantity > 0 ? "active" : "out_of_stock";
         await transaction.query(
