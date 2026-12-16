@@ -2,13 +2,13 @@
 
 ## Decision
 
-Ario and Rina are free for customers in V1, and their V1 conversation runtime must not incur per-token, per-request, or paid third-party model charges for RINOVYX.
+Hamid and Hana are free for customers in V1, and their V1 conversation runtime must not incur per-token, per-request, or paid third-party model charges for RINOVYX.
 
 The V1 baseline is a deterministic, local rule-based responder. It uses versioned character profiles, Persian text normalization, bounded intent patterns, and reviewed response templates. It does not call an LLM, external inference API, paid model gateway, or consumer AI account.
 
 ## Included in V1
 
-- Distinct Ario and Rina voice for supported intents.
+- Distinct Hamid and Hana voice for supported intents.
 - Greetings, identity transparency, basic capabilities, casual check-ins, light jokes, thanks, farewells, supportive small talk, study prompts, and safe product-discovery guidance.
 - Explicit fallback when an intent is not supported; no pretending to understand arbitrary prompts.
 - Crisis and professional-domain routing language that does not impersonate a doctor, therapist, lawyer, or emergency service.

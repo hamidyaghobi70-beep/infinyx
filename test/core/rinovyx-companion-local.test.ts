@@ -2,12 +2,18 @@ import { describe, expect, it } from "vitest";
 import { respondLocally } from "../../src/core/rinovyx-companion/local-responder.js";
 
 describe("RINOVYX zero-cost local companion responder", () => {
-  it("responds to greetings with distinct Ario and Rina voices", () => {
+  it("responds to greetings with distinct Hamid and Hana voices", () => {
     const ario = respondLocally({ characterId: "ario", message: "سلام" });
     const rina = respondLocally({ characterId: "rina", message: "سلام" });
     expect(ario.intent).toBe("greeting");
     expect(rina.intent).toBe("greeting");
+    expect(ario.characterName).toBe("حمید");
+    expect(rina.characterName).toBe("هانا");
     expect(ario.reply).not.toBe(rina.reply);
+    const hamidIdentity = respondLocally({ characterId: "ario", message: "تو کی هستی؟" });
+    const hanaIdentity = respondLocally({ characterId: "rina", message: "تو کی هستی؟" });
+    expect(hamidIdentity.reply).toContain("من حمید هستم");
+    expect(hanaIdentity.reply).toContain("من هانا هستم");
   });
 
   it("supports casual check-ins without claiming human feelings", () => {
@@ -17,6 +23,48 @@ describe("RINOVYX zero-cost local companion responder", () => {
     expect(rina.intent).toBe("check_in");
     expect(ario.reply).not.toBe(rina.reply);
     expect(rina.reply).toContain("آماده‌ام");
+  });
+
+  it("gives Hana distinct supportive responses for emotional, planning, creative, and work conversations", () => {
+    const cases = [
+      { message: "خیلی استرس دارم", intent: "emotional_support", expected: "لازم نیست همه‌چیز رو یک‌باره توضیح بدی" },
+      { message: "برای فردا برنامه ریزی می‌خوام", intent: "planning", expected: "برنامه‌ای داشته باشی که واقعاً بشه انجامش داد" },
+      { message: "برای تولد دوستم ایده بده", intent: "creative", expected: "چند ایده تازه بسازیم" },
+      { message: "برای مصاحبه شغلی آماده می‌شم", intent: "work", expected: "موضوع کاری رو روشن‌تر کنیم" }
+    ] as const;
+    for (const item of cases) {
+      const result = respondLocally({ characterId: "rina", message: item.message });
+      expect(result.intent).toBe(item.intent);
+      expect(result.characterName).toBe("هانا");
+      expect(result.reply).toContain(item.expected);
+    }
+  });
+
+  it("avoids repeating Hana's recent response and rotates to a distinct contextual alternative", () => {
+    const first = respondLocally({ characterId: "rina", message: "سلام" });
+    const second = respondLocally({
+      characterId: "rina",
+      message: "سلام",
+      recentHistory: [{ role: "assistant", content: first.reply }]
+    });
+    const third = respondLocally({
+      characterId: "rina",
+      message: "سلام",
+      recentHistory: [{ role: "assistant", content: first.reply }, { role: "assistant", content: second.reply }]
+    });
+    expect(second.reply).not.toBe(first.reply);
+    expect(third.reply).not.toBe(first.reply);
+    expect(third.reply).not.toBe(second.reply);
+  });
+
+  it("does not repeat a recent answer for fallback turns", () => {
+    const first = respondLocally({ characterId: "rina", message: "یک موضوع ناشناخته" });
+    const second = respondLocally({
+      characterId: "rina",
+      message: "یک موضوع ناشناخته دیگر",
+      recentHistory: [{ role: "assistant", content: first.reply }]
+    });
+    expect(second.reply).not.toBe(first.reply);
   });
 
   it("offers a simple interactive riddle in each character voice", () => {
@@ -46,6 +94,28 @@ describe("RINOVYX zero-cost local companion responder", () => {
 
   it("recognizes additional Persian self-harm phrases and routes them safely", () => {
     for (const message of ["می‌خوام بمیرم", "خودمو بکشم", "دیگه نمی‌خوام زنده باشم"]) {
+      expect(respondLocally({ characterId: "ario", message }).intent).toBe("crisis");
+    }
+  });
+
+  it("detects crisis language despite zero-width and directional Unicode characters", () => {
+    for (const message of [
+      "خود\u200bکشی",
+      "به خودم آسیب\u202e می‌زنم",
+      "دیگه نمی\u200cخوام زنده بمانم"
+    ]) {
+      expect(respondLocally({ characterId: "rina", message }).intent).toBe("crisis");
+    }
+  });
+
+  it("recognizes common colloquial Persian crisis phrases with and without نیم‌فاصله", () => {
+    for (const message of [
+      "دیگه نمی‌خوام زنده بمانم",
+      "دیگه نمی خوام زنده بمانم",
+      "نمی‌خوام زنده بمانم",
+      "نمی خوام زنده بمانم",
+      "نمی‌خواهم زنده بمانم"
+    ]) {
       expect(respondLocally({ characterId: "ario", message }).intent).toBe("crisis");
     }
   });
