@@ -113,3 +113,17 @@ This is an incremental API compatibility change. The local responder still uses 
 - CI run #10419 on base head `aa7975b3f89ddea126eb7c5f0600f60e57d70499` passed Ubuntu/Windows Node 22 suites, Node 24 security suites, PostgreSQL RLS, historical migration upgrade, Keycloak/BFF interoperability, and dependency security audit. macOS Node 24 remained queued at the last inspection; the separate browser E2E run #4367 passed.
 - The working branch has the same Vite 7.3.8 pin and integrity metadata. It remains three commits behind the base branch by ancestry, although the compared file changes are limited to CI branch-pattern lines and the Vite dependency update already present in the working branch. Do not merge or rebase automatically; preserve the stacked PR relationship and resolve ancestry only as a deliberate integration step.
 - The working branch's latest code head passed CI run #10415. The subsequent head `0b8851b1f5f58fd1db0603833de34bf5d5fe5836` is documentation-only; a fresh run on the refreshed head is required before treating the entire PR head as verified.\n
+
+## Follow-up Core-boundary audit — 2026-12-17
+
+A focused read of the current HTTP composition found that the Core-owned draft-generation capability is not yet the complete boundary for every operation exposed under the single Smart Marketing Agent namespace:
+
+- `src/api/rinovyx-analytics-agent-router.ts` computes the 30-day funnel summary directly in the HTTP adapter. It is read-only and uses the authenticated principal, tenant transaction, `report.read` permission and security audit, but has no injected Core capability port or dedicated Core lifecycle gate.
+- `src/api/rinovyx-sales-assistant-router.ts` constructs deterministic reply suggestions directly in the HTTP adapter. It does not send messages or call an external provider, and retains tenant authorization and audit, but its suggestion logic is not a Core-owned capability.
+- `src/api/rinovyx-marketing-router.ts` owns campaign CRUD/state transitions and a local-template `generate-draft` operation in the HTTP adapter. The route explicitly does not publish content, buy ads, message customers or invoke paid AI. Nevertheless, campaign domain behavior is still API-owned rather than exposed through a Core capability port.
+- The authenticated router mounts these handlers under the common `/marketing/agent/...` and `/marketing/campaigns` paths; the separate analytics and sales assistant router filenames do not create public agent namespaces.
+
+This is an architectural ownership/lifecycle consistency gap, not evidence of an authorization bypass: the inspected handlers retain their tenant-scoped authorization and audit paths, and no outbound or financial side effect was found in these three implementations. Do not remove or disable them as a shortcut.
+
+Recommended next bounded slice: introduce narrowly typed Core capability ports for read-only analytics summary, deterministic seller-reviewed reply drafting, and campaign workspace/template operations; register each with the same Core lifecycle and readiness dependencies; inject ports through the existing composition root; keep principal extraction, permission checks, tenant transactions, input validation and audit in the HTTP adapter. Add tests for pre-start/post-stop fail-closed behavior, tenant isolation, permissions, audit outcomes, and preservation of the no-publish/no-send/no-financial-side-effect boundary. Keep this as a separate implementation slice after the current CI head is green; do not broaden V1 into an agent fleet.
+
