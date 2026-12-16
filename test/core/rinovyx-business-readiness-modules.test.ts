@@ -8,7 +8,7 @@ function createPool(query = vi.fn().mockResolvedValue({ rows: [{ present: true }
 }
 
 describe("RINOVYX business readiness modules", () => {
-  it("registers explicit capability dependencies and verifies runtime table access", async () => {
+  it("registers explicit capability dependencies and verifies schema presence", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [{ present: true }] });
     const core = new CoreEngine();
     core.register({
