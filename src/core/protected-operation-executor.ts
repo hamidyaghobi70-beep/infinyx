@@ -129,6 +129,19 @@ interface RegisteredOperation<TInput = unknown, TOutput = unknown> {
   readonly handler: (input: TInput, context: ProtectedOperationContext) => TOutput | Promise<TOutput>;
 }
 
+
+function isNativeAbortSignal(value: unknown): value is AbortSignal {
+  if (typeof value !== "object" || value === null || types.isProxy(value)) return false;
+  const getter = Object.getOwnPropertyDescriptor(AbortSignal.prototype, "aborted")?.get;
+  if (!getter) return false;
+  try {
+    Reflect.apply(getter, value, []);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function snapshotProtectedOptions(value: unknown): PolicyEvaluationOptions | undefined {
   if (value === undefined) return Object.freeze({});
   if (typeof value !== "object" || value === null || types.isProxy(value) || Array.isArray(value)) {
@@ -147,8 +160,7 @@ function snapshotProtectedOptions(value: unknown): PolicyEvaluationOptions | und
     const field: unknown = descriptor.value;
     if (key === "signal" || key === "parentSignal") {
       if (field !== undefined &&
-          (typeof field !== "object" || field === null || types.isProxy(field) ||
-           !(field instanceof AbortSignal))) return undefined;
+          !isNativeAbortSignal(field)) return undefined;
       if (field !== undefined) {
         if (key === "signal") result.signal = field as AbortSignal;
         else result.parentSignal = field as AbortSignal;
