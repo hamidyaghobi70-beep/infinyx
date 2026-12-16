@@ -143,7 +143,7 @@ describe("RINOVYX canonical product image engine", () => {
       reason: "decode_failed"
     });
 
-    const duplicate = Buffer.concat([canonicalWebp(), Buffer.from("VP8L\x05\0\0\0/\0\0\0\0", "binary")]);
+    const duplicate = Buffer.concat([canonicalWebp(), Buffer.from("VP8L\x05\0\0\0/\0\0\0\0\0", "binary")]);
     duplicate.writeUInt32LE(duplicate.length - 8, 4);
     const duplicateCodec = codecFor([
       { format: "png", width: 100, height: 100 },
