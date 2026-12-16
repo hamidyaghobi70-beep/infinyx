@@ -17,25 +17,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      DATABASE_URL: ${{ secrets.RINOVYX_STAGING_DATABASE_URL }}
+      # Migrations and role provisioning require the dedicated migrator identity.
+      # The application runtime must use the separate limited-role secret.
+      DATABASE_URL: ${{ secrets.RINOVYX_STAGING_MIGRATOR_DATABASE_URL }}
+      RUNTIME_DATABASE_URL: ${{ secrets.RINOVYX_STAGING_RUNTIME_DATABASE_URL }}
       DATABASE_SSL: require
       NODE_ENV: staging
     steps:
-      - name: Require isolated staging database secret
+      - name: Require isolated staging credentials and enforce TLS
         shell: bash
         run: |
-          if [ -z "${DATABASE_URL}" ]; then
-            echo "::error::Repository secret RINOVYX_STAGING_DATABASE_URL is not configured."
+          if [ -z "${DATABASE_URL}" ] || [ -z "${RUNTIME_DATABASE_URL}" ]; then
+            echo "::error::Both RINOVYX_STAGING_MIGRATOR_DATABASE_URL and RINOVYX_STAGING_RUNTIME_DATABASE_URL secrets are required."
             exit 1
           fi
-          case "${DATABASE_URL}" in
-            *neon.tech*) ;;
-            *) echo "::error::The staging database URL must point to the dedicated Neon staging branch."; exit 1 ;;
-          esac
-          case "${DATABASE_URL}" in
-            *sslmode=require*|*sslmode=verify-full*) ;;
-            *) echo "::error::The Neon connection URL must enforce TLS."; exit 1 ;;
-          esac
+          for connection in "${DATABASE_URL}" "${RUNTIME_DATABASE_URL}"; do
+            case "${connection}" in
+              *neon.tech*) ;;
+              *) echo "::error::Both database URLs must point to Neon."; exit 1 ;;
+            esac
+            case "${connection}" in
+              *sslmode=require*|*sslmode=verify-full*) ;;
+              *) echo "::error::Both Neon connection URLs must enforce TLS."; exit 1 ;;
+            esac
+          done
 
       - name: Checkout staging branch
         uses: actions/checkout@v4
@@ -51,12 +56,20 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Provision least-privilege application role
+      - name: Verify migrator identity and provision least-privilege application role
         run: |
           node --input-type=module <<'NODE'
           import { Pool } from 'pg';
           const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
           try {
+            const identity = await pool.query(
+              'SELECT current_user AS role_name, current_database() AS database_name'
+            );
+            if (identity.rows[0]?.role_name !== 'rinovyx_migrator' ||
+                identity.rows[0]?.database_name !== 'rinovyx_test') {
+              throw new Error('Migration connection must use rinovyx_migrator on the dedicated rinovyx_test database.');
+            }
+
             await pool.query(`
               DO $provision$
               BEGIN
@@ -66,20 +79,23 @@ jobs:
               END
               $provision$;
             `);
-            const result = await pool.query(
-              "SELECT rolname, rolsuper, rolbypassrls, rolcanlogin FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app'"
+
+            const groupRole = await pool.query(
+              "SELECT rolsuper, rolbypassrls, rolcanlogin, rolcreaterole, rolcreatedb FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app'"
             );
-            const role = result.rows[0];
-            if (!role || role.rolsuper || role.rolbypassrls || role.rolcanlogin) {
-              throw new Error('infinyx_app role does not satisfy the required least-privilege attributes.');
+            const group = groupRole.rows[0];
+            if (!group || group.rolsuper || group.rolbypassrls || group.rolcanlogin || group.rolcreaterole || group.rolcreatedb) {
+              throw new Error('infinyx_app must remain a non-login, non-superuser, non-bypass, non-provisioning group role.');
             }
+
             const runtimeRole = await pool.query(
               "SELECT rolcanlogin, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_app_limited'"
             );
             const runtime = runtimeRole.rows[0];
             if (!runtime || !runtime.rolcanlogin || runtime.rolsuper || runtime.rolcreaterole || runtime.rolcreatedb || runtime.rolbypassrls) {
-              throw new Error('rinovyx_app_limited role does not satisfy the required runtime least-privilege attributes.');
+              throw new Error('rinovyx_app_limited does not satisfy the required runtime least-privilege attributes.');
             }
+
             await pool.query('GRANT infinyx_app TO rinovyx_app_limited');
             const membership = await pool.query(
               "SELECT pg_catalog.pg_has_role('rinovyx_app_limited', 'infinyx_app', 'MEMBER') AS is_member"
@@ -87,7 +103,7 @@ jobs:
             if (!membership.rows[0]?.is_member) {
               throw new Error('Runtime role is not a member of infinyx_app; application grants would not be inherited.');
             }
-            console.log('Verified least-privilege runtime role and infinyx_app membership.');
+            console.log('Verified dedicated migrator identity, non-login grant role, and limited runtime membership.');
           } finally {
             await pool.end();
           }
@@ -113,8 +129,8 @@ jobs:
           import { Pool } from 'pg';
 
           const expected = readdirSync('migrations')
-            .filter((name) => /^\d+.*\.cjs$/.test(name))
-            .map((name) => name.replace(/\.cjs$/, ''))
+            .filter((name) => /^\\d+.*\\.cjs$/.test(name))
+            .map((name) => name.replace(/\\.cjs$/, ''))
             .sort();
           const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
           try {
@@ -128,6 +144,34 @@ jobs:
               throw new Error(`Migration ledger mismatch at ${mismatch}: found ${actual[expected.indexOf(mismatch)]}`);
             }
             console.log(`Verified all ${actual.length} staging migrations in order.`);
+          } finally {
+            await pool.end();
+          }
+          NODE
+
+      - name: Verify runtime connection uses only the limited application identity
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+          const pool = new Pool({ connectionString: process.env.RUNTIME_DATABASE_URL, max: 1 });
+          try {
+            const result = await pool.query(`
+              SELECT current_user AS role_name,
+                     current_database() AS database_name,
+                     pg_catalog.pg_has_role(current_user, 'infinyx_app', 'MEMBER') AS inherits_application_grants,
+                     pg_catalog.has_table_privilege(current_user, 'public.tenants', 'SELECT') AS can_read_tenants,
+                     role.rolsuper, role.rolcreaterole, role.rolcreatedb, role.rolbypassrls
+                FROM pg_catalog.pg_roles AS role
+               WHERE role.rolname = current_user
+            `);
+            const runtime = result.rows[0];
+            if (!runtime || runtime.role_name !== 'rinovyx_app_limited' ||
+                runtime.database_name !== 'rinovyx_test' ||
+                !runtime.inherits_application_grants || !runtime.can_read_tenants ||
+                runtime.rolsuper || runtime.rolcreaterole || runtime.rolcreatedb || runtime.rolbypassrls) {
+              throw new Error('Runtime connection is not the expected limited role or does not inherit the required application grants.');
+            }
+            console.log('Verified runtime connection uses rinovyx_app_limited with the expected least-privilege grants.');
           } finally {
             await pool.end();
           }
