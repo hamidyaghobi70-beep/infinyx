@@ -41,7 +41,10 @@ export interface EventBusPort {
   publishIfSubscribed?<TPayload>(type: string, payload: TPayload): Promise<boolean>;
   /** Returns whether at least one handler is registered for the event type. */
   hasSubscribers?(type: string): boolean;
-  /** Atomically reject future publications and wait for every dispatch admitted before closure. */
+  /**
+   * Atomically reject future publications and wait for every dispatch admitted before closure.
+   * Core shutdown invokes this before module cleanup; stop hooks must not publish final events.
+   */
   closeAndDrain?(): Promise<void>;
 }
 
