@@ -43,18 +43,18 @@ describe("RINOVYX local companion API", () => {
     expect(response.body).toEqual({ error: "unauthorized" });
   });
 
-  it("returns distinct local Ario and Rina responses without model usage", async () => {
+  it("returns canonical Hamid and Rina identities while retaining the Ario request alias", async () => {
     const app = await createApp();
     const [ario, rina] = await Promise.all([
       request(app).post("/companion/turn").send({ characterId: "ario", message: "سلام" }),
       request(app).post("/companion/turn").send({ characterId: "rina", message: "سلام" })
     ]);
-    expect(ario.status).toBe(200);
+    expect(hamid.status).toBe(200);
     expect(rina.status).toBe(200);
-    expect(ario.body.engine).toBe("local-rules");
+    expect(hamid.body.engine).toBe("local-rules");\n    expect(hamid.body.characterId).toBe("hamid");\n    expect(hamid.body.legacyCharacterId).toBe("ario");\n    expect(hamid.body.characterName).toBe("حمید");
     expect(rina.body.engine).toBe("local-rules");
-    expect(ario.body.reply).not.toBe(rina.body.reply);
-    expect(ario.headers["cache-control"]).toBe("no-store");
+    expect(hamid.body.reply).not.toBe(rina.body.reply);
+    expect(hamid.headers["cache-control"]).toBe("no-store");\n    const canonicalHamid = await request(app).post("/companion/turn")\n      .send({ characterId: "hamid", message: "سلام" });\n    expect(canonicalHamid.status).toBe(200);\n    expect(canonicalHamid.body.characterId).toBe("hamid");
   });
 
   it("rejects unknown fields and malformed character identifiers", async () => {
@@ -64,7 +64,7 @@ describe("RINOVYX local companion API", () => {
     const invalidCharacter = await request(app).post("/companion/turn")
       .send({ characterId: "other", message: "سلام" });
     expect(unknown.status).toBe(400);
-    expect(invalidCharacter.status).toBe(400);
+    expect(invalidCharacter.status).toBe(400);\n    expect(marketingCharacter.status).toBe(400);
   });
 
   it("bounds message size and rejects control characters", async () => {
