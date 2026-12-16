@@ -6,6 +6,7 @@ import type { RinovyxOrderReadCapabilityPort } from "../../src/core/rinovyx-orde
 import type { RinovyxOrderDraftCapabilityPort } from "../../src/core/rinovyx-order-draft-capability.js";
 import type { RinovyxOrderInventoryCapabilityPort } from "../../src/core/rinovyx-order-inventory-capability.js";
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../../src/core/rinovyx-order-payment-receipt-capability.js";
+import type { RinovyxOrderStateTransitionCapabilityPort } from "../../src/core/rinovyx-order-state-transition-capability.js";
 import { encryptBuyerContact } from "../../src/security/rinovyx-buyer-contact-encryption.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
@@ -143,7 +144,8 @@ async function appWithPool(
   pool: unknown, orderReadCapability?: RinovyxOrderReadCapabilityPort,
   orderDraftCapability?: RinovyxOrderDraftCapabilityPort,
   orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort,
-  orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort
+  orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort,
+  orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort
 ) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
@@ -159,7 +161,7 @@ async function appWithPool(
   app.use(express.json());
   app.use(createRinovyxOrderRouter(
     pool as never, orderReadCapability, orderDraftCapability, orderInventoryCapability,
-    orderPaymentReceiptCapability
+    orderPaymentReceiptCapability, orderStateTransitionCapability
   ));
   return app;
 }
@@ -473,7 +475,9 @@ describe("RINOVYX Order API boundary", () => {
       return "reserved" as const;
     });
     const capability = { reserveOrderInventory } as unknown as RinovyxOrderInventoryCapabilityPort;
-    const app = await appWithPool(pool, undefined, undefined, capability);
+    const transitionOrder = vi.fn(async () => "updated" as const);
+    const stateCapability = { transitionOrder } as unknown as RinovyxOrderStateTransitionCapabilityPort;
+    const app = await appWithPool(pool, undefined, undefined, capability, undefined, stateCapability);
 
     const response = await request(app)
       .post("/store/orders/00000000-0000-4000-8000-000000000050/confirm")
@@ -483,6 +487,9 @@ describe("RINOVYX Order API boundary", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: "confirmed" });
     expect(reserveOrderInventory).toHaveBeenCalledOnce();
+    expect(transitionOrder).toHaveBeenCalledOnce();
+    expect(transitionOrder).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ userId }), "00000000-0000-4000-8000-000000000050", "confirm");
+    expect(calls.some(call => call.sql.includes("UPDATE orders SET status"))).toBe(false);
     expect(calls.filter(call => call.sql.includes("INSERT INTO rinovyx_order_financial_snapshots"))).toHaveLength(1);
     expect(calls.some(call => call.sql.includes("INSERT INTO rinovyx_order_stock_reservations"))).toBe(false);
     expect(calls.some(call => call.sql.includes("UPDATE products SET stock_quantity"))).toBe(false);
