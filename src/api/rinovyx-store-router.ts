@@ -1338,80 +1338,80 @@ export function createRinovyxStoreRouter(pool: Pool, rateLimitHashKey: Buffer): 
     productImageAuthenticationGuard,
     productImageReadRateLimiter,
     (request: Request, response: ExpressResponse): void => {
-    response.setHeader("Cache-Control", "no-store");
-    response.setHeader("Referrer-Policy", "no-referrer");
-    response.setHeader("X-Content-Type-Options", "nosniff");
-    const principal = getAuthenticatedPrincipal(request);
-    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
-    const tenantId = readTenantSelector(request, response);
-    if (!tenantId) return;
-    const productId = request.params.productId;
-    if (typeof productId !== "string" || !UUID_PATTERN.test(productId)) {
-      response.status(400).json({ error: "invalid_product_id" });
-      return;
-    }
-    const storage = createProductImageStorage();
-    if (!storage) { response.status(503).json({ error: "private_object_storage_unavailable" }); return; }
+      response.setHeader("Cache-Control", "no-store");
+      response.setHeader("Referrer-Policy", "no-referrer");
+      response.setHeader("X-Content-Type-Options", "nosniff");
+      const principal = getAuthenticatedPrincipal(request);
+      if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+      const tenantId = readTenantSelector(request, response);
+      if (!tenantId) return;
+      const productId = request.params.productId;
+      if (typeof productId !== "string" || !UUID_PATTERN.test(productId)) {
+        response.status(400).json({ error: "invalid_product_id" });
+        return;
+      }
+      const storage = createProductImageStorage();
+      if (!storage) { response.status(503).json({ error: "private_object_storage_unavailable" }); return; }
 
-    void runAuthorizedTenantOperation({
-      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
-      permission: "product.read",
-      audit: { sink: auditSink, correlationId: randomUUID() },
-      execute: async transaction => {
-        const rows = await transaction.query<{
-          object_key: string; content_type: string; byte_size: number | string; sha256: Buffer;
-        }>(
-          `SELECT image.object_key, image.content_type, image.byte_size, image.sha256
-             FROM rinovyx_private_product_images image
-             JOIN products product
-               ON product.tenant_id = image.tenant_id AND product.product_id = image.product_id
-            WHERE image.tenant_id = $1 AND image.product_id = $2::uuid`,
-          [tenantId, productId]
-        );
-        return rows[0] ?? null;
-      }
-    }).then(async image => {
-      if (!image) { response.status(404).json({ error: "product_image_not_found" }); return; }
-      try {
-        const signed = storage.createDownloadUrl(image.object_key, 120);
-        const objectResponse = await fetch(signed.url, {
-          method: "GET", redirect: "error", signal: AbortSignal.timeout(10_000)
-        });
-        if (!objectResponse.ok) {
-          await discardPrivateImageResponseBody(objectResponse);
-          throw new Error("Private product image read failed.");
+      void runAuthorizedTenantOperation({
+        pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+        permission: "product.read",
+        audit: { sink: auditSink, correlationId: randomUUID() },
+        execute: async transaction => {
+          const rows = await transaction.query<{
+            object_key: string; content_type: string; byte_size: number | string; sha256: Buffer;
+          }>(
+            `SELECT image.object_key, image.content_type, image.byte_size, image.sha256
+               FROM rinovyx_private_product_images image
+               JOIN products product
+                 ON product.tenant_id = image.tenant_id AND product.product_id = image.product_id
+              WHERE image.tenant_id = $1 AND image.product_id = $2::uuid`,
+            [tenantId, productId]
+          );
+          return rows[0] ?? null;
         }
-        const contentLengthHeader = objectResponse.headers.get("content-length");
-        if (!contentLengthHeader || !/^[1-9][0-9]{0,6}$/u.test(contentLengthHeader)) {
-          await discardPrivateImageResponseBody(objectResponse);
-          throw new Error("Private product image content length is invalid.");
+      }).then(async image => {
+        if (!image) { response.status(404).json({ error: "product_image_not_found" }); return; }
+        try {
+          const signed = storage.createDownloadUrl(image.object_key, 120);
+          const objectResponse = await fetch(signed.url, {
+            method: "GET", redirect: "error", signal: AbortSignal.timeout(10_000)
+          });
+          if (!objectResponse.ok) {
+            await discardPrivateImageResponseBody(objectResponse);
+            throw new Error("Private product image read failed.");
+          }
+          const contentLengthHeader = objectResponse.headers.get("content-length");
+          if (!contentLengthHeader || !/^[1-9][0-9]{0,6}$/u.test(contentLengthHeader)) {
+            await discardPrivateImageResponseBody(objectResponse);
+            throw new Error("Private product image content length is invalid.");
+          }
+          const storedLength = Number(contentLengthHeader);
+          const expectedBytes = Number(image.byte_size);
+          const storedType = (objectResponse.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+          if (!Number.isSafeInteger(expectedBytes) || storedLength !== expectedBytes ||
+              storedType !== image.content_type || !Buffer.isBuffer(image.sha256) || image.sha256.length !== 32) {
+            await discardPrivateImageResponseBody(objectResponse);
+            throw new Error("Private product image metadata mismatch.");
+          }
+          const bytes = await readBoundedPrivateImageResponse(objectResponse, expectedBytes);
+          if (bytes.length !== storedLength ||
+              !createHash("sha256").update(bytes).digest().equals(image.sha256) ||
+              detectProductImageContentType(bytes) !== image.content_type ||
+              (image.content_type === "image/webp" && !isStructurallyValidCanonicalWebp(bytes))) {
+            throw new Error("Private product image integrity check failed.");
+          }
+          response.status(200);
+          response.setHeader("Content-Type", image.content_type);
+          response.setHeader("Content-Length", String(bytes.length));
+          response.setHeader("Content-Disposition", "inline; filename=\"product-image\"");
+          response.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+          response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+          response.send(bytes);
+        } catch {
+          response.status(503).json({ error: "private_product_image_read_unavailable" });
         }
-        const storedLength = Number(contentLengthHeader);
-        const expectedBytes = Number(image.byte_size);
-        const storedType = (objectResponse.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
-        if (!Number.isSafeInteger(expectedBytes) || storedLength !== expectedBytes ||
-            storedType !== image.content_type || !Buffer.isBuffer(image.sha256) || image.sha256.length !== 32) {
-          await discardPrivateImageResponseBody(objectResponse);
-          throw new Error("Private product image metadata mismatch.");
-        }
-        const bytes = await readBoundedPrivateImageResponse(objectResponse, expectedBytes);
-        if (bytes.length !== storedLength ||
-            !createHash("sha256").update(bytes).digest().equals(image.sha256) ||
-            detectProductImageContentType(bytes) !== image.content_type ||
-            (image.content_type === "image/webp" && !isStructurallyValidCanonicalWebp(bytes))) {
-          throw new Error("Private product image integrity check failed.");
-        }
-        response.status(200);
-        response.setHeader("Content-Type", image.content_type);
-        response.setHeader("Content-Length", String(bytes.length));
-        response.setHeader("Content-Disposition", "inline; filename=\"product-image\"");
-        response.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
-        response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
-        response.send(bytes);
-      } catch {
-        response.status(503).json({ error: "private_product_image_read_unavailable" });
-      }
-    }).catch(error => handleOperationError(response, error));
+      }).catch(error => handleOperationError(response, error));
   });
 
   router.get("/store/storefront", (request: Request, response: ExpressResponse): void => {
