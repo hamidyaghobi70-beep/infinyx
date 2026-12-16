@@ -45,6 +45,16 @@ describe("structured logger redaction", () => {
       }
     }, "redaction regression");
 
+    logger.child({
+      database_url: "postgres://child-binding-secret",
+      oidcClientSecret: "child-oidc-secret",
+      context: {
+        auth: {
+          bearerToken: "child-bearer-token"
+        }
+      }
+    }).info("child binding regression");
+
     const serialized = output.join("");
     for (const secret of [
       "authorization-secret",
@@ -64,10 +74,13 @@ describe("structured logger redaction", () => {
       "deep-private-key",
       "deep-access-token",
       "array-authorization-secret",
-      "array-refresh-secret"
+      "array-refresh-secret",
+      "postgres://child-binding-secret",
+      "child-oidc-secret",
+      "child-bearer-token"
     ]) {
       expect(serialized).not.toContain(secret);
     }
-    expect(serialized.match(/\[REDACTED\]/gu)?.length).toBeGreaterThanOrEqual(18);
+    expect(serialized.match(/\[REDACTED\]/gu)?.length).toBeGreaterThanOrEqual(21);
   });
 });
