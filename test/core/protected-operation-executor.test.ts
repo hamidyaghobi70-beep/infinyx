@@ -974,8 +974,9 @@ describe("ProtectedOperationExecutor process-wide admission budgets", () => {
 describe("Protected operation AbortSignal intrinsic boundary", () => {
   it("does not let a policy delegate forge an un-aborted state after caller cancellation", async () => {
     const controller = new AbortController();
-    const { engine, operation, handler } = makeEngine((_request, options) =>
-      new Promise<PolicyDecision>((resolve) => {
+    const handler = vi.fn(async (input: { readonly value: string }) => input.value);
+    const executor = new ProtectedOperationExecutor({
+      evaluate: (_request, options) => new Promise<PolicyDecision>((resolve) => {
         options!.signal!.addEventListener("abort", () => {
           Object.defineProperty(options!.signal!, "aborted", {
             configurable: true,
@@ -984,9 +985,15 @@ describe("Protected operation AbortSignal intrinsic boundary", () => {
           resolve(allow);
         }, { once: true });
       })
-    );
-    await ensureStarted(engine);
-    const pending = engine.protectedOperations.execute(
+    }, () => true);
+    const operation = executor.register({
+      id: "records.abort-signal-forgery",
+      action: "record.read",
+      resource: "record:forgery",
+      validateInput: isRecordInput,
+      handler
+    });
+    const pending = executor.execute(
       operation, caller, { value: "must-not-run" }, { signal: controller.signal }
     );
     await Promise.resolve();
