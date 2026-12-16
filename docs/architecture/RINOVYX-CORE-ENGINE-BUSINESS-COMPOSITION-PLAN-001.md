@@ -189,3 +189,34 @@ For the first seller-store vertical, the next safe engineering increment is a co
 - These checks validate the repository workflows attached to the document-only change; they do not prove a live PostgreSQL business journey or production readiness.
 
 **Release posture remains unchanged:** no merge, deployment, migration, database write, secret change, financial activation, or Product Image Engine modification.
+
+
+## 11. Transaction-capability contract — source verification
+
+A focused source review of the staging implementation confirms that the tenant transaction already provides a useful opaque capability boundary:
+
+- `withTenantTransaction` accepts only an authenticated principal and a tenant selector, then establishes transaction-local RLS settings and verifies active membership before invoking application work.
+- The transaction object is frozen and its authorization context is held in a module-private `WeakMap`; callers cannot forge that context by constructing an object with matching public fields.
+- `getTenantTransactionContext(transaction, principal)` rejects unknown transaction objects and, when supplied, rejects a principal whose verified user ID does not match the transaction context.
+- The transaction's `query` method is guarded by a private active flag. It rejects use after the callback completes, including after commit/rollback.
+- `runAuthorizedTenantOperation` performs the permission decision inside that same transaction before calling the domain callback. The profile read already follows this path with `tenant.read`.
+
+### Adapter decision
+
+Do not create a second transaction, serialize the transaction context into Core input, or pass actor/tenant claims through `ProtectedOperationCaller`. The current transaction object is a capability, not a DTO.
+
+For a future Core integration proof, the only acceptable shape is a host-composed callback invoked *inside* the existing `runAuthorizedTenantOperation.execute(transaction)` callback. The callback may receive the live transaction object as an in-process capability, but it must not retain it beyond the callback. The route remains responsible for principal extraction and permission selection. No new authorization decision is inferred from caller-supplied Core attributes.
+
+This is still a design contract, not an instruction to wire the Core protected-operation executor. The executor's policy/audit semantics and the transaction's permission/RLS semantics are separate concerns; combining them safely requires an explicit design for policy ownership and failure behavior. Until that is approved, keep the current route unchanged.
+
+### Minimal proof-of-contract test cases
+
+1. A real transaction object returned inside an authorized callback is accepted by `getTenantTransactionContext` for the same principal.
+2. A plain object with copied transaction fields is rejected.
+3. The same transaction object paired with a different authenticated principal is rejected.
+4. The transaction query capability rejects calls after the authorized callback settles.
+5. The profile query is executed only after `tenant.read` has been allowed.
+6. Denied membership or permission paths execute no profile query.
+7. No call to `core.protectedOperations.execute` is introduced by this proof.
+
+No code in the authorization, transaction, image-engine, or financial paths was changed by this investigation.
