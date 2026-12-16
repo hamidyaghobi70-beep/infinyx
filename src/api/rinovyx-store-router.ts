@@ -15,6 +15,7 @@ import { getCurrencyMetadata } from "../money/iso4217.js";
 import { getActiveProductLimit } from "../subscriptions/product-capacity.js";
 import { isValidRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
+import type { RinovyxSellerStoreCapabilityPort } from "../core/rinovyx-seller-store-capability.js";
 
 interface StoreProfileRow {
   readonly id: string;
@@ -345,7 +346,10 @@ function serializeProduct(row: ProductRow) {
  * Currency is deliberately read-only until an authoritative ISO-4217 catalogue
  * and the Founder-approved currency-selection flow are integrated.
  */
-export function createRinovyxStoreRouter(pool: Pool): Router {
+export function createRinovyxStoreRouter(
+  pool: Pool,
+  sellerStoreCapability?: RinovyxSellerStoreCapabilityPort
+): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
@@ -371,6 +375,9 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       permission: "tenant.read",
       audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async transaction => {
+        if (sellerStoreCapability) {
+          return sellerStoreCapability.readProfile(transaction, principal);
+        }
         const rows = await transaction.query<StoreProfileRow>(
           `SELECT id, name, business_description, public_business_email,
                   public_business_phone, website_url, timezone, currency_code,
