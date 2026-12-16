@@ -102,7 +102,7 @@ describe("RINOVYX Core seller-store capability", () => {
         capability.port.readProfile(transaction, principal)
       )
     ).rejects.toBeInstanceOf(RinovyxSellerStoreCapabilityUnavailableError);
-    expect(db.releaseCount).toBe(3);
+    expect(db.releaseCount).toBe(4);
   });
 
   it("does not allow a transaction from another principal to reach the profile query", async () => {
