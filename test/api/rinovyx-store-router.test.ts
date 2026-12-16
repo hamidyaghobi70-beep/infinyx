@@ -102,6 +102,7 @@ describe("RINOVYX Store API boundary", () => {
     } finally {
       if (previous === undefined) delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
       else process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = previous;
+      imageRateLimitCounters.clear();
     }
   });
 
