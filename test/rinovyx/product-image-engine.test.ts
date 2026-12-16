@@ -9,9 +9,9 @@ import {
 } from "../../src/rinovyx/images/product-image-engine.js";
 
 function canonicalWebp(): Buffer {
-  const bytes = Buffer.alloc(30);
+  const bytes = Buffer.alloc(26);
   bytes.write("RIFF", 0, "ascii");
-  bytes.writeUInt32LE(22, 4);
+  bytes.writeUInt32LE(18, 4);
   bytes.write("WEBP", 8, "ascii");
   bytes.write("VP8L", 12, "ascii");
   bytes.writeUInt32LE(5, 16);
