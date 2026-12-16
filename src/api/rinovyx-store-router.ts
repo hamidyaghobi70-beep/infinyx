@@ -468,7 +468,7 @@ function serializeProduct(row: ProductRow) {
  * Currency is deliberately read-only until an authoritative ISO-4217 catalogue
  * and the Founder-approved currency-selection flow are integrated.
  */
-export function createRinovyxStoreRouter(pool: Pool, rateLimitHashKey?: Buffer): Router {
+export function createRinovyxStoreRouter(pool: Pool, rateLimitHashKey: Buffer): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
@@ -1065,11 +1065,9 @@ export function createRinovyxStoreRouter(pool: Pool, rateLimitHashKey?: Buffer):
     next();
   };
 
-  const productImageRateLimitStore = rateLimitHashKey
-    ? new PostgresRateLimitStore(pool, rateLimitHashKey)
-    : undefined;
+  const productImageRateLimitStore = new PostgresRateLimitStore(pool, rateLimitHashKey);
   const productImageUploadRateLimiter = rateLimit({
-    ...(productImageRateLimitStore ? { store: productImageRateLimitStore } : {}),
+    store: productImageRateLimitStore,
     windowMs: 60_000,
     limit: 10,
     standardHeaders: "draft-8",
