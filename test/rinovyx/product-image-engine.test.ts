@@ -104,6 +104,7 @@ describe("RINOVYX canonical product image engine", () => {
       return result;
     };
     const vp8Payload = Buffer.alloc(10);
+    vp8Payload[0] = 0x10; // VP8 keyframe with show_frame set.
     vp8Payload.write("9d012a", 3, "hex");
     vp8Payload.writeUInt16LE(800, 6);
     vp8Payload.writeUInt16LE(600, 8);
@@ -122,6 +123,12 @@ describe("RINOVYX canonical product image engine", () => {
     expect(readSupportedSourceWebpDimensions(source(0, alphaVp8l))).toBeNull();
     expect(readSupportedSourceWebpDimensions(source(0, vp8, alph))).toBeNull();
     expect(readSupportedSourceWebpDimensions(source(0x10, vp8))).toBeNull();
+    const interFrame = Buffer.from(vp8);
+    interFrame[8] = 0x11;
+    expect(readSupportedSourceWebpDimensions(source(0, interFrame))).toBeNull();
+    const hiddenKeyFrame = Buffer.from(vp8);
+    hiddenKeyFrame[8] = 0;
+    expect(readSupportedSourceWebpDimensions(source(0, hiddenKeyFrame))).toBeNull();
     expect(readSupportedSourceWebpDimensions(source(0x10, vp8l, alph))).toBeNull();
     expect(readSupportedSourceWebpDimensions(source(0, vp8l, undefined, 1))).toBeNull();
 
