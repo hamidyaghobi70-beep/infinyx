@@ -5,6 +5,7 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js";
 import { createTestPrincipal } from "../security/test-principal.js";
+import { normalizeProductImage } from "../../src/rinovyx/images/product-image-engine.js";
 
 const unusedPool = {
   connect: async () => { throw new Error("Database must not be accessed."); },
@@ -382,6 +383,8 @@ describe("RINOVYX Store API boundary", () => {
           background: { r: 220, g: 40, b: 90, alpha: 0.6 }
         }
       }).png().toBuffer();
+      const directCanonical = await normalizeProductImage(source);
+      expect(directCanonical.contentType).toBe("image/webp");
       const response = await request(app)
         .post(`/store/products/${productId}/image`)
         .query({ tenantId })
