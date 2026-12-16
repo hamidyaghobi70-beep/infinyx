@@ -87,6 +87,14 @@ describe("RINOVYX Core seller-store capability", () => {
     expect(profileQuery?.values).toEqual(["tenant-a"]);
     expect(db.releaseCount).toBe(2);
 
+    let expiredTransaction: import("../../src/persistence/tenant-transaction.js").TenantTransaction | undefined;
+    await withTenantTransaction(db.pool, principal, "tenant-a", async transaction => {
+      expiredTransaction = transaction;
+    });
+    await expect(capability.port.readProfile(expiredTransaction!, principal))
+      .rejects.toThrow("Tenant authorization failed.");
+    expect(db.calls.filter(call => call.sql.includes("FROM tenants WHERE id = $1"))).toHaveLength(1);
+
     await core.stop();
 
     await expect(
