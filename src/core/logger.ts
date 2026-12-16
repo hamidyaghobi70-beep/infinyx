@@ -30,7 +30,7 @@ function normalizeFieldName(name: string): string {
 function isSensitiveField(name: string): boolean {
   const normalized = normalizeFieldName(name);
   if (sensitiveFieldNames.has(normalized)) return true;
-  return /password|token|secret|apikey|authorization|cookie|privatekey|signingkey|encryptionkey|databaseurl|connectionstring/gu.test(normalized);
+  return /password|token|secret|apikey|authorization|cookie|privatekey|signingkey|encryptionkey|databaseurl|connectionstring/u.test(normalized);
 }
 
 /**
