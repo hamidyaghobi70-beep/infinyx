@@ -24,6 +24,7 @@ export interface DecodedImageMetadata {
 
 export interface ImageCodecPipeline {
   metadata(): Promise<DecodedImageMetadata>;
+  timeout(options: { seconds: number }): ImageCodecPipeline;
   rotate(): ImageCodecPipeline;
   resize(options: { width: number; height: number; fit: "inside"; withoutEnlargement: true }): ImageCodecPipeline;
   webp(options: { quality: number; effort: number; smartSubsample: boolean }): ImageCodecPipeline;
@@ -129,7 +130,8 @@ export async function normalizeProductImage(
 
   let output: Buffer;
   try {
-    const work = pipeline
+    output = await pipeline
+      .timeout({ seconds: RINOVYX_IMAGE_LIMITS.processingTimeoutMs / 1_000 })
       .rotate()
       .resize({
         width: RINOVYX_IMAGE_LIMITS.maxOutputWidth,
@@ -139,17 +141,6 @@ export async function normalizeProductImage(
       })
       .webp({ quality: 84, effort: 5, smartSubsample: true })
       .toBuffer();
-
-    output = await Promise.race([
-      work,
-      new Promise<never>((_, reject) => {
-        const timer = setTimeout(
-          () => reject(new ProductImageRejectedError("processing_timeout")),
-          RINOVYX_IMAGE_LIMITS.processingTimeoutMs
-        );
-        work.finally(() => clearTimeout(timer)).catch(() => undefined);
-      })
-    ]);
   } catch (error) {
     if (error instanceof ProductImageRejectedError) throw error;
     throw new ProductImageRejectedError("decode_failed");
