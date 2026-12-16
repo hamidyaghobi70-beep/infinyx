@@ -80,6 +80,53 @@ describe("RINOVYX canonical product image engine", () => {
     expect(readSupportedSourceWebpDimensions(malformed)).toBeNull();
   });
 
+  it("validates VP8X reserved bytes and lossy/lossless alpha chunk consistency", () => {
+    const chunk = (type: string, payload: Buffer): Buffer => {
+      const header = Buffer.alloc(8);
+      header.write(type, 0, "ascii");
+      header.writeUInt32LE(payload.length, 4);
+      return Buffer.concat([header, payload, payload.length % 2 ? Buffer.from([0]) : Buffer.alloc(0)]);
+    };
+    const source = (flags: number, imageChunk: Buffer, alphaChunk?: Buffer, reservedByte = 0): Buffer => {
+      const extended = Buffer.alloc(10);
+      extended[0] = flags;
+      extended[1] = reservedByte;
+      extended.writeUIntLE(799, 4, 3);
+      extended.writeUIntLE(599, 7, 3);
+      const body = Buffer.concat([
+        Buffer.from("WEBP", "ascii"),
+        chunk("VP8X", extended),
+        ...(alphaChunk ? [alphaChunk] : []),
+        imageChunk
+      ]);
+      const result = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), body]);
+      result.writeUInt32LE(result.length - 8, 4);
+      return result;
+    };
+    const vp8Payload = Buffer.alloc(10);
+    vp8Payload.write("9d012a", 3, "hex");
+    vp8Payload.writeUInt16LE(800, 6);
+    vp8Payload.writeUInt16LE(600, 8);
+    const vp8 = chunk("VP8 ", vp8Payload);
+    const vp8l = chunk("VP8L", canonicalWebp().subarray(20, 25));
+    const alph = chunk("ALPH", Buffer.from([0]));
+
+    expect(readSupportedSourceWebpDimensions(source(0, vp8l))).toEqual({ width: 800, height: 600 });
+    expect(readSupportedSourceWebpDimensions(source(0x10, vp8l))).toEqual({ width: 800, height: 600 });
+    expect(readSupportedSourceWebpDimensions(source(0x10, vp8, alph))).toEqual({ width: 800, height: 600 });
+    expect(readSupportedSourceWebpDimensions(source(0, vp8, alph))).toBeNull();
+    expect(readSupportedSourceWebpDimensions(source(0x10, vp8))).toBeNull();
+    expect(readSupportedSourceWebpDimensions(source(0x10, vp8l, alph))).toBeNull();
+    expect(readSupportedSourceWebpDimensions(source(0, vp8l, undefined, 1))).toBeNull();
+
+    const canonicalReserved = canonicalWebp();
+    canonicalReserved.write("VP8X", 12, "ascii");
+    canonicalReserved.writeUInt32LE(10, 16);
+    canonicalReserved[20] = 0;
+    canonicalReserved[21] = 1;
+    expect(isStructurallyValidCanonicalWebp(canonicalReserved)).toBe(false);
+  });
+
   it("decodes, rotates, bounds and re-encodes a JPEG as canonical WebP", async () => {
     const { codec, pipeline, calls } = codecFor([
       { format: "jpeg", width: 4_000, height: 3_000, pages: 1 },
