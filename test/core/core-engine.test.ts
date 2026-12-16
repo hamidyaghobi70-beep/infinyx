@@ -2,6 +2,26 @@ import { describe, expect, it, vi } from "vitest";
 import { CoreEngine } from "../../src/core/core-engine.js";
 
 describe("CoreEngine", () => {
+  it("shuts down the policy runtime during startup rollback", async () => {
+    const shutdown = vi.fn(async () => undefined);
+    const engine = new CoreEngine({
+      policy: {
+        evaluate: async () => ({ effect: "allow" as const, reason: "test" }),
+        shutdown
+      }
+    });
+    engine.register({
+      id: "startup-failure",
+      version: "1.0.0",
+      start: () => { throw new Error("startup failure"); }
+    });
+
+    await engine.initialize();
+    await expect(engine.start()).rejects.toThrow(/startup and rollback failed/i);
+    expect(shutdown).toHaveBeenCalledOnce();
+    expect(engine.state).toBe("failed");
+  });
+
   it("drains event deliveries before module cleanup during startup rollback", async () => {
     const engine = new CoreEngine({
       policyShutdownTimeoutMs: 10,
