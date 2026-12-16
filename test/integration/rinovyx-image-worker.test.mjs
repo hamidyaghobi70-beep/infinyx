@@ -44,7 +44,7 @@ test("production worker rejects malformed bytes and releases its process slot", 
   assert.equal(result.contentType, "image/webp");
 });
 
-test("worker rejects non-canonical base64 at the IPC boundary", {
+test("worker rejects malformed Base64 characters at the IPC boundary", {
   timeout: 5_000
 }, async () => {
   const workerPath = fileURLToPath(new URL("../../dist/rinovyx/images/product-image-worker.js", import.meta.url));
@@ -68,6 +68,49 @@ test("worker rejects non-canonical base64 at the IPC boundary", {
       child.once("message", resolve);
       child.once("error", reject);
       child.send({ inputBase64: "!!!!" }, error => {
+        if (error) reject(error);
+      });
+    });
+    assert.deepEqual(response, { ok: false, reason: "decode_failed" });
+    const exited = new Promise((resolve, reject) => {
+      child.once("exit", (code, signal) => resolve({ code, signal }));
+      child.once("error", reject);
+    });
+    child.send({ acknowledge: true }, error => {
+      if (error) child.kill("SIGKILL");
+    });
+    assert.deepEqual(await exited, { code: 0, signal: null });
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+  }
+});
+
+test("worker rejects valid-alphabet Base64 with non-canonical trailing bits", {
+  timeout: 5_000
+}, async () => {
+  const workerPath = fileURLToPath(new URL("../../dist/rinovyx/images/product-image-worker.js", import.meta.url));
+  const workerEnvironment = Object.fromEntries(
+    [
+      "PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "TMPDIR", "HOME",
+      "USERPROFILE", "APPDATA", "LOCALAPPDATA", "LD_LIBRARY_PATH",
+      "DYLD_LIBRARY_PATH", "NODE_ENV"
+    ]
+      .filter(key => process.env[key])
+      .map(key => [key, process.env[key]])
+  );
+  workerEnvironment.VIPS_CONCURRENCY = "1";
+  const child = fork(workerPath, [], {
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+    serialization: "advanced",
+    env: workerEnvironment
+  });
+  try {
+    // "Zh==" decodes permissively to the same byte as canonical "Zg==".
+    // Re-encoding must expose and reject the non-zero unused trailing bits.
+    const response = await new Promise((resolve, reject) => {
+      child.once("message", resolve);
+      child.once("error", reject);
+      child.send({ inputBase64: "Zh==" }, error => {
         if (error) reject(error);
       });
     });
