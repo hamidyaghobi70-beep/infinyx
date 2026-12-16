@@ -132,6 +132,28 @@ describe("RINOVYX canonical product image engine", () => {
     });
   });
 
+  it("rejects non-canonical trailing and duplicate image chunks", async () => {
+    const trailing = Buffer.concat([canonicalWebp(), Buffer.from("JUNK\\0\\0\\0\\0", "binary")]);
+    trailing.writeUInt32LE(trailing.length - 8, 4);
+    const trailingCodec = codecFor([
+      { format: "png", width: 100, height: 100 },
+      { format: "webp", width: 100, height: 100 }
+    ], trailing);
+    await expect(normalizeProductImage(Buffer.from("payload"), trailingCodec.codec)).rejects.toMatchObject({
+      reason: "decode_failed"
+    });
+
+    const duplicate = Buffer.concat([canonicalWebp(), Buffer.from("VP8L\\x05\\0\\0\\0/\\0\\0\\0\\0", "binary")]);
+    duplicate.writeUInt32LE(duplicate.length - 8, 4);
+    const duplicateCodec = codecFor([
+      { format: "png", width: 100, height: 100 },
+      { format: "webp", width: 100, height: 100 }
+    ], duplicate);
+    await expect(normalizeProductImage(Buffer.from("payload"), duplicateCodec.codec)).rejects.toMatchObject({
+      reason: "decode_failed"
+    });
+  });
+
   it("rejects malformed RIFF chunk lengths and animated WebP flags", async () => {
     const malformedLength = canonicalWebp();
     malformedLength.writeUInt32LE(0xffff, 16);
