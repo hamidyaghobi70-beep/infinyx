@@ -118,7 +118,7 @@ This is an incremental API compatibility change. The local responder still uses 
 
 A focused read of the current HTTP composition found that the Core-owned draft-generation capability is not yet the complete boundary for every operation exposed under the single Smart Marketing Agent namespace:
 
-- `src/api/rinovyx-analytics-agent-router.ts` computes the 30-day funnel summary directly in the HTTP adapter. It is read-only and uses the authenticated principal, tenant transaction, `report.read` permission and security audit, but has no injected Core capability port or dedicated Core lifecycle gate.
+- `src/api/rinovyx-analytics-agent-router.ts` now reads tenant-authorized 30-day aggregates in the HTTP adapter and delegates all deterministic funnel calculations to `src/core/rinovyx-marketing-analytics-capability.ts`. The capability is injected through the server composition root, depends on `rinovyx-marketing-growth`, and fails closed before database access when absent or outside the running Core lifecycle. The route retains principal, tenant, `report.read`, transaction and audit controls.
 - `src/api/rinovyx-sales-assistant-router.ts` constructs deterministic reply suggestions directly in the HTTP adapter. It does not send messages or call an external provider, and retains tenant authorization and audit, but its suggestion logic is not a Core-owned capability.
 - `src/api/rinovyx-follow-up-router.ts` calls the pure deterministic `createRinovyxAcquisitionFollowUpPlan` domain helper directly while handling the tenant-scoped follow-up workflow. The helper correctly declares that it neither creates tasks nor sends messages, but the suggestion operation is not yet exposed through a Core lifecycle capability port.
 - `src/api/rinovyx-marketing-router.ts` owns campaign CRUD/state transitions and a local-template `generate-draft` operation in the HTTP adapter. The route explicitly does not publish content, buy ads, message customers or invoke paid AI. Nevertheless, campaign domain behavior is still API-owned rather than exposed through a Core capability port.
@@ -126,7 +126,7 @@ A focused read of the current HTTP composition found that the Core-owned draft-g
 
 This is an architectural ownership/lifecycle consistency gap, not evidence of an authorization bypass: the inspected handlers retain their tenant-scoped authorization and audit paths, and no outbound or financial side effect was found in these three implementations. Do not remove or disable them as a shortcut.
 
-Recommended next bounded slice: introduce narrowly typed Core capability ports for read-only analytics summary, deterministic seller-reviewed reply drafting, acquisition follow-up suggestions, and campaign workspace/template operations; register each with the same Core lifecycle and readiness dependencies; inject ports through the existing composition root; keep principal extraction, permission checks, tenant transactions, input validation and audit in the HTTP adapter. Add tests for pre-start/post-stop fail-closed behavior, tenant isolation, permissions, audit outcomes, and preservation of the no-publish/no-send/no-financial-side-effect boundary. Keep this as a separate implementation slice after the current CI head is green; do not broaden V1 into an agent fleet.
+Recommended next bounded slice: introduce narrowly typed Core capability ports for deterministic seller-reviewed reply drafting, acquisition follow-up suggestions, and campaign workspace/template operations; register each with the same Core lifecycle and readiness dependencies; inject ports through the existing composition root; keep principal extraction, permission checks, tenant transactions, input validation and audit in the HTTP adapter. Add tests for pre-start/post-stop fail-closed behavior, tenant isolation, permissions, audit outcomes, and preservation of the no-publish/no-send/no-financial-side-effect boundary. Keep this as a separate implementation slice after the current CI head is green; do not broaden V1 into an agent fleet.
 
 
 
@@ -149,3 +149,16 @@ Priority order for the next Core slices:
 5. The marketing sub-capabilities documented above.
 
 No route was changed in this audit pass; this entry records verified ownership boundaries and a safe migration sequence.
+
+
+## Implemented Core analytics slice — 2026-12-17
+
+The 30-day marketing analytics summary is now a Core-lifecycle-owned capability:
+
+- `src/core/rinovyx-marketing-analytics-capability.ts` owns the deterministic metric validation, basis-point ratios, average-order-value calculation and bounded findings. It is local-only and performs no database access or business mutation.
+- `src/server.ts` constructs and registers the capability with the same Core Engine; its dependency is the existing `rinovyx-marketing-growth` readiness module.
+- `src/api/rinovyx-app.ts` and `src/api/rinovyx-authenticated-router.ts` inject the narrow port into the analytics HTTP adapter.
+- `src/api/rinovyx-analytics-agent-router.ts` retains trusted-principal extraction, tenant membership/permission enforcement, aggregate reads, transaction scope and audit. It fails closed with 503 before database access if the Core port is absent; the calculation itself is delegated to the capability.
+- `test/core/rinovyx-marketing-analytics-capability.test.ts` covers pre-start/post-stop denial, valid calculations and invalid/inconsistent aggregates. The API test covers fail-closed composition and the existing tenant-isolation/read-only behavior.
+
+The latest code head `7a247de3adc8910fb1c2768f4542f38770f35f6b` passed TypeScript checks, builds, Ubuntu/Windows Node 22 full suites, Node 24 security suites, PostgreSQL RLS, historical migration upgrade, Keycloak/BFF integration and dependency audit in CI run #10444; macOS Node 24 was still queued at the last inspection. This architecture-document refresh requires a new complete CI run on its resulting head before the updated PR head is considered fully verified.
