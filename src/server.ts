@@ -86,7 +86,23 @@ try {
     environment: config.RINOVYX_DEPLOYMENT_ENV === "private-staging"
       ? "private-staging"
       : config.NODE_ENV,
-    shutdownBudgetMs: 30_000
+    shutdownBudgetMs: 30_000,
+    ...(config.RINOVYX_AUTHENTICATED_API_ENABLED ? {
+      onCoreStarted: async () => {
+        for (const moduleId of [
+          "rinovyx-seller-store",
+          "rinovyx-product-catalogue",
+          "rinovyx-order-fulfillment",
+          "rinovyx-finance-trust",
+          "rinovyx-marketing-growth"
+        ]) {
+          await core.events.publish("rinovyx.core.capability.ready", {
+            moduleId,
+            version: "1.0.0"
+          });
+        }
+      }
+    } : {})
   });
 } catch (error) {
   // Covers configuration/discovery/startup failures before the lifecycle
