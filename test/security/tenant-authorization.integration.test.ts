@@ -4,7 +4,9 @@ import {
   requireTenantPermission
 } from "../../src/security/tenant-authorization.js";
 import {
+  getTenantTransactionContext,
   withTenantTransaction,
+  type TenantTransaction,
   MerchantSuspendedError,
   type SqlQueryResult,
   type TenantSqlClient,
@@ -266,6 +268,37 @@ describe("tenant permission guard", () => {
     })).resolves.toBe("protected-result");
     expect(execute).toHaveBeenCalledOnce();
     expect(sink.append).not.toHaveBeenCalled();
+  });
+
+  it("passes the live authorized transaction capability into protected work and expires it afterward", async () => {
+    const identity = await principal();
+    let capturedTransaction: TenantTransaction | undefined;
+    let observedContext: ReturnType<typeof getTenantTransactionContext> | undefined;
+    const sink = { append: vi.fn(async () => undefined) } as unknown as SecurityAuditSink;
+
+    const result = await runAuthorizedTenantOperation({
+      pool: membershipPool("owner"),
+      principal: identity,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "tenant.read",
+      audit: { sink, correlationId },
+      execute: async transaction => {
+        capturedTransaction = transaction;
+        observedContext = getTenantTransactionContext(transaction, identity);
+        await transaction.query("SELECT seller_store_profile");
+        return "profile-read";
+      }
+    });
+
+    expect(result).toBe("profile-read");
+    expect(observedContext).toMatchObject({
+      tenantId,
+      userId: identity.userId,
+      role: "owner"
+    });
+    expect(() => getTenantTransactionContext(capturedTransaction!, identity))
+      .toThrow("Tenant authorization failed.");
   });
 
   it("never invokes protected work when permission is denied", async () => {

@@ -8,6 +8,7 @@ import {
   TenantAuthorizationError,
   TenantPersistenceError,
   createTenantMemoryScope,
+  getTenantTransactionContext,
   withInvitationTenantTransaction,
   withTenantTransaction,
   type SqlQueryResult,
@@ -74,6 +75,67 @@ describe("withTenantTransaction", () => {
       membershipId: "00000000-0000-4000-8000-000000000010",
       moduleId: "assistant"
     });
+  });
+
+  it("exposes verified transaction context only for the active transaction and matching principal", async () => {
+    const db = fakeDatabase();
+    const context = await withTenantTransaction(db.pool, principal, "tenant-a", async (tx) =>
+      getTenantTransactionContext(tx, principal)
+    );
+
+    expect(context).toEqual({
+      tenantId: "tenant-a",
+      userId: principal.userId,
+      membershipId: "00000000-0000-4000-8000-000000000010",
+      role: "owner",
+      generation: 1,
+      membershipVersion: "1"
+    });
+  });
+
+  it("does not expose verified transaction context after the transaction callback completes", async () => {
+    const db = fakeDatabase();
+    let captured: TenantTransaction | undefined;
+
+    await withTenantTransaction(db.pool, principal, "tenant-a", async (tx) => {
+      captured = tx;
+      expect(getTenantTransactionContext(tx, principal).tenantId).toBe("tenant-a");
+    });
+
+    expect(() => getTenantTransactionContext(captured!, principal))
+      .toThrow(TenantAuthorizationError);
+    expect(db.releaseCount).toBe(1);
+  });
+
+  it("rejects a forged transaction object with copied or invented fields", () => {
+    expect(() => getTenantTransactionContext({} as TenantTransaction))
+      .toThrow(TenantAuthorizationError);
+    expect(() => getTenantTransactionContext({
+      tenantId: "tenant-a",
+      userId: principal.userId,
+      membershipId: "00000000-0000-4000-8000-000000000010",
+      role: "owner",
+      generation: 1,
+      membershipVersion: "1",
+      query: async () => []
+    } as unknown as TenantTransaction)).toThrow(TenantAuthorizationError);
+  });
+
+  it("rejects a valid transaction when paired with a different authenticated principal", async () => {
+    const db = fakeDatabase();
+    const otherPrincipal = await createTestPrincipal({
+      issuer: "https://identity.infinyx.test",
+      audience: "infinyx-api",
+      subject: "user-b",
+      userId: "20000000-0000-4000-8000-000000000002",
+      tenantId: "tenant-a"
+    });
+
+    await expect(withTenantTransaction(db.pool, principal, "tenant-a", async (tx) => {
+      getTenantTransactionContext(tx, otherPrincipal);
+    })).rejects.toBeInstanceOf(TenantAuthorizationError);
+    expect(db.calls.map((call) => call.sql)).toContain("ROLLBACK");
+    expect(db.releaseCount).toBe(1);
   });
 
   it("binds the verified tenant in a transaction and commits before release", async () => {
