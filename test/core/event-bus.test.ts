@@ -2,6 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { InMemoryEventBus } from "../../src/core/event-bus.js";
 
 describe("InMemoryEventBus", () => {
+  it("rejects a non-function handler at subscription time", () => {
+    const bus = new InMemoryEventBus();
+
+    expect(() => bus.subscribe("sample.created", null as never))
+      .toThrow("Event handler must be a function.");
+  });
+
   it("awaits subscribed handlers when publishing", async () => {
     const bus = new InMemoryEventBus();
     const received: number[] = [];
