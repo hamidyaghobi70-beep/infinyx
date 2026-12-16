@@ -160,7 +160,8 @@ export function readSupportedSourceWebpDimensions(bytes: Buffer): { readonly wid
       height = 1 + bytes.readUIntLE(payloadStart + 7, 3);
       extended = true;
     } else if (type === "ALPH") {
-      if (!extended || alphaSeen || imageSeen || length < 1 || (flags & 0x10) === 0) return null;
+      if (!extended || alphaSeen || imageSeen || length < 1 ||
+          (flags & 0x10) === 0 || (bytes[payloadStart]! & 0xc0) !== 0) return null;
       alphaSeen = true;
     } else if (type === "VP8 ") {
       if (imageSeen || length < 10 ||
@@ -173,7 +174,8 @@ export function readSupportedSourceWebpDimensions(bytes: Buffer): { readonly wid
       imageSeen = true;
     } else if (type === "VP8L") {
       // VP8L carries alpha in its own bitstream; it must not be paired with ALPH.
-      if (imageSeen || alphaSeen || length < 5 || bytes[payloadStart] !== 0x2f) return null;
+      if (imageSeen || alphaSeen || length < 5 || bytes[payloadStart] !== 0x2f ||
+          (bytes[payloadStart + 4]! & 0xe0) !== 0) return null;
       if (!extended) {
         const b1 = bytes[payloadStart + 1]!;
         const b2 = bytes[payloadStart + 2]!;
@@ -240,7 +242,7 @@ export function isStructurallyValidCanonicalWebp(bytes: Buffer): boolean {
       extendedHeaderSeen = true;
     } else if (type === "ALPH") {
       if (!extendedHeaderSeen || alphaChunkSeen || imageChunkSeen || length < 1 ||
-          (bytes[20]! & 0x10) === 0) return false;
+          (bytes[20]! & 0x10) === 0 || (bytes[payloadStart]! & 0xc0) !== 0) return false;
       alphaChunkSeen = true;
     } else if (type === "VP8 ") {
       if (imageChunkSeen || length < 10 ||
@@ -248,7 +250,8 @@ export function isStructurallyValidCanonicalWebp(bytes: Buffer): boolean {
           (extendedHeaderSeen && (((bytes[20]! & 0x10) !== 0) !== alphaChunkSeen))) return false;
       imageChunkSeen = true;
     } else if (type === "VP8L") {
-      if (imageChunkSeen || alphaChunkSeen || length < 5 || bytes[payloadStart] !== 0x2f) return false;
+      if (imageChunkSeen || alphaChunkSeen || length < 5 || bytes[payloadStart] !== 0x2f ||
+          (bytes[payloadStart + 4]! & 0xe0) !== 0) return false;
       imageChunkSeen = true;
     } else {
       // The canonical encoder strips metadata; reject unknown, duplicate,
