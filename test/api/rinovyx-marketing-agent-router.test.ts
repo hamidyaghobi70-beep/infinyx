@@ -129,7 +129,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     app.use(createRinovyxMarketingAgentRouter(unavailablePool as never));
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
-      .send({ productId, channel: "instagram" });
+      .send({ productId, channel: "instagram", sellerGoal: "consideration" });
     expect(response.status).toBe(401);
   });
 
