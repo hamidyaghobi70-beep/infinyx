@@ -361,6 +361,15 @@ describe("RINOVYX Store API boundary", () => {
           }
         });
       }
+      if (init?.method === "GET") {
+        return new Response(storedBytes, {
+          status: 200,
+          headers: {
+            "content-length": String(storedBytes.length),
+            "content-type": "image/webp"
+          }
+        });
+      }
       return new Response(null, { status: 404 });
     }));
 
