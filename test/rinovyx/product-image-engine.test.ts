@@ -167,6 +167,10 @@ describe("RINOVYX canonical product image engine", () => {
     expect(isStructurallyValidCanonicalWebp(canonicalAlphaMismatch)).toBe(false);
     const canonicalAlpha = source(0x10, alphaVp8l);
     expect(isStructurallyValidCanonicalWebp(canonicalAlpha)).toBe(true);
+    const canonicalLossy = source(0, vp8);
+    expect(isStructurallyValidCanonicalWebp(canonicalLossy)).toBe(true);
+    canonicalLossy[8] = 0x11;
+    expect(isStructurallyValidCanonicalWebp(canonicalLossy)).toBe(false);
   });
 
   it("decodes, rotates, bounds and re-encodes a JPEG as canonical WebP", async () => {
