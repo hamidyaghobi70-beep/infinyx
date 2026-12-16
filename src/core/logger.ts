@@ -35,26 +35,29 @@ function isSensitiveField(name: string): boolean {
 
 /**
  * Redact sensitive values at every object depth, including arrays and
- * snake_case/camelCase variants. This runs in Pino's log formatter so callers
- * cannot accidentally bypass redaction by nesting credentials in context.
+ * snake_case/camelCase variants. Repeated references are marked so cyclic
+ * input cannot cause unbounded recursion during log serialization.
  */
-function redactSensitiveFields(value: unknown): unknown {
+function redactSensitiveFields(value: unknown, seen = new WeakSet<object>()): unknown {
+  if (value === null || typeof value !== "object") return value;
+  if (seen.has(value)) return "[Circular]";
+  seen.add(value);
+
   if (Array.isArray(value)) {
-    return value.map((item) => redactSensitiveFields(item));
+    return value.map((item) => redactSensitiveFields(item, seen));
   }
-  if (value !== null && typeof value === "object") {
-    const prototype = Object.getPrototypeOf(value);
-    if (prototype !== Object.prototype && prototype !== null) return value;
-    return Object.fromEntries(
-      Object.entries(value).map(([key, child]) => [
-        key,
-        isSensitiveField(key)
-          ? "[REDACTED]"
-          : redactSensitiveFields(child)
-      ])
-    );
-  }
-  return value;
+
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return value;
+
+  return Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [
+      key,
+      isSensitiveField(key)
+        ? "[REDACTED]"
+        : redactSensitiveFields(child, seen)
+    ])
+  );
 }
 
 /**
