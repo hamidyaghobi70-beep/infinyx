@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { link, lstat, mkdir, open, readFile, realpath, unlink } from "node:fs/promises";
+import { link, lstat, mkdir, open, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 
 export interface PrivateBlobStoreOptions {
@@ -72,9 +72,6 @@ async function assertRealDirectory(directory: string): Promise<void> {
   const info = await lstat(directory);
   if (!info.isDirectory() || info.isSymbolicLink()) {
     throw new Error("Private blob storage path is not a real directory.");
-  }
-  if (await realpath(directory) !== directory) {
-    throw new Error("Private blob storage path resolves through a symbolic link.");
   }
 }
 
