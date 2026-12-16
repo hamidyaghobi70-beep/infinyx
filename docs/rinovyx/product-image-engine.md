@@ -8,9 +8,9 @@ This module canonicalizes seller-uploaded product images before they enter priva
 
 1. Authenticate the seller and authorize the product update in the selected tenant.
 2. Accept only JPEG, PNG, or WebP input with a maximum body size of 5 MiB. The route checks the declared MIME type against file signatures and validates container structure before native decoding.
-3. Decode with the exact `sharp@0.35.6` dependency, a 40-megapixel ceiling, 10,000-pixel source dimension ceiling, and a 15-second native libvips timeout (`libvipsTimeoutMs`). A native timeout is not a hard end-to-end wall-clock deadline.
+3. Decode with the exact `sharp@0.35.6` dependency, a 40-megapixel ceiling, 10,000-pixel source dimension ceiling, and a 15-second wall-clock deadline (`libvipsTimeoutMs`) enforced by a disposable child process. The deadline covers worker startup, metadata inspection, native decode/encode, and IPC.
 4. Reject unsupported, malformed, truncated, animated, multi-page, or oversized images. Apply EXIF orientation, resize inside 2048×2048 without upscaling, preserve alpha, and encode canonical WebP at quality 84 / effort 5. Output is capped at 5 MiB; source metadata is not copied.
-5. Native decoding is bounded to two concurrent jobs per application process. Excess requests receive HTTP 503 with `Retry-After`.
+5. Production decoding runs in a disposable Node child process. At most two workers may be active per application process; excess requests receive HTTP 503 with `Retry-After`. A deadline expiry sends a forceful process-termination request, and the capacity slot is retained until the child emits its actual process-close event.
 6. Upload the canonical bytes to private S3-compatible object storage using a short-lived, object-specific signed URL.
 7. Verify the provider's HEAD response, then GET the object back and compare content length, content type, WebP signature, and SHA-256 against the canonical in-memory result.
 8. Only after successful readback, commit the tenant-scoped image metadata. After the new pointer commits, delete the previous object. If upload/readback/DB persistence fails, clean up the new object and preserve the previous pointer.
@@ -32,16 +32,17 @@ If any required storage setting is missing, the endpoint fails closed with servi
 ## Operational protections and scaling
 
 - Upload rate limit: 10 requests per authenticated user per minute, enforced by the process-local Express rate-limit store.
-- Decoder concurrency: 2 jobs per application process; the engine rejects excess work instead of queueing unbounded image buffers.
+- Decoder concurrency: 2 isolated child processes per application process; the engine rejects excess work instead of queueing unbounded image buffers. Each worker sets `VIPS_CONCURRENCY=1` to avoid multiplying libvips thread fan-out.
+- The production path uses process isolation so a deadline can terminate the entire native decoder process. The injected codec parameter exists only as a deterministic test seam; native-codec unit tests using that seam do not exercise process isolation.
 - Because both controls are process-local, a multi-instance deployment must also apply a distributed user-level upload limit at the gateway or shared rate-limit store. Do not treat the in-process limit as a cluster-wide quota.
 - Provider requests use short-lived signatures, HTTPS, redirect rejection, and request timeouts.
-- Sharp's `timeout({ seconds })` applies to libvips processing after the input is opened; its documented clock excludes time waiting for a libuv worker. Sharp's `metadata()` is a separate header-only metadata operation. Therefore the current 15-second setting does not prove a strict 15-second bound across metadata inspection, native queue wait, transformation, and the complete request. A hard wall-clock deadline with safe cancellation/isolation remains an explicit engineering gate; do not describe the current setting as an end-to-end timeout.
+- Sharp's own `timeout({ seconds })` remains a secondary native-processing safeguard; its documented clock excludes time waiting for a libuv worker, and `metadata()` is a separate header-only operation. The parent process therefore enforces the actual wall-clock deadline and kills the disposable child if it expires. The parent retains the concurrency slot until the operating system reports the child process closed; a Promise timeout alone never releases capacity.
 - Object keys are generated server-side and are never accepted from the seller.
 - Private image bytes and signed object URLs are not returned in API metadata.
 
 ## Verification
 
-The repository CI covers deterministic policy tests, native Sharp tests (JPEG/PNG/WebP, EXIF orientation, alpha preservation, metadata stripping, truncation and pixel ceiling), API upload tests, and PostgreSQL tenant-isolation / upload-replace-readback / corruption-cleanup / rate-limit tests.
+The repository CI covers deterministic policy tests, native Sharp tests (JPEG/PNG/WebP, EXIF orientation, alpha preservation, metadata stripping, truncation and pixel ceiling), production child-process worker integration (canonical output, malformed input, slot release and two-worker admission limit), API upload tests, and PostgreSQL tenant-isolation / upload-replace-readback / corruption-cleanup / rate-limit tests.
 
 The main CI storage tests use a controlled S3-compatible storage double. The optional CI job `RINOVYX Live Private Object Storage Smoke` runs `scripts/check-rinovyx-private-image-storage.mjs` when all five provider credentials are configured as repository secrets. It uploads a random temporary WebP object, verifies signed PUT/HEAD/GET and SHA-256, confirms that an anonymous GET is denied, and deletes the temporary object. If credentials are absent, the job reports a skip; that is not evidence of live-provider verification.
 
