@@ -183,6 +183,28 @@ describe("InMemoryEventBus trust and resource boundaries", () => {
     expect(() => bus.subscribe("global.overflow", () => undefined)).toThrow(/capacity/i);
   });
 
+  it("closes publication admission and drains every dispatch admitted before closure", async () => {
+    const bus = new InMemoryEventBus();
+    let release!: () => void;
+    let started!: () => void;
+    const began = new Promise<void>((resolve) => { started = resolve; });
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    bus.subscribe("shutdown.event", async () => { started(); await gate; });
+    const publication = bus.publish("shutdown.event", {});
+    await began;
+
+    let drained = false;
+    const drain = bus.closeAndDrain().then(() => { drained = true; });
+    await Promise.resolve();
+    expect(drained).toBe(false);
+    await expect(bus.publish("shutdown.event", {})).rejects.toThrow(/closed/i);
+
+    release();
+    await Promise.all([publication, drain]);
+    expect(drained).toBe(true);
+    await expect(bus.publishIfSubscribed("shutdown.event", {})).rejects.toThrow(/closed/i);
+  });
+
   it("bounds concurrent event dispatches and releases capacity after settlement", async () => {
     const bus = new InMemoryEventBus();
     let release!: () => void;
