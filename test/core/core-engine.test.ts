@@ -17,7 +17,7 @@ describe("CoreEngine", () => {
     });
 
     await engine.initialize();
-    await expect(engine.start()).rejects.toThrow(/startup and rollback failed/i);
+    await expect(engine.start()).rejects.toThrow(/module startup failed/i);
     expect(shutdown).toHaveBeenCalledOnce();
     expect(engine.state).toBe("failed");
   });
