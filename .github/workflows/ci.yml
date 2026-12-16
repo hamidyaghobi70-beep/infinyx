@@ -167,6 +167,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Build runtime worker artifacts
+        run: npm run build
       - name: Provision intended runtime role before migrations
         run: |
           node --input-type=module <<'NODE'
