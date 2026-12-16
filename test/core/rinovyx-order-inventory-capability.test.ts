@@ -32,9 +32,11 @@ function database(options: {
     availability_status: "active" | "out_of_stock" | "inactive";
     archived_at: Date | string | null;
   }>;
+  reservations?: Array<{ product_id: string; quantity: number }>;
 } = {}) {
   const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
   let releaseCount = 0;
+  const reservationRows = (options.reservations ?? []).map(row => ({ ...row }));
   const stock = new Map((options.products ?? [{
     product_id: productId, stock_quantity: 7,
     availability_status: "active" as const, archived_at: null
@@ -57,6 +59,9 @@ function database(options: {
         const lines = options.lines ?? [{ product_id: productId, quantity: 5 }];
         return { rows: lines as unknown as Row[], rowCount: lines.length };
       }
+      if (sql.includes("FROM rinovyx_order_stock_reservations") && sql.includes("FOR UPDATE")) {
+        return { rows: reservationRows as unknown as Row[], rowCount: reservationRows.length };
+      }
       if (sql.includes("FROM products") && sql.includes("FOR UPDATE")) {
         const ids = values?.[1] as string[];
         return { rows: ids.flatMap(id => stock.has(id) ? [stock.get(id)! as unknown as Row] : []), rowCount: ids.length };
@@ -68,6 +73,10 @@ function database(options: {
           product.stock_quantity = quantity as number;
           product.availability_status = status as "active" | "out_of_stock" | "inactive";
         }
+        return { rows: [], rowCount: 1 };
+      }
+      if (sql.includes("UPDATE rinovyx_order_stock_reservations")) {
+        reservationRows.splice(0, reservationRows.length);
         return { rows: [], rowCount: 1 };
       }
       return { rows: [], rowCount: 1 };
@@ -119,6 +128,58 @@ describe("RINOVYX Core order-inventory capability", () => {
     await expect(withTenantTransaction(db.pool, principal, tenantId, tx =>
       capability.port.reserveOrderInventory(tx, principal, orderId)
     )).rejects.toBeInstanceOf(RinovyxOrderInventoryCapabilityUnavailableError);
+  });
+
+  it("releases a tracked reservation once and restores stock atomically", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxOrderInventoryCapability();
+    registerModules(core, capability);
+    await core.initialize();
+    await core.start();
+
+    const db = database({
+      orderStatus: "confirmed",
+      products: [{
+        product_id: productId, stock_quantity: 2,
+        availability_status: "active", archived_at: null
+      }],
+      reservations: [{ product_id: productId, quantity: 5 }]
+    });
+    const first = await withTenantTransaction(db.pool, principal, tenantId, tx =>
+      capability.port.releaseOrderInventory(tx, principal, orderId)
+    );
+    const second = await withTenantTransaction(db.pool, principal, tenantId, tx =>
+      capability.port.releaseOrderInventory(tx, principal, orderId)
+    );
+
+    expect(first).toBe("released");
+    expect(second).toBe("released");
+    expect(db.stock.get(productId)?.stock_quantity).toBe(7);
+    expect(db.calls.filter(call => call.sql.includes("INSERT INTO rinovyx_inventory_events") &&
+      call.sql.includes("'order_release'"))).toHaveLength(1);
+    expect(db.calls.filter(call => call.sql.includes("UPDATE rinovyx_order_stock_reservations"))).toHaveLength(1);
+    await core.stop();
+  });
+
+  it("does not release inventory for a missing or non-cancellable order", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxOrderInventoryCapability();
+    registerModules(core, capability);
+    await core.initialize();
+    await core.start();
+
+    const missing = database({ orderStatus: "missing", reservations: [{ product_id: productId, quantity: 1 }] });
+    expect(await withTenantTransaction(missing.pool, principal, tenantId, tx =>
+      capability.port.releaseOrderInventory(tx, principal, orderId)
+    )).toBe("not_found");
+    expect(missing.calls.some(call => call.sql.includes("FROM rinovyx_order_stock_reservations"))).toBe(false);
+
+    const fulfilled = database({ orderStatus: "fulfilled", reservations: [{ product_id: productId, quantity: 1 }] });
+    expect(await withTenantTransaction(fulfilled.pool, principal, tenantId, tx =>
+      capability.port.releaseOrderInventory(tx, principal, orderId)
+    )).toBe("not_cancellable");
+    expect(fulfilled.calls.some(call => call.sql.includes("FROM rinovyx_order_stock_reservations"))).toBe(false);
+    await core.stop();
   });
 
   it("does not mutate stock when a product is unavailable or stock is insufficient", async () => {
