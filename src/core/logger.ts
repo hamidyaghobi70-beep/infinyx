@@ -16,11 +16,21 @@ const sensitiveFieldNames = new Set([
   "xapikey",
   "xauthtoken",
   "privatekey",
-  "signingkey"
+  "signingkey",
+  "encryptionkey",
+  "databaseurl",
+  "connectionstring",
+  "dsn"
 ]);
 
 function normalizeFieldName(name: string): string {
   return name.toLowerCase().replace(/[-_.]/gu, "");
+}
+
+function isSensitiveField(name: string): boolean {
+  const normalized = normalizeFieldName(name);
+  if (sensitiveFieldNames.has(normalized)) return true;
+  return /password|token|secret|apikey|authorization|cookie|privatekey|signingkey|encryptionkey|databaseurl|connectionstring/gu.test(normalized);
 }
 
 /**
@@ -38,7 +48,7 @@ function redactSensitiveFields(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value).map(([key, child]) => [
         key,
-        sensitiveFieldNames.has(normalizeFieldName(key))
+        isSensitiveField(key)
           ? "[REDACTED]"
           : redactSensitiveFields(child)
       ])
@@ -54,6 +64,9 @@ export function createLogger(destination?: DestinationStream) {
     formatters: {
       log(object: Record<string, unknown>) {
         return redactSensitiveFields(object) as Record<string, unknown>;
+      },
+      bindings(bindings: Record<string, unknown>) {
+        return redactSensitiveFields(bindings) as Record<string, unknown>;
       }
     }
   };
