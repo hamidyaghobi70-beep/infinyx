@@ -1689,6 +1689,137 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(cancelled.status).toBe(200);
   });
 
+  it("allows public storefront intents but confirms only one against the final stock unit", async () => {
+    const slug = `intent-race-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-storefront-intent-inventory-race",
+      userId: adminUserId
+    });
+    const previousDomain = process.env.RINOVYX_BASE_DOMAIN;
+    const previousEncryptionKey = process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.test";
+    process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = Buffer.alloc(32, 0x4b).toString("base64");
+
+    const acceptanceClient = await adminPool.connect();
+    try {
+      await acceptanceClient.query("BEGIN");
+      await acceptanceClient.query("SELECT set_config('app.tenant_id', $1, true)", [tenantA]);
+      await acceptanceClient.query(
+        `INSERT INTO rinovyx_store_commission_policy_acceptances
+           (acceptance_id, tenant_id, policy_version, accepted_by_user_id, presented_terms_digest)
+         VALUES ($1::uuid, $2, 'pilot-2026-12-v3', $3::uuid,
+                 'bd926cf6d6ad09183b37d96dc00a7766743aef22561abc62127fbfc90b9672c0')
+         ON CONFLICT (tenant_id, policy_version) DO NOTHING`,
+        [randomUUID(), tenantA, adminUserId]
+      );
+      await acceptanceClient.query("COMMIT");
+    } catch (error) {
+      await acceptanceClient.query("ROLLBACK");
+      throw error;
+    } finally {
+      acceptanceClient.release();
+    }
+
+    const core = new CoreEngine();
+    const capability = createRinovyxOrderInventoryCapability();
+    core.register({ id: "rinovyx-order-fulfillment", version: "1.0.0" });
+    core.register(capability.module);
+    await core.initialize();
+    await core.start();
+    try {
+      await adminPool.query(
+        `UPDATE tenants
+            SET storefront_slug = $2,
+                storefront_status = 'published',
+                storefront_published_at = clock_timestamp()
+          WHERE id = $1`,
+        [tenantA, slug]
+      );
+
+      const sellerApp = express();
+      sellerApp.use((_request, response, next) => {
+        response.locals.authenticatedPrincipal = principal;
+        next();
+      });
+      sellerApp.use(express.json());
+      sellerApp.use(createRinovyxStoreRouter(appPool));
+      sellerApp.use(createRinovyxOrderRouter(appPool, undefined, undefined, capability.port));
+
+      const product = await request(sellerApp).post("/store/products").query({ tenantId: tenantA })
+        .send({
+          name: "Public intent final-stock item",
+          sku: "INTENT-RACE-" + randomUUID(),
+          categoryCode: "apparel_bags_shoes",
+          price: "9.99",
+          stockQuantity: 1
+        });
+      expect(product.status, JSON.stringify(product.body)).toBe(201);
+      const productId = product.body.productId as string;
+
+      const publicApp = express();
+      publicApp.use(express.json());
+      publicApp.use(createRinovyxPublicStorefrontRouter(appPool));
+      const submitIntent = (suffix: string) => request(publicApp)
+        .post("/api/public/storefront/orders")
+        .set("Host", `${slug}.rinovyx.test`)
+        .send({
+          name: `Buyer ${suffix}`,
+          phone: `+4412345678${suffix}`,
+          items: [{ productId, quantity: 1 }],
+          idempotencyKey: `public-intent-race-${suffix}-000001`,
+          termsVersion: "storefront-direct-settlement-v1",
+          termsAccepted: true,
+          shareContactWithSeller: true
+        });
+
+      const intents = await Promise.all([submitIntent("1"), submitIntent("2")]);
+      expect(intents.map(result => result.status)).toEqual([201, 201]);
+      const orderIds = intents.map(result => result.body.orderId as string);
+      expect(orderIds.every(orderId => typeof orderId === "string")).toBe(true);
+
+      const confirmations = await Promise.all(orderIds.map(orderId =>
+        request(sellerApp).post(`/store/orders/${orderId}/confirm`)
+          .query({ tenantId: tenantA }).send({})
+      ));
+      expect(confirmations.map(result => result.status).sort()).toEqual([200, 409]);
+      expect(confirmations.find(result => result.status === 409)?.body).toEqual({ error: "insufficient_stock" });
+      expect(confirmations.find(result => result.status === 200)?.body).toEqual({ status: "confirmed" });
+
+      const stock = await adminPool.query<{ stock_quantity: number }>(
+        "SELECT stock_quantity FROM products WHERE tenant_id = $1 AND product_id = $2::uuid",
+        [tenantA, productId]
+      );
+      expect(stock.rows).toEqual([{ stock_quantity: 0 }]);
+      const reservations = await adminPool.query<{ count: string }>(
+        `SELECT count(*)::text AS count
+           FROM rinovyx_order_stock_reservations
+          WHERE tenant_id = $1 AND product_id = $2::uuid AND released_at IS NULL`,
+        [tenantA, productId]
+      );
+      expect(reservations.rows[0]?.count).toBe("1");
+      const events = await adminPool.query<{ count: string }>(
+        `SELECT count(*)::text AS count
+           FROM rinovyx_inventory_events
+          WHERE tenant_id = $1 AND product_id = $2::uuid AND reason = 'order_reservation'`,
+        [tenantA, productId]
+      );
+      expect(events.rows[0]?.count).toBe("1");
+      const snapshots = await adminPool.query<{ count: string }>(
+        "SELECT count(*)::text AS count FROM rinovyx_order_financial_snapshots WHERE tenant_id = $1 AND order_id = ANY($2::uuid[])",
+        [tenantA, orderIds]
+      );
+      expect(snapshots.rows[0]?.count).toBe("1");
+    } finally {
+      await core.stop();
+      if (previousDomain === undefined) delete process.env.RINOVYX_BASE_DOMAIN;
+      else process.env.RINOVYX_BASE_DOMAIN = previousDomain;
+      if (previousEncryptionKey === undefined) delete process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
+      else process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = previousEncryptionKey;
+    }
+  });
+
   it("serializes two concurrent order confirmations for the final stock unit in PostgreSQL", async () => {
     const principal = await createTestPrincipal({ issuer: "https://issuer.infinyx.test", audience: "infinyx-test", subject: "rinovyx-order-inventory-concurrency", userId: adminUserId });
     const core = new CoreEngine();
