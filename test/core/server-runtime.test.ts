@@ -287,6 +287,17 @@ describe("server shutdown runtime", () => {
     expect(order).toEqual(["core-started", "host-ready", "http-listen"]);
   });
 
+  it("does not publish host readiness when Core startup fails", async () => {
+    const failure = new Error("module startup failed");
+    const onCoreStarted = vi.fn(async () => undefined);
+    const setup = fixture({ onCoreStarted });
+    setup.core.start = vi.fn(async () => { throw failure; });
+
+    await expect(setup.start()).rejects.toBe(failure);
+    expect(onCoreStarted).not.toHaveBeenCalled();
+    expect(setup.listen).not.toHaveBeenCalled();
+  });
+
   it("rolls Core back and never opens HTTP when post-start readiness notification fails", async () => {
     const failure = new Error("readiness subscriber failed");
     const setup = fixture({
