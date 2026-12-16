@@ -252,6 +252,9 @@ export function createRinovyxSellerStoreCapability(): {
         values.push(update.value);
         assignments.push(columns[field] + " = $" + values.length);
       }
+      if (seen.has("currencyCode") !== seen.has("currencyMinorUnitExponent")) {
+        throw new TypeError("Store currency code and precision must be updated together.");
+      }
       values.push(context.tenantId);
       const rows = await transaction.query<{ id: string }>(
         `UPDATE tenants SET ${assignments.join(", ")}
