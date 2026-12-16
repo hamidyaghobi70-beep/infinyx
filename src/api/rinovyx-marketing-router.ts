@@ -55,7 +55,7 @@ function cleanText(value: unknown, maximum: number): string | null {
 }
 function cleanDraft(value: unknown, maximum: number): string | null {
   if (typeof value !== "string") return null;
-  const normalized = value.replace(/\\r\\n?/gu, "\\n").trim();
+  const normalized = value.replace(/\r\n?/gu, "\n").trim();
   return normalized.length < 1 || normalized.length > maximum || MULTILINE_TEXT_CONTROL.test(normalized)
     ? null : normalized;
 }
