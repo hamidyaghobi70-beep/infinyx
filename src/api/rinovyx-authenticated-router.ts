@@ -28,6 +28,7 @@ import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-
 import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draft-capability.js";
 import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
 import type { RinovyxOrderFulfillmentCapabilityPort } from "../core/rinovyx-order-fulfillment-capability.js";
+import type { RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
 
 /**
  * Compose the complete manual RINOVYX MVP API under the authenticated /api
@@ -46,7 +47,8 @@ export function createRinovyxAuthenticatedApiRouter(
   orderReadCapability?: RinovyxOrderReadCapabilityPort,
   orderDraftCapability?: RinovyxOrderDraftCapabilityPort,
   orderFulfillmentCapability?: RinovyxOrderFulfillmentCapabilityPort,
-  orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort
+  orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort,
+  marketingAgentCapability?: RinovyxMarketingAgentCapabilityPort
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -67,7 +69,7 @@ export function createRinovyxAuthenticatedApiRouter(
   router.use(createRinovyxOrderRouter(pool, orderReadCapability, orderDraftCapability, orderInventoryCapability));
   router.use(createRinovyxOrderCaseRouter(pool));
   router.use(createRinovyxMarketingRouter(pool));
-  router.use(createRinovyxMarketingAgentRouter(pool));
+  router.use(createRinovyxMarketingAgentRouter(pool, marketingAgentCapability));
   router.use(createRinovyxAnalyticsAgentRouter(pool));
   router.use(createRinovyxSalesAssistantRouter(pool));
   router.use(createRinovyxCommissionRouter(pool));
