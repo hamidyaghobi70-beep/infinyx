@@ -1185,6 +1185,18 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         if(pendingMarketingRequest===activeMarketingRequest)pendingMarketingRequest=null;
         return;
       }
+      const currentFormData=new FormData(form);
+      const currentFingerprint=JSON.stringify({
+        tenantId:selectedTenantId,
+        productId:String(currentFormData.get("productId")||""),
+        channel:String(currentFormData.get("channel")||"instagram"),
+        sellerGoal:String(currentFormData.get("sellerGoal")||"consideration")
+      });
+      if(currentFingerprint!==requestFingerprint){
+        if(pendingMarketingRequest===activeMarketingRequest)pendingMarketingRequest=null;
+        setFormStatus("marketing-status","مشخصات محصول یا هدف تغییر کرد؛ برای دریافت متن متناسب، دوباره تولید را بزنید.","error");
+        return;
+      }
       const draft=result.draft;
       if(!draft||!Array.isArray(draft.variants)||draft.variants.length!==3||
         draft.variants.some(item=>typeof item!=="string")||typeof draft.callToAction!=="string"||
