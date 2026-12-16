@@ -124,19 +124,33 @@ describe("RINOVYX canonical product image engine", () => {
   it("bounds concurrent native decodes and releases capacity after completion", async () => {
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
-    const first = codecFor([{ format: "png", width: 10, height: 10 }]);
-    const second = codecFor([{ format: "png", width: 10, height: 10 }]);
-    vi.mocked(first.pipeline.metadata).mockImplementationOnce(async () => {
-      await gate;
-      return { format: "png", width: 10, height: 10 };
-    });
-    vi.mocked(second.pipeline.metadata).mockImplementationOnce(async () => {
-      await gate;
-      return { format: "png", width: 10, height: 10 };
-    });
 
-    const firstWork = normalizeProductImage(Buffer.from("first"), first.codec);
-    const secondWork = normalizeProductImage(Buffer.from("second"), second.codec);
+    const delayedCodec = (): ImageCodec => {
+      let factoryCalls = 0;
+      const codec = vi.fn((_input: Buffer, _options: Parameters<ImageCodec>[1]) => {
+        factoryCalls += 1;
+        const isSourceDecode = factoryCalls === 1;
+        const pipeline: ImageCodecPipeline = {
+          metadata: vi.fn(async () => {
+            if (isSourceDecode) {
+              await gate;
+              return { format: "png", width: 10, height: 10 };
+            }
+            return { format: "webp", width: 800, height: 600 };
+          }),
+          timeout: vi.fn(() => pipeline),
+          rotate: vi.fn(() => pipeline),
+          resize: vi.fn(() => pipeline),
+          webp: vi.fn(() => pipeline),
+          toBuffer: vi.fn(async () => Buffer.from("RIFF-webp-canonical"))
+        };
+        return pipeline;
+      }) as ImageCodec;
+      return codec;
+    };
+
+    const firstWork = normalizeProductImage(Buffer.from("first"), delayedCodec());
+    const secondWork = normalizeProductImage(Buffer.from("second"), delayedCodec());
     await expect(normalizeProductImage(Buffer.from("third"), codecFor([]).codec))
       .rejects.toBeInstanceOf(ProductImageProcessingBusyError);
 
