@@ -11,6 +11,7 @@ function codecFor(metadataQueue: DecodedImageMetadata[], output = Buffer.from("R
   const calls: Array<{ method: string; args?: unknown }> = [];
   const pipeline: ImageCodecPipeline = {
     metadata: vi.fn(async () => metadataQueue.shift() ?? { format: "webp", width: 800, height: 600 }),
+    timeout: vi.fn((args) => { calls.push({ method: "timeout", args }); return pipeline; }),
     rotate: vi.fn(() => { calls.push({ method: "rotate" }); return pipeline; }),
     resize: vi.fn((args) => { calls.push({ method: "resize", args }); return pipeline; }),
     webp: vi.fn((args) => { calls.push({ method: "webp", args }); return pipeline; }),
@@ -34,7 +35,8 @@ describe("RINOVYX canonical product image engine", () => {
     expect(result.height).toBe(1_536);
     expect(result.byteSize).toBe(result.bytes.length);
     expect(result.sha256).toMatch(/^[a-f0-9]{64}$/u);
-    expect(calls.map((call) => call.method)).toEqual(["rotate", "resize", "webp"]);
+    expect(calls.map((call) => call.method)).toEqual(["timeout", "rotate", "resize", "webp"]);
+    expect(calls[0]?.args).toEqual({ seconds: 15 });
     expect(pipeline.toBuffer).toHaveBeenCalledOnce();
     expect(codec).toHaveBeenCalledWith(expect.any(Buffer), expect.objectContaining({
       failOn: "warning",
