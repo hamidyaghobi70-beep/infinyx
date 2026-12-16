@@ -109,6 +109,65 @@ describe("RINOVYX Store API boundary", () => {
     expect(releaseCount).toBe(1);
   });
 
+
+  it("never invokes the Core capability when tenant membership is missing", async () => {
+    let connectCount = 0;
+    const tenantStatements: string[] = [];
+    const auditStatements: string[] = [];
+    const sellerStoreCapability = {
+      readProfile: vi.fn(async () => null)
+    } as unknown as RinovyxSellerStoreCapabilityPort;
+    const pool = {
+      async connect() {
+        connectCount += 1;
+        if (connectCount === 1) {
+          return {
+            async query(sql: string) {
+              tenantStatements.push(sql);
+              if (sql.includes("infinyx_get_current_tenant_membership")) {
+                return { rows: [], rowCount: 0 };
+              }
+              return { rows: [], rowCount: 1 };
+            },
+            release() {}
+          };
+        }
+        return {
+          async query(sql: string) {
+            auditStatements.push(sql);
+            if (sql.includes("INSERT INTO security_audit_events")) {
+              return { rows: [{ event_id: "00000000-0000-4000-8000-000000000099" }], rowCount: 1 };
+            }
+            return { rows: [], rowCount: 1 };
+          },
+          release() {}
+        };
+      },
+      async query() { return { rows: [], rowCount: 0 }; }
+    };
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-store-api-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(pool as never, sellerStoreCapability));
+
+    const response = await request(app).get("/store/profile").query({ tenantId: "tenant-a" });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "tenant_not_found" });
+    expect(sellerStoreCapability.readProfile).not.toHaveBeenCalled();
+    expect(tenantStatements.at(-1)).toBe("ROLLBACK");
+    expect(auditStatements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
   it("rejects unsupported product image media types before database access", async () => {
     const app = await authenticatedApp();
     const response = await request(app)
