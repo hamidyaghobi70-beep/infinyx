@@ -566,6 +566,34 @@ describe("RINOVYX Order API boundary", () => {
     expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
   });
 
+  it("returns not found when Core cannot locate the order in the selected tenant", async () => {
+    const calls: Array<{ sql: string; values: unknown[] }> = [];
+    const client = {
+      query: async (sql: string, values: unknown[] = []) => {
+        calls.push({ sql, values });
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release: () => undefined
+    };
+    const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
+    const releaseOrderInventory = vi.fn(async () => "not_found" as const);
+    const capability = { reserveOrderInventory: vi.fn(), releaseOrderInventory } as unknown as RinovyxOrderInventoryCapabilityPort;
+    const app = await appWithPool(pool, undefined, undefined, capability);
+
+    const response = await request(app)
+      .post("/store/orders/00000000-0000-4000-8000-000000000050/cancel")
+      .query({ tenantId })
+      .send({});
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "order_not_found" });
+    expect(releaseOrderInventory).toHaveBeenCalledOnce();
+    expect(calls.some(call => call.sql.includes("UPDATE orders SET status"))).toBe(false);
+  });
+
   it("rejects invalid lifecycle route identifiers before DB access", async () => {
     const app = await appWithPrincipal();
     const response = await request(app).post("/store/orders/not-a-uuid/confirm").query({ tenantId: "tenant-a" }).send({});
