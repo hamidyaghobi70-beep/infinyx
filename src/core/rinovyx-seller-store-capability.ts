@@ -56,6 +56,21 @@ export interface RinovyxSellerProductUpdate {
   readonly value: string | null;
 }
 
+export type RinovyxSellerStoreProfileUpdateField =
+  | "name"
+  | "businessDescription"
+  | "publicBusinessEmail"
+  | "publicBusinessPhone"
+  | "websiteUrl"
+  | "timezone"
+  | "currencyCode"
+  | "currencyMinorUnitExponent";
+
+export interface RinovyxSellerStoreProfileUpdate {
+  readonly field: RinovyxSellerStoreProfileUpdateField;
+  readonly value: string | number | null;
+}
+
 export interface RinovyxSellerStoreCapabilityPort {
   /**
    * Read the profile for the tenant bound to the live, authorized transaction.
@@ -66,6 +81,12 @@ export interface RinovyxSellerStoreCapabilityPort {
     transaction: TenantTransaction,
     principal: AuthenticatedPrincipal
   ): Promise<RinovyxSellerStoreProfile | null>;
+  /** Update the tenant profile using only an explicit allow-list of fields. */
+  updateProfile(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    updates: readonly RinovyxSellerStoreProfileUpdate[]
+  ): Promise<boolean>;
   /**
    * Read the bounded seller catalogue through the same live authorized tenant
    * transaction. The request's tenant selector is never accepted by this port.
@@ -139,6 +160,66 @@ export function createRinovyxSellerStoreCapability(): {
         [context.tenantId]
       );
       return rows[0] ?? null;
+    },
+    async updateProfile(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      updates: readonly RinovyxSellerStoreProfileUpdate[]
+    ) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      if (!Array.isArray(updates) || updates.length === 0 || updates.length > 8) {
+        throw new TypeError("At least one supported store profile update is required.");
+      }
+      const columns: Record<RinovyxSellerStoreProfileUpdateField, string> = {
+        name: "name",
+        businessDescription: "business_description",
+        publicBusinessEmail: "public_business_email",
+        publicBusinessPhone: "public_business_phone",
+        websiteUrl: "website_url",
+        timezone: "timezone",
+        currencyCode: "currency_code",
+        currencyMinorUnitExponent: "currency_minor_unit_exponent"
+      };
+      const maximums: Partial<Record<RinovyxSellerStoreProfileUpdateField, number>> = {
+        name: 160, businessDescription: 500, publicBusinessEmail: 254,
+        publicBusinessPhone: 32, websiteUrl: 2048, timezone: 128, currencyCode: 3
+      };
+      const seen = new Set<RinovyxSellerStoreProfileUpdateField>();
+      const assignments: string[] = [];
+      const values: unknown[] = [];
+      for (const update of updates) {
+        if (!update || !Object.hasOwn(columns, update.field) || seen.has(update.field)) {
+          throw new TypeError("Store profile update contains an unsupported or duplicate field.");
+        }
+        if (update.field === "currencyMinorUnitExponent") {
+          if (!Number.isInteger(update.value) || typeof update.value !== "number" ||
+              update.value < 0 || update.value > 4) {
+            throw new TypeError("Store currency exponent is invalid.");
+          }
+        } else {
+          const maximum = maximums[update.field]!;
+          if (update.value !== null &&
+              (typeof update.value !== "string" || update.value.length > maximum)) {
+            throw new TypeError("Store profile field value is invalid.");
+          }
+          if (update.field === "name" &&
+              (typeof update.value !== "string" || update.value.trim().length === 0)) {
+            throw new TypeError("Store name is invalid.");
+          }
+        }
+        seen.add(update.field);
+        values.push(update.value);
+        assignments.push(columns[update.field] + " = $" + values.length);
+      }
+      values.push(context.tenantId);
+      const rows = await transaction.query<{ id: string }>(
+        `UPDATE tenants SET ${assignments.join(", ")}
+          WHERE id = ${values.length}
+          RETURNING id`,
+        values
+      );
+      return rows.length === 1;
     },
     async readProducts(
       transaction: TenantTransaction,
