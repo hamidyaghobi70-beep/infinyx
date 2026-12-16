@@ -7,6 +7,8 @@ import { RINOVYX_IOS_TOUCH_ICON_BASE64 } from "../assets/rinovyx-ios-touch-icon.
 export interface ApiAppOptions {
   /** Optional security middleware. Mounted before body parsing by design. */
   readonly securityBff?: RequestHandler;
+  /** Explicit readiness probe. Without one, readiness stays fail-closed. */
+  readonly readinessCheck?: () => Promise<void>;
   /** Optional shared store; omit only for single-process private development. */
   readonly rateLimitStore?: Store;
   /** Optional protected API mount. Its middleware runs before its router/body parsers. */
@@ -306,8 +308,26 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/platform-finance.html", { root: process.cwd() });
   });
 
+  // Liveness only: this confirms the HTTP process can answer, not that dependencies are ready.
   application.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
+  });
+  application.get("/health/live", (_req, res) => {
+    res.status(200).json({ status: "ok" });
+  });
+  // Readiness must be explicitly wired to the runtime dependency checks. A missing
+  // probe is deliberately not treated as healthy, and probe errors are not exposed.
+  application.get("/health/ready", async (_req, res) => {
+    if (!options.readinessCheck) {
+      res.status(503).json({ status: "not_ready", reason: "not_configured" });
+      return;
+    }
+    try {
+      await options.readinessCheck();
+      res.status(200).json({ status: "ready" });
+    } catch {
+      res.status(503).json({ status: "not_ready" });
+    }
   });
 
   application.use((_req, res) => {
