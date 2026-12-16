@@ -134,7 +134,7 @@ Recommended next bounded slice: introduce narrowly typed Core capability ports f
 
 The same audit checked the adjacent seller and order adapters so the remaining work is not mistaken for a marketing-only gap:
 
-- `src/api/rinovyx-store-router.ts` injects the Core seller-store port for profile reads and product catalogue read/create/update/archive. Store profile updates and the storefront read/configure/publish/unpublish lifecycle remain direct tenant-transaction SQL in the HTTP adapter. The capability parameter is optional and the covered profile/product operations retain direct-SQL fallback branches when no port is supplied.
+- `src/api/rinovyx-store-router.ts` injects the Core seller-store port for profile reads/updates, product catalogue read/create/update/archive, and storefront read/configure/publish/unpublish. Profile update validation, authenticated principal extraction, permission checks, tenant transaction creation, slug-conflict mapping and explicit security audit remain in the HTTP adapter. The capability parameter is still optional for compatibility, so the router retains direct-SQL fallback branches when no port is supplied; the production server composition supplies the Core port.
 - `src/api/rinovyx-order-router.ts` injects Core ports for order reads, draft order creation/update and inventory reserve/release. Buyer-contact disclosure, seller payment-receipt attestation, and order status/financial snapshot transition logic remain in the HTTP adapter. The order capability ports are optional; selected paths retain fallback SQL when a port is absent.
 - `src/api/rinovyx-fulfillment-router.ts` injects Core read/fulfillment ports in the production composition, but both are optional and the router retains direct SQL fallback state-machine logic.
 - The production `src/server.ts` composition does pass the currently available seller, order and fulfillment capability ports. The findings above describe incomplete domain ownership and alternate-composition fallback paths; they do not establish that the production composition omits those ports.
@@ -142,11 +142,10 @@ The same audit checked the adjacent seller and order adapters so the remaining w
 These routes retain their own authenticated-principal, permission, tenant-transaction and audit boundaries. The remaining work is to move the domain decisions/transaction operations behind required Core ports while keeping authorization and transaction creation at the trusted host boundary. Before making a port mandatory, update all direct router tests and any non-production composition callers to inject an explicit test capability; do not silently delete fallback behavior until caller coverage is proven.
 
 Priority order for the next Core slices:
-1. Seller profile settings and storefront lifecycle.
-2. Order status transitions, financial snapshot creation and seller payment-receipt attestation (preserving the immutable finance evidence contracts).
-3. Fulfillment fallback removal after all callers use the Core port.
-4. Buyer-contact decryption/disclosure boundary review; keep cryptographic key access and PII audit requirements explicit rather than moving secrets into a generic domain module.
-5. The marketing sub-capabilities documented above.
+1. Order status transitions, financial snapshot creation and seller payment-receipt attestation (preserving the immutable finance evidence contracts).
+2. Fulfillment fallback removal after all callers use the Core port.
+3. Buyer-contact decryption/disclosure boundary review; keep cryptographic key access and PII audit requirements explicit rather than moving secrets into a generic domain module.
+4. The marketing sub-capabilities documented above.
 
 No route was changed in this audit pass; this entry records verified ownership boundaries and a safe migration sequence.
 
@@ -174,3 +173,16 @@ The acquisition follow-up suggestion is now part of the single Smart Marketing A
 - `test/core/rinovyx-marketing-recovery-capability.test.ts` covers pre-start/post-stop denial and domain validation. The API tests cover missing-port fail-closed behavior, authenticated validation, tenant isolation, and the no-task/no-message boundary.
 
 CI run #10463 on code head `82fc3e381bc77ff399f0cbee5b62a5f452565f84` passed all non-macOS checks; its macOS job was cancelled when the architecture-document refresh triggered the next run. CI run #10465 on the resulting documentation head `eb5d317d1ef4d048b0fe400d00db67ec39ce7beb` passed all nine jobs, including macOS Node 24, both Node 22 full suites, Node 24 checks, PostgreSQL RLS, historical migration upgrade, Keycloak/BFF integration and dependency audit.
+
+
+## Implemented Core seller profile and storefront lifecycle slice — 2026-12-17
+
+The existing seller-store Core lifecycle now owns the remaining profile update and storefront state operations:
+
+- `updateProfile` accepts a closed typed field allow-list, derives tenant identity from the live authorized transaction, rejects duplicate/unsupported fields, and keeps currency code plus minor-unit precision atomic.
+- `readStorefront`, `configureStorefront`, `publishStorefront`, and `unpublishStorefront` now run behind the same Core lifecycle gate and use the transaction-bound tenant context. Publication eligibility checks (valid slug, draft state, currency, accepted commission-policy version, at least one active product, and classified product categories) execute inside Core.
+- The HTTP adapter continues to enforce authenticated principal, tenant permissions, request validation, transaction scope, uniqueness-conflict mapping and explicit audit writes. Core does not own HTTP identity or permission decisions and performs no external side effects.
+- Missing/stopped seller-store capability is mapped to HTTP 503. Legacy direct-SQL fallback paths remain only for compatibility compositions; the production server passes the Core-owned port.
+- Core tests cover pre-start/post-stop denial, tenant-bound profile updates, field validation, storefront publication gates and state changes. API tests verify profile update and all storefront lifecycle routes delegate through the injected Core port and retain explicit audit events.
+
+The next high-risk boundary is order status/financial snapshot transition and seller payment-receipt attestation. Keep the immutable finance evidence and the existing direct-settlement model intact while moving one typed operation at a time; do not introduce platform custody of buyer funds or automated finance-review behavior.
