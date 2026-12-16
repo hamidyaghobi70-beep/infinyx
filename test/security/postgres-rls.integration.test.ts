@@ -2602,6 +2602,18 @@ const fixtureClient = await adminPool.connect();
     app.use(express.json());
     app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
 
+    const missingReceipt = await request(app)
+      .post(`/api/commission/orders/${orderId}/assess`)
+      .query({ tenantId: rateTenant })
+      .send({});
+    expect(missingReceipt.status).toBe(409);
+    expect(missingReceipt.body).toEqual({ error: "payment_receipt_required" });
+    const noReceiptAssessment = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM rinovyx_commission_assessments WHERE tenant_id = $1 AND order_id = $2::uuid",
+      [rateTenant, orderId]
+    );
+    expect(noReceiptAssessment.rows[0]!.count).toBe(0);
+
     const paymentReceipt = await request(app)
       .post(`/api/store/orders/${orderId}/payment-receipt`)
       .query({ tenantId: rateTenant })
@@ -3321,9 +3333,8 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxStoreRouter(appPool));
-    app.use(createRinovyxCustomerRouter(appPool));
-    app.use(createRinovyxOrderRouter(appPool));
+    // Exercise the complete revenue lifecycle only through the composed
+    // authenticated API; no child router is mounted as a test-only shortcut.
     app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
 
     const createdCampaign = await request(app)
@@ -3359,22 +3370,22 @@ const fixtureClient = await adminPool.connect();
       row.event_type === "privileged.action" && row.outcome === "succeeded"
     )).toBe(true);
 
-    const product = await request(app).post("/store/products").query({ tenantId: tenantA })
+    const product = await request(app).post("/api/store/products").query({ tenantId: tenantA })
       .send({ name: "Revenue flow product", sku: `REV-${randomUUID()}`, price: "100.00" });
     expect(product.status).toBe(201);
     const productId = product.body.productId as string;
 
-    const lead = await request(app).post("/store/customers").query({ tenantId: tenantA })
+    const lead = await request(app).post("/api/store/customers").query({ tenantId: tenantA })
       .send({ recordType: "lead", name: "Campaign-attributed lead", sourceCode });
     expect(lead.status, JSON.stringify(lead.body)).toBe(201);
     const customerId = lead.body.customerId as string;
 
-    const order = await request(app).post("/store/orders").query({ tenantId: tenantA })
+    const order = await request(app).post("/api/store/orders").query({ tenantId: tenantA })
       .send({ customerId, items: [{ productId, quantity: 1 }] });
     expect(order.status, JSON.stringify(order.body)).toBe(201);
     const orderId = order.body.orderId as string;
 
-    const confirmed = await request(app).post(`/store/orders/${orderId}/confirm`)
+    const confirmed = await request(app).post(`/api/store/orders/${orderId}/confirm`)
       .query({ tenantId: tenantA }).send({});
     expect(confirmed.status).toBe(200);
     for (const expectedFulfillmentStatus of ["preparing", "dispatched", "completed"]) {
@@ -3385,7 +3396,7 @@ const fixtureClient = await adminPool.connect();
       expect(advanced.status, JSON.stringify(advanced.body)).toBe(200);
       expect(advanced.body.fulfillmentStatus).toBe(expectedFulfillmentStatus);
     }
-    const fulfilled = await request(app).post(`/store/orders/${orderId}/fulfill`)
+    const fulfilled = await request(app).post(`/api/store/orders/${orderId}/fulfill`)
       .query({ tenantId: tenantA }).send({});
     expect(fulfilled.status).toBe(200);
 
@@ -3396,11 +3407,29 @@ const fixtureClient = await adminPool.connect();
       [tenantA, orderId, fulfilledAt]
     );
 
+    const paymentReceiptKey = `revenue-fixture-receipt-${randomUUID()}`;
     const paymentReceipt = await request(app)
       .post(`/api/store/orders/${orderId}/payment-receipt`)
       .query({ tenantId: tenantA })
-      .send({ idempotencyKey: `revenue-fixture-receipt-${randomUUID()}` });
+      .send({ idempotencyKey: paymentReceiptKey });
     expect(paymentReceipt.status, JSON.stringify(paymentReceipt.body)).toBe(201);
+    expect(paymentReceipt.body.receipt).toMatchObject({
+      orderId,
+      currencyCode: "USD",
+      assertionType: "seller_full_payment",
+      evidenceType: "seller_attestation",
+      verificationState: "seller_reported_unverified",
+      fundsFlow: "buyer_to_seller_direct",
+      independentlyVerified: false,
+      platformReceivedFunds: false
+    });
+    const paymentReceiptReplay = await request(app)
+      .post(`/api/store/orders/${orderId}/payment-receipt`)
+      .query({ tenantId: tenantA })
+      .send({ idempotencyKey: paymentReceiptKey });
+    expect(paymentReceiptReplay.status, JSON.stringify(paymentReceiptReplay.body)).toBe(200);
+    expect(paymentReceiptReplay.body.receipt.receiptId).toBe(paymentReceipt.body.receipt.receiptId);
+    expect(paymentReceiptReplay.body.receipt.verificationState).toBe("seller_reported_unverified");
 
     // Synthetic integration fixture only; no production commission rate is approved.
     await adminPool.query(
@@ -3410,10 +3439,16 @@ const fixtureClient = await adminPool.connect();
       [randomUUID(), tenantA, adminUserId]
     );
 
-    const assessmentResponse = await request(app)
+    const assessmentRequest = () => request(app)
       .post(`/api/commission/orders/${orderId}/assess`).query({ tenantId: tenantA })
       .send({});
+    const assessmentResponse = await assessmentRequest();
     expect(assessmentResponse.status, JSON.stringify(assessmentResponse.body)).toBe(201);
+    const assessmentReplay = await assessmentRequest();
+    expect(assessmentReplay.status, JSON.stringify(assessmentReplay.body)).toBe(200);
+    expect(assessmentReplay.body.idempotent).toBe(true);
+    expect(assessmentReplay.body.assessment.assessment_id)
+      .toBe(assessmentResponse.body.assessment.assessment_id);
     const assessment = assessmentResponse.body.assessment as {
       assessment_id: string; commission_minor_units: string; settlement_date: string; state: string;
     };
@@ -3593,6 +3628,57 @@ const fixtureClient = await adminPool.connect();
     expect(finalStatement.body.statements).toEqual(expect.arrayContaining([
       expect.objectContaining({ statement_id: statementId, state: "settled" })
     ]));
+
+    // A separately authenticated owner of Tenant B must not read or assess
+    // Tenant A's order or financial records through the composed API.
+    const tenantBOwnerId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1::uuid)", [tenantBOwnerId]);
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'owner')`,
+      [tenantB, tenantBOwnerId]
+    );
+    const tenantBPrincipal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-revenue-flow-tenant-b-owner",
+      userId: tenantBOwnerId
+    });
+    const tenantBApp = express();
+    tenantBApp.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = tenantBPrincipal;
+      next();
+    });
+    tenantBApp.use(express.json());
+    tenantBApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+
+    const foreignOrderRead = await request(tenantBApp)
+      .get(`/api/store/orders/${orderId}`).query({ tenantId: tenantB });
+    expect(foreignOrderRead.status).toBe(404);
+
+    const foreignAssessmentAttempt = await request(tenantBApp)
+      .post(`/api/commission/orders/${orderId}/assess`)
+      .query({ tenantId: tenantB }).send({});
+    expect(foreignAssessmentAttempt.status).toBe(404);
+
+    const tenantBStatements = await request(tenantBApp)
+      .get("/api/commission/statements").query({ tenantId: tenantB });
+    expect(tenantBStatements.status).toBe(200);
+    expect(tenantBStatements.body.statements).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ statement_id: statementId })])
+    );
+
+    const tenantAFinancialState = await adminPool.query<{
+      assessment_count: number; ledger_count: number;
+    }>(
+      `SELECT
+         (SELECT count(*)::int FROM rinovyx_commission_assessments
+           WHERE tenant_id = $1 AND order_id = $2::uuid) AS assessment_count,
+         (SELECT count(*)::int FROM rinovyx_financial_ledger
+           WHERE tenant_id = $1 AND reference_id IN ($2::uuid, $3::uuid)) AS ledger_count`,
+      [tenantA, orderId, assessment.assessment_id]
+    );
+    expect(tenantAFinancialState.rows[0]).toEqual({ assessment_count: 1, ledger_count: 1 });
   });
 
 
