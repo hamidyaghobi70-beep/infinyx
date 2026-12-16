@@ -100,7 +100,9 @@ Alerts must have an owner, severity, runbook link, deduplication key and recover
 
 ## PostgreSQL backup and restore rehearsal
 
-**Status: BLOCKED — no real Staging backup or restore evidence was available during this repository review.**
+**Status: CI disposable-database rehearsal added; real Staging rehearsal remains blocked.**
+
+The `PostgreSQL Disposable Backup and Restore Rehearsal` CI job creates two isolated databases on an ephemeral PostgreSQL 16 service, writes synthetic fixture rows, performs a custom-format `pg_dump`, restores with `pg_restore`, verifies restored fixture content, records a SHA-256 checksum and elapsed time, and drops both databases on exit. This demonstrates that the repository's backup/restore toolchain works against disposable PostgreSQL; it does not prove backup freshness, retention, encryption, RPO or RTO for a separately operated Staging database.
 
 Before Staging approval, the database owner must provide a disposable PostgreSQL target and approved test credentials. Perform the rehearsal only against a newly created disposable database, never the persistent Staging or Production database.
 
