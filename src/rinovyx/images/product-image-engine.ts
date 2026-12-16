@@ -331,12 +331,19 @@ function normalizeProductImageIsolated(input: Buffer): Promise<CanonicalProductI
       responseReceived = true;
       // The worker stays alive until it receives this acknowledgement. That
       // makes IPC delivery explicit before the parent waits for process close.
-      child!.send({ acknowledge: true }, error => {
-        if (error) {
-          finish(new Error("RINOVYX_IMAGE_WORKER_ACK_FAILED", { cause: error }));
-          child!.kill("SIGKILL");
-        }
-      });
+      try {
+        child!.send({ acknowledge: true }, error => {
+          if (error) {
+            finish(new Error("RINOVYX_IMAGE_WORKER_ACK_FAILED", { cause: error }));
+            child!.kill("SIGKILL");
+          }
+        });
+      } catch (error) {
+        finish(new Error("RINOVYX_IMAGE_WORKER_ACK_FAILED", {
+          cause: error instanceof Error ? error : undefined
+        }));
+        child!.kill("SIGKILL");
+      }
       finalizeAfterHandshake();
     });
     child!.once("error", error => {
