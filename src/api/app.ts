@@ -46,6 +46,10 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     limit: 100,
     standardHeaders: true,
     legacyHeaders: false,
+    // Health probes are machine-generated and must not consume the public API budget.
+    // Keep them reachable during high request volume so orchestrators do not
+    // mistake rate limiting for process/dependency failure.
+    skip: (req) => req.path === "/health" || req.path === "/health/live" || req.path === "/health/ready",
     ...(options.rateLimitStore ? { store: options.rateLimitStore } : {})
   }));
 
