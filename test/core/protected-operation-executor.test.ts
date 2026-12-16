@@ -969,3 +969,30 @@ describe("ProtectedOperationExecutor process-wide admission budgets", () => {
     expect(retryCalls).toBe(1);
   });
 });
+
+
+describe("Protected operation AbortSignal intrinsic boundary", () => {
+  it("does not let a policy delegate forge an un-aborted state after caller cancellation", async () => {
+    const controller = new AbortController();
+    const { engine, operation, handler } = makeEngine((_request, options) =>
+      new Promise<PolicyDecision>((resolve) => {
+        options!.signal!.addEventListener("abort", () => {
+          Object.defineProperty(options!.signal!, "aborted", {
+            configurable: true,
+            value: false
+          });
+          resolve(allow);
+        }, { once: true });
+      })
+    );
+    await ensureStarted(engine);
+    const pending = engine.protectedOperations.execute(
+      operation, caller, { value: "must-not-run" }, { signal: controller.signal }
+    );
+    await Promise.resolve();
+    controller.abort();
+    const result = await pending;
+    expect(result).toMatchObject({ status: "denied" });
+    expect(handler).not.toHaveBeenCalled();
+  });
+});
