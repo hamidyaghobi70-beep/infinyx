@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { AuthenticatedPrincipal } from "./authenticated-principal.js";
 import type { CoreModule } from "./contracts.js";
 import {
@@ -184,7 +185,7 @@ export function createRinovyxOrderDraftCapability(): {
               sku_snapshot, quantity, unit_price_minor_units, line_total_minor_units,
               currency_code, currency_minor_unit_exponent)
            VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10, $11)`,
-          [cryptoRandomUuid(), context.tenantId, orderId, snapshot.product.product_id,
+          [randomUUID(), context.tenantId, orderId, snapshot.product.product_id,
            snapshot.product.name, snapshot.product.sku, snapshot.item.quantity,
            snapshot.product.price_minor_units, snapshot.line, currencyCode, exponent]
         );
@@ -267,7 +268,7 @@ export function createRinovyxOrderDraftCapability(): {
                 sku_snapshot, quantity, unit_price_minor_units, line_total_minor_units,
                 currency_code, currency_minor_unit_exponent)
              VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10, $11)`,
-            [cryptoRandomUuid(), context.tenantId, orderId, snapshot.product.product_id,
+            [randomUUID(), context.tenantId, orderId, snapshot.product.product_id,
              snapshot.product.name, snapshot.product.sku, snapshot.item.quantity,
              snapshot.product.price_minor_units, snapshot.line, order.currency_code,
              order.currency_minor_unit_exponent]
@@ -292,6 +293,3 @@ function maximumMinorUnitsFor(exponent: number): bigint {
   return maximumMinorUnits(exponent);
 }
 
-function cryptoRandomUuid(): string {
-  return globalThis.crypto.randomUUID();
-}
