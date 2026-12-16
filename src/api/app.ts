@@ -53,6 +53,21 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     ...(options.rateLimitStore ? { store: options.rateLimitStore } : {})
   }));
 
+  // Health probes get an independent, higher budget: frequent orchestrator
+  // checks do not consume public API quota, while readiness remains bounded
+  // against abusive traffic because it performs a dependency query.
+  const healthProbeRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 300,
+    standardHeaders: true,
+    legacyHeaders: false
+  });
+  application.use((req, res, next) => {
+    if (req.path === "/health" || req.path === "/health/live" || req.path === "/health/ready") {
+      return healthProbeRateLimit(req, res, next);
+    }
+    return next();
+  });
 
   const loginRateLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
 
