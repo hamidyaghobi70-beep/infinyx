@@ -32,7 +32,7 @@ const VIRTUAL_DISCLOSURE =
   "This is a virtual AI character of RINOVYX, not a human being.";
 
 const CHARACTER_PROFILES: Record<RinovyxCharacterId, RinovyxCharacterProfile> = {
-  hamid: {
+  hamid: Object.freeze({
     id: "hamid",
     displayName: "حمید",
     purpose: "advisor",
@@ -42,7 +42,7 @@ const CHARACTER_PROFILES: Record<RinovyxCharacterId, RinovyxCharacterProfile> = 
     authorization: "authenticated-host-only",
     virtualDisclosure: VIRTUAL_DISCLOSURE
   },
-  haniyeh: {
+  haniyeh: Object.freeze({
     id: "haniyeh",
     displayName: "هانیه",
     purpose: "marketing",
@@ -52,7 +52,7 @@ const CHARACTER_PROFILES: Record<RinovyxCharacterId, RinovyxCharacterProfile> = 
     authorization: "authenticated-host-only",
     virtualDisclosure: VIRTUAL_DISCLOSURE
   },
-  rina: {
+  rina: Object.freeze({
     id: "rina",
     displayName: "رینا",
     purpose: "conversation",
