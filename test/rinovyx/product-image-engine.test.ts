@@ -173,6 +173,18 @@ describe("RINOVYX canonical product image engine", () => {
     });
   });
 
+  it("rejects non-zero RIFF padding bytes", async () => {
+    const invalidPadding = canonicalWebp();
+    invalidPadding[25] = 0xff;
+    const malformed = codecFor([
+      { format: "png", width: 800, height: 600 },
+      { format: "webp", width: 800, height: 600 }
+    ], invalidPadding);
+    await expect(normalizeProductImage(Buffer.from("payload"), malformed.codec)).rejects.toMatchObject({
+      reason: "decode_failed"
+    });
+  });
+
   it("rejects malformed RIFF chunk lengths and animated WebP flags", async () => {
     const malformedLength = canonicalWebp();
     malformedLength.writeUInt32LE(0xffff, 16);
