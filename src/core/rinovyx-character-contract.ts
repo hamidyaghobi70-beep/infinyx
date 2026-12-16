@@ -76,7 +76,7 @@ export function resolveRinovyxCharacterId(value: unknown): RinovyxCharacterId | 
   if (Object.hasOwn(RINOVYX_CHARACTER_PROFILES, value)) {
     return value as RinovyxCharacterId;
   }
-  return LEGACY_CHARACTER_IDS[value] ?? null;
+  return Object.hasOwn(LEGACY_CHARACTER_IDS, value)\n    ? LEGACY_CHARACTER_IDS[value] ?? null\n    : null;
 }
 
 export function getRinovyxCharacterProfile(
