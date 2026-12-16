@@ -809,8 +809,8 @@ export function createRinovyxStoreRouter(
           values.push(tenantId, productId);
           const rows = await transaction.query<{ product_id: string }>(
             `UPDATE products SET ${assignments.join(", ")}
-              WHERE tenant_id = ${values.length - 1}
-                AND product_id = ${values.length}::uuid
+              WHERE tenant_id = $${values.length - 1}
+                AND product_id = $${values.length}::uuid
             RETURNING product_id::text AS product_id`,
             values
           );
