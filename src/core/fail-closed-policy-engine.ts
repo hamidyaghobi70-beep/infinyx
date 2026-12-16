@@ -290,7 +290,7 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     });
 
     const stop = (reason: PolicyStopReason): void => {
-      if (controller.signal.aborted || candidateFrozen) return;
+      if (readAbortSignalAborted(controller.signal) || candidateFrozen) return;
       candidateFrozen = true;
       stopReason = reason;
       const cause: PolicyCancellationCause = {
@@ -324,7 +324,7 @@ export class FailClosedPolicyEngine implements PolicyEngine {
       };
       const evaluation = Promise.resolve()
         .then(() => {
-          if (controller.signal.aborted) return undefined;
+          if (readAbortSignalAborted(controller.signal)) return undefined;
           return this.delegateEvaluate(input, delegateOptions);
         })
         .then((result) => {
