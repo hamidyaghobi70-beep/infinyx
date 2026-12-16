@@ -163,6 +163,16 @@ describe("RINOVYX canonical product image engine", () => {
     });
   });
 
+  it("rejects a WebP bitstream whose encoded dimensions disagree with decoder metadata", async () => {
+    const mismatched = codecFor([
+      { format: "png", width: 100, height: 100 },
+      { format: "webp", width: 101, height: 100 }
+    ], canonicalWebp(100, 100));
+    await expect(normalizeProductImage(Buffer.from("payload"), mismatched.codec)).rejects.toMatchObject({
+      reason: "decode_failed"
+    });
+  });
+
   it("rejects malformed RIFF chunk lengths and animated WebP flags", async () => {
     const malformedLength = canonicalWebp();
     malformedLength.writeUInt32LE(0xffff, 16);
