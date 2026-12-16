@@ -44,7 +44,7 @@ describe("RINOVYX canonical character contract", () => {
     }
   });
 
-  it("returns null for an unsupported profile lookup", () => {
+  it("keeps all historical marketing selectors on the single Haniyeh persona", () => {\n    for (const selector of ["hamid", "haniyeh", "rina", "ario", "hana", "unknown"]) {\n      expect(resolveRinovyxCanonicalPersona(selector)).toBe("haniyeh");\n    }\n  });\n\n  it("returns null for an unsupported profile lookup", () => {
     expect(getRinovyxCharacterProfile("unknown")).toBeNull();
   });
 });
