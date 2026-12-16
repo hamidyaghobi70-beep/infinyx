@@ -128,3 +128,24 @@ This is an architectural ownership/lifecycle consistency gap, not evidence of an
 
 Recommended next bounded slice: introduce narrowly typed Core capability ports for read-only analytics summary, deterministic seller-reviewed reply drafting, acquisition follow-up suggestions, and campaign workspace/template operations; register each with the same Core lifecycle and readiness dependencies; inject ports through the existing composition root; keep principal extraction, permission checks, tenant transactions, input validation and audit in the HTTP adapter. Add tests for pre-start/post-stop fail-closed behavior, tenant isolation, permissions, audit outcomes, and preservation of the no-publish/no-send/no-financial-side-effect boundary. Keep this as a separate implementation slice after the current CI head is green; do not broaden V1 into an agent fleet.
 
+
+
+## Additional seller/order composition findings — 2026-12-17
+
+The same audit checked the adjacent seller and order adapters so the remaining work is not mistaken for a marketing-only gap:
+
+- `src/api/rinovyx-store-router.ts` injects the Core seller-store port for profile reads and product catalogue read/create/update/archive. Store profile updates and the storefront read/configure/publish/unpublish lifecycle remain direct tenant-transaction SQL in the HTTP adapter. The capability parameter is optional and the covered profile/product operations retain direct-SQL fallback branches when no port is supplied.
+- `src/api/rinovyx-order-router.ts` injects Core ports for order reads, draft order creation/update and inventory reserve/release. Buyer-contact disclosure, seller payment-receipt attestation, and order status/financial snapshot transition logic remain in the HTTP adapter. The order capability ports are optional; selected paths retain fallback SQL when a port is absent.
+- `src/api/rinovyx-fulfillment-router.ts` injects Core read/fulfillment ports in the production composition, but both are optional and the router retains direct SQL fallback state-machine logic.
+- The production `src/server.ts` composition does pass the currently available seller, order and fulfillment capability ports. The findings above describe incomplete domain ownership and alternate-composition fallback paths; they do not establish that the production composition omits those ports.
+
+These routes retain their own authenticated-principal, permission, tenant-transaction and audit boundaries. The remaining work is to move the domain decisions/transaction operations behind required Core ports while keeping authorization and transaction creation at the trusted host boundary. Before making a port mandatory, update all direct router tests and any non-production composition callers to inject an explicit test capability; do not silently delete fallback behavior until caller coverage is proven.
+
+Priority order for the next Core slices:
+1. Seller profile settings and storefront lifecycle.
+2. Order status transitions, financial snapshot creation and seller payment-receipt attestation (preserving the immutable finance evidence contracts).
+3. Fulfillment fallback removal after all callers use the Core port.
+4. Buyer-contact decryption/disclosure boundary review; keep cryptographic key access and PII audit requirements explicit rather than moving secrets into a generic domain module.
+5. The marketing sub-capabilities documented above.
+
+No route was changed in this audit pass; this entry records verified ownership boundaries and a safe migration sequence.
