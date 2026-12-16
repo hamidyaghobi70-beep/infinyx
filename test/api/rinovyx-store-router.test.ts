@@ -313,7 +313,23 @@ describe("RINOVYX Store API boundary", () => {
     const productId = "00000000-0000-4000-8000-000000000002";
     const tenantId = "tenant-image-engine";
     const pool = {
-      query: async () => ({ rows: [], rowCount: 0 }),
+      query: async (sql: string, values: unknown[] = []) => {
+        if (sql.includes("WITH expired AS")) return { rows: [], rowCount: 0 };
+        if (sql.includes("INSERT INTO api_rate_limit_counters")) {
+          const keyHash = Buffer.isBuffer(values[0]) ? values[0].toString("hex") : "";
+          const now = Date.now();
+          const current = imageRateLimitCounters.get(keyHash);
+          const counter = !current || current.resetAt.getTime() <= now
+            ? { totalHits: 1, resetAt: new Date(now + 60_000) }
+            : { totalHits: current.totalHits + 1, resetAt: current.resetAt };
+          imageRateLimitCounters.set(keyHash, counter);
+          return {
+            rows: [{ total_hits: counter.totalHits, reset_at: counter.resetAt }],
+            rowCount: 1
+          };
+        }
+        throw new Error("Unexpected top-level database query.");
+      },
       connect: async () => ({
         query: async <Row = Record<string, unknown>>(sql: string, values: unknown[] = []) => {
           statements.push({ sql, values });
