@@ -178,4 +178,44 @@ describe("RINOVYX Core order state transition capability", () => {
     expect(db.calls.some(sql => sql.includes("FROM orders"))).toBe(false);
   });
 
+
+  it("rejects a different authenticated principal before reading the tenant order", async () => {
+    const { core, transition } = await startCapability();
+    const db = database({ status: "draft" });
+    const otherPrincipal = await createTestPrincipal({
+      issuer: "https://identity.infinyx.test",
+      audience: "infinyx-api",
+      subject: "different-order-state-transition-principal",
+      userId: "10000000-0000-4000-8000-000000000002",
+      tenantId
+    });
+    await expect(withTenantTransaction(db.pool, principal, tenantId, tx =>
+      transition.port.transitionOrder(tx, otherPrincipal, orderId, "confirm")
+    )).rejects.toThrow("Tenant authorization failed.");
+    expect(db.calls.some(sql => sql.includes("FROM orders"))).toBe(false);
+    await core.stop();
+  });
+
+  it("rejects an unsupported transition value before reading the order", async () => {
+    const { core, transition } = await startCapability();
+    const db = database({ status: "draft" });
+    await expect(withTenantTransaction(db.pool, principal, tenantId, tx =>
+      transition.port.transitionOrder(tx, principal, orderId, "reopen" as never)
+    )).rejects.toThrow("Order state transition is invalid.");
+    expect(db.calls.some(sql => sql.includes("FROM orders"))).toBe(false);
+    await core.stop();
+  });
+
+  it("locks and scopes every order lookup to the active transaction tenant", async () => {
+    const { core, transition } = await startCapability();
+    const db = database({ status: "draft" });
+    await withTenantTransaction(db.pool, principal, tenantId, tx =>
+      transition.port.transitionOrder(tx, principal, orderId, "confirm")
+    );
+    const lookup = db.calls.find(sql => sql.includes("SELECT status, fulfillment_status"));
+    expect(lookup).toContain("WHERE tenant_id = $1 AND order_id = $2::uuid");
+    expect(lookup).toContain("FOR UPDATE");
+    await core.stop();
+  });
+
 });
