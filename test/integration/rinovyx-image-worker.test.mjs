@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import sharp from "sharp";
+import { fork } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import {
   normalizeProductImage,
   ProductImageProcessingBusyError,
@@ -40,6 +42,32 @@ test("production worker rejects malformed bytes and releases its process slot", 
 
   const result = await normalizeProductImage(await sourceImage());
   assert.equal(result.contentType, "image/webp");
+});
+
+test("worker exits if its parent disconnects after response delivery but before acknowledgement", {
+  timeout: 5_000
+}, async () => {
+  const workerPath = fileURLToPath(new URL("../../dist/rinovyx/images/product-image-worker.js", import.meta.url));
+  const child = fork(workerPath, [], {
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+    serialization: "advanced",
+    env: { ...process.env, VIPS_CONCURRENCY: "1" }
+  });
+  const image = await sourceImage();
+  const response = await new Promise((resolve, reject) => {
+    child.once("message", resolve);
+    child.once("error", reject);
+    child.send({ inputBase64: image.toString("base64") }, error => {
+      if (error) reject(error);
+    });
+  });
+  assert.equal(response?.ok, true);
+  const exited = new Promise((resolve, reject) => {
+    child.once("exit", (code, signal) => resolve({ code, signal }));
+    child.once("error", reject);
+  });
+  child.disconnect();
+  assert.deepEqual(await exited, { code: 1, signal: null });
 });
 
 test("production worker enforces the two-process admission limit", async () => {
