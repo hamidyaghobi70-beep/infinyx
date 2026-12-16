@@ -117,6 +117,59 @@ describe("RINOVYX Store API boundary", () => {
     expect(releaseCount).toBe(1);
   });
 
+  it("does not read a seller profile when the authenticated user has no active tenant membership", async () => {
+    const tenantStatements: string[] = [];
+    const auditStatements: string[] = [];
+    let connectCount = 0;
+    let tenantReleaseCount = 0;
+    let auditReleaseCount = 0;
+
+    const pool = {
+      async connect() {
+        connectCount += 1;
+        if (connectCount === 1) {
+          return {
+            async query(sql: string) {
+              tenantStatements.push(sql);
+              if (sql.includes("infinyx_get_current_tenant_membership")) {
+                return { rows: [], rowCount: 0 };
+              }
+              return { rows: [], rowCount: 1 };
+            },
+            release() { tenantReleaseCount += 1; }
+          };
+        }
+        return {
+          async query(sql: string) {
+            auditStatements.push(sql);
+            if (sql.includes("INSERT INTO security_audit_events")) {
+              return { rows: [{ event_id: "00000000-0000-4000-8000-000000000099" }], rowCount: 1 };
+            }
+            return { rows: [], rowCount: 1 };
+          },
+          release() { auditReleaseCount += 1; }
+        };
+      },
+      async query() {
+        return { rows: [], rowCount: 0 };
+      }
+    };
+
+    const app = await authenticatedAppWithPool(pool);
+    const response = await request(app).get("/store/profile").query({ tenantId: "tenant-a" });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "tenant_not_found" });
+    expect(tenantStatements.some(sql => sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
+    expect(tenantStatements.some(sql => sql.includes("FROM tenants WHERE id = $1"))).toBe(false);
+    expect(tenantStatements.at(-1)).toBe("ROLLBACK");
+    expect(tenantReleaseCount).toBe(1);
+    expect(auditStatements).toContain("BEGIN");
+    expect(auditStatements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+    expect(auditStatements.at(-1)).toBe("COMMIT");
+    expect(auditReleaseCount).toBe(1);
+  });
+
   it("rejects unsupported product image media types before database access", async () => {
     const app = await authenticatedApp();
     const response = await request(app)
