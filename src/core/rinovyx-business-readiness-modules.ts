@@ -14,9 +14,11 @@ interface CapabilityGroup {
  * Registers lifecycle gates for the existing RINOVYX business capabilities.
  *
  * These modules deliberately do not own domain rules or duplicate route logic.
- * During Core initialization they verify that the runtime database identity can
- * read the minimum tables required by each capability. A successful start emits
- * a process-local readiness notification; PostgreSQL remains the source of truth.
+ * During Core initialization they verify that the minimum required relations
+ * exist in the public schema. This is a schema-presence check only: it does not
+ * prove runtime grants, RLS authorization, or tenant-scoped data access. A
+ * successful start emits a process-local readiness notification; PostgreSQL
+ * remains the source of truth.
  */
 export function createRinovyxBusinessReadinessModules(
   pool: ReadinessPool
