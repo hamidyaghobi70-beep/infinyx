@@ -20,6 +20,8 @@ const REQUIRED_RINOVYX_TABLES = Object.freeze([
   "rinovyx_commission_suspension_outbox",
   "order_items",
   "marketing_campaigns",
+  "rinovyx_growth_links",
+  "rinovyx_growth_attribution_events",
   "rinovyx_store_commission_rate_rules",
   "rinovyx_commission_assessments",
   "rinovyx_daily_settlement_statements",

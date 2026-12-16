@@ -40,6 +40,8 @@ describe("RINOVYX PostgreSQL schema readiness", () => {
     expect(query.mock.calls[0]?.[0]).toContain("to_regclass");
     const requiredTables = query.mock.calls[0]?.[1]?.[0] as string[];
     expect(requiredTables).toContain("orders");
+    expect(requiredTables).toContain("rinovyx_growth_links");
+    expect(requiredTables).toContain("rinovyx_growth_attribution_events");
     expect(requiredTables).toContain("platform_staff_accounts");
     expect(requiredTables).toContain("rinovyx_merchant_service_suspensions");
     expect(requiredTables).toContain("rinovyx_ai_provider_budget_policy");
