@@ -164,8 +164,13 @@ export function readSupportedSourceWebpDimensions(bytes: Buffer): { readonly wid
           (flags & 0x10) === 0 || (bytes[payloadStart]! & 0xc0) !== 0) return null;
       alphaSeen = true;
     } else if (type === "VP8 ") {
+      const frameTag = bytes[payloadStart]! |
+        (bytes[payloadStart + 1]! << 8) |
+        (bytes[payloadStart + 2]! << 16);
       if (imageSeen || length < 10 ||
-          (bytes[payloadStart]! & 0x11) !== 0x10 ||
+          (frameTag & 0x11) !== 0x10 ||
+          ((frameTag >>> 1) & 0x7) > 3 ||
+          ((frameTag >>> 5) & 0x7ffff) > length - 10 ||
           bytes.toString("hex", payloadStart + 3, payloadStart + 6) !== "9d012a" ||
           (extended && (((flags & 0x10) !== 0) !== alphaSeen))) return null;
       const imageWidth = bytes.readUInt16LE(payloadStart + 6) & 0x3fff;
@@ -263,8 +268,13 @@ export function isStructurallyValidCanonicalWebp(bytes: Buffer): boolean {
           (bytes[20]! & 0x10) === 0 || (bytes[payloadStart]! & 0xc0) !== 0) return false;
       alphaChunkSeen = true;
     } else if (type === "VP8 ") {
+      const frameTag = bytes[payloadStart]! |
+        (bytes[payloadStart + 1]! << 8) |
+        (bytes[payloadStart + 2]! << 16);
       if (imageChunkSeen || length < 10 ||
-          (bytes[payloadStart]! & 0x11) !== 0x10 ||
+          (frameTag & 0x11) !== 0x10 ||
+          ((frameTag >>> 1) & 0x7) > 3 ||
+          ((frameTag >>> 5) & 0x7ffff) > length - 10 ||
           bytes.toString("hex", payloadStart + 3, payloadStart + 6) !== "9d012a" ||
           (extendedHeaderSeen && (((bytes[20]! & 0x10) !== 0) !== alphaChunkSeen))) return false;
       imageWidth = bytes.readUInt16LE(payloadStart + 6) & 0x3fff;
