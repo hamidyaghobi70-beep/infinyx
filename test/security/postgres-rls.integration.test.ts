@@ -71,22 +71,22 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
          has_table_privilege('infinyx_app', relation.oid, 'DELETE') AS can_delete,
          relation.relowner = app_role.oid AS app_is_owner,
          app_role.rolsuper AS app_is_superuser,
-         NOT EXISTS (
+         EXISTS (
            SELECT 1
              FROM aclexplode(COALESCE(relation.relacl, acldefault('r', relation.relowner))) AS acl
             WHERE acl.grantee = 0 AND acl.privilege_type = 'SELECT'
          ) AS public_can_select,
-         NOT EXISTS (
+         EXISTS (
            SELECT 1
              FROM aclexplode(COALESCE(relation.relacl, acldefault('r', relation.relowner))) AS acl
             WHERE acl.grantee = 0 AND acl.privilege_type = 'INSERT'
          ) AS public_can_insert,
-         NOT EXISTS (
+         EXISTS (
            SELECT 1
              FROM aclexplode(COALESCE(relation.relacl, acldefault('r', relation.relowner))) AS acl
             WHERE acl.grantee = 0 AND acl.privilege_type = 'UPDATE'
          ) AS public_can_update,
-         NOT EXISTS (
+         EXISTS (
            SELECT 1
              FROM aclexplode(COALESCE(relation.relacl, acldefault('r', relation.relowner))) AS acl
             WHERE acl.grantee = 0 AND acl.privilege_type = 'DELETE'
