@@ -78,6 +78,28 @@ describe("RINOVYX Store API boundary", () => {
 
 
 
+  it("rate limits authenticated product image reads independently of uploads", async () => {
+    imageRateLimitCounters.clear();
+    const previous = process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+    delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+    try {
+      const app = await authenticatedApp();
+      const productId = "00000000-0000-4000-8000-000000000002";
+      let lastResponse;
+      for (let index = 0; index < 61; index += 1) {
+        lastResponse = await request(app)
+          .get(`/store/products/${productId}/image`)
+          .query({ tenantId: "tenant-image-read-limit" });
+      }
+      expect(lastResponse?.status).toBe(429);
+      expect(lastResponse?.body).toEqual({ error: "product_image_read_rate_limited" });
+      expect(lastResponse?.headers["retry-after"]).toBe("60");
+    } finally {
+      if (previous === undefined) delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+      else process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = previous;
+    }
+  });
+
   it("accepts a structurally valid PNG before failing closed on unconfirmed storage", async () => {
     const previous = process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
     delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
