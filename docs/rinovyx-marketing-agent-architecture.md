@@ -5,39 +5,37 @@ This document describes the implemented V1 boundary and the required acceptance 
 ## Component topology
 
 ```text
-Seller product facts + selected channel + selected character
-                         |
-                         v
-              Central Marketing Engine
-       normalize -> assess completeness -> screen claims
-       choose channel strategy -> prepare local draft
-                         |
-              blocked / needs_input?
-                  |             |
-                 yes            no
-                  |             v
-             safe local     Persona Router
-             result         /           \
-                          Hana          Hamid
-                            \           /
-                             v         v
-                       LLM Provider Port
-                    (optional replaceable adapter)
-                             |
-                             v
-                   Strict Output Validator
-          schema / Persian / grounding / angles / safety
-                             |
-                  valid? ----+---- invalid/timeout
-                    |                    |
-                   yes                   v
-                    |               Local fallback
-                    v
-             Merge trusted fields
-          CTA / URL / commercial data stay local
-                    |
-                    v
-          Draft + quality checks + funnel hypothesis
+Seller product facts + selected channel
+                  |
+                  v
+        Central Marketing Engine
+ normalize -> assess completeness -> screen claims
+ choose channel strategy -> prepare local draft
+                  |
+        blocked / needs_input?
+             |          |
+            yes         no
+             |          v
+       safe local    Haniyeh Persona
+       result             |
+                          v
+                  LLM Provider Port
+               (optional replaceable adapter)
+                          |
+                          v
+                Strict Output Validator
+        schema / Persian / grounding / angles / safety
+                          |
+               valid? ----+---- invalid/timeout
+                 |                    |
+                yes                   v
+                 |              Local fallback
+                 v
+          Merge trusted fields
+       CTA / URL / commercial data stay local
+                 |
+                 v
+      Draft + quality checks + funnel hypothesis
 ```
 
 ## Component contracts
@@ -60,17 +58,15 @@ The engine is persona-neutral in responsibility. It may ask the persona policy f
 
 Compatibility: `src/core/rinovyx-marketing-agent.ts` re-exports the central engine for existing imports. New internal code should import the engine module directly.
 
-### B. Hana Character Agent
+### B. Haniyeh Marketing Persona
 
-Implementation: `src/core/rinovyx-hana-marketing-agent.ts`.
+Implementation: `src/core/rinovyx-hanieh-marketing-agent.ts`.
 
-Identity: warm, kind, affectionate, friendly, and creative. Her voice should make product information approachable without inventing benefits or overstating facts. She uses natural warmth and gentle invitations rather than exaggerated praise.
+Identity: creative, energetic, clear, commercially aware, and persuasive without exaggeration. Haniyeh turns seller-provided evidence into channel-appropriate drafts and safe next steps; she never invents facts, benefits, scarcity, discounts, reviews, or guarantees.
 
-### C. Hamid Character Agent
+### C. Companion role boundary
 
-Implementation: `src/core/rinovyx-hamid-marketing-agent.ts`.
-
-Identity: witty, intelligent, precise, and analytical. His voice should distinguish evidence from assumptions, clarify ambiguity, and use restrained humor only when it does not reduce clarity or factuality. Canonical persona IDs are `hana` and `hamid`; `rina` and `ario` are accepted only as backend compatibility aliases. Hana is the default persona.
+Hana remains the digital host and Hamid remains the advisor/analyst. Neither is a second marketing-copy generator. Legacy marketing selectors resolve to Haniyeh and cannot change the marketing voice.
 
 ### D. Provider Adapter
 
@@ -133,7 +129,7 @@ Do not claim that a view caused a purchase without defensible attribution. Do no
 The architecture is not considered production-ready until:
 - TypeScript and focused tests pass on the final PR head;
 - full CI and browser E2E pass on the final PR head;
-- Hana and Hamid have distinct behavior tests, not only prompt-string tests;
+- Haniyeh has distinct marketing behavior tests, not only prompt-string tests;
 - local fallback, incomplete-input, prompt-injection, and safety regressions pass;
 - the synthetic live-model corpus is evaluated against the rubric with zero hard failures;
 - provider privacy/retention/routing/spend limits are verified;

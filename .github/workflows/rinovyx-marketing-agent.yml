@@ -13,6 +13,7 @@ on:
       - feat/rinovyx-marketing-agent-strategy-engine-20261213
   pull_request:
     branches:
+      - feat/rinovyx-hanieh-marketing-persona-20261215
       - integration/rinovyx-v1-technical-candidate-20261213
       - feat/rinovyx-marketing-agent-quality-20261213
       - feat/rinovyx-marketing-agent-final-copy-20261214

@@ -13,7 +13,7 @@ RINOVYX follows a deliberate three-phase sequence:
 Phase 1 must deliver a genuinely engineered, modular, maintainable and testable foundation, including:
 
 - Clear domain boundaries and modular architecture; no monolithic prompt or tightly coupled agent implementation.
-- A central orchestration/runtime layer with separately bounded character modules (Hana and Hamid), strategy, evidence validation, content generation, analytics, memory interfaces, evaluation, and policy enforcement.
+- A central orchestration/runtime layer with one Haniyeh marketing persona, strategy, evidence validation, content generation, analytics, memory interfaces, evaluation, and policy enforcement. Hana remains the host and Hamid the advisor, not alternate marketing voices.
 - Provider- and infrastructure-neutral interfaces so models, inference runtimes, storage, and execution infrastructure can be replaced without rewriting business logic.
 - Deterministic business rules as the source of truth for prices, inventory, orders, payments, commissions, refunds, and seller permissions; models may assist with drafts and analysis but must not invent or override these facts.
 - Tenant isolation, authentication/authorization boundaries, input and output validation, prompt-injection defenses, privacy-aware data handling, auditability, and safe failure behavior.
@@ -90,7 +90,7 @@ This increment adds deterministic, testable intelligence primitives without expa
 
 - Method and route: `POST /marketing/agent/draft?tenantId=<tenant>`.
 - Required JSON fields: `productId` (UUID) and `channel` (`instagram`, `website`, `referral`, or `offline`).
-- Optional JSON fields: `character` (`hana` or `hamid` for all new clients; legacy `rina`/`ario` aliases are accepted only for compatibility) and `sellerGoal` (`awareness`, `consideration`, or `purchase_intent`).
+- Optional JSON fields: `character` (`hanieh` for all new clients; legacy `hana`, `hamid`, `rina`, and `ario` selectors resolve to Haniyeh only for compatibility) and `sellerGoal` (`awareness`, `consideration`, or `purchase_intent`).
 - The caller must be authenticated and hold `marketing.manage` in the selected tenant. The product must belong to that tenant, be active, not archived, and not out of stock.
 - The response contains `draft`: canonical persona identity, three draft variants, CTA and official destination, missing information, safety review, readiness score, campaign brief, and deterministic marketing intelligence. The recommended metric is marked `requires_instrumentation`.
 - A stable `Idempotency-Key` header is needed for any provider-assisted attempt. If it is absent, the request safely returns a local draft without attempting external model usage. Even with the key, provider usage requires both the explicit runtime enable flag and a successful durable budget reservation.
@@ -181,7 +181,7 @@ The agent must create useful, natural, channel-aware content that a small seller
 
 Required behavior:
 - Produce distinct content angles, not superficial paraphrases; each variant must have a clear purpose and differ meaningfully in hook, structure, and information emphasis.
-- Match channel format, length, reading level, audience intent, and call to action while preserving the approved brand voice of Hana or Hamid.
+- Match channel format, length, reading level, audience intent, and call to action while preserving the approved brand voice of Haniyeh.
 - Keep the exact required opening phrase "سلام دوست عزیزم" in marketing copy where the product's configured copy policy requires it.
 - Use readable Persian typography, consistent نیم‌فاصله, correct Persian numerals where appropriate, natural phrasing, and no awkward machine-translated constructions.
 - Use only provenance-backed product facts and authoritative commercial fields. Never invent discounts, scarcity, reviews, guarantees, medical outcomes, certifications, authenticity, delivery promises, or customer experiences.

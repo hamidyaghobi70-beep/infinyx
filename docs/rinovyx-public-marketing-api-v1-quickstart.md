@@ -45,7 +45,7 @@ curl --request POST \
     },
     "channel": "instagram",
     "goal": "consideration",
-    "persona": "hana",
+    "persona": "hanieh",
     "language": "fa",
     "variants": 3
   }'

@@ -1,7 +1,6 @@
 import { getCurrencyMetadata } from "../money/iso4217.js";
 import { isValidRinovyxStorefrontSlug } from "./rinovyx-storefront-host.js";
-import { RINOVYX_HANA_MARKETING_AGENT } from "./rinovyx-hana-marketing-agent.js";
-import { RINOVYX_HAMID_MARKETING_AGENT } from "./rinovyx-hamid-marketing-agent.js";
+import { RINOVYX_HANIEH_MARKETING_AGENT } from "./rinovyx-hanieh-marketing-agent.js";
 import { resolveRinovyxCanonicalPersona, type RinovyxCanonicalPersona, type RinovyxCharacter } from "./rinovyx-marketing-persona.js";
 
 export type RinovyxMarketingChannel = "instagram" | "website" | "referral" | "offline";
@@ -18,7 +17,7 @@ export interface RinovyxMarketingProductContext {
   readonly priceMinorUnits: string;
   readonly currencyCode: string | null;
   readonly channel: RinovyxMarketingChannel;
-  /** Optional V1 speaker selection; defaults to Hana for backwards compatibility. */
+  /** Legacy selector accepted for compatibility; V1 marketing drafts always use Haniyeh. */
   readonly character?: RinovyxCharacter;
 }
 
@@ -58,7 +57,7 @@ export interface RinovyxMarketingDraft {
   readonly agent: "RINOVYX Smart Marketing Agent";
   readonly version: "0.12.0";
   readonly character: RinovyxCanonicalPersona;
-  readonly characterName: "حمید" | "هانا";
+  readonly characterName: "هانیه";
   readonly mode: "local_rules_no_external_ai" | "provider_assisted";
   readonly productName: string;
   readonly channel: RinovyxMarketingChannel;
@@ -359,11 +358,8 @@ export function createRinovyxMarketingDraft(
   const detail = approvedProductDescription || (claimReviewReasons.length > 0
     ? "عامل اطلاعات ثبت‌شده درباره «" + marketingProductName + "» را تا زمان تکمیل داده‌های معتبر از محتوای تبلیغاتی کنار می‌گذارد."
     : "هنوز اطلاعات «" + marketingProductName + "» کامل نیست. بعد از تکمیل مشخصات می‌تونی جزئیاتش رو در صفحه فروشگاه ببینی.");
-  const character: RinovyxCharacter = context.character ?? "hana";
-  const canonicalPersona = resolveRinovyxCanonicalPersona(character);
-  const persona = canonicalPersona === "hamid"
-    ? RINOVYX_HAMID_MARKETING_AGENT
-    : RINOVYX_HANA_MARKETING_AGENT;
+  const canonicalPersona = resolveRinovyxCanonicalPersona(context.character);
+  const persona = RINOVYX_HANIEH_MARKETING_AGENT;
   const characterName = persona.displayName;
   const greetings = persona.localOpenings;
   const productSticker = selectProductSticker(marketingProductCategory, marketingProductName);
