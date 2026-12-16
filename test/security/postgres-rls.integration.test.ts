@@ -51,6 +51,49 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
 
 
+  it("grants only the shared rate-limit counter operations required by the app role", async () => {
+    const result = await adminPool.query<{
+      can_select: boolean;
+      can_insert: boolean;
+      can_update: boolean;
+      can_delete: boolean;
+      app_is_owner: boolean;
+      app_is_superuser: boolean;
+      public_can_select: boolean;
+      public_can_insert: boolean;
+      public_can_update: boolean;
+      public_can_delete: boolean;
+    }>(
+      `SELECT
+         has_table_privilege('infinyx_app', relation.oid, 'SELECT') AS can_select,
+         has_table_privilege('infinyx_app', relation.oid, 'INSERT') AS can_insert,
+         has_table_privilege('infinyx_app', relation.oid, 'UPDATE') AS can_update,
+         has_table_privilege('infinyx_app', relation.oid, 'DELETE') AS can_delete,
+         relation.relowner = app_role.oid AS app_is_owner,
+         app_role.rolsuper AS app_is_superuser,
+         has_table_privilege('public', relation.oid, 'SELECT') AS public_can_select,
+         has_table_privilege('public', relation.oid, 'INSERT') AS public_can_insert,
+         has_table_privilege('public', relation.oid, 'UPDATE') AS public_can_update,
+         has_table_privilege('public', relation.oid, 'DELETE') AS public_can_delete
+       FROM pg_class relation
+       CROSS JOIN pg_roles app_role
+       WHERE relation.oid = 'public.api_rate_limit_counters'::regclass
+         AND app_role.rolname = 'infinyx_app'`
+    );
+    expect(result.rows).toEqual([{
+      can_select: true,
+      can_insert: true,
+      can_update: true,
+      can_delete: true,
+      app_is_owner: false,
+      app_is_superuser: false,
+      public_can_select: false,
+      public_can_insert: false,
+      public_can_update: false,
+      public_can_delete: false
+    }]);
+  });
+
   it("keeps private product image metadata tenant-forced with least-privilege app grants", async () => {
     const result = await adminPool.query<{
       rls_enabled: boolean;
