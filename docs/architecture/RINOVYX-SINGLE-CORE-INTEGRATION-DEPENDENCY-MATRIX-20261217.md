@@ -77,7 +77,7 @@ The marketing feature remains one bounded V1 capability. Do not create a planner
 
 ## Next implementation sequence
 
-1. Finish CI run #10421 on the latest documentation-updated head and resolve any failing checks.
+1. Keep the latest full CI run green on the exact PR head before any merge or release decision.
 2. Review and synchronize the three-commit ancestry drift between the stacked #298 base and this working branch. Preserve both PRs and do not merge or rebase without an explicit, reviewed integration step.
 3. Continue the Core-boundary audit for remaining business capabilities; migrate only a bounded capability at a time with tenant, authorization, audit, lifecycle and integration tests intact.
 4. Re-run the complete test suite after each runtime change, then request explicit approval before merge, release, deployment or database migration.
@@ -111,8 +111,8 @@ This is an incremental API compatibility change. The local responder still uses 
 
 - The #298 base branch now pins Vite 7.3.8 in both `package.json` and `package-lock.json`; the old 7.3.7 tarball is absent from the lockfile.
 - CI run #10419 on base head `aa7975b3f89ddea126eb7c5f0600f60e57d70499` passed Ubuntu/Windows Node 22 suites, Node 24 security suites, PostgreSQL RLS, historical migration upgrade, Keycloak/BFF interoperability, and dependency security audit. macOS Node 24 remained queued at the last inspection; the separate browser E2E run #4367 passed.
-- The working branch has the same Vite 7.3.8 pin and integrity metadata. It remains three commits behind the base branch by ancestry, although the compared file changes are limited to CI branch-pattern lines and the Vite dependency update already present in the working branch. Do not merge or rebase automatically; preserve the stacked PR relationship and resolve ancestry only as a deliberate integration step.
-- The working branch's latest code head passed CI run #10415. The subsequent head `0b8851b1f5f58fd1db0603833de34bf5d5fe5836` is documentation-only; a fresh run on the refreshed head is required before treating the entire PR head as verified.\n
+- The working branch has the same Vite 7.3.8 pin and integrity metadata. The current comparison is diverged: the base branch contains 3 commits not present in the work branch, while the work branch contains 74 commits not present in the base. The compared file differences are limited to CI branch-pattern lines and the Vite dependency update already present in the working branch. Do not merge or rebase automatically; preserve the stacked PR relationship and resolve ancestry only as a deliberate integration step.
+- CI run #10446 passed all nine jobs on documentation head `3a5cfcacebca3ce9086978dfb576e4e882ac5196`; CI run #10447 also passed all nine jobs on documentation head `806979b699001157058e6189444edec6a6fbcda0`.\n
 
 ## Follow-up Core-boundary audit — 2026-12-17
 
@@ -161,4 +161,4 @@ The 30-day marketing analytics summary is now a Core-lifecycle-owned capability:
 - `src/api/rinovyx-analytics-agent-router.ts` retains trusted-principal extraction, tenant membership/permission enforcement, aggregate reads, transaction scope and audit. It fails closed with 503 before database access if the Core port is absent; the calculation itself is delegated to the capability.
 - `test/core/rinovyx-marketing-analytics-capability.test.ts` covers pre-start/post-stop denial, valid calculations and invalid/inconsistent aggregates. The API test covers fail-closed composition and the existing tenant-isolation/read-only behavior.
 
-The code head `7a247de3adc8910fb1c2768f4542f38770f35f6b` passed TypeScript checks, builds, Ubuntu/Windows Node 22 full suites, Node 24 security suites, PostgreSQL RLS, historical migration upgrade, Keycloak/BFF integration and dependency audit in CI run #10444; its macOS job was cancelled when the documentation refresh triggered a newer run. CI run #10446 on the resulting documentation head `3a5cfcacebca3ce9086978dfb576e4e882ac5196` then passed all nine jobs, including macOS Node 24. No failures were reported.
+The code head `7a247de3adc8910fb1c2768f4542f38770f35f6b` passed all non-macOS checks in CI run #10444; its macOS job was cancelled when the documentation refresh triggered a newer run. CI run #10446 on documentation head `3a5cfcacebca3ce9086978dfb576e4e882ac5196` passed all nine jobs, including macOS Node 24. The subsequent documentation-only head `806979b699001157058e6189444edec6a6fbcda0` also passed all nine jobs in CI run #10447. No failures were reported.
