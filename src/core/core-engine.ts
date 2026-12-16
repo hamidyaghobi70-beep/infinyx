@@ -253,20 +253,20 @@ export class CoreEngine {
       this.shutdownDeadlineAt = rollbackDeadlineAt;
       this.shutdownController.abort("core_initialization_rollback");
       const cleanupErrors: unknown[] = [];
-      let eventDrainTimedOut = false;
+      let runtimeDrainTimedOut = false;
       try {
-        await this.closeEventBusWithinDeadline(rollbackDeadlineAt);
+        await this.drainRuntimeWithinDeadline(rollbackDeadlineAt);
       } catch (drainError) {
         cleanupErrors.push(drainError);
-        eventDrainTimedOut = hasCoreErrorCode(drainError, "EVENT_DISPATCH_DRAIN_TIMEOUT");
+        runtimeDrainTimedOut = this.isRuntimeDrainTimeout(drainError);
       }
-      if (!eventDrainTimedOut) {
+      if (!runtimeDrainTimedOut) {
         cleanupErrors.push(...await this.cleanupInitializedModules(
           failedModule ? new Set([failedModule]) : new Set(),
           rollbackDeadlineAt
         ));
       }
-      if (eventDrainTimedOut || cleanupErrors.some((error) =>
+      if (runtimeDrainTimedOut || cleanupErrors.some((error) =>
         hasCoreErrorCode(error, "MODULE_STOP_TIMEOUT") ||
         hasCoreErrorCode(error, "MODULE_MEMORY_DRAIN_TIMEOUT")
       )) this.lifecycle = "unresolved";
@@ -301,20 +301,20 @@ export class CoreEngine {
       this.shutdownDeadlineAt = rollbackDeadlineAt;
       this.shutdownController.abort("core_start_rollback");
       const cleanupErrors: unknown[] = [];
-      let eventDrainTimedOut = false;
+      let runtimeDrainTimedOut = false;
       try {
-        await this.closeEventBusWithinDeadline(rollbackDeadlineAt);
+        await this.drainRuntimeWithinDeadline(rollbackDeadlineAt);
       } catch (drainError) {
         cleanupErrors.push(drainError);
-        eventDrainTimedOut = hasCoreErrorCode(drainError, "EVENT_DISPATCH_DRAIN_TIMEOUT");
+        runtimeDrainTimedOut = this.isRuntimeDrainTimeout(drainError);
       }
-      if (!eventDrainTimedOut) {
+      if (!runtimeDrainTimedOut) {
         cleanupErrors.push(...await this.cleanupInitializedModules(
           failedModule ? new Set([failedModule]) : new Set(),
           rollbackDeadlineAt
         ));
       }
-      if (eventDrainTimedOut || cleanupErrors.some((error) =>
+      if (runtimeDrainTimedOut || cleanupErrors.some((error) =>
         hasCoreErrorCode(error, "MODULE_STOP_TIMEOUT") ||
         hasCoreErrorCode(error, "MODULE_MEMORY_DRAIN_TIMEOUT")
       )) this.lifecycle = "unresolved";
@@ -370,26 +370,52 @@ export class CoreEngine {
     return stopPromise;
   }
 
-  private async closeEventBusWithinDeadline(deadlineAt: number): Promise<void> {
-    let drain: Promise<void>;
-    try {
-      drain = this.events.closeAndDrain();
-    } catch (error) {
-      throw error;
-    }
+  private isRuntimeDrainTimeout(error: unknown): boolean {
+    return hasCoreErrorCode(error, "POLICY_SHUTDOWN_TIMEOUT") ||
+      hasCoreErrorCode(error, "PROTECTED_OPERATION_DRAIN_TIMEOUT") ||
+      hasCoreErrorCode(error, "EVENT_DISPATCH_DRAIN_TIMEOUT") ||
+      hasCoreErrorCode(error, "POLICY_RUNTIME_UNRESOLVED");
+  }
+
+  private async drainRuntimeWithinDeadline(deadlineAt: number): Promise<void> {
+    const settled = new Set<number>();
+    const start = (operation: () => Promise<void>): Promise<void> => {
+      try {
+        return operation();
+      } catch (error) {
+        return Promise.reject(error);
+      }
+    };
+    const work = [
+      { code: "POLICY_SHUTDOWN_TIMEOUT", promise: start(() => this.beginPolicyShutdown()) },
+      { code: "PROTECTED_OPERATION_DRAIN_TIMEOUT", promise: start(() => this.protectedOperationExecutor.closeAdmissionAndDrain()) },
+      { code: "EVENT_DISPATCH_DRAIN_TIMEOUT", promise: start(() => this.events.closeAndDrain()) }
+    ] as const;
+    const observed = work.map(({ promise }, index) => promise.then(
+      () => { settled.add(index); },
+      (error: unknown) => { settled.add(index); throw error; }
+    ));
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await Promise.race([
-        drain,
+      const results = await Promise.race([
+        Promise.allSettled(observed),
         new Promise<never>((_resolve, reject) => {
           timer = setTimeout(() => {
+            const pendingIndex = work.findIndex((_item, index) => !settled.has(index));
+            const code = work[pendingIndex]?.code ?? "EVENT_DISPATCH_DRAIN_TIMEOUT";
             reject(new CoreError(
-              "EVENT_DISPATCH_DRAIN_TIMEOUT",
-              "Event handlers did not settle before the rollback deadline; module cleanup was not started."
+              code,
+              "Runtime shutdown work did not settle before the rollback deadline; module cleanup was not started."
             ));
           }, Math.max(0, deadlineAt - performance.now()));
         })
       ]);
+      const failures = results
+        .filter((result): result is PromiseRejectedResult => result.status === "rejected")
+        .map((result) => result.reason);
+      if (failures.length > 0) {
+        throw new AggregateError(failures, "One or more runtime shutdown operations failed during rollback.");
+      }
     } finally {
       if (timer !== undefined) clearTimeout(timer);
     }
