@@ -221,6 +221,66 @@ describe("server shutdown runtime", () => {
     expect(exit).toHaveBeenCalledWith(0);
   });
 
+  it("drains an in-flight HTTP request before stopping Core modules", async () => {
+    let releaseResponse!: () => void;
+    let requestEntered!: () => void;
+    const responseGate = new Promise<void>((resolve) => { releaseResponse = resolve; });
+    const entered = new Promise<void>((resolve) => { requestEntered = resolve; });
+    const fakeProcess = new FakeProcess();
+    const app = express();
+    app.get("/slow-probe", async (_request, response) => {
+      requestEntered();
+      await responseGate;
+      response.status(200).send("completed");
+    });
+    const core = {
+      initialize: vi.fn(async () => undefined),
+      start: vi.fn(async () => undefined),
+      stop: vi.fn(async () => undefined)
+    } as unknown as CoreEngine;
+    const logger = { info: vi.fn(), error: vi.fn() };
+    const exit = vi.fn();
+
+    const runtime = await startServerRuntime({
+      app,
+      core,
+      process: fakeProcess as unknown as NodeJS.Process,
+      exit,
+      logger,
+      host: "127.0.0.1",
+      port: 0,
+      environment: "test",
+      drainTimeoutMs: 1_000
+    });
+
+    await new Promise<void>((resolve) => {
+      if (runtime.server.listening) resolve();
+      else runtime.server.once("listening", resolve);
+    });
+    const address = runtime.server.address();
+    if (!address || typeof address === "string") {
+      throw new Error("Expected a TCP address from the HTTP server.");
+    }
+
+    const pendingResponse = fetch(`http://127.0.0.1:${address.port}/slow-probe`);
+    await entered;
+    fakeProcess.emit("SIGTERM");
+    await new Promise<void>((resolve) => setImmediate(resolve));
+
+    expect(core.stop).not.toHaveBeenCalled();
+    expect(exit).not.toHaveBeenCalled();
+
+    releaseResponse();
+    const response = await pendingResponse;
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("completed");
+    await runtime.shutdown();
+
+    expect(core.stop).toHaveBeenCalledOnce();
+    expect(exit).toHaveBeenCalledOnce();
+    expect(exit).toHaveBeenCalledWith(0);
+  });
+
   it("does not invoke the real process exit in tests", async () => {
     const setup = fixture();
     const runtime = await setup.start();
