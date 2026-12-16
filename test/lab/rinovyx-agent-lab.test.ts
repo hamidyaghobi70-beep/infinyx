@@ -9,7 +9,7 @@ import { NamespacedAgentTaskStore } from "../../src/agent/namespaced-agent-task-
 import { SQLiteAgentTaskStore } from "../../src/agent/sqlite-agent-task-store.js";
 
 const temporaryDirectories: string[] = [];
-const personas = ["hana", "hamid", "rina"] as const;
+const personas = ["hana", "hamid"] as const;
 
 function temporaryDatabase(): string {
   const directory = mkdtempSync(join(tmpdir(), "rinovyx-agent-lab-"));
@@ -75,7 +75,7 @@ describe("RINOVYX local agent lab", () => {
         .toMatchObject({ taskId: "same-task", status: "completed" });
       expect(await store.read({ tenantId: "lab-tenant-c", agentId: "hana" }, "same-task"))
         .toBeNull();
-      expect(await store.read({ tenantId: "lab-tenant-a", agentId: "rina" }, "other-task"))
+      expect(await store.read({ tenantId: "lab-tenant-a", agentId: "hana" }, "other-task"))
         .toBeNull();
     } finally {
       rawStore.close();

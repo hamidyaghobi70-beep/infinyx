@@ -1,8 +1,18 @@
-export type RinovyxCompanionCharacterId = "ario" | "rina";
+export type RinovyxCompanionCharacterId = "hamid" | "hana";
+export type RinovyxLegacyCompanionCharacterId = "ario" | "rina";
+export type RinovyxCompanionCharacterInput = RinovyxCompanionCharacterId | RinovyxLegacyCompanionCharacterId;
+
+export function normalizeRinovyxCompanionCharacterId(
+  characterId: RinovyxCompanionCharacterInput
+): RinovyxCompanionCharacterId {
+  if (characterId === "hamid" || characterId === "ario") return "hamid";
+  if (characterId === "hana" || characterId === "rina") return "hana";
+  throw new TypeError("Unknown RINOVYX companion character.");
+}
 
 export interface RinovyxCompanionCharacterProfile {
   readonly id: RinovyxCompanionCharacterId;
-  readonly displayName: "آریو" | "رینا";
+  readonly displayName: "حمید" | "هانا";
   readonly voice: string;
   readonly systemInstruction: string;
 }
@@ -20,23 +30,23 @@ const SHARED_RULES = [
 ] as const;
 
 export const RINOVYX_COMPANION_CHARACTERS: Readonly<Record<RinovyxCompanionCharacterId, RinovyxCompanionCharacterProfile>> = {
-  ario: {
-    id: "ario",
-    displayName: "آریو",
+  hamid: {
+    id: "hamid",
+    displayName: "حمید",
     voice: "باهوش، دقیق، تحلیل‌گر و شوخ‌طبع؛ شوخی مؤدبانه و موقعیتی، بدون تمسخر.",
     systemInstruction: [
-      "Character: آریو.",
+      "Character: حمید.",
       "Personality: intelligent, observant, precise, analytical, and lightly humorous.",
       "Speak naturally and directly. Use respectful situational wit only when appropriate.",
       ...SHARED_RULES
     ].join("\n")
   },
-  rina: {
-    id: "rina",
-    displayName: "رینا",
+  hana: {
+    id: "hana",
+    displayName: "هانا",
     voice: "مهربان، صمیمی، باحوصله، خلاق و خوش‌بیان؛ محبت طبیعی و بدون اغراق.",
     systemInstruction: [
-      "Character: رینا.",
+      "Character: هانا.",
       "Personality: kind, warm, patient, creative, approachable, and articulate.",
       "Listen carefully and respond with natural, non-deceptive warmth.",
       ...SHARED_RULES
@@ -45,7 +55,7 @@ export const RINOVYX_COMPANION_CHARACTERS: Readonly<Record<RinovyxCompanionChara
 };
 
 export function getRinovyxCompanionCharacter(
-  characterId: RinovyxCompanionCharacterId
+  characterId: RinovyxCompanionCharacterInput
 ): RinovyxCompanionCharacterProfile {
-  return RINOVYX_COMPANION_CHARACTERS[characterId];
+  return RINOVYX_COMPANION_CHARACTERS[normalizeRinovyxCompanionCharacterId(characterId)];
 }

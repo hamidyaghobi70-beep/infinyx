@@ -43,7 +43,7 @@ describe("RINOVYX local companion API", () => {
     expect(response.body).toEqual({ error: "unauthorized" });
   });
 
-  it("returns distinct local Ario and Rina responses without model usage", async () => {
+  it("returns canonical Hamid and Hana identities and preserves legacy request aliases", async () => {
     const app = await createApp();
     const [ario, rina] = await Promise.all([
       request(app).post("/companion/turn").send({ characterId: "ario", message: "سلام" }),
@@ -51,9 +51,16 @@ describe("RINOVYX local companion API", () => {
     ]);
     expect(ario.status).toBe(200);
     expect(rina.status).toBe(200);
+    expect(ario.body.characterId).toBe("hamid");
+    expect(ario.body.characterName).toBe("حمید");
+    expect(rina.body.characterId).toBe("hana");
+    expect(rina.body.characterName).toBe("هانا");
     expect(ario.body.engine).toBe("local-rules");
     expect(rina.body.engine).toBe("local-rules");
     expect(ario.body.reply).not.toBe(rina.body.reply);
+    const legacy = await request(app).post("/companion/turn").send({ characterId: "ario", message: "سلام" });
+    expect(legacy.status).toBe(200);
+    expect(legacy.body.characterId).toBe("hamid");
     expect(ario.headers["cache-control"]).toBe("no-store");
   });
 

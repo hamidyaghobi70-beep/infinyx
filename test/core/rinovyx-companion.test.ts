@@ -7,7 +7,7 @@ const request = {
   characterId: "ario" as const,
   conversationId: "conversation-1",
   userId: "user-1",
-  message: "سلام آریو، امروز چه خبر؟"
+  message: "سلام حمید، امروز چه خبر؟"
 };
 
 function provider(reply = "سلام! چه خبر از تو؟"): RinovyxCompanionModelProvider {
@@ -32,8 +32,10 @@ describe("RINOVYX digital companion foundation", () => {
   it("keeps Ario and Rina distinct while sharing transparency and non-coercion rules", () => {
     const ario = getRinovyxCompanionCharacter("ario");
     const rina = getRinovyxCompanionCharacter("rina");
-    expect(ario.displayName).toBe("آریو");
-    expect(rina.displayName).toBe("رینا");
+    expect(ario.id).toBe("hamid");
+    expect(ario.displayName).toBe("حمید");
+    expect(rina.id).toBe("hana");
+    expect(rina.displayName).toBe("هانا");
     expect(ario.voice).toContain("تحلیل‌گر");
     expect(rina.voice).toContain("مهربان");
     for (const profile of [ario, rina]) {
@@ -42,6 +44,14 @@ describe("RINOVYX digital companion foundation", () => {
       expect(profile.systemInstruction).toContain("Shopping is secondary");
     }
     expect(ario.systemInstruction).not.toBe(rina.systemInstruction);
+  });
+
+  it("normalizes legacy identifiers while exposing canonical character identity", async () => {
+    const legacy = await new RinovyxCompanionConversation({ provider: provider(), budget: budget() }).respond(request);
+    const canonical = await new RinovyxCompanionConversation({ provider: provider(), budget: budget() }).respond({ ...request, characterId: "hamid" });
+    expect(legacy.characterId).toBe("hamid");
+    expect(canonical.characterId).toBe("hamid");
+    expect(legacy.characterName).toBe("حمید");
   });
 
   it("routes ordinary small talk through the efficient model and records usage without storing message text", async () => {
@@ -56,13 +66,14 @@ describe("RINOVYX digital companion foundation", () => {
     const result = await service.respond(request);
     expect(result.status).toBe("completed");
     expect(result.modelTier).toBe("efficient");
-    expect(result.characterName).toBe("آریو");
+    expect(result.characterId).toBe("hamid");
+    expect(result.characterName).toBe("حمید");
     expect(result.reply).toBe("سلام! چه خبر از تو؟");
     expect(model.generate).toHaveBeenCalledOnce();
     expect(record).toHaveBeenCalledWith(expect.objectContaining({
       userId: "user-1",
       conversationId: "conversation-1",
-      characterId: "ario",
+      characterId: "hamid",
       modelTier: "efficient",
       inputTokens: 42,
       outputTokens: 18,

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { link, lstat, mkdir, open, readFile, realpath, unlink } from "node:fs/promises";
+import { link, lstat, mkdir, open, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 
 export interface PrivateBlobStoreOptions {
@@ -70,11 +70,11 @@ function metadataPath(root: string, tenantId: string, objectId: string): string 
 
 async function assertRealDirectory(directory: string): Promise<void> {
   const info = await lstat(directory);
+  // Inspect the directory entry itself. realpath() also resolves legitimate
+  // operating-system aliases in parent paths (for example macOS /var -> /private/var),
+  // so comparing the entire resolved path would reject safe administrator paths.
   if (!info.isDirectory() || info.isSymbolicLink()) {
     throw new Error("Private blob storage path is not a real directory.");
-  }
-  if (await realpath(directory) !== directory) {
-    throw new Error("Private blob storage path resolves through a symbolic link.");
   }
 }
 
@@ -85,6 +85,9 @@ async function syncDirectory(directory: string): Promise<void> {
     await handle.sync();
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
+    // Windows does not permit fsync() on directory handles; the file itself
+    // has already been synced before the atomic link operation.
+    if (code === "EPERM" && process.platform === "win32") return;
     if (code !== "EINVAL" && code !== "ENOTSUP" && code !== "EISDIR") throw error;
   } finally {
     await handle?.close();
