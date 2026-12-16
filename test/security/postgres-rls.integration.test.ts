@@ -1938,6 +1938,86 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     }
   });
 
+  it("serializes concurrent order confirmation and cancellation without losing or duplicating inventory", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-order-confirm-cancel-race",
+      userId: adminUserId
+    });
+    const core = new CoreEngine();
+    const capability = createRinovyxOrderInventoryCapability();
+    core.register({ id: "rinovyx-order-fulfillment", version: "1.0.0" });
+    core.register(capability.module);
+    await core.initialize();
+    await core.start();
+    try {
+      const app = express();
+      app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
+      app.use(express.json());
+      app.use(createRinovyxStoreRouter(appPool));
+      app.use(createRinovyxOrderRouter(appPool, undefined, undefined, capability.port));
+
+      const product = await request(app).post("/store/products").query({ tenantId: tenantA })
+        .send({ name: "Confirm-cancel race item", sku: "RACE-" + randomUUID(), price: "9.00", stockQuantity: 2 });
+      expect(product.status, JSON.stringify(product.body)).toBe(201);
+      const productId = product.body.productId as string;
+      const order = await request(app).post("/store/orders").query({ tenantId: tenantA })
+        .send({ notes: "Concurrent confirmation and cancellation", items: [{ productId, quantity: 1 }] });
+      expect(order.status, JSON.stringify(order.body)).toBe(201);
+      const orderId = order.body.orderId as string;
+
+      const [confirmation, cancellation] = await Promise.all([
+        request(app).post(`/store/orders/${orderId}/confirm`).query({ tenantId: tenantA }).send({}),
+        request(app).post(`/store/orders/${orderId}/cancel`).query({ tenantId: tenantA }).send({})
+      ]);
+      expect(cancellation.status, JSON.stringify(cancellation.body)).toBe(200);
+      expect(cancellation.body).toEqual({ status: "cancelled" });
+      expect([200, 409]).toContain(confirmation.status);
+      if (confirmation.status === 200) {
+        expect(confirmation.body).toEqual({ status: "confirmed" });
+      } else {
+        expect(confirmation.body).toEqual({ error: "order_transition_not_allowed" });
+      }
+
+      const finalState = await adminPool.query<{
+        order_status: string;
+        stock_quantity: number;
+        reservations: string;
+        active_reservations: string;
+        reservation_events: string;
+        release_events: string;
+      }>(
+        `SELECT orders.status AS order_status, products.stock_quantity,
+                (SELECT count(*)::text FROM rinovyx_order_stock_reservations r
+                  WHERE r.tenant_id = $1 AND r.order_id = $2::uuid) AS reservations,
+                (SELECT count(*)::text FROM rinovyx_order_stock_reservations r
+                  WHERE r.tenant_id = $1 AND r.order_id = $2::uuid AND r.released_at IS NULL) AS active_reservations,
+                (SELECT count(*)::text FROM rinovyx_inventory_events e
+                  WHERE e.tenant_id = $1 AND e.product_id = $3::uuid AND e.reason = 'order_reservation') AS reservation_events,
+                (SELECT count(*)::text FROM rinovyx_inventory_events e
+                  WHERE e.tenant_id = $1 AND e.product_id = $3::uuid AND e.reason = 'order_release') AS release_events
+           FROM orders JOIN products ON products.tenant_id = orders.tenant_id
+          WHERE orders.tenant_id = $1 AND orders.order_id = $2::uuid
+            AND products.product_id = $3::uuid`,
+        [tenantA, orderId, productId]
+      );
+      expect(finalState.rows).toEqual([{
+        order_status: "cancelled",
+        stock_quantity: 2,
+        reservations: finalState.rows[0]?.reservations,
+        active_reservations: "0",
+        reservation_events: finalState.rows[0]?.reservation_events,
+        release_events: finalState.rows[0]?.release_events
+      }]);
+      expect(finalState.rows[0]?.reservations).toBe(finalState.rows[0]?.reservation_events);
+      expect(finalState.rows[0]?.reservation_events).toBe(finalState.rows[0]?.release_events);
+      expect(["0", "1"]).toContain(finalState.rows[0]?.reservations);
+    } finally {
+      await core.stop();
+    }
+  });
+
   it("rejects cross-tenant order cancellation without changing the owning Store inventory", async () => {
     const tenantBUserId = randomUUID();
     await adminPool.query("INSERT INTO users (id) VALUES ($1)", [tenantBUserId]);
