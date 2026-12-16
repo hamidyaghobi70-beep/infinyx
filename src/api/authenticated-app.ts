@@ -27,6 +27,8 @@ export interface AuthenticatedApiAppOptions {
   };
   readonly now?: () => Date;
   readonly refreshObserver?: SessionRefreshObserver;
+  /** Bounded dependency probe used by the unauthenticated readiness endpoint. */
+  readonly readinessCheck?: () => Promise<void>;
 }
 
 /**
@@ -70,6 +72,7 @@ export async function createAuthenticatedApiApp(
   return createApiApp({
     rateLimitStore,
     securityBff,
+    ...(options.readinessCheck ? { readinessCheck: options.readinessCheck } : {}),
     ...(options.publicRouter ? { publicRouter: options.publicRouter } : {}),
     ...(options.agenticPublicApi ? { agenticPublicApi: options.agenticPublicApi } : {}),
     authenticatedApi: {

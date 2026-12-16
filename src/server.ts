@@ -58,7 +58,12 @@ try {
         requiredRuntimeValue(config.RATE_LIMIT_HASH_KEY_BASE64, "RATE_LIMIT_HASH_KEY_BASE64"),
         "base64"
       ),
-      apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE")
+      apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE"),
+      // The pool has bounded connection and statement timeouts from its central config.
+      // This probe is re-evaluated for every readiness request; startup success is not cached.
+      readinessCheck: async () => {
+        await pool.query("SELECT 1");
+      }
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the

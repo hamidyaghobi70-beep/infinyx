@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches:
+      - ops/rinovyx-reliability-staging-readiness
       - feat/rinovyx-hanieh-seller-panel-integration-20261216
       # Keep the isolated RINOVYX attribution remediation under full database, API, and browser verification.
       - fix/rinovyx-*
@@ -91,6 +92,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate operator backup script syntax
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash -n scripts/backup-postgres.sh
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -504,3 +509,50 @@ jobs:
       - name: Run disposable Keycloak, BFF, and PostgreSQL session integration
         run: npm run test:keycloak
 
+
+  postgres-backup-restore-rehearsal:
+    name: PostgreSQL Disposable Backup and Restore Rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Run backup/restore only inside this job's disposable PostgreSQL service
+        shell: bash
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$POSTGRES_CONTAINER_ID" ]]; then
+            echo "GitHub Actions did not expose the disposable PostgreSQL service container ID." >&2
+            exit 2
+          fi
+
+          # The service container is created for this job and removed by
+          # GitHub Actions after it finishes. Run the destructive rehearsal
+          # through that exact container ID, not through a host/network target.
+          docker exec \
+            -e CI=true \
+            -e NODE_ENV=test \
+            -e PGHOST=127.0.0.1 \
+            -e PGPORT=5432 \
+            -e PGUSER=postgres \
+            -e PGPASSWORD=postgres \
+            -e PGDATABASE=postgres \
+            -e SOURCE_TEST_DATABASE_NAME=infinyx_backup_source \
+            -e RESTORE_TEST_DATABASE_NAME=infinyx_backup_restore \
+            "$POSTGRES_CONTAINER_ID" bash -s < scripts/test-postgres-backup-restore.sh

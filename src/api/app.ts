@@ -7,6 +7,8 @@ import { RINOVYX_IOS_TOUCH_ICON_BASE64 } from "../assets/rinovyx-ios-touch-icon.
 export interface ApiAppOptions {
   /** Optional security middleware. Mounted before body parsing by design. */
   readonly securityBff?: RequestHandler;
+  /** Explicit readiness probe. Without one, readiness stays fail-closed. */
+  readonly readinessCheck?: () => Promise<void>;
   /** Optional shared store; omit only for single-process private development. */
   readonly rateLimitStore?: Store;
   /** Optional protected API mount. Its middleware runs before its router/body parsers. */
@@ -44,9 +46,28 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     limit: 100,
     standardHeaders: true,
     legacyHeaders: false,
+    // Health probes are machine-generated and must not consume the public API budget.
+    // Keep them reachable during high request volume so orchestrators do not
+    // mistake rate limiting for process/dependency failure.
+    skip: (req) => req.path === "/health" || req.path === "/health/live" || req.path === "/health/ready",
     ...(options.rateLimitStore ? { store: options.rateLimitStore } : {})
   }));
 
+  // Health probes get an independent, higher budget: frequent orchestrator
+  // checks do not consume public API quota, while readiness remains bounded
+  // against abusive traffic because it performs a dependency query.
+  const healthProbeRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 300,
+    standardHeaders: true,
+    legacyHeaders: false
+  });
+  application.use((req, res, next) => {
+    if (req.path === "/health" || req.path === "/health/live" || req.path === "/health/ready") {
+      return healthProbeRateLimit(req, res, next);
+    }
+    return next();
+  });
 
   const loginRateLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
 
@@ -105,7 +126,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   const demoOnly = options.demoOnly ?? process.env.RINOVYX_DEMO_ONLY === "true";
   if (demoOnly) {
     application.use((req, res, next) => {
-      if (req.path === "/health" || req.path === "/login" || req.path === "/auth/login" || req.path === "/auth/logout" || req.path === "/finance/login" || req.path === "/auth/finance/login" || req.path === "/platform/finance" || req.path === "/auth/finance/logout" || req.path === "/api/platform/finance" || req.path.startsWith("/api/platform/finance/")) return next();
+      if (req.path === "/health" || req.path === "/health/live" || req.path === "/health/ready" || req.path === "/login" || req.path === "/auth/login" || req.path === "/auth/logout" || req.path === "/finance/login" || req.path === "/auth/finance/login" || req.path === "/platform/finance" || req.path === "/auth/finance/logout" || req.path === "/api/platform/finance" || req.path.startsWith("/api/platform/finance/")) return next();
       return demoSession(req, res, next);
     });
   } else {
@@ -306,8 +327,26 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/platform-finance.html", { root: process.cwd() });
   });
 
+  // Liveness only: this confirms the HTTP process can answer, not that dependencies are ready.
   application.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
+  });
+  application.get("/health/live", (_req, res) => {
+    res.status(200).json({ status: "ok" });
+  });
+  // Readiness must be explicitly wired to the runtime dependency checks. A missing
+  // probe is deliberately not treated as healthy, and probe errors are not exposed.
+  application.get("/health/ready", async (_req, res) => {
+    if (!options.readinessCheck) {
+      res.status(503).json({ status: "not_ready", reason: "not_configured" });
+      return;
+    }
+    try {
+      await options.readinessCheck();
+      res.status(200).json({ status: "ready" });
+    } catch {
+      res.status(503).json({ status: "not_ready" });
+    }
   });
 
   application.use((_req, res) => {
