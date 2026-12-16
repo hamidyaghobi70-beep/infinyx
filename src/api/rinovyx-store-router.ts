@@ -1000,6 +1000,19 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         }
       }).then(async productExists => {
         if (!productExists) { response.status(404).json({ error: "product_not_found" }); return; }
+        let canonicalImage;
+        try {
+          canonicalImage = await normalizeProductImage(sourceBytes);
+        } catch (error) {
+          if (error instanceof ProductImageRejectedError) {
+            response.status(400).json({ error: "invalid_product_image_content" });
+          } else {
+            response.status(503).json({ error: "product_image_processing_unavailable" });
+          }
+          return;
+        }
+        const bytes = canonicalImage.bytes;
+        const canonicalContentType = canonicalImage.contentType;
         const objectKey = `product-images/${randomUUID()}`;
         let uploadVerified = false;
         try {
@@ -1057,7 +1070,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
                        content_type = EXCLUDED.content_type, byte_size = EXCLUDED.byte_size,
                        sha256 = EXCLUDED.sha256, updated_at = clock_timestamp()
                  RETURNING asset_id::text AS asset_id`,
-                [randomUUID(), tenantId, productId, objectKey, detectedContentType, bytes.length,
+                [randomUUID(), tenantId, productId, objectKey, canonicalContentType, bytes.length,
                  createHash("sha256").update(bytes).digest()]
               );
               if (rows.length !== 1) throw new TenantPersistenceError();
