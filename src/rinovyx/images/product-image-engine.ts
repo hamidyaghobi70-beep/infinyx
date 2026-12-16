@@ -189,7 +189,7 @@ async function normalizeProductImageWithCodec(
       !validDimensions(outputMetadata.width, outputMetadata.height) ||
       outputMetadata.width! > RINOVYX_IMAGE_LIMITS.maxOutputWidth ||
       outputMetadata.height! > RINOVYX_IMAGE_LIMITS.maxOutputHeight ||
-      (outputMetadata.pages ?? 1) !== 1) {
+      (outputMetadata.pages ?? 1) !== 1 || outputMetadata.isAnimated === true) {
     throw new ProductImageRejectedError("decode_failed");
   }
 
