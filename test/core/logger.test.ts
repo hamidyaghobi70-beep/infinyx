@@ -83,4 +83,28 @@ describe("structured logger redaction", () => {
     }
     expect(serialized.match(/\[REDACTED\]/gu)?.length).toBeGreaterThanOrEqual(21);
   });
+
+  it("safely serializes cyclic objects and arrays while redacting secrets", () => {
+    const output: string[] = [];
+    const logger = createLogger({
+      write(chunk: string) {
+        output.push(chunk);
+      }
+    });
+
+    const cyclic: Record<string, unknown> = {
+      password: "cyclic-password-secret"
+    };
+    cyclic.self = cyclic;
+    const circularArray: unknown[] = [];
+    circularArray.push(circularArray);
+    cyclic.entries = circularArray;
+
+    expect(() => logger.info({ context: cyclic }, "cyclic input")).not.toThrow();
+
+    const serialized = output.join("");
+    expect(serialized).not.toContain("cyclic-password-secret");
+    expect(serialized).toContain("[REDACTED]");
+    expect(serialized).toContain("[Circular]");
+  });
 });
