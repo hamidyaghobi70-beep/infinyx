@@ -108,12 +108,18 @@ describe("RINOVYX canonical product image engine", () => {
     vp8Payload.writeUInt16LE(800, 6);
     vp8Payload.writeUInt16LE(600, 8);
     const vp8 = chunk("VP8 ", vp8Payload);
-    const vp8l = chunk("VP8L", canonicalWebp().subarray(20, 25));
+    const vp8lPayload = canonicalWebp().subarray(20, 25);
+    const vp8l = chunk("VP8L", vp8lPayload);
+    const alphaVp8lPayload = Buffer.from(vp8lPayload);
+    alphaVp8lPayload[4] = alphaVp8lPayload[4]! | 0x10;
+    const alphaVp8l = chunk("VP8L", alphaVp8lPayload);
     const alph = chunk("ALPH", Buffer.from([0]));
 
     expect(readSupportedSourceWebpDimensions(source(0, vp8l))).toEqual({ width: 800, height: 600 });
-    expect(readSupportedSourceWebpDimensions(source(0x10, vp8l))).toEqual({ width: 800, height: 600 });
+    expect(readSupportedSourceWebpDimensions(source(0x10, alphaVp8l))).toEqual({ width: 800, height: 600 });
     expect(readSupportedSourceWebpDimensions(source(0x10, vp8, alph))).toEqual({ width: 800, height: 600 });
+    expect(readSupportedSourceWebpDimensions(source(0x10, vp8l))).toBeNull();
+    expect(readSupportedSourceWebpDimensions(source(0, alphaVp8l))).toBeNull();
     expect(readSupportedSourceWebpDimensions(source(0, vp8, alph))).toBeNull();
     expect(readSupportedSourceWebpDimensions(source(0x10, vp8))).toBeNull();
     expect(readSupportedSourceWebpDimensions(source(0x10, vp8l, alph))).toBeNull();
@@ -124,10 +130,36 @@ describe("RINOVYX canonical product image engine", () => {
     expect(readSupportedSourceWebpDimensions(invalidLosslessVersion)).toBeNull();
     expect(readSupportedSourceWebpDimensions(source(0x10, vp8, chunk("ALPH", Buffer.from([0xc0]))))).toBeNull();
 
+    const mismatchedCanvas = source(0, vp8l);
+    mismatchedCanvas[24] = 0;
+    expect(readSupportedSourceWebpDimensions(mismatchedCanvas)).toBeNull();
+    const mismatchedBitstream = source(0, vp8l);
+    mismatchedBitstream[39] = mismatchedBitstream[39]! ^ 1;
+    expect(readSupportedSourceWebpDimensions(mismatchedBitstream)).toBeNull();
+
+    const alphaFlagMismatch = source(0, alphaVp8l);
+    expect(readSupportedSourceWebpDimensions(alphaFlagMismatch)).toBeNull();
+
+    const outOfOrderBody = Buffer.concat([
+      Buffer.from("WEBP", "ascii"),
+      chunk("VP8X", Buffer.from([0x30, 0, 0, 0, 0x1f, 0x03, 0, 0x57, 0x02, 0])),
+      alph,
+      chunk("ICCP", Buffer.from([1])),
+      vp8
+    ]);
+    const outOfOrder = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), outOfOrderBody]);
+    outOfOrder.writeUInt32LE(outOfOrder.length - 8, 4);
+    expect(readSupportedSourceWebpDimensions(outOfOrder)).toBeNull();
+
     const canonicalExtended = source(0, vp8l);
     expect(isStructurallyValidCanonicalWebp(canonicalExtended)).toBe(true);
-    canonicalExtended[21] = 1;
-    expect(isStructurallyValidCanonicalWebp(canonicalExtended)).toBe(false);
+    const canonicalDimensionMismatch = source(0, vp8l);
+    canonicalDimensionMismatch[24] = 0;
+    expect(isStructurallyValidCanonicalWebp(canonicalDimensionMismatch)).toBe(false);
+    const canonicalAlphaMismatch = source(0, alphaVp8l);
+    expect(isStructurallyValidCanonicalWebp(canonicalAlphaMismatch)).toBe(false);
+    const canonicalAlpha = source(0x10, alphaVp8l);
+    expect(isStructurallyValidCanonicalWebp(canonicalAlpha)).toBe(true);
   });
 
   it("decodes, rotates, bounds and re-encodes a JPEG as canonical WebP", async () => {
