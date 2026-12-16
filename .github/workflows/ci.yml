@@ -96,6 +96,8 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
+      - name: RINOVYX isolated image worker integration
+        run: npm run test:rinovyx-image-worker
       - name: Validate PostgreSQL migration sources
         run: npm run db:migrate:check
       - name: Full unit and API suite (Node 22)
