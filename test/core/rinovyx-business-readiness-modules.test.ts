@@ -3,13 +3,13 @@ import { CoreEngine } from "../../src/core/core-engine.js";
 import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
 import type { Pool } from "pg";
 
-function createPool(query = vi.fn().mockResolvedValue({ rows: [] })) {
+function createPool(query = vi.fn().mockResolvedValue({ rows: [{ present: true }] })) {
   return { query } as unknown as Pool;
 }
 
 describe("RINOVYX business readiness modules", () => {
   it("registers explicit capability dependencies and verifies runtime table access", async () => {
-    const query = vi.fn().mockResolvedValue({ rows: [] });
+    const query = vi.fn().mockResolvedValue({ rows: [{ present: true }] });
     const core = new CoreEngine();
     core.register({
       id: "rinovyx-postgres-pool",
@@ -41,8 +41,8 @@ describe("RINOVYX business readiness modules", () => {
 
   it("fails closed when the runtime database role cannot read a required table", async () => {
     const query = vi.fn()
-      .mockResolvedValueOnce({ rows: [] })
-      .mockRejectedValueOnce(new Error("permission denied for table tenant_memberships"));
+      .mockResolvedValueOnce({ rows: [{ present: true }] })
+      .mockResolvedValueOnce({ rows: [{ present: false }] });
     const core = new CoreEngine();
     core.register({
       id: "rinovyx-postgres-pool",
