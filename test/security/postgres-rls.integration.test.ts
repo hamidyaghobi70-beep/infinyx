@@ -1726,6 +1726,73 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     } finally { await core.stop(); }
   });
 
+  it("restores reserved stock exactly once when an order is cancelled in PostgreSQL", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-order-inventory-release",
+      userId: adminUserId
+    });
+    const core = new CoreEngine();
+    const capability = createRinovyxOrderInventoryCapability();
+    core.register({ id: "rinovyx-order-fulfillment", version: "1.0.0" });
+    core.register(capability.module);
+    await core.initialize();
+    await core.start();
+    try {
+      const app = express();
+      app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
+      app.use(express.json());
+      app.use(createRinovyxStoreRouter(appPool));
+      app.use(createRinovyxOrderRouter(appPool, undefined, undefined, capability));
+      const product = await request(app).post("/store/products").query({ tenantId: tenantA })
+        .send({ name: "Cancellation release item", sku: "RELEASE-" + randomUUID(), price: "12.00", stockQuantity: 2 });
+      expect(product.status, JSON.stringify(product.body)).toBe(201);
+      const productId = product.body.productId as string;
+      const order = await request(app).post("/store/orders").query({ tenantId: tenantA })
+        .send({ notes: "Inventory release integration", items: [{ productId, quantity: 1 }] });
+      expect(order.status, JSON.stringify(order.body)).toBe(201);
+      const orderId = order.body.orderId as string;
+
+      const reservation = await withTenantTransaction(createTenantSqlPool(appPool), principal, tenantA,
+        transaction => capability.port.reserveOrderInventory(transaction, principal, orderId));
+      expect(reservation).toBe("reserved");
+
+      const beforeCancel = await adminPool.query<{ stock_quantity: number }>(
+        "SELECT stock_quantity FROM products WHERE tenant_id = $1 AND product_id = $2::uuid",
+        [tenantA, productId]
+      );
+      expect(beforeCancel.rows).toEqual([{ stock_quantity: 1 }]);
+
+      const cancelled = await request(app).post(`/store/orders/${orderId}/cancel`)
+        .query({ tenantId: tenantA }).send({});
+      expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200);
+      expect(cancelled.body).toEqual({ status: "cancelled" });
+
+      const repeatedCancel = await request(app).post(`/store/orders/${orderId}/cancel`)
+        .query({ tenantId: tenantA }).send({});
+      expect(repeatedCancel.status).toBe(409);
+
+      const afterCancel = await adminPool.query<{ stock_quantity: number }>(
+        "SELECT stock_quantity FROM products WHERE tenant_id = $1 AND product_id = $2::uuid",
+        [tenantA, productId]
+      );
+      expect(afterCancel.rows).toEqual([{ stock_quantity: 2 }]);
+      const reservations = await adminPool.query<{ count: string }>(
+        "SELECT count(*)::text AS count FROM rinovyx_order_stock_reservations WHERE tenant_id = $1 AND order_id = $2::uuid AND released_at IS NOT NULL",
+        [tenantA, orderId]
+      );
+      expect(reservations.rows[0]?.count).toBe("1");
+      const events = await adminPool.query<{ count: string }>(
+        "SELECT count(*)::text AS count FROM rinovyx_inventory_events WHERE tenant_id = $1 AND product_id = $2::uuid AND reason = 'order_release'",
+        [tenantA, productId]
+      );
+      expect(events.rows[0]?.count).toBe("1");
+    } finally {
+      await core.stop();
+    }
+  });
+
   it("discovers only the verified user's active Stores under real PostgreSQL RLS", async () => {
     const userA = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
