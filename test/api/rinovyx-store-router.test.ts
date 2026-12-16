@@ -283,13 +283,15 @@ describe("RINOVYX Store API boundary", () => {
     expect(list.status).toBe(400);
     expect(list.body).toEqual({ error: "invalid_include_archived" });
   });
-  it("stores canonical WebP bytes and deletes the previous private object after replacement", async () => {
+  it("durably retries failed private-object deletion after image replacement", async () => {
     const statements: Array<{ sql: string; values: unknown[] }> = [];
     let storedBytes = Buffer.alloc(0);
     let uploadResponseCancelled = false;
     const previousObjectKey = "product-images/00000000-0000-4000-8000-000000000099";
     const deletedObjectPaths: string[] = [];
-    const cleanupRows: Array<{ cleanup_id: string; tenant_id: string; object_key: string; status: string; lease_token?: string }> = [];
+    const cleanupRows: Array<{ cleanup_id: string; tenant_id: string; object_key: string; status: string; lease_token?: string; last_error?: string }> = [];
+    let currentObjectKey = previousObjectKey;
+    let deleteFailuresRemaining = 1;
     const productId = "00000000-0000-4000-8000-000000000002";
     const tenantId = "tenant-image-engine";
     const pool = {
@@ -310,8 +312,9 @@ describe("RINOVYX Store API boundary", () => {
           } else if (sql.includes("FROM products")) {
             rows = [{ product_id: productId }];
           } else if (sql.includes("FROM rinovyx_private_product_images")) {
-            rows = [{ object_key: previousObjectKey }];
+            rows = [{ object_key: currentObjectKey }];
           } else if (sql.includes("INSERT INTO rinovyx_private_product_images")) {
+            currentObjectKey = String(values[3]);
             rows = [{ asset_id: "00000000-0000-4000-8000-000000000011" }];
           } else if (sql.includes("INSERT INTO public.rinovyx_private_product_image_cleanup")) {
             cleanupRows.push({
@@ -334,8 +337,15 @@ describe("RINOVYX Store API boundary", () => {
                      sql.includes("lease_token = $3::uuid")) {
             const index = cleanupRows.findIndex(item => item.cleanup_id === values[1] && item.lease_token === values[2]);
             if (index >= 0) cleanupRows.splice(index, 1);
+          } else if (sql.includes("UPDATE public.rinovyx_private_product_image_cleanup") &&
+                     sql.includes("provider_delete_failed")) {
+            const item = cleanupRows.find(entry => entry.cleanup_id === values[1]);
+            if (item) {
+              item.lease_token = undefined;
+              item.last_error = "provider_delete_failed";
+            }
           } else if (sql.includes("UPDATE public.rinovyx_private_product_image_cleanup")) {
-            // Cleanup retry scheduling is asserted by the dedicated failure case.
+            // Upload-intent promotion is covered by the success path.
           } else if (sql.includes("INSERT INTO security_audit_events")) {
             rows = [{ event_id: "00000000-0000-4000-8000-000000000012" }];
           }
@@ -403,6 +413,10 @@ describe("RINOVYX Store API boundary", () => {
       }
       if (init?.method === "DELETE") {
         deletedObjectPaths.push(new URL(url.toString()).pathname);
+        if (deleteFailuresRemaining > 0) {
+          deleteFailuresRemaining -= 1;
+          return new Response(null, { status: 503 });
+        }
         return new Response(null, { status: 204 });
       }
       return new Response(null, { status: 404 });
@@ -428,7 +442,8 @@ describe("RINOVYX Store API boundary", () => {
       expect(response.status, `Unexpected product image upload response: ${JSON.stringify(response.body)}`).toBe(200);
       expect(uploadResponseCancelled).toBe(true);
       expect(deletedObjectPaths).toEqual([`/rinovyx-private/${previousObjectKey}`]);
-      expect(cleanupRows).toHaveLength(0);
+      expect(cleanupRows).toHaveLength(1);
+      expect(cleanupRows[0]).toMatchObject({ object_key: previousObjectKey, status: "pending_delete", last_error: "provider_delete_failed" });
       expect(statements.some(entry =>
         entry.sql.includes("INSERT INTO public.rinovyx_private_product_image_cleanup") &&
         entry.values[2] === previousObjectKey
@@ -437,6 +452,24 @@ describe("RINOVYX Store API boundary", () => {
         entry.sql.includes("DELETE FROM public.rinovyx_private_product_image_cleanup") &&
         entry.sql.includes("status = 'uploading'")
       )).toBe(true);
+      expect(statements.some(entry =>
+        entry.sql.includes("UPDATE public.rinovyx_private_product_image_cleanup") &&
+        entry.sql.includes("provider_delete_failed")
+      )).toBe(true);
+
+      const firstUploadedObjectKey = currentObjectKey;
+      const retryResponse = await request(app)
+        .post(`/store/products/${productId}/image`)
+        .query({ tenantId })
+        .set("Content-Type", "image/png")
+        .send(source);
+      expect(retryResponse.status).toBe(200);
+      expect(deletedObjectPaths).toEqual([
+        `/rinovyx-private/${previousObjectKey}`,
+        `/rinovyx-private/${previousObjectKey}`,
+        `/rinovyx-private/${firstUploadedObjectKey}`
+      ]);
+      expect(cleanupRows).toHaveLength(0);
       expect(response.body).toMatchObject({
         status: "ready",
         contentType: "image/webp",
