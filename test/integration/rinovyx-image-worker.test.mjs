@@ -85,6 +85,50 @@ test("worker rejects non-canonical base64 at the IPC boundary", {
   }
 });
 
+test("worker rejects a canonical Base64 payload whose decoded bytes exceed the input limit", {
+  timeout: 10_000
+}, async () => {
+  const workerPath = fileURLToPath(new URL("../../dist/rinovyx/images/product-image-worker.js", import.meta.url));
+  const workerEnvironment = Object.fromEntries(
+    [
+      "PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "TMPDIR", "HOME",
+      "USERPROFILE", "APPDATA", "LOCALAPPDATA", "LD_LIBRARY_PATH",
+      "DYLD_LIBRARY_PATH", "NODE_ENV"
+    ]
+      .filter(key => process.env[key])
+      .map(key => [key, process.env[key]])
+  );
+  workerEnvironment.VIPS_CONCURRENCY = "1";
+  const child = fork(workerPath, [], {
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+    serialization: "advanced",
+    env: workerEnvironment
+  });
+  try {
+    // This is canonical Base64 and sits exactly at the encoded-length ceiling,
+    // but decodes to one byte more than the permitted 5 MiB input.
+    const maxEncodedLength = Math.ceil((5 * 1024 * 1024) / 3) * 4;
+    const response = await new Promise((resolve, reject) => {
+      child.once("message", resolve);
+      child.once("error", reject);
+      child.send({ inputBase64: "A".repeat(maxEncodedLength) }, error => {
+        if (error) reject(error);
+      });
+    });
+    assert.deepEqual(response, { ok: false, reason: "input_too_large" });
+    const exited = new Promise((resolve, reject) => {
+      child.once("exit", (code, signal) => resolve({ code, signal }));
+      child.once("error", reject);
+    });
+    child.send({ acknowledge: true }, error => {
+      if (error) child.kill("SIGKILL");
+    });
+    assert.deepEqual(await exited, { code: 0, signal: null });
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+  }
+});
+
 test("worker exits if its parent disconnects after response delivery but before acknowledgement", {
   timeout: 5_000
 }, async () => {
