@@ -174,7 +174,10 @@ jobs:
               SELECT current_user AS role_name,
                      current_database() AS database_name,
                      pg_catalog.pg_has_role(current_user, 'infinyx_app', 'MEMBER') AS inherits_application_grants,
-                     pg_catalog.has_table_privilege(current_user, 'public.tenants', 'SELECT') AS can_read_tenants,
+                     pg_catalog.has_table_privilege(current_user, 'public.rinovyx_commission_assessments', 'SELECT') AS can_read_commission_assessments,
+                     pg_catalog.has_table_privilege(current_user, 'public.rinovyx_financial_ledger', 'INSERT') AS can_append_financial_ledger,
+                     pg_catalog.has_table_privilege(current_user, 'public.rinovyx_commission_assessments', 'UPDATE') AS can_update_commission_assessments,
+                     pg_catalog.has_table_privilege(current_user, 'public.rinovyx_financial_ledger', 'DELETE') AS can_delete_financial_ledger,
                      role.rolsuper, role.rolcreaterole, role.rolcreatedb, role.rolbypassrls
                 FROM pg_catalog.pg_roles AS role
                WHERE role.rolname = current_user
@@ -182,11 +185,15 @@ jobs:
             const runtime = result.rows[0];
             if (!runtime || runtime.role_name !== 'rinovyx_app_limited' ||
                 runtime.database_name !== 'rinovyx_test' ||
-                !runtime.inherits_application_grants || !runtime.can_read_tenants ||
+                !runtime.inherits_application_grants ||
+                !runtime.can_read_commission_assessments ||
+                !runtime.can_append_financial_ledger ||
+                runtime.can_update_commission_assessments ||
+                runtime.can_delete_financial_ledger ||
                 runtime.rolsuper || runtime.rolcreaterole || runtime.rolcreatedb || runtime.rolbypassrls) {
-              throw new Error('Runtime connection is not the expected limited role or does not inherit the required application grants.');
+              throw new Error('Runtime connection does not have the expected least-privilege financial grants.');
             }
-            console.log('Verified runtime connection uses rinovyx_app_limited with the expected least-privilege grants.');
+            console.log('Verified runtime limited role can read commission assessments and append ledger entries, but cannot mutate assessments or delete ledger history.');
           } finally {
             await pool.end();
           }
