@@ -39,7 +39,8 @@ export async function createRinovyxAuthenticatedApiApp(
     options.oidc.platformFinanceMfaPolicy,
     companionRateLimitStore,
     options.sellerStoreCapability,
-    options.orderReadCapability
+    options.orderReadCapability,
+    options.orderDraftCapability
   );
   router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();
