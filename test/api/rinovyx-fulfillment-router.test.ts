@@ -77,22 +77,23 @@ describe("RINOVYX seller fulfilment API", () => {
   it("delegates fulfillment history reads to Core after the existing order.read boundary", async () => {
     const { pool, calls } = createFulfillmentPool();
     const orderId = "00000000-0000-4000-8000-000000000050";
+    const readFulfillment = vi.fn(async (_transaction: unknown, principal: unknown, requestedOrderId: string) => {
+      expect((principal as { userId: string }).userId).toBe("00000000-0000-4000-8000-000000000001");
+      expect(requestedOrderId).toBe(orderId);
+      return {
+        current: { status: "confirmed" as const, fulfillment_status: "preparing" as const },
+        events: [{
+          previous_status: "not_started",
+          new_status: "preparing",
+          note: "Preparing order",
+          occurred_at: new Date("2026-12-16T08:30:00.000Z")
+        }]
+      };
+    });
     const capability = {
       readOrder: vi.fn(async () => null),
       readOrders: vi.fn(async () => []),
-      readFulfillment: vi.fn(async (_transaction: unknown, principal: unknown, requestedOrderId: string) => {
-        expect((principal as { userId: string }).userId).toBe("00000000-0000-4000-8000-000000000001");
-        expect(requestedOrderId).toBe(orderId);
-        return {
-          current: { status: "confirmed" as const, fulfillment_status: "preparing" as const },
-          events: [{
-            previous_status: "not_started",
-            new_status: "preparing",
-            note: "Preparing order",
-            occurred_at: new Date("2026-12-16T08:30:00.000Z")
-          }]
-        };
-      })
+      readFulfillment
     } as unknown as RinovyxOrderReadCapabilityPort;
     const app = await authenticatedApp(pool, capability);
 
@@ -109,8 +110,8 @@ describe("RINOVYX seller fulfilment API", () => {
         occurredAt: "2026-12-16T08:30:00.000Z"
       }]
     });
-    expect(capability.readFulfillment).toHaveBeenCalledOnce();
-    expect(capability.readFulfillment.mock.calls[0]).toHaveLength(3);
+    expect(readFulfillment).toHaveBeenCalledOnce();
+    expect(readFulfillment.mock.calls[0]).toHaveLength(3);
     expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
     expect(calls.some(call => call.sql.includes("FROM rinovyx_order_fulfillment_events"))).toBe(false);
   });
