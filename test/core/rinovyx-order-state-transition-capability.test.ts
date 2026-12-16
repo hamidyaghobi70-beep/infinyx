@@ -90,7 +90,6 @@ describe("RINOVYX Core order state transition capability", () => {
     await expect(withTenantTransaction(db.pool, principal, tenantId, tx =>
       transition.port.transitionOrder(tx, principal, orderId, "confirm")
     )).rejects.toBeInstanceOf(RinovyxOrderStateTransitionCapabilityUnavailableError);
-    await core.stop();
   });
 
   it("confirms a draft order once and rejects an invalid repeated confirmation", async () => {
