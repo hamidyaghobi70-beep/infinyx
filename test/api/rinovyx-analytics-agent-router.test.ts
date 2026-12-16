@@ -3,6 +3,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { CoreEngine } from "../../src/core/core-engine.js";
 import { createRinovyxMarketingAnalyticsCapability } from "../../src/core/rinovyx-marketing-analytics-capability.js";
+import type { RinovyxMarketingAnalyticsCapabilityPort } from "../../src/core/rinovyx-marketing-analytics-capability.js";
 import { createRinovyxAnalyticsAgentRouter } from "../../src/api/rinovyx-analytics-agent-router.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
@@ -58,7 +59,7 @@ async function createApp(pool: unknown, authenticated = true, withCapability = t
     response.locals.authenticatedPrincipal = principal;
     next();
   });
-  let analyticsCapability;
+  let analyticsCapability: RinovyxMarketingAnalyticsCapabilityPort | undefined;
   if (withCapability) {
     const core = new CoreEngine();
     core.register({ id: "rinovyx-marketing-growth", version: "1.0.0" });
