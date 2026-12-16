@@ -16,7 +16,7 @@ import { getCurrencyMetadata } from "../money/iso4217.js";
 import { getActiveProductLimit } from "../subscriptions/product-capacity.js";
 import { isValidRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
-import { normalizeProductImage, isStructurallyValidCanonicalWebp, ProductImageProcessingBusyError, ProductImageRejectedError, type CanonicalProductImage } from "../rinovyx/images/product-image-engine.js";
+import { normalizeProductImage, readSupportedSourceWebpDimensions, ProductImageProcessingBusyError, ProductImageRejectedError, type CanonicalProductImage } from "../rinovyx/images/product-image-engine.js";
 
 interface StoreProfileRow {
   readonly id: string;
@@ -149,30 +149,9 @@ function detectProductImageContentType(bytes: Buffer): typeof PRODUCT_IMAGE_CONT
     return null;
   }
 
-  if (isStructurallyValidCanonicalWebp(bytes)) {
-    const chunkType = bytes.toString("ascii", 12, 16);
-    const chunkLength = bytes.readUInt32LE(16);
-    if (20 + chunkLength > bytes.length) return null;
-    let width = 0;
-    let height = 0;
-    if (chunkType === "VP8X" && chunkLength >= 10) {
-      width = 1 + bytes.readUIntLE(24, 3);
-      height = 1 + bytes.readUIntLE(27, 3);
-    } else if (chunkType === "VP8L" && chunkLength >= 5 && bytes[20] === 0x2f) {
-      const b1 = bytes[21]!;
-      const b2 = bytes[22]!;
-      const b3 = bytes[23]!;
-      const b4 = bytes[24]!;
-      width = 1 + (((b2 & 0x3f) << 8) | b1);
-      height = 1 + (((b4 & 0x0f) << 10) | (b3 << 2) | ((b2 & 0xc0) >> 6));
-    } else if (chunkType === "VP8 " && chunkLength >= 10 &&
-        bytes.toString("hex", 23, 26) === "9d012a") {
-      width = bytes.readUInt16LE(26) & 0x3fff;
-      height = bytes.readUInt16LE(28) & 0x3fff;
-    } else {
-      return null;
-    }
-    if (imageDimensionsWithinLimit(width, height)) return "image/webp";
+  const webpDimensions = readSupportedSourceWebpDimensions(bytes);
+  if (webpDimensions && imageDimensionsWithinLimit(webpDimensions.width, webpDimensions.height)) {
+    return "image/webp";
   }
 
   return null;
