@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
 import type { RinovyxOrderReadCapabilityPort } from "../../src/core/rinovyx-order-read-capability.js";
 import type { RinovyxOrderDraftCapabilityPort } from "../../src/core/rinovyx-order-draft-capability.js";
+import type { RinovyxOrderInventoryCapabilityPort } from "../../src/core/rinovyx-order-inventory-capability.js";
 import { encryptBuyerContact } from "../../src/security/rinovyx-buyer-contact-encryption.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
@@ -139,7 +140,8 @@ function createSellerPaymentAttestationPool() {
 
 async function appWithPool(
   pool: unknown, orderReadCapability?: RinovyxOrderReadCapabilityPort,
-  orderDraftCapability?: RinovyxOrderDraftCapabilityPort
+  orderDraftCapability?: RinovyxOrderDraftCapabilityPort,
+  orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort
 ) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
@@ -153,7 +155,7 @@ async function appWithPool(
     next();
   });
   app.use(express.json());
-  app.use(createRinovyxOrderRouter(pool as never, orderReadCapability, orderDraftCapability));
+  app.use(createRinovyxOrderRouter(pool as never, orderReadCapability, orderDraftCapability, orderInventoryCapability));
   return app;
 }
 async function appWithPrincipal() { return appWithPool(unusedPool); }
@@ -429,6 +431,53 @@ describe("RINOVYX Order API boundary", () => {
     });
     expect(calls.some(call => call.sql.includes("INSERT INTO rinovyx_order_payment_receipts"))).toBe(true);
     expect(calls.some(call => call.sql.includes("rinovyx_commission_suspension_outbox"))).toBe(false);
+  });
+
+  it("delegates inventory reservation to Core while keeping financial snapshots in the API transaction", async () => {
+    const calls: Array<{ sql: string; values: unknown[] }> = [];
+    const client = {
+      query: async (sql: string, values: unknown[] = []) => {
+        calls.push({ sql, values });
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+        }
+        if (sql.includes("FROM orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{
+            status: "draft", subtotal_minor_units: "1250000", total_minor_units: "1250000",
+            currency_code: "IRR", currency_minor_unit_exponent: 0, order_origin: "merchant_panel"
+          }], rowCount: 1 };
+        }
+        if (sql.includes("SELECT count(*)::text AS count FROM order_items")) {
+          return { rows: [{ count: "1" }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release: () => undefined
+    };
+    const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
+    const reserveOrderInventory = vi.fn(async (transaction: unknown, principal: unknown, requestedOrderId: string) => {
+      expect(typeof (transaction as { query?: unknown }).query).toBe("function");
+      expect((principal as { userId: string }).userId).toBe(userId);
+      expect(requestedOrderId).toBe("00000000-0000-4000-8000-000000000050");
+      return "reserved" as const;
+    });
+    const capability = { reserveOrderInventory } as unknown as RinovyxOrderInventoryCapabilityPort;
+    const app = await appWithPool(pool, undefined, undefined, capability);
+
+    const response = await request(app)
+      .post("/store/orders/00000000-0000-4000-8000-000000000050/confirm")
+      .query({ tenantId })
+      .send({});
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ status: "confirmed" });
+    expect(reserveOrderInventory).toHaveBeenCalledOnce();
+    expect(calls.filter(call => call.sql.includes("INSERT INTO rinovyx_order_financial_snapshots"))).toHaveLength(1);
+    expect(calls.some(call => call.sql.includes("INSERT INTO rinovyx_order_stock_reservations"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("UPDATE products SET stock_quantity"))).toBe(false);
   });
 
   it("rejects invalid lifecycle route identifiers before DB access", async () => {

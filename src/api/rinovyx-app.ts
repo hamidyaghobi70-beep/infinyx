@@ -11,6 +11,7 @@ import type { RinovyxSellerStoreCapabilityPort } from "../core/rinovyx-seller-st
 import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
 import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draft-capability.js";
 import type { RinovyxOrderFulfillmentCapabilityPort } from "../core/rinovyx-order-fulfillment-capability.js";
+import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
 
 export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router" | "agenticPublicApi"> & {
   /** External bearer-key API remains off unless an operator explicitly opts in. */
@@ -23,6 +24,8 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
   readonly orderDraftCapability?: RinovyxOrderDraftCapabilityPort;
   /** Core-owned fulfillment transitions; route authorization and transaction remain authoritative. */
   readonly orderFulfillmentCapability?: RinovyxOrderFulfillmentCapabilityPort;
+  /** Core-owned stock reservation; financial snapshot writes remain outside this capability. */
+  readonly orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort;
 };
 
 /**
@@ -44,7 +47,8 @@ export async function createRinovyxAuthenticatedApiApp(
     options.sellerStoreCapability,
     options.orderReadCapability,
     options.orderDraftCapability,
-    options.orderFulfillmentCapability
+    options.orderFulfillmentCapability,
+    options.orderInventoryCapability
   );
   router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();
