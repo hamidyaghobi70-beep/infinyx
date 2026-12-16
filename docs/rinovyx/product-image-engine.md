@@ -1,0 +1,52 @@
+# RINOVYX Product Image Engine
+
+## Purpose and scope
+
+This module canonicalizes seller-uploaded product images before they enter private object storage. It is intentionally limited to the product-image upload/read path; it does not implement bulk media, public CDN delivery, background image jobs, or marketing-agent behavior.
+
+## Processing contract
+
+1. Authenticate the seller and authorize the product update in the selected tenant.
+2. Accept only JPEG, PNG, or WebP input with a maximum body size of 5 MiB. The route checks the declared MIME type against file signatures and validates container structure before native decoding.
+3. Decode with the exact `sharp@0.35.6` dependency, a 40-megapixel ceiling, 10,000-pixel source dimension ceiling, and a 15-second decoder timeout.
+4. Reject unsupported, malformed, truncated, animated, multi-page, or oversized images. Apply EXIF orientation, resize inside 2048×2048 without upscaling, preserve alpha, and encode canonical WebP at quality 84 / effort 5. Output is capped at 5 MiB; source metadata is not copied.
+5. Native decoding is bounded to two concurrent jobs per application process. Excess requests receive HTTP 503 with `Retry-After`.
+6. Upload the canonical bytes to private S3-compatible object storage using a short-lived, object-specific signed URL.
+7. Verify the provider's HEAD response, then GET the object back and compare content length, content type, WebP signature, and SHA-256 against the canonical in-memory result.
+8. Only after successful readback, commit the tenant-scoped image metadata. After the new pointer commits, delete the previous object. If upload/readback/DB persistence fails, clean up the new object and preserve the previous pointer.
+9. Authenticated image reads re-check provider metadata, bounded body size, image signature, and stored SHA-256 before returning bytes with `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, CSP sandbox, and same-origin resource policy.
+
+## Runtime configuration
+
+The private storage adapter reads these environment variables:
+
+- `RINOVYX_OBJECT_STORAGE_ENDPOINT`: HTTPS S3-compatible endpoint origin; no path, query, or fragment.
+- `RINOVYX_OBJECT_STORAGE_BUCKET`: private bucket name.
+- `RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID`
+- `RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY`
+- `RINOVYX_OBJECT_STORAGE_REGION`
+- `RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED`: must equal `true` only after an operator has verified that anonymous public reads are blocked and the bucket is private.
+
+If any required storage setting is missing, the endpoint fails closed with service unavailable. Never place credentials in source control, client-side configuration, logs, or pull-request comments.
+
+## Operational protections and scaling
+
+- Upload rate limit: 10 requests per authenticated user per minute, enforced by the process-local Express rate-limit store.
+- Decoder concurrency: 2 jobs per application process; the engine rejects excess work instead of queueing unbounded image buffers.
+- Because both controls are process-local, a multi-instance deployment must also apply a distributed user-level upload limit at the gateway or shared rate-limit store. Do not treat the in-process limit as a cluster-wide quota.
+- Provider requests use short-lived signatures, HTTPS, redirect rejection, and request timeouts.
+- Object keys are generated server-side and are never accepted from the seller.
+- Private image bytes and signed object URLs are not returned in API metadata.
+
+## Verification
+
+The repository CI covers deterministic policy tests, native Sharp tests (JPEG/PNG/WebP, EXIF orientation, alpha preservation, metadata stripping, truncation and pixel ceiling), API upload tests, and PostgreSQL tenant-isolation / upload-replace-readback / corruption-cleanup / rate-limit tests.
+
+The current CI storage tests use a controlled S3-compatible storage double. Before production enablement, run the image path against the actual deployment provider and verify its private-bucket policy with anonymous access blocked. The private-bucket confirmation flag must not be enabled merely because signed URLs work.
+
+## Release gates
+
+- Independent second-party security review of the decoder, Sharp native dependency, and upload boundary.
+- Live provider verification with the deployment endpoint and credentials.
+- Repository-wide PostgreSQL CI green, or documented disposition of unrelated failures.
+- Engineering sign-off and explicit founder approval before merge or deployment.
