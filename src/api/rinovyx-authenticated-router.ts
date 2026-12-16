@@ -33,8 +33,8 @@ import type { PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
  */
 export function createRinovyxAuthenticatedApiRouter(
   pool: Pool,
-  mfaPolicy?: PlatformFinanceMfaPolicy,
-  rateLimitHashKey: Buffer
+  rateLimitHashKey: Buffer,
+  mfaPolicy?: PlatformFinanceMfaPolicy
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
