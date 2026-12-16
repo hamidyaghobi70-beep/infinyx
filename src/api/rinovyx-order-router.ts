@@ -821,7 +821,7 @@ export function createRinovyxOrderRouter(
                 if (!product || product.stock_quantity === null) throw new TenantPersistenceError();
                 const restoredQuantity = product.stock_quantity + reservation.quantity;
                 if (!Number.isSafeInteger(restoredQuantity) || restoredQuantity > 2147483647) throw new TenantPersistenceError();
-                const restoredStatus = product.archived_at !== null ? "inactive" : restoredQuantity > 0 ? "active" : "out_of_stock";
+                const restoredStatus = product.archived_at !== null || product.availability_status === "inactive" ? "inactive" : restoredQuantity > 0 ? "active" : "out_of_stock";
                 await tx.query("UPDATE products SET stock_quantity = $1, availability_status = $2, updated_at = now() WHERE tenant_id = $3 AND product_id = $4::uuid",
                   [restoredQuantity, restoredStatus, tenantId, reservation.product_id]);
                 await tx.query("INSERT INTO rinovyx_inventory_events (event_id, tenant_id, product_id, actor_user_id, previous_stock_quantity, new_stock_quantity, previous_availability_status, new_availability_status, reason) VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, 'order_release')",
