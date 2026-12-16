@@ -8,7 +8,18 @@ import {
   type ImageCodecPipeline
 } from "../../src/rinovyx/images/product-image-engine.js";
 
-function codecFor(metadataQueue: DecodedImageMetadata[], output = Buffer.from("RIFF-webp-canonical")) {
+function canonicalWebp(): Buffer {
+  const bytes = Buffer.alloc(30);
+  bytes.write("RIFF", 0, "ascii");
+  bytes.writeUInt32LE(22, 4);
+  bytes.write("WEBP", 8, "ascii");
+  bytes.write("VP8L", 12, "ascii");
+  bytes.writeUInt32LE(5, 16);
+  bytes[20] = 0x2f;
+  return bytes;
+}
+
+function codecFor(metadataQueue: DecodedImageMetadata[], output = canonicalWebp()) {
   const calls: Array<{ method: string; args?: unknown }> = [];
   const pipeline: ImageCodecPipeline = {
     metadata: vi.fn(async () => { calls.push({ method: "metadata" }); return metadataQueue.shift() ?? { format: "webp", width: 800, height: 600 }; }),
@@ -121,6 +132,30 @@ describe("RINOVYX canonical product image engine", () => {
     });
   });
 
+  it("rejects malformed RIFF chunk lengths and animated WebP flags", async () => {
+    const malformedLength = canonicalWebp();
+    malformedLength.writeUInt32LE(0xffff, 16);
+    const malformed = codecFor([
+      { format: "png", width: 100, height: 100 },
+      { format: "webp", width: 100, height: 100 }
+    ], malformedLength);
+    await expect(normalizeProductImage(Buffer.from("payload"), malformed.codec)).rejects.toMatchObject({
+      reason: "decode_failed"
+    });
+
+    const animated = canonicalWebp();
+    animated.write("VP8X", 12, "ascii");
+    animated.writeUInt32LE(10, 16);
+    animated[20] = 0x02;
+    const animatedCodec = codecFor([
+      { format: "png", width: 100, height: 100 },
+      { format: "webp", width: 100, height: 100 }
+    ], animated);
+    await expect(normalizeProductImage(Buffer.from("payload"), animatedCodec.codec)).rejects.toMatchObject({
+      reason: "decode_failed"
+    });
+  });
+
   it("rejects a canonical output that reports animation even when its page count is one", async () => {
     const { codec } = codecFor([
       { format: "png", width: 100, height: 100, pages: 1 },
@@ -152,7 +187,7 @@ describe("RINOVYX canonical product image engine", () => {
           rotate: vi.fn(() => pipeline),
           resize: vi.fn(() => pipeline),
           webp: vi.fn(() => pipeline),
-          toBuffer: vi.fn(async () => Buffer.from("RIFF-webp-canonical"))
+          toBuffer: vi.fn(async () => canonicalWebp())
         };
         return pipeline;
       }) as ImageCodec;
