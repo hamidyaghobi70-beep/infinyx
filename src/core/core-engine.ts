@@ -404,9 +404,9 @@ export class CoreEngine {
         new Promise<never>((_resolve, reject) => {
           timer = setTimeout(() => {
             const pendingIndex = work.findIndex((_item, index) => !settled.has(index));
-            const code = work[pendingIndex]?.code ?? "EVENT_DISPATCH_DRAIN_TIMEOUT";
+            if (pendingIndex < 0) return;
             reject(new CoreError(
-              code,
+              work[pendingIndex].code,
               "Runtime shutdown work did not settle before the rollback deadline; module cleanup was not started."
             ));
           }, Math.max(0, deadlineAt - performance.now()));
