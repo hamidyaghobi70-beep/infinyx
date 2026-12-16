@@ -19,12 +19,14 @@ describe("operational health probes", () => {
     expect(ready.body).toEqual({ status: "not_ready", reason: "not_configured" });
   });
 
-  it("keeps health probes reachable beyond the public request budget", async () => {
+  it("gives health probes an independent bounded request budget", async () => {
     const app = createApiApp({ readinessCheck: async () => undefined });
-    for (let attempt = 0; attempt < 110; attempt += 1) {
+    for (let attempt = 0; attempt < 300; attempt += 1) {
       const response = await request(app).get(attempt % 2 === 0 ? "/health/live" : "/health/ready");
       expect(response.status).toBe(200);
     }
+    const overBudget = await request(app).get("/health/live");
+    expect(overBudget.status).toBe(429);
   });
 
   it("reports ready only after the injected dependency probe resolves", async () => {
