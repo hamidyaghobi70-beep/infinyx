@@ -37,6 +37,41 @@ describe("InMemoryEventBus", () => {
     expect(await bus.publishIfSubscribed("sample.created", {})).toBe(false);
   });
 
+  it("makes each unsubscribe handle idempotent across later resubscriptions", async () => {
+    const bus = new InMemoryEventBus();
+    const handler = vi.fn();
+    const firstUnsubscribe = bus.subscribe("sample.created", handler);
+
+    firstUnsubscribe();
+    const secondUnsubscribe = bus.subscribe("sample.created", handler);
+    firstUnsubscribe();
+
+    await bus.publish("sample.created", { id: "two" });
+    expect(handler).toHaveBeenCalledOnce();
+
+    secondUnsubscribe();
+    await bus.publish("sample.created", { id: "three" });
+    expect(handler).toHaveBeenCalledOnce();
+  });
+
+  it("treats duplicate handler registrations as independent subscriptions", async () => {
+    const bus = new InMemoryEventBus();
+    const handler = vi.fn();
+    const unsubscribeFirst = bus.subscribe("sample.created", handler);
+    const unsubscribeSecond = bus.subscribe("sample.created", handler);
+
+    await bus.publish("sample.created", {});
+    expect(handler).toHaveBeenCalledTimes(2);
+
+    unsubscribeFirst();
+    await bus.publish("sample.created", {});
+    expect(handler).toHaveBeenCalledTimes(3);
+
+    unsubscribeSecond();
+    await bus.publish("sample.created", {});
+    expect(handler).toHaveBeenCalledTimes(3);
+  });
+
   it("supports unsubscription", async () => {
     const bus = new InMemoryEventBus();
     const handler = vi.fn();
