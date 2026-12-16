@@ -25,7 +25,7 @@ async function authenticatedApp() {
     next();
   });
   app.use(express.json());
-  app.use(createRinovyxStoreRouter(unusedPool as never));
+  app.use(createRinovyxStoreRouter(unusedPool as never, Buffer.alloc(32, 42)));
   return app;
 }
 
@@ -33,7 +33,7 @@ describe("RINOVYX Store API boundary", () => {
   it("rejects unauthenticated profile and product requests", async () => {
     const app = express();
     app.use(express.json());
-    app.use(createRinovyxStoreRouter(unusedPool as never));
+    app.use(createRinovyxStoreRouter(unusedPool as never, Buffer.alloc(32, 42)));
 
     const profile = await request(app).get("/store/profile").query({ tenantId: "tenant-a" });
     const products = await request(app).get("/store/products").query({ tenantId: "tenant-a" });
@@ -141,7 +141,7 @@ describe("RINOVYX Store API boundary", () => {
   it("rejects unauthenticated product image reads and uploads", async () => {
     const app = express();
     app.use(express.json());
-    app.use(createRinovyxStoreRouter(unusedPool as never));
+    app.use(createRinovyxStoreRouter(unusedPool as never, Buffer.alloc(32, 42)));
     const productId = "00000000-0000-4000-8000-000000000002";
     const read = await request(app).get(`/store/products/${productId}/image`).query({ tenantId: "tenant-a" });
     const upload = await request(app).post(`/store/products/${productId}/image`)
@@ -370,7 +370,7 @@ describe("RINOVYX Store API boundary", () => {
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxStoreRouter(pool as never));
+    app.use(createRinovyxStoreRouter(pool as never, Buffer.alloc(32, 42)));
 
     const envKeys = [
       "RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED",
