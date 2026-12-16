@@ -1,6 +1,7 @@
 import { app as defaultApp } from "./api/app.js";
 import { createRinovyxAuthenticatedApiApp } from "./api/rinovyx-app.js";
 import { createPrivateAlphaCore } from "./core/private-alpha-core.js";
+import { createRinovyxSellerStoreCapability } from "./core/rinovyx-seller-store-capability.js";
 import type { CoreModule } from "./core/contracts.js";
 import { createRinovyxBusinessReadinessModules } from "./core/rinovyx-business-readiness-modules.js";
 import { loadConfig } from "./core/config.js";
@@ -35,6 +36,7 @@ try {
     await pool.query("SELECT 1");
     await assertRinovyxSchemaReady(pool);
 
+    const sellerStoreCapability = createRinovyxSellerStoreCapability();
     apiApp = await createRinovyxAuthenticatedApiApp({
       pool,
       oidc: {
@@ -61,7 +63,8 @@ try {
         requiredRuntimeValue(config.RATE_LIMIT_HASH_KEY_BASE64, "RATE_LIMIT_HASH_KEY_BASE64"),
         "base64"
       ),
-      apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE")
+      apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE"),
+      sellerStoreCapability: sellerStoreCapability.port
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the
@@ -76,6 +79,7 @@ try {
     for (const module of rinovyxCapabilityModules) {
       core.register(module);
     }
+    core.register(sellerStoreCapability.module);
   }
 
   await startServerRuntime({
