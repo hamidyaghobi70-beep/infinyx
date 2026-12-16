@@ -567,7 +567,8 @@ describe("CoreEngine adapter trust boundaries", () => {
     });
     const adapter = {
       subscribe: proxiedMethod,
-      publish: async () => undefined
+      publish: async () => undefined,
+      closeAndDrain: async () => undefined
     };
     expect(() => new CoreEngine({ events: adapter as never })).toThrow(/non-Proxy functions/i);
 
