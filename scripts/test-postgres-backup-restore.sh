@@ -18,6 +18,23 @@ if [[ -n "${PGHOSTADDR:-}" || -n "${PGSERVICE:-}" || -n "${PGSERVICEFILE:-}" ]];
   exit 2
 fi
 
+# CI must provision a one-run random marker inside its ephemeral PostgreSQL
+# service. Environment flags alone are not proof that a target is disposable.
+guard_token="${REHEARSAL_GUARD_TOKEN:-}"
+if [[ ! "$guard_token" =~ ^[a-f0-9]{64}$ ]]; then
+  echo "Refusing backup/restore rehearsal without a valid disposable-service marker." >&2
+  exit 2
+fi
+if ! observed_guard="$(psql --no-psqlrc --tuples-only --no-align --set=ON_ERROR_STOP=1 \
+  --dbname=postgres --command="SELECT token FROM public.rinovyx_disposable_rehearsal_guard WHERE token = '$guard_token' LIMIT 1")"; then
+  echo "Refusing backup/restore rehearsal: disposable-service marker is unavailable." >&2
+  exit 2
+fi
+if [[ "$observed_guard" != "$guard_token" ]]; then
+  echo "Refusing backup/restore rehearsal: disposable-service marker did not match." >&2
+  exit 2
+fi
+
 source_db="${SOURCE_TEST_DATABASE_NAME:-infinyx_backup_source}"
 restore_db="${RESTORE_TEST_DATABASE_NAME:-infinyx_backup_restore}"
 
