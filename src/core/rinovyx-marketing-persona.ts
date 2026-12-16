@@ -1,7 +1,7 @@
 import type { RinovyxCharacterId } from "./rinovyx-character-contract.js";
 
 /** Canonical identity contract for the single V1 Smart Marketing capability. */
-export type RinovyxCharacter = RinovyxCharacterId | "hana" | "ario";
+export type RinovyxCharacter = RinovyxCharacterId | "hanieh" | "hana" | "ario";
 export type RinovyxCanonicalPersona = Extract<RinovyxCharacterId, "haniyeh">;
 
 /**
