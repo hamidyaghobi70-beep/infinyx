@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import { CoreEngine } from "../../src/core/core-engine.js";
+import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
+import { createRinovyxOrderInventoryCapability } from "../../src/core/rinovyx-order-inventory-capability.js";
+import {
+  createRinovyxOrderStateTransitionCapability,
+  RinovyxOrderStateTransitionCapabilityUnavailableError
+} from "../../src/core/rinovyx-order-state-transition-capability.js";
+import { createTestPrincipal } from "../security/test-principal.js";
+import {
+  withTenantTransaction,
+  type SqlQueryResult,
+  type TenantSqlClient,
+  type TenantSqlPool
+} from "../../src/persistence/tenant-transaction.js";
+
+const tenantId = "tenant-a";
+const orderId = "00000000-0000-4000-8000-000000000050";
+const principal = await createTestPrincipal({
+  issuer: "https://identity.infinyx.test",
+  audience: "infinyx-api",
+  subject: "order-state-transition-capability-test",
+  userId: "10000000-0000-4000-8000-000000000001",
+  tenantId
+});
+
+function database(initial: {
+  status: "draft" | "confirmed" | "fulfilled" | "cancelled";
+  fulfillmentStatus?: "not_started" | "preparing" | "dispatched" | "completed";
+}) {
+  const calls: string[] = [];
+  let status = initial.status;
+  const fulfillmentStatus = initial.fulfillmentStatus ?? "not_started";
+  const client: TenantSqlClient = {
+    async query<Row>(sql: string): Promise<SqlQueryResult<Row>> {
+      calls.push(sql);
+      if (sql.includes("infinyx_get_current_tenant_membership")) {
+        return { rows: [{
+          membership_id: "00000000-0000-4000-8000-000000000010",
+          role: "owner", status: "active", generation: 1, version: "1"
+        } as Row], rowCount: 1 };
+      }
+      if (sql.includes("SELECT status, fulfillment_status") && sql.includes("FROM orders")) {
+        return { rows: [{ status, fulfillment_status: fulfillmentStatus } as Row], rowCount: 1 };
+      }
+      if (sql.includes("UPDATE orders SET status = 'confirmed'")) status = "confirmed";
+      if (sql.includes("UPDATE orders SET status = 'fulfilled'")) status = "fulfilled";
+      if (sql.includes("UPDATE orders SET status = 'cancelled'")) status = "cancelled";
+      return { rows: [], rowCount: 1 };
+    },
+    release() {}
+  };
+  const pool: TenantSqlPool = { async connect() { return client; } };
+  return { pool, calls, get status() { return status; } };
+}
+
+async function startCapability() {
+  const core = new CoreEngine();
+  const inventory = createRinovyxOrderInventoryCapability();
+  const transition = createRinovyxOrderStateTransitionCapability();
+  core.register({ id: "rinovyx-postgres-pool", version: "1.0.0" });
+  const readinessPool = {
+    async query() { return { rows: [{ present: true }], rowCount: 1 }; }
+  };
+  for (const module of createRinovyxBusinessReadinessModules(readinessPool as never)) {
+    core.register(module);
+  }
+  core.register(inventory.module);
+  core.register(transition.module);
+  await core.initialize();
+  await core.start();
+  return { core, transition };
+}
+
+describe("RINOVYX Core order state transition capability", () => {
+  it("fails closed outside the running Core lifecycle", async () => {
+    const core = new CoreEngine();
+    const inventory = createRinovyxOrderInventoryCapability();
+    const transition = createRinovyxOrderStateTransitionCapability();
+    core.register({ id: "rinovyx-postgres-pool", version: "1.0.0" });
+    const readinessPool = {
+      async query() { return { rows: [{ present: true }], rowCount: 1 }; }
+    };
+    for (const module of createRinovyxBusinessReadinessModules(readinessPool as never)) {
+      core.register(module);
+    }
+    core.register(inventory.module);
+    core.register(transition.module);
+    const db = database({ status: "draft" });
+    await expect(withTenantTransaction(db.pool, principal, tenantId, tx =>
+      transition.port.transitionOrder(tx, principal, orderId, "confirm")
+    )).rejects.toBeInstanceOf(RinovyxOrderStateTransitionCapabilityUnavailableError);
+    await core.stop();
+  });
+
+  it("confirms a draft order once and rejects an invalid repeated confirmation", async () => {
+    const { core, transition } = await startCapability();
+    const db = database({ status: "draft" });
+    const first = await withTenantTransaction(db.pool, principal, tenantId, tx =>
+      transition.port.transitionOrder(tx, principal, orderId, "confirm")
+    );
+    const second = await withTenantTransaction(db.pool, principal, tenantId, tx =>
+      transition.port.transitionOrder(tx, principal, orderId, "confirm")
+    );
+    expect(first).toBe("updated");
+    expect(second).toBe("not_transitionable");
+    expect(db.status).toBe("confirmed");
+    expect(db.calls.filter(sql => sql.includes("UPDATE orders SET status = 'confirmed'"))).toHaveLength(1);
+    await core.stop();
+  });
+
+  it("fulfills only completed fulfillment and treats a completed fulfillment replay idempotently", async () => {
+    const { core, transition } = await startCapability();
+    const incomplete = database({ status: "confirmed", fulfillmentStatus: "dispatched" });
+    expect(await withTenantTransaction(incomplete.pool, principal, tenantId, tx =>
+      transition.port.transitionOrder(tx, principal, orderId, "fulfill")
+    )).toBe("not_transitionable");
+    expect(incomplete.status).toBe("confirmed");
+
+    const complete = database({ status: "confirmed", fulfillmentStatus: "completed" });
+    expect(await withTenantTransaction(complete.pool, principal, tenantId, tx =>
+      transition.port.transitionOrder(tx, principal, orderId, "fulfill")
+    )).toBe("updated");
+    expect(await withTenantTransaction(complete.pool, principal, tenantId, tx =>
+      transition.port.transitionOrder(tx, principal, orderId, "fulfill")
+    )).toBe("updated");
+    expect(complete.status).toBe("fulfilled");
+    expect(complete.calls.filter(sql => sql.includes("UPDATE orders SET status = 'fulfilled'"))).toHaveLength(1);
+    await core.stop();
+  });
+
+  it("cancels only draft or confirmed orders and never reopens a terminal order", async () => {
+    const { core, transition } = await startCapability();
+    const confirmed = database({ status: "confirmed" });
+    expect(await withTenantTransaction(confirmed.pool, principal, tenantId, tx =>
+      transition.port.transitionOrder(tx, principal, orderId, "cancel")
+    )).toBe("updated");
+    expect(confirmed.status).toBe("cancelled");
+
+    const fulfilled = database({ status: "fulfilled", fulfillmentStatus: "completed" });
+    expect(await withTenantTransaction(fulfilled.pool, principal, tenantId, tx =>
+      transition.port.transitionOrder(tx, principal, orderId, "cancel")
+    )).toBe("not_transitionable");
+    expect(fulfilled.status).toBe("fulfilled");
+    await core.stop();
+  });
+});
