@@ -13,6 +13,12 @@ function isWorkerRequest(value: unknown): value is WorkerRequest {
 }
 
 let handled = false;
+let responseDelivered = false;
+
+// Do not leave native decoding orphaned if the application parent disappears.
+process.on("disconnect", () => {
+  if (!responseDelivered) process.exit(1);
+});
 
 process.on("message", async (message: unknown) => {
   if (handled) return;
@@ -46,6 +52,7 @@ process.on("message", async (message: unknown) => {
     return;
   }
   process.send(response, sendError => {
+    responseDelivered = true;
     if (sendError) process.exitCode = 1;
     if (process.connected) process.disconnect();
   });
