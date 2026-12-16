@@ -1030,6 +1030,9 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           if (error instanceof ProductImageProcessingBusyError) {
             response.setHeader("Retry-After", "2");
             response.status(503).json({ error: "product_image_processing_busy" });
+          } else if (error instanceof ProductImageRejectedError && error.reason === "processing_timeout") {
+            response.setHeader("Retry-After", "2");
+            response.status(503).json({ error: "product_image_processing_timeout" });
           } else if (error instanceof ProductImageRejectedError) {
             response.status(400).json({ error: "invalid_product_image_content" });
           } else {
