@@ -1689,23 +1689,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(cancelled.status).toBe(200);
   });
 
-  it("serializes two concurrent order reservations for the final stock unit in PostgreSQL", async () => {
+  it("serializes two concurrent order confirmations for the final stock unit in PostgreSQL", async () => {
     const principal = await createTestPrincipal({ issuer: "https://issuer.infinyx.test", audience: "infinyx-test", subject: "rinovyx-order-inventory-concurrency", userId: adminUserId });
-    const app = express();
-    app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
-    app.use(express.json());
-    app.use(createRinovyxStoreRouter(appPool));
-    app.use(createRinovyxOrderRouter(appPool));
-    const product = await request(app).post("/store/products").query({ tenantId: tenantA })
-      .send({ name: "Concurrent final-stock item", sku: "CONCURRENT-" + randomUUID(), price: "9.99", stockQuantity: 1 });
-    expect(product.status, JSON.stringify(product.body)).toBe(201);
-    const productId = product.body.productId as string;
-    const firstOrder = await request(app).post("/store/orders").query({ tenantId: tenantA })
-      .send({ notes: "Concurrent reservation A", items: [{ productId, quantity: 1 }] });
-    const secondOrder = await request(app).post("/store/orders").query({ tenantId: tenantA })
-      .send({ notes: "Concurrent reservation B", items: [{ productId, quantity: 1 }] });
-    expect(firstOrder.status, JSON.stringify(firstOrder.body)).toBe(201);
-    expect(secondOrder.status, JSON.stringify(secondOrder.body)).toBe(201);
     const core = new CoreEngine();
     const capability = createRinovyxOrderInventoryCapability();
     core.register({ id: "rinovyx-order-fulfillment", version: "1.0.0" });
@@ -1713,16 +1698,38 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     await core.initialize();
     await core.start();
     try {
-      const reserve = (orderId: string) => withTenantTransaction(createTenantSqlPool(appPool), principal, tenantA,
-        transaction => capability.port.reserveOrderInventory(transaction, principal, orderId));
-      const results = await Promise.all([reserve(firstOrder.body.orderId as string), reserve(secondOrder.body.orderId as string)]);
-      expect(results.sort()).toEqual(["insufficient_stock", "reserved"]);
+      const app = express();
+      app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
+      app.use(express.json());
+      app.use(createRinovyxStoreRouter(appPool));
+      app.use(createRinovyxOrderRouter(appPool, undefined, undefined, capability.port));
+      const product = await request(app).post("/store/products").query({ tenantId: tenantA })
+        .send({ name: "Concurrent final-stock item", sku: "CONCURRENT-" + randomUUID(), price: "9.99", stockQuantity: 1 });
+      expect(product.status, JSON.stringify(product.body)).toBe(201);
+      const productId = product.body.productId as string;
+      const firstOrder = await request(app).post("/store/orders").query({ tenantId: tenantA })
+        .send({ notes: "Concurrent confirmation A", items: [{ productId, quantity: 1 }] });
+      const secondOrder = await request(app).post("/store/orders").query({ tenantId: tenantA })
+        .send({ notes: "Concurrent confirmation B", items: [{ productId, quantity: 1 }] });
+      expect(firstOrder.status, JSON.stringify(firstOrder.body)).toBe(201);
+      expect(secondOrder.status, JSON.stringify(secondOrder.body)).toBe(201);
+
+      const confirmations = await Promise.all([
+        request(app).post(`/store/orders/${firstOrder.body.orderId}/confirm`).query({ tenantId }).send({}),
+        request(app).post(`/store/orders/${secondOrder.body.orderId}/confirm`).query({ tenantId }).send({})
+      ]);
+      expect(confirmations.map(result => result.status).sort()).toEqual([200, 409]);
+      expect(confirmations.find(result => result.status === 409)?.body).toEqual({ error: "insufficient_stock" });
+      expect(confirmations.find(result => result.status === 200)?.body).toEqual({ status: "confirmed" });
+
       const stock = await adminPool.query<{ stock_quantity: number }>("SELECT stock_quantity FROM products WHERE tenant_id = $1 AND product_id = $2::uuid", [tenantA, productId]);
       expect(stock.rows).toEqual([{ stock_quantity: 0 }]);
       const reservations = await adminPool.query<{ count: string }>("SELECT count(*)::text AS count FROM rinovyx_order_stock_reservations WHERE tenant_id = $1 AND product_id = $2::uuid AND released_at IS NULL", [tenantA, productId]);
       expect(reservations.rows[0]?.count).toBe("1");
       const events = await adminPool.query<{ count: string }>("SELECT count(*)::text AS count FROM rinovyx_inventory_events WHERE tenant_id = $1 AND product_id = $2::uuid AND reason = $3", [tenantA, productId, "order_reservation"]);
       expect(events.rows[0]?.count).toBe("1");
+      const snapshots = await adminPool.query<{ count: string }>("SELECT count(*)::text AS count FROM rinovyx_order_financial_snapshots WHERE tenant_id = $1 AND order_id = ANY($2::uuid[])", [tenantA, [firstOrder.body.orderId, secondOrder.body.orderId]]);
+      expect(snapshots.rows[0]?.count).toBe("1");
     } finally { await core.stop(); }
   });
 
