@@ -110,6 +110,23 @@ export interface RinovyxSellerStoreCapabilityPort {
    * Read the bounded seller catalogue through the same live authorized tenant
    * transaction. The request's tenant selector is never accepted by this port.
    */
+  readStorefront(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal
+  ): Promise<RinovyxStorefrontRecord | null>;
+  configureStorefront(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    slug: string
+  ): Promise<"not_found" | "not_editable" | "updated">;
+  publishStorefront(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal
+  ): Promise<RinovyxStorefrontPublishResult>;
+  unpublishStorefront(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal
+  ): Promise<{ readonly updated: boolean; readonly slug: string | null }>;
   readProducts(
     transaction: TenantTransaction,
     principal: AuthenticatedPrincipal,
