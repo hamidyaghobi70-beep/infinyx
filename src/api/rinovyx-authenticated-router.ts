@@ -55,7 +55,7 @@ export function createRinovyxAuthenticatedApiRouter(
   router.use(createRinovyxGrowthRouter(pool));
   router.use(createRinovyxStoreRouter(pool, sellerStoreCapability));
   router.use(createRinovyxInventoryRouter(pool));
-  router.use(createRinovyxFulfillmentRouter(pool));
+  router.use(createRinovyxFulfillmentRouter(pool, orderReadCapability));
   router.use(createRinovyxCustomerRouter(pool));
   router.use(createRinovyxFollowUpRouter(pool));
   router.use(createRinovyxOrderRouter(pool, orderReadCapability));
