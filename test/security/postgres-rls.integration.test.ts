@@ -3,6 +3,8 @@ import express from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Pool } from "pg";
+import { CoreEngine } from "../../src/core/core-engine.js";
+import { createRinovyxOrderInventoryCapability } from "../../src/core/rinovyx-order-inventory-capability.js";
 import { createPostgresPool } from "../../src/persistence/postgres-pool.js";
 import { assertRinovyxSchemaReady } from "../../src/persistence/rinovyx-schema-readiness.js";
 import { createTenantSqlPool } from "../../src/persistence/postgres-pool-adapter.js";
@@ -1685,6 +1687,43 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const cancelled = await request(app).post(`/store/orders/${cancelledDraft.body.orderId}/cancel`)
       .query({ tenantId: tenantA }).send({});
     expect(cancelled.status).toBe(200);
+  });
+
+  it("serializes two concurrent order reservations for the final stock unit in PostgreSQL", async () => {
+    const principal = await createTestPrincipal({ issuer: "https://issuer.infinyx.test", audience: "infinyx-test", subject: "rinovyx-order-inventory-concurrency", userId: adminUserId });
+    const app = express();
+    app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(appPool));
+    app.use(createRinovyxOrderRouter(appPool));
+    const product = await request(app).post("/store/products").query({ tenantId: tenantA })
+      .send({ name: "Concurrent final-stock item", sku: "CONCURRENT-" + randomUUID(), price: "9.99", stockQuantity: 1 });
+    expect(product.status, JSON.stringify(product.body)).toBe(201);
+    const productId = product.body.productId as string;
+    const firstOrder = await request(app).post("/store/orders").query({ tenantId: tenantA })
+      .send({ notes: "Concurrent reservation A", items: [{ productId, quantity: 1 }] });
+    const secondOrder = await request(app).post("/store/orders").query({ tenantId: tenantA })
+      .send({ notes: "Concurrent reservation B", items: [{ productId, quantity: 1 }] });
+    expect(firstOrder.status, JSON.stringify(firstOrder.body)).toBe(201);
+    expect(secondOrder.status, JSON.stringify(secondOrder.body)).toBe(201);
+    const core = new CoreEngine();
+    const capability = createRinovyxOrderInventoryCapability();
+    core.register({ id: "rinovyx-order-fulfillment", version: "1.0.0" });
+    core.register(capability.module);
+    await core.initialize();
+    await core.start();
+    try {
+      const reserve = (orderId: string) => withTenantTransaction(createTenantSqlPool(appPool), principal, tenantA,
+        transaction => capability.port.reserveOrderInventory(transaction, principal, orderId));
+      const results = await Promise.all([reserve(firstOrder.body.orderId as string), reserve(secondOrder.body.orderId as string)]);
+      expect(results.sort()).toEqual(["insufficient_stock", "reserved"]);
+      const stock = await adminPool.query<{ stock_quantity: number }>("SELECT stock_quantity FROM products WHERE tenant_id = $1 AND product_id = $2::uuid", [tenantA, productId]);
+      expect(stock.rows).toEqual([{ stock_quantity: 0 }]);
+      const reservations = await adminPool.query<{ count: string }>("SELECT count(*)::text AS count FROM rinovyx_order_stock_reservations WHERE tenant_id = $1 AND product_id = $2::uuid AND released_at IS NULL", [tenantA, productId]);
+      expect(reservations.rows[0]?.count).toBe("1");
+      const events = await adminPool.query<{ count: string }>("SELECT count(*)::text AS count FROM rinovyx_inventory_events WHERE tenant_id = $1 AND product_id = $2::uuid AND reason = $3", [tenantA, productId, "order_reservation"]);
+      expect(events.rows[0]?.count).toBe("1");
+    } finally { await core.stop(); }
   });
 
   it("discovers only the verified user's active Stores under real PostgreSQL RLS", async () => {
