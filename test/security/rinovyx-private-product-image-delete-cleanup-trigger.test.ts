@@ -8,7 +8,7 @@ describe("RINOVYX private product image delete cleanup migration 097", () => {
   function sqlText(): string {
     const statements: string[] = [];
     migration.up({ sql: (statement: string) => statements.push(statement) });
-    return statements.join("\\n");
+    return statements.join("\n");
   }
 
   it("enqueues image objects after metadata deletion, including product cascades", () => {
