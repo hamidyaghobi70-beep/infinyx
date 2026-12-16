@@ -2118,8 +2118,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       const rejected = await request(tenantAApp).post(`/store/orders/${orderId}/cancel`)
         .query({ tenantId: tenantA })
         .send({});
-      expect(rejected.status).toBe(409);
-      expect(rejected.body).toEqual({ error: "order_transition_not_allowed" });
+      expect(rejected.status).toBe(404);
+      expect(rejected.body).toEqual({ error: "order_not_found" });
 
       const afterAttack = await adminPool.query<{
         stock_quantity: number;
