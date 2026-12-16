@@ -1,6 +1,7 @@
 import { app as defaultApp } from "./api/app.js";
 import { createRinovyxAuthenticatedApiApp } from "./api/rinovyx-app.js";
 import { createPrivateAlphaCore } from "./core/private-alpha-core.js";
+import { createRinovyxBusinessReadinessModules } from "./core/rinovyx-business-readiness-modules.js";
 import { loadConfig } from "./core/config.js";
 import { logger } from "./core/logger.js";
 import { startServerRuntime } from "./core/server-runtime.js";
@@ -66,8 +67,12 @@ try {
     core.register({
       id: "rinovyx-postgres-pool",
       version: "1.0.0",
+      dependencies: ["audit-persistence"],
       stop: () => closePostgresPool!()
     });
+    for (const module of createRinovyxBusinessReadinessModules(pool)) {
+      core.register(module);
+    }
   }
 
   await startServerRuntime({
