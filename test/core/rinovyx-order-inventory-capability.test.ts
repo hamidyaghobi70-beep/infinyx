@@ -161,6 +161,31 @@ describe("RINOVYX Core order-inventory capability", () => {
     await core.stop();
   });
 
+  it("preserves a seller-disabled product status when releasing reserved stock", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxOrderInventoryCapability();
+    registerModules(core, capability);
+    await core.initialize();
+    await core.start();
+
+    const db = database({
+      orderStatus: "confirmed",
+      products: [{
+        product_id: productId, stock_quantity: 2,
+        availability_status: "inactive", archived_at: null
+      }],
+      reservations: [{ product_id: productId, quantity: 5 }]
+    });
+    const result = await withTenantTransaction(db.pool, principal, tenantId, tx =>
+      capability.port.releaseOrderInventory(tx, principal, orderId)
+    );
+
+    expect(result).toBe("released");
+    expect(db.stock.get(productId)?.stock_quantity).toBe(7);
+    expect(db.stock.get(productId)?.availability_status).toBe("inactive");
+    await core.stop();
+  });
+
   it("does not release inventory for a missing or non-cancellable order", async () => {
     const core = new CoreEngine();
     const capability = createRinovyxOrderInventoryCapability();
