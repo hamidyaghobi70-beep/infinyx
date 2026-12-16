@@ -3628,6 +3628,57 @@ const fixtureClient = await adminPool.connect();
     expect(finalStatement.body.statements).toEqual(expect.arrayContaining([
       expect.objectContaining({ statement_id: statementId, state: "settled" })
     ]));
+
+    // A separately authenticated owner of Tenant B must not read or assess
+    // Tenant A's order or financial records through the composed API.
+    const tenantBOwnerId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1::uuid)", [tenantBOwnerId]);
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'owner')`,
+      [tenantB, tenantBOwnerId]
+    );
+    const tenantBPrincipal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-revenue-flow-tenant-b-owner",
+      userId: tenantBOwnerId
+    });
+    const tenantBApp = express();
+    tenantBApp.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = tenantBPrincipal;
+      next();
+    });
+    tenantBApp.use(express.json());
+    tenantBApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+
+    const foreignOrderRead = await request(tenantBApp)
+      .get(`/api/store/orders/${orderId}`).query({ tenantId: tenantB });
+    expect(foreignOrderRead.status).toBe(404);
+
+    const foreignAssessmentAttempt = await request(tenantBApp)
+      .post(`/api/commission/orders/${orderId}/assess`)
+      .query({ tenantId: tenantB }).send({});
+    expect(foreignAssessmentAttempt.status).toBe(404);
+
+    const tenantBStatements = await request(tenantBApp)
+      .get("/api/commission/statements").query({ tenantId: tenantB });
+    expect(tenantBStatements.status).toBe(200);
+    expect(tenantBStatements.body.statements).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ statement_id: statementId })])
+    );
+
+    const tenantAFinancialState = await adminPool.query<{
+      assessment_count: number; ledger_count: number;
+    }>(
+      `SELECT
+         (SELECT count(*)::int FROM rinovyx_commission_assessments
+           WHERE tenant_id = $1 AND order_id = $2::uuid) AS assessment_count,
+         (SELECT count(*)::int FROM rinovyx_financial_ledger
+           WHERE tenant_id = $1 AND reference_id IN ($2::uuid, $3::uuid)) AS ledger_count`,
+      [tenantA, orderId, assessment.assessment_id]
+    );
+    expect(tenantAFinancialState.rows[0]).toEqual({ assessment_count: 1, ledger_count: 1 });
   });
 
 
