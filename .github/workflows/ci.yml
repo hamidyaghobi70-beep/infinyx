@@ -546,6 +546,7 @@ jobs:
             -e PGUSER=postgres \
             -e PGPASSWORD=postgres \
             -e PGDATABASE=postgres \
+            -e CI=true \
             -e NODE_ENV=test \
             -e SOURCE_TEST_DATABASE_NAME=infinyx_backup_source \
             -e RESTORE_TEST_DATABASE_NAME=infinyx_backup_restore \
