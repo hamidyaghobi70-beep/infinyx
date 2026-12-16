@@ -318,6 +318,23 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(crossTenantUpload.status).toBe(404);
       expect(crossTenantUpload.body).toEqual({ error: "product_not_found" });
       expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "PUT", "HEAD", "DELETE", "PUT", "HEAD", "DELETE", "GET", "GET", "GET"]);
+
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        const rateLimitWarmup = await request(app)
+          .post(`/store/products/${productId}/image`)
+          .query({ tenantId: tenantA })
+          .set("Content-Type", "text/plain")
+          .send("not-an-image");
+        expect(rateLimitWarmup.status).toBe(415);
+      }
+      const rateLimitedUpload = await request(app)
+        .post(`/store/products/${productId}/image`)
+        .query({ tenantId: tenantA })
+        .set("Content-Type", "text/plain")
+        .send("not-an-image");
+      expect(rateLimitedUpload.status).toBe(429);
+      expect(rateLimitedUpload.body).toEqual({ error: "product_image_rate_limited" });
+      expect(rateLimitedUpload.headers["retry-after"]).toBe("60");
     } finally {
       vi.unstubAllGlobals();
       await adminPool.query(
