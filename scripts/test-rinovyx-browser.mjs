@@ -11,10 +11,16 @@ const html = await readFile(new URL("../public/index.html", import.meta.url), "u
 const financeHtml = await readFile(new URL("../public/platform-finance.html", import.meta.url), "utf8");
 const companionHtml = await readFile(new URL("../public/companion.html", import.meta.url), "utf8");
 const companionJs = await readFile(new URL("../public/companion.js", import.meta.url), "utf8");
+const companionPortrait = await readFile(new URL("../public/images/rinovyx-hamid-hana.jpg.base64", import.meta.url), "utf8");
 const sellerPanelCss = await readFile(new URL("../public/rinovyx-seller-panel.css", import.meta.url), "utf8");
 const sellerNavigationJs = await readFile(new URL("../public/rinovyx-seller-navigation.js", import.meta.url), "utf8");
 const server = createServer((request, response) => {
   const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+  if (pathname === "/images/rinovyx-hamid-hana.jpg.base64") {
+    response.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" });
+    response.end(companionPortrait);
+    return;
+  }
   if (pathname === "/companion.js") {
     response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'" });
     response.end(companionJs);
@@ -35,7 +41,7 @@ const server = createServer((request, response) => {
   if (pathname === "/companion") {
     headers["referrer-policy"] = "no-referrer";
     headers["x-content-type-options"] = "nosniff";
-    headers["content-security-policy"] = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+    headers["content-security-policy"] = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
   }
   response.writeHead(200, headers);
   response.end(content);
@@ -1053,7 +1059,7 @@ try {
     await editor.context.close();
   }
 
-  // Ario and Rina companion chat uses the authenticated session bootstrap, CSRF, and safe text rendering.
+  // Hamid and Hana companion chat uses the authenticated session bootstrap, CSRF, and safe text rendering.
   {
     const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
     const page = await context.newPage();
@@ -1067,26 +1073,37 @@ try {
       const body = request.postDataJSON();
       turns.push({ method: request.method(), body, csrf: request.headers()["x-infinyx-csrf"] ?? "" });
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
-        characterId: body.characterId, characterName: body.characterId === "ario" ? "آریو" : "رینا",
-        intent: "small_talk", matched: true, reply: body.characterId === "ario" ? "پاسخ آریو" : "پاسخ رینا",
+        characterId: body.characterId, characterName: body.characterId === "ario" ? "حمید" : "هانا",
+        intent: "small_talk", matched: true, reply: body.characterId === "ario" ? "پاسخ حمید" : "پاسخ هانا",
         engine: "local-rules"
       }) });
     });
     await page.goto(origin + "/companion");
     await page.locator("#chat").waitFor({ state: "visible" });
+    await page.locator("[data-companion-portrait]").first().waitFor({ state: "visible" });
+    const portraitSources = await page.locator("[data-companion-portrait]").evaluateAll(images => images.map(image => image.getAttribute("src")));
+    assert.equal(portraitSources.length, 2, "both companion cards must render the approved shared portrait");
+    assert.ok(portraitSources.every(source => source?.startsWith("data:image/jpeg;base64,")), "portrait must be loaded as a JPEG data URL");
+    assert.equal(portraitSources[0], portraitSources[1], "Hamid and Hana must use the exact same source image");
+    assert.equal(await page.locator("#voiceInputButton").isVisible(), true);
+    assert.equal(await page.locator("#voiceOutputToggle").isVisible(), true);
+    await page.locator("#voiceOutputToggle").check();
+    assert.equal(await page.locator("#voiceOutputToggle").isChecked(), true);
+    await page.locator("#voiceOutputToggle").uncheck();
+    assert.equal(await page.locator("#voiceOutputToggle").isChecked(), false);
     assert.equal(await page.locator('[data-character="rina"]').getAttribute("aria-pressed"), "true");
     await page.locator('[data-character="ario"]').click();
-    assert.equal(await page.locator("#chatTitle").textContent(), "گفت‌وگو با آریو");
+    assert.equal(await page.locator("#chatTitle").textContent(), "گفت‌وگو با حمید");
     const hostileText = '<img src=x onerror=alert(1)>';
     await page.locator("#messageInput").fill(hostileText);
     await page.locator("#sendButton").click();
-    await page.getByText("پاسخ آریو", { exact: true }).waitFor();
+    await page.getByText("پاسخ حمید", { exact: true }).waitFor();
     assert.equal(await page.locator("#messages img").count(), 0, "user text must never be interpreted as HTML");
     assert.equal(await page.getByText(hostileText, { exact: true }).count(), 1);
     await page.locator('[data-character="rina"]').click();
-    await page.locator("#messageInput").fill("سلام رینا");
+    await page.locator("#messageInput").fill("سلام هانا");
     await page.locator("#sendButton").click();
-    await page.getByText("پاسخ رینا", { exact: true }).waitFor();
+    await page.getByText("پاسخ هانا", { exact: true }).waitFor();
     assert.deepEqual(turns.map(turn => turn.body.characterId), ["ario", "rina"]);
     assert.ok(turns.every(turn => turn.method === "POST" && turn.csrf === "companion-browser-csrf"));
     assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
@@ -1110,7 +1127,7 @@ try {
       await route.fulfill(attempts === 1
         ? { status: 503, contentType: "application/json", body: JSON.stringify({ error: "temporary" }) }
         : { status: 200, contentType: "application/json", body: JSON.stringify({
-            characterId: "rina", characterName: "رینا", intent: "small_talk",
+            characterId: "rina", characterName: "هانا", intent: "small_talk",
             matched: true, reply: "پاسخ پس از تلاش دوباره", engine: "local-rules"
           }) });
     });
@@ -1127,7 +1144,7 @@ try {
     await context.close();
   }
 
-  console.log("RINOVYX browser E2E passed: companion Ario/Rina chat, CSRF, safe text rendering, mobile layout, seller workspace, sales assistant, commission workflow, isolated platform finance queue, verify/reject UI, CSRF, MFA step-up, permission-denied and responsive RTL states.");
+  console.log("RINOVYX browser E2E passed: companion Hamid/Hana chat, CSRF, safe text rendering, mobile layout, seller workspace, sales assistant, commission workflow, isolated platform finance queue, verify/reject UI, CSRF, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));

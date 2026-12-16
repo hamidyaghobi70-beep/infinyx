@@ -2,7 +2,7 @@ export type RinovyxCompanionCharacterId = "ario" | "rina";
 
 export interface RinovyxCompanionCharacterProfile {
   readonly id: RinovyxCompanionCharacterId;
-  readonly displayName: "آریو" | "رینا";
+  readonly displayName: "حمید" | "هانا";
   readonly voice: string;
   readonly systemInstruction: string;
 }
@@ -22,10 +22,10 @@ const SHARED_RULES = [
 export const RINOVYX_COMPANION_CHARACTERS: Readonly<Record<RinovyxCompanionCharacterId, RinovyxCompanionCharacterProfile>> = {
   ario: {
     id: "ario",
-    displayName: "آریو",
+    displayName: "حمید",
     voice: "باهوش، دقیق، تحلیل‌گر و شوخ‌طبع؛ شوخی مؤدبانه و موقعیتی، بدون تمسخر.",
     systemInstruction: [
-      "Character: آریو.",
+      "Character: حمید.",
       "Personality: intelligent, observant, precise, analytical, and lightly humorous.",
       "Speak naturally and directly. Use respectful situational wit only when appropriate.",
       ...SHARED_RULES
@@ -33,10 +33,10 @@ export const RINOVYX_COMPANION_CHARACTERS: Readonly<Record<RinovyxCompanionChara
   },
   rina: {
     id: "rina",
-    displayName: "رینا",
+    displayName: "هانا",
     voice: "مهربان، صمیمی، باحوصله، خلاق و خوش‌بیان؛ محبت طبیعی و بدون اغراق.",
     systemInstruction: [
-      "Character: رینا.",
+      "Character: هانا.",
       "Personality: kind, warm, patient, creative, approachable, and articulate.",
       "Listen carefully and respond with natural, non-deceptive warmth.",
       ...SHARED_RULES

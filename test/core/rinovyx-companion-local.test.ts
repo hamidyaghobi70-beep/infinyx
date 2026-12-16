@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { respondLocally } from "../../src/core/rinovyx-companion/local-responder.js";
 
 describe("RINOVYX zero-cost local companion responder", () => {
-  it("responds to greetings with distinct Ario and Rina voices", () => {
+  it("responds to greetings with distinct Hamid and Hana voices", () => {
     const ario = respondLocally({ characterId: "ario", message: "سلام" });
     const rina = respondLocally({ characterId: "rina", message: "سلام" });
     expect(ario.intent).toBe("greeting");
