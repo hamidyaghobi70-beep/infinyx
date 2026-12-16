@@ -505,3 +505,40 @@ jobs:
       - name: Run disposable Keycloak, BFF, and PostgreSQL session integration
         run: npm run test:keycloak
 
+
+  postgres-backup-restore-rehearsal:
+    name: PostgreSQL Disposable Backup and Restore Rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+      NODE_ENV: test
+      SOURCE_TEST_DATABASE_NAME: infinyx_backup_source
+      RESTORE_TEST_DATABASE_NAME: infinyx_backup_restore
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Run isolated pg_dump and pg_restore rehearsal
+        run: bash scripts/test-postgres-backup-restore.sh
