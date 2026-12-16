@@ -57,7 +57,7 @@ function snapshotCoreEngineOptions(value: unknown): CoreEngineOptions {
 
 function captureEventBusMethod(
   target: unknown,
-  name: "subscribe" | "publish" | "publishIfSubscribed" | "hasSubscribers",
+  name: "subscribe" | "publish" | "publishIfSubscribed" | "hasSubscribers" | "closeAndDrain",
   optional = false
 ): ((...args: unknown[]) => unknown) | undefined {
   if ((typeof target !== "object" && typeof target !== "function") ||
@@ -94,6 +94,7 @@ function snapshotEventBusPort(value: unknown): EventBusPort {
   const publish = captureEventBusMethod(value, "publish") as EventBusPort["publish"];
   const publishIfSubscribed = captureEventBusMethod(value, "publishIfSubscribed", true);
   const hasSubscribers = captureEventBusMethod(value, "hasSubscribers", true);
+  const closeAndDrain = captureEventBusMethod(value, "closeAndDrain", true);
   return Object.freeze({
     subscribe: <TPayload>(type: string, handler: EventHandler<TPayload>) =>
       Reflect.apply(subscribe, value, [type, handler]) as () => void,
@@ -106,6 +107,10 @@ function snapshotEventBusPort(value: unknown): EventBusPort {
     ...(hasSubscribers
       ? { hasSubscribers: (type: string) =>
           Reflect.apply(hasSubscribers, value, [type]) as boolean }
+      : {}),
+    ...(closeAndDrain
+      ? { closeAndDrain: () =>
+          Reflect.apply(closeAndDrain, value, []) as Promise<void> }
       : {})
   });
 }
@@ -331,11 +336,15 @@ export class CoreEngine {
     // Signal modules and close protected-handler admission synchronously.
     this.shutdownController.abort("core_shutdown");
     const protectedOperationDrain = this.protectedOperationExecutor.closeAdmissionAndDrain();
+    // Close event admission synchronously with protected-operation admission.
+    // Custom EventBus adapters without this optional lifecycle capability remain
+    // responsible for their own delivery-drain guarantees.
+    const eventDispatchDrain = this.events.closeAndDrain?.() ?? Promise.resolve();
     // Install the shared promise before invoking shutdown hooks. Module cleanup
-    // cannot begin until policy shutdown and admitted handlers have settled.
+    // cannot begin until policy, protected handlers, and admitted event deliveries settle.
     const stopPromise = this.installStopPromise(() => {
       const policyShutdown = this.beginPolicyShutdown();
-      return this.performStop(policyShutdown, protectedOperationDrain, shutdownDeadlineAt);
+      return this.performStop(policyShutdown, protectedOperationDrain, eventDispatchDrain, shutdownDeadlineAt);
     });
     return stopPromise;
   }
@@ -383,10 +392,12 @@ export class CoreEngine {
   private async performStop(
     policyShutdown: Promise<void>,
     protectedOperationDrain: Promise<void>,
+    eventDispatchDrain: Promise<void>,
     deadlineAt: number
   ): Promise<void> {
     let policySettled = false;
     let drainSettled = false;
+    let eventDrainSettled = false;
     const policyWork = policyShutdown.then(
       () => { policySettled = true; },
       (error: unknown) => { policySettled = true; throw error; }
@@ -395,22 +406,31 @@ export class CoreEngine {
       () => { drainSettled = true; },
       (error: unknown) => { drainSettled = true; throw error; }
     );
+    const eventWork = eventDispatchDrain.then(
+      () => { eventDrainSettled = true; },
+      (error: unknown) => { eventDrainSettled = true; throw error; }
+    );
     let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
-        Promise.all([policyWork, drainWork]),
+        Promise.all([policyWork, drainWork, eventWork]),
         new Promise<never>((_resolve, reject) => {
           deadlineTimer = setTimeout(() => {
             const policyPending = !policySettled;
             const drainPending = !drainSettled;
+            const eventPending = !eventDrainSettled;
             const policyTimedOut = policyPending;
+            const code = policyTimedOut ? "POLICY_SHUTDOWN_TIMEOUT" :
+              drainPending ? "PROTECTED_OPERATION_DRAIN_TIMEOUT" : "EVENT_DISPATCH_DRAIN_TIMEOUT";
             reject(new CoreError(
-              policyTimedOut ? "POLICY_SHUTDOWN_TIMEOUT" : "PROTECTED_OPERATION_DRAIN_TIMEOUT",
+              code,
               policyTimedOut
                 ? "Policy evaluations did not settle before the shared shutdown deadline; module cleanup was not started."
                 : drainPending
                   ? "Protected-operation handlers did not settle before the shared shutdown deadline; module cleanup was not started."
-                  : "Shutdown work did not settle before the shared deadline; module cleanup was not started."
+                  : eventPending
+                    ? "Event handlers did not settle before the shared shutdown deadline; module cleanup was not started."
+                    : "Shutdown work did not settle before the shared deadline; module cleanup was not started."
             ));
           }, Math.max(0, deadlineAt - performance.now()));
         })
@@ -422,7 +442,9 @@ export class CoreEngine {
         error.code === "POLICY_SHUTDOWN_TIMEOUT";
       const policyRuntimeUnresolved = error instanceof CoreError &&
         error.code === "POLICY_RUNTIME_UNRESOLVED";
-      const unresolved = drainTimedOut || policyShutdownTimedOut || policyRuntimeUnresolved;
+      const eventDrainTimedOut = error instanceof CoreError &&
+        error.code === "EVENT_DISPATCH_DRAIN_TIMEOUT";
+      const unresolved = drainTimedOut || policyShutdownTimedOut || policyRuntimeUnresolved || eventDrainTimedOut;
       this.lifecycle = unresolved ? "unresolved" : "failed";
       if (unresolved) throw error;
       throw new CoreError(
