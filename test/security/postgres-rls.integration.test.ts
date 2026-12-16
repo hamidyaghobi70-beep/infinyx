@@ -1781,7 +1781,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
       const confirmations = await Promise.all(orderIds.map(orderId =>
         request(sellerApp).post(`/store/orders/${orderId}/confirm`)
-          .query({ tenantId: tenantA }).send({})
+          .query({ tenantId: tenantA }).send({ confirmSubtotalOnly: true })
       ));
       expect(confirmations.map(result => result.status).sort()).toEqual([200, 409]);
       expect(confirmations.find(result => result.status === 409)?.body).toEqual({ error: "insufficient_stock" });
