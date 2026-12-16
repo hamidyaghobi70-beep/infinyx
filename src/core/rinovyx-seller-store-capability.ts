@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { AuthenticatedPrincipal } from "./authenticated-principal.js";
 import type { CoreModule } from "./contracts.js";
 import { isRinovyxProductCategoryCode } from "./rinovyx-product-categories.js";
+import { isValidRinovyxStorefrontSlug } from "./rinovyx-storefront-host.js";
 import {
   getTenantTransactionContext,
   type TenantTransaction
@@ -70,6 +71,23 @@ export interface RinovyxSellerStoreProfileUpdate {
   readonly field: RinovyxSellerStoreProfileUpdateField;
   readonly value: string | number | null;
 }
+
+export interface RinovyxStorefrontRecord {
+  readonly storefront_slug: string | null;
+  readonly storefront_status: "draft" | "published" | "suspended";
+  readonly storefront_published_at: Date | string | null;
+}
+
+export type RinovyxStorefrontPublishResult =
+  | "not_found"
+  | "slug_required"
+  | "already_published"
+  | "not_publishable"
+  | "currency_required"
+  | "policy_acceptance_required"
+  | "products_required"
+  | "product_categories_required"
+  | { readonly outcome: "published"; readonly slug: string };
 
 export interface RinovyxSellerStoreCapabilityPort {
   /**
@@ -220,6 +238,86 @@ export function createRinovyxSellerStoreCapability(): {
         values
       );
       return rows.length === 1;
+    },
+    async readStorefront(transaction: TenantTransaction, principal: AuthenticatedPrincipal) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      const rows = await transaction.query<RinovyxStorefrontRecord>(
+        "SELECT storefront_slug, storefront_status, storefront_published_at FROM tenants WHERE id = $1",
+        [context.tenantId]
+      );
+      return rows[0] ?? null;
+    },
+    async configureStorefront(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      slug: string
+    ) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      if (!isValidRinovyxStorefrontSlug(slug)) throw new TypeError("Storefront slug is invalid.");
+      const rows = await transaction.query<{ storefront_status: string }>(
+        "SELECT storefront_status FROM tenants WHERE id = $1 FOR UPDATE", [context.tenantId]
+      );
+      if (!rows[0]) return "not_found" as const;
+      if (rows[0].storefront_status !== "draft") return "not_editable" as const;
+      const updated = await transaction.query<{ storefront_slug: string }>(
+        "UPDATE tenants SET storefront_slug = $1 WHERE id = $2 AND storefront_status = 'draft' RETURNING storefront_slug",
+        [slug, context.tenantId]
+      );
+      return updated.length === 1 ? "updated" as const : "not_editable" as const;
+    },
+    async publishStorefront(transaction: TenantTransaction, principal: AuthenticatedPrincipal) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      const stores = await transaction.query<{
+        storefront_slug: string | null;
+        storefront_status: string;
+        currency_code: string | null;
+      }>(
+        "SELECT storefront_slug, storefront_status, currency_code FROM tenants WHERE id = $1 FOR UPDATE",
+        [context.tenantId]
+      );
+      const store = stores[0];
+      if (!store) return "not_found" as const;
+      if (!store.storefront_slug || !isValidRinovyxStorefrontSlug(store.storefront_slug)) {
+        return "slug_required" as const;
+      }
+      if (store.storefront_status === "published") return "already_published" as const;
+      if (store.storefront_status !== "draft") return "not_publishable" as const;
+      if (!store.currency_code) return "currency_required" as const;
+      const acceptances = await transaction.query<{ policy_version: string }>(
+        "SELECT policy_version FROM rinovyx_store_commission_policy_acceptances WHERE tenant_id = $1 AND policy_version = $2",
+        [context.tenantId, "pilot-2026-12-v3"]
+      );
+      if (acceptances.length !== 1) return "policy_acceptance_required" as const;
+      const products = await transaction.query<{ active_count: number; unclassified_count: number }>(
+        `SELECT count(*)::int AS active_count,
+                count(*) FILTER (WHERE category_code IS NULL)::int AS unclassified_count
+           FROM products WHERE tenant_id = $1 AND archived_at IS NULL`,
+        [context.tenantId]
+      );
+      const activeCount = Number(products[0]?.active_count ?? 0);
+      const unclassifiedCount = Number(products[0]?.unclassified_count ?? 0);
+      if (!Number.isSafeInteger(activeCount) || !Number.isSafeInteger(unclassifiedCount)) {
+        throw new Error("Storefront publication evidence is invalid.");
+      }
+      if (activeCount < 1) return "products_required" as const;
+      if (unclassifiedCount > 0) return "product_categories_required" as const;
+      await transaction.query(
+        "UPDATE tenants SET storefront_status = 'published', storefront_published_at = now() WHERE id = $1",
+        [context.tenantId]
+      );
+      return { outcome: "published" as const, slug: store.storefront_slug };
+    },
+    async unpublishStorefront(transaction: TenantTransaction, principal: AuthenticatedPrincipal) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      const rows = await transaction.query<{ storefront_slug: string | null }>(
+        "UPDATE tenants SET storefront_status = 'draft', storefront_published_at = NULL WHERE id = $1 AND storefront_status = 'published' RETURNING storefront_slug",
+        [context.tenantId]
+      );
+      return { updated: rows.length === 1, slug: rows[0]?.storefront_slug ?? null };
     },
     async readProducts(
       transaction: TenantTransaction,
