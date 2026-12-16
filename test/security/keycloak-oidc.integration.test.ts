@@ -5,10 +5,6 @@ import express from "express";
 import { Pool } from "pg";
 import { createAuthenticatedApiApp } from "../../src/api/authenticated-app.js";
 import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authenticated-router.js";
-import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js";
-import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
-import { createRinovyxFollowUpRouter } from "../../src/api/rinovyx-follow-up-router.js";
-import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
 import { getAuthenticatedPrincipal } from "../../src/core/authenticated-principal.js";
 import { getSessionAccessToken } from "../../src/web/oidc-bff.js";
 import { PostgresOidcLoginTransactionStore } from "../../src/web/oidc-login-transactions.js";
@@ -198,10 +194,8 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       const sessionEncryptionKey = randomBytes(32);
       const transactionEncryptionKey = randomBytes(32);
       const router = express.Router();
-      router.use(createRinovyxStoreRouter(pool));
-      router.use(createRinovyxCustomerRouter(pool));
-      router.use(createRinovyxFollowUpRouter(pool));
-      router.use(createRinovyxOrderRouter(pool));
+      // Exercise the real authenticated API composition only. The BFF below
+      // supplies the production session principal and CSRF boundary.
       router.use(createRinovyxAuthenticatedApiRouter(pool));
         router.get("/protected-test", (request, response) => {
         const principal = getAuthenticatedPrincipal(request);
