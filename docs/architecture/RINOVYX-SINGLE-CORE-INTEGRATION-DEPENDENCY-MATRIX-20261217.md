@@ -56,7 +56,7 @@ The #298 comparison against #297 reports exactly these six additional changed pa
 Canonical character IDs for the product are:
 
 - `hamid`: analytical and evidence-first assistant profile.
-- `haniyeh`: marketing/content profile for the single bounded V1 marketing capability.
+- `hanieh`: marketing/content profile for the single bounded V1 marketing capability (display name: Haniyeh).
 - `rina`: conversational guidance profile.
 
 Character profiles are presentation and behavior configuration only. They must never grant authorization, choose a tenant, bypass policy, or own privileged tools. Principal, tenant transaction, permission, consent, audit and cancellation are resolved by the authenticated host/Core boundary.
@@ -90,7 +90,7 @@ No production or staging database was accessed. No migration was executed. No de
 
 The first identity slice now adds:
 
-- `src/core/rinovyx-character-contract.ts`: canonical `hamid`, `haniyeh`, and `rina` profile registry, explicit historical selector aliases (`ario` → `hamid`, `hana` → `haniyeh`), virtual-character disclosure, and a host-only authorization declaration.
+- `src/core/rinovyx-character-contract.ts`: canonical `hamid`, `hanieh`, and `rina` profile registry, explicit historical selector aliases (`ario` → `hamid`, `hana`/`haniyeh` → `hanieh`), virtual-character disclosure, and a host-only authorization declaration.
 - `src/api/rinovyx-companion-router.ts`: accepts canonical `hamid` while retaining `ario` as a request compatibility alias; responses identify Hamid canonically. Haniyeh remains outside the companion endpoint because marketing is a separate bounded capability.
 - `test/core/rinovyx-character-contract.test.ts` and updated `test/api/rinovyx-companion-router.test.ts`: cover the three identities, legacy mapping, separation of marketing from companion, and non-privileged character boundaries.
 
