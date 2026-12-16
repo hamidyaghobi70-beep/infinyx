@@ -143,10 +143,16 @@ describe("RINOVYX canonical product image engine", () => {
       reason: "decode_failed"
     });
 
-    const animated = canonicalWebp();
+    const animated = Buffer.alloc(44);
+    animated.write("RIFF", 0, "ascii");
+    animated.writeUInt32LE(36, 4);
+    animated.write("WEBP", 8, "ascii");
     animated.write("VP8X", 12, "ascii");
     animated.writeUInt32LE(10, 16);
     animated[20] = 0x02;
+    animated.write("VP8L", 30, "ascii");
+    animated.writeUInt32LE(5, 34);
+    animated[38] = 0x2f;
     const animatedCodec = codecFor([
       { format: "png", width: 100, height: 100 },
       { format: "webp", width: 100, height: 100 }
