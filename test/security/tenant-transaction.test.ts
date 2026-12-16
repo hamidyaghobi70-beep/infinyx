@@ -93,6 +93,20 @@ describe("withTenantTransaction", () => {
     });
   });
 
+  it("does not expose verified transaction context after the transaction callback completes", async () => {
+    const db = fakeDatabase();
+    let captured: TenantTransaction | undefined;
+
+    await withTenantTransaction(db.pool, principal, "tenant-a", async (tx) => {
+      captured = tx;
+      expect(getTenantTransactionContext(tx, principal).tenantId).toBe("tenant-a");
+    });
+
+    expect(() => getTenantTransactionContext(captured!, principal))
+      .toThrow(TenantAuthorizationError);
+    expect(db.releaseCount).toBe(1);
+  });
+
   it("rejects a forged transaction object with copied or invented fields", () => {
     expect(() => getTenantTransactionContext({} as TenantTransaction))
       .toThrow(TenantAuthorizationError);
