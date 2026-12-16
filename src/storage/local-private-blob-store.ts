@@ -49,7 +49,7 @@ const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/u;
 
 function validateIdentifier(value: string, label: string): void {
   if (typeof value !== "string" || !IDENTIFIER.test(value)) {
-    throw new TypeError(\`\${label} is invalid.\`);
+    throw new TypeError(`${label} is invalid.`);
   }
 }
 
@@ -134,7 +134,7 @@ export function createLocalPrivateBlobStore(options: PrivateBlobStoreOptions) {
       await ensureRoot();
       const directory = await ensureTenantDirectory(input.tenantId);
       const target = metadataPath(root, input.tenantId, input.objectId);
-      const temporary = path.join(directory, \`.tmp-\${randomUUID()}\`);
+      const temporary = path.join(directory, `.tmp-${randomUUID()}`);
       const bytes = Buffer.from(input.bytes);
       const file = await open(temporary, "wx", 0o600);
       try {
