@@ -119,6 +119,11 @@ describe("RINOVYX canonical product image engine", () => {
     expect(readSupportedSourceWebpDimensions(source(0x10, vp8l, alph))).toBeNull();
     expect(readSupportedSourceWebpDimensions(source(0, vp8l, undefined, 1))).toBeNull();
 
+    const invalidLosslessVersion = source(0, vp8l);
+    invalidLosslessVersion[42] = 0x20;
+    expect(readSupportedSourceWebpDimensions(invalidLosslessVersion)).toBeNull();
+    expect(readSupportedSourceWebpDimensions(source(0x10, vp8, chunk("ALPH", Buffer.from([0xc0]))))).toBeNull();
+
     const canonicalExtended = source(0, vp8l);
     expect(isStructurallyValidCanonicalWebp(canonicalExtended)).toBe(true);
     canonicalExtended[21] = 1;
