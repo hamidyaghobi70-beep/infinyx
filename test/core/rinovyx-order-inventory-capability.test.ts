@@ -61,7 +61,7 @@ function database(options: {
         const ids = values?.[1] as string[];
         return { rows: ids.flatMap(id => stock.has(id) ? [stock.get(id)! as unknown as Row] : []), rowCount: ids.length };
       }
-      if (/UPDATE products\\s+SET stock_quantity/.test(sql)) {
+      if (/UPDATE products\s+SET stock_quantity/.test(sql)) {
         const [quantity, status, , id] = values ?? [];
         const product = stock.get(String(id));
         if (product) {
