@@ -85,7 +85,7 @@ describe("RINOVYX local companion API", () => {
     const tooLong = await request(app).post("/companion/turn")
       .send({ characterId: "rina", message: "ا".repeat(4001) });
     const control = await request(app).post("/companion/turn")
-      .send({ characterId: "rina", message: "سلام\\u0001" });
+      .send({ characterId: "rina", message: "سلام" + String.fromCharCode(1) });
     expect(tooLong.status).toBe(400);
     expect(control.status).toBe(400);
   });
