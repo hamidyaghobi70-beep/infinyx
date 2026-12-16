@@ -316,10 +316,12 @@ function isWorkerResponse(value: unknown): value is WorkerResponse {
 }
 
 function canonicalImageFromWorker(response: Extract<WorkerResponse, { ok: true }>): CanonicalProductImage {
-  // Buffer.from(base64) is intentionally permissive (it ignores invalid
-  // characters and accepts non-canonical encodings). Treat the child IPC
-  // payload as an untrusted serialization boundary and reject ambiguity.
-  if (response.bytesBase64.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/u.test(response.bytesBase64)) {
+  // Bound the encoded payload before regex evaluation or allocation. The
+  // decoded-length check below handles the final Base64 quantum precisely.
+  const maxEncodedLength = Math.ceil(RINOVYX_IMAGE_LIMITS.maxOutputBytes / 3) * 4;
+  if (response.bytesBase64.length > maxEncodedLength ||
+      response.bytesBase64.length % 4 !== 0 ||
+      !/^[A-Za-z0-9+/]*={0,2}$/u.test(response.bytesBase64)) {
     throw new ProductImageRejectedError("decode_failed");
   }
   const bytes = Buffer.from(response.bytesBase64, "base64");
