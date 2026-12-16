@@ -20,8 +20,8 @@ export async function createRinovyxAuthenticatedApiApp(
 ): Promise<Express> {
   const router = createRinovyxAuthenticatedApiRouter(
     options.pool,
-    options.oidc.platformFinanceMfaPolicy,
-    options.rateLimitHashKey
+    options.rateLimitHashKey,
+    options.oidc.platformFinanceMfaPolicy
   );
   const publicRouter = Router();
   publicRouter.use(createRinovyxPublicStorefrontRouter(options.pool));
