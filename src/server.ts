@@ -6,6 +6,8 @@ import { createRinovyxOrderReadCapability } from "./core/rinovyx-order-read-capa
 import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fulfillment-capability.js";
 import { createRinovyxOrderInventoryCapability } from "./core/rinovyx-order-inventory-capability.js";
+import { createRinovyxMarketingAgentCapability } from "./core/rinovyx-marketing-agent-capability.js";
+import { RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER } from "./core/rinovyx-marketing-language-model.js";
 import type { CoreModule } from "./core/contracts.js";
 import { createRinovyxBusinessReadinessModules } from "./core/rinovyx-business-readiness-modules.js";
 import { loadConfig } from "./core/config.js";
@@ -45,6 +47,9 @@ try {
     const orderDraftCapability = createRinovyxOrderDraftCapability();
     const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability();
     const orderInventoryCapability = createRinovyxOrderInventoryCapability();
+    const marketingAgentCapability = createRinovyxMarketingAgentCapability(
+      RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER
+    );
     apiApp = await createRinovyxAuthenticatedApiApp({
       pool,
       oidc: {
@@ -76,7 +81,8 @@ try {
       orderReadCapability: orderReadCapability.port,
       orderDraftCapability: orderDraftCapability.port,
       orderFulfillmentCapability: orderFulfillmentCapability.port,
-      orderInventoryCapability: orderInventoryCapability.port
+      orderInventoryCapability: orderInventoryCapability.port,
+      marketingAgentCapability: marketingAgentCapability.port
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the
@@ -93,7 +99,8 @@ try {
       orderReadCapability.module,
       orderDraftCapability.module,
       orderFulfillmentCapability.module,
-      orderInventoryCapability.module
+      orderInventoryCapability.module,
+      marketingAgentCapability.module
     ];
     for (const module of rinovyxCoreModules) {
       core.register(module);
