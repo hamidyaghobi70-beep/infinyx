@@ -194,9 +194,20 @@ async function deletePrivateProductImageObject(
 ): Promise<void> {
   try {
     const signed = storage.createDeleteUrl(objectKey, 60);
-    await fetch(signed.url, { method: "DELETE", redirect: "error", signal: AbortSignal.timeout(10_000) });
+    const response = await fetch(signed.url, {
+      method: "DELETE", redirect: "error", signal: AbortSignal.timeout(10_000)
+    });
+    await discardPrivateImageResponseBody(response);
   } catch {
     // Cleanup is best-effort; objects remain private if provider cleanup fails.
+  }
+}
+
+async function discardPrivateImageResponseBody(response: Response): Promise<void> {
+  try {
+    await response.body?.cancel();
+  } catch {
+    // Cancellation is best-effort; the request's abort signal remains the hard bound.
   }
 }
 
@@ -226,6 +237,9 @@ async function readBoundedPrivateImageResponse(
       }
       chunks.push(chunk);
     }
+  } catch (error) {
+    await reader.cancel().catch(() => undefined);
+    throw error;
   } finally {
     reader.releaseLock();
   }
@@ -1053,7 +1067,11 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
             redirect: "error",
             signal: AbortSignal.timeout(10_000)
           });
-          if (!uploadResponse.ok) throw new Error("Private object upload failed.");
+          if (!uploadResponse.ok) {
+            await discardPrivateImageResponseBody(uploadResponse);
+            throw new Error("Private object upload failed.");
+          }
+          await discardPrivateImageResponseBody(uploadResponse);
           const headUrl = storage.createHeadUrl(objectKey, 60);
           const headResponse = await fetch(headUrl.url, {
             method: "HEAD", redirect: "error", signal: AbortSignal.timeout(10_000)
@@ -1063,8 +1081,10 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           const storedCacheControl = (headResponse.headers.get("cache-control") ?? "").toLowerCase();
           if (!headResponse.ok || storedLength !== bytes.length || storedType !== canonicalContentType ||
               !storedCacheControl.includes("no-store")) {
+            await discardPrivateImageResponseBody(headResponse);
             throw new Error("Private object verification failed.");
           }
+          await discardPrivateImageResponseBody(headResponse);
 
           // Verify the exact bytes through the provider's authenticated read path before
           // committing a database pointer to this object.
@@ -1076,6 +1096,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           const readbackType = (readbackResponse.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
           if (!readbackResponse.ok || readbackLengthHeader !== String(bytes.length) ||
               readbackType !== canonicalContentType) {
+            await discardPrivateImageResponseBody(readbackResponse);
             throw new Error("Private object readback metadata verification failed.");
           }
           const readbackBytes = await readBoundedPrivateImageResponse(readbackResponse, bytes.length);
@@ -1186,7 +1207,10 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         const objectResponse = await fetch(signed.url, {
           method: "GET", redirect: "error", signal: AbortSignal.timeout(10_000)
         });
-        if (!objectResponse.ok) throw new Error("Private product image read failed.");
+        if (!objectResponse.ok) {
+          await discardPrivateImageResponseBody(objectResponse);
+          throw new Error("Private product image read failed.");
+        }
         const contentLengthHeader = objectResponse.headers.get("content-length");
         if (!contentLengthHeader || !/^[1-9][0-9]{0,6}$/u.test(contentLengthHeader)) {
           throw new Error("Private product image content length is invalid.");
@@ -1196,6 +1220,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         const storedType = (objectResponse.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
         if (!Number.isSafeInteger(expectedBytes) || storedLength !== expectedBytes ||
             storedType !== image.content_type || !Buffer.isBuffer(image.sha256) || image.sha256.length !== 32) {
+          await discardPrivateImageResponseBody(objectResponse);
           throw new Error("Private product image metadata mismatch.");
         }
         const bytes = await readBoundedPrivateImageResponse(objectResponse, expectedBytes);
