@@ -376,6 +376,19 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         status: "pending_delete",
         lease_token: null
       }]);
+
+      const crossTenantCleanupVisibility = await withTenantTransaction(
+        createTenantSqlPool(appPool),
+        principal,
+        imageOtherTenantId,
+        transaction => transaction.query<{ cleanup_id: string }>(
+          `SELECT cleanup_id::text AS cleanup_id
+             FROM public.rinovyx_private_product_image_cleanup
+            WHERE tenant_id = $1 AND object_key = $2`,
+          [tenantA, secondRow.rows[0]!.object_key]
+        )
+      );
+      expect(crossTenantCleanupVisibility).toHaveLength(0);
       // The trigger records work; it never performs an unsafe synchronous
       // object deletion inside the product transaction.
       expect(objects.has(secondRow.rows[0]!.object_key)).toBe(true);
