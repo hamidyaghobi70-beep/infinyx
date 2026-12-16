@@ -64,23 +64,23 @@ Character profiles are presentation and behavior configuration only. They must n
 
 The marketing feature remains one bounded V1 capability. Do not create a planner/router/worker fleet or autonomous external side effects. Keep campaign publishing, outbound messaging, price changes, refunds, commissions and settlement outside its authority.
 
-## Risks requiring code-level verification
+## Verification results and remaining risks
 
-1. Confirm the exact #298 head CI run and required checks before relying on its code; branch comparison is not test evidence.
-2. Verify Core module dependency order and failure cleanup, including pool registration and startup failure paths.
-3. Verify that every Core capability call receives the same live tenant transaction and authenticated principal used by the route authorization.
-4. Verify order cancellation stock release, idempotency, locking order, and RLS behavior on the exact candidate head.
-5. Verify the marketing and companion routes remain behind the same authenticated API boundary and do not create a second Core or privileged runtime.
-6. Establish the canonical character schema and explicit compatibility mapping for historical `ario`, `hana`, and `hamid` selectors before changing public or persisted IDs.
-7. Do not delete `src/agent`, legacy routes, migrations, tests, or branches until import, workflow, migration, API and persisted-data dependencies are proven absent.
+1. Core composition is verified at the server composition root: one Core instance receives the seller, order, inventory and Smart Marketing Agent lifecycle modules; their ports are injected into the authenticated API app.
+2. Capability execution is guarded by Core lifecycle state. Marketing fails closed before Core start, after Core stop, when schema readiness fails, and when its HTTP capability port is absent.
+3. The marketing HTTP adapter retains the authenticated principal, tenant authorization, product evidence loading, durable AI usage reservation/settlement, idempotency and audit boundary. Its Core port is draft-only.
+4. The #298 inventory capability reserves and releases stock in the caller's tenant transaction, uses order/reservation/product locking, records inventory events and has idempotency and PostgreSQL RLS coverage.
+5. The canonical character contract and compatibility mapping are implemented and tested. Character profiles remain presentation-only and cannot grant authority.
+6. The mounted API exposes marketing analysis, recovery and reply drafting under the single Smart Marketing Agent namespace; no separate analytics-agent or sales-assistant namespace is exposed.
+7. The generic `AgentModule` / `AgentRuntime` implementation is not registered by the inspected server composition. Keep it dormant; do not delete it until all imports, exports, tests and persisted/runtime dependencies have been checked.
+8. Do not delete legacy routes, migrations, tests, or branches until import, workflow, migration, API and persisted-data dependencies are proven absent.
 
 ## Next implementation sequence
 
-1. Verify the candidate branch CI and inspect the complete Core composition diff.
-2. Add the canonical character profile contract and compatibility tests without changing route behavior.
-3. Add a host-level capability boundary for companion/marketing only if it can preserve the current trusted principal, tenant, consent, audit, cancellation and cost constraints.
-4. Add integration tests for one Core lifecycle, three profile selections, tenant isolation, and bounded marketing authority.
-5. Retire only demonstrably unused runtime paths after the tests pass.
+1. Finish CI run #10421 on the latest documentation-updated head and resolve any failing checks.
+2. Review and synchronize the three-commit ancestry drift between the stacked #298 base and this working branch. Preserve both PRs and do not merge or rebase without an explicit, reviewed integration step.
+3. Continue the Core-boundary audit for remaining business capabilities; migrate only a bounded capability at a time with tenant, authorization, audit, lifecycle and integration tests intact.
+4. Re-run the complete test suite after each runtime change, then request explicit approval before merge, release, deployment or database migration.
 
 ## Safety and scope
 
