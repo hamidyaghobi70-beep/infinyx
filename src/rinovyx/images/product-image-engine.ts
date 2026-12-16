@@ -193,7 +193,6 @@ export function readSupportedSourceWebpDimensions(bytes: Buffer): { readonly wid
         width = imageWidth;
         height = imageHeight;
       }
-      chunkPhase = 3;
       imageSeen = true;
     } else if (type === "ICCP") {
       if (!extended || iccSeen || alphaSeen || imageSeen || length === 0 ||
@@ -204,7 +203,6 @@ export function readSupportedSourceWebpDimensions(bytes: Buffer): { readonly wid
       exifSeen = true;
     } else if (type === "XMP ") {
       if (!extended || xmpSeen || !imageSeen || length === 0 || (flags & 0x04) === 0) return null;
-      chunkPhase = 4;
       xmpSeen = true;
     } else {
       return null;
