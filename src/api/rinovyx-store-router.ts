@@ -1076,7 +1076,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
             throw new Error("Private object readback metadata verification failed.");
           }
           const readbackBytes = await readBoundedPrivateImageResponse(readbackResponse, bytes.length);
-          if (!createHash("sha256").update(readbackBytes).digest().equals(canonicalImage.sha256) ||
+          if (createHash("sha256").update(readbackBytes).digest("hex") !== canonicalImage.sha256 ||
               detectProductImageContentType(readbackBytes) !== canonicalContentType) {
             throw new Error("Private object readback integrity verification failed.");
           }
