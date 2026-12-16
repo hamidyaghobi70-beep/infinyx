@@ -115,6 +115,94 @@ export function readCanonicalWebpDimensions(bytes: Buffer): { readonly width: nu
   return null;
 }
 
+/**
+ * Validate a seller-supplied WebP container without requiring canonical output.
+ * Real-world WebP sources may contain ICC, EXIF, or XMP chunks; the decoder
+ * strips those during re-encoding. Animation and unknown chunks remain rejected.
+ */
+export function readSupportedSourceWebpDimensions(bytes: Buffer): { readonly width: number; readonly height: number } | null {
+  if (!Buffer.isBuffer(bytes) || bytes.length < 20 ||
+      bytes.subarray(0, 4).toString("ascii") !== "RIFF" ||
+      bytes.readUInt32LE(4) !== bytes.length - 8 ||
+      bytes.subarray(8, 12).toString("ascii") !== "WEBP") return null;
+
+  let offset = 12;
+  let firstChunk = true;
+  let extended = false;
+  let imageSeen = false;
+  let alphaSeen = false;
+  let iccSeen = false;
+  let exifSeen = false;
+  let xmpSeen = false;
+  let flags = 0;
+  let width = 0;
+  let height = 0;
+
+  while (offset < bytes.length) {
+    if (offset + 8 > bytes.length) return null;
+    const type = bytes.toString("ascii", offset, offset + 4);
+    const length = bytes.readUInt32LE(offset + 4);
+    const payloadStart = offset + 8;
+    const payloadEnd = payloadStart + length;
+    const paddedEnd = payloadEnd + (length & 1);
+    if (payloadEnd > bytes.length || paddedEnd > bytes.length ||
+        ((length & 1) !== 0 && bytes[payloadEnd] !== 0)) return null;
+
+    if (type === "VP8X") {
+      if (!firstChunk || extended || imageSeen || length !== 10) return null;
+      flags = bytes[payloadStart]!;
+      // Animation and all reserved feature bits are unsupported.
+      if ((flags & 0xc3) !== 0) return null;
+      width = 1 + bytes.readUIntLE(payloadStart + 4, 3);
+      height = 1 + bytes.readUIntLE(payloadStart + 7, 3);
+      extended = true;
+    } else if (type === "ALPH") {
+      if (!extended || alphaSeen || imageSeen || length < 1 || (flags & 0x10) === 0) return null;
+      alphaSeen = true;
+    } else if (type === "VP8 ") {
+      if (imageSeen || length < 10 ||
+          bytes.toString("hex", payloadStart + 3, payloadStart + 6) !== "9d012a") return null;
+      if (!extended) {
+        width = bytes.readUInt16LE(payloadStart + 6) & 0x3fff;
+        height = bytes.readUInt16LE(payloadStart + 8) & 0x3fff;
+      }
+      imageSeen = true;
+    } else if (type === "VP8L") {
+      if (imageSeen || alphaSeen || length < 5 || bytes[payloadStart] !== 0x2f) return null;
+      if (!extended) {
+        const b1 = bytes[payloadStart + 1]!;
+        const b2 = bytes[payloadStart + 2]!;
+        const b3 = bytes[payloadStart + 3]!;
+        const b4 = bytes[payloadStart + 4]!;
+        width = 1 + (((b2 & 0x3f) << 8) | b1);
+        height = 1 + (((b4 & 0x0f) << 10) | (b3 << 2) | ((b2 & 0xc0) >> 6));
+      }
+      imageSeen = true;
+    } else if (type === "ICCP") {
+      if (!extended || iccSeen || imageSeen || length === 0 || (flags & 0x20) === 0) return null;
+      iccSeen = true;
+    } else if (type === "EXIF") {
+      if (!extended || exifSeen || !imageSeen || length === 0 || (flags & 0x08) === 0) return null;
+      exifSeen = true;
+    } else if (type === "XMP ") {
+      if (!extended || xmpSeen || !imageSeen || length === 0 || (flags & 0x04) === 0) return null;
+      xmpSeen = true;
+    } else {
+      return null;
+    }
+
+    offset = paddedEnd;
+    firstChunk = false;
+  }
+
+  if (offset !== bytes.length || !imageSeen || width < 1 || height < 1) return null;
+  if (extended &&
+      (((flags & 0x20) !== 0) !== iccSeen ||
+       ((flags & 0x08) !== 0) !== exifSeen ||
+       ((flags & 0x04) !== 0) !== xmpSeen)) return null;
+  return { width, height };
+}
+
 /** Validate the complete RIFF chunk envelope before trusting or persisting WebP bytes. */
 export function isStructurallyValidCanonicalWebp(bytes: Buffer): boolean {
   if (!Buffer.isBuffer(bytes) || bytes.length < 20 ||
