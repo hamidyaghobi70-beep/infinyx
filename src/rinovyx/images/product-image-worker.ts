@@ -28,9 +28,11 @@ function disconnectAfterAcknowledgedDelivery(): void {
   }
 }
 
-// Do not leave native decoding orphaned if the application parent disappears.
+// A disconnect is expected only after response delivery, acknowledgement, and
+// send completion. Any earlier disconnect means the parent disappeared before
+// the protocol completed; exit even if the response was already sent.
 process.on("disconnect", () => {
-  if (!responseDelivered) process.exit(1);
+  process.exit(responseDelivered && acknowledgementReceived && sendCompleted ? 0 : 1);
 });
 
 process.once("message", async (message: unknown) => {
