@@ -30,7 +30,7 @@ export class RinovyxOrderFulfillmentCapabilityUnavailableError extends Error {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-const CONTROL = /[\\u0000-\\u001f\\u007f-\\u009f]/u;
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
 const NEXT: Readonly<Record<RinovyxFulfillmentStatus, Exclude<RinovyxFulfillmentStatus, "not_started"> | null>> = {
   not_started: "preparing",
   preparing: "dispatched",
