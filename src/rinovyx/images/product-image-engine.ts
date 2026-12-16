@@ -143,6 +143,9 @@ export async function normalizeProductImage(
       .toBuffer();
   } catch (error) {
     if (error instanceof ProductImageRejectedError) throw error;
+    if (error instanceof Error && /timeout/iu.test(error.message)) {
+      throw new ProductImageRejectedError("processing_timeout");
+    }
     throw new ProductImageRejectedError("decode_failed");
   }
 
