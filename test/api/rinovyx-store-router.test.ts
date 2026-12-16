@@ -286,6 +286,7 @@ describe("RINOVYX Store API boundary", () => {
   it("stores only canonical WebP bytes and persists their canonical metadata", async () => {
     const statements: Array<{ sql: string; values: unknown[] }> = [];
     let storedBytes = Buffer.alloc(0);
+    let uploadResponseCancelled = false;
     const productId = "00000000-0000-4000-8000-000000000002";
     const tenantId = "tenant-image-engine";
     const pool = {
@@ -350,7 +351,10 @@ describe("RINOVYX Store API boundary", () => {
     vi.stubGlobal("fetch", vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
       if (init?.method === "PUT") {
         storedBytes = Buffer.from(init.body as Uint8Array);
-        return new Response(null, { status: 200 });
+        const body = new ReadableStream<Uint8Array>({
+          cancel: () => { uploadResponseCancelled = true; }
+        });
+        return new Response(body, { status: 200 });
       }
       if (init?.method === "HEAD") {
         return new Response(null, {
@@ -392,6 +396,7 @@ describe("RINOVYX Store API boundary", () => {
         .send(source);
 
       expect(response.status, `Unexpected product image upload response: ${JSON.stringify(response.body)}`).toBe(200);
+      expect(uploadResponseCancelled).toBe(true);
       expect(response.body).toMatchObject({
         status: "ready",
         contentType: "image/webp",
