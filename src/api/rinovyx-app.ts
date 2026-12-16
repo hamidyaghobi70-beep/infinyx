@@ -13,6 +13,7 @@ import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draf
 import type { RinovyxOrderFulfillmentCapabilityPort } from "../core/rinovyx-order-fulfillment-capability.js";
 import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../core/rinovyx-order-payment-receipt-capability.js";
+import type { RinovyxOrderStateTransitionCapabilityPort } from "../core/rinovyx-order-state-transition-capability.js";
 import type { RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
 import type { RinovyxMarketingAnalyticsCapabilityPort } from "../core/rinovyx-marketing-analytics-capability.js";
 import type { RinovyxMarketingRecoveryCapabilityPort } from "../core/rinovyx-marketing-recovery-capability.js";
@@ -32,6 +33,8 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
   readonly orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort;
   /** Core-owned immutable seller payment-receipt attestation capability. */
   readonly orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort;
+  /** Core-lifecycle-owned canonical order status state machine. */
+  readonly orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort;
   /** Core-lifecycle-owned Smart Marketing Agent execution capability. */
   readonly marketingAgentCapability?: RinovyxMarketingAgentCapabilityPort;
   /** Core-lifecycle-owned deterministic marketing analytics capability. */
@@ -64,7 +67,8 @@ export async function createRinovyxAuthenticatedApiApp(
     options.marketingAgentCapability,
     options.marketingAnalyticsCapability,
     options.marketingRecoveryCapability,
-    options.orderPaymentReceiptCapability
+    options.orderPaymentReceiptCapability,
+    options.orderStateTransitionCapability
   );
   router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();
