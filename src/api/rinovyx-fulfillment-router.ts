@@ -7,6 +7,7 @@ import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceErro
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
+import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
@@ -30,7 +31,10 @@ function fail(response: Response, error: unknown): void {
 }
 
 /** Seller fulfilment state machine; buyer contact details are never selected or returned. */
-export function createRinovyxFulfillmentRouter(pool: Pool): Router {
+export function createRinovyxFulfillmentRouter(
+  pool: Pool,
+  orderReadCapability?: RinovyxOrderReadCapabilityPort
+): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
@@ -51,6 +55,9 @@ export function createRinovyxFulfillmentRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId: selectedTenant, resourceTenantId: selectedTenant,
       permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async tx => {
+        if (orderReadCapability) {
+          return orderReadCapability.readFulfillment(tx, principal, orderId);
+        }
         const rows = await tx.query<{ status: string; fulfillment_status: FulfillmentStatus }>(
           "SELECT status, fulfillment_status FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid",
           [selectedTenant, orderId]
