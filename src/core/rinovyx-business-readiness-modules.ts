@@ -55,7 +55,7 @@ export function createRinovyxBusinessReadinessModules(
     {
       id: "rinovyx-marketing-growth",
       version: "1.0.0",
-      dependencies: ["rinovyx-seller-store"],
+      dependencies: ["rinovyx-product-catalogue"],
       tables: [
         "marketing_campaigns",
         "rinovyx_ai_provider_usage_reservations",
