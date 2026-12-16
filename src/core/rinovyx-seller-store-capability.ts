@@ -193,7 +193,7 @@ export function createRinovyxSellerStoreCapability(): {
           throw new TypeError("Store profile update contains an unsupported or duplicate field.");
         }
         if (update.field === "currencyMinorUnitExponent") {
-          if (!Number.isInteger(update.value) || typeof update.value !== "number" ||
+          if (typeof update.value !== "number" || !Number.isInteger(update.value) ||
               update.value < 0 || update.value > 4) {
             throw new TypeError("Store currency exponent is invalid.");
           }
