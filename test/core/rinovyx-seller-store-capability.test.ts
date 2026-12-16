@@ -47,6 +47,9 @@ function database() {
       if (sql.includes("FROM tenants WHERE id = $1")) {
         return { rows: [profile as Row], rowCount: 1 };
       }
+      if (sql.includes("UPDATE products SET")) {
+        return { rows: [{ product_id: "00000000-0000-4000-8000-000000000101" } as Row], rowCount: 1 };
+      }
       if (sql.includes("FROM products p")) {
         return { rows: [{
           product_id: "00000000-0000-4000-8000-000000000101",
@@ -166,6 +169,71 @@ describe("RINOVYX Core seller-store capability", () => {
     expect(query?.sql).toContain("LIMIT 100");
     expect(query?.sql).toContain("ORDER BY p.created_at DESC, p.product_id DESC");
     expect(db.releaseCount).toBe(1);
+
+    await core.stop();
+  });
+
+  it("updates product fields through the same live tenant transaction", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database();
+    const productId = "00000000-0000-4000-8000-000000000101";
+
+    const updated = await withTenantTransaction(
+      db.pool,
+      principal,
+      "tenant-a",
+      transaction => capability.port.updateProduct(transaction, principal, productId, [
+        { field: "name", value: "Updated handmade item" },
+        { field: "priceMinorUnits", value: "129000" }
+      ])
+    );
+
+    expect(updated).toBe(true);
+    const query = db.calls.find(call => call.sql.includes("UPDATE products SET"));
+    expect(query?.sql).toContain("WHERE tenant_id = $4");
+    expect(query?.sql).toContain("product_id = $5::uuid");
+    expect(query?.values?.slice(0, 3)).toEqual(["Updated handmade item", "129000", expect.any(Date)]);
+    expect(query?.values?.slice(3)).toEqual(["tenant-a", productId]);
+    expect(db.releaseCount).toBe(1);
+
+    await core.stop();
+  });
+
+  it("rejects product updates with an expired transaction or mismatched principal before SQL", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database();
+    let expired: import("../../src/persistence/tenant-transaction.js").TenantTransaction | undefined;
+    await withTenantTransaction(db.pool, principal, "tenant-a", async transaction => {
+      expired = transaction;
+    });
+    const otherPrincipal = await createTestPrincipal({
+      issuer: "https://identity.infinyx.test",
+      audience: "infinyx-api",
+      subject: "product-update-other-user",
+      userId: "20000000-0000-4000-8000-000000000002",
+      tenantId: "tenant-a"
+    });
+
+    await expect(capability.port.updateProduct(expired!, principal, "00000000-0000-4000-8000-000000000101", [
+      { field: "name", value: "Invalid expired update" }
+    ])).rejects.toThrow("Tenant authorization failed.");
+    await withTenantTransaction(db.pool, principal, "tenant-a", async transaction => {
+      await expect(capability.port.updateProduct(
+        transaction,
+        otherPrincipal,
+        "00000000-0000-4000-8000-000000000101",
+        [{ field: "name", value: "Invalid principal update" }]
+      )).rejects.toThrow("Tenant authorization failed.");
+    });
+    expect(db.calls.some(call => call.sql.includes("UPDATE products SET"))).toBe(false);
 
     await core.stop();
   });
