@@ -81,3 +81,12 @@ Do not enable public product-image delivery or merge this PR solely because the 
 - Live provider verification with the deployment endpoint and credentials.
 - Repository-wide PostgreSQL CI green, or documented disposition of unrelated failures.
 - Engineering sign-off and explicit founder approval before merge or deployment.
+
+
+## Evidence reconciliation — 2026-12-16
+
+The handoff note above records a successful live private-storage smoke on head `a95acd3a7ec70134d6a02e0c93513f28c11c927c`. The pull-request verification section separately records that the smoke was skipped / not verified on `fa65a62e452b49642458180e139ada191bd33ba6` because provider credentials and explicit private-bucket confirmation were absent. These are different commits and must not be conflated.
+
+For the current reviewed head `842df65eff42f4da4aa6ecc4926d35967430546f`, the CI run `49877318232` was queued at the time of this update; Browser E2E run `49877318148` completed successfully. Neither fact establishes a successful live-provider smoke on the current head. Until a run for the current implementation explicitly executes the provider smoke and records PASS, live provider verification remains an outstanding release gate. The operator confirmation flag alone is not evidence of bucket privacy.
+
+The cleanup outbox remains tenant-RLS scoped. The existing authenticated upload path drains only within the active tenant context. Do not introduce a cross-tenant sweeper using the application role or a broad table scan. A future scheduled worker requires a separately reviewed, least-privilege database contract for claiming and finalizing bounded work, including tenant authorization, lease ownership, retry/dead-letter behavior, and auditable failure handling. No such worker is implemented or enabled by this PR.
