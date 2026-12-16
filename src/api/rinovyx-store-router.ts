@@ -169,15 +169,137 @@ function createProductImageStorage() {
 async function deletePrivateProductImageObject(
   storage: ReturnType<typeof createPrivateObjectStorage>,
   objectKey: string
-): Promise<void> {
+): Promise<boolean> {
   try {
     const signed = storage.createDeleteUrl(objectKey, 60);
     const response = await fetch(signed.url, {
       method: "DELETE", redirect: "error", signal: AbortSignal.timeout(10_000)
     });
     await discardPrivateImageResponseBody(response);
+    return response.ok || response.status === 404;
   } catch {
-    // Cleanup is best-effort; objects remain private if provider cleanup fails.
+    return false;
+  }
+}
+
+type ProductImageCleanupDependencies = {
+  tenantPool: ReturnType<typeof createTenantSqlPool>;
+  principal: NonNullable<ReturnType<typeof getAuthenticatedPrincipal>>;
+  tenantId: string;
+  auditSink: PostgresSecurityAuditSink;
+};
+
+async function registerProductImageCleanupIntent(
+  dependencies: ProductImageCleanupDependencies,
+  objectKey: string
+): Promise<boolean> {
+  return runAuthorizedTenantOperation({
+    pool: dependencies.tenantPool,
+    principal: dependencies.principal,
+    tenantId: dependencies.tenantId,
+    resourceTenantId: dependencies.tenantId,
+    permission: "product.update",
+    audit: { sink: dependencies.auditSink, correlationId: randomUUID() },
+    execute: async transaction => {
+      await transaction.query(
+        `INSERT INTO public.rinovyx_private_product_image_cleanup
+           (cleanup_id, tenant_id, object_key, status, available_at)
+         VALUES ($1::uuid, $2, $3, 'uploading', clock_timestamp() + interval '15 minutes')`,
+        [randomUUID(), dependencies.tenantId, objectKey]
+      );
+      return true;
+    }
+  });
+}
+
+async function markProductImageCleanupPending(
+  dependencies: ProductImageCleanupDependencies,
+  objectKey: string
+): Promise<void> {
+  await runAuthorizedTenantOperation({
+    pool: dependencies.tenantPool,
+    principal: dependencies.principal,
+    tenantId: dependencies.tenantId,
+    resourceTenantId: dependencies.tenantId,
+    permission: "product.update",
+    audit: { sink: dependencies.auditSink, correlationId: randomUUID() },
+    execute: async transaction => {
+      await transaction.query(
+        `UPDATE public.rinovyx_private_product_image_cleanup
+            SET status = 'pending_delete', available_at = clock_timestamp(),
+                lease_token = NULL, lease_until = NULL, updated_at = clock_timestamp()
+          WHERE tenant_id = $1 AND object_key = $2 AND status = 'uploading'`,
+        [dependencies.tenantId, objectKey]
+      );
+    }
+  });
+}
+
+async function drainProductImageCleanupQueue(
+  dependencies: ProductImageCleanupDependencies,
+  storage: ReturnType<typeof createPrivateObjectStorage>
+): Promise<void> {
+  const leaseToken = randomUUID();
+  const claimed = await runAuthorizedTenantOperation({
+    pool: dependencies.tenantPool,
+    principal: dependencies.principal,
+    tenantId: dependencies.tenantId,
+    resourceTenantId: dependencies.tenantId,
+    permission: "product.update",
+    audit: { sink: dependencies.auditSink, correlationId: randomUUID() },
+    execute: async transaction => transaction.query<{ cleanup_id: string; object_key: string }>(
+      `WITH candidates AS (
+         SELECT cleanup_id
+           FROM public.rinovyx_private_product_image_cleanup
+          WHERE tenant_id = $1
+            AND available_at <= clock_timestamp()
+            AND (lease_until IS NULL OR lease_until < clock_timestamp())
+          ORDER BY created_at, cleanup_id
+          LIMIT 5
+          FOR UPDATE SKIP LOCKED
+       )
+       UPDATE public.rinovyx_private_product_image_cleanup AS cleanup
+          SET status = 'pending_delete', attempts = LEAST(attempts + 1, 1000000),
+              lease_token = $2::uuid,
+              lease_until = clock_timestamp() + interval '60 seconds',
+              updated_at = clock_timestamp()
+         FROM candidates
+        WHERE cleanup.cleanup_id = candidates.cleanup_id
+       RETURNING cleanup.cleanup_id::text AS cleanup_id, cleanup.object_key`,
+      [dependencies.tenantId, leaseToken]
+    )
+  });
+
+  for (const item of claimed) {
+    const deleted = await deletePrivateProductImageObject(storage, item.object_key);
+    await runAuthorizedTenantOperation({
+      pool: dependencies.tenantPool,
+      principal: dependencies.principal,
+      tenantId: dependencies.tenantId,
+      resourceTenantId: dependencies.tenantId,
+      permission: "product.update",
+      audit: { sink: dependencies.auditSink, correlationId: randomUUID() },
+      execute: async transaction => {
+        if (deleted) {
+          await transaction.query(
+            `DELETE FROM public.rinovyx_private_product_image_cleanup
+              WHERE tenant_id = $1 AND cleanup_id = $2::uuid AND lease_token = $3::uuid`,
+            [dependencies.tenantId, item.cleanup_id, leaseToken]
+          );
+        } else {
+          await transaction.query(
+            `UPDATE public.rinovyx_private_product_image_cleanup
+                SET lease_token = NULL, lease_until = NULL,
+                    available_at = clock_timestamp() +
+                      make_interval(secs => LEAST(3600, 15 * (2 ^ LEAST(attempts, 8))::integer)),
+                    last_error = 'provider_delete_failed',
+                    updated_at = clock_timestamp()
+              WHERE tenant_id = $1 AND cleanup_id = $2::uuid AND lease_token = $3::uuid`,
+            [dependencies.tenantId, item.cleanup_id, leaseToken]
+          );
+        }
+      }
+    });
   }
 }
 
@@ -1035,6 +1157,15 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         const bytes = canonicalImage.bytes;
         const canonicalContentType = canonicalImage.contentType;
         const objectKey = `product-images/${randomUUID()}`;
+        const cleanupDependencies: ProductImageCleanupDependencies = {
+          tenantPool, principal, tenantId, auditSink
+        };
+        try {
+          await registerProductImageCleanupIntent(cleanupDependencies, objectKey);
+        } catch {
+          response.status(503).json({ error: "private_product_image_cleanup_unavailable" });
+          return;
+        }
         let uploadVerified = false;
         try {
           const uploadUrl = storage.createUploadUrl(objectKey, 300);
@@ -1085,7 +1216,13 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           }
           uploadVerified = true;
         } catch {
-          await deletePrivateProductImageObject(storage, objectKey);
+          try {
+            await markProductImageCleanupPending(cleanupDependencies, objectKey);
+            await drainProductImageCleanupQueue(cleanupDependencies, storage);
+          } catch {
+            // The pre-registered intent remains durable and becomes eligible
+            // after its safety window if this immediate retry cannot run.
+          }
           response.status(503).json({ error: "private_product_image_upload_unavailable" });
           return;
         }
@@ -1121,6 +1258,23 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
                  createHash("sha256").update(bytes).digest()]
               );
               if (rows.length !== 1) throw new TenantPersistenceError();
+              const uploadIntent = await transaction.query<{ cleanup_id: string }>(
+                `DELETE FROM public.rinovyx_private_product_image_cleanup
+                  WHERE tenant_id = $1 AND object_key = $2 AND status = 'uploading'
+                  RETURNING cleanup_id::text AS cleanup_id`,
+                [tenantId, objectKey]
+              );
+              if (uploadIntent.length !== 1) throw new TenantPersistenceError();
+              const previousObjectKey = previous[0]?.object_key ?? null;
+              if (previousObjectKey && previousObjectKey !== objectKey) {
+                await transaction.query(
+                  `INSERT INTO public.rinovyx_private_product_image_cleanup
+                     (cleanup_id, tenant_id, object_key, status, available_at)
+                   VALUES ($1::uuid, $2, $3, 'pending_delete', clock_timestamp())
+                   ON CONFLICT (object_key) DO NOTHING`,
+                  [randomUUID(), tenantId, previousObjectKey]
+                );
+              }
               await recordSecurityAuditEvent(auditSink, {
                 type: "privileged.action", outcome: "succeeded", correlationId,
                 actorUserId: principal.userId, tenantId,
@@ -1130,16 +1284,30 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
             }
           });
           if (saved.outcome === "not_found") {
-            await deletePrivateProductImageObject(storage, objectKey);
+            try {
+              await markProductImageCleanupPending(cleanupDependencies, objectKey);
+              await drainProductImageCleanupQueue(cleanupDependencies, storage);
+            } catch {
+              // The pre-registered intent remains durable for a later retry.
+            }
             response.status(404).json({ error: "product_not_found" });
             return;
           }
-          if (saved.previousObjectKey && saved.previousObjectKey !== objectKey) {
-            await deletePrivateProductImageObject(storage, saved.previousObjectKey);
+          try {
+            await drainProductImageCleanupQueue(cleanupDependencies, storage);
+          } catch {
+            // A failed claim/finalize leaves a durable row whose lease can expire.
           }
           response.status(200).json({ status: "ready", contentType: canonicalContentType, byteSize: bytes.length });
         } catch (error) {
-          if (uploadVerified) await deletePrivateProductImageObject(storage, objectKey);
+          if (uploadVerified) {
+            try {
+              await markProductImageCleanupPending(cleanupDependencies, objectKey);
+              await drainProductImageCleanupQueue(cleanupDependencies, storage);
+            } catch {
+              // The pre-registered intent remains durable and will be retried.
+            }
+          }
           handleOperationError(response, error);
         }
       }).catch(error => handleOperationError(response, error));
