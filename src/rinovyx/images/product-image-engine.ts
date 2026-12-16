@@ -109,9 +109,12 @@ export async function normalizeProductImage(
       limitInputPixels: RINOVYX_IMAGE_LIMITS.maxInputPixels,
       animated: true,
       sequentialRead: true
-    });
+    }).timeout({ seconds: RINOVYX_IMAGE_LIMITS.processingTimeoutMs / 1_000 });
     metadata = await pipeline.metadata();
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && /timeout/iu.test(error.message)) {
+      throw new ProductImageRejectedError("processing_timeout");
+    }
     throw new ProductImageRejectedError("decode_failed");
   }
 
@@ -131,7 +134,6 @@ export async function normalizeProductImage(
   let output: Buffer;
   try {
     output = await pipeline
-      .timeout({ seconds: RINOVYX_IMAGE_LIMITS.processingTimeoutMs / 1_000 })
       .rotate()
       .resize({
         width: RINOVYX_IMAGE_LIMITS.maxOutputWidth,
@@ -164,8 +166,11 @@ export async function normalizeProductImage(
       limitInputPixels: RINOVYX_IMAGE_LIMITS.maxInputPixels,
       animated: true,
       sequentialRead: true
-    }).metadata();
-  } catch {
+    }).timeout({ seconds: RINOVYX_IMAGE_LIMITS.processingTimeoutMs / 1_000 }).metadata();
+  } catch (error) {
+    if (error instanceof Error && /timeout/iu.test(error.message)) {
+      throw new ProductImageRejectedError("processing_timeout");
+    }
     throw new ProductImageRejectedError("decode_failed");
   }
   if (outputMetadata.format !== "webp" ||
