@@ -2,6 +2,15 @@ import { describe, expect, it, vi } from "vitest";
 import { CoreEngine } from "../../src/core/core-engine.js";
 
 describe("CoreEngine", () => {
+  it("rejects event bus adapters without an explicit drain capability", () => {
+    const incompleteEventBus = {
+      subscribe: () => () => undefined,
+      publish: async () => undefined
+    };
+    expect(() => new CoreEngine({ events: incompleteEventBus as never }))
+      .toThrow(/missing a required method/i);
+  });
+
   it("shuts down the policy runtime during startup rollback", async () => {
     const shutdown = vi.fn(async () => undefined);
     const engine = new CoreEngine({
