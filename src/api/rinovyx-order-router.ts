@@ -802,7 +802,8 @@ export function createRinovyxOrderRouter(
           if (action === "cancel") {
             if (orderInventoryCapability) {
               const release = await orderInventoryCapability.releaseOrderInventory(tx, principal, orderId);
-              if (release !== "released") return "not_transitionable" as const;
+              if (release === "not_found") return "not_found" as const;
+              if (release === "not_cancellable") return "not_transitionable" as const;
             } else {
               const reservations = await tx.query<{ product_id: string; quantity: number }>(
                 "SELECT product_id::text AS product_id, quantity FROM rinovyx_order_stock_reservations WHERE tenant_id = $1 AND order_id = $2::uuid AND released_at IS NULL ORDER BY product_id ASC FOR UPDATE",
@@ -848,7 +849,8 @@ export function createRinovyxOrderRouter(
           return "updated" as const;
         }
       }).then(result => {
-        if (result === "empty") response.status(409).json({ error: "order_requires_items" });
+        if (result === "not_found") response.status(404).json({ error: "order_not_found" });
+        else if (result === "empty") response.status(409).json({ error: "order_requires_items" });
         else if (result === "inventory_unavailable") response.status(409).json({ error: "order_product_unavailable" });
         else if (result === "not_draft") response.status(409).json({ error: "order_transition_not_allowed" });
         else if (result === "insufficient_stock") response.status(409).json({ error: "insufficient_stock" });
