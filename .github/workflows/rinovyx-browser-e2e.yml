@@ -3,6 +3,7 @@ name: RINOVYX Browser E2E
 on:
   push:
     branches:
+      - feat/rinovyx-hanieh-seller-panel-integration-20261216
       # Keep the isolated RINOVYX attribution remediation under full database, API, and browser verification.
       - fix/rinovyx-*
       - feat/rinovyx-private-product-images-v1-20261213
@@ -22,7 +23,6 @@ on:
       - feat/rinovyx-seller-panel-complete-v1-20261213
   pull_request:
     branches:
-      - feat/rinovyx-hanieh-marketing-persona-20261215
       - integration/rinovyx-v1-technical-candidate-20261213
       - feat/rinovyx-marketing-llm-quality-20261214
       - integration/rinovyx-v1-staging-*

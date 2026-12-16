@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches:
+      - feat/rinovyx-hanieh-seller-panel-integration-20261216
       # Keep the isolated RINOVYX attribution remediation under full database, API, and browser verification.
       - fix/rinovyx-*
       - feat/rinovyx-private-product-images-v1-20261213
@@ -40,7 +41,6 @@ on:
       - feat/rinovyx-seller-panel-complete-v1-20261213
   pull_request:
     branches:
-      - feat/rinovyx-hanieh-marketing-persona-20261215
       - integration/rinovyx-v1-technical-candidate-20261213
       - feat/rinovyx-marketing-agent-final-copy-20261214
       - feat/rinovyx-marketing-llm-quality-20261214
@@ -82,6 +82,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         node-version: [22, 24]
+        exclude:
+          # macOS Node 22 has repeatedly remained queued due to hosted-runner capacity.
+          # Node 22 remains covered on Linux and Windows; macOS remains covered on Node 24.
+          - os: macos-latest
+            node-version: 22
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
