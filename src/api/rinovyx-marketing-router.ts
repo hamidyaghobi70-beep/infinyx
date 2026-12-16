@@ -24,6 +24,7 @@ interface CampaignRow {
   readonly updated_at: Date | string;
 }
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
+const MULTILINE_TEXT_CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/u;
 const CHANNELS = new Set<CampaignChannel>(["instagram", "website", "referral", "offline", "other"]);
 const STATUSES = new Set<CampaignStatus>(["draft", "active", "paused", "completed"]);
 
@@ -51,6 +52,12 @@ function cleanText(value: unknown, maximum: number): string | null {
   if (typeof value !== "string") return null;
   const normalized = value.trim();
   return normalized.length < 1 || normalized.length > maximum || CONTROL.test(normalized) ? null : normalized;
+}
+function cleanDraft(value: unknown, maximum: number): string | null {
+  if (typeof value !== "string") return null;
+  const normalized = value.replace(/\\r\\n?/gu, "\\n").trim();
+  return normalized.length < 1 || normalized.length > maximum || MULTILINE_TEXT_CONTROL.test(normalized)
+    ? null : normalized;
 }
 function iso(value: Date | string | null): string | null {
   if (value === null) return null;
@@ -122,7 +129,7 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
     const name = cleanText(body.name, 160);
     const objective = cleanText(body.objective, 500);
     const contentDraft = body.contentDraft === undefined || body.contentDraft === null
-      ? null : cleanText(body.contentDraft, 10000);
+      ? null : cleanDraft(body.contentDraft, 10000);
     if (!name || !objective || typeof body.channel !== "string" ||
         !CHANNELS.has(body.channel as CampaignChannel) ||
         (body.contentDraft !== undefined && body.contentDraft !== null && contentDraft === null)) {
@@ -172,7 +179,7 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
     const name = body.name === undefined ? undefined : cleanText(body.name, 160);
     const objective = body.objective === undefined ? undefined : cleanText(body.objective, 500);
     const contentDraft = body.contentDraft === undefined ? undefined :
-      (body.contentDraft === null ? null : cleanText(body.contentDraft, 10000));
+      (body.contentDraft === null ? null : cleanDraft(body.contentDraft, 10000));
     if ((body.name !== undefined && !name) || (body.objective !== undefined && !objective) ||
         (body.contentDraft !== undefined && body.contentDraft !== null && contentDraft === null) ||
         (body.status !== undefined && (typeof body.status !== "string" || !STATUSES.has(body.status as CampaignStatus)))) {
