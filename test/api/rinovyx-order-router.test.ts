@@ -450,6 +450,9 @@ describe("RINOVYX Order API boundary", () => {
         if (sql.includes("SELECT count(*)::text AS count FROM order_items")) {
           return { rows: [{ count: "1" }], rowCount: 1 };
         }
+        if (sql.includes("UPDATE orders SET status")) {
+          return { rows: [{ order_id: "00000000-0000-4000-8000-000000000050" }], rowCount: 1 };
+        }
         if (sql.includes("INSERT INTO security_audit_events")) {
           return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
         }
