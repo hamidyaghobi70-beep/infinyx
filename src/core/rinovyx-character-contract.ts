@@ -3,7 +3,7 @@
  * Authentication, tenant identity, consent, policy and protected operations
  * remain owned by the authenticated host and Core.
  */
-export const RINOVYX_CHARACTER_IDS = ["hamid", "haniyeh", "rina"] as const;
+export const RINOVYX_CHARACTER_IDS = ["hamid", "hanieh", "rina"] as const;
 export type RinovyxCharacterId = typeof RINOVYX_CHARACTER_IDS[number];
 
 export interface RinovyxCharacterProfile {
@@ -39,8 +39,8 @@ const CHARACTER_PROFILES: Record<RinovyxCharacterId, RinovyxCharacterProfile> = 
     authorization: "authenticated-host-only",
     virtualDisclosure: VIRTUAL_DISCLOSURE
   }),
-  haniyeh: Object.freeze({
-    id: "haniyeh",
+  hanieh: Object.freeze({
+    id: "hanieh",
     displayName: "هانیه",
     purpose: "marketing",
     voice: "خلاق، روشن و مسئولانه؛ فقط از اطلاعات واقعی محصول برای تولید محتوای بازاریابی استفاده می‌کند.",
@@ -67,8 +67,8 @@ export const RINOVYX_CHARACTER_PROFILES: Readonly<
 
 const LEGACY_CHARACTER_IDS: Readonly<Record<string, RinovyxCharacterId>> = Object.freeze({
   ario: "hamid",
-  hana: "haniyeh",
-  hanieh: "haniyeh"
+  hana: "hanieh",
+  hanieh: "hanieh"
 });
 
 export function resolveRinovyxCharacterId(value: unknown): RinovyxCharacterId | null {
