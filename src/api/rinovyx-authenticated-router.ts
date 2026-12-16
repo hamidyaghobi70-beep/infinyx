@@ -23,6 +23,7 @@ import { createTenantRouter } from "./tenant-router.js";
 import { createRinovyxWorkspaceRouter } from "./rinovyx-workspace-router.js";
 import { createPlatformFinanceRouter } from "./platform-finance-router.js";
 import type { PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
+import type { RinovyxSellerStoreCapabilityPort } from "../core/rinovyx-seller-store-capability.js";
 
 /**
  * Compose the complete manual RINOVYX MVP API under the authenticated /api
@@ -33,7 +34,12 @@ import type { PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
  * through createAuthenticatedApiApp so session authentication and CSRF run
  * before route handlers and request-body parsing.
  */
-export function createRinovyxAuthenticatedApiRouter(pool: Pool, mfaPolicy?: PlatformFinanceMfaPolicy, companionRateLimitStore?: Store): Router {
+export function createRinovyxAuthenticatedApiRouter(
+  pool: Pool,
+  mfaPolicy?: PlatformFinanceMfaPolicy,
+  companionRateLimitStore?: Store,
+  sellerStoreCapability?: RinovyxSellerStoreCapabilityPort
+): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
@@ -45,7 +51,7 @@ export function createRinovyxAuthenticatedApiRouter(pool: Pool, mfaPolicy?: Plat
   router.use(createRinovyxWorkspaceRouter(pool));
   router.use(createRinovyxDashboardRouter(pool));
   router.use(createRinovyxGrowthRouter(pool));
-  router.use(createRinovyxStoreRouter(pool));
+  router.use(createRinovyxStoreRouter(pool, sellerStoreCapability));
   router.use(createRinovyxInventoryRouter(pool));
   router.use(createRinovyxFulfillmentRouter(pool));
   router.use(createRinovyxCustomerRouter(pool));
