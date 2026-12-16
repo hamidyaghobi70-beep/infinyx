@@ -15,6 +15,7 @@ import { getCurrencyMetadata } from "../money/iso4217.js";
 import { getActiveProductLimit } from "../subscriptions/product-capacity.js";
 import { isValidRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
+import { normalizeProductImage, ProductImageRejectedError } from "../rinovyx/images/product-image-engine.js";
 
 interface StoreProfileRow {
   readonly id: string;
@@ -974,8 +975,8 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         response.status(400).json({ error: "invalid_product_image_body" });
         return;
       }
-      const bytes = request.body as Buffer;
-      const detectedContentType = detectProductImageContentType(bytes);
+      const sourceBytes = request.body as Buffer;
+      const detectedContentType = detectProductImageContentType(sourceBytes);
       const suppliedContentType = (request.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
       if (!detectedContentType || detectedContentType !== suppliedContentType) {
         response.status(400).json({ error: "invalid_product_image_content" });
@@ -1005,7 +1006,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           const uploadUrl = storage.createUploadUrl(objectKey, 300);
           const uploadResponse = await fetch(uploadUrl.url, {
             method: "PUT",
-            headers: { "Content-Type": detectedContentType, "Cache-Control": "private, no-store, max-age=0" },
+            headers: { "Content-Type": canonicalContentType, "Cache-Control": "private, no-store, max-age=0" },
             body: Uint8Array.from(bytes),
             redirect: "error",
             signal: AbortSignal.timeout(10_000)
@@ -1018,7 +1019,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           const storedLength = Number(headResponse.headers.get("content-length"));
           const storedType = (headResponse.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
           const storedCacheControl = (headResponse.headers.get("cache-control") ?? "").toLowerCase();
-          if (!headResponse.ok || storedLength !== bytes.length || storedType !== detectedContentType ||
+          if (!headResponse.ok || storedLength !== bytes.length || storedType !== canonicalContentType ||
               !storedCacheControl.includes("no-store")) {
             throw new Error("Private object verification failed.");
           }
@@ -1076,7 +1077,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           if (saved.previousObjectKey && saved.previousObjectKey !== objectKey) {
             await deletePrivateProductImageObject(storage, saved.previousObjectKey);
           }
-          response.status(200).json({ status: "ready", contentType: detectedContentType, byteSize: bytes.length });
+          response.status(200).json({ status: "ready", contentType: canonicalContentType, byteSize: bytes.length });
         } catch (error) {
           if (uploadVerified) await deletePrivateProductImageObject(storage, objectKey);
           handleOperationError(response, error);
