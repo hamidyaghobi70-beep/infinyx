@@ -80,7 +80,8 @@ try {
     });
     rinovyxCoreModules = [
       ...createRinovyxBusinessReadinessModules(pool),
-      sellerStoreCapability.module
+      sellerStoreCapability.module,
+      orderReadCapability.module
     ];
     for (const module of rinovyxCoreModules) {
       core.register(module);
