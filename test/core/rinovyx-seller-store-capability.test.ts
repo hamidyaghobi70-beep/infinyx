@@ -47,6 +47,23 @@ function database() {
       if (sql.includes("FROM tenants WHERE id = $1")) {
         return { rows: [profile as Row], rowCount: 1 };
       }
+      if (sql.includes("FROM products p")) {
+        return { rows: [{
+          product_id: "00000000-0000-4000-8000-000000000101",
+          name: "Handmade item",
+          description: "Pilot catalogue item",
+          sku: "HM-001",
+          category_code: "decor_handicrafts_art",
+          price_minor_units: "125000",
+          stock_quantity: 4,
+          availability_status: "active",
+          archived_at: null,
+          created_at: new Date("2026-12-16T08:00:00.000Z"),
+          updated_at: new Date("2026-12-16T08:00:00.000Z"),
+          currency_code: "IRR",
+          currency_minor_unit_exponent: 0
+        } as Row], rowCount: 1 };
+      }
       return { rows: [], rowCount: 1 };
     },
     release() { releaseCount += 1; }
@@ -120,6 +137,37 @@ describe("RINOVYX Core seller-store capability", () => {
       )
     ).rejects.toBeInstanceOf(RinovyxSellerStoreCapabilityUnavailableError);
     expect(db.releaseCount).toBe(4);
+  });
+
+  it("reads the bounded product catalogue using the live tenant transaction", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database();
+
+    const products = await withTenantTransaction(
+      db.pool,
+      principal,
+      "tenant-a",
+      transaction => capability.port.readProducts(transaction, principal, false)
+    );
+
+    expect(products).toHaveLength(1);
+    expect(products[0]).toMatchObject({
+      product_id: "00000000-0000-4000-8000-000000000101",
+      name: "Handmade item",
+      price_minor_units: "125000",
+      currency_code: "IRR"
+    });
+    const query = db.calls.find(call => call.sql.includes("FROM products p"));
+    expect(query?.values).toEqual(["tenant-a", false]);
+    expect(query?.sql).toContain("LIMIT 100");
+    expect(query?.sql).toContain("ORDER BY p.created_at DESC, p.product_id DESC");
+    expect(db.releaseCount).toBe(1);
+
+    await core.stop();
   });
 
   it("does not allow a transaction from another principal to reach the profile query", async () => {
