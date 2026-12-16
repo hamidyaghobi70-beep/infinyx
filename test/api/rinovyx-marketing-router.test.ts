@@ -138,6 +138,32 @@ describe("RINOVYX marketing campaign API boundary", () => {
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
   });
 
+  it("accepts normalized multiline campaign drafts while rejecting forbidden control characters", async () => {
+    const { pool, calls } = createCampaignPool();
+    const app = await appWithPool(pool);
+    const multilineDraft = "خط اول\\r\\n\\r\\nخط دوم";
+    const created = await request(app).post("/marketing/campaigns").query({ tenantId })
+      .send({
+        name: "کمپین چندخطی",
+        objective: "معرفی محصول",
+        channel: "instagram",
+        contentDraft: multilineDraft
+      });
+
+    expect(created.status).toBe(201);
+    const insert = calls.find(call => call.sql.includes("INSERT INTO marketing_campaigns"));
+    expect(insert?.values[6]).toBe("خط اول\\n\\nخط دوم");
+
+    const invalid = await request(app).post("/marketing/campaigns").query({ tenantId })
+      .send({
+        name: "کمپین نامعتبر",
+        objective: "معرفی محصول",
+        channel: "instagram",
+        contentDraft: "متن\\u0000مخرب"
+      });
+    expect(invalid.status).toBe(400);
+  });
+
   it("defines marketing permissions for operational roles and denies viewers", () => {
     expect(evaluateTenantPermission("owner", "marketing.manage")).toBe(true);
     expect(evaluateTenantPermission("admin", "marketing.manage")).toBe(true);
