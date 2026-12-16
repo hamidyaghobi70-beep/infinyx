@@ -132,13 +132,65 @@ function normalizeModuleUrl(value: string): string {
   return parsed.href;
 }
 
-function reasonFromSignal(signal: AbortSignal, fallback: PolicyStopReason): PolicyStopReason {
-  const reason: unknown = signal.reason;
-  if (typeof reason === "object" && reason !== null && "code" in reason) {
-    const code = reason.code;
-    if (code === "CALLER_CANCELLED" || code === "POLICY_TIMEOUT" ||
-        code === "RUNTIME_SHUTDOWN" || code === "PARENT_CANCELLED") return code;
+
+function snapshotEvaluationOptions(value: unknown): PolicyEvaluationOptions | undefined {
+  if (value === undefined) return Object.freeze({});
+  if (typeof value !== "object" || value === null || types.isProxy(value) || Array.isArray(value)) {
+    return undefined;
   }
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return undefined;
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const allowed = new Set(["signal", "parentSignal", "deadlineAt"]);
+  const snapshot: { signal?: AbortSignal; parentSignal?: AbortSignal; deadlineAt?: number } = {};
+  for (const key of Reflect.ownKeys(descriptors)) {
+    if (typeof key !== "string" || !allowed.has(key)) return undefined;
+    const descriptor = descriptors[key];
+    if (!descriptor || !descriptor.enumerable ||
+        !Object.prototype.hasOwnProperty.call(descriptor, "value")) return undefined;
+    const field: unknown = descriptor.value;
+    if (key === "signal" || key === "parentSignal") {
+      if (field !== undefined &&
+          (typeof field !== "object" || field === null || types.isProxy(field) ||
+           !(field instanceof AbortSignal))) return undefined;
+      if (field !== undefined) {
+        if (key === "signal") snapshot.signal = field as AbortSignal;
+        else snapshot.parentSignal = field as AbortSignal;
+      }
+    } else {
+      if (field !== undefined && (typeof field !== "number" || !Number.isFinite(field))) return undefined;
+      if (field !== undefined) snapshot.deadlineAt = field as number;
+    }
+  }
+  return Object.freeze(snapshot);
+}
+
+function signalAborted(signal: AbortSignal): boolean {
+  const getter = Object.getOwnPropertyDescriptor(AbortSignal.prototype, "aborted")?.get;
+  return getter ? Reflect.apply(getter, signal, []) as boolean : true;
+}
+
+function signalReason(signal: AbortSignal): unknown {
+  const getter = Object.getOwnPropertyDescriptor(AbortSignal.prototype, "reason")?.get;
+  return getter ? Reflect.apply(getter, signal, []) : undefined;
+}
+
+function addSignalListener(signal: AbortSignal, listener: () => void): void {
+  Reflect.apply(EventTarget.prototype.addEventListener, signal, ["abort", listener, { once: true }]);
+}
+
+function removeSignalListener(signal: AbortSignal, listener: () => void): void {
+  Reflect.apply(EventTarget.prototype.removeEventListener, signal, ["abort", listener]);
+}
+
+function reasonFromSignal(signal: AbortSignal, fallback: PolicyStopReason): PolicyStopReason {
+  const reason: unknown = signalReason(signal);
+  if (typeof reason !== "object" || reason === null || types.isProxy(reason)) return fallback;
+  const descriptor = Object.getOwnPropertyDescriptor(reason, "code");
+  if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) return fallback;
+  const code: unknown = descriptor.value;
+  if (code === "CALLER_CANCELLED" || code === "POLICY_TIMEOUT" ||
+      code === "RUNTIME_SHUTDOWN" || code === "PARENT_CANCELLED") return code;
   return fallback;
 }
 
@@ -215,6 +267,12 @@ export class ProcessIsolatedPolicyEngine implements PolicyEngine {
     request: PolicyRequest,
     options?: PolicyEvaluationOptions
   ): Promise<PolicyExecutionRecord> {
+    const safeOptions = snapshotEvaluationOptions(options);
+    if (!safeOptions) {
+      return makeRecord("TERMINAL", "DENIED",
+        deny("Policy evaluation options are invalid or unsafe; access denied."),
+        "NOT_STARTED", "NOT_REQUIRED");
+    }
     const input = snapshotPolicyRequest(request);
     if (!input || !isValidPolicyRequest(input)) {
       return makeRecord("TERMINAL", "DENIED",
@@ -226,19 +284,19 @@ export class ProcessIsolatedPolicyEngine implements PolicyEngine {
         deny("Runtime shutdown is in progress; access denied."),
         "NOT_STARTED", "NOT_REQUIRED", "RUNTIME_SHUTDOWN");
     }
-    if (options?.signal?.aborted) {
-      const reason = reasonFromSignal(options.signal, "CALLER_CANCELLED");
+    if (safeOptions.signal !== undefined && signalAborted(safeOptions.signal)) {
+      const reason = reasonFromSignal(safeOptions.signal, "CALLER_CANCELLED");
       return makeRecord("TERMINAL", "CANCELLED", deny(stopMessage(reason)),
         "NOT_STARTED", "NOT_REQUIRED", reason);
     }
-    if (options?.parentSignal?.aborted) {
+    if (safeOptions.parentSignal !== undefined && signalAborted(safeOptions.parentSignal)) {
       return makeRecord("TERMINAL", "CANCELLED", deny(stopMessage("PARENT_CANCELLED")),
         "NOT_STARTED", "NOT_REQUIRED", "PARENT_CANCELLED");
     }
 
-    const deadlineRemaining = options?.deadlineAt === undefined
+    const deadlineRemaining = safeOptions.deadlineAt === undefined
       ? this.timeoutMs
-      : options.deadlineAt - performance.now();
+      : safeOptions.deadlineAt - performance.now();
     if (deadlineRemaining <= 0) {
       return makeRecord("TERMINAL", "TIMED_OUT", deny(stopMessage("POLICY_TIMEOUT")),
         "NOT_STARTED", "NOT_REQUIRED", "POLICY_TIMEOUT");
@@ -303,9 +361,9 @@ export class ProcessIsolatedPolicyEngine implements PolicyEngine {
     };
 
     const removeAbortListeners = (): void => {
-      if (callerAbort && options?.signal) options.signal.removeEventListener("abort", callerAbort);
+      if (callerAbort && options?.signal) removeSignalListener(safeOptions.signal, callerAbort);
       if (parentAbort && options?.parentSignal) {
-        options.parentSignal.removeEventListener("abort", parentAbort);
+        removeSignalListener(safeOptions.parentSignal, parentAbort);
       }
     };
 
