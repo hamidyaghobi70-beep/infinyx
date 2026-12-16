@@ -64,7 +64,7 @@ function createChildActivityContext(
       return rejected;
     };
     if (!scope.open) return reject("Child activity scope is already closed.");
-    if (active.controller.signal.aborted) {
+    if (signalAborted(active.controller.signal)) {
       return reject("Child activity registration is closed after cancellation.");
     }
     if (active.pendingChildren >= MAX_PENDING_CHILD_ACTIVITIES) {
@@ -241,7 +241,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
   closeAdmissionAndDrain(): Promise<void> {
     this.accepting = false;
     for (const active of this.activeHandlers.values()) {
-      if (!active.controller.signal.aborted) {
+      if (!signalAborted(active.controller.signal)) {
         active.controller.abort({
           code: "RUNTIME_SHUTDOWN",
           message: "Runtime shutdown requested protected-operation cancellation."
@@ -361,7 +361,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
 
     try {
       if (!this.isCoreReady()) return this.denied("Core Engine is stopping or not running; protected operation denied.");
-      if (operationController.signal.aborted) return this.denied("Protected operation was cancelled before authorization.");
+      if (signalAborted(operationController.signal)) return this.denied("Protected operation was cancelled before authorization.");
 
       let decision: unknown;
       try {
@@ -376,7 +376,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       // Recheck lifecycle and cancellation immediately before handler admission;
       // there is no await between these checks and invoking the handler.
       if (!this.isCoreReady()) return this.denied("Core Engine is stopping; protected operation denied.");
-      if (operationController.signal.aborted) return this.denied("Protected operation was cancelled during authorization.");
+      if (signalAborted(operationController.signal)) return this.denied("Protected operation was cancelled during authorization.");
       const safeDecision = snapshotPolicyDecision(decision);
       if (!safeDecision) return this.denied("Policy returned an invalid decision; protected operation denied.");
       if (safeDecision.effect !== "allow") return this.denied(safeDecision.reason);
