@@ -1,0 +1,86 @@
+# RINOVYX Single-Core Integration Dependency Matrix
+
+**Date:** 2026-12-17  
+**Working branch:** `work/rinovyx-single-core-integration-20261217`  
+**Candidate integration base:** `fix/rinovyx-core-inventory-release-20261216`  
+**Product target:** RINOVYX V1
+
+## Decision
+
+Use the current V1 staging lineage plus the Core business-capability line represented by PR #297 and its inventory-release continuation PR #298 as the next integration candidate. Do not combine the older Core-runtime or multi-agent lab branches wholesale.
+
+This is a branch-level engineering decision only. It does not merge PRs, deploy services, execute migrations, or approve release.
+
+## Verified ancestry and change surface
+
+All comparisons below were made against the named refs in this repository.
+
+| Ref / PR | Comparison evidence | Decision |
+|---|---|---|
+| V1 staging baseline `integration/rinovyx-v1-staging-complete-20261214` | Reference baseline for current V1 work | Keep as historical integration baseline |
+| PR #297 candidate `feat/rinovyx-core-seller-store-capability-20261216` | 116 commits ahead, 0 behind; 31 changed files | Candidate business-capability integration line |
+| PR #298 candidate `fix/rinovyx-core-inventory-release-20261216` | 146 commits ahead, 0 behind; 33 changed files | Preferred continuation: exactly 30 commits and 6 changed files beyond the #297 candidate |
+| Core business readiness `feat/rinovyx-core-business-readiness-20261216` | 15 commits ahead, 0 behind; 5 files | Included in the business-capability composition lineage; retain readiness checks |
+| Composition plan `feat/rinovyx-core-business-composition-staging-20261216` | 4 commits ahead, 0 behind; one architecture document | Use as design evidence, not as an independent runtime |
+| PR #278 Core hardening line | Its PR description identifies `integration/infinyx-core-runtime-v1` as base; comparing that old base to current V1 staging reports unrelated history (3,800 commits behind) | Do not merge or cherry-pick by branch name; re-evaluate individual security fixes only if a concrete gap is found |
+| PR #277 real-engine lab adapters | Lab lineage diverges from V1 staging; 117 commits ahead and 534 behind | Do not merge as a bundle; its Hamid/Hana identity set conflicts with the approved Hamid/Haniyeh/Rina set |
+| PR #275 durable agent task foundation | Its own PR description says executor is not wired to trusted HTTP/server composition; its branch is on the divergent lab lineage | Do not activate as a V1 runtime; retain only if a later product requirement proves durable background tasks are needed |
+| PR #285 composition baseline | Documentation of the Core/API composition gap | Keep as supporting analysis; the #297/#298 implementation now provides concrete composition code to review |
+
+The #298 comparison against #297 reports exactly these six additional changed paths:
+
+- `docs/architecture/RINOVYX-ORDER-MANAGEMENT-MVP-CONTRACT.md`
+- `src/api/rinovyx-order-router.ts`
+- `src/core/rinovyx-order-inventory-capability.ts`
+- `test/api/rinovyx-order-router.test.ts`
+- `test/core/rinovyx-order-inventory-capability.test.ts`
+- `test/security/postgres-rls.integration.test.ts`
+
+## Composition map on the #298 candidate
+
+| Layer | Concrete source | Responsibility / boundary |
+|---|---|---|
+| Process composition | `src/server.ts` | Creates one `CoreEngine`, creates the PostgreSQL pool, constructs seller/order capabilities, injects capability ports into the authenticated API app, registers lifecycle modules, starts the shared server runtime |
+| Core lifecycle factory | `src/core/private-alpha-core.ts` | Creates the authoritative lifecycle Core; business capability modules are registered by the server composition root |
+| Runtime lifecycle | `src/core/server-runtime.ts` | Starts Core before serving, drains HTTP before Core shutdown, and shares the bounded shutdown budget |
+| Business readiness | `src/core/rinovyx-business-readiness-modules.ts` | Adds lifecycle readiness gates for seller/catalogue/order/finance/marketing schema presence; explicitly does not claim to prove grants, RLS or tenant data access |
+| Seller capability | `src/core/rinovyx-seller-store-capability.ts` | Tenant-transaction-bound seller profile and product catalogue operations |
+| Order capabilities | `src/core/rinovyx-order-read-capability.ts`, `src/core/rinovyx-order-draft-capability.ts`, `src/core/rinovyx-order-fulfillment-capability.ts`, `src/core/rinovyx-order-inventory-capability.ts` | Lifecycle-managed order reads, draft writes, fulfillment and stock reservation/release |
+| Authenticated API composition | `src/api/rinovyx-app.ts`, `src/api/rinovyx-authenticated-router.ts` | Composes HTTP routes behind the OIDC/BFF boundary and passes narrow Core capability ports |
+| Route authorization | `src/api/rinovyx-order-router.ts`, `src/api/rinovyx-store-router.ts`, `src/api/rinovyx-fulfillment-router.ts` | Keeps trusted-principal extraction, membership/permission checks, tenant transaction creation, input validation, response mapping and security audit in the host/API layer |
+| Tenant identity | `src/persistence/tenant-transaction.ts` and `src/core/authenticated-principal.ts` | Core derives tenant/actor context from the live authorized transaction and matching principal; no character profile or request selector can grant identity |
+| Marketing and companion | `src/api/rinovyx-marketing-agent-router.ts`, `src/api/rinovyx-companion-router.ts` and their domain modules | Remain distinct bounded product capabilities for now; no evidence in this candidate establishes a single canonical character runtime yet |
+
+## Character and capability contract
+
+Canonical character IDs for the product are:
+
+- `hamid`: analytical and evidence-first assistant profile.
+- `haniyeh`: marketing/content profile for the single bounded V1 marketing capability.
+- `rina`: conversational guidance profile.
+
+Character profiles are presentation and behavior configuration only. They must never grant authorization, choose a tenant, bypass policy, or own privileged tools. Principal, tenant transaction, permission, consent, audit and cancellation are resolved by the authenticated host/Core boundary.
+
+The marketing feature remains one bounded V1 capability. Do not create a planner/router/worker fleet or autonomous external side effects. Keep campaign publishing, outbound messaging, price changes, refunds, commissions and settlement outside its authority.
+
+## Risks requiring code-level verification
+
+1. Confirm the exact #298 head CI run and required checks before relying on its code; branch comparison is not test evidence.
+2. Verify Core module dependency order and failure cleanup, including pool registration and startup failure paths.
+3. Verify that every Core capability call receives the same live tenant transaction and authenticated principal used by the route authorization.
+4. Verify order cancellation stock release, idempotency, locking order, and RLS behavior on the exact candidate head.
+5. Verify the marketing and companion routes remain behind the same authenticated API boundary and do not create a second Core or privileged runtime.
+6. Establish the canonical character schema and explicit compatibility mapping for historical `ario`, `hana`, and `hamid` selectors before changing public or persisted IDs.
+7. Do not delete `src/agent`, legacy routes, migrations, tests, or branches until import, workflow, migration, API and persisted-data dependencies are proven absent.
+
+## Next implementation sequence
+
+1. Verify the candidate branch CI and inspect the complete Core composition diff.
+2. Add the canonical character profile contract and compatibility tests without changing route behavior.
+3. Add a host-level capability boundary for companion/marketing only if it can preserve the current trusted principal, tenant, consent, audit, cancellation and cost constraints.
+4. Add integration tests for one Core lifecycle, three profile selections, tenant isolation, and bounded marketing authority.
+5. Retire only demonstrably unused runtime paths after the tests pass.
+
+## Safety and scope
+
+No production or staging database was accessed. No migration was executed. No deployment, merge, release, branch deletion, secret change, or paid provider activation was performed. The candidate branch is for review and continued engineering only.
