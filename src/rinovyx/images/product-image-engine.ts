@@ -319,7 +319,7 @@ function canonicalImageFromWorker(response: Extract<WorkerResponse, { ok: true }
   // Buffer.from(base64) is intentionally permissive (it ignores invalid
   // characters and accepts non-canonical encodings). Treat the child IPC
   // payload as an untrusted serialization boundary and reject ambiguity.
-  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u.test(response.bytesBase64)) {
+  if (response.bytesBase64.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/u.test(response.bytesBase64)) {
     throw new ProductImageRejectedError("decode_failed");
   }
   const bytes = Buffer.from(response.bytesBase64, "base64");
