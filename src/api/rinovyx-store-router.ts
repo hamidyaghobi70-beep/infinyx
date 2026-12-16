@@ -1213,6 +1213,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         }
         const contentLengthHeader = objectResponse.headers.get("content-length");
         if (!contentLengthHeader || !/^[1-9][0-9]{0,6}$/u.test(contentLengthHeader)) {
+          await discardPrivateImageResponseBody(objectResponse);
           throw new Error("Private product image content length is invalid.");
         }
         const storedLength = Number(contentLengthHeader);
