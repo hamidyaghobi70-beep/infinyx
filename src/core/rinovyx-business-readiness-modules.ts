@@ -60,7 +60,8 @@ export function createRinovyxBusinessReadinessModules(
       dependencies: ["rinovyx-product-catalogue"],
       tables: [
         "marketing_campaigns",
-        "rinovyx_growth_links"
+        "rinovyx_growth_links",
+        "rinovyx_growth_attribution_events"
       ]
     }
   ];
