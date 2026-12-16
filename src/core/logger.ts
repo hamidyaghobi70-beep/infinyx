@@ -33,6 +33,8 @@ function redactSensitiveFields(value: unknown): unknown {
     return value.map((item) => redactSensitiveFields(item));
   }
   if (value !== null && typeof value === "object") {
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) return value;
     return Object.fromEntries(
       Object.entries(value).map(([key, child]) => [
         key,
