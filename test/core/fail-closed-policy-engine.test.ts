@@ -674,3 +674,31 @@ describe("FailClosedPolicyEngine capacity", () => {
     expect(decisions.every((decision) => decision.effect === "deny")).toBe(true);
   });
 });
+
+
+describe("Policy delegate cannot forge its internal AbortSignal state", () => {
+  it("preserves caller cancellation when the delegate shadows its signal aborted property", async () => {
+    const caller = new AbortController();
+    let evaluatorStarted!: () => void;
+    const started = new Promise<void>((resolve) => { evaluatorStarted = resolve; });
+    const policy = new FailClosedPolicyEngine({
+      evaluate: (_input, options) => {
+        Object.defineProperty(options!.signal!, "aborted", {
+          configurable: true,
+          value: true
+        });
+        evaluatorStarted();
+        return new Promise<never>(() => undefined);
+      }
+    }, 1_000);
+
+    const pending = policy.evaluate(request, { signal: caller.signal });
+    await started;
+    caller.abort();
+
+    await expect(pending).resolves.toEqual({
+      effect: "deny",
+      reason: "Policy evaluation cancelled by caller; access denied."
+    });
+  });
+});
