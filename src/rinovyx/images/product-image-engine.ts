@@ -257,15 +257,23 @@ function canonicalImageFromWorker(response: Extract<WorkerResponse, { ok: true }
  * actually closed; this prevents abandoned native work from bypassing the cap.
  */
 function normalizeProductImageIsolated(input: Buffer): Promise<CanonicalProductImage> {
-  let child: ChildProcess;
+  let child: ChildProcess | undefined;
+  let rejectOnDeadline: ((error: Error) => void) | undefined;
+  const deadline = setTimeout(() => {
+    rejectOnDeadline?.(new ProductImageRejectedError("native_decoder_timeout"));
+    child?.kill("SIGKILL");
+  }, RINOVYX_IMAGE_LIMITS.libvipsTimeoutMs);
+
   try {
     const workerPath = fileURLToPath(new URL("./product-image-worker.js", import.meta.url));
     child = fork(workerPath, [], {
       stdio: ["ignore", "ignore", "ignore", "ipc"],
       serialization: "advanced",
-      execArgv: []
+      execArgv: [],
+      env: { ...process.env, VIPS_CONCURRENCY: "1" }
     });
   } catch {
+    clearTimeout(deadline);
     activeImageProcessing -= 1;
     return Promise.reject(new Error("RINOVYX_IMAGE_WORKER_START_FAILED"));
   }
@@ -281,18 +289,14 @@ function normalizeProductImageIsolated(input: Buffer): Promise<CanonicalProductI
       else if (image) resolve(image);
       else reject(new ProductImageRejectedError("decode_failed"));
     };
+    rejectOnDeadline = error => finish(error);
 
-    const deadline = setTimeout(() => {
-      finish(new ProductImageRejectedError("native_decoder_timeout"));
-      child.kill("SIGKILL");
-    }, RINOVYX_IMAGE_LIMITS.libvipsTimeoutMs);
-
-    child.once("message", message => { response = message; });
-    child.once("error", error => {
+    child!.once("message", message => { response = message; });
+    child!.once("error", error => {
       finish(new Error("RINOVYX_IMAGE_WORKER_FAILED", { cause: error }));
-      child.kill("SIGKILL");
+      child!.kill("SIGKILL");
     });
-    child.once("close", code => {
+    child!.once("close", code => {
       clearTimeout(deadline);
       activeImageProcessing -= 1;
       if (settled) return;
@@ -312,17 +316,17 @@ function normalizeProductImageIsolated(input: Buffer): Promise<CanonicalProductI
     });
 
     try {
-      child.send({ inputBase64: input.toString("base64") }, error => {
+      child!.send({ inputBase64: input.toString("base64") }, error => {
         if (error) {
           finish(new Error("RINOVYX_IMAGE_WORKER_IPC_FAILED", { cause: error }));
-          child.kill("SIGKILL");
+          child!.kill("SIGKILL");
         }
       });
     } catch (error) {
       finish(new Error("RINOVYX_IMAGE_WORKER_IPC_FAILED", {
         cause: error instanceof Error ? error : undefined
       }));
-      child.kill("SIGKILL");
+      child!.kill("SIGKILL");
     }
   });
 }
