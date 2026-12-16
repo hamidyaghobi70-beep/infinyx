@@ -173,6 +173,70 @@ describe("RINOVYX Core seller-store capability", () => {
     await core.stop();
   });
 
+  it("creates a product and append-only initial inventory evidence in one tenant transaction", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database();
+    const productId = "00000000-0000-4000-8000-000000000101";
+
+    await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.createProduct(transaction, principal, productId, {
+        name: "Handmade item",
+        description: "Initial listing",
+        sku: "HM-001",
+        categoryCode: "decor_handicrafts_art",
+        priceMinorUnits: "125000",
+        stockQuantity: 0
+      })
+    );
+
+    const insert = db.calls.find(call => call.sql.includes("INSERT INTO products"));
+    expect(insert?.values).toEqual([
+      productId, "tenant-a", "Handmade item", "Initial listing", "HM-001",
+      "decor_handicrafts_art", "125000", 0, "out_of_stock"
+    ]);
+    const inventory = db.calls.find(call => call.sql.includes("INSERT INTO rinovyx_inventory_events"));
+    expect(inventory?.values?.[0]).toMatch(/^[0-9a-f-]{36}$/iu);
+    expect(inventory?.values?.slice(1)).toEqual([
+      "tenant-a", productId, principal.userId, 0, "out_of_stock"
+    ]);
+    expect(db.releaseCount).toBe(1);
+
+    await core.stop();
+  });
+
+  it("does not create an inventory event when initial stock tracking is disabled", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database();
+
+    await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.createProduct(
+        transaction,
+        principal,
+        "00000000-0000-4000-8000-000000000102",
+        {
+          name: "Untracked item",
+          description: null,
+          sku: null,
+          categoryCode: null,
+          priceMinorUnits: "0",
+          stockQuantity: null
+        }
+      )
+    );
+
+    expect(db.calls.some(call => call.sql.includes("INSERT INTO products"))).toBe(true);
+    expect(db.calls.some(call => call.sql.includes("INSERT INTO rinovyx_inventory_events"))).toBe(false);
+    await core.stop();
+  });
+
   it("updates product fields through the same live tenant transaction", async () => {
     const core = new CoreEngine();
     const capability = createRinovyxSellerStoreCapability();
