@@ -17,6 +17,22 @@ export interface RinovyxSellerStoreProfile {
   readonly currency_minor_unit_exponent: number | null;
 }
 
+export interface RinovyxSellerProductRecord {
+  readonly product_id: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly sku: string | null;
+  readonly category_code: string | null;
+  readonly price_minor_units: string;
+  readonly stock_quantity: number | null;
+  readonly availability_status: "active" | "out_of_stock" | "inactive";
+  readonly archived_at: Date | string | null;
+  readonly created_at: Date | string;
+  readonly updated_at: Date | string;
+  readonly currency_code: string;
+  readonly currency_minor_unit_exponent: number;
+}
+
 export interface RinovyxSellerStoreCapabilityPort {
   /**
    * Read the profile for the tenant bound to the live, authorized transaction.
@@ -27,6 +43,15 @@ export interface RinovyxSellerStoreCapabilityPort {
     transaction: TenantTransaction,
     principal: AuthenticatedPrincipal
   ): Promise<RinovyxSellerStoreProfile | null>;
+  /**
+   * Read the bounded seller catalogue through the same live authorized tenant
+   * transaction. The request's tenant selector is never accepted by this port.
+   */
+  readProducts(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    includeArchived: boolean
+  ): Promise<readonly RinovyxSellerProductRecord[]>;
 }
 
 export class RinovyxSellerStoreCapabilityUnavailableError extends Error {
@@ -61,6 +86,30 @@ export function createRinovyxSellerStoreCapability(): {
         [context.tenantId]
       );
       return rows[0] ?? null;
+    },
+    async readProducts(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      includeArchived: boolean
+    ) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      if (typeof includeArchived !== "boolean") {
+        throw new TypeError("includeArchived must be a boolean.");
+      }
+      const context = getTenantTransactionContext(transaction, principal);
+      return transaction.query<RinovyxSellerProductRecord>(
+        `SELECT p.product_id::text AS product_id, p.name, p.description, p.sku, p.category_code,
+                p.price_minor_units::text AS price_minor_units, p.stock_quantity, p.availability_status,
+                p.archived_at, p.created_at, p.updated_at, t.currency_code,
+                t.currency_minor_unit_exponent
+           FROM products p
+           JOIN tenants t ON t.id = p.tenant_id
+          WHERE p.tenant_id = $1
+            AND ($2::boolean OR p.archived_at IS NULL)
+          ORDER BY p.created_at DESC, p.product_id DESC
+          LIMIT 100`,
+        [context.tenantId, includeArchived]
+      );
     }
   });
 
