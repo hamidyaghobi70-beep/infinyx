@@ -5,6 +5,7 @@ import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js"
 import type { RinovyxOrderReadCapabilityPort } from "../../src/core/rinovyx-order-read-capability.js";
 import type { RinovyxOrderDraftCapabilityPort } from "../../src/core/rinovyx-order-draft-capability.js";
 import type { RinovyxOrderInventoryCapabilityPort } from "../../src/core/rinovyx-order-inventory-capability.js";
+import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../../src/core/rinovyx-order-payment-receipt-capability.js";
 import { encryptBuyerContact } from "../../src/security/rinovyx-buyer-contact-encryption.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
@@ -141,7 +142,8 @@ function createSellerPaymentAttestationPool() {
 async function appWithPool(
   pool: unknown, orderReadCapability?: RinovyxOrderReadCapabilityPort,
   orderDraftCapability?: RinovyxOrderDraftCapabilityPort,
-  orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort
+  orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort,
+  orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort
 ) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
@@ -155,7 +157,10 @@ async function appWithPool(
     next();
   });
   app.use(express.json());
-  app.use(createRinovyxOrderRouter(pool as never, orderReadCapability, orderDraftCapability, orderInventoryCapability));
+  app.use(createRinovyxOrderRouter(
+    pool as never, orderReadCapability, orderDraftCapability, orderInventoryCapability,
+    orderPaymentReceiptCapability
+  ));
   return app;
 }
 async function appWithPrincipal() { return appWithPool(unusedPool); }
@@ -592,6 +597,71 @@ describe("RINOVYX Order API boundary", () => {
     expect(response.body).toEqual({ error: "order_not_found" });
     expect(releaseOrderInventory).toHaveBeenCalledOnce();
     expect(calls.some(call => call.sql.includes("UPDATE orders SET status"))).toBe(false);
+  });
+
+  it("delegates seller payment receipt evidence to Core and audits only a newly recorded receipt", async () => {
+    const calls: string[] = [];
+    const client = {
+      query: async (sql: string) => {
+        calls.push(sql);
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000020",
+            role: "owner", status: "active", generation: 1, version: "1"
+          }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release: () => undefined
+    };
+    const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
+    const receipt = {
+      receipt_id: "00000000-0000-4000-8000-000000000060",
+      order_id: "00000000-0000-4000-8000-000000000050",
+      received_at: new Date("2026-12-17T00:00:00.000Z"),
+      amount_minor_units: "1250000",
+      currency_code: "IRR",
+      currency_minor_unit_exponent: 0,
+      idempotency_key: "seller-receipt-2026-001"
+    };
+    const recordSellerPaymentReceipt = vi.fn(async (
+      transaction: unknown, principal: unknown, requestedOrderId: string, key: string
+    ) => {
+      expect(typeof (transaction as { query?: unknown }).query).toBe("function");
+      expect((principal as { userId: string }).userId).toBe(userId);
+      expect(requestedOrderId).toBe(receipt.order_id);
+      expect(key).toBe(receipt.idempotency_key);
+      return { kind: "recorded" as const, receipt, replay: false };
+    });
+    const capability = { recordSellerPaymentReceipt } as unknown as RinovyxOrderPaymentReceiptCapabilityPort;
+    const app = await appWithPool(pool, undefined, undefined, undefined, capability);
+
+    const created = await request(app)
+      .post(`/store/orders/${receipt.order_id}/payment-receipt`)
+      .query({ tenantId })
+      .send({ idempotencyKey: receipt.idempotency_key });
+
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({
+      receipt: {
+        receiptId: receipt.receipt_id,
+        orderId: receipt.order_id,
+        amountMinorUnits: "1250000",
+        assertionType: "seller_full_payment",
+        evidenceType: "seller_attestation",
+        verificationState: "seller_reported_unverified",
+        fundsFlow: "buyer_to_seller_direct",
+        independentlyVerified: false,
+        platformReceivedFunds: false
+      },
+      replayed: false
+    });
+    expect(recordSellerPaymentReceipt).toHaveBeenCalledOnce();
+    expect(calls.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+    expect(calls.some(sql => sql.includes("INSERT INTO rinovyx_order_payment_receipts"))).toBe(false);
   });
 
   it("rejects invalid lifecycle route identifiers before DB access", async () => {
