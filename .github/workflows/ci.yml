@@ -504,8 +504,9 @@ jobs:
       RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID: ${{ secrets.RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID }}
       RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY: ${{ secrets.RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY }}
       RINOVYX_OBJECT_STORAGE_REGION: ${{ secrets.RINOVYX_OBJECT_STORAGE_REGION }}
+      RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED: ${{ secrets.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED }}
     steps:
-      - name: Detect configured provider credentials without exposing values
+      - name: Detect provider credentials and private-bucket confirmation without exposing values
         id: provider
         shell: bash
         run: |
@@ -513,12 +514,22 @@ jobs:
              [ -n "${RINOVYX_OBJECT_STORAGE_BUCKET:-}" ] &&
              [ -n "${RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID:-}" ] &&
              [ -n "${RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY:-}" ] &&
-             [ -n "${RINOVYX_OBJECT_STORAGE_REGION:-}" ]; then
+             [ -n "${RINOVYX_OBJECT_STORAGE_REGION:-}" ] &&
+             [ "${RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED:-}" = "true" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
-            echo "Live private object-storage credentials are configured."
+            echo "Live private object-storage settings and explicit bucket confirmation are configured."
+            {
+              echo "### Live private object-storage smoke"
+              echo "- Status: provider settings and explicit private-bucket confirmation are present; live verification will run."
+            } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "Live private object-storage smoke skipped: provider credentials are not configured."
+            echo "Live private object-storage smoke skipped: provider settings or explicit private-bucket confirmation are missing."
+            {
+              echo "### Live private object-storage smoke"
+              echo "- Status: **NOT VERIFIED** — required provider settings or explicit private-bucket confirmation are not configured."
+              echo "- No live object was uploaded; a successful job status does not establish provider privacy."
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Checkout
         if: steps.provider.outputs.enabled == 'true'

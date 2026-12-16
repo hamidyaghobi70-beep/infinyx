@@ -61,14 +61,28 @@ describe("private S3-compatible object URL signing", () => {
     expect(() => createPrivateObjectStorage({ ...config, endpoint: "https://storage.example.test/custom-prefix" })).toThrow();
   });
 
-  it("returns no configuration until every secret setting is present", () => {
-    expect(readPrivateObjectStorageConfig({})).toBeNull();
-    expect(readPrivateObjectStorageConfig({
+  it("fails closed until every provider setting and explicit private-bucket confirmation are present", () => {
+    const providerSettings = {
       RINOVYX_OBJECT_STORAGE_ENDPOINT: config.endpoint,
       RINOVYX_OBJECT_STORAGE_BUCKET: config.bucket,
       RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID: config.accessKeyId,
       RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY: config.secretAccessKey,
       RINOVYX_OBJECT_STORAGE_REGION: config.region
+    };
+
+    expect(readPrivateObjectStorageConfig({})).toBeNull();
+    expect(readPrivateObjectStorageConfig(providerSettings)).toBeNull();
+    expect(readPrivateObjectStorageConfig({
+      ...providerSettings,
+      RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED: "false"
+    })).toBeNull();
+    expect(readPrivateObjectStorageConfig({
+      ...providerSettings,
+      RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED: "TRUE"
+    })).toBeNull();
+    expect(readPrivateObjectStorageConfig({
+      ...providerSettings,
+      RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED: "true"
     })).toEqual(config);
   });
 
