@@ -35,11 +35,11 @@ done
 
 backup_dir="${RINOVYX_BACKUP_DIR:-"$HOME/rinovyx-backups"}"
 mkdir -p "$backup_dir"
-chmod 700 "$backup_dir"
 if [[ ! -d "$backup_dir" || -L "$backup_dir" ]]; then
   echo "Backup destination must be a real directory, not a symlink." >&2
   exit 2
 fi
+chmod 700 "$backup_dir"
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 target_label="${PGDATABASE//[^a-zA-Z0-9_-]/_}"
 work_dir="$(mktemp -d "$backup_dir/.rinovyx-backup.XXXXXX")"
@@ -47,6 +47,10 @@ dump_file="$work_dir/database.dump"
 encrypted_file="$work_dir/database.dump.gpg"
 verified_file="$work_dir/verified.dump"
 final_file="$backup_dir/rinovyx-${target_label}-${timestamp}.dump.gpg"
+if [[ -e "$final_file" ]]; then
+  echo "A backup with this timestamp already exists; refusing to overwrite it." >&2
+  exit 2
+fi
 cleanup() { rm -rf "$work_dir"; }
 trap cleanup EXIT
 
