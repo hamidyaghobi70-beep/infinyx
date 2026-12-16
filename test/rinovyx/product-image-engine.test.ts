@@ -129,6 +129,13 @@ describe("RINOVYX canonical product image engine", () => {
     const hiddenKeyFrame = Buffer.from(vp8);
     hiddenKeyFrame[8] = 0;
     expect(readSupportedSourceWebpDimensions(source(0, hiddenKeyFrame))).toBeNull();
+    const reservedVp8Profile = Buffer.from(vp8);
+    reservedVp8Profile[8] = 0x18; // show_frame plus reserved profile version 4.
+    expect(readSupportedSourceWebpDimensions(source(0, reservedVp8Profile))).toBeNull();
+    const oversizedFirstPartition = Buffer.from(vp8);
+    oversizedFirstPartition[9] = 0xff;
+    oversizedFirstPartition[10] = 0xff;
+    expect(readSupportedSourceWebpDimensions(source(0, oversizedFirstPartition))).toBeNull();
     expect(readSupportedSourceWebpDimensions(source(0x10, vp8l, alph))).toBeNull();
     expect(readSupportedSourceWebpDimensions(source(0, vp8l, undefined, 1))).toBeNull();
 
@@ -171,6 +178,13 @@ describe("RINOVYX canonical product image engine", () => {
     expect(isStructurallyValidCanonicalWebp(canonicalLossy)).toBe(true);
     canonicalLossy[8] = 0x11;
     expect(isStructurallyValidCanonicalWebp(canonicalLossy)).toBe(false);
+    const canonicalReservedProfile = source(0, vp8);
+    canonicalReservedProfile[8] = 0x18;
+    expect(isStructurallyValidCanonicalWebp(canonicalReservedProfile)).toBe(false);
+    const canonicalOversizedPartition = source(0, vp8);
+    canonicalOversizedPartition[9] = 0xff;
+    canonicalOversizedPartition[10] = 0xff;
+    expect(isStructurallyValidCanonicalWebp(canonicalOversizedPartition)).toBe(false);
   });
 
   it("decodes, rotates, bounds and re-encodes a JPEG as canonical WebP", async () => {
