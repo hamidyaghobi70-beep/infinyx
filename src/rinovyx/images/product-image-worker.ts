@@ -18,7 +18,7 @@ function decodeWorkerInput(inputBase64: string): Buffer {
   if (inputBase64.length > maxEncodedLength) {
     throw new ProductImageRejectedError("input_too_large");
   }
-  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u.test(inputBase64)) {
+  if (inputBase64.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/u.test(inputBase64)) {
     throw new ProductImageRejectedError("decode_failed");
   }
   const input = Buffer.from(inputBase64, "base64");
