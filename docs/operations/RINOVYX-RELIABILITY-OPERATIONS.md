@@ -25,7 +25,7 @@ Readiness is deliberately fail-closed. The authenticated server runtime wires `r
 
 The current default server still serves the legacy `/health` response. Do not configure an orchestrator to interpret that endpoint as database readiness.
 
-The legacy and explicit health endpoints are excluded from the general per-IP API rate limit so frequent orchestrator probes cannot consume the public request budget or be mistaken for service failure. This exemption is limited to the exact `/health`, `/health/live` and `/health/ready` paths; it does not exempt application API routes.
+The legacy and explicit health endpoints are excluded from the general per-IP API rate limit and use a separate 300-request-per-15-minute budget. Frequent orchestrator probes therefore cannot consume the public API quota, while readiness remains bounded because it performs a dependency query. This policy is limited to the exact `/health`, `/health/live` and `/health/ready` paths; it does not exempt application API routes.
 
 ### Logging and sensitive data
 
