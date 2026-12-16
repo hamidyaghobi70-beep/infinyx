@@ -1349,42 +1349,44 @@ export function createRinovyxStoreRouter(
         if (sellerStoreCapability) {
           result = await sellerStoreCapability.publishStorefront(transaction, principal);
         } else {
-        const store = stores[0];
-        if (!store) return "not_found" as const;
-        if (!store.storefront_slug || !isValidRinovyxStorefrontSlug(store.storefront_slug)) {
-          return "slug_required" as const;
-        }
-        if (store.storefront_status === "published") return "already_published" as const;
-        if (store.storefront_status !== "draft") return "not_publishable" as const;
-        if (!store.currency_code) return "currency_required" as const;
-        const acceptances = await transaction.query<{ policy_version: string }>(
-          "SELECT policy_version FROM rinovyx_store_commission_policy_acceptances WHERE tenant_id = $1 AND policy_version = $2",
-          [tenantId, "pilot-2026-12-v3"]
-        );
-        if (acceptances.length !== 1) return "policy_acceptance_required" as const;
-        const products = await transaction.query<{ active_count: number; unclassified_count: number }>(
-          `SELECT count(*)::int AS active_count,
-                  count(*) FILTER (WHERE category_code IS NULL)::int AS unclassified_count
-             FROM products WHERE tenant_id = $1 AND archived_at IS NULL`,
-          [tenantId]
-        );
-        const activeCount = Number(products[0]?.active_count ?? 0);
-        const unclassifiedCount = Number(products[0]?.unclassified_count ?? 0);
-        if (!Number.isSafeInteger(activeCount) || !Number.isSafeInteger(unclassifiedCount)) {
-          throw new TenantPersistenceError();
-        }
-        if (activeCount < 1) return "products_required" as const;
-        if (unclassifiedCount > 0) return "product_categories_required" as const;
-        await transaction.query(
-          "UPDATE tenants SET storefront_status = 'published', storefront_published_at = now() WHERE id = $1",
-          [tenantId]
-        );
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action", outcome: "succeeded", correlationId,
-          actorUserId: principal.userId, tenantId,
-          resourceType: "tenant.storefront", resourceId: store.storefront_slug
-        }, transaction);
-
+          const stores = await transaction.query<{
+            storefront_slug: string | null;
+            storefront_status: string;
+            currency_code: string | null;
+          }>(
+            "SELECT storefront_slug, storefront_status, currency_code FROM tenants WHERE id = $1 FOR UPDATE",
+            [tenantId]
+          );
+          const store = stores[0];
+          if (!store) return "not_found" as const;
+          if (!store.storefront_slug || !isValidRinovyxStorefrontSlug(store.storefront_slug)) {
+            return "slug_required" as const;
+          }
+          if (store.storefront_status === "published") return "already_published" as const;
+          if (store.storefront_status !== "draft") return "not_publishable" as const;
+          if (!store.currency_code) return "currency_required" as const;
+          const acceptances = await transaction.query<{ policy_version: string }>(
+            "SELECT policy_version FROM rinovyx_store_commission_policy_acceptances WHERE tenant_id = $1 AND policy_version = $2",
+            [tenantId, "pilot-2026-12-v3"]
+          );
+          if (acceptances.length !== 1) return "policy_acceptance_required" as const;
+          const products = await transaction.query<{ active_count: number; unclassified_count: number }>(
+            `SELECT count(*)::int AS active_count,
+                    count(*) FILTER (WHERE category_code IS NULL)::int AS unclassified_count
+               FROM products WHERE tenant_id = $1 AND archived_at IS NULL`,
+            [tenantId]
+          );
+          const activeCount = Number(products[0]?.active_count ?? 0);
+          const unclassifiedCount = Number(products[0]?.unclassified_count ?? 0);
+          if (!Number.isSafeInteger(activeCount) || !Number.isSafeInteger(unclassifiedCount)) {
+            throw new TenantPersistenceError();
+          }
+          if (activeCount < 1) return "products_required" as const;
+          if (unclassifiedCount > 0) return "product_categories_required" as const;
+          await transaction.query(
+            "UPDATE tenants SET storefront_status = 'published', storefront_published_at = now() WHERE id = $1",
+            [tenantId]
+          );
           result = { outcome: "published", slug: store.storefront_slug };
         }
         if (typeof result === "object") {
