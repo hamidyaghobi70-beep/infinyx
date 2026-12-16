@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { AuthenticatedPrincipal } from "./authenticated-principal.js";
 import type { CoreModule } from "./contracts.js";
 import { isRinovyxProductCategoryCode } from "./rinovyx-product-categories.js";
@@ -34,6 +35,15 @@ export interface RinovyxSellerProductRecord {
   readonly currency_minor_unit_exponent: number;
 }
 
+export interface RinovyxSellerProductCreate {
+  readonly name: string;
+  readonly description: string | null;
+  readonly sku: string | null;
+  readonly categoryCode: string | null;
+  readonly priceMinorUnits: string;
+  readonly stockQuantity: number | null;
+}
+
 export type RinovyxSellerProductUpdateField =
   | "name"
   | "description"
@@ -65,6 +75,16 @@ export interface RinovyxSellerStoreCapabilityPort {
     principal: AuthenticatedPrincipal,
     includeArchived: boolean
   ): Promise<readonly RinovyxSellerProductRecord[]>;
+  /**
+   * Persist a seller-created product and its initial inventory evidence using
+   * the caller's already-authorized tenant transaction.
+   */
+  createProduct(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    productId: string,
+    product: RinovyxSellerProductCreate
+  ): Promise<void>;
   /**
    * Update only explicitly supported product fields inside the caller's
    * already-authorized tenant transaction.
@@ -133,6 +153,69 @@ export function createRinovyxSellerStoreCapability(): {
           LIMIT 100`,
         [context.tenantId, includeArchived]
       );
+    },
+    async createProduct(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      productId: string,
+      product: RinovyxSellerProductCreate
+    ) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(productId)) {
+        throw new TypeError("productId must be a UUID.");
+      }
+      if (!product || typeof product !== "object") {
+        throw new TypeError("Product input is invalid.");
+      }
+      if (typeof product.name !== "string" || product.name !== product.name.trim() ||
+          product.name.length < 1 || product.name.length > 160) {
+        throw new TypeError("Product name is invalid.");
+      }
+      if (product.description !== null &&
+          (typeof product.description !== "string" || product.description !== product.description.trim() ||
+           product.description.length > 2000)) {
+        throw new TypeError("Product description is invalid.");
+      }
+      if (product.sku !== null &&
+          (typeof product.sku !== "string" || product.sku !== product.sku.trim() ||
+           product.sku.length < 1 || product.sku.length > 64)) {
+        throw new TypeError("Product SKU is invalid.");
+      }
+      if (product.categoryCode !== null && !isRinovyxProductCategoryCode(product.categoryCode)) {
+        throw new TypeError("Product category is invalid.");
+      }
+      if (typeof product.priceMinorUnits !== "string" ||
+          !/^(0|[1-9][0-9]{0,18})$/u.test(product.priceMinorUnits) ||
+          BigInt(product.priceMinorUnits) > 9223372036854775807n) {
+        throw new TypeError("Product price in minor units is invalid.");
+      }
+      if (product.stockQuantity !== null &&
+          (!Number.isSafeInteger(product.stockQuantity) ||
+           product.stockQuantity < 0 || product.stockQuantity > 2147483647)) {
+        throw new TypeError("Product stock quantity is invalid.");
+      }
+
+      const availabilityStatus = product.stockQuantity === 0 ? "out_of_stock" : "active";
+      await transaction.query(
+        `INSERT INTO products
+           (product_id, tenant_id, name, description, sku, category_code, price_minor_units,
+            stock_quantity, availability_status)
+         VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [productId, context.tenantId, product.name, product.description, product.sku,
+         product.categoryCode, product.priceMinorUnits, product.stockQuantity, availabilityStatus]
+      );
+      if (product.stockQuantity !== null) {
+        await transaction.query(
+          `INSERT INTO rinovyx_inventory_events
+             (event_id, tenant_id, product_id, actor_user_id,
+              previous_stock_quantity, new_stock_quantity,
+              previous_availability_status, new_availability_status, reason)
+           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, NULL, $5, 'active', $6, 'seller_update')`,
+          [randomUUID(), context.tenantId, productId, context.userId,
+           product.stockQuantity, availabilityStatus]
+        );
+      }
     },
     async updateProduct(
       transaction: TenantTransaction,
