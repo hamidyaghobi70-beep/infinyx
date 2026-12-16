@@ -51,6 +51,34 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      - name: Provision least-privilege application role
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+          const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+          try {
+            await pool.query(`
+              DO $provision$
+              BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app') THEN
+                  CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+                END IF;
+              END
+              $provision$;
+            `);
+            const result = await pool.query(
+              "SELECT rolname, rolsuper, rolbypassrls, rolcanlogin FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app'"
+            );
+            const role = result.rows[0];
+            if (!role || role.rolsuper || role.rolbypassrls || role.rolcanlogin) {
+              throw new Error('infinyx_app role does not satisfy the required least-privilege attributes.');
+            }
+            console.log('Verified least-privilege infinyx_app role.');
+          } finally {
+            await pool.end();
+          }
+          NODE
+
       - name: Validate migration sources
         run: npm run db:migrate:check
 
@@ -71,8 +99,8 @@ jobs:
           import { Pool } from 'pg';
 
           const expected = readdirSync('migrations')
-            .filter((name) => /^\d+.*\.cjs$/.test(name))
-            .map((name) => name.replace(/\.cjs$/, ''))
+            .filter((name) => /^\\d+.*\\.cjs$/.test(name))
+            .map((name) => name.replace(/\\.cjs$/, ''))
             .sort();
           const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
           try {
