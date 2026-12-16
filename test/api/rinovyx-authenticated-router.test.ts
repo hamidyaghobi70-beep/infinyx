@@ -5,7 +5,7 @@ import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authe
 describe("RINOVYX authenticated API router", () => {
   it("composes the approved manual MVP endpoints under the protected /api mount", () => {
     const pool = { connect() {}, query() {} } as unknown as Pool;
-    const router = createRinovyxAuthenticatedApiRouter(pool, undefined, Buffer.alloc(32, 42));
+    const router = createRinovyxAuthenticatedApiRouter(pool, Buffer.alloc(32, 42));
     const mounted = router.stack.flatMap(layer => layer.handle.stack ?? []);
     const routes = mounted
       .filter(layer => layer.route)
@@ -109,7 +109,7 @@ describe("RINOVYX authenticated API router", () => {
         return { rows: [], rowCount: 1 };
       }
     } as unknown as Pool;
-    const router = createRinovyxAuthenticatedApiRouter(pool, undefined, Buffer.alloc(32, 42));
+    const router = createRinovyxAuthenticatedApiRouter(pool, Buffer.alloc(32, 42));
     const imageUpload = router.stack
       .flatMap(layer => layer.handle.stack ?? [])
       .find(layer => layer.route?.path === "/store/products/:productId/image" && layer.route.methods.post);
@@ -130,7 +130,7 @@ describe("RINOVYX authenticated API router", () => {
 
   it("exposes only the Smart Marketing Agent in the V1 authenticated API", () => {
     const pool = { connect() {}, query() {} } as unknown as Pool;
-    const router = createRinovyxAuthenticatedApiRouter(pool, undefined, Buffer.alloc(32, 42));
+    const router = createRinovyxAuthenticatedApiRouter(pool, Buffer.alloc(32, 42));
     const mounted = router.stack.flatMap(layer => layer.handle.stack ?? []);
     const paths = mounted.filter(layer => layer.route).map(layer => layer.route.path);
 
@@ -144,7 +144,7 @@ describe("RINOVYX authenticated API router", () => {
   });
 
   it("rejects a missing pool before composing route handlers", () => {
-    expect(() => createRinovyxAuthenticatedApiRouter(null as never, undefined, Buffer.alloc(32, 42)))
+    expect(() => createRinovyxAuthenticatedApiRouter(null as never, Buffer.alloc(32, 42)))
       .toThrow("A PostgreSQL pool is required.");
   });
 });
