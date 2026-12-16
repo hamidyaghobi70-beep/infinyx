@@ -108,3 +108,12 @@ A scheduled worker is blocked until the following are designed and tested togeth
 6. Integration tests for cross-tenant denial, tenant-context absence, lease expiry/reclaim, duplicate workers, delete-before-finalize crash, provider 404, timeout, permanent provider errors, and dead-letter transitions.
 
 Until these prerequisites have an independently reviewed implementation and evidence, retain opportunistic tenant-scoped draining and do not activate a scheduled worker.
+
+
+## Core lifecycle boundary — maintainer review
+
+The image engine currently owns no persistent background worker, scheduler, queue consumer, or open storage connection. Each decoder child is created for one request, has a parent-supervised 15-second deadline, and releases its process-local capacity slot only after the operating system reports the child `close` event. The child exits when its IPC parent disconnects before the response/acknowledgement protocol completes.
+
+The host lifecycle is therefore the correct owner; this PR must not create a second Core instance or register a permanent image worker. The existing server runtime initializes and starts Core before listening, stops accepting HTTP work and drains/closes the HTTP server before calling `core.stop()`, and the composition root registers the PostgreSQL pool for Core-owned shutdown after request draining. The shared shutdown budget is 30 seconds.
+
+Lifecycle acceptance remains conditional on tests proving that an in-flight image request settles during normal HTTP drain, a decoder timeout kills the child and releases capacity only on process close, and forced HTTP drain/parent termination causes the child to exit through IPC disconnect. If a future scheduled cleanup worker is introduced, it must be a separately designed Core lifecycle module with explicit start, bounded stop/drain, and least-privilege tenant maintenance capability; it must not be added as an unowned timer in the API router.
