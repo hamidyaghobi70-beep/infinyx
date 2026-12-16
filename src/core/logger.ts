@@ -61,7 +61,7 @@ function redactSensitiveFields(value: unknown): unknown {
  * Pino does not pass child bindings through formatters.bindings. Wrap child()
  * so every child binding is sanitized before Pino stores or serializes it.
  */
-function withRedactedChildBindings<T extends Logger<any, any>>(instance: T): T {
+function withRedactedChildBindings(instance: Logger): Logger {
   const originalChild = instance.child.bind(instance);
   const wrappedChild = (
     bindings: Parameters<Logger["child"]>[0],
