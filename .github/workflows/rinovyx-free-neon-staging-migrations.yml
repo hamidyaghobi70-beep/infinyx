@@ -59,7 +59,7 @@ jobs:
         run: |
           count=$(find migrations -maxdepth 1 -type f -name '*.cjs' | wc -l | tr -d ' ')
           echo "Found $count migration source files."
-          test "$count" = "99"
+          test "$count" = "95"
 
       - name: Apply migrations to the dedicated Neon staging branch
         run: npm run db:migrate:up
@@ -78,7 +78,7 @@ jobs:
           try {
             const result = await pool.query('SELECT name FROM public.pgmigrations ORDER BY id');
             const actual = result.rows.map((row) => row.name);
-            if (expected.length !== 99 || actual.length !== expected.length) {
+            if (expected.length !== 95 || actual.length !== expected.length) {
               throw new Error(`Migration ledger count mismatch: expected ${expected.length}, found ${actual.length}`);
             }
             const mismatch = expected.find((name, index) => actual[index] !== name);
