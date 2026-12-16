@@ -203,6 +203,27 @@ describe("RINOVYX Core seller-store capability", () => {
     await core.stop();
   });
 
+  it("rejects product categories outside the canonical V1 taxonomy before SQL", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database();
+
+    await withTenantTransaction(db.pool, principal, "tenant-a", async transaction => {
+      await expect(capability.port.updateProduct(
+        transaction,
+        principal,
+        "00000000-0000-4000-8000-000000000101",
+        [{ field: "categoryCode", value: "miscellaneous" }]
+      )).rejects.toThrow("Product category is invalid.");
+    });
+
+    expect(db.calls.some(call => call.sql.includes("UPDATE products SET"))).toBe(false);
+    await core.stop();
+  });
+
   it("rejects product updates with an expired transaction or mismatched principal before SQL", async () => {
     const core = new CoreEngine();
     const capability = createRinovyxSellerStoreCapability();
