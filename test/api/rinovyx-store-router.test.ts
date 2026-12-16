@@ -1,7 +1,8 @@
 import express from "express";
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js";
+import type { RinovyxSellerStoreCapabilityPort } from "../../src/core/rinovyx-seller-store-capability.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
 const unusedPool = {
@@ -44,6 +45,69 @@ describe("RINOVYX Store API boundary", () => {
     expect(create.status).toBe(401);
   });
 
+
+
+  it("delegates the profile read to the Core capability only after tenant authorization", async () => {
+    const order: string[] = [];
+    let releaseCount = 0;
+    const profile = {
+      id: "tenant-a",
+      name: "Pilot Store",
+      business_description: "Home-made goods",
+      public_business_email: null,
+      public_business_phone: null,
+      website_url: null,
+      timezone: "Asia/Tehran",
+      currency_code: "IRR",
+      currency_minor_unit_exponent: 0
+    };
+    const client = {
+      async query(sql: string) {
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          order.push("membership-verified");
+          return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000010",
+            role: "owner",
+            generation: 1,
+            version: "1"
+          }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release() { releaseCount += 1; }
+    };
+    const pool = {
+      connect: async () => client,
+      query: async () => ({ rows: [], rowCount: 0 })
+    };
+    const sellerStoreCapability = {
+      readProfile: vi.fn(async () => {
+        order.push("core-profile-read");
+        return profile;
+      })
+    } as unknown as RinovyxSellerStoreCapabilityPort;
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-store-api-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(pool as never, sellerStoreCapability));
+
+    const response = await request(app).get("/store/profile").query({ tenantId: "tenant-a" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.store).toMatchObject({ id: "tenant-a", name: "Pilot Store" });
+    expect(sellerStoreCapability.readProfile).toHaveBeenCalledOnce();
+    expect(order).toEqual(["membership-verified", "core-profile-read"]);
+    expect(releaseCount).toBe(1);
+  });
 
   it("rejects unsupported product image media types before database access", async () => {
     const app = await authenticatedApp();
