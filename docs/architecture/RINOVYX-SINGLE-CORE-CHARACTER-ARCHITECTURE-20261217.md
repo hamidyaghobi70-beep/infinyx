@@ -102,3 +102,33 @@ The existing Smart Marketing capability is retained as a single bounded V1 featu
 ## 9. Immediate next deliverable
 
 Produce a verified dependency matrix for the current staging baseline and the relevant open PR heads. The matrix must identify exact file paths, importers, route mounts, Core registrations, migrations, tests, and branch ancestry. No runtime deletion or broad refactor begins until this matrix is complete.
+
+
+## 10. Verified source snapshot — staging baseline
+
+The following findings were verified directly against `integration/rinovyx-v1-staging-complete-20261214` before this working branch was created:
+
+| Area | Verified implementation | Finding |
+|---|---|---|
+| Server composition | `src/server.ts` | Creates `CoreEngine` through `createPrivateAlphaCore`; registers audit persistence and PostgreSQL pool shutdown. Business modules are not registered in this baseline. |
+| Core factory | `src/core/private-alpha-core.ts` | Registers only the audit-persistence lifecycle module. |
+| Authenticated API | `src/api/rinovyx-app.ts`, `src/api/rinovyx-authenticated-router.ts` | Mounts companion, marketing, analytics-agent and sales-assistant routes independently of Core module registration. |
+| Companion | `src/api/rinovyx-companion-router.ts`, `src/core/rinovyx-companion/local-responder.ts` | Local deterministic responder accepts only `ario` and `rina`; no model, database, or memory dependency in this route. |
+| Marketing | `src/api/rinovyx-marketing-agent-router.ts` | Uses the single `marketing` operation gateway, local marketing orchestrator, tenant authorization, audit and durable usage accounting; the optional OpenAI-compatible provider is injected at router construction. |
+| Marketing persona | `src/core/rinovyx-marketing-persona.ts`, `src/core/rinovyx-hanieh-marketing-agent.ts` | Haniyeh is already the canonical marketing persona. Historical selectors are accepted but resolve to Haniyeh. |
+| Generic agent runtime | `src/agent/agent-module.ts`, `src/agent/agent-runtime.ts` | A separate generic CoreModule/runtime exists, but it is not registered by the inspected server composition and is not the same thing as the marketing operation gateway. |
+| Core lifecycle | `src/core/core-engine.ts` | Provides lifecycle, policy, protected operations, event and guarded-memory boundaries; it does not itself compose the business HTTP routers in this baseline. |
+
+### Open PRs and branch boundaries
+
+- PR #275 is a draft durable task-metadata/agent-runtime foundation. Its description explicitly says the executor is not wired into the trusted HTTP/server composition root. Do not treat it as an active production worker.
+- PR #277 is a draft stacked on the local-agent-lab branch. It adds IntelligenceCore, character engines, encrypted memory and canonical Hamid/Hana identities. It is not part of the staging baseline and must not be merged as a bundle without reviewing its ancestry and scope. Its character set also differs from the requested Hamid/Haniyeh/Rina set.
+- PR #278 is a separate Core hardening line based on `integration/infinyx-core-runtime-v1`; its tests and guarantees must be evaluated against its exact head before selecting it as an integration dependency.
+- PRs #297 and #298 form a separate stacked Core business-capability line. PR #298 builds on #297, which builds on Core readiness work. This line is relevant to the longer-term single-Core composition, but it is not included in this branch's staging baseline.
+- PR #285 documents the gap between the lifecycle Core and existing RINOVYX business routers. Its proposed next step is runtime composition after source-level dependency inspection.
+
+### Consequence
+
+The first code change should **not** be deleting `src/agent` or renaming companion IDs. The immediate blocker is composition: the inspected server starts a Core lifecycle, while business capabilities are still mounted through the authenticated API router outside that lifecycle. The next implementation slice must reconcile the Core hardening and business-capability PR ancestry, then define one host composition boundary that preserves trusted principal, tenant transaction, authorization, audit, cancellation, and shutdown behavior.
+
+No application tests were executed during this source inspection. This is a source-level finding, not a CI or runtime pass.
