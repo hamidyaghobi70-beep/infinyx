@@ -15,6 +15,7 @@ import { getCurrencyMetadata } from "../money/iso4217.js";
 import { getActiveProductLimit } from "../subscriptions/product-capacity.js";
 import { isValidRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
+import { isRinovyxProductCategoryCode } from "../core/rinovyx-product-categories.js";
 import type {
   RinovyxSellerProductUpdate,
   RinovyxSellerStoreCapabilityPort
@@ -47,22 +48,6 @@ interface ProductRow {
   readonly currency_code: string;
   readonly currency_minor_unit_exponent: number;
 }
-
-const RINOVYX_PRODUCT_CATEGORY_CODES = new Set([
-  "jewelry_accessories",
-  "apparel",
-  "bags_shoes",
-  "apparel_bags_shoes",
-  "decor_handicrafts_art",
-  "cosmetics_personal_care",
-  "home_kitchen",
-  "furniture_large_appliances",
-  "toys_children",
-  "books_stationery_cultural",
-  "food_home_made",
-  "tools_equipment_parts",
-  "mobile_computer_electronics"
-]);
 
 const TENANT_ID_MAX_LENGTH = 256;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -596,8 +581,7 @@ export function createRinovyxStoreRouter(
     const sku = body.sku === undefined ? null : optionalText(body.sku, 64);
     const categoryCode = body.categoryCode === undefined || body.categoryCode === null
       ? null
-      : typeof body.categoryCode === "string" &&
-          RINOVYX_PRODUCT_CATEGORY_CODES.has(body.categoryCode)
+      : isRinovyxProductCategoryCode(body.categoryCode)
         ? body.categoryCode
         : undefined;
     const stockQuantity = body.stockQuantity === undefined || body.stockQuantity === null
@@ -774,8 +758,7 @@ export function createRinovyxStoreRouter(
     }
     if (Object.hasOwn(body, "categoryCode")) {
       const value = body.categoryCode === null ? null :
-        typeof body.categoryCode === "string" &&
-          RINOVYX_PRODUCT_CATEGORY_CODES.has(body.categoryCode)
+        isRinovyxProductCategoryCode(body.categoryCode)
           ? body.categoryCode : undefined;
       if (value === undefined) {
         response.status(400).json({ error: "invalid_product_category" });
