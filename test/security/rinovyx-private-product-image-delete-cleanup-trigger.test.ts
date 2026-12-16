@@ -2,13 +2,13 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const migration = require("../../migrations/095_rinovyx_private_product_image_delete_cleanup_trigger.cjs");
+const migration = require("../../migrations/097_rinovyx_private_product_image_delete_cleanup_trigger.cjs");
 
-describe("RINOVYX private product image delete cleanup migration 095", () => {
+describe("RINOVYX private product image delete cleanup migration 097", () => {
   function sqlText(): string {
     const statements: string[] = [];
     migration.up({ sql: (statement: string) => statements.push(statement) });
-    return statements.join("\n");
+    return statements.join("\\n");
   }
 
   it("enqueues image objects after metadata deletion, including product cascades", () => {
