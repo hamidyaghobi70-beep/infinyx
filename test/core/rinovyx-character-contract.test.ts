@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { resolveRinovyxCanonicalPersona } from "../../src/core/rinovyx-marketing-persona.js";
 import {
   RINOVYX_CHARACTER_IDS,
   RINOVYX_CHARACTER_PROFILES,
@@ -44,7 +45,13 @@ describe("RINOVYX canonical character contract", () => {
     }
   });
 
-  it("keeps all historical marketing selectors on the single Haniyeh persona", () => {\n    for (const selector of ["hamid", "haniyeh", "rina", "ario", "hana", "unknown"]) {\n      expect(resolveRinovyxCanonicalPersona(selector)).toBe("haniyeh");\n    }\n  });\n\n  it("returns null for an unsupported profile lookup", () => {
+  it("keeps all historical marketing selectors on the single Haniyeh persona", () => {
+    for (const selector of ["hamid", "haniyeh", "rina", "ario", "hana", "unknown"]) {
+      expect(resolveRinovyxCanonicalPersona(selector)).toBe("haniyeh");
+    }
+  });
+
+  it("returns null for an unsupported profile lookup", () => {
     expect(getRinovyxCharacterProfile("unknown")).toBeNull();
   });
 });
