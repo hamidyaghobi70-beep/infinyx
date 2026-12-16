@@ -2009,9 +2009,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         stock_quantity: 2,
         active_reservations: "0"
       });
-      expect(state.reservations).toBe(state.reservation_events);
-      expect(state.reservation_events).toBe(state.release_events);
-      expect(["0", "1"]).toContain(state.reservations);
+      const expectedReservationCount = confirmation.status === 200 ? "1" : "0";
+      expect(state.reservations).toBe(expectedReservationCount);
+      expect(state.reservation_events).toBe(expectedReservationCount);
+      expect(state.release_events).toBe(expectedReservationCount);
     } finally {
       await core.stop();
     }
