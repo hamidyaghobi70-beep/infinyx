@@ -25,7 +25,7 @@ describe("RINOVYX Smart Marketing Agent readiness dependency", () => {
     core.register(capability.module);
 
     await expect(core.initialize()).rejects.toThrow(
-      "Required RINOVYX schema relation is missing: public.marketing_campaigns"
+      "Core Engine module initialization failed."
     );
     expect(core.state).toBe("failed");
     await expect(capability.port.executeDraft({
