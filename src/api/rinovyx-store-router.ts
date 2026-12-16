@@ -3,6 +3,7 @@ import express, { Router, type Request, type Response as ExpressResponse, type R
 import rateLimit from "express-rate-limit";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { PostgresRateLimitStore } from "../persistence/postgres-rate-limit-store.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import {
   MerchantSuspendedError,
@@ -467,7 +468,7 @@ function serializeProduct(row: ProductRow) {
  * Currency is deliberately read-only until an authoritative ISO-4217 catalogue
  * and the Founder-approved currency-selection flow are integrated.
  */
-export function createRinovyxStoreRouter(pool: Pool): Router {
+export function createRinovyxStoreRouter(pool: Pool, rateLimitHashKey?: Buffer): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
@@ -1064,7 +1065,11 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     next();
   };
 
+  const productImageRateLimitStore = rateLimitHashKey
+    ? new PostgresRateLimitStore(pool, rateLimitHashKey)
+    : undefined;
   const productImageUploadRateLimiter = rateLimit({
+    ...(productImageRateLimitStore ? { store: productImageRateLimitStore } : {}),
     windowMs: 60_000,
     limit: 10,
     standardHeaders: "draft-8",
