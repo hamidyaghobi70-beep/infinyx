@@ -71,10 +71,26 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
          has_table_privilege('infinyx_app', relation.oid, 'DELETE') AS can_delete,
          relation.relowner = app_role.oid AS app_is_owner,
          app_role.rolsuper AS app_is_superuser,
-         has_table_privilege('public', relation.oid, 'SELECT') AS public_can_select,
-         has_table_privilege('public', relation.oid, 'INSERT') AS public_can_insert,
-         has_table_privilege('public', relation.oid, 'UPDATE') AS public_can_update,
-         has_table_privilege('public', relation.oid, 'DELETE') AS public_can_delete
+         NOT EXISTS (
+           SELECT 1
+             FROM aclexplode(COALESCE(relation.relacl, acldefault('r', relation.relowner))) AS acl
+            WHERE acl.grantee = 0 AND acl.privilege_type = 'SELECT'
+         ) AS public_can_select,
+         NOT EXISTS (
+           SELECT 1
+             FROM aclexplode(COALESCE(relation.relacl, acldefault('r', relation.relowner))) AS acl
+            WHERE acl.grantee = 0 AND acl.privilege_type = 'INSERT'
+         ) AS public_can_insert,
+         NOT EXISTS (
+           SELECT 1
+             FROM aclexplode(COALESCE(relation.relacl, acldefault('r', relation.relowner))) AS acl
+            WHERE acl.grantee = 0 AND acl.privilege_type = 'UPDATE'
+         ) AS public_can_update,
+         NOT EXISTS (
+           SELECT 1
+             FROM aclexplode(COALESCE(relation.relacl, acldefault('r', relation.relowner))) AS acl
+            WHERE acl.grantee = 0 AND acl.privilege_type = 'DELETE'
+         ) AS public_can_delete
        FROM pg_class relation
        CROSS JOIN pg_roles app_role
        WHERE relation.oid = 'public.api_rate_limit_counters'::regclass
