@@ -283,10 +283,12 @@ describe("RINOVYX Store API boundary", () => {
     expect(list.status).toBe(400);
     expect(list.body).toEqual({ error: "invalid_include_archived" });
   });
-  it("stores only canonical WebP bytes and persists their canonical metadata", async () => {
+  it("stores canonical WebP bytes and deletes the previous private object after replacement", async () => {
     const statements: Array<{ sql: string; values: unknown[] }> = [];
     let storedBytes = Buffer.alloc(0);
     let uploadResponseCancelled = false;
+    const previousObjectKey = "product-images/00000000-0000-4000-8000-000000000099";
+    const deletedObjectPaths: string[] = [];
     const productId = "00000000-0000-4000-8000-000000000002";
     const tenantId = "tenant-image-engine";
     const pool = {
@@ -307,7 +309,7 @@ describe("RINOVYX Store API boundary", () => {
           } else if (sql.includes("FROM products")) {
             rows = [{ product_id: productId }];
           } else if (sql.includes("FROM rinovyx_private_product_images")) {
-            rows = [];
+            rows = [{ object_key: previousObjectKey }];
           } else if (sql.includes("INSERT INTO rinovyx_private_product_images")) {
             rows = [{ asset_id: "00000000-0000-4000-8000-000000000011" }];
           } else if (sql.includes("INSERT INTO security_audit_events")) {
@@ -348,7 +350,7 @@ describe("RINOVYX Store API boundary", () => {
     process.env.RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY = "test-secret";
     process.env.RINOVYX_OBJECT_STORAGE_REGION = "eu-central-1";
 
-    vi.stubGlobal("fetch", vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       if (init?.method === "PUT") {
         storedBytes = Buffer.from(init.body as Uint8Array);
         const body = new ReadableStream<Uint8Array>({
@@ -375,6 +377,10 @@ describe("RINOVYX Store API boundary", () => {
           }
         });
       }
+      if (init?.method === "DELETE") {
+        deletedObjectPaths.push(new URL(url.toString()).pathname);
+        return new Response(null, { status: 204 });
+      }
       return new Response(null, { status: 404 });
     }));
 
@@ -397,6 +403,7 @@ describe("RINOVYX Store API boundary", () => {
 
       expect(response.status, `Unexpected product image upload response: ${JSON.stringify(response.body)}`).toBe(200);
       expect(uploadResponseCancelled).toBe(true);
+      expect(deletedObjectPaths).toEqual([`/rinovyx-private/${previousObjectKey}`]);
       expect(response.body).toMatchObject({
         status: "ready",
         contentType: "image/webp",
