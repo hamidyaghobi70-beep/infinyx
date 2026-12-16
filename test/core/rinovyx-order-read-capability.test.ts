@@ -72,6 +72,20 @@ function database() {
       if (sql.includes("FROM orders") && sql.includes("rinovyx_order_financial_snapshots")) {
         return { rows: [order as Row], rowCount: 1 };
       }
+      if (sql.includes("FROM orders")) {
+        return { rows: [{
+          status: "confirmed",
+          fulfillment_status: "preparing"
+        } as Row], rowCount: 1 };
+      }
+      if (sql.includes("FROM rinovyx_order_fulfillment_events")) {
+        return { rows: [{
+          previous_status: "not_started",
+          new_status: "preparing",
+          note: "Preparing order",
+          occurred_at: new Date("2026-12-16T08:30:00.000Z")
+        } as Row], rowCount: 1 };
+      }
       if (sql.includes("FROM order_items")) {
         return { rows: [item as Row], rowCount: 1 };
       }
@@ -146,6 +160,33 @@ describe("RINOVYX Core order-read capability", () => {
       capability.port.readOrders(tx, principal, "paid" as never)
     )).rejects.toThrow("Order status is invalid.");
     expect(db.releaseCount).toBe(2);
+    await core.stop();
+  });
+
+  it("reads fulfillment state and append-only history using the same authorized tenant transaction", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxOrderReadCapability();
+    registerModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database();
+
+    const result = await withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.readFulfillment(tx, principal, orderId)
+    );
+
+    expect(result?.current).toEqual({ status: "confirmed", fulfillment_status: "preparing" });
+    expect(result?.events).toMatchObject([{
+      previous_status: "not_started",
+      new_status: "preparing",
+      note: "Preparing order"
+    }]);
+    const orderQuery = db.calls.find(call => call.sql.includes("FROM orders"));
+    const historyQuery = db.calls.find(call => call.sql.includes("FROM rinovyx_order_fulfillment_events"));
+    expect(orderQuery?.values).toEqual(["tenant-a", orderId]);
+    expect(historyQuery?.values).toEqual(["tenant-a", orderId]);
+    expect(db.releaseCount).toBe(1);
+
     await core.stop();
   });
 
