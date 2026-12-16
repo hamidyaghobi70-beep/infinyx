@@ -8,7 +8,7 @@ import { type RinovyxMarketingChannel, type RinovyxMarketingProductContext } fro
 import { createRinovyxAgenticMarketingEngine } from "../core/rinovyx-agentic-marketing-engine.js";
 import type { RinovyxCharacter } from "../core/rinovyx-marketing-persona.js";
 import type { RinovyxMarketingUsageGuard } from "../core/rinovyx-marketing-language-provider.js";
-import type { RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
+import { RinovyxMarketingAgentCapabilityUnavailableError, type RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError, type TenantTransaction } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
@@ -138,7 +138,8 @@ function tenantSelector(request: Request, response: Response): string | null {
 }
 
 function fail(response: Response, error: unknown): void {
-  if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
+  if (error instanceof RinovyxMarketingAgentCapabilityUnavailableError) response.status(503).json({ error: "marketing_agent_unavailable" });
+  else if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
