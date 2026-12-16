@@ -130,7 +130,7 @@ export function createRinovyxOrderReadCapability(): {
       }
       return transaction.query<RinovyxOrderRecord>(
         `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id,
-                orders.status, orders.order_origin, orders.acquisition_class_snapshot,
+                orders.status, orders.fulfillment_status, orders.order_origin, orders.acquisition_class_snapshot,
                 orders.acquisition_channel_snapshot, orders.acquisition_actor_snapshot,
                 orders.currency_code, orders.currency_minor_unit_exponent,
                 orders.subtotal_minor_units::text,
