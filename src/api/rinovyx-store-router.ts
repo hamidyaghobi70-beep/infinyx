@@ -15,7 +15,7 @@ import { getCurrencyMetadata } from "../money/iso4217.js";
 import { getActiveProductLimit } from "../subscriptions/product-capacity.js";
 import { isValidRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
-import { normalizeProductImage, ProductImageRejectedError } from "../rinovyx/images/product-image-engine.js";
+import { normalizeProductImage, ProductImageRejectedError, type CanonicalProductImage } from "../rinovyx/images/product-image-engine.js";
 
 interface StoreProfileRow {
   readonly id: string;
@@ -1000,7 +1000,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         }
       }).then(async productExists => {
         if (!productExists) { response.status(404).json({ error: "product_not_found" }); return; }
-        let canonicalImage;
+        let canonicalImage: CanonicalProductImage;
         try {
           canonicalImage = await normalizeProductImage(sourceBytes);
         } catch (error) {
