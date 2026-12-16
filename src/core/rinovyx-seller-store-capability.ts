@@ -258,7 +258,7 @@ export function createRinovyxSellerStoreCapability(): {
       values.push(context.tenantId);
       const rows = await transaction.query<{ id: string }>(
         `UPDATE tenants SET ${assignments.join(", ")}
-          WHERE id = ${values.length}
+          WHERE id = $${values.length}
           RETURNING id`,
         values
       );
