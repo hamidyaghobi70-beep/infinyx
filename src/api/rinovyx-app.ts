@@ -9,6 +9,7 @@ import { createRinovyxPublicAgenticApi } from "./rinovyx-public-agentic-api-rout
 import { createRinovyxAgenticApiKeyManagementRouter } from "./rinovyx-agentic-api-key-management-router.js";
 import type { RinovyxSellerStoreCapabilityPort } from "../core/rinovyx-seller-store-capability.js";
 import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
+import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draft-capability.js";
 
 export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router" | "agenticPublicApi"> & {
   /** External bearer-key API remains off unless an operator explicitly opts in. */
@@ -17,6 +18,8 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
   readonly sellerStoreCapability?: RinovyxSellerStoreCapabilityPort;
   /** Core-owned order reads; route authorization and tenant transaction remain authoritative. */
   readonly orderReadCapability?: RinovyxOrderReadCapabilityPort;
+  /** Core-owned draft order writes; host authorization and transaction remain authoritative. */
+  readonly orderDraftCapability?: RinovyxOrderDraftCapabilityPort;
 };
 
 /**
