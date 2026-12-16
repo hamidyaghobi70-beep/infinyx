@@ -14,6 +14,7 @@ import type { RinovyxOrderFulfillmentCapabilityPort } from "../core/rinovyx-orde
 import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
 import type { RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
 import type { RinovyxMarketingAnalyticsCapabilityPort } from "../core/rinovyx-marketing-analytics-capability.js";
+import type { RinovyxMarketingRecoveryCapabilityPort } from "../core/rinovyx-marketing-recovery-capability.js";
 
 export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router" | "agenticPublicApi"> & {
   /** External bearer-key API remains off unless an operator explicitly opts in. */
@@ -32,6 +33,8 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
   readonly marketingAgentCapability?: RinovyxMarketingAgentCapabilityPort;
   /** Core-lifecycle-owned deterministic marketing analytics capability. */
   readonly marketingAnalyticsCapability?: RinovyxMarketingAnalyticsCapabilityPort;
+  /** Core-lifecycle-owned deterministic acquisition follow-up suggestion capability. */
+  readonly marketingRecoveryCapability?: RinovyxMarketingRecoveryCapabilityPort;
 };
 
 /**
@@ -56,7 +59,8 @@ export async function createRinovyxAuthenticatedApiApp(
     options.orderFulfillmentCapability,
     options.orderInventoryCapability,
     options.marketingAgentCapability,
-    options.marketingAnalyticsCapability
+    options.marketingAnalyticsCapability,
+    options.marketingRecoveryCapability
   );
   router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();
