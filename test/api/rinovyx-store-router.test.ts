@@ -9,6 +9,23 @@ const unusedPool = {
   query: async () => { throw new Error("Database must not be accessed."); }
 };
 
+async function authenticatedAppWithPool(pool: unknown) {
+  const principal = await createTestPrincipal({
+    issuer: "https://issuer.infinyx.test",
+    audience: "infinyx-test",
+    subject: "rinovyx-store-api-test",
+    userId: "00000000-0000-4000-8000-000000000001"
+  });
+  const app = express();
+  app.use((_request, response, next) => {
+    response.locals.authenticatedPrincipal = principal;
+    next();
+  });
+  app.use(express.json());
+  app.use(createRinovyxStoreRouter(pool as never));
+  return app;
+}
+
 async function authenticatedApp() {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
@@ -44,6 +61,61 @@ describe("RINOVYX Store API boundary", () => {
     expect(create.status).toBe(401);
   });
 
+
+  it("serves the seller profile only after tenant membership and permission checks in the same transaction", async () => {
+    const statements: string[] = [];
+    let releaseCount = 0;
+    const profile = {
+      id: "tenant-a",
+      name: "Pilot Store",
+      business_description: "Home-made goods",
+      public_business_email: null,
+      public_business_phone: null,
+      website_url: null,
+      timezone: "Asia/Tehran",
+      currency_code: "IRR",
+      currency_minor_unit_exponent: 0
+    };
+    const client = {
+      async query(sql: string) {
+        statements.push(sql);
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000010",
+            role: "owner",
+            generation: 1,
+            version: "1"
+          }], rowCount: 1 };
+        }
+        if (sql.includes("FROM tenants WHERE id = $1")) {
+          return { rows: [profile], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release() { releaseCount += 1; }
+    };
+    const pool = {
+      connect: async () => client,
+      query: async () => ({ rows: [], rowCount: 0 })
+    };
+    const app = await authenticatedAppWithPool(pool);
+    const response = await request(app).get("/store/profile").query({ tenantId: "tenant-a" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.store).toMatchObject({
+      id: "tenant-a",
+      name: "Pilot Store",
+      timezone: "Asia/Tehran",
+      currencyCode: "IRR"
+    });
+    const membershipIndex = statements.findIndex(sql => sql.includes("infinyx_get_current_tenant_membership"));
+    const profileIndex = statements.findIndex(sql => sql.includes("FROM tenants WHERE id = $1"));
+    expect(membershipIndex).toBeGreaterThan(-1);
+    expect(profileIndex).toBeGreaterThan(membershipIndex);
+    expect(statements[0]).toBe("BEGIN");
+    expect(statements.at(-1)).toBe("COMMIT");
+    expect(releaseCount).toBe(1);
+  });
 
   it("rejects unsupported product image media types before database access", async () => {
     const app = await authenticatedApp();
