@@ -23,6 +23,7 @@ import type {
   RinovyxSellerStoreProfileUpdateField,
   RinovyxStorefrontPublishResult
 } from "../core/rinovyx-seller-store-capability.js";
+import { RinovyxSellerStoreCapabilityUnavailableError } from "../core/rinovyx-seller-store-capability.js";
 
 interface StoreProfileRow {
   readonly id: string;
@@ -237,6 +238,10 @@ function readBody(request: Request): Record<string, unknown> | null {
 }
 
 function handleOperationError(response: ExpressResponse, error: unknown): void {
+  if (error instanceof RinovyxSellerStoreCapabilityUnavailableError) {
+    response.status(503).json({ error: "seller_store_capability_unavailable" });
+    return;
+  }
   if (error instanceof MerchantSuspendedError) {
     response.status(423).json({ error: "merchant_suspended" });
     return;
