@@ -388,7 +388,7 @@ describe("RINOVYX Store API boundary", () => {
         .set("Content-Type", "image/png")
         .send(source);
 
-      expect(response.status).toBe(200);
+      expect(response.status, `Unexpected product image upload response: ${JSON.stringify(response.body)}`).toBe(200);
       expect(response.body).toMatchObject({
         status: "ready",
         contentType: "image/webp",
