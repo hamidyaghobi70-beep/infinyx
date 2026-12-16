@@ -117,6 +117,60 @@ describe("RINOVYX Store API boundary", () => {
     expect(releaseCount).toBe(1);
   });
 
+
+  it("allows a viewer with verified tenant membership to read the seller profile", async () => {
+    const statements: string[] = [];
+    let releaseCount = 0;
+    const profile = {
+      id: "tenant-a",
+      name: "Pilot Store",
+      business_description: "Home-made goods",
+      public_business_email: null,
+      public_business_phone: null,
+      website_url: null,
+      timezone: "Asia/Tehran",
+      currency_code: "IRR",
+      currency_minor_unit_exponent: 0
+    };
+    const client = {
+      async query(sql: string) {
+        statements.push(sql);
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000011",
+            role: "viewer",
+            generation: 1,
+            version: "1"
+          }], rowCount: 1 };
+        }
+        if (sql.includes("FROM tenants WHERE id = $1")) {
+          return { rows: [profile], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release() { releaseCount += 1; }
+    };
+    const pool = {
+      connect: async () => client,
+      query: async () => ({ rows: [], rowCount: 0 })
+    };
+    const app = await authenticatedAppWithPool(pool);
+    const response = await request(app).get("/store/profile").query({ tenantId: "tenant-a" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.store).toMatchObject({
+      id: "tenant-a",
+      name: "Pilot Store"
+    });
+    const membershipIndex = statements.findIndex(sql => sql.includes("infinyx_get_current_tenant_membership"));
+    const profileIndex = statements.findIndex(sql => sql.includes("FROM tenants WHERE id = $1"));
+    expect(membershipIndex).toBeGreaterThan(-1);
+    expect(profileIndex).toBeGreaterThan(membershipIndex);
+    expect(statements[0]).toBe("BEGIN");
+    expect(statements.at(-1)).toBe("COMMIT");
+    expect(releaseCount).toBe(1);
+  });
+
   it("does not read a seller profile when the authenticated user has no active tenant membership", async () => {
     const tenantStatements: string[] = [];
     const auditStatements: string[] = [];
