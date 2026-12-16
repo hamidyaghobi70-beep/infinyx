@@ -142,7 +142,7 @@ The same audit checked the adjacent seller and order adapters so the remaining w
 These routes retain their own authenticated-principal, permission, tenant-transaction and audit boundaries. The remaining work is to move the domain decisions/transaction operations behind required Core ports while keeping authorization and transaction creation at the trusted host boundary. Before making a port mandatory, update all direct router tests and any non-production composition callers to inject an explicit test capability; do not silently delete fallback behavior until caller coverage is proven.
 
 Priority order for the next Core slices:
-1. Order status transitions, financial snapshot creation and seller payment-receipt attestation (preserving the immutable finance evidence contracts).
+1. Order status transitions and immutable financial snapshot creation (preserving the existing OFG-01/OFG-02 evidence contracts).
 2. Fulfillment fallback removal after all callers use the Core port.
 3. Buyer-contact decryption/disclosure boundary review; keep cryptographic key access and PII audit requirements explicit rather than moving secrets into a generic domain module.
 4. The marketing sub-capabilities documented above.
@@ -186,3 +186,17 @@ The existing seller-store Core lifecycle now owns the remaining profile update a
 - Core tests cover pre-start/post-stop denial, tenant-bound profile updates, field validation, storefront publication gates and state changes. API tests verify profile update and all storefront lifecycle routes delegate through the injected Core port and retain explicit audit events.
 
 The next high-risk boundary is order status/financial snapshot transition and seller payment-receipt attestation. Keep the immutable finance evidence and the existing direct-settlement model intact while moving one typed operation at a time; do not introduce platform custody of buyer funds or automated finance-review behavior.
+
+
+## Implemented Core seller payment-receipt attestation slice — 2026-12-17
+
+The immutable seller-reported payment receipt write now has a dedicated lifecycle-gated Core capability:
+
+- The capability derives tenant identity from the live authorized transaction, locks the tenant-scoped order, and accepts only confirmed or fulfilled orders.
+- Idempotency and one-receipt-per-order conflict behavior are preserved. Replays return the original evidence; key reuse or a second receipt returns a conflict.
+- The append-only receipt insert carries the order's financial snapshot identity and calculation version. Database constraints/triggers remain authoritative for matching the complete order amount and currency, and the immutable evidence table remains insert-only.
+- The API adapter retains order.payment.receipt.record authorization, strict idempotency-key validation, response mapping and the explicit audit event for a newly inserted receipt. Replays do not create duplicate audit events.
+- The flow remains seller attestation only: buyer funds move directly to the seller; RINOVYX does not receive, verify, hold or reconcile buyer funds and does not recreate the retired 24-hour review queue.
+- Core tests cover lifecycle gating, tenant-bound order lookup, replay, conflict, non-payable order rejection and append-only behavior. API tests verify Core delegation and audit behavior.
+
+The next boundary is order confirmation and immutable financial snapshot creation. Keep inventory reservation, storefront subtotal-only compatibility, OFG-02 evidence ordering, and the database's before-confirmation guard intact while moving that transaction as one typed Core operation.
