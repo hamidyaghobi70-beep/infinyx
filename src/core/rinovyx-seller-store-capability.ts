@@ -208,8 +208,11 @@ export function createRinovyxSellerStoreCapability(): {
       const assignments: string[] = [];
       const values: unknown[] = [];
       for (const update of updates) {
+        if (!update || typeof update !== "object") {
+          throw new TypeError("Store profile update contains an unsupported or duplicate field.");
+        }
         const field = update.field as RinovyxSellerStoreProfileUpdateField;
-        if (!update || !Object.hasOwn(columns, field) || seen.has(field)) {
+        if (!Object.hasOwn(columns, field) || seen.has(field)) {
           throw new TypeError("Store profile update contains an unsupported or duplicate field.");
         }
         if (field === "currencyMinorUnitExponent") {
