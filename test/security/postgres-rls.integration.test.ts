@@ -3321,9 +3321,8 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxStoreRouter(appPool));
-    app.use(createRinovyxCustomerRouter(appPool));
-    app.use(createRinovyxOrderRouter(appPool));
+    // Exercise the complete revenue lifecycle only through the composed
+    // authenticated API; no child router is mounted as a test-only shortcut.
     app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
 
     const createdCampaign = await request(app)
@@ -3359,22 +3358,22 @@ const fixtureClient = await adminPool.connect();
       row.event_type === "privileged.action" && row.outcome === "succeeded"
     )).toBe(true);
 
-    const product = await request(app).post("/store/products").query({ tenantId: tenantA })
+    const product = await request(app).post("/api/store/products").query({ tenantId: tenantA })
       .send({ name: "Revenue flow product", sku: `REV-${randomUUID()}`, price: "100.00" });
     expect(product.status).toBe(201);
     const productId = product.body.productId as string;
 
-    const lead = await request(app).post("/store/customers").query({ tenantId: tenantA })
+    const lead = await request(app).post("/api/store/customers").query({ tenantId: tenantA })
       .send({ recordType: "lead", name: "Campaign-attributed lead", sourceCode });
     expect(lead.status, JSON.stringify(lead.body)).toBe(201);
     const customerId = lead.body.customerId as string;
 
-    const order = await request(app).post("/store/orders").query({ tenantId: tenantA })
+    const order = await request(app).post("/api/store/orders").query({ tenantId: tenantA })
       .send({ customerId, items: [{ productId, quantity: 1 }] });
     expect(order.status, JSON.stringify(order.body)).toBe(201);
     const orderId = order.body.orderId as string;
 
-    const confirmed = await request(app).post(`/store/orders/${orderId}/confirm`)
+    const confirmed = await request(app).post(`/api/store/orders/${orderId}/confirm`)
       .query({ tenantId: tenantA }).send({});
     expect(confirmed.status).toBe(200);
     for (const expectedFulfillmentStatus of ["preparing", "dispatched", "completed"]) {
@@ -3385,7 +3384,7 @@ const fixtureClient = await adminPool.connect();
       expect(advanced.status, JSON.stringify(advanced.body)).toBe(200);
       expect(advanced.body.fulfillmentStatus).toBe(expectedFulfillmentStatus);
     }
-    const fulfilled = await request(app).post(`/store/orders/${orderId}/fulfill`)
+    const fulfilled = await request(app).post(`/api/store/orders/${orderId}/fulfill`)
       .query({ tenantId: tenantA }).send({});
     expect(fulfilled.status).toBe(200);
 
