@@ -16,7 +16,7 @@ import { getCurrencyMetadata } from "../money/iso4217.js";
 import { getActiveProductLimit } from "../subscriptions/product-capacity.js";
 import { isValidRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
-import { normalizeProductImage, ProductImageProcessingBusyError, ProductImageRejectedError, type CanonicalProductImage } from "../rinovyx/images/product-image-engine.js";
+import { normalizeProductImage, isStructurallyValidCanonicalWebp, ProductImageProcessingBusyError, ProductImageRejectedError, type CanonicalProductImage } from "../rinovyx/images/product-image-engine.js";
 
 interface StoreProfileRow {
   readonly id: string;
@@ -149,8 +149,7 @@ function detectProductImageContentType(bytes: Buffer): typeof PRODUCT_IMAGE_CONT
     return null;
   }
 
-  if (bytes.length >= 30 && bytes.toString("ascii", 0, 4) === "RIFF" &&
-      bytes.toString("ascii", 8, 12) === "WEBP" && bytes.readUInt32LE(4) + 8 === bytes.length) {
+  if (isStructurallyValidCanonicalWebp(bytes)) {
     const chunkType = bytes.toString("ascii", 12, 16);
     const chunkLength = bytes.readUInt32LE(16);
     if (20 + chunkLength > bytes.length) return null;
