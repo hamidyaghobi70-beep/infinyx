@@ -29,6 +29,7 @@ import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draf
 import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
 import type { RinovyxOrderFulfillmentCapabilityPort } from "../core/rinovyx-order-fulfillment-capability.js";
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../core/rinovyx-order-payment-receipt-capability.js";
+import type { RinovyxOrderStateTransitionCapabilityPort } from "../core/rinovyx-order-state-transition-capability.js";
 import type { RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
 import type { RinovyxMarketingAnalyticsCapabilityPort } from "../core/rinovyx-marketing-analytics-capability.js";
 import type { RinovyxMarketingRecoveryCapabilityPort } from "../core/rinovyx-marketing-recovery-capability.js";
@@ -54,7 +55,8 @@ export function createRinovyxAuthenticatedApiRouter(
   marketingAgentCapability?: RinovyxMarketingAgentCapabilityPort,
   marketingAnalyticsCapability?: RinovyxMarketingAnalyticsCapabilityPort,
   marketingRecoveryCapability?: RinovyxMarketingRecoveryCapabilityPort,
-  orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort
+  orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort,
+  orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -74,7 +76,7 @@ export function createRinovyxAuthenticatedApiRouter(
   router.use(createRinovyxFollowUpRouter(pool, marketingRecoveryCapability));
   router.use(createRinovyxOrderRouter(
     pool, orderReadCapability, orderDraftCapability, orderInventoryCapability,
-    orderPaymentReceiptCapability
+    orderPaymentReceiptCapability, orderStateTransitionCapability
   ));
   router.use(createRinovyxOrderCaseRouter(pool));
   router.use(createRinovyxMarketingRouter(pool));
