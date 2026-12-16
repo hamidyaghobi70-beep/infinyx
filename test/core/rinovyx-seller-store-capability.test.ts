@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CoreEngine } from "../../src/core/core-engine.js";
 import { createRinovyxSellerStoreCapability, RinovyxSellerStoreCapabilityUnavailableError } from "../../src/core/rinovyx-seller-store-capability.js";
+import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 import {
   withTenantTransaction,
@@ -54,12 +55,28 @@ function database() {
   return { calls, pool, get releaseCount() { return releaseCount; } };
 }
 
+
+function registerSellerStoreCoreModules(
+  core: CoreEngine,
+  capability: ReturnType<typeof createRinovyxSellerStoreCapability>
+): void {
+  core.register({ id: "rinovyx-postgres-pool", version: "1.0.0" });
+  const readinessPool = {
+    async query() {
+      return { rows: [{ present: true }], rowCount: 1 };
+    }
+  };
+  for (const module of createRinovyxBusinessReadinessModules(readinessPool as never)) {
+    core.register(module);
+  }
+  core.register(capability.module);
+}
+
 describe("RINOVYX Core seller-store capability", () => {
   it("admits profile reads only while its lifecycle module is running and derives tenant from the transaction", async () => {
     const core = new CoreEngine();
     const capability = createRinovyxSellerStoreCapability();
-    core.register({ id: "rinovyx-seller-store", version: "1.0.0" });
-    core.register(capability.module);
+    registerSellerStoreCoreModules(core, capability);
     const db = database();
 
     await expect(
@@ -108,8 +125,7 @@ describe("RINOVYX Core seller-store capability", () => {
   it("does not allow a transaction from another principal to reach the profile query", async () => {
     const core = new CoreEngine();
     const capability = createRinovyxSellerStoreCapability();
-    core.register({ id: "rinovyx-seller-store", version: "1.0.0" });
-    core.register(capability.module);
+    registerSellerStoreCoreModules(core, capability);
     await core.initialize();
     await core.start();
 
