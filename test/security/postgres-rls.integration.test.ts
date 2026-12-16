@@ -1782,20 +1782,18 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxStoreRouter(appPool));
-    app.use(createRinovyxCustomerRouter(appPool));
-    app.use(createRinovyxFollowUpRouter(appPool));
-    app.use(createRinovyxOrderRouter(appPool));
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    // Exercise every seller and workspace endpoint through the single production
+    // authenticated-router composition, rather than mounting child routers beside it.
+    app.use(createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
 
-    const workspaces = await request(app).get("/api/workspaces");
+    const workspaces = await request(app).get("/workspaces");
     expect(workspaces.status).toBe(200);
     expect(workspaces.headers["cache-control"]).toBe("no-store");
     expect(workspaces.body.workspaces).toEqual(expect.arrayContaining([
       expect.objectContaining({ tenantId: tenantA, name: "Tenant A Updated", role: "owner" })
     ]));
 
-    const before = await request(app).get(`/api/workspaces/${tenantA}/dashboard`);
+    const before = await request(app).get(`/workspaces/${tenantA}/dashboard`);
     expect(before.status).toBe(200);
     expect(before.headers["cache-control"]).toBe("no-store");
     const beforeProducts = before.body.products.activeProducts as number;
@@ -1874,13 +1872,13 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(serializedDashboard).not.toContain("E2E_PRIVATE_FOLLOWUP_NOTE");
     expect(serializedDashboard).not.toContain("E2E_PRIVATE_ORDER_NOTE");
 
-    const foreignWorkspace = await request(app).get(`/api/workspaces/${tenantB}/dashboard`);
+    const foreignWorkspace = await request(app).get(`/workspaces/${tenantB}/dashboard`);
     expect(foreignWorkspace.status).toBe(404);
     expect(foreignWorkspace.body).toEqual({ error: "tenant_not_found" });
 
     const anonymousApp = express();
-    anonymousApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
-    const anonymous = await request(anonymousApp).get("/api/workspaces");
+    anonymousApp.use(createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    const anonymous = await request(anonymousApp).get("/workspaces");
     expect(anonymous.status).toBe(401);
     expect(anonymous.body).toEqual({ error: "unauthorized" });
   });
