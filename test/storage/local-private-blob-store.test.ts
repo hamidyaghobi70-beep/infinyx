@@ -89,6 +89,24 @@ describe("local private tenant-scoped blob store", () => {
     await expect(store.get("tenant-a", "delete-me")).resolves.toBeNull();
   });
 
+
+  it("allows a real storage root beneath a trusted symlinked ancestor", async () => {
+    const realParent = await createRoot();
+    const aliasParent = path.join(os.tmpdir(), `rinovyx-parent-alias-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+    await symlink(realParent, aliasParent, "dir");
+    roots.push(aliasParent);
+    const store = createLocalPrivateBlobStore({ rootDirectory: path.join(aliasParent, "storage-root") });
+    await expect(store.put({
+      tenantId: "tenant-a",
+      objectId: "ancestor-link",
+      contentType: "image/png",
+      bytes: Buffer.from("x")
+    })).resolves.toMatchObject({ objectId: "ancestor-link" });
+    await expect(store.get("tenant-a", "ancestor-link")).resolves.toMatchObject({
+      bytes: Buffer.from("x")
+    });
+  });
+
   it("rejects a root directory that resolves through a symbolic link", async () => {
     const realRoot = await createRoot();
     const alias = path.join(os.tmpdir(), `rinovyx-root-alias-${Date.now()}-${Math.random().toString(16).slice(2)}`);
