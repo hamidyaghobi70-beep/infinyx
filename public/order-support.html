@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>پیگیری و درخواست سفارش | RINOVYX</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:#090e18;color:#eef4fc;font-family:Tahoma,"Segoe UI",sans-serif;padding:24px}
+    main{width:min(100%,760px);margin:5vh auto}
+    .brand{color:#8bd9e7;font-size:12px;letter-spacing:3px;font-weight:700}
+    h1{font-size:clamp(23px,4vw,32px);margin:12px 0}
+    .intro{color:#aab8cc;font-size:13px;line-height:2;margin:0 0 22px}
+    .panel{background:#111d2e;border:1px solid #293b53;border-radius:16px;padding:18px;margin:14px 0}
+    label{display:grid;gap:8px;color:#c8d5e6;font-size:12px;margin:10px 0}
+    input,select{width:100%;padding:12px;border:1px solid #344a63;border-radius:9px;background:#091423;color:#eef4fc;font:inherit;font-size:13px}
+    button{border:1px solid #24758a;border-radius:9px;padding:11px 15px;background:#12384a;color:#e8fbff;font:inherit;font-size:12px;cursor:pointer}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    .row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+    .row label{flex:1;min-width:190px}
+    .notice{border-right:3px solid #d3a64f;background:#282316;color:#e5d6b0;border-radius:9px;padding:12px;font-size:11px;line-height:2;margin:14px 0}
+    .status{min-height:22px;color:#9fb2c9;font-size:11px;line-height:1.9}
+    .case{border:1px solid #30445d;border-radius:12px;padding:14px;margin:10px 0;background:#0d1929}
+    .case h3{font-size:13px;margin:0 0 8px}
+    .case p{font-size:11px;color:#aebdd0;line-height:1.9;margin:6px 0}
+    .case-actions{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:10px}
+    .case-actions label{flex:1;min-width:180px}
+    .empty{color:#879bb4;font-size:12px;padding:20px;text-align:center}
+    @media(max-width:520px){body{padding:14px}.panel{padding:14px}.row button{width:100%}}
+  </style>
+</head>
+<body>
+<main>
+  <div class="brand">RINOVYX</div>
+  <h1>پیگیری و درخواست مربوط به سفارش</h1>
+  <p class="intro">از این صفحه می‌توانید وضعیت درخواست‌های مربوط به سفارش را پیگیری کنید. برای حفظ حریم خصوصی، فقط با توکن اختصاصی همان سفارش دسترسی داده می‌شود.</p>
+  <section class="panel">
+    <form id="token-form">
+      <label>توکن امن سفارش
+        <input id="token" type="password" inputmode="text" minlength="64" maxlength="64" pattern="[a-f0-9]{64}" autocomplete="off" spellcheck="false" required>
+      </label>
+      <button type="submit" id="load">نمایش درخواست‌ها</button>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </form>
+    <div class="notice">توکن را فقط در این صفحه وارد کنید. توکن در نشانی صفحه، حافظه دائمی یا فضای ذخیره‌سازی مرورگر ثبت نمی‌شود. اطلاعات تماس یا نشانی خریدار به فروشنده نمایش داده نمی‌شود. این صفحه جایگزین تأیید پرداخت نیست.</div>
+  </section>
+  <section class="panel" id="new-case" hidden>
+    <h2 style="font-size:15px;margin:0 0 12px">ثبت درخواست جدید</h2>
+    <form id="case-form">
+      <div class="row">
+        <label>نوع درخواست
+          <select id="case-type" required>
+            <option value="cancellation">درخواست لغو</option>
+            <option value="return">درخواست مرجوعی</option>
+            <option value="complaint">ثبت شکایت</option>
+          </select>
+        </label>
+        <label>دلیل درخواست
+          <select id="reason" required></select>
+        </label>
+        <button type="submit" id="submit-case">ثبت درخواست</button>
+      </div>
+    </form>
+    <p class="status" id="case-status" role="status" aria-live="polite"></p>
+  </section>
+  <section class="panel" id="case-history" hidden>
+    <h2 style="font-size:15px;margin:0 0 12px">سوابق درخواست‌ها</h2>
+    <div id="cases"><div class="empty">برای مشاهده سوابق، توکن سفارش را وارد کنید.</div></div>
+  </section>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const reasons = {
+    cancellation: [["changed_mind","تغییر تصمیم"],["duplicate_order","سفارش تکراری"],["wrong_item","کالای اشتباه"],["other","سایر"]],
+    return: [["wrong_item","کالای اشتباه"],["damaged_item","کالای آسیب‌دیده"],["not_as_described","مغایرت با توضیحات"],["other","سایر"]],
+    complaint: [["delivery_issue","مشکل ارسال"],["product_quality","کیفیت محصول"],["seller_promise","مغایرت با وعده فروشنده"],["other","سایر"]]
+  };
+  const typeLabels = {cancellation:"درخواست لغو",return:"درخواست مرجوعی",complaint:"شکایت"};
+  const reasonLabels = Object.fromEntries(Object.values(reasons).flat());
+  const stateLabels = {open:"در انتظار پاسخ فروشگاه",responded:"پاسخ فروشگاه ثبت شده",closed:"پرونده بسته شده"};
+  const responseLabels = {
+    received:"دریافت شد",reviewing:"در حال بررسی",need_buyer_action:"اقدام خریدار لازم است",
+    cannot_process:"امکان انجام درخواست نیست",closed_no_order_change:"پرونده بسته شد؛ وضعیت سفارش و وجه تغییر نکرد"
+  };
+  let activeToken = "";
+  function status(id, message, error = false) {
+    $(id).textContent = message;
+    $(id).style.color = error ? "#f0a0a0" : "#9fb2c9";
+  }
+  function updateReasons() {
+    const select = $("reason");
+    select.textContent = "";
+    reasons[$("case-type").value].forEach(([value,label]) => {
+      const option = document.createElement("option");
+      option.value = value; option.textContent = label; select.append(option);
+    });
+  }
+  async function call(path, method = "GET", body) {
+    const response = await fetch(path, {
+      method, credentials:"same-origin", cache:"no-store",
+      headers: {
+        "Accept":"application/json",
+        "Authorization":"Bearer "+activeToken,
+        ...(body === undefined ? {} : {"Content-Type":"application/json"})
+      },
+      ...(body === undefined ? {} : {body:JSON.stringify(body)})
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "request_failed");
+    return payload;
+  }
+  function renderCases(items) {
+    const root = $("cases");
+    root.textContent = "";
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty"; empty.textContent = "درخواستی برای این سفارش ثبت نشده است.";
+      root.append(empty); return;
+    }
+    items.forEach(item => {
+      const card = document.createElement("article");
+      card.className = "case";
+      const heading = document.createElement("h3");
+      heading.textContent = typeLabels[item.caseType] || "درخواست سفارش";
+      const detail = document.createElement("p");
+      detail.textContent = (reasonLabels[item.reasonCode] || item.reasonCode) + " · " +
+        (stateLabels[item.state] || item.state) +
+        (item.sellerResponseCode ? " · پاسخ فروشگاه: " + (responseLabels[item.sellerResponseCode] || item.sellerResponseCode) : "") +
+        (item.buyerResponseCode ? " · پاسخ شما: " + item.buyerResponseCode : "");
+      card.append(heading, detail);
+      if (item.state === "responded" && item.sellerResponseCode === "need_buyer_action") {
+        const actions = document.createElement("div");
+        actions.className = "case-actions";
+        const label = document.createElement("label");
+        label.textContent = "پاسخ به درخواست فروشگاه";
+        const select = document.createElement("select");
+        [["confirm_request","تأیید ادامه درخواست"],["cannot_provide","امکان ارائه اطلاعات تکمیلی نیست"],["withdraw_request","انصراف از این پرونده"]].forEach(([value,text]) => {
+          const option = document.createElement("option"); option.value=value; option.textContent=text; select.append(option);
+        });
+        label.append(select);
+        const button = document.createElement("button");
+        button.type="button"; button.textContent="ارسال پاسخ";
+        button.addEventListener("click", async () => {
+          button.disabled=true;
+          try {
+            await call("/api/public/storefront/orders/cases/"+encodeURIComponent(item.caseId)+"/respond","POST",{actionCode:select.value});
+            await loadCases();
+          } catch { status("status","ثبت پاسخ انجام نشد؛ توکن و وضعیت درخواست را بررسی کنید.",true); }
+          finally { button.disabled=false; }
+        });
+        actions.append(label,button); card.append(actions);
+      }
+      const history = Array.isArray(item.history) ? item.history : [];
+      if (history.length) {
+        const trail = document.createElement("p");
+        trail.textContent = "تاریخچه: " + history.map(event => event.actor === "buyer" ? "خریدار" : "فروشگاه").join(" ← ");
+        card.append(trail);
+      }
+      root.append(card);
+    });
+  }
+  async function loadCases() {
+    const result = await call("/api/public/storefront/orders/cases");
+    const items = Array.isArray(result.cases) ? result.cases : [];
+    renderCases(items);
+    $("case-history").hidden = false;
+    status("status", items.length + " پرونده بارگذاری شد.");
+  }
+  $("token-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const token = $("token").value.trim();
+    if (!/^[a-f0-9]{64}$/.test(token)) {
+      status("status","توکن باید دقیقاً ۶۴ نویسه هگزادسیمال باشد.",true); return;
+    }
+    activeToken = token;
+    $("load").disabled=true;
+    try {
+      await loadCases();
+      $("new-case").hidden=false;
+      status("status","دسترسی سفارش تأیید شد.");
+    } catch {
+      activeToken="";
+      $("new-case").hidden=true;
+      $("case-history").hidden=true;
+      status("status","سفارش با این توکن پیدا نشد یا دسترسی آن منقضی شده است.",true);
+    } finally { $("load").disabled=false; }
+  });
+  $("case-type").addEventListener("change",updateReasons);
+  $("case-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!activeToken) return;
+    const button=$("submit-case"); button.disabled=true;
+    try {
+      await call("/api/public/storefront/orders/cases","POST",{
+        caseType:$("case-type").value, reasonCode:$("reason").value
+      });
+      status("case-status","درخواست ثبت شد.");
+      await loadCases();
+    } catch {
+      status("case-status","ثبت درخواست ممکن نیست؛ وضعیت سفارش یا توکن را بررسی کنید.",true);
+    } finally { button.disabled=false; }
+  });
+  updateReasons();
+})();
+</script>
+</body>
+</html>
