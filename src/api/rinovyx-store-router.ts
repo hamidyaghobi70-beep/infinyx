@@ -512,12 +512,12 @@ export function createRinovyxStoreRouter(
             updates.map(item => ({ field: fieldsByColumn[item.column]!, value: item.value }))
           );
         } else {
-          const assignments = updates.map((item, index) => `${item.column} = ${index + 1}`);
+          const assignments = updates.map((item, index) => `${item.column} = $${index + 1}`);
           const values: unknown[] = updates.map(item => item.value);
           values.push(tenantId);
           const rows = await transaction.query<{ id: string }>(
             `UPDATE tenants SET ${assignments.join(", ")}
-              WHERE id = ${values.length} RETURNING id`,
+              WHERE id = $${values.length} RETURNING id`,
             values
           );
           updated = rows.length === 1;
