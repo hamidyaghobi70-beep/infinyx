@@ -15,9 +15,10 @@ describe("RINOVYX canonical character contract", () => {
 
   it("resolves historical selectors without making them canonical identities", () => {
     expect(resolveRinovyxCharacterId("ario")).toBe("hamid");
-    expect(resolveRinovyxCharacterId("hana")).toBe("hanieh");\n    expect(resolveRinovyxCharacterId("hanieh")).toBe("hanieh");
+    expect(resolveRinovyxCharacterId("hana")).toBe("hanieh");
+    expect(resolveRinovyxCharacterId("haniyeh")).toBe("hanieh");
     expect(resolveRinovyxCharacterId("hamid")).toBe("hamid");
-    expect(resolveRinovyxCharacterId("hanieh")).toBe("hanieh");
+    expect(resolveRinovyxCharacterId("haniyeh")).toBe("hanieh");
     expect(resolveRinovyxCharacterId("rina")).toBe("rina");
     expect(resolveRinovyxCharacterId("unknown")).toBeNull();
     expect(resolveRinovyxCharacterId({ id: "rina" })).toBeNull();
@@ -33,7 +34,7 @@ describe("RINOVYX canonical character contract", () => {
   });
 
   it("assigns marketing ownership only to Haniyeh", () => {
-    expect(RINOVYX_CHARACTER_PROFILES.haniyeh.purpose).toBe("marketing");
+    expect(RINOVYX_CHARACTER_PROFILES.hanieh.purpose).toBe("marketing");
     expect(RINOVYX_CHARACTER_PROFILES.hamid.purpose).toBe("advisor");
     expect(RINOVYX_CHARACTER_PROFILES.rina.purpose).toBe("conversation");
   });
