@@ -23,6 +23,7 @@ function fixture(options?: {
   readonly stop?: () => Promise<void>;
   readonly close?: (callback: (error?: Error) => void) => void;
   readonly shutdownBudgetMs?: number;
+  readonly onCoreStarted?: () => Promise<void>;
 }) {
   const fakeProcess = new FakeProcess();
   const close = vi.fn(options?.close ?? ((callback) => callback()));
@@ -66,7 +67,8 @@ function fixture(options?: {
       host: "127.0.0.1",
       port: 3000,
       environment: "test",
-      shutdownBudgetMs: options?.shutdownBudgetMs
+      shutdownBudgetMs: options?.shutdownBudgetMs,
+      onCoreStarted: options?.onCoreStarted
     })
   };
 }
@@ -267,6 +269,34 @@ describe("server shutdown runtime", () => {
     expect(core.stop).toHaveBeenCalledTimes(1);
     expect(exit).toHaveBeenCalledTimes(1);
     expect(exit).toHaveBeenCalledWith(0);
+  });
+
+  it("runs the host readiness callback after Core is running and before listening", async () => {
+    const order: string[] = [];
+    const setup = fixture({
+      onCoreStarted: async () => { order.push("host-ready"); }
+    });
+    setup.core.start = vi.fn(async () => { order.push("core-started"); });
+    setup.listen.mockImplementation(() => {
+      order.push("http-listen");
+      return { close: setup.close, closeAllConnections: setup.closeAllConnections } as unknown as Server;
+    });
+
+    await setup.start();
+
+    expect(order).toEqual(["core-started", "host-ready", "http-listen"]);
+  });
+
+  it("rolls Core back and never opens HTTP when post-start readiness notification fails", async () => {
+    const failure = new Error("readiness subscriber failed");
+    const setup = fixture({
+      onCoreStarted: async () => { throw failure; }
+    });
+
+    await expect(setup.start()).rejects.toBe(failure);
+    expect(setup.core.start).toHaveBeenCalledOnce();
+    expect(setup.core.stop).toHaveBeenCalledOnce();
+    expect(setup.listen).not.toHaveBeenCalled();
   });
 
   it("does not invoke the real process exit in tests", async () => {
