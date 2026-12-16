@@ -116,7 +116,7 @@ export function createLocalPrivateBlobStore(options: PrivateBlobStoreOptions) {
 
   async function ensureTenantDirectory(tenantId: string): Promise<string> {
     const directory = path.join(root, createHash("sha256").update(tenantId, "utf8").digest("hex"));
-    await mkdir(directory, { mode: 0o700 });
+    await mkdir(directory, { recursive: true, mode: 0o700 });
     await assertRealDirectory(directory);
     return directory;
   }
