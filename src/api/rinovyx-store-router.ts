@@ -15,7 +15,10 @@ import { getCurrencyMetadata } from "../money/iso4217.js";
 import { getActiveProductLimit } from "../subscriptions/product-capacity.js";
 import { isValidRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
-import type { RinovyxSellerStoreCapabilityPort } from "../core/rinovyx-seller-store-capability.js";
+import type {
+  RinovyxSellerProductUpdate,
+  RinovyxSellerStoreCapabilityPort
+} from "../core/rinovyx-seller-store-capability.js";
 
 interface StoreProfileRow {
   readonly id: string;
@@ -729,9 +732,21 @@ export function createRinovyxStoreRouter(
 
     const assignments: string[] = [];
     const values: unknown[] = [];
-    const pushUpdate = (column: string, value: unknown) => {
+    const coreUpdates: RinovyxSellerProductUpdate[] = [];
+    const coreFieldByColumn = {
+      name: "name",
+      description: "description",
+      sku: "sku",
+      category_code: "categoryCode",
+      price_minor_units: "priceMinorUnits"
+    } as const;
+    const pushUpdate = (
+      column: keyof typeof coreFieldByColumn,
+      value: string | null
+    ) => {
       values.push(value);
-      assignments.push(`${column} = $${values.length}`);
+      assignments.push(`${column} = ${values.length}`);
+      coreUpdates.push({ field: coreFieldByColumn[column], value });
     };
     if (Object.hasOwn(body, "name")) {
       const value = optionalText(body.name, 160);
@@ -797,17 +812,28 @@ export function createRinovyxStoreRouter(
           if (priceMinor === null) return "invalid_price" as const;
           pushUpdate("price_minor_units", priceMinor.toString());
         }
-        values.push(new Date());
-        assignments.push(`updated_at = $${values.length}`);
-        values.push(tenantId, productId);
-        const rows = await transaction.query<{ product_id: string }>(
-          `UPDATE products SET ${assignments.join(", ")}
-            WHERE tenant_id = $${values.length - 1}
-              AND product_id = $${values.length}::uuid
-          RETURNING product_id::text AS product_id`,
-          values
-        );
-        if (rows.length !== 1) return "not_found" as const;
+        let updated: boolean;
+        if (sellerStoreCapability) {
+          updated = await sellerStoreCapability.updateProduct(
+            transaction,
+            principal,
+            productId,
+            coreUpdates
+          );
+        } else {
+          values.push(new Date());
+          assignments.push(`updated_at = ${values.length}`);
+          values.push(tenantId, productId);
+          const rows = await transaction.query<{ product_id: string }>(
+            `UPDATE products SET ${assignments.join(", ")}
+              WHERE tenant_id = ${values.length - 1}
+                AND product_id = ${values.length}::uuid
+            RETURNING product_id::text AS product_id`,
+            values
+          );
+          updated = rows.length === 1;
+        }
+        if (!updated) return "not_found" as const;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
