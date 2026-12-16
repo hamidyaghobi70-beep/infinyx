@@ -176,14 +176,14 @@ describe("RINOVYX canonical product image engine", () => {
     expect(isStructurallyValidCanonicalWebp(canonicalAlpha)).toBe(true);
     const canonicalLossy = source(0, vp8);
     expect(isStructurallyValidCanonicalWebp(canonicalLossy)).toBe(true);
-    canonicalLossy[8] = 0x11;
+    canonicalLossy[38] = 0x11;
     expect(isStructurallyValidCanonicalWebp(canonicalLossy)).toBe(false);
     const canonicalReservedProfile = source(0, vp8);
-    canonicalReservedProfile[8] = 0x18;
+    canonicalReservedProfile[38] = 0x18;
     expect(isStructurallyValidCanonicalWebp(canonicalReservedProfile)).toBe(false);
     const canonicalOversizedPartition = source(0, vp8);
-    canonicalOversizedPartition[9] = 0xff;
-    canonicalOversizedPartition[10] = 0xff;
+    canonicalOversizedPartition[39] = 0xff;
+    canonicalOversizedPartition[40] = 0xff;
     expect(isStructurallyValidCanonicalWebp(canonicalOversizedPartition)).toBe(false);
   });
 
