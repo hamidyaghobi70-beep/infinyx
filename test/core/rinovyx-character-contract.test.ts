@@ -18,7 +18,7 @@ describe("RINOVYX canonical character contract", () => {
     expect(resolveRinovyxCharacterId("hana")).toBe("hanieh");
     expect(resolveRinovyxCharacterId("haniyeh")).toBe("hanieh");
     expect(resolveRinovyxCharacterId("hamid")).toBe("hamid");
-    expect(resolveRinovyxCharacterId("haniyeh")).toBe("hanieh");
+    expect(resolveRinovyxCharacterId("hanieh")).toBe("hanieh");
     expect(resolveRinovyxCharacterId("rina")).toBe("rina");
     expect(resolveRinovyxCharacterId("unknown")).toBeNull();
     expect(resolveRinovyxCharacterId({ id: "rina" })).toBeNull();
