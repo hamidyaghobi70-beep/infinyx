@@ -490,3 +490,48 @@ jobs:
       - name: Run disposable Keycloak, BFF, and PostgreSQL session integration
         run: npm run test:keycloak
 
+  rinovyx-private-storage-smoke:
+    name: RINOVYX Live Private Object Storage Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      RINOVYX_OBJECT_STORAGE_ENDPOINT: ${{ secrets.RINOVYX_OBJECT_STORAGE_ENDPOINT }}
+      RINOVYX_OBJECT_STORAGE_BUCKET: ${{ secrets.RINOVYX_OBJECT_STORAGE_BUCKET }}
+      RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID: ${{ secrets.RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID }}
+      RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY: ${{ secrets.RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY }}
+      RINOVYX_OBJECT_STORAGE_REGION: ${{ secrets.RINOVYX_OBJECT_STORAGE_REGION }}
+    steps:
+      - name: Detect configured provider credentials without exposing values
+        id: provider
+        shell: bash
+        run: |
+          if [ -n "${RINOVYX_OBJECT_STORAGE_ENDPOINT:-}" ] &&
+             [ -n "${RINOVYX_OBJECT_STORAGE_BUCKET:-}" ] &&
+             [ -n "${RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID:-}" ] &&
+             [ -n "${RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY:-}" ] &&
+             [ -n "${RINOVYX_OBJECT_STORAGE_REGION:-}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Live private object-storage credentials are configured."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Live private object-storage smoke skipped: provider credentials are not configured."
+          fi
+      - name: Checkout
+        if: steps.provider.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        if: steps.provider.outputs.enabled == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        if: steps.provider.outputs.enabled == 'true'
+        run: npm ci
+      - name: Build provider adapter
+        if: steps.provider.outputs.enabled == 'true'
+        run: npm run build
+      - name: Verify live private object storage and clean up smoke object
+        if: steps.provider.outputs.enabled == 'true'
+        run: node scripts/check-rinovyx-private-image-storage.mjs
+
