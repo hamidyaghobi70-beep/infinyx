@@ -185,6 +185,107 @@ describe("RINOVYX Store API boundary", () => {
     expect(releaseCount).toBe(1);
   });
 
+  it("delegates product creation to Core after tenant, capacity, and currency checks", async () => {
+    const order: string[] = [];
+    let releaseCount = 0;
+    const client = {
+      async query(sql: string) {
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          order.push("membership-verified");
+          return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000010",
+            role: "owner",
+            generation: 1,
+            version: "1"
+          }], rowCount: 1 };
+        }
+        if (sql.includes("infinyx_get_active_merchant_suspension")) {
+          order.push("suspension-checked");
+          return { rows: [], rowCount: 0 };
+        }
+        if (sql.includes("FROM tenants WHERE id = $1 FOR UPDATE")) {
+          order.push("store-locked");
+          return { rows: [{
+            id: "tenant-a",
+            currency_code: "IRR",
+            currency_minor_unit_exponent: 0
+          }], rowCount: 1 };
+        }
+        if (sql.includes("SELECT count(*)::int AS active_count")) {
+          order.push("capacity-checked");
+          return { rows: [{ active_count: 0 }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
+          order.push("audit-written");
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000099" }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release() { releaseCount += 1; }
+    };
+    const pool = {
+      connect: async () => client,
+      query: async () => ({ rows: [], rowCount: 0 })
+    };
+    const sellerStoreCapability = {
+      readProfile: vi.fn(async () => null),
+      readProducts: vi.fn(async () => []),
+      createProduct: vi.fn(async (_transaction: unknown, _principal: unknown, productId: string, product: {
+        name: string; description: string | null; sku: string | null;
+        categoryCode: string | null; priceMinorUnits: string; stockQuantity: number | null;
+      }) => {
+        order.push("core-product-created");
+        expect(productId).toMatch(/^[0-9a-f-]{36}$/iu);
+        expect(product).toEqual({
+          name: "Handmade item",
+          description: "Pilot listing",
+          sku: "HM-001",
+          categoryCode: "decor_handicrafts_art",
+          priceMinorUnits: "125000",
+          stockQuantity: 2
+        });
+      })
+    } as unknown as RinovyxSellerStoreCapabilityPort;
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-product-create-api-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(pool as never, sellerStoreCapability));
+
+    const response = await request(app)
+      .post("/store/products")
+      .query({ tenantId: "tenant-a" })
+      .send({
+        name: "Handmade item",
+        description: "Pilot listing",
+        sku: "HM-001",
+        price: "125000",
+        categoryCode: "decor_handicrafts_art",
+        stockQuantity: 2
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.productId).toMatch(/^[0-9a-f-]{36}$/iu);
+    expect(sellerStoreCapability.createProduct).toHaveBeenCalledOnce();
+    expect(order).toEqual([
+      "membership-verified",
+      "suspension-checked",
+      "store-locked",
+      "capacity-checked",
+      "core-product-created",
+      "audit-written"
+    ]);
+    expect(releaseCount).toBe(1);
+  });
+
   it("delegates product updates to Core only after product.update authorization", async () => {
     const order: string[] = [];
     let releaseCount = 0;
