@@ -1,0 +1,56 @@
+[
+  {
+    "id": "agent-persona-isolation",
+    "group": "persona",
+    "description": "HANA, HAMID and RINA scope separation and draft-only authority.",
+    "file": "test/lab/rinovyx-agent-lab.test.ts"
+  },
+  {
+    "id": "fault-injection",
+    "group": "fault",
+    "description": "Cancellation, timeout, provider failure and output limits.",
+    "file": "test/lab/fault-injection.test.ts"
+  },
+  {
+    "id": "persistence-recovery",
+    "group": "persistence",
+    "description": "SQLite restart, unresolved outcomes and namespace isolation.",
+    "file": "test/lab/persistence-recovery.test.ts"
+  },
+  {
+    "id": "commerce-lifecycle",
+    "group": "commerce",
+    "description": "Synthetic stores, stock and order lifecycle.",
+    "file": "test/lab/commerce-sandbox.test.ts"
+  },
+  {
+    "id": "generic-scenario-runner",
+    "group": "smoke",
+    "description": "Generic typed scenarios, deterministic traces and cleanup.",
+    "file": "test/lab/scenario-runner.test.ts"
+  },
+  {
+    "id": "sandbox-platform",
+    "group": "security",
+    "description": "Workspace, isolation plan, limits and module dependency graph.",
+    "file": "test/lab/platform/platform.test.ts"
+  },
+  {
+    "id": "process-runner",
+    "group": "security",
+    "description": "Fresh workspace allocation and fail-closed process runner.",
+    "file": "test/lab/platform/process-runner.test.ts"
+  },
+  {
+    "id": "full-system-lifecycle",
+    "group": "full-system",
+    "description": "Module startup, rollback and reverse-order shutdown.",
+    "file": "test/lab/platform/system-harness.test.ts"
+  },
+  {
+    "id": "scenario-catalog",
+    "group": "smoke",
+    "description": "Stable scenario registration, grouping and execution.",
+    "file": "test/lab/platform/catalog.test.ts"
+  }
+]
