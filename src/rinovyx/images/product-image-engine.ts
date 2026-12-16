@@ -234,9 +234,17 @@ function isWorkerResponse(value: unknown): value is WorkerResponse {
 }
 
 function canonicalImageFromWorker(response: Extract<WorkerResponse, { ok: true }>): CanonicalProductImage {
+  // Buffer.from(base64) is intentionally permissive (it ignores invalid
+  // characters and accepts non-canonical encodings). Treat the child IPC
+  // payload as an untrusted serialization boundary and reject ambiguity.
+  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u.test(response.bytesBase64)) {
+    throw new ProductImageRejectedError("decode_failed");
+  }
   const bytes = Buffer.from(response.bytesBase64, "base64");
-  if (bytes.length === 0 || bytes.length > RINOVYX_IMAGE_LIMITS.maxOutputBytes ||
+  if (bytes.toString("base64") !== response.bytesBase64 ||
+      bytes.length < 20 || bytes.length > RINOVYX_IMAGE_LIMITS.maxOutputBytes ||
       bytes.subarray(0, 4).toString("ascii") !== "RIFF" ||
+      bytes.readUInt32LE(4) !== bytes.length - 8 ||
       bytes.subarray(8, 12).toString("ascii") !== "WEBP" ||
       !Number.isSafeInteger(response.width) || !Number.isSafeInteger(response.height) ||
       response.width <= 0 || response.height <= 0 ||
