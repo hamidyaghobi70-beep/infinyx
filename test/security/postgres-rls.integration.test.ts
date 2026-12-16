@@ -230,7 +230,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(firstUpload.status, JSON.stringify(firstUpload.body)).toBe(200);
       expect(firstUpload.body.status).toBe("ready");
       expect(firstUpload.body.contentType).toBe("image/webp");
-      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD"]);
+      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "GET"]);
 
       const firstRow = await adminPool.query<{ object_key: string; sha256: Buffer; content_type: string; byte_size: number | string }>(
         `SELECT object_key, sha256, content_type, byte_size FROM rinovyx_private_product_images
@@ -317,7 +317,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(crossTenantRead.body).toEqual({ error: "product_image_not_found" });
       expect(crossTenantUpload.status).toBe(404);
       expect(crossTenantUpload.body).toEqual({ error: "product_not_found" });
-      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "PUT", "HEAD", "DELETE", "PUT", "HEAD", "DELETE", "GET", "GET", "GET"]);
+      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "GET", "PUT", "HEAD", "GET", "DELETE", "PUT", "HEAD", "DELETE", "GET", "GET", "GET"]);
 
       for (let attempt = 0; attempt < 6; attempt += 1) {
         const rateLimitWarmup = await request(app)
