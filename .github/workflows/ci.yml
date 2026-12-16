@@ -524,51 +524,31 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
-    env:
-      PGHOST: 127.0.0.1
-      PGPORT: 5432
-      PGUSER: postgres
-      PGPASSWORD: postgres
-      PGDATABASE: postgres
-      NODE_ENV: test
-      SOURCE_TEST_DATABASE_NAME: infinyx_backup_source
-      RESTORE_TEST_DATABASE_NAME: infinyx_backup_restore
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Run isolated pg_dump and pg_restore rehearsal with PostgreSQL 16 tools
+      - name: Run backup/restore only inside this job's disposable PostgreSQL service
         shell: bash
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          REHEARSAL_GUARD_TOKEN="$(openssl rand -hex 32)"
-          echo "::add-mask::$REHEARSAL_GUARD_TOKEN"
+          if [[ -z "$POSTGRES_CONTAINER_ID" ]]; then
+            echo "GitHub Actions did not expose the disposable PostgreSQL service container ID." >&2
+            exit 2
+          fi
 
-          # Place a one-run marker in the ephemeral service database. The
-          # destructive script refuses to run unless this exact marker exists.
-          docker run --rm --network host \
-            --entrypoint psql \
-            -e PGHOST=127.0.0.1 \
-            -e PGPORT=5432 \
-            -e PGUSER=postgres \
-            -e PGPASSWORD=postgres \
-            -e PGDATABASE=postgres \
-            postgres:16 \
-            --no-psqlrc --set=ON_ERROR_STOP=1 \
-            --command="CREATE TABLE public.rinovyx_disposable_rehearsal_guard (token text PRIMARY KEY); INSERT INTO public.rinovyx_disposable_rehearsal_guard (token) VALUES ('$REHEARSAL_GUARD_TOKEN');"
-
-          docker run --rm --network host \
-            --user "$(id -u):$(id -g)" \
-            --entrypoint bash \
-            -e PGHOST=127.0.0.1 \
-            -e PGPORT=5432 \
-            -e PGUSER=postgres \
-            -e PGPASSWORD=postgres \
-            -e PGDATABASE=postgres \
+          # The service container is created for this job and removed by
+          # GitHub Actions after it finishes. Run the destructive rehearsal
+          # through that exact container ID, not through a host/network target.
+          docker exec \
             -e CI=true \
             -e NODE_ENV=test \
-            -e "REHEARSAL_GUARD_TOKEN=$REHEARSAL_GUARD_TOKEN" \
+            -e PGHOST=127.0.0.1 \
+            -e PGPORT=5432 \
+            -e PGUSER=postgres \
+            -e PGPASSWORD=postgres \
+            -e PGDATABASE=postgres \
             -e SOURCE_TEST_DATABASE_NAME=infinyx_backup_source \
             -e RESTORE_TEST_DATABASE_NAME=infinyx_backup_restore \
-            -v "$GITHUB_WORKSPACE:/workspace" \
-            -w /workspace \
-            postgres:16 scripts/test-postgres-backup-restore.sh
+            "$POSTGRES_CONTAINER_ID" bash -s < scripts/test-postgres-backup-restore.sh

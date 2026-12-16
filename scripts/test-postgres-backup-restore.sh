@@ -18,22 +18,10 @@ if [[ -n "${PGHOSTADDR:-}" || -n "${PGSERVICE:-}" || -n "${PGSERVICEFILE:-}" ]];
   exit 2
 fi
 
-# CI must provision a one-run random marker inside its ephemeral PostgreSQL
-# service. Environment flags alone are not proof that a target is disposable.
-guard_token="${REHEARSAL_GUARD_TOKEN:-}"
-if [[ ! "$guard_token" =~ ^[a-f0-9]{64}$ ]]; then
-  echo "Refusing backup/restore rehearsal without a valid disposable-service marker." >&2
-  exit 2
-fi
-if ! observed_guard="$(psql --no-psqlrc --tuples-only --no-align --set=ON_ERROR_STOP=1 \
-  --dbname=postgres --command="SELECT token FROM public.rinovyx_disposable_rehearsal_guard WHERE token = '$guard_token' LIMIT 1")"; then
-  echo "Refusing backup/restore rehearsal: disposable-service marker is unavailable." >&2
-  exit 2
-fi
-if [[ "$observed_guard" != "$guard_token" ]]; then
-  echo "Refusing backup/restore rehearsal: disposable-service marker did not match." >&2
-  exit 2
-fi
+# The workflow invokes this script with docker exec against the exact
+# PostgreSQL service container created for this disposable CI job. This
+# environment check is defense-in-depth; container identity is established
+# by the workflow's docker exec target, not by a database marker.
 
 source_db="${SOURCE_TEST_DATABASE_NAME:-infinyx_backup_source}"
 restore_db="${RESTORE_TEST_DATABASE_NAME:-infinyx_backup_restore}"
@@ -58,19 +46,33 @@ if [[ "$client_major" != "$server_major" ]]; then
   exit 2
 fi
 
+# Never drop or overwrite a pre-existing database, even inside the
+# expected CI service. Only create fresh rehearsal databases.
+existing_databases="$(psql --no-psqlrc --tuples-only --no-align --set=ON_ERROR_STOP=1 \
+  --dbname=postgres --command="SELECT datname FROM pg_database WHERE datname IN ('$source_db', '$restore_db') ORDER BY datname")"
+if [[ -n "$existing_databases" ]]; then
+  echo "Refusing to reuse pre-existing rehearsal database(s): $existing_databases" >&2
+  exit 2
+fi
+
 backup_file="$(mktemp "${TMPDIR:-/tmp}/infinyx-backup-restore.XXXXXX.dump")"
+created_source=false
+created_restore=false
 cleanup() {
-  dropdb --if-exists --maintenance-db=postgres "$restore_db" >/dev/null 2>&1 || true
-  dropdb --if-exists --maintenance-db=postgres "$source_db" >/dev/null 2>&1 || true
+  if [[ "$created_restore" == "true" ]]; then
+    dropdb --if-exists --maintenance-db=postgres "$restore_db" >/dev/null 2>&1 || true
+  fi
+  if [[ "$created_source" == "true" ]]; then
+    dropdb --if-exists --maintenance-db=postgres "$source_db" >/dev/null 2>&1 || true
+  fi
   rm -f "$backup_file"
 }
 trap cleanup EXIT
 
-# The workflow provisions a dedicated disposable PostgreSQL service. Never
-# point this script at a persistent Staging or Production database.
-dropdb --if-exists --maintenance-db=postgres "$restore_db"
-dropdb --if-exists --maintenance-db=postgres "$source_db"
+# Both names were confirmed absent immediately before creation. The job's
+# PostgreSQL service is disposable and is destroyed by the CI runner.
 createdb --maintenance-db=postgres "$source_db"
+created_source=true
 
 psql --no-psqlrc --set=ON_ERROR_STOP=1 --dbname="$source_db" <<'SQL'
 CREATE TABLE backup_rehearsal_fixture (
@@ -88,6 +90,7 @@ pg_dump --format=custom --no-owner --no-acl --file="$backup_file" "$source_db"
 backup_sha256="$(sha256sum "$backup_file" | awk '{print $1}')"
 
 createdb --maintenance-db=postgres "$restore_db"
+created_restore=true
 pg_restore --exit-on-error --no-owner --no-acl --dbname="$restore_db" "$backup_file"
 
 restored_fixture="$(psql --no-psqlrc --no-align --tuples-only --set=ON_ERROR_STOP=1 --dbname="$restore_db" \
