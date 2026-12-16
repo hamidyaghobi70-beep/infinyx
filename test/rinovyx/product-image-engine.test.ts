@@ -121,6 +121,16 @@ describe("RINOVYX canonical product image engine", () => {
     });
   });
 
+  it("rejects a canonical output that reports animation even when its page count is one", async () => {
+    const { codec } = codecFor([
+      { format: "png", width: 100, height: 100, pages: 1 },
+      { format: "webp", width: 100, height: 100, pages: 1, isAnimated: true }
+    ]);
+    await expect(normalizeProductImage(Buffer.from("payload"), codec)).rejects.toMatchObject({
+      reason: "decode_failed"
+    });
+  });
+
   it("bounds concurrent native decodes and releases capacity after completion", async () => {
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
