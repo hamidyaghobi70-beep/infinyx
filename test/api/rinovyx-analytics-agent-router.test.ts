@@ -1,6 +1,8 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
+import { CoreEngine } from "../../src/core/core-engine.js";
+import { createRinovyxMarketingAnalyticsCapability } from "../../src/core/rinovyx-marketing-analytics-capability.js";
 import { createRinovyxAnalyticsAgentRouter } from "../../src/api/rinovyx-analytics-agent-router.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
@@ -44,7 +46,7 @@ function createAnalyticsPool(role: "owner" | "manager" | "viewer" = "manager", a
   };
 }
 
-async function createApp(pool: unknown, authenticated = true) {
+async function createApp(pool: unknown, authenticated = true, withCapability = true) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
     audience: "infinyx-test",
@@ -56,11 +58,31 @@ async function createApp(pool: unknown, authenticated = true) {
     response.locals.authenticatedPrincipal = principal;
     next();
   });
-  app.use(createRinovyxAnalyticsAgentRouter(pool as never));
+  let analyticsCapability;
+  if (withCapability) {
+    const core = new CoreEngine();
+    core.register({ id: "rinovyx-marketing-growth", version: "1.0.0" });
+    const capability = createRinovyxMarketingAnalyticsCapability();
+    core.register(capability.module);
+    await core.initialize();
+    await core.start();
+    analyticsCapability = capability.port;
+  }
+  app.use(createRinovyxAnalyticsAgentRouter(pool as never, analyticsCapability));
   return app;
 }
 
 describe("RINOVYX analytics agent API boundary", () => {
+  it("fails closed before database access when the Core capability is absent", async () => {
+    const app = await createApp({
+      connect: async () => { throw new Error("must not connect"); },
+      query: async () => { throw new Error("must not query"); }
+    }, true, false);
+    const response = await request(app).get("/marketing/agent/analysis/summary").query({ tenantId });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "analytics_capability_unavailable" });
+  });
+
   it("rejects unauthenticated requests before database access", async () => {
     const app = await createApp({
       connect: async () => { throw new Error("must not connect"); },
