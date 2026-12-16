@@ -1,5 +1,6 @@
 import type { AuthenticatedPrincipal } from "./authenticated-principal.js";
 import type { CoreModule } from "./contracts.js";
+import { isRinovyxProductCategoryCode } from "./rinovyx-product-categories.js";
 import {
   getTenantTransactionContext,
   type TenantTransaction
@@ -176,7 +177,7 @@ export function createRinovyxSellerStoreCapability(): {
           throw new TypeError("Product SKU is invalid.");
         }
         if (update.field === "categoryCode" &&
-            update.value !== null && !/^[a-z][a-z0-9_]{0,63}$/u.test(update.value)) {
+            update.value !== null && !isRinovyxProductCategoryCode(update.value)) {
           throw new TypeError("Product category is invalid.");
         }
         if (update.field === "priceMinorUnits" &&
