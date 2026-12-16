@@ -137,7 +137,6 @@ export function readSupportedSourceWebpDimensions(bytes: Buffer): { readonly wid
   let flags = 0;
   let width = 0;
   let height = 0;
-  let chunkPhase = 0;
 
   while (offset < bytes.length) {
     if (offset + 8 > bytes.length) return null;
@@ -163,7 +162,6 @@ export function readSupportedSourceWebpDimensions(bytes: Buffer): { readonly wid
     } else if (type === "ALPH") {
       if (!extended || alphaSeen || imageSeen || length < 1 ||
           (flags & 0x10) === 0 || (bytes[payloadStart]! & 0xc0) !== 0) return null;
-      chunkPhase = Math.max(chunkPhase, 2);
       alphaSeen = true;
     } else if (type === "VP8 ") {
       if (imageSeen || length < 10 ||
@@ -177,7 +175,6 @@ export function readSupportedSourceWebpDimensions(bytes: Buffer): { readonly wid
         width = imageWidth;
         height = imageHeight;
       }
-      chunkPhase = 3;
       imageSeen = true;
     } else if (type === "VP8L") {
       // VP8L carries alpha in its own bitstream; it must not be paired with ALPH.
@@ -201,11 +198,9 @@ export function readSupportedSourceWebpDimensions(bytes: Buffer): { readonly wid
     } else if (type === "ICCP") {
       if (!extended || iccSeen || alphaSeen || imageSeen || length === 0 ||
           (flags & 0x20) === 0) return null;
-      chunkPhase = Math.max(chunkPhase, 1);
       iccSeen = true;
     } else if (type === "EXIF") {
       if (!extended || exifSeen || !imageSeen || length === 0 || (flags & 0x08) === 0) return null;
-      chunkPhase = 4;
       exifSeen = true;
     } else if (type === "XMP ") {
       if (!extended || xmpSeen || !imageSeen || length === 0 || (flags & 0x04) === 0) return null;
