@@ -292,6 +292,9 @@ function normalizeProductImageIsolated(input: Buffer): Promise<CanonicalProductI
 
   return new Promise((resolve, reject) => {
     let settled = false;
+    let responseReceived = false;
+    let processClosed = false;
+    let closeCode: number | null = null;
     let response: unknown;
     const finish = (error?: Error, image?: CanonicalProductImage): void => {
       if (settled) return;
@@ -301,18 +304,9 @@ function normalizeProductImageIsolated(input: Buffer): Promise<CanonicalProductI
       else if (image) resolve(image);
       else reject(new ProductImageRejectedError("decode_failed"));
     };
-    rejectOnDeadline = error => finish(error);
-
-    child!.once("message", message => { response = message; });
-    child!.once("error", error => {
-      finish(new Error("RINOVYX_IMAGE_WORKER_FAILED", { cause: error }));
-      child!.kill("SIGKILL");
-    });
-    child!.once("close", code => {
-      clearTimeout(deadline);
-      activeImageProcessing -= 1;
-      if (settled) return;
-      if (code !== 0 || !isWorkerResponse(response)) {
+    const finalizeAfterHandshake = (): void => {
+      if (settled || !responseReceived || !processClosed) return;
+      if (closeCode !== 0 || !isWorkerResponse(response)) {
         finish(new ProductImageRejectedError("decode_failed"));
         return;
       }
@@ -324,6 +318,39 @@ function normalizeProductImageIsolated(input: Buffer): Promise<CanonicalProductI
         finish(undefined, canonicalImageFromWorker(response));
       } catch (error) {
         finish(error instanceof Error ? error : new ProductImageRejectedError("decode_failed"));
+      }
+    };
+    rejectOnDeadline = error => finish(error);
+
+    child!.once("message", message => {
+      if (responseReceived) {
+        child!.kill("SIGKILL");
+        return;
+      }
+      response = message;
+      responseReceived = true;
+      // The worker stays alive until it receives this acknowledgement. That
+      // makes IPC delivery explicit before the parent waits for process close.
+      child!.send({ acknowledge: true }, error => {
+        if (error) {
+          finish(new Error("RINOVYX_IMAGE_WORKER_ACK_FAILED", { cause: error }));
+          child!.kill("SIGKILL");
+        }
+      });
+      finalizeAfterHandshake();
+    });
+    child!.once("error", error => {
+      finish(new Error("RINOVYX_IMAGE_WORKER_FAILED", { cause: error }));
+      child!.kill("SIGKILL");
+    });
+    child!.once("close", code => {
+      clearTimeout(deadline);
+      activeImageProcessing -= 1;
+      processClosed = true;
+      closeCode = code;
+      finalizeAfterHandshake();
+      if (!responseReceived && !settled) {
+        finish(new ProductImageRejectedError("decode_failed"));
       }
     });
 
