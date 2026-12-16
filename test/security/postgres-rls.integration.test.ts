@@ -349,6 +349,36 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(rateLimitedUpload.status).toBe(429);
       expect(rateLimitedUpload.body).toEqual({ error: "product_image_rate_limited" });
       expect(rateLimitedUpload.headers["retry-after"]).toBe("60");
+
+      // A hard product delete must enqueue the still-active private object
+      // through the metadata FK cascade, using the tenant app role and RLS.
+      await withTenantTransaction(
+        createTenantSqlPool(appPool),
+        principal,
+        tenantA,
+        transaction => transaction.query(
+          "DELETE FROM products WHERE tenant_id = $1 AND product_id = $2::uuid RETURNING product_id",
+          [tenantA, productId]
+        )
+      ).then(result => expect(result).toHaveLength(1));
+
+      const cascadeCleanup = await adminPool.query<{
+        tenant_id: string; object_key: string; status: string; lease_token: string | null;
+      }>(
+        `SELECT tenant_id, object_key, status, lease_token
+           FROM rinovyx_private_product_image_cleanup
+          WHERE tenant_id = $1 AND object_key = $2`,
+        [tenantA, secondRow.rows[0]!.object_key]
+      );
+      expect(cascadeCleanup.rows).toEqual([{
+        tenant_id: tenantA,
+        object_key: secondRow.rows[0]!.object_key,
+        status: "pending_delete",
+        lease_token: null
+      }]);
+      // The trigger records work; it never performs an unsafe synchronous
+      // object deletion inside the product transaction.
+      expect(objects.has(secondRow.rows[0]!.object_key)).toBe(true);
     } finally {
       vi.unstubAllGlobals();
       await adminPool.query(
