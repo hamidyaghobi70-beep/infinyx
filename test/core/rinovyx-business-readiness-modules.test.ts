@@ -29,7 +29,7 @@ describe("RINOVYX business readiness modules", () => {
     await core.start();
 
     expect(core.state).toBe("running");
-    expect(query).toHaveBeenCalledTimes(16);
+    expect(query).toHaveBeenCalledTimes(17);
     expect(ready).toEqual([]);
   });
 
