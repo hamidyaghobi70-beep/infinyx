@@ -117,3 +117,45 @@ Connect the single Smart Marketing Agent to authorized seller/product context an
 Inspect the exact staging source and tests for the Core construction path, authenticated principal propagation, tenant-scoped transaction helper, and router factories. Then implement Slice 1 with the smallest possible code diff and tests. If the required lifecycle module would be a no-op wrapper, do not add it: instead expose the real dependency/readiness contract that the module is responsible for.
 
 **Release posture:** staging-only, unmerged, not production-ready by virtue of this document.
+
+
+## 9. Slice 2 investigation — trusted seller context and first safe vertical
+
+The exact staging source was inspected for `src/server.ts`, `src/core/private-alpha-core.ts`, `src/api/rinovyx-app.ts`, `src/api/rinovyx-authenticated-router.ts`, `src/security/authorized-tenant-operation.ts`, and `src/persistence/tenant-transaction.ts`.
+
+### Verified request path
+
+1. The host creates the lifecycle Core independently from the authenticated API composition.
+2. The authenticated API is mounted behind the OIDC-backed session and CSRF boundary.
+3. The store router obtains its principal through `getAuthenticatedPrincipal(request)`; a tenant selector from the request is not trusted by itself.
+4. `runAuthorizedTenantOperation` invokes `withTenantTransaction`, which validates the authenticated principal, establishes transaction-local tenant/user settings, proves active membership, and binds an unforgeable in-process transaction context.
+5. The permission check and domain query execute inside that tenant transaction; forced RLS remains an independent database boundary.
+
+### Important Core limitation
+
+`ProtectedOperationCaller.actorId` is explicitly caller-supplied authorization data; it is not an authenticated principal. The Core protected-operation executor validates the shape of that value and applies its policy engine, but does not independently prove that the actor is the OIDC-authenticated user or a member of the selected tenant. The default policy engine is deny-by-default.
+
+**Decision:** do not route tenant-owned HTTP operations through `core.protectedOperations.execute` yet. Passing `principal.userId` as `actorId` would not close the trust gap. Do not copy a tenant ID, membership, or permission into an unverified policy context and treat it as authority.
+
+### First safe vertical: seller-store profile read
+
+The first candidate is the existing `GET /store/profile` read path. It is low-risk and non-mutating, and it already has the required authenticated-principal, tenant-membership, permission, transaction and RLS controls.
+
+For the initial integration proof, preserve the current route and its authorization path. The Core may own lifecycle/readiness dependencies for the seller-store capability, but must not become a second authorization layer or bypass the established transaction. No route behavior should change merely to make the architecture diagram look more integrated.
+
+Before any future request-path invocation of a Core protected operation, a separately reviewed host-owned trust bridge is required. Its contract must derive actor and tenant context from a validated authenticated principal and the live authorized tenant transaction; it must not accept caller-constructed identity claims. That is a security-boundary change and requires explicit approval before implementation.
+
+### Tests required before enabling a Core request-path adapter
+
+- Anonymous request: 401; no domain query.
+- Authenticated user without active tenant membership: denied; no profile data returned.
+- Active member without `tenant.read`: denied; no profile data returned.
+- Authorized member: only the selected tenant's profile is returned.
+- A tenant selector changed between requests cannot reuse a prior transaction context.
+- A transaction context cannot be forged by constructing an object with matching fields.
+- A transaction retained after callback completion cannot execute further queries.
+- Core stopped/not ready: no Core-owned operation is admitted; existing API authorization behavior remains unchanged.
+- The same actor ID supplied manually to the Core cannot substitute for an authenticated principal.
+- No image-engine route, upload, storage adapter, or image metadata contract is changed by this slice.
+
+**Current outcome:** investigation and design only. No security boundary, route, migration, database state, secret, deployment, or financial behavior has been changed.
