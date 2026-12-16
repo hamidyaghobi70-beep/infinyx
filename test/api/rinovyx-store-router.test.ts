@@ -110,6 +110,81 @@ describe("RINOVYX Store API boundary", () => {
   });
 
 
+  it("delegates the product catalogue read to Core only after product.read authorization", async () => {
+    const order: string[] = [];
+    let releaseCount = 0;
+    const product = {
+      product_id: "00000000-0000-4000-8000-000000000101",
+      name: "Handmade item",
+      description: "Pilot catalogue item",
+      sku: "HM-001",
+      category_code: "decor_handicrafts_art",
+      price_minor_units: "125000",
+      stock_quantity: 4,
+      availability_status: "active",
+      archived_at: null,
+      created_at: new Date("2026-12-16T08:00:00.000Z"),
+      updated_at: new Date("2026-12-16T08:00:00.000Z"),
+      currency_code: "IRR",
+      currency_minor_unit_exponent: 0
+    };
+    const client = {
+      async query(sql: string) {
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          order.push("membership-verified");
+          return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000010",
+            role: "owner",
+            generation: 1,
+            version: "1"
+          }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release() { releaseCount += 1; }
+    };
+    const pool = {
+      connect: async () => client,
+      query: async () => ({ rows: [], rowCount: 0 })
+    };
+    const sellerStoreCapability = {
+      readProfile: vi.fn(async () => null),
+      readProducts: vi.fn(async (_transaction, _principal, includeArchived) => {
+        order.push("core-catalogue-read");
+        expect(includeArchived).toBe(false);
+        return [product];
+      })
+    } as unknown as RinovyxSellerStoreCapabilityPort;
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-catalogue-api-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(pool as never, sellerStoreCapability));
+
+    const response = await request(app).get("/store/products")
+      .query({ tenantId: "tenant-a", includeArchived: "false" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.products).toHaveLength(1);
+    expect(response.body.products[0]).toMatchObject({
+      productId: product.product_id,
+      name: "Handmade item",
+      price: "125000",
+      currencyCode: "IRR"
+    });
+    expect(sellerStoreCapability.readProducts).toHaveBeenCalledOnce();
+    expect(order).toEqual(["membership-verified", "core-catalogue-read"]);
+    expect(releaseCount).toBe(1);
+  });
+
   it("never invokes the Core capability when tenant membership is missing", async () => {
     let connectCount = 0;
     const tenantStatements: string[] = [];
