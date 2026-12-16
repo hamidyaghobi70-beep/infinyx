@@ -113,6 +113,19 @@ function cancellationMessage(reason: PolicyStopReason): string {
   }
 }
 
+
+function isNativeAbortSignal(value: unknown): value is AbortSignal {
+  if (typeof value !== "object" || value === null || types.isProxy(value)) return false;
+  const getter = Object.getOwnPropertyDescriptor(AbortSignal.prototype, "aborted")?.get;
+  if (!getter) return false;
+  try {
+    Reflect.apply(getter, value, []);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function snapshotEvaluationOptions(value: unknown): PolicyEvaluationOptions | undefined {
   if (value === undefined) return Object.freeze({});
   if (typeof value !== "object" || value === null || types.isProxy(value) || Array.isArray(value)) {
@@ -135,8 +148,7 @@ function snapshotEvaluationOptions(value: unknown): PolicyEvaluationOptions | un
     const field: unknown = descriptor.value;
     if (key === "signal" || key === "parentSignal") {
       if (field !== undefined &&
-          (typeof field !== "object" || field === null || types.isProxy(field) ||
-           !(field instanceof AbortSignal))) return undefined;
+          !isNativeAbortSignal(field)) return undefined;
       if (field !== undefined) {
         if (key === "signal") snapshot.signal = field as AbortSignal;
         else snapshot.parentSignal = field as AbortSignal;
