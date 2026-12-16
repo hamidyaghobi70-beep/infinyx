@@ -165,6 +165,7 @@ export function readSupportedSourceWebpDimensions(bytes: Buffer): { readonly wid
       alphaSeen = true;
     } else if (type === "VP8 ") {
       if (imageSeen || length < 10 ||
+          (bytes[payloadStart]! & 0x11) !== 0x10 ||
           bytes.toString("hex", payloadStart + 3, payloadStart + 6) !== "9d012a" ||
           (extended && (((flags & 0x10) !== 0) !== alphaSeen))) return null;
       const imageWidth = bytes.readUInt16LE(payloadStart + 6) & 0x3fff;
@@ -263,6 +264,7 @@ export function isStructurallyValidCanonicalWebp(bytes: Buffer): boolean {
       alphaChunkSeen = true;
     } else if (type === "VP8 ") {
       if (imageChunkSeen || length < 10 ||
+          (bytes[payloadStart]! & 0x11) !== 0x10 ||
           bytes.toString("hex", payloadStart + 3, payloadStart + 6) !== "9d012a" ||
           (extendedHeaderSeen && (((bytes[20]! & 0x10) !== 0) !== alphaChunkSeen))) return false;
       imageWidth = bytes.readUInt16LE(payloadStart + 6) & 0x3fff;
