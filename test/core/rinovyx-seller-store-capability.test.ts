@@ -47,7 +47,7 @@ function database() {
       if (sql.includes("FROM tenants WHERE id = $1")) {
         return { rows: [profile as Row], rowCount: 1 };
       }
-      if (sql.includes("UPDATE products SET")) {
+      if (sql.includes("UPDATE products") && sql.includes("SET")) {
         return { rows: [{ product_id: "00000000-0000-4000-8000-000000000101" } as Row], rowCount: 1 };
       }
       if (sql.includes("FROM products p")) {
@@ -190,7 +190,7 @@ describe("RINOVYX Core seller-store capability", () => {
     );
 
     expect(archived).toBe(true);
-    const query = db.calls.find(call => call.sql.includes("UPDATE products SET"));
+    const query = db.calls.find(call => call.sql.includes("UPDATE products") && call.sql.includes("archived_at = CASE"));
     expect(query?.sql).toContain("archived_at = CASE WHEN $1::boolean");
     expect(query?.sql).toContain("WHERE tenant_id = $2 AND product_id = $3::uuid");
     expect(query?.values).toEqual([true, "tenant-a", productId]);
