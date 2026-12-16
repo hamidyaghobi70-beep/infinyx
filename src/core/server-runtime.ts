@@ -232,19 +232,7 @@ export async function startServerRuntime(
     if (!shutdown.isShutdownRequested()) {
       await options.core.start();
       if (!shutdown.isShutdownRequested() && options.onCoreStarted) {
-        try {
-          await options.onCoreStarted();
-        } catch (error) {
-          try {
-            await options.core.stop();
-          } catch (cleanupError) {
-            throw new AggregateError(
-              [error, cleanupError],
-              "Post-start readiness notification and Core rollback failed."
-            );
-          }
-          throw error;
-        }
+        await options.onCoreStarted();
       }
     }
   });
@@ -253,9 +241,10 @@ export async function startServerRuntime(
   try {
     await startupPromise;
   } catch (error) {
-    if (shutdown.isShutdownRequested()) {
-      await shutdown.shutdown("startup-failed", true, error);
-    }
+    // Every startup failure, including a failed post-start host hook, uses the
+    // same bounded shutdown path. This avoids unbounded inline Core.stop() calls
+    // and ensures partially initialized resources are cleaned up exactly once.
+    await shutdown.shutdown("startup-failed", true, error);
     throw error;
   }
 
