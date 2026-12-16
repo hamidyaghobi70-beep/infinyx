@@ -2,6 +2,41 @@ import { describe, expect, it, vi } from "vitest";
 import { CoreEngine } from "../../src/core/core-engine.js";
 
 describe("CoreEngine", () => {
+  it("marks shutdown unresolved while admitted event handlers remain active", async () => {
+    const engine = new CoreEngine({
+      policyShutdownTimeoutMs: 10,
+      protectedOperationDrainTimeoutMs: 10
+    });
+    let release!: () => void;
+    let started!: () => void;
+    const began = new Promise<void>((resolve) => { started = resolve; });
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const cleanup = vi.fn();
+    engine.events.subscribe("shutdown.event", async () => {
+      started();
+      await gate;
+    });
+    engine.register({ id: "event-worker", version: "1.0.0", stop: cleanup });
+    await engine.initialize();
+    await engine.start();
+
+    const publication = engine.events.publish("shutdown.event", {});
+    await began;
+    await expect(engine.stop()).rejects.toMatchObject({
+      code: "EVENT_DISPATCH_DRAIN_TIMEOUT"
+    });
+    expect(engine.state).toBe("unresolved");
+    expect(cleanup).not.toHaveBeenCalled();
+    await expect(engine.events.publish("shutdown.event", {})).rejects.toThrow(/closed/i);
+
+    release();
+    await publication;
+    await engine.stop();
+    expect(cleanup).toHaveBeenCalledOnce();
+    expect(engine.state).toBe("stopped");
+  });
+
+
   it("initializes and starts modules in dependency order, then stops in reverse", async () => {
     const engine = new CoreEngine();
     const calls: string[] = [];
