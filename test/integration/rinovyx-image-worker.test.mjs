@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import sharp from "sharp";
-import { fork } from "node:child_process";
+import { fork, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   normalizeProductImage,
@@ -19,6 +19,42 @@ async function sourceImage() {
     }
   }).png().toBuffer();
 }
+
+test("isolated runtime exposes the same Sharp decode and WebP encoder as the parent", async () => {
+  const input = await sourceImage();
+  const workerEnvironment = Object.fromEntries(
+    [
+      "PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "TMPDIR", "HOME",
+      "USERPROFILE", "APPDATA", "LOCALAPPDATA", "LD_LIBRARY_PATH",
+      "DYLD_LIBRARY_PATH", "NODE_ENV"
+    ]
+      .filter(key => process.env[key])
+      .map(key => [key, process.env[key]])
+  );
+  workerEnvironment.VIPS_CONCURRENCY = "1";
+  const script = [
+    "const sharp = require('sharp');",
+    "const input = Buffer.from(process.argv[1], 'base64');",
+    "sharp(input, { failOn: 'warning', limitInputPixels: 40000000, animated: true, sequentialRead: true })",
+    "  .timeout({ seconds: 15 }).metadata()",
+    "  .then(() => sharp(input).rotate().resize({ width: 2048, height: 2048, fit: 'inside', withoutEnlargement: true })",
+    "    .webp({ quality: 84, effort: 5, smartSubsample: true }).toBuffer())",
+    "  .then(output => sharp(output, { failOn: 'warning', limitInputPixels: 40000000, animated: true, sequentialRead: true }).metadata())",
+    "  .then(metadata => process.stdout.write(JSON.stringify(metadata)))",
+    "  .catch(error => { console.error(error?.stack ?? String(error)); process.exitCode = 1; });"
+  ].join("\\n");
+  const child = spawnSync(process.execPath, ["-e", script, input.toString("base64")], {
+    cwd: process.cwd(),
+    env: workerEnvironment,
+    encoding: "utf8",
+    timeout: 20_000
+  });
+  assert.equal(child.status, 0, `isolated Sharp diagnostic failed (status=${child.status}, signal=${child.signal}): ${child.stderr}`);
+  const metadata = JSON.parse(child.stdout);
+  assert.equal(metadata.format, "webp");
+  assert.equal(metadata.width, 128);
+  assert.equal(metadata.height, 96);
+});
 
 test("production image path runs Sharp in a disposable child process and returns canonical WebP", async () => {
   const result = await normalizeProductImage(await sourceImage());
