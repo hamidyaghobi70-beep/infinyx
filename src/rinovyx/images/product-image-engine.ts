@@ -137,6 +137,7 @@ export function readSupportedSourceWebpDimensions(bytes: Buffer): { readonly wid
   let flags = 0;
   let width = 0;
   let height = 0;
+  let chunkPhase = 0;
 
   while (offset < bytes.length) {
     if (offset + 8 > bytes.length) return null;
@@ -162,37 +163,53 @@ export function readSupportedSourceWebpDimensions(bytes: Buffer): { readonly wid
     } else if (type === "ALPH") {
       if (!extended || alphaSeen || imageSeen || length < 1 ||
           (flags & 0x10) === 0 || (bytes[payloadStart]! & 0xc0) !== 0) return null;
+      chunkPhase = Math.max(chunkPhase, 2);
       alphaSeen = true;
     } else if (type === "VP8 ") {
       if (imageSeen || length < 10 ||
           bytes.toString("hex", payloadStart + 3, payloadStart + 6) !== "9d012a" ||
           (extended && (((flags & 0x10) !== 0) !== alphaSeen))) return null;
+      const imageWidth = bytes.readUInt16LE(payloadStart + 6) & 0x3fff;
+      const imageHeight = bytes.readUInt16LE(payloadStart + 8) & 0x3fff;
+      if (imageWidth < 1 || imageHeight < 1 ||
+          (extended && (imageWidth !== width || imageHeight !== height))) return null;
       if (!extended) {
-        width = bytes.readUInt16LE(payloadStart + 6) & 0x3fff;
-        height = bytes.readUInt16LE(payloadStart + 8) & 0x3fff;
+        width = imageWidth;
+        height = imageHeight;
       }
+      chunkPhase = 3;
       imageSeen = true;
     } else if (type === "VP8L") {
       // VP8L carries alpha in its own bitstream; it must not be paired with ALPH.
       if (imageSeen || alphaSeen || length < 5 || bytes[payloadStart] !== 0x2f ||
           (bytes[payloadStart + 4]! & 0xe0) !== 0) return null;
+      const b1 = bytes[payloadStart + 1]!;
+      const b2 = bytes[payloadStart + 2]!;
+      const b3 = bytes[payloadStart + 3]!;
+      const b4 = bytes[payloadStart + 4]!;
+      const imageWidth = 1 + (((b2 & 0x3f) << 8) | b1);
+      const imageHeight = 1 + (((b4 & 0x0f) << 10) | (b3 << 2) | ((b2 & 0xc0) >> 6));
+      if (extended &&
+          (imageWidth !== width || imageHeight !== height ||
+           (((flags & 0x10) !== 0) !== ((b4 & 0x10) !== 0)))) return null;
       if (!extended) {
-        const b1 = bytes[payloadStart + 1]!;
-        const b2 = bytes[payloadStart + 2]!;
-        const b3 = bytes[payloadStart + 3]!;
-        const b4 = bytes[payloadStart + 4]!;
-        width = 1 + (((b2 & 0x3f) << 8) | b1);
-        height = 1 + (((b4 & 0x0f) << 10) | (b3 << 2) | ((b2 & 0xc0) >> 6));
+        width = imageWidth;
+        height = imageHeight;
       }
+      chunkPhase = 3;
       imageSeen = true;
     } else if (type === "ICCP") {
-      if (!extended || iccSeen || imageSeen || length === 0 || (flags & 0x20) === 0) return null;
+      if (!extended || iccSeen || alphaSeen || imageSeen || length === 0 ||
+          (flags & 0x20) === 0) return null;
+      chunkPhase = Math.max(chunkPhase, 1);
       iccSeen = true;
     } else if (type === "EXIF") {
       if (!extended || exifSeen || !imageSeen || length === 0 || (flags & 0x08) === 0) return null;
+      chunkPhase = 4;
       exifSeen = true;
     } else if (type === "XMP ") {
       if (!extended || xmpSeen || !imageSeen || length === 0 || (flags & 0x04) === 0) return null;
+      chunkPhase = 4;
       xmpSeen = true;
     } else {
       return null;
@@ -222,6 +239,11 @@ export function isStructurallyValidCanonicalWebp(bytes: Buffer): boolean {
   let firstChunk = true;
   let extendedHeaderSeen = false;
   let alphaChunkSeen = false;
+  let canvasWidth = 0;
+  let canvasHeight = 0;
+  let imageWidth = 0;
+  let imageHeight = 0;
+  let imageHasAlpha = false;
   while (offset < bytes.length) {
     if (offset + 8 > bytes.length) return false;
     const type = bytes.toString("ascii", offset, offset + 4);
@@ -239,6 +261,8 @@ export function isStructurallyValidCanonicalWebp(bytes: Buffer): boolean {
           bytes[payloadStart + 1] !== 0 ||
           bytes[payloadStart + 2] !== 0 ||
           bytes[payloadStart + 3] !== 0) return false;
+      canvasWidth = 1 + bytes.readUIntLE(payloadStart + 4, 3);
+      canvasHeight = 1 + bytes.readUIntLE(payloadStart + 7, 3);
       extendedHeaderSeen = true;
     } else if (type === "ALPH") {
       if (!extendedHeaderSeen || alphaChunkSeen || imageChunkSeen || length < 1 ||
@@ -248,10 +272,20 @@ export function isStructurallyValidCanonicalWebp(bytes: Buffer): boolean {
       if (imageChunkSeen || length < 10 ||
           bytes.toString("hex", payloadStart + 3, payloadStart + 6) !== "9d012a" ||
           (extendedHeaderSeen && (((bytes[20]! & 0x10) !== 0) !== alphaChunkSeen))) return false;
+      imageWidth = bytes.readUInt16LE(payloadStart + 6) & 0x3fff;
+      imageHeight = bytes.readUInt16LE(payloadStart + 8) & 0x3fff;
+      if (imageWidth < 1 || imageHeight < 1) return false;
       imageChunkSeen = true;
     } else if (type === "VP8L") {
       if (imageChunkSeen || alphaChunkSeen || length < 5 || bytes[payloadStart] !== 0x2f ||
           (bytes[payloadStart + 4]! & 0xe0) !== 0) return false;
+      const b1 = bytes[payloadStart + 1]!;
+      const b2 = bytes[payloadStart + 2]!;
+      const b3 = bytes[payloadStart + 3]!;
+      const b4 = bytes[payloadStart + 4]!;
+      imageWidth = 1 + (((b2 & 0x3f) << 8) | b1);
+      imageHeight = 1 + (((b4 & 0x0f) << 10) | (b3 << 2) | ((b2 & 0xc0) >> 6));
+      imageHasAlpha = (b4 & 0x10) !== 0;
       imageChunkSeen = true;
     } else {
       // The canonical encoder strips metadata; reject unknown, duplicate,
@@ -262,7 +296,10 @@ export function isStructurallyValidCanonicalWebp(bytes: Buffer): boolean {
     offset = paddedEnd;
     firstChunk = false;
   }
-  return offset === bytes.length && imageChunkSeen;
+  return offset === bytes.length && imageChunkSeen &&
+    (!extendedHeaderSeen ||
+      (imageWidth === canvasWidth && imageHeight === canvasHeight &&
+       (((bytes[20]! & 0x10) !== 0) === (alphaChunkSeen || imageHasAlpha))));
 }
 
 function rejectionForDecoderError(error: unknown): ProductImageRejectedError {
