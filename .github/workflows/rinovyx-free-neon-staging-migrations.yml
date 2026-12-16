@@ -129,8 +129,8 @@ jobs:
           import { Pool } from 'pg';
 
           const expected = readdirSync('migrations')
-            .filter((name) => /^\\d+.*\\.cjs$/.test(name))
-            .map((name) => name.replace(/\\.cjs$/, ''))
+            .filter((name) => /^\d+.*\.cjs$/.test(name))
+            .map((name) => name.replace(/\.cjs$/, ''))
             .sort();
           const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
           try {
