@@ -29,7 +29,19 @@ describe("structured logger redaction", () => {
         accessToken: "nested-access-token",
         refreshToken: "nested-refresh-token",
         secret: "nested-secret",
-        apiKey: "nested-api-key"
+        apiKey: "nested-api-key",
+        auth: {
+          client_secret: "deep-client-secret",
+          clientSecret: "deep-camel-client-secret",
+          private_key: "deep-private-key",
+          session: {
+            access_token: "deep-access-token"
+          }
+        },
+        entries: [
+          { authorization: "array-authorization-secret" },
+          { refresh_token: "array-refresh-secret" }
+        ]
       }
     }, "redaction regression");
 
@@ -46,10 +58,16 @@ describe("structured logger redaction", () => {
       "nested-access-token",
       "nested-refresh-token",
       "nested-secret",
-      "nested-api-key"
+      "nested-api-key",
+      "deep-client-secret",
+      "deep-camel-client-secret",
+      "deep-private-key",
+      "deep-access-token",
+      "array-authorization-secret",
+      "array-refresh-secret"
     ]) {
       expect(serialized).not.toContain(secret);
     }
-    expect(serialized.match(/\[REDACTED\]/gu)?.length).toBeGreaterThanOrEqual(12);
+    expect(serialized.match(/\[REDACTED\]/gu)?.length).toBeGreaterThanOrEqual(18);
   });
 });
