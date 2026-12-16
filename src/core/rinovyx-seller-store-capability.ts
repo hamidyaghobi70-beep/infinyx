@@ -5,6 +5,7 @@ import { isRinovyxProductCategoryCode } from "./rinovyx-product-categories.js";
 import { isValidRinovyxStorefrontSlug } from "./rinovyx-storefront-host.js";
 import {
   getTenantTransactionContext,
+  TenantPersistenceError,
   type TenantTransaction
 } from "../persistence/tenant-transaction.js";
 
@@ -300,7 +301,7 @@ export function createRinovyxSellerStoreCapability(): {
       const activeCount = Number(products[0]?.active_count ?? 0);
       const unclassifiedCount = Number(products[0]?.unclassified_count ?? 0);
       if (!Number.isSafeInteger(activeCount) || !Number.isSafeInteger(unclassifiedCount)) {
-        throw new Error("Storefront publication evidence is invalid.");
+        throw new TenantPersistenceError();
       }
       if (activeCount < 1) return "products_required" as const;
       if (unclassifiedCount > 0) return "product_categories_required" as const;
