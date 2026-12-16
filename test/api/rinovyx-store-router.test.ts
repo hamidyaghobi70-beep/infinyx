@@ -286,6 +286,87 @@ describe("RINOVYX Store API boundary", () => {
     expect(releaseCount).toBe(1);
   });
 
+  it("delegates product archiving to Core after authorization and product locking", async () => {
+    const order: string[] = [];
+    let releaseCount = 0;
+    const client = {
+      async query(sql: string) {
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          order.push("membership-verified");
+          return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000010",
+            role: "owner",
+            generation: 1,
+            version: "1"
+          }], rowCount: 1 };
+        }
+        if (sql.includes("infinyx_get_active_merchant_suspension")) {
+          order.push("suspension-checked");
+          return { rows: [], rowCount: 0 };
+        }
+        if (sql.includes("SELECT id FROM tenants WHERE id = $1 FOR UPDATE")) {
+          order.push("store-locked");
+          return { rows: [{ id: "tenant-a" }], rowCount: 1 };
+        }
+        if (sql.includes("SELECT archived_at FROM products")) {
+          order.push("product-locked");
+          return { rows: [{ archived_at: null }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
+          order.push("audit-written");
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000099" }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release() { releaseCount += 1; }
+    };
+    const pool = {
+      connect: async () => client,
+      query: async () => ({ rows: [], rowCount: 0 })
+    };
+    const sellerStoreCapability = {
+      readProfile: vi.fn(async () => null),
+      readProducts: vi.fn(async () => []),
+      archiveProduct: vi.fn(async (_transaction: unknown, _principal: unknown, productId: string, archived: boolean) => {
+        order.push("core-product-archive");
+        expect(productId).toBe("00000000-0000-4000-8000-000000000101");
+        expect(archived).toBe(true);
+        return true;
+      })
+    } as unknown as RinovyxSellerStoreCapabilityPort;
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-product-archive-api-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(pool as never, sellerStoreCapability));
+
+    const response = await request(app)
+      .patch("/store/products/00000000-0000-4000-8000-000000000101/archive")
+      .query({ tenantId: "tenant-a" })
+      .send({ archived: true });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ status: "archived" });
+    expect(sellerStoreCapability.archiveProduct).toHaveBeenCalledOnce();
+    expect(order).toEqual([
+      "membership-verified",
+      "suspension-checked",
+      "store-locked",
+      "product-locked",
+      "core-product-archive",
+      "audit-written"
+    ]);
+    expect(releaseCount).toBe(1);
+  });
+
   it("delegates product updates to Core only after product.update authorization", async () => {
     const order: string[] = [];
     let releaseCount = 0;
