@@ -288,6 +288,7 @@ describe("RINOVYX Store API boundary", () => {
     const productId = "00000000-0000-4000-8000-000000000002";
     const tenantId = "tenant-image-engine";
     const pool = {
+      query: async () => ({ rows: [], rowCount: 0 }),
       connect: async () => ({
         query: async <Row = Record<string, unknown>>(sql: string, values: unknown[] = []) => {
           statements.push({ sql, values });
