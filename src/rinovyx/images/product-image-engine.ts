@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 
 export const RINOVYX_IMAGE_LIMITS = Object.freeze({
+  maxConcurrentProcessing: 2,
   maxInputBytes: 5 * 1024 * 1024,
   maxOutputBytes: 5 * 1024 * 1024,
   maxInputPixels: 40_000_000,
@@ -50,6 +51,15 @@ export interface CanonicalProductImage {
   readonly sha256: string;
 }
 
+let activeImageProcessing = 0;
+
+export class ProductImageProcessingBusyError extends Error {
+  constructor() {
+    super("RINOVYX image processing capacity is temporarily exhausted.");
+    this.name = "ProductImageProcessingBusyError";
+  }
+}
+
 export class ProductImageRejectedError extends Error {
   constructor(readonly reason:
     | "empty_input" | "input_too_large" | "unsupported_format"
@@ -90,9 +100,9 @@ function loadSharpCodec(): ImageCodec {
  * Converts untrusted seller uploads into a single canonical WebP object.
  * The decoder is injected for deterministic tests; production defaults to sharp.
  */
-export async function normalizeProductImage(
+async function normalizeProductImageWithCodec(
   input: Buffer,
-  codec: ImageCodec = loadSharpCodec()
+  codec: ImageCodec
 ): Promise<CanonicalProductImage> {
   if (!Buffer.isBuffer(input) || input.length === 0) {
     throw new ProductImageRejectedError("empty_input");
@@ -190,4 +200,25 @@ export async function normalizeProductImage(
     byteSize: output.length,
     sha256: createHash("sha256").update(output).digest("hex")
   });
+}
+
+
+/**
+ * Bounds native decoder concurrency per application process. Image decoding can
+ * temporarily expand a small upload into a large pixel buffer, so reject excess
+ * work instead of allowing an unbounded queue to exhaust process memory.
+ */
+export async function normalizeProductImage(
+  input: Buffer,
+  codec?: ImageCodec
+): Promise<CanonicalProductImage> {
+  if (activeImageProcessing >= RINOVYX_IMAGE_LIMITS.maxConcurrentProcessing) {
+    throw new ProductImageProcessingBusyError();
+  }
+  activeImageProcessing += 1;
+  try {
+    return await normalizeProductImageWithCodec(input, codec ?? loadSharpCodec());
+  } finally {
+    activeImageProcessing -= 1;
+  }
 }
