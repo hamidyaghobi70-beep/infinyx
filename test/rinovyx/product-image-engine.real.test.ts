@@ -57,6 +57,42 @@ describe("RINOVYX image engine — native sharp integration", () => {
     expect(outputMetadata.xmp).toBeUndefined();
   });
 
+  it("accepts each supported source format and emits bounded canonical WebP", async () => {
+    const formats = ["jpeg", "png", "webp"] as const;
+    for (const format of formats) {
+      const source = await sharp({
+        create: {
+          width: 120,
+          height: 80,
+          channels: 3,
+          background: { r: 12, g: 90, b: 210 }
+        }
+      })[format]().toBuffer();
+
+      const normalized = await normalizeProductImage(source, sharpCodec);
+      const output = await sharp(normalized.bytes).metadata();
+      expect(output.format).toBe("webp");
+      expect(output.width).toBe(120);
+      expect(output.height).toBe(80);
+      expect(normalized.byteSize).toBeLessThanOrEqual(5 * 1024 * 1024);
+    }
+  });
+
+  it("rejects a native-decoded image exceeding the 40-megapixel ceiling", async () => {
+    const oversized = await sharp({
+      create: {
+        width: 7_000,
+        height: 7_000,
+        channels: 3,
+        background: { r: 4, g: 8, b: 12 }
+      }
+    }).png().toBuffer();
+
+    expect(oversized.length).toBeLessThan(5 * 1024 * 1024);
+    await expect(normalizeProductImage(oversized, sharpCodec))
+      .rejects.toMatchObject({ reason: "pixel_limit_exceeded" });
+  });
+
   it("fails closed for truncated image data using the native decoder", async () => {
     const valid = await sharp({
       create: {
