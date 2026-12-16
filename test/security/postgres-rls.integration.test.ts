@@ -218,7 +218,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         next();
       });
       app.use(express.json());
-      app.use(createRinovyxStoreRouter(appPool));
+      app.use(createRinovyxStoreRouter(appPool, Buffer.alloc(32, 42)));
 
       const upload = () => request(app)
         .post(`/store/products/${productId}/image`)
@@ -1193,7 +1193,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxStoreRouter(appPool));
+    app.use(createRinovyxStoreRouter(appPool, Buffer.alloc(32, 42)));
 
     const profile = await request(app)
       .get("/store/profile")
@@ -1351,7 +1351,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const orderApp = express();
     orderApp.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
     orderApp.use(express.json());
-    orderApp.use(createRinovyxStoreRouter(appPool));
+    orderApp.use(createRinovyxStoreRouter(appPool, Buffer.alloc(32, 42)));
     orderApp.use(createRinovyxOrderRouter(appPool));
     const product = await request(orderApp).post("/store/products").query({ tenantId: tenantA })
       .send({ name: "Provenance snapshot item", sku: "PROV-" + randomUUID().slice(0, 8), price: "12.50", stockQuantity: 2 });
@@ -1465,7 +1465,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxStoreRouter(appPool));
+    app.use(createRinovyxStoreRouter(appPool, Buffer.alloc(32, 42)));
     app.use(createRinovyxOrderRouter(appPool));
     app.use(createRinovyxFulfillmentRouter(appPool));
     app.use(createRinovyxDashboardRouter(appPool));
@@ -1698,11 +1698,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxStoreRouter(appPool));
+    app.use(createRinovyxStoreRouter(appPool, Buffer.alloc(32, 42)));
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxFollowUpRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const workspaces = await request(app).get("/api/workspaces");
     expect(workspaces.status).toBe(200);
@@ -1795,7 +1795,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(foreignWorkspace.body).toEqual({ error: "tenant_not_found" });
 
     const anonymousApp = express();
-    anonymousApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    anonymousApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
     const anonymous = await request(anonymousApp).get("/api/workspaces");
     expect(anonymous.status).toBe(401);
     expect(anonymous.body).toEqual({ error: "unauthorized" });
@@ -1870,7 +1870,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     profileApp.use(express.json());
-    profileApp.use(createRinovyxStoreRouter(appPool));
+    profileApp.use(createRinovyxStoreRouter(appPool, Buffer.alloc(32, 42)));
     const currencyUpdate = await request(profileApp).patch("/store/profile")
       .query({ tenantId }).send({ currencyCode: "EUR" });
     expect(currencyUpdate.status).toBe(200);
@@ -1910,7 +1910,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const start = await request(app).post("/api/commission/suspensions/start")
       .query({ tenantId: tenantA }).send({});
@@ -1986,7 +1986,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     verifierApp.use(express.json());
-    verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const commissionReviews = await request(verifierApp)
       .get("/api/platform/finance/commission-reviews");
@@ -2217,7 +2217,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const deniedManagerSubmission = await request(app)
       .post(`/api/commission/assessments/${assessmentIds[0]}/disputes`)
@@ -2404,7 +2404,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const response = await request(app)
       .post("/api/commission/suspensions/start")
@@ -2516,7 +2516,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const paymentReceipt = await request(app)
       .post(`/api/store/orders/${orderId}/payment-receipt`)
@@ -2759,7 +2759,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const deniedManagerDispute = await request(app)
       .post(`/api/commission/assessments/${disputedAssessmentId}/disputes`)
@@ -2926,7 +2926,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const campaignId = randomUUID();
     const secondCampaignId = randomUUID();
@@ -3029,7 +3029,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const campaignId = randomUUID();
     const secondCampaignId = randomUUID();
@@ -3132,7 +3132,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const campaignId = randomUUID();
     const secondCampaignId = randomUUID();
@@ -3237,10 +3237,10 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxStoreRouter(appPool));
+    app.use(createRinovyxStoreRouter(appPool, Buffer.alloc(32, 42)));
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const createdCampaign = await request(app)
       .post("/api/marketing/campaigns").query({ tenantId: tenantA })
@@ -3427,7 +3427,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     accessAdminApp.use(express.json());
-    accessAdminApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    accessAdminApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
     const accessAdminAttempt = await request(accessAdminApp)
       .post(`/api/platform/finance/payment-submissions/${paymentSubmissionId}/verify`)
       .send({});
@@ -3481,7 +3481,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     verifierApp.use(express.json());
-    verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const verified = await request(verifierApp)
       .post(`/api/platform/finance/payment-submissions/${paymentSubmissionId}/verify`)
@@ -3555,7 +3555,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, Buffer.alloc(32, 42), testPlatformFinanceMfaPolicy));
 
     const callerDateAttempt = await request(app)
       .post("/api/commission/suspensions/start")
@@ -3684,7 +3684,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxStoreRouter(appPool));
+    app.use(createRinovyxStoreRouter(appPool, Buffer.alloc(32, 42)));
 
     const before = await adminPool.query<{ active_count: number | string }>(
       "SELECT count(*)::int AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
