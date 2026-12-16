@@ -57,6 +57,22 @@ export interface RinovyxOrderReadCapabilityPort {
     principal: AuthenticatedPrincipal,
     status: RinovyxOrderStatus | null
   ): Promise<readonly RinovyxOrderRecord[]>;
+  readFulfillment(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    orderId: string
+  ): Promise<{
+    readonly current: {
+      readonly status: RinovyxOrderStatus;
+      readonly fulfillment_status: "not_started" | "preparing" | "dispatched" | "completed";
+    };
+    readonly events: readonly {
+      readonly previous_status: string;
+      readonly new_status: string;
+      readonly note: string | null;
+      readonly occurred_at: Date | string;
+    }[];
+  } | null>;
 }
 
 export class RinovyxOrderReadCapabilityUnavailableError extends Error {
@@ -146,6 +162,39 @@ export function createRinovyxOrderReadCapability(): {
           LIMIT 100`,
         [context.tenantId, status]
       );
+    },
+
+    async readFulfillment(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      orderId: string
+    ) {
+      if (!active) throw new RinovyxOrderReadCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      if (typeof orderId !== "string" || !UUID.test(orderId)) {
+        throw new TypeError("orderId must be a UUID.");
+      }
+      const orders = await transaction.query<{
+        status: RinovyxOrderStatus;
+        fulfillment_status: "not_started" | "preparing" | "dispatched" | "completed";
+      }>(
+        "SELECT status, fulfillment_status FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid",
+        [context.tenantId, orderId]
+      );
+      if (!orders[0]) return null;
+      const events = await transaction.query<{
+        previous_status: string;
+        new_status: string;
+        note: string | null;
+        occurred_at: Date | string;
+      }>(
+        `SELECT previous_status, new_status, note, occurred_at
+           FROM rinovyx_order_fulfillment_events
+          WHERE tenant_id = $1 AND order_id = $2::uuid
+          ORDER BY occurred_at, event_id`,
+        [context.tenantId, orderId]
+      );
+      return { current: orders[0], events };
     }
   });
 
