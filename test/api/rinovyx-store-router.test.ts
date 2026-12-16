@@ -7,9 +7,26 @@ import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js"
 import { createTestPrincipal } from "../security/test-principal.js";
 import { normalizeProductImage } from "../../src/rinovyx/images/product-image-engine.js";
 
+const imageRateLimitCounters = new Map<string, { totalHits: number; resetAt: Date }>();
 const unusedPool = {
   connect: async () => { throw new Error("Database must not be accessed."); },
-  query: async () => { throw new Error("Database must not be accessed."); }
+  query: async (sql: string, values: unknown[] = []) => {
+    if (sql.includes("WITH expired AS")) return { rows: [], rowCount: 0 };
+    if (sql.includes("INSERT INTO api_rate_limit_counters")) {
+      const keyHash = Buffer.isBuffer(values[0]) ? values[0].toString("hex") : "";
+      const now = Date.now();
+      const current = imageRateLimitCounters.get(keyHash);
+      const counter = !current || current.resetAt.getTime() <= now
+        ? { totalHits: 1, resetAt: new Date(now + 60_000) }
+        : { totalHits: current.totalHits + 1, resetAt: current.resetAt };
+      imageRateLimitCounters.set(keyHash, counter);
+      return {
+        rows: [{ total_hits: counter.totalHits, reset_at: counter.resetAt }],
+        rowCount: 1
+      };
+    }
+    throw new Error("Database must not be accessed.");
+  }
 };
 
 async function authenticatedApp() {
