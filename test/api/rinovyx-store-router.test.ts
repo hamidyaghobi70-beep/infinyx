@@ -149,7 +149,7 @@ describe("RINOVYX Store API boundary", () => {
     };
     const sellerStoreCapability = {
       readProfile: vi.fn(async () => null),
-      readProducts: vi.fn(async (_transaction, _principal, includeArchived) => {
+      readProducts: vi.fn(async (_transaction: unknown, _principal: unknown, includeArchived: boolean) => {
         order.push("core-catalogue-read");
         expect(includeArchived).toBe(false);
         return [product];
