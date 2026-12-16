@@ -3,6 +3,7 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createRinovyxFulfillmentRouter } from "../../src/api/rinovyx-fulfillment-router.js";
 import type { RinovyxOrderReadCapabilityPort } from "../../src/core/rinovyx-order-read-capability.js";
+import type { RinovyxOrderFulfillmentCapabilityPort } from "../../src/core/rinovyx-order-fulfillment-capability.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
 const unusedPool = {
@@ -43,7 +44,8 @@ function createFulfillmentPool() {
 
 async function authenticatedApp(
   pool: unknown = unusedPool,
-  orderReadCapability?: RinovyxOrderReadCapabilityPort
+  orderReadCapability?: RinovyxOrderReadCapabilityPort,
+  orderFulfillmentCapability?: RinovyxOrderFulfillmentCapabilityPort
 ) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
@@ -53,7 +55,7 @@ async function authenticatedApp(
   const app = express();
   app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
   app.use(express.json());
-  app.use(createRinovyxFulfillmentRouter(pool as never, orderReadCapability));
+  app.use(createRinovyxFulfillmentRouter(pool as never, orderReadCapability, orderFulfillmentCapability));
   return app;
 }
 describe("RINOVYX seller fulfilment API", () => {
@@ -133,6 +135,30 @@ describe("RINOVYX seller fulfilment API", () => {
     expect(replay.body).toEqual({ error: "fulfillment_already_completed" });
     expect(state).toEqual({ orderStatus: "fulfilled", fulfillmentStatus: "completed" });
     expect(calls.filter(call => call.sql.includes("INSERT INTO rinovyx_order_fulfillment_events"))).toHaveLength(3);
+  });
+
+
+  it("delegates fulfillment transitions to the lifecycle-owned Core capability after order.update authorization", async () => {
+    const { pool, calls } = createFulfillmentPool();
+    const orderId = "00000000-0000-4000-8000-000000000050";
+    const advanceFulfillment = vi.fn(async (_transaction: unknown, principal: unknown, requestedOrderId: string, note: string | null) => {
+      expect((principal as { userId: string }).userId).toBe("00000000-0000-4000-8000-000000000001");
+      expect(requestedOrderId).toBe(orderId);
+      expect(note).toBe("Preparing");
+      return { status: "advanced" as const, fulfillmentStatus: "preparing" as const };
+    });
+    const capability = { advanceFulfillment } as unknown as RinovyxOrderFulfillmentCapabilityPort;
+    const app = await authenticatedApp(pool, undefined, capability);
+
+    const response = await request(app).post(`/store/orders/${orderId}/fulfillment/advance`)
+      .query({ tenantId: "tenant-a" }).send({ note: "Preparing" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ fulfillmentStatus: "preparing" });
+    expect(advanceFulfillment).toHaveBeenCalledOnce();
+    expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("FROM orders") && call.sql.includes("FOR UPDATE"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
   });
 
   it("rejects unknown fields and unsafe notes", async () => {

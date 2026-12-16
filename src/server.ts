@@ -4,6 +4,7 @@ import { createPrivateAlphaCore } from "./core/private-alpha-core.js";
 import { createRinovyxSellerStoreCapability } from "./core/rinovyx-seller-store-capability.js";
 import { createRinovyxOrderReadCapability } from "./core/rinovyx-order-read-capability.js";
 import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-capability.js";
+import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fulfillment-capability.js";
 import type { CoreModule } from "./core/contracts.js";
 import { createRinovyxBusinessReadinessModules } from "./core/rinovyx-business-readiness-modules.js";
 import { loadConfig } from "./core/config.js";
@@ -41,6 +42,7 @@ try {
     const sellerStoreCapability = createRinovyxSellerStoreCapability();
     const orderReadCapability = createRinovyxOrderReadCapability();
     const orderDraftCapability = createRinovyxOrderDraftCapability();
+    const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability();
     apiApp = await createRinovyxAuthenticatedApiApp({
       pool,
       oidc: {
@@ -70,7 +72,8 @@ try {
       apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE"),
       sellerStoreCapability: sellerStoreCapability.port,
       orderReadCapability: orderReadCapability.port,
-      orderDraftCapability: orderDraftCapability.port
+      orderDraftCapability: orderDraftCapability.port,
+      orderFulfillmentCapability: orderFulfillmentCapability.port
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the
@@ -85,7 +88,8 @@ try {
       ...createRinovyxBusinessReadinessModules(pool),
       sellerStoreCapability.module,
       orderReadCapability.module,
-      orderDraftCapability.module
+      orderDraftCapability.module,
+      orderFulfillmentCapability.module
     ];
     for (const module of rinovyxCoreModules) {
       core.register(module);

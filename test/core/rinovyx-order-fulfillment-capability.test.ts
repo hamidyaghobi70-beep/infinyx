@@ -1,0 +1,155 @@
+import { describe, expect, it } from "vitest";
+import { CoreEngine } from "../../src/core/core-engine.js";
+import {
+  createRinovyxOrderFulfillmentCapability,
+  RinovyxOrderFulfillmentCapabilityUnavailableError
+} from "../../src/core/rinovyx-order-fulfillment-capability.js";
+import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
+import { createTestPrincipal } from "../security/test-principal.js";
+import {
+  withTenantTransaction,
+  type SqlQueryResult,
+  type TenantSqlClient,
+  type TenantSqlPool
+} from "../../src/persistence/tenant-transaction.js";
+
+const principal = await createTestPrincipal({
+  issuer: "https://identity.infinyx.test",
+  audience: "infinyx-api",
+  subject: "order-fulfillment-capability-test",
+  userId: "10000000-0000-4000-8000-000000000001",
+  tenantId: "tenant-a"
+});
+const orderId = "00000000-0000-4000-8000-000000000050";
+
+function database(initialStatus = "confirmed", initialFulfillment = "not_started") {
+  const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
+  let releaseCount = 0;
+  const state = { status: initialStatus, fulfillmentStatus: initialFulfillment };
+  const client: TenantSqlClient = {
+    async query<Row>(sql: string, values?: readonly unknown[]): Promise<SqlQueryResult<Row>> {
+      calls.push({ sql, values });
+      if (sql.includes("infinyx_get_current_tenant_membership")) {
+        return { rows: [{
+          membership_id: "00000000-0000-4000-8000-000000000010",
+          role: "owner", status: "active", generation: 1, version: "1"
+        } as Row], rowCount: 1 };
+      }
+      if (sql.includes("FROM orders") && sql.includes("FOR UPDATE")) {
+        return { rows: [{ status: state.status, fulfillment_status: state.fulfillmentStatus } as Row], rowCount: 1 };
+      }
+      if (sql.includes("UPDATE orders SET fulfillment_status")) {
+        state.fulfillmentStatus = String(values?.[0]);
+        if (state.fulfillmentStatus === "completed" && state.status === "confirmed") state.status = "fulfilled";
+        return { rows: [], rowCount: 1 };
+      }
+      if (sql.includes("INSERT INTO rinovyx_order_fulfillment_events")) {
+        return { rows: [], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release() { releaseCount += 1; }
+  };
+  const pool: TenantSqlPool = { async connect() { return client; } };
+  return { calls, pool, state, get releaseCount() { return releaseCount; } };
+}
+
+function registerModules(core: CoreEngine, capability: ReturnType<typeof createRinovyxOrderFulfillmentCapability>) {
+  core.register({ id: "rinovyx-postgres-pool", version: "1.0.0" });
+  const readinessPool = { async query() { return { rows: [{ present: true }], rowCount: 1 }; } };
+  for (const module of createRinovyxBusinessReadinessModules(readinessPool as never)) core.register(module);
+  core.register(capability.module);
+}
+
+describe("RINOVYX Core order-fulfillment capability", () => {
+  it("advances the state machine under a live authorized tenant transaction and appends each event", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxOrderFulfillmentCapability();
+    registerModules(core, capability);
+    const db = database();
+
+    await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.advanceFulfillment(tx, principal, orderId, null)
+    )).rejects.toBeInstanceOf(RinovyxOrderFulfillmentCapabilityUnavailableError);
+
+    await core.initialize();
+    await core.start();
+    const first = await withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.advanceFulfillment(tx, principal, orderId, "Preparing")
+    );
+    const second = await withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.advanceFulfillment(tx, principal, orderId, "Dispatched")
+    );
+    const third = await withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.advanceFulfillment(tx, principal, orderId, "Completed")
+    );
+    const terminal = await withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.advanceFulfillment(tx, principal, orderId, null)
+    );
+
+    expect(first).toEqual({ status: "advanced", fulfillmentStatus: "preparing" });
+    expect(second).toEqual({ status: "advanced", fulfillmentStatus: "dispatched" });
+    expect(third).toEqual({ status: "advanced", fulfillmentStatus: "completed" });
+    expect(terminal).toEqual({ status: "terminal" });
+    expect(db.state).toEqual({ status: "fulfilled", fulfillmentStatus: "completed" });
+    expect(db.calls.filter(call => call.sql.includes("INSERT INTO rinovyx_order_fulfillment_events"))).toHaveLength(3);
+    expect(db.calls.filter(call => call.sql.includes("FROM orders") && call.sql.includes("FOR UPDATE")))
+      .toHaveLength(4);
+    expect(db.releaseCount).toBe(4);
+
+    await core.stop();
+    await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.advanceFulfillment(tx, principal, orderId, null)
+    )).rejects.toBeInstanceOf(RinovyxOrderFulfillmentCapabilityUnavailableError);
+  });
+
+  it("rejects missing and unconfirmed orders without writing fulfillment events", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxOrderFulfillmentCapability();
+    registerModules(core, capability);
+    await core.initialize();
+    await core.start();
+
+    const missingDb = database();
+    const missingClient = await missingDb.pool.connect();
+    const missing = await withTenantTransaction({ async connect() { return {
+      ...missingClient,
+      async query<Row>(sql: string, values?: readonly unknown[]) {
+        if (sql.includes("infinyx_get_current_tenant_membership")) return { rows: [{
+          membership_id: "00000000-0000-4000-8000-000000000010", role: "owner",
+          status: "active", generation: 1, version: "1"
+        } as Row], rowCount: 1 };
+        if (sql.includes("FROM orders") && sql.includes("FOR UPDATE")) return { rows: [], rowCount: 0 };
+        return missingClient.query<Row>(sql, values);
+      }
+    }; } }, principal, "tenant-a", tx => capability.port.advanceFulfillment(tx, principal, orderId, null));
+    expect(missing).toEqual({ status: "not_found" });
+
+    const unconfirmedDb = database("draft");
+    const unconfirmed = await withTenantTransaction(unconfirmedDb.pool, principal, "tenant-a", tx =>
+      capability.port.advanceFulfillment(tx, principal, orderId, null)
+    );
+    expect(unconfirmed).toEqual({ status: "order_not_confirmed" });
+    expect(unconfirmedDb.calls.some(call => call.sql.includes("UPDATE orders"))).toBe(false);
+    expect(unconfirmedDb.calls.some(call => call.sql.includes("INSERT INTO rinovyx_order_fulfillment_events"))).toBe(false);
+    await core.stop();
+  });
+
+  it("rejects malformed order IDs and notes before querying order data", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxOrderFulfillmentCapability();
+    registerModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database();
+
+    await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.advanceFulfillment(tx, principal, "not-a-uuid", null)
+    )).rejects.toThrow("orderId must be a UUID.");
+    await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.advanceFulfillment(tx, principal, orderId, "unsafe\n")
+    )).rejects.toThrow("Fulfillment note is invalid.");
+    expect(db.calls.some(call => call.sql.includes("FROM orders") && call.sql.includes("FOR UPDATE"))).toBe(false);
+    await core.stop();
+  });
+});

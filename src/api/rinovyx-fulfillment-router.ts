@@ -8,6 +8,7 @@ import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-s
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
+import type { RinovyxOrderFulfillmentCapabilityPort } from "../core/rinovyx-order-fulfillment-capability.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
@@ -33,7 +34,8 @@ function fail(response: Response, error: unknown): void {
 /** Seller fulfilment state machine; buyer contact details are never selected or returned. */
 export function createRinovyxFulfillmentRouter(
   pool: Pool,
-  orderReadCapability?: RinovyxOrderReadCapabilityPort
+  orderReadCapability?: RinovyxOrderReadCapabilityPort,
+  orderFulfillmentCapability?: RinovyxOrderFulfillmentCapabilityPort
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -109,16 +111,27 @@ export function createRinovyxFulfillmentRouter(
       pool: tenantPool, principal, tenantId: selectedTenant, resourceTenantId: selectedTenant,
       permission: "order.update", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        if (orderFulfillmentCapability) {
+          const result = await orderFulfillmentCapability.advanceFulfillment(tx, principal, orderId, note);
+          if (result.status === "advanced") {
+            await recordSecurityAuditEvent(auditSink, {
+              type: "privileged.action", outcome: "succeeded", correlationId,
+              actorUserId: principal.userId, tenantId: selectedTenant,
+              resourceType: "order.fulfillment", resourceId: orderId
+            }, tx);
+          }
+          return result;
+        }
         const rows = await tx.query<{ status: string; fulfillment_status: FulfillmentStatus }>(
           `SELECT status, fulfillment_status FROM orders
             WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE`,
           [selectedTenant, orderId]
         );
         const order = rows[0];
-        if (!order) return "not_found" as const;
-        if (order.status !== "confirmed" && order.status !== "fulfilled") return "order_not_confirmed" as const;
+        if (!order) return { status: "not_found" } as const;
+        if (order.status !== "confirmed" && order.status !== "fulfilled") return { status: "order_not_confirmed" } as const;
         const next = NEXT[order.fulfillment_status];
-        if (!next) return "terminal" as const;
+        if (!next) return { status: "terminal" } as const;
         await tx.query(
           "UPDATE orders SET fulfillment_status = $1::varchar, status = CASE WHEN $1::varchar = 'completed' AND status = 'confirmed' THEN 'fulfilled' ELSE status END, fulfilled_at = CASE WHEN $1::varchar = 'completed' AND status = 'confirmed' THEN now() ELSE fulfilled_at END, updated_at = now() WHERE tenant_id = $2 AND order_id = $3::uuid",
           [next, selectedTenant, orderId]
@@ -134,13 +147,13 @@ export function createRinovyxFulfillmentRouter(
           actorUserId: principal.userId, tenantId: selectedTenant,
           resourceType: "order.fulfillment", resourceId: orderId
         }, tx);
-        return next;
+        return { status: "advanced", fulfillmentStatus: next } as const;
       }
     }).then(result => {
-      if (result === "not_found") response.status(404).json({ error: "order_not_found" });
-      else if (result === "order_not_confirmed") response.status(409).json({ error: "order_not_confirmed" });
-      else if (result === "terminal") response.status(409).json({ error: "fulfillment_already_completed" });
-      else response.status(200).json({ fulfillmentStatus: result });
+      if (result.status === "not_found") response.status(404).json({ error: "order_not_found" });
+      else if (result.status === "order_not_confirmed") response.status(409).json({ error: "order_not_confirmed" });
+      else if (result.status === "terminal") response.status(409).json({ error: "fulfillment_already_completed" });
+      else response.status(200).json({ fulfillmentStatus: result.fulfillmentStatus });
     }).catch(error => fail(response, error));
   });
 
