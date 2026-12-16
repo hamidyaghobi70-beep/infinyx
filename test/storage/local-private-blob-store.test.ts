@@ -49,6 +49,14 @@ describe("local private tenant-scoped blob store", () => {
     expect((await store.get("tenant-b", "same-id"))?.bytes.toString()).toBe("B");
   });
 
+  it("stores multiple distinct objects in the same tenant namespace", async () => {
+    const store = createLocalPrivateBlobStore({ rootDirectory: await createRoot() });
+    await store.put({ tenantId: "tenant-a", objectId: "first", contentType: "image/png", bytes: Buffer.from("A") });
+    await store.put({ tenantId: "tenant-a", objectId: "second", contentType: "image/png", bytes: Buffer.from("B") });
+    expect((await store.get("tenant-a", "first"))?.bytes.toString()).toBe("A");
+    expect((await store.get("tenant-a", "second"))?.bytes.toString()).toBe("B");
+  });
+
   it("does not overwrite an existing object and reports duplicate identifiers", async () => {
     const store = createLocalPrivateBlobStore({ rootDirectory: await createRoot() });
     const input = { tenantId: "tenant-a", objectId: "immutable", contentType: "application/pdf", bytes: Buffer.from("first") };
