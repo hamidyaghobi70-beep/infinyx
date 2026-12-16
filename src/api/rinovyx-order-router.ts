@@ -8,6 +8,7 @@ import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-s
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 import { decryptBuyerContactField } from "../security/rinovyx-buyer-contact-encryption.js";
+import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
 
 type OrderStatus = "draft" | "confirmed" | "fulfilled" | "cancelled";
 interface ProductSnapshotRow {
@@ -113,7 +114,10 @@ function maxMinor(exponent: number): bigint {
 }
 
 /** Tenant-scoped Order API. Draft-only edits; confirmation freezes item snapshots and totals. */
-export function createRinovyxOrderRouter(pool: Pool): Router {
+export function createRinovyxOrderRouter(
+  pool: Pool,
+  orderReadCapability?: RinovyxOrderReadCapabilityPort
+): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
@@ -135,6 +139,9 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async tx => {
+        if (orderReadCapability) {
+          return orderReadCapability.readOrder(tx, principal, orderId);
+        }
         const orders = await tx.query<OrderRow>(
           `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status, orders.fulfillment_status, orders.order_origin,
                   orders.acquisition_class_snapshot, orders.acquisition_channel_snapshot, orders.acquisition_actor_snapshot,
@@ -193,21 +200,23 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
-      execute: tx => tx.query<OrderRow>(
-        `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status, orders.order_origin,
-                orders.acquisition_class_snapshot, orders.acquisition_channel_snapshot, orders.acquisition_actor_snapshot,
-                orders.currency_code, orders.currency_minor_unit_exponent, orders.subtotal_minor_units::text,
-                financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
-                orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.buyer_received_at, orders.cancelled_at,
-                orders.created_at, orders.updated_at
-           FROM orders
-           LEFT JOIN rinovyx_order_financial_snapshots AS financial_snapshot
-             ON financial_snapshot.tenant_id = orders.tenant_id
-            AND financial_snapshot.order_id = orders.order_id
-          WHERE orders.tenant_id = $1 AND ($2::text IS NULL OR orders.status = $2)
-          ORDER BY orders.created_at DESC, orders.order_id DESC LIMIT 100`,
-        [tenantId, status ?? null]
-      )
+      execute: tx => orderReadCapability
+        ? orderReadCapability.readOrders(tx, principal, (status as OrderStatus | undefined) ?? null)
+        : tx.query<OrderRow>(
+          `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status, orders.order_origin,
+                  orders.acquisition_class_snapshot, orders.acquisition_channel_snapshot, orders.acquisition_actor_snapshot,
+                  orders.currency_code, orders.currency_minor_unit_exponent, orders.subtotal_minor_units::text,
+                  financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
+                  orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.buyer_received_at, orders.cancelled_at,
+                  orders.created_at, orders.updated_at
+             FROM orders
+             LEFT JOIN rinovyx_order_financial_snapshots AS financial_snapshot
+               ON financial_snapshot.tenant_id = orders.tenant_id
+              AND financial_snapshot.order_id = orders.order_id
+            WHERE orders.tenant_id = $1 AND ($2::text IS NULL OR orders.status = $2)
+            ORDER BY orders.created_at DESC, orders.order_id DESC LIMIT 100`,
+          [tenantId, status ?? null]
+        )
     }).then(rows => response.status(200).json({ orders: rows.map(serialize) }))
       .catch(error => fail(response, error));
   });
