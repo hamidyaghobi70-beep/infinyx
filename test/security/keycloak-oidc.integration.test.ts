@@ -197,12 +197,13 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
 
       const sessionEncryptionKey = randomBytes(32);
       const transactionEncryptionKey = randomBytes(32);
+      const rateLimitHashKey = randomBytes(32);
       const router = express.Router();
-      router.use(createRinovyxStoreRouter(pool));
+      router.use(createRinovyxStoreRouter(pool, rateLimitHashKey));
       router.use(createRinovyxCustomerRouter(pool));
       router.use(createRinovyxFollowUpRouter(pool));
       router.use(createRinovyxOrderRouter(pool));
-      router.use(createRinovyxAuthenticatedApiRouter(pool));
+      router.use(createRinovyxAuthenticatedApiRouter(pool, rateLimitHashKey));
         router.get("/protected-test", (request, response) => {
         const principal = getAuthenticatedPrincipal(request);
         response.status(principal ? 200 : 500).json(principal ? {
@@ -216,7 +217,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
         oidc: configuration,
         sessionEncryptionKey,
         transactionEncryptionKey,
-        rateLimitHashKey: randomBytes(32),
+        rateLimitHashKey,
         apiAudience: "infinyx-api",
         router
       });
