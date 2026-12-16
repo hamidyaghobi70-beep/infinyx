@@ -551,19 +551,24 @@ export function createRinovyxStoreRouter(
       resourceTenantId: tenantId,
       permission: "product.read",
       audit: { sink: auditSink, correlationId: randomUUID() },
-      execute: async transaction => transaction.query<ProductRow>(
-        `SELECT p.product_id::text AS product_id, p.name, p.description, p.sku, p.category_code,
-                p.price_minor_units::text AS price_minor_units, p.stock_quantity, p.availability_status,
-                p.archived_at, p.created_at, p.updated_at, t.currency_code,
-                t.currency_minor_unit_exponent
-           FROM products p
-           JOIN tenants t ON t.id = p.tenant_id
-          WHERE p.tenant_id = $1
-            AND ($2::boolean OR p.archived_at IS NULL)
-          ORDER BY p.created_at DESC, p.product_id DESC
-          LIMIT 100`,
-        [tenantId, includeArchived]
-      )
+      execute: async transaction => {
+        if (sellerStoreCapability) {
+          return sellerStoreCapability.readProducts(transaction, principal, includeArchived);
+        }
+        return transaction.query<ProductRow>(
+          `SELECT p.product_id::text AS product_id, p.name, p.description, p.sku, p.category_code,
+                  p.price_minor_units::text AS price_minor_units, p.stock_quantity, p.availability_status,
+                  p.archived_at, p.created_at, p.updated_at, t.currency_code,
+                  t.currency_minor_unit_exponent
+             FROM products p
+             JOIN tenants t ON t.id = p.tenant_id
+            WHERE p.tenant_id = $1
+              AND ($2::boolean OR p.archived_at IS NULL)
+            ORDER BY p.created_at DESC, p.product_id DESC
+            LIMIT 100`,
+          [tenantId, includeArchived]
+        );
+      }
     }).then(products => {
       response.status(200).json({ products: products.map(serializeProduct) });
     }).catch(error => handleOperationError(response, error));
