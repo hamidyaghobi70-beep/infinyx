@@ -103,7 +103,22 @@ jobs:
             if (!membership.rows[0]?.is_member) {
               throw new Error('Runtime role is not a member of infinyx_app; application grants would not be inherited.');
             }
-            console.log('Verified dedicated migrator identity, non-login grant role, and limited runtime membership.');
+
+            // The runtime role must not inherit any unrelated role or hold
+            // ADMIN OPTION. In particular, never allow membership in the
+            // legacy rinovyx_app role, which has elevated role attributes.
+            const unexpectedMemberships = await pool.query(`
+              SELECT parent.rolname, membership.admin_option
+                FROM pg_catalog.pg_auth_members AS membership
+                JOIN pg_catalog.pg_roles AS member ON member.oid = membership.member
+                JOIN pg_catalog.pg_roles AS parent ON parent.oid = membership.roleid
+               WHERE member.rolname = 'rinovyx_app_limited'
+                 AND (parent.rolname <> 'infinyx_app' OR membership.admin_option)
+            `);
+            if (unexpectedMemberships.rowCount > 0) {
+              throw new Error('Runtime role has an unexpected role membership or ADMIN OPTION; remove elevated memberships before migrations.');
+            }
+            console.log('Verified dedicated migrator identity, non-login grant role, and isolated limited runtime membership.');
           } finally {
             await pool.end();
           }
