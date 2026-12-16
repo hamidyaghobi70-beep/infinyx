@@ -70,9 +70,15 @@ export function createRinovyxBusinessReadinessModules(
     initialize: async () => {
       for (const table of group.tables) {
         // Identifiers are static constants above, never request-derived.
-        // LIMIT 0 verifies relation visibility and SELECT permission without
-        // reading seller/customer records or creating database side effects.
-        await pool.query("SELECT 1 FROM public." + table + " LIMIT 0");
+        // to_regclass checks schema presence without requiring SELECT grants,
+        // bypassing RLS, or reading tenant-owned rows.
+        const result = await pool.query(
+          "SELECT to_regclass($1) IS NOT NULL AS present",
+          ["public." + table]
+        );
+        if (result.rows[0]?.present !== true) {
+          throw new Error("Required RINOVYX schema relation is missing: public." + table);
+        }
       }
     },
     start: async (context: ModuleContext) => {
