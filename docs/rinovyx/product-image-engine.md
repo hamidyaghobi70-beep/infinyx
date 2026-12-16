@@ -90,3 +90,21 @@ The handoff note above records a successful live private-storage smoke on head `
 For the current reviewed head `842df65eff42f4da4aa6ecc4926d35967430546f`, the CI run `49877318232` was queued at the time of this update; Browser E2E run `49877318148` completed successfully. Neither fact establishes a successful live-provider smoke on the current head. Until a run for the current implementation explicitly executes the provider smoke and records PASS, live provider verification remains an outstanding release gate. The operator confirmation flag alone is not evidence of bucket privacy.
 
 The cleanup outbox remains tenant-RLS scoped. The existing authenticated upload path drains only within the active tenant context. Do not introduce a cross-tenant sweeper using the application role or a broad table scan. A future scheduled worker requires a separately reviewed, least-privilege database contract for claiming and finalizing bounded work, including tenant authorization, lease ownership, retry/dead-letter behavior, and auditable failure handling. No such worker is implemented or enabled by this PR.
+
+
+### Cleanup worker design constraints from code review
+
+The current drain implementation claims at most five rows for the authenticated tenant with `FOR UPDATE SKIP LOCKED`, assigns one lease token, performs provider deletion outside the transaction, and finalizes only rows still carrying that token. Provider 404 is treated as success, so a crash after deletion but before finalization is recoverable by retry. Provider calls are bounded by a 10-second abort timeout while the lease is 60 seconds.
+
+The current schema and implementation do **not** provide a terminal dead-letter state, queue-age/backlog metrics, stale-lease alerts, or a dedicated system maintenance identity. Failed attempts remain retryable with backoff capped at one hour; the attempts counter is bounded by its schema but does not itself quarantine poison rows. Cleanup is currently authorized through a seller principal with `product.update`, which is appropriate only for request-triggered cleanup in that seller's tenant and must not be reused as a scheduled system identity.
+
+A scheduled worker is blocked until the following are designed and tested together:
+
+1. A distinct, non-human maintenance principal/capability such as `image_cleanup.run`; it must not impersonate a seller or inherit broad seller permissions.
+2. A reviewed tenant-discovery mechanism and one-tenant-at-a-time transaction context. The worker must not enumerate or mutate cleanup rows through a global application-role query, disable RLS, or rely on `BYPASSRLS`.
+3. Database privileges limited to the cleanup lifecycle operations; no access to product, order, customer, or image metadata beyond what the cleanup protocol strictly needs.
+4. Claim/finalize operations that require the tenant context and a matching lease token, use bounded batches, and remain idempotent under worker restart and multiple replicas.
+5. Explicit poison-row/dead-letter handling, bounded retry policy, retention, metrics for due backlog/oldest age/retry count/stale leases, and alerts for permanent failures.
+6. Integration tests for cross-tenant denial, tenant-context absence, lease expiry/reclaim, duplicate workers, delete-before-finalize crash, provider 404, timeout, permanent provider errors, and dead-letter transitions.
+
+Until these prerequisites have an independently reviewed implementation and evidence, retain opportunistic tenant-scoped draining and do not activate a scheduled worker.
