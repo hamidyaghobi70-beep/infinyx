@@ -33,6 +33,18 @@ export interface RinovyxSellerProductRecord {
   readonly currency_minor_unit_exponent: number;
 }
 
+export type RinovyxSellerProductUpdateField =
+  | "name"
+  | "description"
+  | "sku"
+  | "categoryCode"
+  | "priceMinorUnits";
+
+export interface RinovyxSellerProductUpdate {
+  readonly field: RinovyxSellerProductUpdateField;
+  readonly value: string | null;
+}
+
 export interface RinovyxSellerStoreCapabilityPort {
   /**
    * Read the profile for the tenant bound to the live, authorized transaction.
@@ -52,6 +64,16 @@ export interface RinovyxSellerStoreCapabilityPort {
     principal: AuthenticatedPrincipal,
     includeArchived: boolean
   ): Promise<readonly RinovyxSellerProductRecord[]>;
+  /**
+   * Update only explicitly supported product fields inside the caller's
+   * already-authorized tenant transaction.
+   */
+  updateProduct(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    productId: string,
+    updates: readonly RinovyxSellerProductUpdate[]
+  ): Promise<boolean>;
 }
 
 export class RinovyxSellerStoreCapabilityUnavailableError extends Error {
@@ -110,6 +132,74 @@ export function createRinovyxSellerStoreCapability(): {
           LIMIT 100`,
         [context.tenantId, includeArchived]
       );
+    },
+    async updateProduct(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      productId: string,
+      updates: readonly RinovyxSellerProductUpdate[]
+    ) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(productId)) {
+        throw new TypeError("productId must be a UUID.");
+      }
+      if (!Array.isArray(updates) || updates.length === 0 || updates.length > 5) {
+        throw new TypeError("At least one supported product update is required.");
+      }
+
+      const columns: Record<RinovyxSellerProductUpdateField, string> = {
+        name: "name",
+        description: "description",
+        sku: "sku",
+        categoryCode: "category_code",
+        priceMinorUnits: "price_minor_units"
+      };
+      const seen = new Set<RinovyxSellerProductUpdateField>();
+      const assignments: string[] = [];
+      const values: unknown[] = [];
+      for (const update of updates) {
+        if (!update || !Object.hasOwn(columns, update.field) || seen.has(update.field) ||
+            (update.value !== null && typeof update.value !== "string")) {
+          throw new TypeError("Product update contains an unsupported or duplicate field.");
+        }
+        if (update.field === "name" &&
+            (update.value === null || update.value.trim().length === 0 || update.value.length > 160)) {
+          throw new TypeError("Product name is invalid.");
+        }
+        if (update.field === "description" &&
+            update.value !== null && update.value.length > 2000) {
+          throw new TypeError("Product description is invalid.");
+        }
+        if (update.field === "sku" &&
+            update.value !== null && (update.value.trim().length === 0 || update.value.length > 64)) {
+          throw new TypeError("Product SKU is invalid.");
+        }
+        if (update.field === "categoryCode" &&
+            update.value !== null && !/^[a-z][a-z0-9_]{0,63}$/u.test(update.value)) {
+          throw new TypeError("Product category is invalid.");
+        }
+        if (update.field === "priceMinorUnits" &&
+            (update.value === null || !/^(0|[1-9][0-9]{0,18})$/u.test(update.value) ||
+             BigInt(update.value) > 9223372036854775807n)) {
+          throw new TypeError("Product price in minor units is invalid.");
+        }
+        seen.add(update.field);
+        values.push(update.value);
+        assignments.push(`${columns[update.field]} = ${values.length}`);
+      }
+
+      values.push(new Date());
+      assignments.push(`updated_at = ${values.length}`);
+      values.push(context.tenantId, productId);
+      const rows = await transaction.query<{ product_id: string }>(
+        `UPDATE products SET ${assignments.join(", ")}
+          WHERE tenant_id = ${values.length - 1}
+            AND product_id = ${values.length}::uuid
+          RETURNING product_id::text AS product_id`,
+        values
+      );
+      return rows.length === 1;
     }
   });
 
