@@ -15,7 +15,7 @@ import { getCurrencyMetadata } from "../money/iso4217.js";
 import { getActiveProductLimit } from "../subscriptions/product-capacity.js";
 import { isValidRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
-import { normalizeProductImage, ProductImageRejectedError, type CanonicalProductImage } from "../rinovyx/images/product-image-engine.js";
+import { normalizeProductImage, ProductImageProcessingBusyError, ProductImageRejectedError, type CanonicalProductImage } from "../rinovyx/images/product-image-engine.js";
 
 interface StoreProfileRow {
   readonly id: string;
@@ -1004,7 +1004,10 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         try {
           canonicalImage = await normalizeProductImage(sourceBytes);
         } catch (error) {
-          if (error instanceof ProductImageRejectedError) {
+          if (error instanceof ProductImageProcessingBusyError) {
+            response.setHeader("Retry-After", "2");
+            response.status(503).json({ error: "product_image_processing_busy" });
+          } else if (error instanceof ProductImageRejectedError) {
             response.status(400).json({ error: "invalid_product_image_content" });
           } else {
             response.status(503).json({ error: "product_image_processing_unavailable" });
