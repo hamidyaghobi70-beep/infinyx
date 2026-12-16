@@ -8,18 +8,27 @@ import {
   type ImageCodecPipeline
 } from "../../src/rinovyx/images/product-image-engine.js";
 
-function canonicalWebp(): Buffer {
+function canonicalWebp(width = 800, height = 600): Buffer {
   const bytes = Buffer.alloc(26);
+  const encodedWidth = width - 1;
+  const encodedHeight = height - 1;
   bytes.write("RIFF", 0, "ascii");
   bytes.writeUInt32LE(18, 4);
   bytes.write("WEBP", 8, "ascii");
   bytes.write("VP8L", 12, "ascii");
   bytes.writeUInt32LE(5, 16);
   bytes[20] = 0x2f;
+  bytes[21] = encodedWidth & 0xff;
+  bytes[22] = ((encodedWidth >> 8) & 0x3f) | ((encodedHeight & 0x03) << 6);
+  bytes[23] = (encodedHeight >> 2) & 0xff;
+  bytes[24] = (encodedHeight >> 10) & 0x0f;
   return bytes;
 }
 
-function codecFor(metadataQueue: DecodedImageMetadata[], output = canonicalWebp()) {
+function codecFor(metadataQueue: DecodedImageMetadata[], output = canonicalWebp(
+  metadataQueue[1]?.width ?? 800,
+  metadataQueue[1]?.height ?? 600
+)) {
   const calls: Array<{ method: string; args?: unknown }> = [];
   const pipeline: ImageCodecPipeline = {
     metadata: vi.fn(async () => { calls.push({ method: "metadata" }); return metadataQueue.shift() ?? { format: "webp", width: 800, height: 600 }; }),
