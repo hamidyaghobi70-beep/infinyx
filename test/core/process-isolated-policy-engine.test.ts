@@ -342,3 +342,45 @@ describe("ProcessIsolatedPolicyEngine configuration trust boundary", () => {
     })).toThrow(/aggregate policy child old-space budget/i);
   });
 });
+
+
+describe("Process-isolated policy AbortSignal intrinsic boundary", () => {
+  it("uses native signal state and event methods when caller properties are shadowed", async () => {
+    const observer = stateObserver("RUNNING");
+    const engine = new ProcessIsolatedPolicyEngine({
+      moduleUrl: fixtureUrl,
+      onStateChange: observer.onStateChange
+    });
+    const controller = new AbortController();
+    for (const key of ["aborted", "reason", "addEventListener", "removeEventListener"]) {
+      Object.defineProperty(controller.signal, key, {
+        configurable: true,
+        get() {
+          throw new Error("shadowed AbortSignal property must not execute");
+        }
+      });
+    }
+    const evaluation = engine.evaluateDetailed(request("cooperative"), { signal: controller.signal });
+    await observer.reached;
+    controller.abort({ code: "CALLER_CANCELLED" });
+    const result = await evaluation;
+    expect(result.outcome).toBe("CANCELLED");
+    expect(result.stopReason).toBe("CALLER_CANCELLED");
+  });
+
+  it("rejects accessor-backed evaluation options without invoking the getter", async () => {
+    let getterCalls = 0;
+    const hostile = Object.defineProperty({}, "signal", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        throw new Error("options getter must not execute");
+      }
+    });
+    const engine = new ProcessIsolatedPolicyEngine({ moduleUrl: fixtureUrl });
+    const result = await engine.evaluateDetailed(request(), hostile as never);
+    expect(result.outcome).toBe("DENIED");
+    expect(result.runtimeStatus).toBe("NOT_STARTED");
+    expect(getterCalls).toBe(0);
+  });
+});
