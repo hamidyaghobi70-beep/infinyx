@@ -82,6 +82,17 @@ function validDimensions(width: number | undefined, height: number | undefined):
     width! * height! <= RINOVYX_IMAGE_LIMITS.maxInputPixels;
 }
 
+
+function rejectionForDecoderError(error: unknown): ProductImageRejectedError {
+  if (error instanceof Error && /timeout/iu.test(error.message)) {
+    return new ProductImageRejectedError("processing_timeout");
+  }
+  if (error instanceof Error && /(pixel limit|exceeds? (?:the )?pixel|too many pixels)/iu.test(error.message)) {
+    return new ProductImageRejectedError("pixel_limit_exceeded");
+  }
+  return new ProductImageRejectedError("decode_failed");
+}
+
 function loadSharpCodec(): ImageCodec {
   const require = createRequire(import.meta.url);
   let sharp: unknown;
@@ -122,10 +133,7 @@ async function normalizeProductImageWithCodec(
     }).timeout({ seconds: RINOVYX_IMAGE_LIMITS.processingTimeoutMs / 1_000 });
     metadata = await pipeline.metadata();
   } catch (error) {
-    if (error instanceof Error && /timeout/iu.test(error.message)) {
-      throw new ProductImageRejectedError("processing_timeout");
-    }
-    throw new ProductImageRejectedError("decode_failed");
+    throw rejectionForDecoderError(error);
   }
 
   if (!isSupportedFormat(metadata.format)) {
@@ -155,10 +163,7 @@ async function normalizeProductImageWithCodec(
       .toBuffer();
   } catch (error) {
     if (error instanceof ProductImageRejectedError) throw error;
-    if (error instanceof Error && /timeout/iu.test(error.message)) {
-      throw new ProductImageRejectedError("processing_timeout");
-    }
-    throw new ProductImageRejectedError("decode_failed");
+    throw rejectionForDecoderError(error);
   }
 
   if (!Buffer.isBuffer(output) || output.length === 0) {
@@ -178,10 +183,7 @@ async function normalizeProductImageWithCodec(
       sequentialRead: true
     }).timeout({ seconds: RINOVYX_IMAGE_LIMITS.processingTimeoutMs / 1_000 }).metadata();
   } catch (error) {
-    if (error instanceof Error && /timeout/iu.test(error.message)) {
-      throw new ProductImageRejectedError("processing_timeout");
-    }
-    throw new ProductImageRejectedError("decode_failed");
+    throw rejectionForDecoderError(error);
   }
   if (outputMetadata.format !== "webp" ||
       !validDimensions(outputMetadata.width, outputMetadata.height) ||
