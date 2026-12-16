@@ -8,6 +8,7 @@ import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fu
 import { createRinovyxOrderInventoryCapability } from "./core/rinovyx-order-inventory-capability.js";
 import { createRinovyxMarketingAgentCapability } from "./core/rinovyx-marketing-agent-capability.js";
 import { createRinovyxMarketingAnalyticsCapability } from "./core/rinovyx-marketing-analytics-capability.js";
+import { createRinovyxMarketingRecoveryCapability } from "./core/rinovyx-marketing-recovery-capability.js";
 import { RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER } from "./core/rinovyx-marketing-language-model.js";
 import type { CoreModule } from "./core/contracts.js";
 import { createRinovyxBusinessReadinessModules } from "./core/rinovyx-business-readiness-modules.js";
@@ -52,6 +53,7 @@ try {
       RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER
     );
     const marketingAnalyticsCapability = createRinovyxMarketingAnalyticsCapability();
+    const marketingRecoveryCapability = createRinovyxMarketingRecoveryCapability();
     apiApp = await createRinovyxAuthenticatedApiApp({
       pool,
       oidc: {
@@ -85,7 +87,8 @@ try {
       orderFulfillmentCapability: orderFulfillmentCapability.port,
       orderInventoryCapability: orderInventoryCapability.port,
       marketingAgentCapability: marketingAgentCapability.port,
-      marketingAnalyticsCapability: marketingAnalyticsCapability.port
+      marketingAnalyticsCapability: marketingAnalyticsCapability.port,
+      marketingRecoveryCapability: marketingRecoveryCapability.port
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the
@@ -104,7 +107,8 @@ try {
       orderFulfillmentCapability.module,
       orderInventoryCapability.module,
       marketingAgentCapability.module,
-      marketingAnalyticsCapability.module
+      marketingAnalyticsCapability.module,
+      marketingRecoveryCapability.module
     ];
     for (const module of rinovyxCoreModules) {
       core.register(module);
