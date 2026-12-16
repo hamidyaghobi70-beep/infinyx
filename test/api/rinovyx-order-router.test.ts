@@ -279,7 +279,7 @@ describe("RINOVYX Order API boundary", () => {
     });
     expect(capability.readOrders).toHaveBeenCalledOnce();
     expect(capability.readOrders.mock.calls[0]).toHaveLength(3);
-    expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
     expect(calls.some(call => call.sql.includes("FROM orders"))).toBe(false);
   });
 
@@ -338,7 +338,7 @@ describe("RINOVYX Order API boundary", () => {
       lineTotal: "125000"
     }]);
     expect(capability.readOrder).toHaveBeenCalledOnce();
-    expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
     expect(calls.some(call => call.sql.includes("buyer_contact") || call.sql.includes("ciphertext"))).toBe(false);
   });
 
