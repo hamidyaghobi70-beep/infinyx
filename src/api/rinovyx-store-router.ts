@@ -1082,6 +1082,22 @@ export function createRinovyxStoreRouter(pool: Pool, rateLimitHashKey: Buffer): 
     }
   });
 
+  const productImageReadRateLimiter = rateLimit({
+    store: new PostgresRateLimitStore(pool, rateLimitHashKey),
+    windowMs: 60_000,
+    limit: 60,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    keyGenerator: request => {
+      const principal = getAuthenticatedPrincipal(request);
+      return principal ? `rinovyx-product-image-read:${principal.userId}` : "rinovyx-product-image-read:unauthenticated";
+    },
+    handler: (_request, response) => {
+      response.setHeader("Retry-After", "60");
+      response.status(429).json({ error: "product_image_read_rate_limited" });
+    }
+  });
+
   const productImageContentTypeGuard: RequestHandler = (request, response, next) => {
     const contentType = (request.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
     if (!(PRODUCT_IMAGE_CONTENT_TYPES as readonly string[]).includes(contentType)) {
@@ -1317,7 +1333,11 @@ export function createRinovyxStoreRouter(pool: Pool, rateLimitHashKey: Buffer): 
     }
   );
 
-  router.get("/store/products/:productId/image", (request: Request, response: ExpressResponse): void => {
+  router.get(
+    "/store/products/:productId/image",
+    productImageAuthenticationGuard,
+    productImageReadRateLimiter,
+    (request: Request, response: ExpressResponse): void => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Referrer-Policy", "no-referrer");
     response.setHeader("X-Content-Type-Options", "nosniff");
