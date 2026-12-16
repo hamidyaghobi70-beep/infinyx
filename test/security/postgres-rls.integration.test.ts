@@ -2002,17 +2002,16 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
             AND products.product_id = $3::uuid`,
         [tenantA, orderId, productId]
       );
-      expect(finalState.rows).toEqual([{
+      expect(finalState.rows).toHaveLength(1);
+      const state = finalState.rows[0]!;
+      expect(state).toMatchObject({
         order_status: "cancelled",
         stock_quantity: 2,
-        reservations: finalState.rows[0]?.reservations,
-        active_reservations: "0",
-        reservation_events: finalState.rows[0]?.reservation_events,
-        release_events: finalState.rows[0]?.release_events
-      }]);
-      expect(finalState.rows[0]?.reservations).toBe(finalState.rows[0]?.reservation_events);
-      expect(finalState.rows[0]?.reservation_events).toBe(finalState.rows[0]?.release_events);
-      expect(["0", "1"]).toContain(finalState.rows[0]?.reservations);
+        active_reservations: "0"
+      });
+      expect(state.reservations).toBe(state.reservation_events);
+      expect(state.reservation_events).toBe(state.release_events);
+      expect(["0", "1"]).toContain(state.reservations);
     } finally {
       await core.stop();
     }
