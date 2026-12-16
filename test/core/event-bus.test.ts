@@ -198,6 +198,7 @@ describe("InMemoryEventBus trust and resource boundaries", () => {
     await Promise.resolve();
     expect(drained).toBe(false);
     await expect(bus.publish("shutdown.event", {})).rejects.toThrow(/closed/i);
+    expect(() => bus.subscribe("late.subscription", () => undefined)).toThrow(/closed/i);
 
     release();
     await Promise.all([publication, drain]);
