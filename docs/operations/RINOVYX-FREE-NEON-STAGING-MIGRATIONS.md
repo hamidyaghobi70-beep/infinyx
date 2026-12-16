@@ -14,6 +14,6 @@ GitHub path: Settings → Secrets and variables → Actions → New repository s
 
 After this workflow is merged into `integration/rinovyx-v1-staging-complete-20261214`, run **RINOVYX Free Neon Staging Migrations** manually from the Actions tab and select that exact branch.
 
-The workflow refuses to run on other branches, checks that the URL is a Neon TLS connection, validates the migration source inventory (99 files), runs the repository's official `npm run db:migrate:up`, and verifies the complete ordered `public.pgmigrations` ledger.
+The workflow refuses to run on other branches, checks that the URL is a Neon TLS connection, validates the migration source inventory (95 files), runs the repository's official `npm run db:migrate:up`, and verifies the complete ordered `public.pgmigrations` ledger.
 
 The workflow is manual-only. It does not deploy an application, alter `main`, touch production, or create paid resources.
