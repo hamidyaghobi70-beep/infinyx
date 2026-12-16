@@ -161,7 +161,7 @@ export function readSupportedSourceWebpDimensions(bytes: Buffer): { readonly wid
       extended = true;
     } else if (type === "ALPH") {
       if (!extended || alphaSeen || imageSeen || length < 2 ||
-          (flags & 0x10) === 0 || (bytes[payloadStart]! & 0xc3) !== 0) return null;
+          (flags & 0x10) === 0 || (bytes[payloadStart]! & 0xc2) !== 0) return null;
       alphaSeen = true;
     } else if (type === "VP8 ") {
       const frameTag = bytes[payloadStart]! |
@@ -265,7 +265,7 @@ export function isStructurallyValidCanonicalWebp(bytes: Buffer): boolean {
       extendedHeaderSeen = true;
     } else if (type === "ALPH") {
       if (!extendedHeaderSeen || alphaChunkSeen || imageChunkSeen || length < 2 ||
-          (bytes[20]! & 0x10) === 0 || (bytes[payloadStart]! & 0xc3) !== 0) return false;
+          (bytes[20]! & 0x10) === 0 || (bytes[payloadStart]! & 0xc2) !== 0) return false;
       alphaChunkSeen = true;
     } else if (type === "VP8 ") {
       const frameTag = bytes[payloadStart]! |

@@ -115,10 +115,12 @@ describe("RINOVYX canonical product image engine", () => {
     alphaVp8lPayload[4] = alphaVp8lPayload[4]! | 0x10;
     const alphaVp8l = chunk("VP8L", alphaVp8lPayload);
     const alph = chunk("ALPH", Buffer.from([0, 0]));
+    const compressedAlph = chunk("ALPH", Buffer.from([0x01, 0]));
 
     expect(readSupportedSourceWebpDimensions(source(0, vp8l))).toEqual({ width: 800, height: 600 });
     expect(readSupportedSourceWebpDimensions(source(0x10, alphaVp8l))).toEqual({ width: 800, height: 600 });
     expect(readSupportedSourceWebpDimensions(source(0x10, vp8, alph))).toEqual({ width: 800, height: 600 });
+    expect(readSupportedSourceWebpDimensions(source(0x10, vp8, compressedAlph))).toEqual({ width: 800, height: 600 });
     expect(readSupportedSourceWebpDimensions(source(0x10, vp8l))).toBeNull();
     expect(readSupportedSourceWebpDimensions(source(0, alphaVp8l))).toBeNull();
     expect(readSupportedSourceWebpDimensions(source(0, vp8, alph))).toBeNull();
@@ -147,6 +149,7 @@ describe("RINOVYX canonical product image engine", () => {
     expect(readSupportedSourceWebpDimensions(source(0x10, vp8, chunk("ALPH", Buffer.from([0x03, 0]))))).toBeNull();
     expect(readSupportedSourceWebpDimensions(source(0x10, vp8, chunk("ALPH", Buffer.alloc(0))))).toBeNull();
     expect(isStructurallyValidCanonicalWebp(source(0x10, vp8, alph))).toBe(true);
+    expect(isStructurallyValidCanonicalWebp(source(0x10, vp8, compressedAlph))).toBe(true);
     expect(isStructurallyValidCanonicalWebp(source(0x10, vp8, chunk("ALPH", Buffer.from([0x02, 0]))))).toBe(false);
 
     const mismatchedCanvas = source(0, vp8l);
