@@ -187,11 +187,11 @@ export function createRinovyxSellerStoreCapability(): {
         }
         seen.add(update.field);
         values.push(update.value);
-        assignments.push(`${columns[update.field]} = ${values.length}`);
+        assignments.push(columns[update.field] + " = $" + values.length);
       }
 
       values.push(new Date());
-      assignments.push(`updated_at = ${values.length}`);
+      assignments.push("updated_at = $" + values.length);
       values.push(context.tenantId, productId);
       const rows = await transaction.query<{ product_id: string }>(
         `UPDATE products SET ${assignments.join(", ")}
