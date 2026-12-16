@@ -1744,7 +1744,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
       app.use(express.json());
       app.use(createRinovyxStoreRouter(appPool));
-      app.use(createRinovyxOrderRouter(appPool, undefined, undefined, capability));
+      app.use(createRinovyxOrderRouter(appPool, undefined, undefined, capability.port));
       const product = await request(app).post("/store/products").query({ tenantId: tenantA })
         .send({ name: "Cancellation release item", sku: "RELEASE-" + randomUUID(), price: "12.00", stockQuantity: 2 });
       expect(product.status, JSON.stringify(product.body)).toBe(201);
