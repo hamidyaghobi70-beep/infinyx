@@ -119,12 +119,10 @@ describe("RINOVYX canonical product image engine", () => {
     expect(readSupportedSourceWebpDimensions(source(0x10, vp8l, alph))).toBeNull();
     expect(readSupportedSourceWebpDimensions(source(0, vp8l, undefined, 1))).toBeNull();
 
-    const canonicalReserved = canonicalWebp();
-    canonicalReserved.write("VP8X", 12, "ascii");
-    canonicalReserved.writeUInt32LE(10, 16);
-    canonicalReserved[20] = 0;
-    canonicalReserved[21] = 1;
-    expect(isStructurallyValidCanonicalWebp(canonicalReserved)).toBe(false);
+    const canonicalExtended = source(0, vp8l);
+    expect(isStructurallyValidCanonicalWebp(canonicalExtended)).toBe(true);
+    canonicalExtended[21] = 1;
+    expect(isStructurallyValidCanonicalWebp(canonicalExtended)).toBe(false);
   });
 
   it("decodes, rotates, bounds and re-encodes a JPEG as canonical WebP", async () => {
