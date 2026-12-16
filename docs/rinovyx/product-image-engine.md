@@ -54,6 +54,27 @@ The main CI storage tests use a controlled S3-compatible storage double. The opt
 
 Before production enablement, require a successful live-provider smoke and verify the provider's bucket privacy controls. The private-bucket confirmation flag must not be enabled merely because signed URLs work.
 
+## Maintainer handoff review — 2026-12-16
+
+The original implementation owner is no longer actively maintaining this branch. The current handoff keeps the existing implementation and requires a new maintainer to own the remaining operational gates.
+
+Latest reviewed head: `a95acd3a7ec70134d6a02e0c93513f28c11c927c`.
+
+Evidence observed on that head:
+- Windows, macOS, and Ubuntu verification passed on Node.js 22 and 24.
+- The live private object-storage smoke check passed, including signed upload, HEAD, signed GET, byte-for-byte SHA-256 verification, anonymous-read denial, and temporary-object deletion.
+- The focused image-engine PostgreSQL integration and RTL browser E2E checks passed.
+- The broader PostgreSQL RLS workflow still fails in the unrelated marketing integration test: `test/integration/rinovyx-marketing-postgres.integration.test.ts`, where campaign creation expected HTTP 201 and received HTTP 400. This failure must be tracked separately and must not be attributed to the image engine without evidence.
+- The external Workers Builds check failed; it is not evidence of an image-engine defect and is not part of this engine's acceptance criteria.
+
+Handoff gaps:
+- There is no independent scheduled cleanup sweeper. The durable cleanup outbox is drained opportunistically by image-upload requests; tenants with no later image writes can retain pending cleanup intents indefinitely.
+- The worker is process-isolated for native decoder termination, but it is not an OS security sandbox and runs under the application identity.
+- Decoder concurrency is bounded per application process, not globally across replicas.
+- A second-party security review and operational ownership for cleanup monitoring/retries are still required.
+
+Do not enable public product-image delivery or merge this PR solely because the live storage smoke check passed. Preserve private authenticated reads and require the release gates below.
+
 ## Release gates
 
 - Independent second-party security review of the decoder, Sharp native dependency, and upload boundary.
