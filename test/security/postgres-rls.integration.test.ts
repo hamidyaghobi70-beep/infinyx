@@ -232,7 +232,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(firstUpload.body.contentType).toBe("image/webp");
       expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD"]);
 
-      const firstRow = await adminPool.query<{ object_key: string; sha256: Buffer; content_type: string; byte_size: number }>(
+      const firstRow = await adminPool.query<{ object_key: string; sha256: Buffer; content_type: string; byte_size: number | string }>(
         `SELECT object_key, sha256, content_type, byte_size FROM rinovyx_private_product_images
           WHERE tenant_id = $1 AND product_id = $2::uuid`,
         [tenantA, productId]
@@ -245,7 +245,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(firstObject!.contentType).toBe("image/webp");
       expect(firstObject!.bytes.subarray(0, 4).toString("ascii")).toBe("RIFF");
       expect(firstRow.rows[0]!.content_type).toBe("image/webp");
-      expect(firstRow.rows[0]!.byte_size).toBe(firstObject!.bytes.length);
+      expect(Number(firstRow.rows[0]!.byte_size)).toBe(firstObject!.bytes.length);
       expect(firstUpload.body.byteSize).toBe(firstObject!.bytes.length);
       expect(firstRow.rows[0]!.sha256).toEqual(createHash("sha256").update(firstObject!.bytes).digest());
       expect(objects.has(firstRow.rows[0]!.object_key)).toBe(true);
