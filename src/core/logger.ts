@@ -62,6 +62,7 @@ function redactSensitiveFields(value: unknown): unknown {
  * so every child binding is sanitized before Pino stores or serializes it.
  */
 function withRedactedChildBindings<T extends Logger<any, any>>(instance: T): T {
+  const originalChild = instance.child.bind(instance);
   const wrappedChild = (
     bindings: Parameters<Logger["child"]>[0],
     options?: Parameters<Logger["child"]>[1]
@@ -69,8 +70,8 @@ function withRedactedChildBindings<T extends Logger<any, any>>(instance: T): T {
     const sanitizedBindings = redactSensitiveFields(bindings) as typeof bindings;
     const child =
       options === undefined
-        ? instance.child(sanitizedBindings)
-        : instance.child(sanitizedBindings, options);
+        ? originalChild(sanitizedBindings)
+        : originalChild(sanitizedBindings, options);
     return withRedactedChildBindings(child);
   };
 
