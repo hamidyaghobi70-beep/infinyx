@@ -12,15 +12,28 @@ function isWorkerRequest(value: unknown): value is WorkerRequest {
     "inputBase64" in value && typeof (value as { inputBase64?: unknown }).inputBase64 === "string");
 }
 
+function isAcknowledgement(value: unknown): boolean {
+  return Boolean(value && typeof value === "object" &&
+    "acknowledge" in value && (value as { acknowledge?: unknown }).acknowledge === true);
+}
+
 let handled = false;
 let responseDelivered = false;
+let acknowledgementReceived = false;
+let sendCompleted = false;
+
+function disconnectAfterAcknowledgedDelivery(): void {
+  if (responseDelivered && acknowledgementReceived && sendCompleted && process.connected) {
+    process.disconnect();
+  }
+}
 
 // Do not leave native decoding orphaned if the application parent disappears.
 process.on("disconnect", () => {
   if (!responseDelivered) process.exit(1);
 });
 
-process.on("message", async (message: unknown) => {
+process.once("message", async (message: unknown) => {
   if (handled) return;
   handled = true;
 
@@ -51,9 +64,26 @@ process.on("message", async (message: unknown) => {
     process.exitCode = 1;
     return;
   }
+
+  // Register the acknowledgement listener before sending the response so a
+  // fast parent cannot race the listener installation.
+  process.once("message", acknowledgement => {
+    if (!isAcknowledgement(acknowledgement)) {
+      process.exit(1);
+      return;
+    }
+    acknowledgementReceived = true;
+    disconnectAfterAcknowledgedDelivery();
+  });
+
   process.send(response, sendError => {
     responseDelivered = true;
-    if (sendError) process.exitCode = 1;
-    if (process.connected) process.disconnect();
+    if (sendError) {
+      process.exitCode = 1;
+      if (process.connected) process.disconnect();
+      return;
+    }
+    sendCompleted = true;
+    disconnectAfterAcknowledgedDelivery();
   });
 });
