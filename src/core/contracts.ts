@@ -45,7 +45,7 @@ export interface EventBusPort {
    * Atomically reject future publications and wait for every dispatch admitted before closure.
    * Core shutdown invokes this before module cleanup; stop hooks must not publish final events.
    */
-  closeAndDrain?(): Promise<void>;
+  closeAndDrain(): Promise<void>;
 }
 
 export interface MemoryAddress {
