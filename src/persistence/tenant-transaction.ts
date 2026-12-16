@@ -87,9 +87,11 @@ export class MerchantSuspendedError extends Error {
 }
 
 export class TenantPersistenceError extends Error {
-  constructor() {
+  readonly databaseCode: string | null;
+  constructor(databaseCode: string | null = null) {
     super("Tenant persistence operation failed.");
     this.name = "TenantPersistenceError";
+    this.databaseCode = databaseCode === "23505" ? databaseCode : null;
   }
 }
 

@@ -1,13 +1,18 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { RinovyxAgentOperationGateway } from "../agent/index.js";
+import { createPostgresRinovyxAgenticLedger } from "../agent/postgres-rinovyx-agentic-engine-ledger.js";
+import { markDurableAiProviderUsageDispatched, markDurableAiProviderUsageUnknown, releaseDurableAiProviderUsageBeforeDispatch, reserveDurableAiProviderUsage, settleDurableAiProviderUsage } from "../agent/postgres-ai-provider-usage-ledger.js";
 import type { Pool } from "pg";
-import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { getAuthenticatedPrincipal, type AuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { type RinovyxMarketingChannel, type RinovyxMarketingProductContext } from "../core/rinovyx-marketing-engine.js";
+import { createRinovyxAgenticMarketingEngine } from "../core/rinovyx-agentic-marketing-engine.js";
 import type { RinovyxCharacter } from "../core/rinovyx-marketing-persona.js";
+import type { RinovyxMarketingUsageGuard } from "../core/rinovyx-marketing-language-provider.js";
+import { RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER } from "../core/rinovyx-marketing-language-model.js";
 import { RinovyxLocalAgentOrchestrator } from "../core/rinovyx-local-agent-orchestrator.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
-import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
+import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError, type TenantTransaction } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
@@ -21,10 +26,12 @@ interface ProductContextRow {
   readonly category_code: string | null;
   readonly price_minor_units: string;
   readonly currency_code: string | null;
+  readonly product_updated_at: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const CHANNELS = new Set<RinovyxMarketingChannel>(["instagram", "website", "referral", "offline"]);
+const SELLER_GOALS = new Set(["awareness", "consideration", "purchase_intent"]);
 
 const PRODUCT_CATEGORY_LABELS: Readonly<Record<string, string>> = {
   jewelry_accessories: "زیورآلات و اکسسوری",
@@ -47,6 +54,81 @@ function productCategoryLabel(categoryCode: string | null): string | null {
   return PRODUCT_CATEGORY_LABELS[categoryCode] ?? null;
 }
 
+function createMarketingUsageGuard(input: {
+  readonly pool: ReturnType<typeof createTenantSqlPool>;
+  readonly principal: AuthenticatedPrincipal;
+  readonly tenantId: string;
+  readonly correlationId: string;
+  readonly idempotencyKey: string | null;
+  readonly auditSink: PostgresSecurityAuditSink;
+}): RinovyxMarketingUsageGuard {
+  const authorized = <Result>(
+    execute: (transaction: TenantTransaction) => Promise<Result>,
+    permission: "marketing.manage" | "marketing.read" = "marketing.manage"
+  ) => runAuthorizedTenantOperation({
+      pool: input.pool,
+      principal: input.principal,
+      tenantId: input.tenantId,
+      resourceTenantId: input.tenantId,
+      permission,
+      audit: { sink: input.auditSink, correlationId: input.correlationId },
+      execute
+    });
+
+  return {
+    reserve: async request => {
+      if (!input.idempotencyKey) return null;
+      const reservation = await authorized(transaction => reserveDurableAiProviderUsage(transaction, {
+        tenantId: input.tenantId,
+        operationClass: request.operationClass,
+        idempotencyKey: input.idempotencyKey!,
+        requestFingerprint: request.requestFingerprint,
+        reservationId: randomUUID()
+      }), "marketing.manage");
+      if (!reservation) return null;
+      return {
+        state: reservation.state,
+        providerId: reservation.providerId,
+        modelId: reservation.modelId,
+        maximumInputTokens: reservation.maximumInputTokens,
+        maximumOutputTokens: reservation.maximumOutputTokens,
+        markDispatched: async () => authorized(transaction =>
+          markDurableAiProviderUsageDispatched(transaction, input.tenantId, reservation.reservationId),
+          "marketing.manage"
+        ),
+        // Accounting transitions must remain possible if the merchant is
+        // suspended after dispatch. Read permission preserves tenant membership
+        // and RLS while avoiding the commercial-write suspension gate.
+        markUnknownOutcome: async () => {
+          await authorized(transaction =>
+            markDurableAiProviderUsageUnknown(transaction, input.tenantId, reservation.reservationId),
+            "marketing.read"
+          );
+        },
+        settle: usage => authorized(transaction =>
+          settleDurableAiProviderUsage(transaction, {
+            tenantId: input.tenantId,
+            reservationId: reservation.reservationId,
+            inputTokens: usage.inputTokens,
+            outputTokens: usage.outputTokens,
+            providerRequestId: usage.providerRequestId,
+            evidenceHash: usage.evidenceHash
+          }),
+          "marketing.read"
+        ),
+        releaseBeforeDispatch: async evidenceHash => {
+          await authorized(transaction =>
+            releaseDurableAiProviderUsageBeforeDispatch(
+              transaction, input.tenantId, reservation.reservationId, evidenceHash
+            ),
+            "marketing.read"
+          );
+        }
+      };
+    }
+  };
+}
+
 function tenantSelector(request: Request, response: Response): string | null {
   const value = request.query.tenantId;
   if (typeof value !== "string" || !value.trim() || value.length > 256 ||
@@ -64,7 +146,7 @@ function fail(response: Response, error: unknown): void {
   else response.status(500).json({ error: "internal_error" });
 }
 
-/** Tenant-protected marketing planning endpoint. It never publishes or spends. */
+/** Tenant-protected draft endpoint. Publication is impossible; provider spend requires durable budget admission. */
 export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -72,17 +154,35 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
-  const orchestrator = new RinovyxLocalAgentOrchestrator();
+  const orchestrator = new RinovyxLocalAgentOrchestrator(RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER);
   const marketingOperationGateway = new RinovyxAgentOperationGateway({
     execute: async (agentId, operation, payload) => {
       if (agentId !== "marketing" || operation !== "marketing.content_draft" ||
           !payload || typeof payload !== "object" || Array.isArray(payload)) {
         throw new TypeError("Invalid marketing agent operation.");
       }
+      const operationPayload = payload as {
+        readonly context?: unknown;
+        readonly usageGuard?: unknown;
+        readonly sellerGoal?: unknown;
+        readonly evidenceScope?: unknown;
+      };
+      if (!operationPayload.context || typeof operationPayload.context !== "object" ||
+          !operationPayload.usageGuard || typeof operationPayload.usageGuard !== "object" ||
+          (operationPayload.sellerGoal !== undefined &&
+            (typeof operationPayload.sellerGoal !== "string" || !SELLER_GOALS.has(operationPayload.sellerGoal))) ||
+          !operationPayload.evidenceScope || typeof operationPayload.evidenceScope !== "object" ||
+          Array.isArray(operationPayload.evidenceScope)) {
+        throw new TypeError("Marketing context and durable usage guard are required.");
+      }
       return orchestrator.run({
         agent: "marketing",
-        context: payload as RinovyxMarketingProductContext
-      });
+        context: operationPayload.context as RinovyxMarketingProductContext,
+        ...(operationPayload.sellerGoal === undefined ? {} : {
+          sellerGoal: operationPayload.sellerGoal as "awareness" | "consideration" | "purchase_intent"
+        }),
+        evidenceScope: operationPayload.evidenceScope as { readonly tenantId: string; readonly productId: string; readonly observedAt: string }
+      }, operationPayload.usageGuard as RinovyxMarketingUsageGuard);
     }
   });
 
@@ -98,17 +198,33 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       return;
     }
     const input = body as Record<string, unknown>;
-    if (Object.keys(input).some(key => !["productId", "channel", "character"].includes(key)) ||
+    if (Object.keys(input).some(key => !["productId", "channel", "character", "sellerGoal"].includes(key)) ||
         typeof input.productId !== "string" || !UUID.test(input.productId) ||
         typeof input.channel !== "string" || !CHANNELS.has(input.channel as RinovyxMarketingChannel) ||
-        (input.character !== undefined && !["hamid", "hana", "ario", "rina"].includes(String(input.character)))) {
+        (input.character !== undefined && !["hamid", "hana", "ario", "rina"].includes(String(input.character))) ||
+        (input.sellerGoal !== undefined && (typeof input.sellerGoal !== "string" || !SELLER_GOALS.has(input.sellerGoal)))) {
       response.status(400).json({ error: "invalid_marketing_agent_fields" });
+      return;
+    }
+
+    const idempotencyKey = request.header("Idempotency-Key") ?? null;
+    if (idempotencyKey === null) {
+      response.status(400).json({ error: "idempotency_key_required" });
+      return;
+    }
+    if (
+      idempotencyKey.length < 1 || idempotencyKey.length > 200 ||
+      idempotencyKey.trim() !== idempotencyKey ||
+      /[\u0000-\u001f\u007f-\u009f]/u.test(idempotencyKey)
+    ) {
+      response.status(400).json({ error: "invalid_idempotency_key" });
       return;
     }
 
     const productId = input.productId as string;
     const channel = input.channel as RinovyxMarketingChannel;
     const character = (input.character ?? "hana") as RinovyxCharacter;
+    const sellerGoal = input.sellerGoal as "awareness" | "consideration" | "purchase_intent" | undefined;
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool,
@@ -121,7 +237,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         const rows = await tx.query<ProductContextRow>(
           "SELECT t.name AS store_name, t.business_description, t.website_url, " +
           "p.name AS product_name, p.description AS product_description, p.category_code, " +
-          "p.price_minor_units::text AS price_minor_units, t.currency_code " +
+          "p.price_minor_units::text AS price_minor_units, t.currency_code, p.updated_at::text AS product_updated_at " +
           "FROM tenants t JOIN products p ON p.tenant_id = t.id " +
           "WHERE t.id = $1 AND p.product_id = $2::uuid AND p.archived_at IS NULL " +
           "AND p.availability_status = 'active' " +
@@ -142,28 +258,138 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           channel,
           character
         };
-        const operationResult = await marketingOperationGateway.run({
-          agentId: "marketing",
-          operation: "marketing.content_draft",
-          payload: context
-        });
-        if (operationResult.status !== "completed") {
-          throw new Error("Marketing agent operation was not authorized.");
-        }
-        const draft = operationResult.value;
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action",
-          outcome: "succeeded",
-          correlationId,
-          actorUserId: principal.userId,
-          tenantId,
-          resourceType: "rinovyx.marketing_agent_draft",
-          resourceId: productId
-        }, tx);
-        return draft;
+        return { context, observedAt: row.product_updated_at };
       }
-    }).then(draft => {
-      if (!draft) { response.status(404).json({ error: "active_product_not_found" }); return; }
+    }).then(async product => {
+      if (!product) { response.status(404).json({ error: "active_product_not_found" }); return; }
+      const { context, observedAt } = product;
+
+      // The product engine owns operation-level idempotency. Provider token spend
+      // remains independently guarded by the AI usage ledger inside the orchestrator.
+      const agenticPrincipal = {
+        tenantId,
+        subjectId: principal.userId,
+        permissions: ["marketing.manage", "marketing.read"]
+      } as const;
+      const operationId = createHash("sha256")
+        .update(tenantId + "\\0" + idempotencyKey, "utf8")
+        .digest("hex");
+      const usageGuard = createMarketingUsageGuard({
+        pool: tenantPool,
+        principal,
+        tenantId,
+        correlationId,
+        idempotencyKey,
+        auditSink
+      });
+      const ledger = createPostgresRinovyxAgenticLedger(
+        tenantId,
+        (ledgerTenantId, permission, execute) => {
+          if (ledgerTenantId !== tenantId) throw new TenantAuthorizationError();
+          return runAuthorizedTenantOperation({
+            pool: tenantPool,
+            principal,
+            tenantId,
+            resourceTenantId: tenantId,
+            permission,
+            audit: { sink: auditSink, correlationId },
+            execute
+          });
+        }
+      );
+      const agenticEngine = createRinovyxAgenticMarketingEngine({
+        authorize: async candidate => {
+          if (candidate.tenantId !== tenantId || candidate.subjectId !== principal.userId) return false;
+          return runAuthorizedTenantOperation({
+            pool: tenantPool,
+            principal,
+            tenantId,
+            resourceTenantId: tenantId,
+            permission: "marketing.manage",
+            audit: { sink: auditSink, correlationId },
+            execute: async () => true
+          });
+        },
+        validate: (operation, value) => {
+          if (operation !== "marketing_draft" || !value || typeof value !== "object" || Array.isArray(value)) return false;
+          const candidate = value as Record<string, unknown>;
+          return candidate.productId === productId &&
+            candidate.channel === channel &&
+            candidate.context !== null && typeof candidate.context === "object" && !Array.isArray(candidate.context) &&
+            candidate.evidenceScope !== null && typeof candidate.evidenceScope === "object" && !Array.isArray(candidate.evidenceScope) &&
+            (candidate.sellerGoal === null || SELLER_GOALS.has(String(candidate.sellerGoal)));
+        },
+        ledger,
+        execute: async ({ operation, input: value }) => {
+          if (operation !== "marketing_draft" || !value || typeof value !== "object" || Array.isArray(value)) {
+            throw new TypeError("Unsupported agentic marketing operation.");
+          }
+          const payload = value as {
+            readonly context: RinovyxMarketingProductContext;
+            readonly sellerGoal: "awareness" | "consideration" | "purchase_intent" | null;
+            readonly evidenceScope: { readonly tenantId: string; readonly productId: string; readonly observedAt: string };
+          };
+          const operationResult = await marketingOperationGateway.run({
+            agentId: "marketing",
+            operation: "marketing.content_draft",
+            payload: {
+              context: payload.context,
+              ...(payload.sellerGoal === null ? {} : { sellerGoal: payload.sellerGoal }),
+              evidenceScope: payload.evidenceScope,
+              usageGuard
+            }
+          });
+          if (operationResult.status !== "completed") throw new Error("Marketing agent execution failed.");
+          return { output: operationResult.value, usage: { quantity: 1, unit: "operation" as const } };
+        }
+      });
+      const engineResult = await agenticEngine.run(agenticPrincipal, {
+        tenantId,
+        subjectId: principal.userId,
+        operationId,
+        idempotencyKey,
+        operation: "marketing_draft",
+        input: {
+          productId,
+          channel,
+          character,
+          sellerGoal: sellerGoal ?? null,
+          context,
+          evidenceScope: { tenantId, productId, observedAt }
+        }
+      });
+      if (engineResult.status !== "completed") {
+        const statusCode = engineResult.status === "pending_reconciliation" ? 503 :
+          engineResult.code === "QUOTA_EXCEEDED" ? 429 :
+          engineResult.code === "FORBIDDEN" ? 403 : 400;
+        response.status(statusCode).json({
+          error: engineResult.status === "pending_reconciliation" ? "operation_pending_reconciliation" : engineResult.code.toLowerCase(),
+          operationId
+        });
+        return;
+      }
+      const draft = engineResult.output;
+
+      // Persist the successful operation audit in a short, fresh authorized transaction.
+      await runAuthorizedTenantOperation({
+        pool: tenantPool,
+        principal,
+        tenantId,
+        resourceTenantId: tenantId,
+        permission: "marketing.manage",
+        audit: { sink: auditSink, correlationId },
+        execute: async tx => {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action",
+            outcome: "succeeded",
+            correlationId,
+            actorUserId: principal.userId,
+            tenantId,
+            resourceType: "rinovyx.marketing_agent_draft",
+            resourceId: productId
+          }, tx);
+        }
+      });
       response.status(200).json({ draft });
     }).catch(error => fail(response, error));
   });
@@ -192,11 +418,15 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         converted_lead_count: string;
         order_count: string;
         recorded_order_value: string;
+        landing_views: string;
+        unique_visitors: string;
+        signup_completions: string;
+        growth_order_events: string;
         currency_code: string | null;
         currency_minor_unit_exponent: number | null;
       }>(
         `WITH campaign_scope AS (
-           SELECT campaign_id, name, channel, status, source_code, created_at
+           SELECT campaign_id, name, channel, status, source_code, created_at, starts_at, ends_at
              FROM marketing_campaigns
             WHERE tenant_id = $1
             ORDER BY created_at DESC, campaign_id DESC
@@ -210,6 +440,23 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
             WHERE tenant_id = $1 AND campaign_id IN (SELECT campaign_id FROM campaign_scope)
               AND archived_at IS NULL
             GROUP BY campaign_id
+         ), growth_stats AS (
+           SELECT growth_link.campaign_code,
+                  count(*) FILTER (WHERE event.event_type = 'landing_view')::text AS landing_views,
+                  count(DISTINCT event.visitor_hash) FILTER (WHERE event.event_type = 'landing_view')::text AS unique_visitors,
+                  count(*) FILTER (WHERE event.event_type = 'signup_completed')::text AS signup_completions,
+                  count(*) FILTER (WHERE event.event_type = 'order_completed')::text AS growth_order_events
+             FROM rinovyx_growth_links growth_link
+             JOIN rinovyx_growth_attribution_events event
+               ON event.tenant_id = growth_link.tenant_id
+              AND event.link_code = growth_link.link_code
+             JOIN campaign_scope campaign
+               ON campaign.source_code = growth_link.campaign_code
+            WHERE growth_link.tenant_id = $1
+              AND growth_link.link_kind = 'campaign'
+              AND event.occurred_at >= COALESCE(campaign.starts_at, campaign.created_at)
+              AND event.occurred_at <= COALESCE(campaign.ends_at, now())
+            GROUP BY growth_link.campaign_code
          ), order_stats AS (
            SELECT campaign_id, currency_code, currency_minor_unit_exponent,
                   count(*) FILTER (WHERE status IN ('confirmed', 'fulfilled'))::text AS order_count,
@@ -224,9 +471,14 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
                 COALESCE(cs.converted_lead_count, '0') AS converted_lead_count,
                 COALESCE(os.order_count, '0') AS order_count,
                 COALESCE(os.recorded_order_value, '0') AS recorded_order_value,
+                COALESCE(gs.landing_views, '0') AS landing_views,
+                COALESCE(gs.unique_visitors, '0') AS unique_visitors,
+                COALESCE(gs.signup_completions, '0') AS signup_completions,
+                COALESCE(gs.growth_order_events, '0') AS growth_order_events,
                 os.currency_code, os.currency_minor_unit_exponent
            FROM campaign_scope c
            LEFT JOIN customer_stats cs ON cs.campaign_id = c.campaign_id
+           LEFT JOIN growth_stats gs ON gs.campaign_code = c.source_code
            LEFT JOIN order_stats os ON os.campaign_id = c.campaign_id
           ORDER BY c.created_at DESC, c.campaign_id DESC, os.currency_code ASC`,
         [tenantId]
@@ -236,6 +488,10 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         campaignId: string; name: string; channel: string; status: string; sourceCode: string;
         leads: number; customers: number; convertedLeads: number; conversionRatePercent: number;
         attributedOrders: number;
+        landingViews: number;
+        uniqueVisitors: number;
+        signupCompletions: number;
+        growthOrderEvents: number;
         recordedOrderValuesByCurrency: Array<{
           currencyCode: string; currencyMinorUnitExponent: number; attributedOrders: number;
           recordedOrderValueMinorUnits: string;
@@ -251,7 +507,12 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
             convertedLeads: Number(row.converted_lead_count),
             conversionRatePercent: Number(row.lead_count) === 0 ? 0 :
               Math.round(1000 * Number(row.converted_lead_count) / Number(row.lead_count)) / 10,
-            attributedOrders: 0, recordedOrderValuesByCurrency: []
+            attributedOrders: 0,
+            landingViews: Number(row.landing_views),
+            uniqueVisitors: Number(row.unique_visitors),
+            signupCompletions: Number(row.signup_completions),
+            growthOrderEvents: Number(row.growth_order_events),
+            recordedOrderValuesByCurrency: []
           };
           campaigns.set(row.campaign_id, campaign);
         }
@@ -291,7 +552,6 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       } else {
         findings.push("مسیر رسیدن مشتری تا ثبت سفارش اطلاعات کافی دارد؛ نتیجه برنامه‌های تبلیغاتی بر اساس روش تبلیغ مقایسه شود.");
       }
-      const unconvertedLeads = Math.max(0, totals.leads - totals.convertedLeads);
       return response.status(200).json({
         campaigns: campaignResults,
         analysis: {
@@ -301,22 +561,13 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           metrics: totals,
           findings
         },
-        recovery: {
-          capability: "recovery",
-          mode: "local_rules_no_external_ai",
-          unconvertedLeadCount: unconvertedLeads,
-          suggestedAction: unconvertedLeads > 0
-            ? "مشتریانی را که هنوز خرید نکرده‌اند بررسی کنید و برای هرکدام از پیشنهاد پیگیری استفاده کنید."
-            : "در اطلاعات برنامه‌های تبلیغاتی بررسی‌شده، هیچ مشتری بالقوه‌ای که هنوز خرید نکرده باشد ثبت نشده است.",
-          suggestionEndpoint: "/marketing/agent/recovery/suggest",
-          taskCreated: false,
-          messageSent: false
-        },
         limitations: [
           "این بررسی بر پایه اطلاعات ثبت‌شده همان فروشگاه و حداکثر ۱۰۰ برنامه تبلیغاتی اخیر انجام می‌شود.",
           "مبلغ سفارش ثبت‌شده فقط مبلغ سفارش را نشان می‌دهد و به‌تنهایی پرداخت قطعی، درآمد نهایی یا سود را ثابت نمی‌کند.",
+          "بازدید و رویدادهای رشد فقط از لینک‌های کمپین ثبت‌شده و در بازه کمپین شمرده می‌شوند؛ بازدید یکتا بر پایه شناسه مستعار است و به‌تنهایی اثبات‌کننده علاقه یا خرید نیست.",
+          "رویداد تکمیل سفارش در سامانه رشد، شاخص ثبت رویداد است و جایگزین سفارش تأییدشده در جدول سفارش‌ها یا اثبات پرداخت نیست.",
           "هزینه تبلیغات و اطلاعات دقیق بازدید و خرید از هر بستر تبلیغاتی در این گزارش وجود ندارد.",
-          "تعداد مشتریانی که هنوز خرید نکرده‌اند به معنی بی‌علاقگی یا آمادگی خرید آن‌ها نیست؛ این پیشنهاد تحلیلی به‌صورت خودکار تولید شده و اجرای پیگیری یا ارسال پیام در این نسخه فعال نیست."
+          "تعداد مشتریان بالقوه‌ای که هنوز خرید نکرده‌اند به معنی بی‌علاقگی یا آمادگی خرید آن‌ها نیست؛ این گزارش فقط شاخص‌های ثبت‌شده را خلاصه می‌کند و در این نسخه پیگیری خودکار یا ارسال پیام وجود ندارد."
         ]
       });
     }).catch(error => fail(response, error));

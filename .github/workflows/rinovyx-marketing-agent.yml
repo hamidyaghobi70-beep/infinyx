@@ -7,6 +7,8 @@ on:
       - feat/rinovyx-marketing-agent-auto-review-20261214
       - feat/rinovyx-marketing-llm-provider-20261214
       - feat/rinovyx-marketing-llm-quality-20261214
+      - feat/rinovyx-marketing-intelligence-20261215
+      - feat/rinovyx-hanieh-marketing-persona-20261215
       - feat/rinovyx-marketing-agent-final-copy-20261214
       - feat/rinovyx-marketing-agent-strategy-engine-20261213
   pull_request:
@@ -16,12 +18,72 @@ on:
       - feat/rinovyx-marketing-agent-final-copy-20261214
       - feat/rinovyx-marketing-agent-auto-review-20261214
       - feat/rinovyx-marketing-llm-provider-20261214
+      - feat/rinovyx-marketing-llm-quality-20261214
+      - feat/rinovyx-marketing-intelligence-20261215
       - integration/rinovyx-v1-staging-*
     paths:
       - "src/core/rinovyx-marketing-agent.ts"
+      - "src/core/rinovyx-agentic-marketing-engine.ts"
+      - "src/agent/postgres-rinovyx-agentic-engine-ledger.ts"
+      - "migrations/096_rinovyx_agentic_engine_operation_ledger.cjs"
+      - "migrations/097_rinovyx_agentic_engine_operation_quotas.cjs"
+      - "migrations/098_rinovyx_agentic_api_key_lifecycle.cjs"
+      - "migrations/099_rinovyx_agentic_engine_operation_status.cjs"
+      - "src/api/app.ts"
+      - "src/api/authenticated-app.ts"
+      - "src/api/rinovyx-app.ts"
+      - "src/api/rinovyx-public-agentic-api-router.ts"
+      - "src/api/rinovyx-agentic-api-key-management-router.ts"
+      - "src/core/rinovyx-agentic-marketing-engine.ts"
+      - "src/agent/postgres-rinovyx-agentic-engine-ledger.ts"
+      - "src/persistence/tenant-transaction.ts"
+      - "src/security/rinovyx-agentic-api-keys.ts"
+      - "src/api/rinovyx-agentic-api-key-auth.ts"
+      - "src/persistence/rinovyx-api-key-tenant-transaction.ts"
+      - "test/api/rinovyx-agentic-api-key-auth.test.ts"
+      - "test/api/rinovyx-agentic-api-key-management-router.test.ts"
+      - "test/security/rinovyx-api-key-tenant-transaction.test.ts"
+      - "test/security/rinovyx-agentic-api-keys.test.ts"
+      - "test/security/rinovyx-agentic-api-key-migration.test.ts"
+      - "test/security/rinovyx-agentic-engine-status-migration.test.ts"
+      - "test/api/rinovyx-public-agentic-api-router.test.ts"
+      - "test/core/rinovyx-agentic-marketing-engine.test.ts"
+      - "test/security/rinovyx-agentic-engine-quota-migration.test.ts"
+      - "test/persistence/rinovyx-schema-readiness.test.ts"
+      - "src/persistence/rinovyx-schema-readiness.ts"
+      - "test/agent/postgres-rinovyx-agentic-engine-ledger.test.ts"
+      - "test/security/rinovyx-agentic-engine-ledger-migration.test.ts"
+      - "src/core/rinovyx-business-profile.ts"
+      - "test/core/rinovyx-agentic-marketing-engine.test.ts"
+      - "src/core/rinovyx-marketing-intelligence.ts"
+      - "src/core/rinovyx-product-evidence.ts"
+      - "src/core/rinovyx-controlled-learning.ts"
+      - "src/core/rinovyx-marketing-analytics.ts"
+      - "test/core/rinovyx-marketing-analytics.test.ts"
+      - "src/core/rinovyx-marketing-content-generation.ts"
+      - "test/core/rinovyx-product-evidence.test.ts"
+      - "test/core/rinovyx-controlled-learning.test.ts"
+      - "test/core/rinovyx-marketing-content-generation.test.ts"
+      - "src/core/rinovyx-local-agent-orchestrator.ts"
+      - "test/core/rinovyx-marketing-intelligence.test.ts"
+      - "docs/rinovyx-marketing-intelligence-v1.md"
+      - "docs/rinovyx-public-marketing-api-v1-contract.md"
+      - "docs/rinovyx-public-marketing-api-v1-quickstart.md"
+      - "docs/openapi/rinovyx-public-marketing-api-v1.yaml"
       - "src/core/rinovyx-local-agent-orchestrator.ts"
       - "src/core/rinovyx-marketing-language-model.ts"
+      - "src/core/rinovyx-hanieh-marketing-agent.ts"
+      - "src/core/rinovyx-marketing-persona.ts"
+      - "src/core/rinovyx-marketing-engine.ts"
+      - "docs/rinovyx-marketing-agent-architecture.md"
+      - "docs/rinovyx-marketing-architecture-decisions.md"
+      - "docs/rinovyx-marketing-agent-five-modules.md"
+      - "src/core/rinovyx-marketing-language-provider.ts"
       - "src/api/rinovyx-marketing-agent-router.ts"
+      - "src/agent/postgres-ai-provider-usage-ledger.ts"
+      - "migrations/095_rinovyx_ai_provider_usage_ledger.cjs"
+      - "test/agent/postgres-ai-provider-usage-ledger.test.ts"
+      - "test/security/rinovyx-ai-provider-usage-ledger-migration.test.ts"
       - "test/core/rinovyx-marketing-agent.test.ts"
       - "test/core/rinovyx-local-agent-orchestrator.test.ts"
       - "test/core/rinovyx-marketing-language-model.test.ts"
@@ -59,4 +121,4 @@ jobs:
       - name: Type check application
         run: npm run typecheck
       - name: Run focused marketing agent tests
-        run: npx vitest run test/core/rinovyx-marketing-agent.test.ts test/core/rinovyx-local-agent-orchestrator.test.ts test/core/rinovyx-marketing-language-model.test.ts test/core/rinovyx-marketing-live-benchmark.test.ts test/api/rinovyx-marketing-agent-router.test.ts
+        run: npx vitest run test/agent/postgres-rinovyx-agentic-engine-ledger.test.ts test/security/rinovyx-agentic-engine-ledger-migration.test.ts test/core/rinovyx-agentic-marketing-engine.test.ts test/core/rinovyx-marketing-agent.test.ts test/core/rinovyx-local-agent-orchestrator.test.ts test/core/rinovyx-marketing-language-model.test.ts test/core/rinovyx-marketing-live-benchmark.test.ts test/core/rinovyx-marketing-intelligence.test.ts test/core/rinovyx-product-evidence.test.ts test/core/rinovyx-controlled-learning.test.ts test/core/rinovyx-marketing-content-generation.test.ts test/core/rinovyx-marketing-analytics.test.ts test/api/rinovyx-marketing-agent-router.test.ts test/agent/postgres-ai-provider-usage-ledger.test.ts test/security/rinovyx-ai-provider-usage-ledger-migration.test.ts test/api/rinovyx-agentic-api-key-auth.test.ts test/security/rinovyx-api-key-tenant-transaction.test.ts test/security/rinovyx-agentic-engine-status-migration.test.ts test/api/rinovyx-public-agentic-api-router.test.ts test/api/rinovyx-agentic-api-key-management-router.test.ts

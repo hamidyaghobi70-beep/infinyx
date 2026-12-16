@@ -16,6 +16,11 @@ afterEach(() => {
 
 const testEncryptionKey = Buffer.alloc(32, 0x5a).toString("base64");
 
+async function deleteAgenticQuotaState(pool: Pool, tenantId: string): Promise<void> {
+  await pool.query("DELETE FROM public.rinovyx_agentic_engine_quota_usage WHERE tenant_id = $1", [tenantId]);
+  await pool.query("DELETE FROM public.rinovyx_agentic_engine_quota_policies WHERE tenant_id = $1", [tenantId]);
+}
+
 async function insertEncryptedWebsiteCustomer(
   pool: Pool,
   tenantId: string,
@@ -81,7 +86,8 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
       expect(decryptBuyerContactField(privateView.rows[0]!.buyer_email_ciphertext, "email")).toBe("buyer@example.test");
       expect(decryptBuyerContactField(privateView.rows[0]!.buyer_phone_ciphertext, "phone")).toBe("+989121234567");
       expect(decryptBuyerContactField(privateView.rows[0]!.buyer_notes_ciphertext, "notes")).toBe("Private delivery note");
-    } finally { await adminPool.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]); }
+    } finally { await deleteAgenticQuotaState(adminPool, tenantId);
+      await adminPool.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]); }
   });
 
   it("does not accept seller-entered campaign codes as proof of seller-owned acquisition", async () => {
@@ -156,6 +162,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
       await adminPool.query("DELETE FROM public.orders WHERE tenant_id = $1", [tenantId]);
       await adminPool.query("DELETE FROM public.customers WHERE tenant_id = $1", [tenantId]);
       await adminPool.query("DELETE FROM public.marketing_campaigns WHERE tenant_id = $1", [tenantId]);
+      await deleteAgenticQuotaState(adminPool, tenantId);
       await adminPool.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]);
     }
   });
@@ -203,6 +210,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     } finally {
       await adminPool.query("DELETE FROM public.orders WHERE tenant_id = $1", [tenantId]);
       await adminPool.query("DELETE FROM public.customers WHERE tenant_id = $1", [tenantId]);
+      await deleteAgenticQuotaState(adminPool, tenantId);
       await adminPool.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]);
     }
   });
@@ -227,7 +235,8 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
           WHERE tenant_id = $1 AND customer_id = $2::uuid`, [tenantId, customerId]
       );
       expect(result.rows).toEqual([{ name: "خریدار خصوصی", email: null, phone: null, notes: null, source: "website" }]);
-    } finally { await adminPool.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]); }
+    } finally { await deleteAgenticQuotaState(adminPool, tenantId);
+      await adminPool.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]); }
   });
 
   it("keeps the private contact table inaccessible to the runtime seller role", async () => {
@@ -285,6 +294,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     } finally {
       await adminPool.query("DELETE FROM public.orders WHERE tenant_id = $1", [tenantId]);
       await adminPool.query("DELETE FROM public.customers WHERE tenant_id = $1", [tenantId]);
+      await deleteAgenticQuotaState(adminPool, tenantId);
       await adminPool.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]);
     }
   });

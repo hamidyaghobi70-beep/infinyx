@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
@@ -17,9 +18,67 @@ const unavailablePool = {
 
 function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId, productDescription = "توضیحات معتبر و کافی برای معرفی محصول آزمایشی") {
   const statements: string[] = [];
+  const agenticOperations = new Map<string, {
+    reservationId: string; operationId: string; fingerprint: string; state: string;
+    result?: unknown; usageQuantity?: string; usageUnit?: string;
+  }>();
   const client = {
     query: async (sql: string, values?: readonly unknown[]) => {
       statements.push(sql);
+      if (sql.includes("rinovyx_agentic_engine_reserve")) {
+        const operationId = String(values?.[1]);
+        const idempotencyKey = String(values?.[2]);
+        const fingerprint = String(values?.[4]);
+        const requestedReservationId = String(values?.[5]);
+        const existing = agenticOperations.get(idempotencyKey);
+        if (existing) {
+          if (existing.operationId !== operationId || existing.fingerprint !== fingerprint) {
+            throw new Error("Agentic operation idempotency or fingerprint conflict");
+          }
+          return { rows: [{ reservation_id: existing.reservationId, replay: true }], rowCount: 1 };
+        }
+        agenticOperations.set(idempotencyKey, {
+          reservationId: requestedReservationId, operationId, fingerprint, state: "RESERVED"
+        });
+        return { rows: [{ reservation_id: requestedReservationId, replay: false }], rowCount: 1 };
+      }
+      if (sql.includes("rinovyx_agentic_engine_mark_dispatched")) {
+        const reservationId = String(values?.[1]);
+        const operation = [...agenticOperations.values()].find(item => item.reservationId === reservationId);
+        if (!operation || operation.fingerprint !== String(values?.[2])) throw new Error("Agentic operation not found");
+        if (operation.state !== "RESERVED") return { rows: [{ dispatched: false }], rowCount: 1 };
+        operation.state = "DISPATCHED";
+        return { rows: [{ dispatched: true }], rowCount: 1 };
+      }
+      if (sql.includes("rinovyx_agentic_engine_complete")) {
+        const reservationId = String(values?.[1]);
+        const operation = [...agenticOperations.values()].find(item => item.reservationId === reservationId);
+        if (!operation || operation.fingerprint !== String(values?.[2])) throw new Error("Agentic operation not found");
+        operation.state = "COMPLETED";
+        operation.usageQuantity = String(values?.[3]);
+        operation.usageUnit = String(values?.[4]);
+        operation.result = JSON.parse(String(values?.[6]));
+        return { rows: [], rowCount: 1 };
+      }
+      if (sql.includes("rinovyx_agentic_engine_get_completed")) {
+        const operation = [...agenticOperations.values()].find(item =>
+          item.operationId === String(values?.[1]) && item.fingerprint === String(values?.[2]) && item.state === "COMPLETED"
+        );
+        return operation ? {
+          rows: [{
+            result: operation.result,
+            usage_quantity: operation.usageQuantity,
+            usage_unit: operation.usageUnit
+          }],
+          rowCount: 1
+        } : { rows: [], rowCount: 0 };
+      }
+      if (sql.includes("rinovyx_agentic_engine_mark_unknown")) {
+        const reservationId = String(values?.[1]);
+        const operation = [...agenticOperations.values()].find(item => item.reservationId === reservationId);
+        if (operation) operation.state = "UNKNOWN_OUTCOME";
+        return { rows: [], rowCount: 1 };
+      }
       if (sql.includes("infinyx_get_current_tenant_membership")) {
         const matchesTenant = values?.[0] === allowedTenantId;
         return {
@@ -42,7 +101,8 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             product_description: productDescription,
             category_code: "cosmetics_personal_care",
             price_minor_units: "1250000",
-            currency_code: "IRR"
+            currency_code: "IRR",
+            product_updated_at: "2026-12-15T00:00:00.000Z"
           }],
           rowCount: 1
         };
@@ -60,6 +120,10 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             converted_lead_count: "2",
             order_count: "1",
             recorded_order_value: "1250000",
+            landing_views: "120",
+            unique_visitors: "85",
+            signup_completions: "12",
+            growth_order_events: "7",
             currency_code: "IRR",
             currency_minor_unit_exponent: 0
           }, {
@@ -72,6 +136,10 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             customer_count: "2",
             order_count: "2",
             recorded_order_value: "2500",
+            landing_views: "120",
+            unique_visitors: "85",
+            signup_completions: "12",
+            growth_order_events: "7",
             currency_code: "USD",
             currency_minor_unit_exponent: 2
           }],
@@ -89,6 +157,7 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
     release: () => undefined
   };
   return {
+    agenticOperations,
     pool: {
       connect: async () => client,
       query: async (sql: string, values?: readonly unknown[]) => client.query(sql, values)
@@ -130,6 +199,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     app.use(createRinovyxMarketingAgentRouter(unavailablePool as never));
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "instagram" });
     expect(response.status).toBe(401);
   });
@@ -138,22 +208,42 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = await createApp(unavailablePool);
     const unknown = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "instagram", publishNow: true });
     const unsupported = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "scrape-social" });
     const invalidCharacter = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "instagram", character: "unknown" });
+    const invalidGoal = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
+      .send({ productId, channel: "instagram", sellerGoal: "maximize_revenue_now" });
     expect(unknown.status).toBe(400);
     expect(unsupported.status).toBe(400);
     expect(invalidCharacter.status).toBe(400);
+    expect(invalidGoal.status).toBe(400);
+  });
+
+  it("requires an idempotency key before any product or model operation", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .send({ productId, channel: "instagram" });
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "idempotency_key_required" });
+    expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(false);
   });
 
   it("validates a product identifier before database access", async () => {
     const app = await createApp(unavailablePool);
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId: "not-a-uuid", channel: "instagram" });
     expect(response.status).toBe(400);
   });
@@ -163,11 +253,12 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = await createApp(pool);
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "instagram", character: "ario" });
 
     expect(response.status).toBe(200);
     expect(response.body.draft.agent).toBe("RINOVYX Smart Marketing Agent");
-    expect(response.body.draft.character).toBe("ario");
+    expect(response.body.draft.character).toBe("hamid");
     expect(response.body.draft.characterName).toBe("حمید");
     expect(response.body.draft.caption).toContain("سلام دوست عزیزم");
     expect(response.body.draft.mode).toBe("local_rules_no_external_ai");
@@ -192,15 +283,69 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(statements.at(-1)).toBe("COMMIT");
   });
 
+  it("replays the persisted draft for the same tenant-scoped idempotency key without a second dispatch", async () => {
+    const { pool, statements, agenticOperations } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const idempotencyKey = "replay-test-" + randomUUID();
+    const first = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .set("Idempotency-Key", idempotencyKey)
+      .send({ productId, channel: "instagram" });
+    const replay = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .set("Idempotency-Key", idempotencyKey)
+      .send({ productId, channel: "instagram" });
+    expect(first.status).toBe(200);
+    expect(replay.status).toBe(200);
+    expect(replay.body.draft).toEqual(first.body.draft);
+    expect(agenticOperations.size).toBe(1);
+    expect(statements.filter(sql => sql.includes("rinovyx_agentic_engine_mark_dispatched"))).toHaveLength(1);
+  });
+
+  it("uses the seller-selected marketing objective in the strategy response", async () => {
+    const { pool } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
+      .send({ productId, channel: "referral", sellerGoal: "purchase_intent" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.draft.marketingIntelligence).toMatchObject({
+      objective: expect.stringContaining("درخواست خرید"),
+      primaryMetric: "purchase_inquiry",
+      metricAvailability: "requires_instrumentation",
+      publishMode: "draft_only"
+    });
+  });
+
   it("accepts canonical Hana and Hamid identifiers at the API boundary", async () => {
     for (const [character, expectedName] of [["hana", "هانا"], ["hamid", "حمید"]] as const) {
       const { pool } = createMarketingPool("manager");
       const app = await createApp(pool);
       const response = await request(app).post("/marketing/agent/draft")
         .query({ tenantId })
+        .set("Idempotency-Key", "draft-test-" + randomUUID())
         .send({ productId, channel: "instagram", character });
       expect(response.status).toBe(200);
       expect(response.body.draft.character).toBe(character);
+      expect(response.body.draft.characterName).toBe(expectedName);
+    }
+  });
+
+  it("maps legacy persona aliases to canonical public persona identifiers", async () => {
+    for (const [alias, canonical, expectedName] of [
+      ["rina", "hana", "هانا"],
+      ["ario", "hamid", "حمید"]
+    ] as const) {
+      const { pool } = createMarketingPool("manager");
+      const app = await createApp(pool);
+      const response = await request(app).post("/marketing/agent/draft")
+        .query({ tenantId })
+        .set("Idempotency-Key", "draft-test-" + randomUUID())
+        .send({ productId, channel: "instagram", character: alias });
+      expect(response.status).toBe(200);
+      expect(response.body.draft.character).toBe(canonical);
       expect(response.body.draft.characterName).toBe(expectedName);
     }
   });
@@ -210,6 +355,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = await createApp(pool);
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "instagram", character: "ario" });
 
     expect(response.status).toBe(200);
@@ -225,6 +371,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = await createApp(pool);
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "instagram" });
 
     expect(response.status).toBe(404);
@@ -239,6 +386,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = await createApp(pool);
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId: foreignTenantId })
+      .set("Idempotency-Key", "draft-test-" + randomUUID())
       .send({ productId, channel: "instagram" });
 
     expect(response.status).toBe(404);
@@ -260,6 +408,10 @@ describe("RINOVYX marketing agent API boundary", () => {
       leads: 4,
       customers: 2,
       attributedOrders: 3,
+      landingViews: 120,
+      uniqueVisitors: 85,
+      signupCompletions: 12,
+      growthOrderEvents: 7,
       recordedOrderValueMinorUnits: null,
       currencyCode: null,
       recordedOrderValuesByCurrency: [
@@ -284,16 +436,15 @@ describe("RINOVYX marketing agent API boundary", () => {
       metrics: { leads: 4, customers: 2, convertedLeads: 2, attributedOrders: 3 }
     });
     expect(response.body.analysis.findings).toHaveLength(1);
-    expect(response.body.recovery).toMatchObject({
-      capability: "recovery",
-      mode: "local_rules_no_external_ai",
-      unconvertedLeadCount: 2,
-      taskCreated: false,
-      messageSent: false
-    });
-    expect(response.body.recovery.suggestionEndpoint).toBe("/marketing/agent/recovery/suggest");
+    expect(response.body).not.toHaveProperty("recovery");
     expect(response.body.limitations.join(" ")).toContain("پرداخت قطعی");
     expect(statements.some(sql => sql.includes("WITH campaign_scope AS"))).toBe(true);
+    const performanceQuery = statements.find(sql => sql.includes("WITH campaign_scope AS")) ?? "";
+    expect(performanceQuery).toContain("JOIN rinovyx_growth_attribution_events event");
+    expect(performanceQuery).toContain("growth_link.tenant_id = $1");
+    expect(performanceQuery).toContain("growth_link.link_kind = 'campaign'");
+    expect(performanceQuery).toContain("event.occurred_at >= COALESCE(campaign.starts_at, campaign.created_at)");
+    expect(response.body.limitations.join(" ")).toContain("اثبات‌کننده علاقه یا خرید نیست");
     expect(statements.at(-1)).toBe("COMMIT");
   });
 });

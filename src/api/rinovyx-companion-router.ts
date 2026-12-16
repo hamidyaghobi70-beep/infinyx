@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { rateLimit, type Store } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit, type Store } from "express-rate-limit";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { respondLocally } from "../core/rinovyx-companion/local-responder.js";
 
@@ -31,7 +31,11 @@ export function createRinovyxCompanionRouter(rateLimitStore?: Store): Router {
     limit: 30,
     // Key by the verified internal account ID so family members sharing one IP do not share a quota.
     // The parent /api middleware authenticates the request before this router is reached.
-    keyGenerator: request => getAuthenticatedPrincipal(request)?.userId ?? request.ip ?? "unknown",
+    keyGenerator: request => {
+      const principal = getAuthenticatedPrincipal(request);
+      if (principal) return "user:" + principal.userId;
+      return "ip:" + (request.ip ? ipKeyGenerator(request.ip) : "unknown");
+    },
     standardHeaders: "draft-8",
     legacyHeaders: false,
     ...(rateLimitStore ? { store: rateLimitStore } : {}),

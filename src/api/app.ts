@@ -19,6 +19,11 @@ export interface ApiAppOptions {
   /** Restrict every route except /health for a dedicated demo-only Render service. */
   readonly demoOnly?: boolean;
   readonly publicRouter?: Router;
+  /** Optional scoped API-key gateway. Authentication runs before its bounded JSON parser. */
+  readonly agenticPublicApi?: {
+    readonly middleware: Router;
+    readonly router: Router;
+  };
   readonly authenticatedApi?: {
     readonly middleware: RequestHandler;
     readonly router: Router;
@@ -190,6 +195,13 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   // The BFF owns its raw request boundary and must reject unexpected bodies
   // before the general-purpose JSON parser can consume them.
   if (options.securityBff) application.use(options.securityBff);
+  // External agentic API keys are verified before parsing their bounded body.
+  // This gateway is optional and remains disabled unless explicitly composed.
+  if (options.agenticPublicApi) {
+    application.use("/v1", options.agenticPublicApi.middleware);
+    application.use("/v1", express.json({ limit: "32kb", strict: true }), options.agenticPublicApi.router);
+  }
+
   // Public storefront endpoints are intentionally unauthenticated. Mount them
   // after the security BFF's raw boundary, but before the authenticated /api
   // session gate. Parse only their JSON bodies here; protected API bodies remain

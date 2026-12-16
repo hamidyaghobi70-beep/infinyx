@@ -42,6 +42,16 @@ describe("RINOVYX PostgreSQL schema readiness", () => {
     expect(requiredTables).toContain("orders");
     expect(requiredTables).toContain("platform_staff_accounts");
     expect(requiredTables).toContain("rinovyx_merchant_service_suspensions");
+    expect(requiredTables).toContain("rinovyx_ai_provider_budget_policy");
+    expect(requiredTables).toContain("rinovyx_ai_provider_usage_reservations");
+    expect(requiredTables).toContain("rinovyx_ai_provider_usage_events");
+    expect(requiredTables).toContain("rinovyx_ai_provider_cost_observations");
+    expect(requiredTables).toContain("rinovyx_agentic_engine_operations");
+    expect(requiredTables).toContain("rinovyx_agentic_engine_operation_events");
+    expect(requiredTables).toContain("rinovyx_agentic_engine_quota_policies");
+    expect(requiredTables).toContain("rinovyx_agentic_engine_quota_usage");
+    expect(requiredTables).toContain("rinovyx_agentic_api_keys");
+    expect(requiredTables).toContain("rinovyx_agentic_api_key_events");
     expect(requiredTables).not.toContain("session_refresh_reservations");
   });
 
