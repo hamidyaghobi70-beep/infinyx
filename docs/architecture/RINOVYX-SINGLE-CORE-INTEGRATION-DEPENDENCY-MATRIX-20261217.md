@@ -95,3 +95,12 @@ The first identity slice now adds:
 - `test/core/rinovyx-character-contract.test.ts` and updated `test/api/rinovyx-companion-router.test.ts`: cover the three identities, legacy mapping, separation of marketing from companion, and non-privileged character boundaries.
 
 This is an incremental API compatibility change, not a full shared runtime integration. The local responder still uses an internal legacy Ario selector behind the route adapter; that internal name is intentionally not exposed as the canonical product identity. Tests have been authored but have not yet been executed in this environment. CI on the stacked draft PR is the next verification gate.
+
+
+## Compatibility and security verification corrections
+
+- The canonical marketing identifier remains the repository's established `hanieh` value to avoid breaking persisted selectors and existing API/test contracts. `haniyeh` and `hana` are accepted as compatibility aliases; `ario` resolves to `hamid`.
+- Canonical character profiles are frozen at runtime, and profile selection remains non-authoritative for identity and permissions.
+- CI was expanded to include the `fix/rinovyx-*` and `work/rinovyx-*` branch families so stacked Core work receives the same verification workflow.
+- CI inspection exposed an existing critical development-dependency advisory: Vite 7.3.7 is affected by GHSA-p4f5-76q4-ffq7. The dependency and lockfile are updated to Vite 7.3.8, the fixed release, without a major-version change.
+- The first full unit/API run on the earlier identity spelling found four pre-existing marketing contract assertions that require the established `hanieh` identifier. The canonical contract has been corrected to preserve that compatibility. The corrected head still requires a fresh CI run before validation.
