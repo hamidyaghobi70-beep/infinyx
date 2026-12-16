@@ -2,6 +2,7 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import {
   normalizeProductImage,
+  readSupportedSourceWebpDimensions,
   type ImageCodec,
   type ImageCodecPipeline
 } from "../../src/rinovyx/images/product-image-engine.js";
@@ -76,6 +77,29 @@ describe("RINOVYX image engine — native sharp integration", () => {
       expect(output.height).toBe(80);
       expect(normalized.byteSize).toBeLessThanOrEqual(5 * 1024 * 1024);
     }
+  });
+
+  it("accepts a real metadata-bearing WebP source and strips metadata from canonical output", async () => {
+    const source = await sharp({
+      create: {
+        width: 64,
+        height: 48,
+        channels: 3,
+        background: { r: 45, g: 100, b: 175 }
+      }
+    }).webp().withMetadata({ orientation: 1 }).toBuffer();
+
+    const sourceMetadata = await sharp(source).metadata();
+    expect(sourceMetadata.format).toBe("webp");
+    expect(sourceMetadata.exif ?? sourceMetadata.icc).toBeTruthy();
+    expect(readSupportedSourceWebpDimensions(source)).toEqual({ width: 64, height: 48 });
+
+    const normalized = await normalizeProductImage(source, sharpCodec);
+    const outputMetadata = await sharp(normalized.bytes).metadata();
+    expect(outputMetadata.format).toBe("webp");
+    expect(outputMetadata.exif).toBeUndefined();
+    expect(outputMetadata.icc).toBeUndefined();
+    expect(outputMetadata.xmp).toBeUndefined();
   });
 
   it("rejects a native-decoded image exceeding the 40-megapixel ceiling", async () => {
