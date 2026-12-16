@@ -317,6 +317,34 @@ describe("server shutdown runtime", () => {
     expect(setup.listen).not.toHaveBeenCalled();
   });
 
+  it("waits for the post-start host hook before draining Core after a shutdown signal", async () => {
+    const entered = deferred();
+    const release = deferred();
+    const setup = fixture({
+      onCoreStarted: async () => {
+        entered.resolve();
+        await release.promise;
+      }
+    });
+
+    const starting = setup.start();
+    await entered.promise;
+
+    setup.fakeProcess.emit("SIGTERM");
+    await Promise.resolve();
+    expect(setup.core.stop).not.toHaveBeenCalled();
+    expect(setup.listen).not.toHaveBeenCalled();
+
+    release.resolve();
+    const runtime = await starting;
+    await runtime.shutdown();
+
+    expect(setup.core.stop).toHaveBeenCalledOnce();
+    expect(setup.exit).toHaveBeenCalledOnce();
+    expect(setup.exit).toHaveBeenCalledWith(0);
+    expect(setup.listen).not.toHaveBeenCalled();
+  });
+
   it("does not invoke the real process exit in tests", async () => {
     const setup = fixture();
     const runtime = await setup.start();
