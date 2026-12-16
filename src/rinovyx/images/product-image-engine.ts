@@ -2,6 +2,8 @@ import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { fork, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 
 export const RINOVYX_IMAGE_LIMITS = Object.freeze({
   maxConcurrentProcessing: 2,
@@ -268,7 +270,15 @@ function normalizeProductImageIsolated(input: Buffer): Promise<CanonicalProductI
   }, RINOVYX_IMAGE_LIMITS.libvipsTimeoutMs);
 
   try {
-    const workerPath = fileURLToPath(new URL("./product-image-worker.js", import.meta.url));
+    const colocatedWorkerPath = fileURLToPath(new URL("./product-image-worker.js", import.meta.url));
+    const builtWorkerPath = resolve(process.cwd(), "dist/rinovyx/images/product-image-worker.js");
+    const workerPath = existsSync(colocatedWorkerPath)
+      ? colocatedWorkerPath
+      : existsSync(builtWorkerPath)
+        ? builtWorkerPath
+        : null;
+    if (!workerPath) throw new Error("RINOVYX_IMAGE_WORKER_ARTIFACT_MISSING");
+
     const workerEnvironment: NodeJS.ProcessEnv = { VIPS_CONCURRENCY: "1" };
     for (const key of [
       "PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "TMPDIR", "HOME",
