@@ -23,6 +23,7 @@ interface ProductContextRow {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const CHANNELS = new Set<RinovyxMarketingChannel>(["instagram", "website", "referral", "offline"]);
+const SELLER_GOALS = new Set(["awareness", "consideration", "purchase_intent"]);
 
 function tenantSelector(request: Request, response: Response): string | null {
   const value = request.query.tenantId;
@@ -75,9 +76,11 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       return;
     }
     const input = body as Record<string, unknown>;
-    if (Object.keys(input).some(key => !["productId", "channel"].includes(key)) ||
+    if (Object.keys(input).some(key => !["productId", "channel", "sellerGoal"].includes(key)) ||
         typeof input.productId !== "string" || !UUID.test(input.productId) ||
-        typeof input.channel !== "string" || !CHANNELS.has(input.channel as RinovyxMarketingChannel)) {
+        typeof input.channel !== "string" || !CHANNELS.has(input.channel as RinovyxMarketingChannel) ||
+        (input.sellerGoal !== undefined &&
+          (typeof input.sellerGoal !== "string" || !SELLER_GOALS.has(input.sellerGoal)))) {
       response.status(400).json({ error: "invalid_marketing_agent_fields" });
       return;
     }
