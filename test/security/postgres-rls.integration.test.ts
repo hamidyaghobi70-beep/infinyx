@@ -1892,9 +1892,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(order.status, JSON.stringify(order.body)).toBe(201);
       const orderId = order.body.orderId as string;
 
-      const reservation = await withTenantTransaction(createTenantSqlPool(appPool), principal, tenantA,
-        transaction => capability.port.reserveOrderInventory(transaction, principal, orderId));
-      expect(reservation).toBe("reserved");
+      const confirmed = await request(app).post(`/store/orders/${orderId}/confirm`)
+        .query({ tenantId: tenantA }).send({});
+      expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+      expect(confirmed.body).toEqual({ status: "confirmed" });
 
       const beforeCancel = await adminPool.query<{ stock_quantity: number }>(
         "SELECT stock_quantity FROM products WHERE tenant_id = $1 AND product_id = $2::uuid",
