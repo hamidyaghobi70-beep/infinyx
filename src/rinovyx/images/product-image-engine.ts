@@ -34,7 +34,7 @@ export interface ImageCodec {
   (input: Buffer, options: {
     failOn: "warning";
     limitInputPixels: number;
-    animated: false;
+    animated: true;
     sequentialRead: true;
   }): ImageCodecPipeline;
 }
@@ -106,7 +106,7 @@ export async function normalizeProductImage(
     pipeline = codec(input, {
       failOn: "warning",
       limitInputPixels: RINOVYX_IMAGE_LIMITS.maxInputPixels,
-      animated: false,
+      animated: true,
       sequentialRead: true
     });
     metadata = await pipeline.metadata();
@@ -168,7 +168,7 @@ export async function normalizeProductImage(
     outputMetadata = await codec(output, {
       failOn: "warning",
       limitInputPixels: RINOVYX_IMAGE_LIMITS.maxInputPixels,
-      animated: false,
+      animated: true,
       sequentialRead: true
     }).metadata();
   } catch {
@@ -176,6 +176,8 @@ export async function normalizeProductImage(
   }
   if (outputMetadata.format !== "webp" ||
       !validDimensions(outputMetadata.width, outputMetadata.height) ||
+      outputMetadata.width! > RINOVYX_IMAGE_LIMITS.maxOutputWidth ||
+      outputMetadata.height! > RINOVYX_IMAGE_LIMITS.maxOutputHeight ||
       (outputMetadata.pages ?? 1) !== 1) {
     throw new ProductImageRejectedError("decode_failed");
   }
