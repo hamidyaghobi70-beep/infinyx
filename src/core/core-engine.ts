@@ -94,7 +94,7 @@ function snapshotEventBusPort(value: unknown): EventBusPort {
   const publish = captureEventBusMethod(value, "publish") as EventBusPort["publish"];
   const publishIfSubscribed = captureEventBusMethod(value, "publishIfSubscribed", true);
   const hasSubscribers = captureEventBusMethod(value, "hasSubscribers", true);
-  const closeAndDrain = captureEventBusMethod(value, "closeAndDrain", true);
+  const closeAndDrain = captureEventBusMethod(value, "closeAndDrain") as EventBusPort["closeAndDrain"];
   return Object.freeze({
     subscribe: <TPayload>(type: string, handler: EventHandler<TPayload>) =>
       Reflect.apply(subscribe, value, [type, handler]) as () => void,
@@ -108,10 +108,7 @@ function snapshotEventBusPort(value: unknown): EventBusPort {
       ? { hasSubscribers: (type: string) =>
           Reflect.apply(hasSubscribers, value, [type]) as boolean }
       : {}),
-    ...(closeAndDrain
-      ? { closeAndDrain: () =>
-          Reflect.apply(closeAndDrain, value, []) as Promise<void> }
-      : {})
+    closeAndDrain: () => Reflect.apply(closeAndDrain, value, []) as Promise<void>
   });
 }
 
@@ -357,11 +354,10 @@ export class CoreEngine {
     this.shutdownController.abort("core_shutdown");
     const protectedOperationDrain = this.protectedOperationExecutor.closeAdmissionAndDrain();
     // Close event admission synchronously with protected-operation admission.
-    // Custom EventBus adapters without this optional lifecycle capability remain
-    // responsible for their own delivery-drain guarantees.
+    // EventBusPort requires an explicit drain capability; no silent no-op fallback.
     let eventDispatchDrain: Promise<void>;
     try {
-      eventDispatchDrain = this.events.closeAndDrain?.() ?? Promise.resolve();
+      eventDispatchDrain = this.events.closeAndDrain();
     } catch (error) {
       eventDispatchDrain = Promise.reject(error);
     }
@@ -377,7 +373,7 @@ export class CoreEngine {
   private async closeEventBusWithinDeadline(deadlineAt: number): Promise<void> {
     let drain: Promise<void>;
     try {
-      drain = this.events.closeAndDrain?.() ?? Promise.resolve();
+      drain = this.events.closeAndDrain();
     } catch (error) {
       throw error;
     }
