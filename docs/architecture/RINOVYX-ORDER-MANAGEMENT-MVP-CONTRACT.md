@@ -31,6 +31,9 @@ All routes require the authenticated API boundary and a tenant selector. Tenant 
 - `confirmed -> cancelled`
 - Fulfilled and cancelled are terminal.
 - Confirmed Order business fields and item snapshots are immutable. Cancellation preserves the record and its snapshots.
+- Confirmation reserves tracked Product stock atomically with the lifecycle transition. A tracked product's stock is reduced once and recorded in the tenant-scoped reservation and inventory-event ledgers.
+- Cancellation of a draft or confirmed Order releases any active tracked-stock reservations exactly once in the same tenant transaction. The release restores quantities and appends inventory evidence; repeated cancellation cannot duplicate restoration.
+- Products with `stock_quantity = NULL` retain the existing untracked/unlimited-stock behavior and do not create stock reservations. Archived or inactive products remain unavailable after a reservation is released.
 
 ## Permissions
 - Read: `order.read`
@@ -41,7 +44,7 @@ All routes require the authenticated API boundary and a tenant selector. Tenant 
 The existing role matrix remains default-deny; viewer can read, manager can manage, editor can create/update but cannot cancel unless separately granted by policy.
 
 ## Explicit non-goals and operational limits
-- No payment credentials, gateway, refunds, commission, payout, settlement, inventory deduction, automated notifications, or external integrations.
+- No payment credentials, gateway, refunds, commission, payout, settlement, automated notifications, or external integrations. Stock reservation is limited to the tracked inventory lifecycle described above.
 - Reports may describe recorded Order totals only; they must not call them collected revenue or profit.
 - Migration 026 is source-only until separately approved and applied to a database.
 - The router is not mounted in the default runtime. No public deployment or customer-data use is implied by this contract.

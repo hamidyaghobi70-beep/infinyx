@@ -800,30 +800,36 @@ export function createRinovyxOrderRouter(
             );
           }
           if (action === "cancel") {
-            const reservations = await tx.query<{ product_id: string; quantity: number }>(
-              "SELECT product_id::text AS product_id, quantity FROM rinovyx_order_stock_reservations WHERE tenant_id = $1 AND order_id = $2::uuid AND released_at IS NULL ORDER BY product_id ASC FOR UPDATE",
-              [tenantId, orderId]
-            );
-            for (const reservation of reservations) {
-              const products = await tx.query<{
-                stock_quantity: number | null;
-                availability_status: "active" | "out_of_stock" | "inactive";
-                archived_at: Date | string | null;
-              }>(
-                "SELECT stock_quantity, availability_status, archived_at FROM products WHERE tenant_id = $1 AND product_id = $2::uuid FOR UPDATE",
-                [tenantId, reservation.product_id]
+            if (orderInventoryCapability) {
+              const release = await orderInventoryCapability.releaseOrderInventory(tx, principal, orderId);
+              if (release === "not_found") return "not_found" as const;
+              if (release === "not_cancellable") return "not_transitionable" as const;
+            } else {
+              const reservations = await tx.query<{ product_id: string; quantity: number }>(
+                "SELECT product_id::text AS product_id, quantity FROM rinovyx_order_stock_reservations WHERE tenant_id = $1 AND order_id = $2::uuid AND released_at IS NULL ORDER BY product_id ASC FOR UPDATE",
+                [tenantId, orderId]
               );
-              const product = products[0];
-              if (!product || product.stock_quantity === null) throw new TenantPersistenceError();
-              const restoredQuantity = product.stock_quantity + reservation.quantity;
-              if (!Number.isSafeInteger(restoredQuantity) || restoredQuantity > 2147483647) throw new TenantPersistenceError();
-              const restoredStatus = product.archived_at !== null ? "inactive" : restoredQuantity > 0 ? "active" : "out_of_stock";
-              await tx.query("UPDATE products SET stock_quantity = $1, availability_status = $2, updated_at = now() WHERE tenant_id = $3 AND product_id = $4::uuid",
-                [restoredQuantity, restoredStatus, tenantId, reservation.product_id]);
-              await tx.query("INSERT INTO rinovyx_inventory_events (event_id, tenant_id, product_id, actor_user_id, previous_stock_quantity, new_stock_quantity, previous_availability_status, new_availability_status, reason) VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, 'order_release')",
-                [randomUUID(), tenantId, reservation.product_id, principal.userId, product.stock_quantity, restoredQuantity, product.availability_status, restoredStatus]);
-              await tx.query("UPDATE rinovyx_order_stock_reservations SET released_at = now() WHERE tenant_id = $1 AND order_id = $2::uuid AND product_id = $3::uuid AND released_at IS NULL",
-                [tenantId, orderId, reservation.product_id]);
+              for (const reservation of reservations) {
+                const products = await tx.query<{
+                  stock_quantity: number | null;
+                  availability_status: "active" | "out_of_stock" | "inactive";
+                  archived_at: Date | string | null;
+                }>(
+                  "SELECT stock_quantity, availability_status, archived_at FROM products WHERE tenant_id = $1 AND product_id = $2::uuid FOR UPDATE",
+                  [tenantId, reservation.product_id]
+                );
+                const product = products[0];
+                if (!product || product.stock_quantity === null) throw new TenantPersistenceError();
+                const restoredQuantity = product.stock_quantity + reservation.quantity;
+                if (!Number.isSafeInteger(restoredQuantity) || restoredQuantity > 2147483647) throw new TenantPersistenceError();
+                const restoredStatus = product.archived_at !== null || product.availability_status === "inactive" ? "inactive" : restoredQuantity > 0 ? "active" : "out_of_stock";
+                await tx.query("UPDATE products SET stock_quantity = $1, availability_status = $2, updated_at = now() WHERE tenant_id = $3 AND product_id = $4::uuid",
+                  [restoredQuantity, restoredStatus, tenantId, reservation.product_id]);
+                await tx.query("INSERT INTO rinovyx_inventory_events (event_id, tenant_id, product_id, actor_user_id, previous_stock_quantity, new_stock_quantity, previous_availability_status, new_availability_status, reason) VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, 'order_release')",
+                  [randomUUID(), tenantId, reservation.product_id, principal.userId, product.stock_quantity, restoredQuantity, product.availability_status, restoredStatus]);
+                await tx.query("UPDATE rinovyx_order_stock_reservations SET released_at = now() WHERE tenant_id = $1 AND order_id = $2::uuid AND product_id = $3::uuid AND released_at IS NULL",
+                  [tenantId, orderId, reservation.product_id]);
+              }
             }
           }
           const column = action === "confirm" ? "confirmed_at" : action === "fulfill" ? "fulfilled_at" : "cancelled_at";
@@ -843,7 +849,8 @@ export function createRinovyxOrderRouter(
           return "updated" as const;
         }
       }).then(result => {
-        if (result === "empty") response.status(409).json({ error: "order_requires_items" });
+        if (result === "not_found") response.status(404).json({ error: "order_not_found" });
+        else if (result === "empty") response.status(409).json({ error: "order_requires_items" });
         else if (result === "inventory_unavailable") response.status(409).json({ error: "order_product_unavailable" });
         else if (result === "not_draft") response.status(409).json({ error: "order_transition_not_allowed" });
         else if (result === "insufficient_stock") response.status(409).json({ error: "insufficient_stock" });
