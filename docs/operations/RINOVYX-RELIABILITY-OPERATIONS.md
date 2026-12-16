@@ -21,7 +21,7 @@ This document describes the operational contract implemented in the repository a
 | `GET /health/live` | Explicit process liveness | 200 while the HTTP process can answer |
 | `GET /health/ready` | Dependency readiness | 200 only when an injected readiness check resolves; otherwise 503 |
 
-Readiness is deliberately fail-closed. `createApiApp({ readinessCheck })` must be wired by the runtime owner to bounded dependency checks before a platform uses `/health/ready` for traffic admission. The API factory does not guess that PostgreSQL is ready. Probe failures return a generic response and never expose the underlying error.
+Readiness is deliberately fail-closed. The authenticated server runtime wires `readinessCheck` to a fresh `SELECT 1` on the application PostgreSQL pool for each `/health/ready` request. Pool connection and statement timeouts are bounded by the central pool configuration. Other API factory consumers that do not provide a probe remain not-ready by default. Probe failures return a generic response and never expose the underlying error.
 
 The current default server still serves the legacy `/health` response. Do not configure an orchestrator to interpret that endpoint as database readiness.
 
