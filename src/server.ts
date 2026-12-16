@@ -21,7 +21,7 @@ const config = loadConfig();
 const core = createPrivateAlphaCore(config.AUDIT_DB_PATH);
 let apiApp = defaultApp;
 let closePostgresPool: (() => Promise<void>) | undefined;
-let rinovyxCapabilityModules: readonly CoreModule[] = [];
+let rinovyxCoreModules: readonly CoreModule[] = [];
 
 try {
   if (config.RINOVYX_AUTHENTICATED_API_ENABLED) {
@@ -75,11 +75,13 @@ try {
       dependencies: ["audit-persistence"],
       stop: () => closePostgresPool!()
     });
-    rinovyxCapabilityModules = createRinovyxBusinessReadinessModules(pool);
-    for (const module of rinovyxCapabilityModules) {
+    rinovyxCoreModules = [
+      ...createRinovyxBusinessReadinessModules(pool),
+      sellerStoreCapability.module
+    ];
+    for (const module of rinovyxCoreModules) {
       core.register(module);
     }
-    core.register(sellerStoreCapability.module);
   }
 
   await startServerRuntime({
@@ -96,7 +98,7 @@ try {
     shutdownBudgetMs: 30_000,
     ...(config.RINOVYX_AUTHENTICATED_API_ENABLED ? {
       onCoreStarted: async () => {
-        for (const module of rinovyxCapabilityModules) {
+        for (const module of rinovyxCoreModules) {
           await core.events.publish("rinovyx.core.capability.ready", {
             moduleId: module.id,
             version: module.version
