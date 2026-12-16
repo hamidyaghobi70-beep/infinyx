@@ -137,7 +137,10 @@ function createSellerPaymentAttestationPool() {
   };
 }
 
-async function appWithPool(\n  pool: unknown, orderReadCapability?: RinovyxOrderReadCapabilityPort,\n  orderDraftCapability?: RinovyxOrderDraftCapabilityPort\n) {
+async function appWithPool(
+  pool: unknown, orderReadCapability?: RinovyxOrderReadCapabilityPort,
+  orderDraftCapability?: RinovyxOrderDraftCapabilityPort
+) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
     audience: "infinyx-test",
