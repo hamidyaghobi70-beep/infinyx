@@ -333,7 +333,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(crossTenantUpload.body).toEqual({ error: "product_not_found" });
       expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "GET", "PUT", "HEAD", "GET", "DELETE", "PUT", "HEAD", "GET", "DELETE", "PUT", "HEAD", "DELETE", "GET", "GET", "GET"]);
 
-      for (let attempt = 0; attempt < 6; attempt += 1) {
+      for (let attempt = 0; attempt < 5; attempt += 1) {
         const rateLimitWarmup = await request(app)
           .post(`/store/products/${productId}/image`)
           .query({ tenantId: tenantA })
