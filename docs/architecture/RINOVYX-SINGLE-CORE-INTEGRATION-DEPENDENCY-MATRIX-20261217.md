@@ -84,3 +84,14 @@ The marketing feature remains one bounded V1 capability. Do not create a planner
 ## Safety and scope
 
 No production or staging database was accessed. No migration was executed. No deployment, merge, release, branch deletion, secret change, or paid provider activation was performed. The candidate branch is for review and continued engineering only.
+
+
+## Implemented on this working branch
+
+The first identity slice now adds:
+
+- `src/core/rinovyx-character-contract.ts`: canonical `hamid`, `haniyeh`, and `rina` profile registry, explicit historical selector aliases (`ario` → `hamid`, `hana` → `haniyeh`), virtual-character disclosure, and a host-only authorization declaration.
+- `src/api/rinovyx-companion-router.ts`: accepts canonical `hamid` while retaining `ario` as a request compatibility alias; responses identify Hamid canonically. Haniyeh remains outside the companion endpoint because marketing is a separate bounded capability.
+- `test/core/rinovyx-character-contract.test.ts` and updated `test/api/rinovyx-companion-router.test.ts`: cover the three identities, legacy mapping, separation of marketing from companion, and non-privileged character boundaries.
+
+This is an incremental API compatibility change, not a full shared runtime integration. The local responder still uses an internal legacy Ario selector behind the route adapter; that internal name is intentionally not exposed as the canonical product identity. Tests have been authored but have not yet been executed in this environment. CI on the stacked draft PR is the next verification gate.
