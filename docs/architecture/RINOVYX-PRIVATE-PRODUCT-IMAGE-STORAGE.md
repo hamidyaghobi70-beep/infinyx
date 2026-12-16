@@ -1,63 +1,69 @@
-# RINOVYX Private Product Image Storage
+# RINOVYX Private Product Image Engine
 
-## Scope
+## Scope and status
 
-This implementation adds authenticated seller API support and a seller-panel upload/preview control for one private image per product. Product images are not yet exposed on the public storefront.
+This branch implements the private product-image pipeline, authenticated seller API, and seller-panel upload/preview integration for one private image per product. Product images are not exposed by the public storefront.
 
-## API
+The production decoder is Sharp/libvips, executed in a disposable child process. Source images are decoded, EXIF-oriented, resized within 2048 × 2048 without enlargement, and re-encoded as canonical WebP (quality 84). Source metadata is stripped by canonical re-encoding.
+
+## Image processing contract
+
+- Accepted source formats: JPEG, PNG, and WebP only. The declared content type must match the detected file format.
+- Maximum request and decoded output size: 5 MiB.
+- Maximum source dimensions: 10,000 × 10,000, with a 40-megapixel ceiling.
+- Animated and multi-page images are rejected.
+- JPEG dimensions, PNG chunk structure/CRC, and WebP RIFF/chunk structure are checked before native decoding. WebP parsing validates dimensions, alpha signaling, frame properties, chunk order, reserved bits, and animation flags.
+- Native decoding and metadata parsing use a 15-second deadline. Production work runs in a killable child process; at most two image jobs are admitted concurrently per application process. A busy or timed-out worker returns a retryable 503 response.
+- Output is re-read by the decoder and structurally validated as canonical WebP. Persisted dimensions, byte size, and SHA-256 are derived from the verified output bytes.
+- The worker IPC boundary bounds and validates Base64 input/output and requires an acknowledgement before the child disconnects.
+
+## Authenticated API
 
 - `POST /api/store/products/:productId/image?tenantId=...`
-  - Requires the authenticated seller session, CSRF boundary, verified active tenant membership, and `product.update`.
-  - Accepts raw request bodies only for `image/jpeg`, `image/png`, or `image/webp`.
-  - Request body is capped at 5 MiB. The server rejects unsupported content encodings and returns 413 for oversized requests.
-  - The server checks file signatures, enforces a 40-megapixel dimension ceiling, validates PNG chunk checksums and basic WebP/JPEG structure; it does not yet fully decode and re-encode images. Do not treat these checks as a complete malware or polyglot defense.
-  - The browser never receives an upload URL. The server performs the short-lived signed PUT, then verifies object size and content type using a signed HEAD request.
-  - Only after storage verification does the server commit tenant-bound metadata and a SHA-256 digest under forced PostgreSQL RLS.
-  - Uploaded objects are written with private no-store cache metadata. Replacing an image commits the new object reference before attempting best-effort deletion of the previous private object.
+  - Requires an authenticated seller session, the normal CSRF boundary, active tenant authorization, and `product.update`.
+  - Accepts raw JPEG/PNG/WebP bodies only; request inflation is disabled and the body limit is 5 MiB.
+  - Verifies that the product belongs to the active tenant and is not archived before processing.
+  - The browser never receives an object-storage URL. The server performs a short-lived signed PUT with private no-store metadata, then verifies HEAD metadata and reads the exact object bytes back through a signed GET.
+  - Before upload, the server registers a tenant-scoped cleanup intent. Only after storage readback, SHA-256, MIME, and canonical WebP checks succeed does the server transactionally update the image pointer and remove the upload intent.
+  - Replacing an image queues the previous object for durable deletion in the same database transaction as the pointer update.
 - `GET /api/store/products/:productId/image?tenantId=...`
-  - Requires `product.read` and active tenant authorization.
-  - The server uses an internal 120-second signed GET, verifies the downloaded size, MIME signature, and SHA-256 digest against database metadata, then streams the bytes through the authenticated API with `Cache-Control: no-store`, `nosniff`, and same-origin resource policy. The signed storage URL is never returned to the browser.
+  - Requires an authenticated seller session, active tenant authorization, and `product.read`.
+  - Uses a short-lived internal signed GET; validates declared and actual byte lengths, content type, SHA-256, and canonical WebP structure before returning bytes.
+  - Streams only through the authenticated API with `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, a restrictive sandbox CSP, and same-origin resource policy. Provider URLs and object keys are not returned to the browser.
 
-## Seller panel
+## Private object-storage configuration
 
-- The product list offers JPEG/PNG/WebP upload with a 5 MiB client-side guard; the server remains authoritative for MIME signature, size, and image-structure validation.
-- Uploads use the authenticated same-origin API with the session CSRF token. The browser never receives a signed object-storage URL.
-- The product list previews images through the authenticated same-origin read endpoint. Missing images and unavailable storage fail closed and do not expose object keys or provider URLs.
-- Seller UI tests cover the accepted MIME types, size guard, CSRF header, private preview route, and explicit unavailable-storage messaging.
-
-## Required runtime configuration
-
-Set all five S3-compatible storage values in the private staging environment:
+Set the following values in the private staging/runtime environment:
 
 - `RINOVYX_OBJECT_STORAGE_ENDPOINT` — HTTPS endpoint origin, without a path, query, or fragment.
 - `RINOVYX_OBJECT_STORAGE_BUCKET` — private bucket name.
 - `RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID`
 - `RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY`
 - `RINOVYX_OBJECT_STORAGE_REGION`
-
-After independently verifying that the bucket has no public access policy or public ACL, the operator must also set:
-
 - `RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED=true`
 
-The confirmation flag is an operator rollout gate, not a technical proof of provider policy. Missing, partial, malformed, or unconfirmed configuration fails closed with HTTP 503. No credentials belong in source control, test fixtures, or client code.
+The confirmation flag is an operator rollout gate, not technical proof of the provider's bucket policy. The endpoint, credentials, region, and bucket are validated by the signer. Missing, partial, malformed, or unconfirmed configuration fails closed with HTTP 503. Credentials must never be committed to source control, test fixtures, or client code.
 
-## Database controls
+## Database isolation and cleanup lifecycle
 
-Migration 092 creates `rinovyx_private_product_images` with:
-- A composite tenant/product foreign key.
-- One image record per product.
-- JPEG/PNG/WebP content-type allowlist.
-- A 5 MiB metadata size ceiling and 32-byte SHA-256 constraint.
-- Forced row-level security bound to `app.tenant_id`.
-- No PUBLIC table privileges; the application role receives only SELECT, INSERT, and UPDATE.
+- Migration 092 creates the private image metadata table with a composite tenant/product foreign key, one image per product, content-type and size constraints, SHA-256 validation, and forced tenant RLS.
+- Migration 094 creates a separate forced-RLS cleanup outbox. New object uploads are registered as `uploading` with a 15-minute safety delay. Successful pointer commits remove the upload intent; interrupted uploads become eligible for cleanup after the delay.
+- Migration 095 adds an invoker-context, tenant-RLS-respecting trigger that queues object cleanup when image metadata rows are deleted. The trigger does not perform provider I/O inside the database transaction.
+- Replaced objects are queued transactionally with the new image pointer. Cleanup claims use row locks with `SKIP LOCKED`, a 60-second lease, bounded batches of five, and exponential retry backoff capped at one hour. Provider 404 is treated as already deleted.
+- Cleanup is currently drained opportunistically during authenticated image-upload requests. There is no independent cross-tenant scheduled sweeper in this implementation; if a tenant makes no later image uploads, eligible cleanup rows can remain pending. Do not interpret the outbox as proof of provider-side deletion until a drain succeeds.
 
-## Release gates still outstanding
+## Verification and release gates
 
-1. Add a trusted image decoder/re-encoder and test malformed, oversized-dimension, and polyglot samples before broad activation.
-2. Run provider-backed private staging tests against the actual bucket, including PUT/HEAD/GET/DELETE, metadata consistency, timeout, retry, and cleanup behavior.
-3. Independently inspect the bucket policy and verify anonymous access is denied.
-4. Add durable orphan-object reconciliation/lifecycle cleanup; current replacement and failure cleanup is best-effort.
-5. Add authenticated image rendering to the published storefront only after the backend, decoder, and provider acceptance gates pass.
-6. Keep production and public checkout closed until the existing RINOVYX release gates are satisfied.
+Automated coverage includes unit tests for parser and canonical-output edge cases, real Sharp integration tests for JPEG/PNG/WebP conversion, alpha preservation, EXIF orientation and metadata stripping, oversized dimensions and truncated inputs, isolated-worker IPC and lifecycle tests, API upload/read tests, and PostgreSQL tenant-RLS integration tests.
 
-No migration has been applied to any live database by this change, and no deployment or bucket configuration has been performed.
+The PostgreSQL RLS integration suite has verified the image upload/replace/read path and tenant isolation. CI also runs browser E2E and the isolated worker suite. A separate marketing PostgreSQL test failure is outside the image-engine scope and must not be changed as part of this work.
+
+Still outstanding before provider-backed acceptance or release:
+
+1. Run the live S3-compatible private-storage smoke against the actual staging bucket, including PUT, HEAD, signed GET, integrity checks, anonymous-read denial, and DELETE cleanup. This has not been verified by the skipped CI smoke job.
+2. Independently inspect the actual bucket policy/ACL and confirm anonymous access is denied. The environment confirmation flag alone is insufficient.
+3. Obtain an independent security review of the exact implementation and commit; a DeepSeek review has not yet been completed.
+4. Decide and implement an authorized scheduled cleanup mechanism if unattended cleanup across inactive tenants is required. Do not bypass tenant isolation or introduce a cross-tenant service role without an explicit architecture/security review.
+5. Keep public storefront image rendering, production activation, and public checkout closed until the existing release gates are satisfied.
+
+No live database migration, provider bucket configuration, deployment, or public storefront activation is performed by this branch change.
