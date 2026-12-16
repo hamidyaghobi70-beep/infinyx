@@ -19,7 +19,8 @@ import { isRinovyxProductCategoryCode } from "../core/rinovyx-product-categories
 import type {
   RinovyxSellerProductCreate,
   RinovyxSellerProductUpdate,
-  RinovyxSellerStoreCapabilityPort
+  RinovyxSellerStoreCapabilityPort,
+  RinovyxSellerStoreProfileUpdateField
 } from "../core/rinovyx-seller-store-capability.js";
 
 interface StoreProfileRow {
@@ -492,12 +493,29 @@ export function createRinovyxStoreRouter(
       permission: "tenant.settings.manage",
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        const assignments = updates.map((item, index) => `${item.column} = $${index + 1}`);
+        if (sellerStoreCapability) {
+          const fieldsByColumn: Record<string, RinovyxSellerStoreProfileUpdateField> = {
+            name: "name",
+            business_description: "businessDescription",
+            public_business_email: "publicBusinessEmail",
+            public_business_phone: "publicBusinessPhone",
+            website_url: "websiteUrl",
+            timezone: "timezone",
+            currency_code: "currencyCode",
+            currency_minor_unit_exponent: "currencyMinorUnitExponent"
+          };
+          return sellerStoreCapability.updateProfile(
+            transaction,
+            principal,
+            updates.map(item => ({ field: fieldsByColumn[item.column]!, value: item.value }))
+          );
+        }
+        const assignments = updates.map((item, index) => `${item.column} = ${index + 1}`);
         const values: unknown[] = updates.map(item => item.value);
         values.push(tenantId);
         const rows = await transaction.query<{ id: string }>(
           `UPDATE tenants SET ${assignments.join(", ")}
-            WHERE id = $${values.length} RETURNING id`,
+            WHERE id = ${values.length} RETURNING id`,
           values
         );
         if (rows.length !== 1) return false;
