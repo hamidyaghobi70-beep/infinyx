@@ -1,7 +1,7 @@
 # Memory boundary — Stage 4 controls and acceptance criteria
 
-Status: **proposal for review; reference implementation only.** Nothing in this document
-authorizes a persistent adapter, production use, merge, release, or deployment.
+Status: **reference implementation with an opt-in local SQLite adapter; not production-approved.**
+This document does not authorize production use, merge, release, or deployment.
 
 ## Scope
 
@@ -15,7 +15,13 @@ This change adds, without modifying the `MemoryPort` contract:
   isolation, policy authorization and audit around any `MemoryPort`.
 - `InMemoryMemoryStore` (`src/core/in-memory-memory-store.ts`): a non-durable reference
   backing store for tests and local composition.
+- `SQLiteVersionedMemoryStore` (`src/core/sqlite-memory-store.ts`): an opt-in, local,
+  single-Node-process persistent adapter with transactional compare-and-set (CAS). It stores
+  plaintext JSON and is not suitable for sensitive or production data.
 - `MemoryAccessError` (`src/core/memory-error.ts`): generic, non-leaking error type.
+- `VersionedMemoryPort` is an opt-in extension of the unchanged `MemoryPort`; its
+  `readVersioned`, `writeIf`, and `deleteIf` operations are exposed through
+  `GuardedMemoryPort` under the same policy and audit boundary.
 
 ## Trust model
 
@@ -72,8 +78,9 @@ For `read`, `write` and `delete`, in this order:
 
 ## Known limitations
 
-- `null` is a valid stored value and is indistinguishable from "missing" on read, as in the
-  `MemoryPort` contract.
+- `null` is a valid stored value and is indistinguishable from "missing" through legacy
+  `MemoryPort.read()`. `VersionedMemoryPort.readVersioned()` distinguishes a missing
+  address from a stored `null` value.
 - Values are JSON data. Types JSON cannot represent are converted by `JSON.stringify`
   (for example `Date` becomes a string, `NaN` becomes `null`); only non-serializable values
   are rejected.
@@ -87,7 +94,10 @@ For `read`, `write` and `delete`, in this order:
 - Audit publication awaits the dedicated sink up to `auditTimeoutMs`. Keep the sink fast and
   move slow work off the request path. Defaults are not based on load measurements; shorter
   deadlines can refuse legitimate slow work.
-- Concurrent writes to the same address are last-write-wins. No compare-and-set exists.
+- Unconditional legacy `write()` remains last-write-wins. Callers that need lost-update
+  protection must use `readVersioned()` followed by `writeIf()` or `deleteIf()`; the
+  compare and mutation are atomic in the SQLite adapter. The SQLite adapter is still
+  single-process and local, not a distributed concurrency primitive.
 - Audit events carry namespace and key (not values). Treat those as non-secret identifiers.
 
 ## Decisions required from the project owner before a persistent adapter

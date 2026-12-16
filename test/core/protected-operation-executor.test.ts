@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ProtectedOperationExecutor } from "../../src/core/protected-operation-executor.js";
 import { CoreEngine } from "../../src/core/core-engine.js";
 import type {
   PolicyDecision,
   PolicyRequest,
+  ProtectedOperationChildContext,
   ProtectedOperationHandle
 } from "../../src/core/contracts.js";
 
@@ -491,4 +493,531 @@ describe("ProtectedOperationExecutor", () => {
   });
 
 
+});
+
+describe("ProtectedOperationExecutor trust boundaries", () => {
+  it("rejects Proxy and accessor-backed registrations without invoking traps or getters", () => {
+    const engine = new CoreEngine();
+    let trapCalls = 0;
+    let getterCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("registration Proxy trap must not execute");
+    };
+    const proxied = new Proxy({
+      id: "records.proxy",
+      action: "record.read",
+      resource: "record:proxy",
+      validateInput: () => true,
+      handler: () => undefined
+    }, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    const accessor = Object.defineProperty({
+      action: "record.read",
+      resource: "record:accessor",
+      validateInput: () => true,
+      handler: () => undefined
+    }, "id", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return "records.accessor";
+      }
+    });
+    expect(() => engine.registerProtectedOperation(proxied as never)).toThrow(/non-Proxy data record/i);
+    expect(() => engine.registerProtectedOperation(accessor as never)).toThrow(/own enumerable data properties/i);
+    expect(trapCalls).toBe(0);
+    expect(getterCalls).toBe(0);
+  });
+
+  it("rejects Proxy and accessor-backed callers before policy evaluation", async () => {
+    const evaluate = vi.fn(async () => allow);
+    const { engine, operation } = makeEngine(evaluate);
+    await engine.initialize();
+    await engine.start();
+    let trapCalls = 0;
+    let getterCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("caller Proxy trap must not execute");
+    };
+    const proxied = new Proxy({ actorId: "caller-1" }, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    const accessor = Object.defineProperty({}, "actorId", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return "caller-1";
+      }
+    });
+    await expect(engine.protectedOperations.execute(operation, proxied as never, { value: "x" }))
+      .resolves.toMatchObject({ status: "denied" });
+    await expect(engine.protectedOperations.execute(operation, accessor as never, { value: "x" }))
+      .resolves.toMatchObject({ status: "denied" });
+    expect(trapCalls).toBe(0);
+    expect(getterCalls).toBe(0);
+    expect(evaluate).not.toHaveBeenCalled();
+    await engine.stop();
+  });
+
+  it("rejects Proxy, accessor-backed input, and unsafe options before policy evaluation", async () => {
+    const evaluate = vi.fn(async () => allow);
+    const { engine, operation } = makeEngine(evaluate);
+    await engine.initialize();
+    await engine.start();
+    let trapCalls = 0;
+    let getterCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("input Proxy trap must not execute");
+    };
+    const proxiedInput = new Proxy({ value: "x" }, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    const accessorInput = Object.defineProperty({}, "value", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return "x";
+      }
+    });
+    const proxiedOptions = new Proxy({}, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    await expect(engine.protectedOperations.execute(operation, { actorId: "caller-1" }, proxiedInput as never))
+      .resolves.toMatchObject({ status: "denied" });
+    await expect(engine.protectedOperations.execute(operation, { actorId: "caller-1" }, accessorInput as never))
+      .resolves.toMatchObject({ status: "denied" });
+    await expect(engine.protectedOperations.execute(operation, { actorId: "caller-1" }, { value: "x" }, proxiedOptions as never))
+      .resolves.toMatchObject({ status: "denied" });
+    expect(trapCalls).toBe(0);
+    expect(getterCalls).toBe(0);
+    expect(evaluate).not.toHaveBeenCalled();
+    await engine.stop();
+  });
+});
+
+describe("ProtectedOperationExecutor bounded registration and validation", () => {
+  it("fails closed when a runtime validator returns a Promise instead of true", async () => {
+    const evaluate = vi.fn(async () => allow);
+    const handler = vi.fn(async () => "should-not-run");
+    const engine = new CoreEngine({ policy: { evaluate } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.async-validator",
+      action: "record.read",
+      resource: "record:fixed",
+      validateInput: (() => Promise.resolve(true)) as unknown as (value: unknown) => value is { value: string },
+      handler
+    });
+    await ensureStarted(engine);
+    const result = await engine.protectedOperations.execute(
+      operation, { actorId: "caller-async-validator" }, { value: "x" }
+    );
+    expect(result).toMatchObject({ status: "denied" });
+    expect(evaluate).not.toHaveBeenCalled();
+    expect(handler).not.toHaveBeenCalled();
+    await engine.stop();
+  });
+
+  it("bounds operation registration and rejects malformed action metadata", () => {
+    const engine = new CoreEngine();
+    const definition = (id: string) => ({
+      id,
+      action: "record.read",
+      resource: "record:fixed",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: (value: string) => value
+    });
+    for (let index = 0; index < 1_024; index += 1) {
+      engine.registerProtectedOperation(definition(`records.operation-${index}`));
+    }
+    expect(() => engine.registerProtectedOperation(definition("records.operation-overflow")))
+      .toThrow(/capacity/i);
+    expect(() => engine.registerProtectedOperation({
+      ...definition("records.invalid-action"),
+      action: " record.read"
+    })).toThrow(/registration is invalid/i);
+    expect(() => engine.registerProtectedOperation({
+      ...definition("records.control-action"),
+      action: "record." + String.fromCharCode(0) + "read"
+    })).toThrow(/registration is invalid/i);
+  });
+});
+
+describe("ProtectedOperationExecutor capacity", () => {
+  it("bounds concurrent policy-and-handler admission and drains admitted requests", async () => {
+    const { engine, operation, handler } = makeEngine((_request, options) =>
+      new Promise<PolicyDecision>((resolve) => {
+        const signal = options?.signal;
+        if (!signal || signal.aborted) {
+          resolve(deny);
+          return;
+        }
+        signal.addEventListener("abort", () => resolve(deny), { once: true });
+      })
+    );
+    await ensureStarted(engine);
+    const pending = Array.from({ length: 256 }, (_, index) =>
+      engine.protectedOperations.execute(
+        operation,
+        { actorId: `capacity-${index}` },
+        { value: "x" }
+      )
+    );
+    const overflow = await engine.protectedOperations.execute(
+      operation,
+      { actorId: "capacity-overflow" },
+      { value: "x" }
+    );
+    expect(overflow).toMatchObject({ status: "denied", reason: expect.stringMatching(/capacity/i) });
+    await engine.stop();
+    const results = await Promise.all(pending);
+    expect(results).toHaveLength(256);
+    expect(results.every((result) => result.status === "denied")).toBe(true);
+    expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe("ProtectedOperationExecutor child activity lifecycle", () => {
+  it("drains detached and nested child activities before module cleanup", async () => {
+    let releaseNested!: () => void;
+    let signalNestedStarted!: () => void;
+    const nestedStarted = new Promise<void>((resolve) => { signalNestedStarted = resolve; });
+    let moduleStops = 0;
+    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    engine.register({
+      id: "child-resource-owner",
+      version: "1.0.0",
+      stop: () => { moduleStops += 1; }
+    });
+    const operation = engine.registerProtectedOperation({
+      id: "records.child-activity",
+      action: "record.write",
+      resource: "record:child-activity",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: (_value, context) => {
+        void context.runChild(async (childContext) => {
+          await childContext.runChild(() => new Promise<void>((resolve) => {
+            releaseNested = resolve;
+            signalNestedStarted();
+          }));
+        });
+        return "handler-returned";
+      }
+    });
+    await ensureStarted(engine);
+    const pending = engine.protectedOperations.execute(
+      operation, { actorId: "child-activity" }, "work"
+    );
+    await nestedStarted;
+
+    const stopping = engine.stop();
+    expect(moduleStops).toBe(0);
+    releaseNested();
+    await stopping;
+
+    expect(await pending).toEqual({ status: "executed", value: "handler-returned" });
+    expect(moduleStops).toBe(1);
+  });
+
+  it("reports detached child failure only after the child settles", async () => {
+    let rejectChild!: (error: Error) => void;
+    let signalChildStarted!: () => void;
+    const childStarted = new Promise<void>((resolve) => { signalChildStarted = resolve; });
+    let moduleStops = 0;
+    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    engine.register({
+      id: "child-failure-resource",
+      version: "1.0.0",
+      stop: () => { moduleStops += 1; }
+    });
+    const operation = engine.registerProtectedOperation({
+      id: "records.child-failure",
+      action: "record.write",
+      resource: "record:child-failure",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: (_value, context) => {
+        void context.runChild(() => new Promise<void>((_resolve, reject) => {
+          rejectChild = reject;
+          signalChildStarted();
+        }));
+        return "handler-returned";
+      }
+    });
+    await ensureStarted(engine);
+    const pending = engine.protectedOperations.execute(
+      operation, { actorId: "child-failure" }, "work"
+    );
+    await childStarted;
+
+    const stopping = engine.stop();
+    expect(moduleStops).toBe(0);
+    rejectChild(new Error("private child failure detail"));
+    await stopping;
+
+    expect(await pending).toEqual({
+      status: "failed",
+      reason: "Protected operation handler or child activity failed."
+    });
+    expect(moduleStops).toBe(1);
+  });
+
+  it("closes child registration scopes when their owning task settles", async () => {
+    let capturedContext: ProtectedOperationChildContext | undefined;
+    let lateChildStarted = false;
+    const { engine } = makeEngine();
+    const operation = engine.registerProtectedOperation({
+      id: "records.closed-child-scope",
+      action: "record.write",
+      resource: "record:closed-child-scope",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: (_value, context) => {
+        capturedContext = context;
+        return "finished";
+      }
+    });
+    await ensureStarted(engine);
+    await expect(engine.protectedOperations.execute(
+      operation, { actorId: "closed-child-scope" }, "work"
+    )).resolves.toEqual({ status: "executed", value: "finished" });
+    await expect(capturedContext?.runChild(() => {
+      lateChildStarted = true;
+    })).rejects.toThrow(/scope is already closed/i);
+    expect(lateChildStarted).toBe(false);
+    await engine.stop();
+  });
+
+  it("rejects child activity beyond the per-operation concurrency limit", async () => {
+    let releaseChildren!: () => void;
+    const childGate = new Promise<void>((resolve) => { releaseChildren = resolve; });
+    let signalRegistered!: () => void;
+    const registered = new Promise<void>((resolve) => { signalRegistered = resolve; });
+    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.child-limit",
+      action: "record.write",
+      resource: "record:bounded",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async (_input, context) => {
+        const children = Array.from({ length: 1_024 }, () =>
+          context.runChild(async () => childGate)
+        );
+        await expect(context.runChild(async () => undefined))
+          .rejects.toThrow(/concurrency limit/i);
+        signalRegistered();
+        await Promise.all(children);
+        return "bounded";
+      }
+    });
+    await ensureStarted(engine);
+
+    const pending = engine.protectedOperations.execute(
+      operation, { actorId: "child-limit" }, "ok"
+    );
+    await registered;
+    releaseChildren();
+    await expect(pending).resolves.toEqual({ status: "executed", value: "bounded" });
+    await engine.stop();
+  });
+
+  it("rejects child activity beyond the maximum nesting depth", async () => {
+    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.child-depth",
+      action: "record.write",
+      resource: "record:depth",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async (_input, context) => {
+        const descend = async (scope: ProtectedOperationChildContext, depth: number): Promise<void> => {
+          if (depth === 64) {
+            await expect(scope.runChild(async () => undefined)).rejects.toThrow(/nesting limit/i);
+            return;
+          }
+          await scope.runChild(async (childScope) => descend(childScope, depth + 1));
+        };
+        await descend(context, 0);
+        return "bounded";
+      }
+    });
+    await ensureStarted(engine);
+    await expect(engine.protectedOperations.execute(
+      operation, { actorId: "child-depth" }, "ok"
+    )).resolves.toEqual({ status: "executed", value: "bounded" });
+    await engine.stop();
+  });
+});
+
+describe("ProtectedOperationExecutor process-wide admission budgets", () => {
+  it("caps admitted operations across executor instances", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let signalAllStarted!: () => void;
+    const allStarted = new Promise<void>((resolve) => { signalAllStarted = resolve; });
+    let startedCount = 0;
+    const pending: Promise<unknown>[] = [];
+
+    for (let index = 0; index < 256; index += 1) {
+      const executor = new ProtectedOperationExecutor({ evaluate: async () => allow }, () => true);
+      const operation = executor.register({
+        id: `records.global-${index}`,
+        action: "record.write",
+        resource: "record:global",
+        validateInput: (value: unknown): value is undefined => value === undefined,
+        handler: async () => {
+          startedCount += 1;
+          if (startedCount === 256) signalAllStarted();
+          await gate;
+          return "complete";
+        }
+      });
+      pending.push(executor.execute(operation, { actorId: `global-${index}` }, undefined));
+    }
+    await allStarted;
+
+    const overflowExecutor = new ProtectedOperationExecutor({ evaluate: async () => allow }, () => true);
+    const overflowOperation = overflowExecutor.register({
+      id: "records.global-overflow",
+      action: "record.write",
+      resource: "record:global",
+      validateInput: (value: unknown): value is undefined => value === undefined,
+      handler: async () => "must-not-run"
+    });
+    await expect(overflowExecutor.execute(
+      overflowOperation, { actorId: "global-overflow" }, undefined
+    )).resolves.toMatchObject({ status: "denied", reason: expect.stringMatching(/concurrency limit/i) });
+
+    release();
+    const results = await Promise.all(pending);
+    expect(results).toHaveLength(256);
+    expect(results.every((result) => (result as { status?: string }).status === "executed")).toBe(true);
+  });
+
+  it("caps detached child work across executor instances and releases the budget on settlement", async () => {
+    let releaseChildren!: () => void;
+    const childGate = new Promise<void>((resolve) => { releaseChildren = resolve; });
+    let signalAllStarted!: () => void;
+    const allStarted = new Promise<void>((resolve) => { signalAllStarted = resolve; });
+    let startedCount = 0;
+    const parents: Promise<unknown>[] = [];
+
+    for (let index = 0; index < 4; index += 1) {
+      const executor = new ProtectedOperationExecutor({ evaluate: async () => allow }, () => true);
+      const operation = executor.register({
+        id: `records.child-global-${index}`,
+        action: "record.write",
+        resource: "record:child-global",
+        validateInput: (value: unknown): value is undefined => value === undefined,
+        handler: (_value, context) => {
+          for (let child = 0; child < 1_024; child += 1) {
+            void context.runChild(() => {
+              startedCount += 1;
+              if (startedCount === 4_096) signalAllStarted();
+              return childGate;
+            });
+          }
+          return "parent-returned";
+        }
+      });
+      parents.push(executor.execute(operation, { actorId: `child-parent-${index}` }, undefined));
+    }
+    await allStarted;
+
+    const overflowExecutor = new ProtectedOperationExecutor({ evaluate: async () => allow }, () => true);
+    const overflowOperation = overflowExecutor.register({
+      id: "records.child-global-overflow",
+      action: "record.write",
+      resource: "record:child-global",
+      validateInput: (value: unknown): value is undefined => value === undefined,
+      handler: async (_value, context) => {
+        await expect(context.runChild(() => undefined)).rejects.toThrow(/global child activity concurrency limit/i);
+        return "overflow-parent";
+      }
+    });
+    await expect(overflowExecutor.execute(
+      overflowOperation, { actorId: "child-overflow" }, undefined
+    )).resolves.toEqual({ status: "executed", value: "overflow-parent" });
+
+    releaseChildren();
+    const results = await Promise.all(parents);
+    expect(results).toHaveLength(4);
+    expect(results.every((result) => (result as { status?: string }).status === "executed")).toBe(true);
+
+    let retryCalls = 0;
+    const retryOperation = overflowExecutor.register({
+      id: "records.child-global-retry",
+      action: "record.write",
+      resource: "record:child-global",
+      validateInput: (value: unknown): value is undefined => value === undefined,
+      handler: async (_value, context) => {
+        await context.runChild(() => { retryCalls += 1; });
+        return "retried";
+      }
+    });
+    await expect(overflowExecutor.execute(
+      retryOperation, { actorId: "child-retry" }, undefined
+    )).resolves.toEqual({ status: "executed", value: "retried" });
+    expect(retryCalls).toBe(1);
+  });
+});
+
+
+describe("Protected operation AbortSignal intrinsic boundary", () => {
+  it("does not let a policy delegate forge an un-aborted state after caller cancellation", async () => {
+    const controller = new AbortController();
+    const handler = vi.fn(async (input: { readonly value: string }) => input.value);
+    const executor = new ProtectedOperationExecutor({
+      evaluate: (_request, options) => new Promise<PolicyDecision>((resolve) => {
+        options!.signal!.addEventListener("abort", () => {
+          Object.defineProperty(options!.signal!, "aborted", {
+            configurable: true,
+            value: false
+          });
+          resolve(allow);
+        }, { once: true });
+      })
+    }, () => true);
+    const operation = executor.register({
+      id: "records.abort-signal-forgery",
+      action: "record.read",
+      resource: "record:forgery",
+      validateInput: isRecordInput,
+      handler
+    });
+    const pending = executor.execute(
+      operation, caller, { value: "must-not-run" }, { signal: controller.signal }
+    );
+    await Promise.resolve();
+    controller.abort();
+    const result = await pending;
+    expect(result).toMatchObject({ status: "denied" });
+    expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe("Protected operation native AbortSignal brand validation", () => {
+  it("rejects prototype-forged caller signals without invoking the handler", async () => {
+    const fakeSignal = Object.create(AbortSignal.prototype) as AbortSignal;
+    const handler = vi.fn(async (input: { readonly value: string }) => input.value);
+    const executor = new ProtectedOperationExecutor({ evaluate: async () => allow }, () => true);
+    const operation = executor.register({
+      id: "records.fake-abort-signal",
+      action: "record.read",
+      resource: "record:fake-signal",
+      validateInput: isRecordInput,
+      handler
+    });
+    const result = await executor.execute(operation, caller, { value: "no" }, { signal: fakeSignal });
+    expect(result).toMatchObject({ status: "denied" });
+    expect(handler).not.toHaveBeenCalled();
+  });
 });

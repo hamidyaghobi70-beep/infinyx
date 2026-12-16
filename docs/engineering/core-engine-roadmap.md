@@ -105,7 +105,7 @@ Keep policy evaluation separate from execution. Do not enable agent or tool exec
 - Fix: add FailClosedPolicyEngine and wrap injected policies in CoreEngine. Evaluation errors and configured timeouts return explicit deny decisions. Default timeout is 5,000 ms and can be configured through CoreEngineOptions.policyTimeoutMs (must be positive and finite).
 - Regression coverage: test/core/fail-closed-policy-engine.test.ts covers explicit allow preservation, synchronous and asynchronous evaluator errors, timeout denial, CoreEngine injection wrapping, and invalid timeout configuration.
 - Separation: the policy component only evaluates a PolicyRequest and returns a PolicyDecision. CoreEngine does not execute actions based on that decision; no Agent or Tool Execution path was enabled or added.
-- Timeout limitation: the interface has no cancellation signal, so a timed-out evaluator is denied at the boundary but its underlying work is not forcibly cancelled.
+- Cancellation update: the current fail-closed wrapper passes an AbortSignal and requests cancellation on caller cancellation, parent cancellation, timeout, and runtime shutdown. This is cooperative only; a delegate that ignores the signal can continue running. Active evaluations remain tracked so Core shutdown can wait within its shared deadline and report an unresolved runtime rather than claiming cleanup succeeded.
 
 ### Policy decision validation and request/context contract
 
@@ -149,9 +149,11 @@ Implement storage behind the existing port only after these controls have testab
   default-deny policy, fail-closed audit, input validation, no aliasing) and a non-durable
   `InMemoryMemoryStore` reference store, with regression tests in
   `test/core/guarded-memory-port.test.ts`.
-- **No persistence adapter exists.** Encryption, key management, retention/backup, durable
-  audit, classification and migration remain open and need owner decisions listed in that
-  document.
+- `SQLiteVersionedMemoryStore` provides opt-in local, single-process persistence with
+  transactional CAS and revision tombstones. It stores plaintext JSON and is not production
+  approved.
+- Encryption, key management, retention/backup, durable audit, classification and schema
+  migration remain open and need owner decisions listed in that document.
 - Agent and Tool Execution remain out of scope and disabled. No merge, release or deployment
   is authorized by this update.
 

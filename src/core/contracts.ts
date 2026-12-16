@@ -41,6 +41,11 @@ export interface EventBusPort {
   publishIfSubscribed?<TPayload>(type: string, payload: TPayload): Promise<boolean>;
   /** Returns whether at least one handler is registered for the event type. */
   hasSubscribers?(type: string): boolean;
+  /**
+   * Atomically reject future publications and wait for every dispatch admitted before closure.
+   * Core shutdown invokes this before module cleanup; stop hooks must not publish final events.
+   */
+  closeAndDrain(): Promise<void>;
 }
 
 export interface MemoryAddress {
@@ -215,7 +220,17 @@ export interface ProtectedOperationHandle<TInput = unknown, TOutput = unknown> {
   readonly id: string;
 }
 
-export interface ProtectedOperationContext {
+/**
+ * Scoped capability for registering asynchronous child work before it starts.
+ * Child scopes may register descendants only while their own task remains active.
+ */
+export interface ProtectedOperationChildContext {
+  runChild<T>(
+    start: (context: ProtectedOperationChildContext) => T | Promise<T>
+  ): Promise<T>;
+}
+
+export interface ProtectedOperationContext extends ProtectedOperationChildContext {
   /** Unique correlation identifier for this invocation, not the registered operation definition. */
   /** Unique identifier for this execution. */
   readonly operationId: string;
@@ -255,6 +270,8 @@ export interface ModuleContext {
   readonly moduleId: string;
   /** Aborted synchronously when CoreEngine shutdown begins. */
   readonly shutdownSignal?: AbortSignal;
+  /** Shared monotonic Core shutdown or rollback deadline in performance.now() time. */
+  readonly shutdownDeadlineAt?: number;
   readonly events: EventBusPort;
   readonly protectedOperations: ProtectedOperationPort;
   readonly memory?: MemoryPort;

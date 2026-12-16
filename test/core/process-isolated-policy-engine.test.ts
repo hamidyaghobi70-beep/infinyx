@@ -299,3 +299,99 @@ describe("ProcessIsolatedPolicyEngine", () => {
   });
 
 });
+
+describe("ProcessIsolatedPolicyEngine configuration trust boundary", () => {
+  it("rejects Proxy and accessor-backed options without invoking traps or getters", () => {
+    let trapCalls = 0;
+    let getterCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("process policy options Proxy trap must not execute");
+    };
+    const proxied = new Proxy({ moduleUrl: fixtureUrl }, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    const accessor = Object.defineProperty({}, "moduleUrl", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return fixtureUrl;
+      }
+    });
+    expect(() => new ProcessIsolatedPolicyEngine(proxied as never)).toThrow(/plain data record/i);
+    expect(() => new ProcessIsolatedPolicyEngine(accessor as never)).toThrow(/own enumerable data properties/i);
+    expect(trapCalls).toBe(0);
+    expect(getterCalls).toBe(0);
+  });
+
+  it("enforces explicit concurrency and child-memory resource ceilings", () => {
+    expect(() => new ProcessIsolatedPolicyEngine({
+      moduleUrl: fixtureUrl,
+      maxConcurrent: 65
+    })).toThrow(/resource bounds/i);
+    expect(() => new ProcessIsolatedPolicyEngine({
+      moduleUrl: fixtureUrl,
+      maxOldSpaceSizeMb: 4_097
+    })).toThrow(/resource bounds/i);
+    expect(() => new ProcessIsolatedPolicyEngine({
+      moduleUrl: fixtureUrl,
+      maxConcurrent: 64,
+      maxOldSpaceSizeMb: 128
+    })).toThrow(/aggregate policy child old-space budget/i);
+  });
+});
+
+
+describe("Process-isolated policy AbortSignal intrinsic boundary", () => {
+  it("uses native signal state and event methods when caller properties are shadowed", async () => {
+    const observer = stateObserver("RUNNING");
+    const engine = new ProcessIsolatedPolicyEngine({
+      moduleUrl: fixtureUrl,
+      onStateChange: observer.onStateChange
+    });
+    const controller = new AbortController();
+    for (const key of ["aborted", "reason", "addEventListener", "removeEventListener"]) {
+      Object.defineProperty(controller.signal, key, {
+        configurable: true,
+        get() {
+          throw new Error("shadowed AbortSignal property must not execute");
+        }
+      });
+    }
+    const evaluation = engine.evaluateDetailed(request("cooperative"), { signal: controller.signal });
+    await observer.reached;
+    controller.abort({ code: "CALLER_CANCELLED" });
+    const result = await evaluation;
+    expect(result.outcome).toBe("CANCELLED");
+    expect(result.stopReason).toBe("CALLER_CANCELLED");
+  });
+
+  it("rejects accessor-backed evaluation options without invoking the getter", async () => {
+    let getterCalls = 0;
+    const hostile = Object.defineProperty({}, "signal", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        throw new Error("options getter must not execute");
+      }
+    });
+    const engine = new ProcessIsolatedPolicyEngine({ moduleUrl: fixtureUrl });
+    const result = await engine.evaluateDetailed(request(), hostile as never);
+    expect(result.outcome).toBe("DENIED");
+    expect(result.runtimeStatus).toBe("NOT_STARTED");
+    expect(getterCalls).toBe(0);
+  });
+});
+
+describe("Process-isolated policy native AbortSignal brand validation", () => {
+  it("rejects prototype-forged signals before spawning a child", async () => {
+    const fakeSignal = Object.create(AbortSignal.prototype) as AbortSignal;
+    const engine = new ProcessIsolatedPolicyEngine({ moduleUrl: fixtureUrl });
+    const result = await engine.evaluateDetailed(request(), { signal: fakeSignal });
+    expect(result.outcome).toBe("DENIED");
+    expect(result.runtimeStatus).toBe("NOT_STARTED");
+    expect(engine.activeExecutionCount).toBe(0);
+  });
+});

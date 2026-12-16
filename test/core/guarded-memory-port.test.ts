@@ -1,4 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   EventBusPort,
   MemoryPort,
@@ -21,6 +24,7 @@ import type {
   GuardedMemoryPortOptions
 } from "../../src/core/guarded-memory-port.js";
 import { InMemoryMemoryStore } from "../../src/core/in-memory-memory-store.js";
+import { SQLiteVersionedMemoryStore } from "../../src/core/sqlite-memory-store.js";
 import { MemoryAccessError } from "../../src/core/memory-error.js";
 
 const allowAll: PolicyEngine = {
@@ -29,6 +33,13 @@ const allowAll: PolicyEngine = {
 
 const scopeA: MemoryScope = { tenantId: "tenant-a", actorId: "actor-1", moduleId: "module-x" };
 const scopeB: MemoryScope = { tenantId: "tenant-b", actorId: "actor-2", moduleId: "module-x" };
+const temporaryDirectories: string[] = [];
+
+afterEach(() => {
+  for (const directory of temporaryDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 function createAuditPort(bus: EventBusPort): MemoryAuditPort {
   if (typeof bus.publishIfSubscribed !== "function") {
@@ -96,8 +107,41 @@ describe("GuardedMemoryPort — data handling", () => {
     const first = (await guard.read(address)) as typeof original;
     expect(first).toEqual({ count: 1, nested: { items: [1, 2] } });
 
-    first.nested.items.push(99);
+    expect(Object.isFrozen(first)).toBe(true);
+    expect(Object.isFrozen(first.nested)).toBe(true);
+    expect(Object.isFrozen(first.nested.items)).toBe(true);
+    expect(() => first.nested.items.push(99)).toThrow(TypeError);
     expect(await guard.read(address)).toEqual({ count: 1, nested: { items: [1, 2] } });
+  });
+
+  it("returns a detached deeply immutable snapshot from versioned reads", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "infinyx-versioned-snapshot-"));
+    temporaryDirectories.push(directory);
+    const store = new SQLiteVersionedMemoryStore(join(directory, "memory.sqlite"));
+    const { guard } = setup({ store });
+    try {
+      const address = { namespace: "notes", key: "versioned-snapshot" };
+      const original = { nested: { values: [1, 2] } };
+
+      await guard.writeIf(address, original, 0);
+      original.nested.values.push(3);
+
+      const first = await guard.readVersioned(address);
+      expect(first.exists).toBe(true);
+      if (!first.exists) throw new Error("Expected the versioned value to exist.");
+      const value = first.value as typeof original;
+      expect(value).toEqual({ nested: { values: [1, 2] } });
+      expect(Object.isFrozen(value)).toBe(true);
+      expect(Object.isFrozen(value.nested)).toBe(true);
+      expect(Object.isFrozen(value.nested.values)).toBe(true);
+      expect(() => value.nested.values.push(99)).toThrow(TypeError);
+      expect(await guard.readVersioned(address)).toMatchObject({
+        exists: true,
+        value: { nested: { values: [1, 2] } }
+      });
+    } finally {
+      store.close();
+    }
   });
 
   it("returns null for missing entries and treats deleting a missing entry as a no-op", async () => {
@@ -418,25 +462,21 @@ describe("GuardedMemoryPort — input validation", () => {
     expect(backing.size).toBe(0);
   });
 
-  it("reads address properties once, so accessor-based addresses cannot change after validation", async () => {
+  it("rejects accessor-backed addresses without invoking getters", async () => {
     let keyReads = 0;
     const shifting = {
       namespace: "n",
       get key() {
         keyReads += 1;
-        return keyReads === 1 ? "valid" : "bad\u0000key";
+        return "valid";
       }
     };
     const evaluate = vi.fn(async () => ({ effect: "allow" as const, reason: "ok" }));
     const { guard, memoryStore } = setup({ policy: { evaluate } });
-
-    await guard.write(shifting, 1);
-
-    expect(keyReads).toBe(1);
-    expect(memoryStore.addresses().map((address) => address.key)).toEqual(["valid"]);
-    expect(evaluate).toHaveBeenCalledWith(
-      expect.objectContaining({ resource: "memory://tenant-a/n/valid" })
-    );
+    expect(await codeOf(guard.write(shifting, 1))).toBe("MEMORY_INVALID_ADDRESS");
+    expect(keyReads).toBe(0);
+    expect(memoryStore.size).toBe(0);
+    expect(evaluate).not.toHaveBeenCalled();
   });
 
   it("treats an address whose accessor throws as an invalid address", async () => {
@@ -782,38 +822,27 @@ describe("GuardedMemoryPort — construction", () => {
     }
   );
 
-  it("validates and retains the exact dependency references captured from option accessors", async () => {
+  it("rejects accessor-backed dependencies without invoking getters", () => {
     let storeReads = 0;
-    let policyReads = 0;
-    let auditReads = 0;
     const store = new InMemoryMemoryStore();
-    const policy = allowAll;
     const events = new InMemoryEventBus();
     events.subscribe(MEMORY_ACCESS_DECIDED_EVENT, () => undefined);
     const audit = createAuditPort(events);
-    const options = {
-      get store() {
-        storeReads += 1;
-        return storeReads === 1 ? store : ({} as MemoryPort);
+    const options = Object.defineProperties({}, {
+      store: {
+        enumerable: true,
+        get() {
+          storeReads += 1;
+          return store;
+        }
       },
-      get policy() {
-        policyReads += 1;
-        return policyReads === 1 ? policy : ({} as PolicyEngine);
-      },
-      get audit() {
-        auditReads += 1;
-        return auditReads === 1 ? audit : ({} as MemoryAuditPort);
-      },
-      scope: scopeA
-    } as GuardedMemoryPortOptions;
-
-    const guard = new GuardedMemoryPort(options);
-    await guard.write({ namespace: "n", key: "k" }, "captured");
-
-    expect(storeReads).toBe(1);
-    expect(policyReads).toBe(1);
-    expect(auditReads).toBe(1);
-    expect(store.size).toBe(1);
+      policy: { enumerable: true, value: allowAll },
+      audit: { enumerable: true, value: audit },
+      scope: { enumerable: true, value: scopeA }
+    }) as GuardedMemoryPortOptions;
+    expect(() => new GuardedMemoryPort(options)).toThrow(/stable data properties/i);
+    expect(storeReads).toBe(0);
+    expect(store.size).toBe(0);
   });
 
   it("keeps capability internals private and prevents instance method replacement", async () => {
@@ -843,30 +872,30 @@ describe("GuardedMemoryPort — construction", () => {
     expect(store.addresses()[0]?.namespace.startsWith("tenant-a/")).toBe(true);
   });
 
-  it("validates the exact scope values captured from accessor properties", async () => {
+  it("rejects accessor-backed scope properties without invoking getters", () => {
     let tenantReads = 0;
-    const scope = {
-      get tenantId() {
-        tenantReads += 1;
-        return tenantReads === 1 ? "tenant-a" : "invalid\\ntenant";
+    const scope = Object.defineProperties({}, {
+      tenantId: {
+        enumerable: true,
+        get() {
+          tenantReads += 1;
+          return "tenant-a";
+        }
       },
-      actorId: "actor-1",
-      moduleId: "module-x"
-    } as MemoryScope;
+      actorId: { enumerable: true, value: "actor-1" },
+      moduleId: { enumerable: true, value: "module-x" }
+    }) as MemoryScope;
     const store = new InMemoryMemoryStore();
     const events = new InMemoryEventBus();
     events.subscribe(MEMORY_ACCESS_DECIDED_EVENT, () => undefined);
-    const guard = new GuardedMemoryPort({
+
+    expect(() => new GuardedMemoryPort({
       ...base(),
       store,
       audit: createAuditPort(events),
       scope
-    });
-
-    await guard.write({ namespace: "n", key: "k" }, 1);
-
-    expect(tenantReads).toBe(1);
-    expect(store.addresses()[0]?.namespace.startsWith("tenant-a/")).toBe(true);
+    })).toThrowError(MemoryAccessError);
+    expect(tenantReads).toBe(0);
   });
 });
 
@@ -915,5 +944,91 @@ describe("GuardedMemoryPort — Core Engine integration", () => {
 
     expect(observed).toEqual([{ text: "hello" }, "MEMORY_ACCESS_DENIED"]);
     expect(publicAuditSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("GuardedMemoryPort trust boundaries", () => {
+  it("rejects Proxy options and adapter objects before executing traps", () => {
+    const { guard } = setup();
+    const baseOptions = {
+      store: new InMemoryMemoryStore(),
+      policy: allowAll,
+      audit: createAuditPort(new InMemoryEventBus()),
+      scope: scopeA
+    };
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("memory Proxy trap must not execute");
+    };
+    const proxyOptions = new Proxy(baseOptions, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    expect(() => new GuardedMemoryPort(proxyOptions)).toThrow(/stable data properties/i);
+
+    const proxyStore = new Proxy(new InMemoryMemoryStore(), {
+      get: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    expect(() => new GuardedMemoryPort({ ...baseOptions, store: proxyStore })).toThrow(/non-Proxy data methods/i);
+    expect(trapCalls).toBe(0);
+    expect(guard).toBeInstanceOf(GuardedMemoryPort);
+  });
+
+  it("rejects Proxy payloads and addresses without executing traps", async () => {
+    const { guard, memoryStore } = setup();
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("memory payload Proxy trap must not execute");
+    };
+    const payload = new Proxy({ secret: "value" }, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    const address = new Proxy({ namespace: "n", key: "k" }, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    expect(await codeOf(guard.write({ namespace: "n", key: "payload" }, payload))).toBe("MEMORY_INVALID_VALUE");
+    expect(await codeOf(guard.read(address))).toBe("MEMORY_INVALID_ADDRESS");
+    expect(trapCalls).toBe(0);
+    expect(memoryStore.size).toBe(0);
+  });
+
+  it("rejects accessor-backed payloads without invoking getters", async () => {
+    const { guard, memoryStore } = setup();
+    let getterCalls = 0;
+    const payload = Object.defineProperty({}, "secret", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return "value";
+      }
+    });
+    expect(await codeOf(guard.write({ namespace: "n", key: "k" }, payload))).toBe("MEMORY_INVALID_VALUE");
+    expect(getterCalls).toBe(0);
+    expect(memoryStore.size).toBe(0);
+  });
+});
+
+describe("GuardedMemoryPort capacity", () => {
+  it("bounds concurrent operations per module capability", async () => {
+    const policy: PolicyEngine = {
+      evaluate: async () => new Promise(() => undefined)
+    };
+    const { guard } = setup({ policy, policyTimeoutMs: 5 });
+    const address = { namespace: "capacity", key: "probe" };
+    const pending = Array.from({ length: 256 }, () => guard.read(address));
+    await expect(guard.read(address)).rejects.toMatchObject({
+      code: "MEMORY_CAPACITY_EXCEEDED"
+    });
+    const outcomes = await Promise.all(pending.map(codeOf));
+    expect(outcomes.every((code) => code === "MEMORY_ACCESS_DENIED")).toBe(true);
   });
 });

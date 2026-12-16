@@ -2,6 +2,107 @@ import { describe, expect, it, vi } from "vitest";
 import { CoreEngine } from "../../src/core/core-engine.js";
 
 describe("CoreEngine", () => {
+  it("rejects event bus adapters without an explicit drain capability", () => {
+    const incompleteEventBus = {
+      subscribe: () => () => undefined,
+      publish: async () => undefined
+    };
+    expect(() => new CoreEngine({ events: incompleteEventBus as never }))
+      .toThrow(/missing a required method/i);
+  });
+
+  it("shuts down the policy runtime during startup rollback", async () => {
+    const shutdown = vi.fn(async () => undefined);
+    const engine = new CoreEngine({
+      policy: {
+        evaluate: async () => ({ effect: "allow" as const, reason: "test" }),
+        shutdown
+      }
+    });
+    engine.register({
+      id: "startup-failure",
+      version: "1.0.0",
+      start: () => { throw new Error("startup failure"); }
+    });
+
+    await engine.initialize();
+    await expect(engine.start()).rejects.toThrow(/module startup failed/i);
+    expect(shutdown).toHaveBeenCalledOnce();
+    expect(engine.state).toBe("failed");
+  });
+
+  it("drains event deliveries before module cleanup during startup rollback", async () => {
+    const engine = new CoreEngine({
+      policyShutdownTimeoutMs: 10,
+      protectedOperationDrainTimeoutMs: 10
+    });
+    let release!: () => void;
+    let started!: () => void;
+    const began = new Promise<void>((resolve) => { started = resolve; });
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const cleanup = vi.fn();
+    engine.events.subscribe("startup.rollback", async () => {
+      started();
+      await gate;
+    });
+    engine.register({
+      id: "rollback-worker",
+      version: "1.0.0",
+      start: async (context) => {
+        void context.events.publish("startup.rollback", {});
+        await began;
+        throw new Error("startup failed after dispatch");
+      },
+      stop: cleanup
+    });
+    await engine.initialize();
+
+    await expect(engine.start()).rejects.toThrow(/startup and rollback failed/i);
+    expect(engine.state).toBe("unresolved");
+    expect(cleanup).not.toHaveBeenCalled();
+
+    release();
+    await engine.stop();
+    expect(cleanup).toHaveBeenCalledOnce();
+    expect(engine.state).toBe("stopped");
+  });
+
+
+  it("marks shutdown unresolved while admitted event handlers remain active", async () => {
+    const engine = new CoreEngine({
+      policyShutdownTimeoutMs: 10,
+      protectedOperationDrainTimeoutMs: 10
+    });
+    let release!: () => void;
+    let started!: () => void;
+    const began = new Promise<void>((resolve) => { started = resolve; });
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const cleanup = vi.fn();
+    engine.events.subscribe("shutdown.event", async () => {
+      started();
+      await gate;
+    });
+    engine.register({ id: "event-worker", version: "1.0.0", stop: cleanup });
+    await engine.initialize();
+    await engine.start();
+
+    const publication = engine.events.publish("shutdown.event", {});
+    await began;
+    await expect(engine.stop()).rejects.toMatchObject({
+      code: "EVENT_DISPATCH_DRAIN_TIMEOUT"
+    });
+    expect(engine.state).toBe("unresolved");
+    expect(cleanup).not.toHaveBeenCalled();
+    await expect(engine.events.publish("shutdown.event", {})).rejects.toThrow(/closed/i);
+
+    release();
+    await publication;
+    await engine.stop();
+    expect(cleanup).toHaveBeenCalledOnce();
+    expect(engine.state).toBe("stopped");
+  });
+
+
   it("initializes and starts modules in dependency order, then stops in reverse", async () => {
     const engine = new CoreEngine();
     const calls: string[] = [];
@@ -426,5 +527,264 @@ describe("CoreEngine guarded memory composition", () => {
     expect(first).toBeInstanceOf(GuardedMemoryPort);
     expect(second).toBeInstanceOf(GuardedMemoryPort);
     expect(first).not.toBe(second);
+  });
+});
+
+describe("CoreEngine constructor options trust boundary", () => {
+  it("rejects Proxy options before invoking reflection traps", () => {
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("Options Proxy trap must not execute");
+    };
+    const options = new Proxy({}, {
+      get: trap,
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    expect(() => new CoreEngine(options as never)).toThrow(/plain data object/i);
+    expect(trapCalls).toBe(0);
+
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    expect(() => new CoreEngine(revoked.proxy as never)).toThrow(/plain data object/i);
+  });
+
+  it("rejects accessor-backed and unknown constructor options without invoking getters", () => {
+    let getterCalls = 0;
+    const accessorOptions = Object.defineProperty({}, "policyTimeoutMs", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return 100;
+      }
+    });
+    const unknownOptions = { unexpected: true };
+    expect(() => new CoreEngine(accessorOptions as never)).toThrow(/data properties/i);
+    expect(() => new CoreEngine(unknownOptions as never)).toThrow(/unsupported property/i);
+    expect(getterCalls).toBe(0);
+  });
+
+  it("accepts a frozen plain data options record", () => {
+    const options = Object.freeze({ policyTimeoutMs: 100 });
+    expect(() => new CoreEngine(options)).not.toThrow();
+  });
+});
+
+describe("CoreEngine adapter trust boundaries", () => {
+  it("rejects proxied event bus adapters before reflection traps", () => {
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("event bus adapter Proxy trap must not execute");
+    };
+    const adapter = new Proxy({}, {
+      ownKeys: trap,
+      getOwnPropertyDescriptor: trap,
+      getPrototypeOf: trap
+    });
+    expect(() => new CoreEngine({ events: adapter as never })).toThrow(/event bus adapter/i);
+    expect(trapCalls).toBe(0);
+  });
+
+  it("rejects proxied event bus methods and memory factories", () => {
+    const proxiedMethod = new Proxy(() => undefined, {
+      apply() {
+        throw new Error("event bus method Proxy must not execute");
+      }
+    });
+    const adapter = {
+      subscribe: proxiedMethod,
+      publish: async () => undefined,
+      closeAndDrain: async () => undefined
+    };
+    expect(() => new CoreEngine({ events: adapter as never })).toThrow(/non-Proxy functions/i);
+
+    const incompleteAdapter = {
+      subscribe: () => () => undefined,
+      publish: async () => undefined
+    };
+    expect(() => new CoreEngine({ events: incompleteAdapter as never }))
+      .toThrow(/missing a required method/i);
+
+    const proxiedFactory = new Proxy(() => undefined, {});
+    expect(() => new CoreEngine({ memory: proxiedFactory as never })).toThrow(/memory factory/i);
+  });
+
+  it("validates the policy timeout at construction", () => {
+    expect(() => new CoreEngine({ policyTimeoutMs: 0 })).toThrow(/policyTimeoutMs/i);
+    expect(() => new CoreEngine({ policyTimeoutMs: 2_147_483_648 })).toThrow(/policyTimeoutMs/i);
+  });
+});
+
+describe("CoreEngine bounded module shutdown", () => {
+  it("marks an unsettled stop hook unresolved and retries without invoking it twice", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let stopCalls = 0;
+    const engine = new CoreEngine({
+      policyShutdownTimeoutMs: 25,
+      protectedOperationDrainTimeoutMs: 25
+    });
+    engine.register({
+      id: "slow-worker",
+      version: "1.0.0",
+      stop: () => {
+        stopCalls += 1;
+        return gate;
+      }
+    });
+    await engine.initialize();
+    await engine.start();
+
+    await expect(engine.stop()).rejects.toMatchObject({ code: "MODULE_STOP_TIMEOUT" });
+    expect(engine.state).toBe("unresolved");
+    expect(stopCalls).toBe(1);
+
+    release();
+    await engine.stop();
+    expect(engine.state).toBe("stopped");
+    expect(stopCalls).toBe(1);
+  });
+});
+
+describe("CoreEngine guarded memory shutdown", () => {
+  it("revokes module memory immediately and waits for admitted operations before retry", async () => {
+    let release!: () => void;
+    let markStarted!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const started = new Promise<void>((resolve) => { markStarted = resolve; });
+    const { GuardedMemoryPort } = await import("../../src/core/guarded-memory-port.js");
+    const { MemoryAccessError } = await import("../../src/core/memory-error.js");
+    const memory = new GuardedMemoryPort({
+      store: {
+        read: async () => null,
+        write: async () => {
+          markStarted();
+          await gate;
+        },
+        delete: async () => undefined
+      },
+      policy: { evaluate: async () => ({ effect: "allow", reason: "test allow" }) },
+      audit: { publishDecision: async () => true, publishFailure: async () => undefined },
+      scope: { tenantId: "tenant-1", actorId: "actor-1", moduleId: "memory-worker" }
+    });
+    const engine = new CoreEngine({
+      memory: () => memory,
+      policyShutdownTimeoutMs: 20,
+      protectedOperationDrainTimeoutMs: 20
+    });
+    let moduleMemory: typeof memory | undefined;
+    engine.register({
+      id: "memory-worker",
+      version: "1.0.0",
+      initialize: (context) => { moduleMemory = context.memory as typeof memory; }
+    });
+    await engine.initialize();
+    await engine.start();
+
+    const pendingWrite = memory.write({ namespace: "notes", key: "one" }, { value: 1 });
+    await started;
+    await expect(engine.stop()).rejects.toMatchObject({ code: "MODULE_MEMORY_DRAIN_TIMEOUT" });
+    expect(engine.state).toBe("unresolved");
+    await expect(moduleMemory!.read({ namespace: "notes", key: "one" }))
+      .rejects.toBeInstanceOf(MemoryAccessError);
+
+    release();
+    await pendingWrite;
+    await engine.stop();
+    expect(engine.state).toBe("stopped");
+  });
+});
+
+describe("CoreEngine guarded memory capability identity", () => {
+  it("rejects proxied capabilities without invoking their traps", async () => {
+    const { GuardedMemoryPort } = await import("../../src/core/guarded-memory-port.js");
+    const { InMemoryMemoryStore } = await import("../../src/core/in-memory-memory-store.js");
+    const store = new InMemoryMemoryStore();
+    const capability = new GuardedMemoryPort({
+      store,
+      policy: { evaluate: async () => ({ effect: "deny", reason: "deny" }) },
+      audit: { publishDecision: async () => true, publishFailure: async () => undefined },
+      scope: { tenantId: "tenant", actorId: "actor", moduleId: "worker" }
+    });
+    let trapCalls = 0;
+    const trap = () => {
+      trapCalls += 1;
+      throw new Error("memory capability Proxy trap must not execute");
+    };
+    const proxied = new Proxy(capability, {
+      get: trap,
+      getPrototypeOf: trap
+    });
+    const engine = new CoreEngine({ memory: () => proxied as never });
+    engine.register({
+      id: "worker",
+      version: "1.0.0",
+      initialize: () => undefined
+    });
+    await expect(engine.initialize()).rejects.toMatchObject({
+      code: "MODULE_INITIALIZATION_FAILED",
+      cause: expect.objectContaining({ code: "INVALID_MEMORY_CAPABILITY" })
+    });
+    expect(trapCalls).toBe(0);
+  });
+});
+
+describe("CoreEngine mis-scoped memory rollback", () => {
+  it("revokes a valid capability returned for the wrong module", async () => {
+    const { GuardedMemoryPort } = await import("../../src/core/guarded-memory-port.js");
+    const { InMemoryMemoryStore } = await import("../../src/core/in-memory-memory-store.js");
+    const { MemoryAccessError } = await import("../../src/core/memory-error.js");
+    const capability = new GuardedMemoryPort({
+      store: new InMemoryMemoryStore(),
+      policy: { evaluate: async () => ({ effect: "deny", reason: "deny" }) },
+      audit: { publishDecision: async () => true, publishFailure: async () => undefined },
+      scope: { tenantId: "tenant", actorId: "actor", moduleId: "wrong-module" }
+    });
+    const engine = new CoreEngine({ memory: () => capability });
+    engine.register({
+      id: "worker",
+      version: "1.0.0",
+      initialize: () => undefined
+    });
+    await expect(engine.initialize()).rejects.toMatchObject({ code: "MODULE_INITIALIZATION_FAILED" });
+    await expect(capability.read({ namespace: "n", key: "k" })).rejects.toBeInstanceOf(MemoryAccessError);
+  });
+});
+
+describe("CoreEngine memory revocation after stop timeout", () => {
+  it("closes a module memory capability when its stop hook exceeds the deadline", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const { GuardedMemoryPort } = await import("../../src/core/guarded-memory-port.js");
+    const { InMemoryMemoryStore } = await import("../../src/core/in-memory-memory-store.js");
+    const { MemoryAccessError } = await import("../../src/core/memory-error.js");
+    const memory = new GuardedMemoryPort({
+      store: new InMemoryMemoryStore(),
+      policy: { evaluate: async () => ({ effect: "allow", reason: "allow" }) },
+      audit: { publishDecision: async () => true, publishFailure: async () => undefined },
+      scope: { tenantId: "tenant", actorId: "actor", moduleId: "slow-worker" }
+    });
+    const engine = new CoreEngine({
+      memory: () => memory,
+      policyShutdownTimeoutMs: 20,
+      protectedOperationDrainTimeoutMs: 20
+    });
+    engine.register({
+      id: "slow-worker",
+      version: "1.0.0",
+      initialize: () => undefined,
+      stop: () => gate
+    });
+    await engine.initialize();
+    await engine.start();
+
+    await expect(engine.stop()).rejects.toMatchObject({ code: "MODULE_STOP_TIMEOUT" });
+    await expect(memory.read({ namespace: "n", key: "k" })).rejects.toBeInstanceOf(MemoryAccessError);
+    release();
+    await engine.stop();
+    expect(engine.state).toBe("stopped");
   });
 });
