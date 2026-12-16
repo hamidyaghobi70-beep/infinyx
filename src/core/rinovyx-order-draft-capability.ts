@@ -132,7 +132,7 @@ export function createRinovyxOrderDraftCapability(): {
 } {
   let active = false;
   const port: RinovyxOrderDraftCapabilityPort = Object.freeze({
-    async createDraftOrder(transaction, principal, orderId, input) {
+    async createDraftOrder(\n      transaction: TenantTransaction, principal: AuthenticatedPrincipal, orderId: string,\n      input: RinovyxCreateDraftOrderInput\n    ) {
       if (!active) throw new RinovyxOrderDraftCapabilityUnavailableError();
       const context = getTenantTransactionContext(transaction, principal);
       if (!UUID.test(orderId)) throw new TypeError("orderId must be a UUID.");
@@ -193,7 +193,7 @@ export function createRinovyxOrderDraftCapability(): {
       return "created";
     },
 
-    async updateDraftOrder(transaction, principal, orderId, input) {
+    async updateDraftOrder(\n      transaction: TenantTransaction, principal: AuthenticatedPrincipal, orderId: string,\n      input: RinovyxUpdateDraftOrderInput\n    ) {
       if (!active) throw new RinovyxOrderDraftCapabilityUnavailableError();
       const context = getTenantTransactionContext(transaction, principal);
       if (!UUID.test(orderId)) throw new TypeError("orderId must be a UUID.");
