@@ -8,7 +8,7 @@ describe("RINOVYX private product image cleanup outbox migration 096", () => {
   function sqlText(): string {
     const statements: string[] = [];
     migration.up({ sql: (statement: string) => statements.push(statement) });
-    return statements.join("\\n");
+    return statements.join("\n");
   }
 
   it("keeps cleanup intents independent of product deletion and validates object keys", () => {
