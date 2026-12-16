@@ -133,7 +133,7 @@ describe("RINOVYX canonical product image engine", () => {
   });
 
   it("rejects non-canonical trailing and duplicate image chunks", async () => {
-    const trailing = Buffer.concat([canonicalWebp(), Buffer.from("JUNK\\0\\0\\0\\0", "binary")]);
+    const trailing = Buffer.concat([canonicalWebp(), Buffer.from("JUNK\0\0\0\0", "binary")]);
     trailing.writeUInt32LE(trailing.length - 8, 4);
     const trailingCodec = codecFor([
       { format: "png", width: 100, height: 100 },
@@ -143,7 +143,7 @@ describe("RINOVYX canonical product image engine", () => {
       reason: "decode_failed"
     });
 
-    const duplicate = Buffer.concat([canonicalWebp(), Buffer.from("VP8L\\x05\\0\\0\\0/\\0\\0\\0\\0", "binary")]);
+    const duplicate = Buffer.concat([canonicalWebp(), Buffer.from("VP8L\x05\0\0\0/\0\0\0\0", "binary")]);
     duplicate.writeUInt32LE(duplicate.length - 8, 4);
     const duplicateCodec = codecFor([
       { format: "png", width: 100, height: 100 },
