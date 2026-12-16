@@ -159,3 +159,33 @@ Before any future request-path invocation of a Core protected operation, a separ
 - No image-engine route, upload, storage adapter, or image metadata contract is changed by this slice.
 
 **Current outcome:** investigation and design only. No security boundary, route, migration, database state, secret, deployment, or financial behavior has been changed.
+
+
+## 10. Readiness-module review and verification evidence
+
+The separate Core readiness implementation in PR #286 was reviewed at its exact head. It registers five lifecycle capability groups:
+
+- seller-store → PostgreSQL pool;
+- product-catalogue → seller-store;
+- order-fulfillment → product-catalogue;
+- finance-trust → order-fulfillment;
+- marketing-growth → product-catalogue.
+
+The current implementation performs static `to_regclass` presence checks for 15 relations. It does not read tenant rows, run domain workflows, prove grants or RLS behavior, validate required columns/constraints/indexes/functions, or expose a domain-operation port. The event named `rinovyx.core.capability.ready` therefore means **the configured relation-presence checks passed and the lifecycle module started**; it must not be presented to operators or the product UI as proof that the capability is fully operational.
+
+The host-level `assertRinovyxSchemaReady` check also verifies table presence only. It explicitly does not establish grants, RLS policy correctness, schema equivalence, backup readiness, or data correctness. These limitations must remain visible in health reporting and release decisions.
+
+### Acceptance boundary for the next implementation slice
+
+Do not expand the five modules into empty service wrappers. A module should gain a runtime dependency only when it owns a real lifecycle-managed resource or a clearly defined, tested domain capability. For request-scoped seller operations, the existing authenticated router and tenant transaction remain authoritative until a reviewed trust bridge is approved.
+
+For the first seller-store vertical, the next safe engineering increment is a contract/test harness around the existing authorized profile-read operation—not a parallel route and not a second database transaction. Any adapter must receive the already-authorized transaction capability and must not accept raw request tenant IDs, caller-created actor IDs, or reconstructed membership claims.
+
+### Verification record for this document update
+
+- The document update commit `ea860eb147b11dded0203f5944ef8b144dad0bf4` was verified present on the feature branch.
+- CI run `49762751418`: completed successfully on that exact commit.
+- Browser E2E run `49762751284`: completed successfully on that exact commit.
+- These checks validate the repository workflows attached to the document-only change; they do not prove a live PostgreSQL business journey or production readiness.
+
+**Release posture remains unchanged:** no merge, deployment, migration, database write, secret change, financial activation, or Product Image Engine modification.
