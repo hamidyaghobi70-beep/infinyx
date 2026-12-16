@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import express, { Router, type Request, type Response as ExpressResponse, type RequestHandler, type ErrorRequestHandler } from "express";
+import rateLimit from "express-rate-limit";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
@@ -949,6 +950,21 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     next();
   };
 
+  const productImageUploadRateLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 10,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    keyGenerator: request => {
+      const principal = getAuthenticatedPrincipal(request);
+      return principal ? `rinovyx-product-image:${principal.userId}` : "rinovyx-product-image:unauthenticated";
+    },
+    handler: (_request, response) => {
+      response.setHeader("Retry-After", "60");
+      response.status(429).json({ error: "product_image_rate_limited" });
+    }
+  });
+
   const productImageContentTypeGuard: RequestHandler = (request, response, next) => {
     const contentType = (request.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
     if (!(PRODUCT_IMAGE_CONTENT_TYPES as readonly string[]).includes(contentType)) {
@@ -961,6 +977,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
   router.post(
     "/store/products/:productId/image",
     productImageAuthenticationGuard,
+    productImageUploadRateLimiter,
     productImageContentTypeGuard,
     express.raw({ type: [...PRODUCT_IMAGE_CONTENT_TYPES], limit: "5mb", inflate: false }),
     productImageBodyErrorHandler,
