@@ -22,7 +22,7 @@ const principal = await createTestPrincipal({
 });
 const orderId = "00000000-0000-4000-8000-000000000050";
 
-function database(initialStatus = "confirmed", initialFulfillment = "not_started") {
+function database(initialStatus = "confirmed", initialFulfillment = "not_started", orderExists = true) {
   const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
   let releaseCount = 0;
   const state = { status: initialStatus, fulfillmentStatus: initialFulfillment };
@@ -36,7 +36,9 @@ function database(initialStatus = "confirmed", initialFulfillment = "not_started
         } as Row], rowCount: 1 };
       }
       if (sql.includes("FROM orders") && sql.includes("FOR UPDATE")) {
-        return { rows: [{ status: state.status, fulfillment_status: state.fulfillmentStatus } as Row], rowCount: 1 };
+        return orderExists
+          ? { rows: [{ status: state.status, fulfillment_status: state.fulfillmentStatus } as Row], rowCount: 1 }
+          : { rows: [], rowCount: 0 };
       }
       if (sql.includes("UPDATE orders SET fulfillment_status")) {
         state.fulfillmentStatus = String(values?.[0]);
@@ -110,20 +112,13 @@ describe("RINOVYX Core order-fulfillment capability", () => {
     await core.initialize();
     await core.start();
 
-    const missingDb = database();
-    const missingClient = await missingDb.pool.connect();
-    const missing = await withTenantTransaction({ async connect() { return {
-      ...missingClient,
-      async query<Row>(sql: string, values?: readonly unknown[]) {
-        if (sql.includes("infinyx_get_current_tenant_membership")) return { rows: [{
-          membership_id: "00000000-0000-4000-8000-000000000010", role: "owner",
-          status: "active", generation: 1, version: "1"
-        } as Row], rowCount: 1 };
-        if (sql.includes("FROM orders") && sql.includes("FOR UPDATE")) return { rows: [], rowCount: 0 };
-        return missingClient.query<Row>(sql, values);
-      }
-    }; } }, principal, "tenant-a", tx => capability.port.advanceFulfillment(tx, principal, orderId, null));
+    const missingDb = database("confirmed", "not_started", false);
+    const missing = await withTenantTransaction(missingDb.pool, principal, "tenant-a", tx =>
+      capability.port.advanceFulfillment(tx, principal, orderId, null)
+    );
     expect(missing).toEqual({ status: "not_found" });
+    expect(missingDb.calls.some(call => call.sql.includes("UPDATE orders"))).toBe(false);
+    expect(missingDb.calls.some(call => call.sql.includes("INSERT INTO rinovyx_order_fulfillment_events"))).toBe(false);
 
     const unconfirmedDb = database("draft");
     const unconfirmed = await withTenantTransaction(unconfirmedDb.pool, principal, "tenant-a", tx =>
