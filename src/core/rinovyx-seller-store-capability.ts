@@ -187,7 +187,7 @@ export function createRinovyxSellerStoreCapability(): {
         }
         seen.add(update.field);
         values.push(update.value);
-        assignments.push(columns[update.field] + " = $" + values.length);
+        assignments.push(columns[update.field as RinovyxSellerProductUpdateField] + " = $" + values.length);
       }
 
       values.push(new Date());
