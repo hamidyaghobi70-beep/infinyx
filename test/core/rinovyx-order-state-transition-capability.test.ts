@@ -27,6 +27,7 @@ const principal = await createTestPrincipal({
 function database(initial: {
   status: "draft" | "confirmed" | "fulfilled" | "cancelled";
   fulfillmentStatus?: "not_started" | "preparing" | "dispatched" | "completed";
+  found?: boolean;
 }) {
   const calls: string[] = [];
   let status = initial.status;
@@ -41,7 +42,9 @@ function database(initial: {
         } as Row], rowCount: 1 };
       }
       if (sql.includes("SELECT status, fulfillment_status") && sql.includes("FROM orders")) {
-        return { rows: [{ status, fulfillment_status: fulfillmentStatus } as Row], rowCount: 1 };
+        return initial.found === false
+          ? { rows: [], rowCount: 0 }
+          : { rows: [{ status, fulfillment_status: fulfillmentStatus } as Row], rowCount: 1 };
       }
       if (sql.includes("UPDATE orders SET status = 'confirmed'")) status = "confirmed";
       if (sql.includes("UPDATE orders SET status = 'fulfilled'")) status = "fulfilled";
@@ -143,4 +146,36 @@ describe("RINOVYX Core order state transition capability", () => {
     expect(fulfilled.status).toBe("fulfilled");
     await core.stop();
   });
+
+  it("returns not_found without attempting a write when the tenant-scoped order does not exist", async () => {
+    const { core, transition } = await startCapability();
+    const db = database({ status: "draft", found: false });
+    const result = await withTenantTransaction(db.pool, principal, tenantId, tx =>
+      transition.port.transitionOrder(tx, principal, orderId, "confirm")
+    );
+    expect(result).toBe("not_found");
+    expect(db.calls.some(sql => sql.startsWith("UPDATE orders"))).toBe(false);
+    await core.stop();
+  });
+
+  it("rejects malformed order identifiers before issuing an order query", async () => {
+    const { core, transition } = await startCapability();
+    const db = database({ status: "draft" });
+    await expect(withTenantTransaction(db.pool, principal, tenantId, tx =>
+      transition.port.transitionOrder(tx, principal, "not-a-uuid", "confirm")
+    )).rejects.toThrow("orderId must be a UUID.");
+    expect(db.calls.some(sql => sql.includes("FROM orders"))).toBe(false);
+    await core.stop();
+  });
+
+  it("fails closed after the Core lifecycle stops", async () => {
+    const { core, transition } = await startCapability();
+    await core.stop();
+    const db = database({ status: "draft" });
+    await expect(withTenantTransaction(db.pool, principal, tenantId, tx =>
+      transition.port.transitionOrder(tx, principal, orderId, "confirm")
+    )).rejects.toBeInstanceOf(RinovyxOrderStateTransitionCapabilityUnavailableError);
+    expect(db.calls.some(sql => sql.includes("FROM orders"))).toBe(false);
+  });
+
 });
