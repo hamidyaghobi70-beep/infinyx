@@ -107,7 +107,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   const demoOnly = options.demoOnly ?? process.env.RINOVYX_DEMO_ONLY === "true";
   if (demoOnly) {
     application.use((req, res, next) => {
-      if (req.path === "/health" || req.path === "/login" || req.path === "/auth/login" || req.path === "/auth/logout" || req.path === "/finance/login" || req.path === "/auth/finance/login" || req.path === "/platform/finance" || req.path === "/auth/finance/logout" || req.path === "/api/platform/finance" || req.path.startsWith("/api/platform/finance/")) return next();
+      if (req.path === "/health" || req.path === "/health/live" || req.path === "/health/ready" || req.path === "/login" || req.path === "/auth/login" || req.path === "/auth/logout" || req.path === "/finance/login" || req.path === "/auth/finance/login" || req.path === "/platform/finance" || req.path === "/auth/finance/logout" || req.path === "/api/platform/finance" || req.path.startsWith("/api/platform/finance/")) return next();
       return demoSession(req, res, next);
     });
   } else {
