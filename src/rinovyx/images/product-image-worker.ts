@@ -1,6 +1,7 @@
 import {
   normalizeProductImageInWorker,
-  ProductImageRejectedError
+  ProductImageRejectedError,
+  RINOVYX_IMAGE_LIMITS
 } from "./product-image-engine.js";
 
 interface WorkerRequest {
@@ -10,6 +11,21 @@ interface WorkerRequest {
 function isWorkerRequest(value: unknown): value is WorkerRequest {
   return Boolean(value && typeof value === "object" &&
     "inputBase64" in value && typeof (value as { inputBase64?: unknown }).inputBase64 === "string");
+}
+
+function decodeWorkerInput(inputBase64: string): Buffer {
+  const maxEncodedLength = Math.ceil(RINOVYX_IMAGE_LIMITS.maxInputBytes / 3) * 4;
+  if (inputBase64.length > maxEncodedLength) {
+    throw new ProductImageRejectedError("input_too_large");
+  }
+  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u.test(inputBase64)) {
+    throw new ProductImageRejectedError("decode_failed");
+  }
+  const input = Buffer.from(inputBase64, "base64");
+  if (input.toString("base64") !== inputBase64) {
+    throw new ProductImageRejectedError("decode_failed");
+  }
+  return input;
 }
 
 function isAcknowledgement(value: unknown): boolean {
@@ -47,7 +63,7 @@ process.once("message", async (message: unknown) => {
     if (!isWorkerRequest(message)) {
       throw new ProductImageRejectedError("decode_failed");
     }
-    const input = Buffer.from(message.inputBase64, "base64");
+    const input = decodeWorkerInput(message.inputBase64);
     const image = await normalizeProductImageInWorker(input);
     response = {
       ok: true,
