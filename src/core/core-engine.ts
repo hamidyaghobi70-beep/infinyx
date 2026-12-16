@@ -339,7 +339,12 @@ export class CoreEngine {
     // Close event admission synchronously with protected-operation admission.
     // Custom EventBus adapters without this optional lifecycle capability remain
     // responsible for their own delivery-drain guarantees.
-    const eventDispatchDrain = this.events.closeAndDrain?.() ?? Promise.resolve();
+    let eventDispatchDrain: Promise<void>;
+    try {
+      eventDispatchDrain = this.events.closeAndDrain?.() ?? Promise.resolve();
+    } catch (error) {
+      eventDispatchDrain = Promise.reject(error);
+    }
     // Install the shared promise before invoking shutdown hooks. Module cleanup
     // cannot begin until policy, protected handlers, and admitted event deliveries settle.
     const stopPromise = this.installStopPromise(() => {
