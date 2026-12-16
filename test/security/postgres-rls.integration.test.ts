@@ -3407,11 +3407,29 @@ const fixtureClient = await adminPool.connect();
       [tenantA, orderId, fulfilledAt]
     );
 
+    const paymentReceiptKey = `revenue-fixture-receipt-${randomUUID()}`;
     const paymentReceipt = await request(app)
       .post(`/api/store/orders/${orderId}/payment-receipt`)
       .query({ tenantId: tenantA })
-      .send({ idempotencyKey: `revenue-fixture-receipt-${randomUUID()}` });
+      .send({ idempotencyKey: paymentReceiptKey });
     expect(paymentReceipt.status, JSON.stringify(paymentReceipt.body)).toBe(201);
+    expect(paymentReceipt.body.receipt).toMatchObject({
+      orderId,
+      currencyCode: "USD",
+      assertionType: "seller_full_payment",
+      evidenceType: "seller_attestation",
+      verificationState: "seller_reported_unverified",
+      fundsFlow: "buyer_to_seller_direct",
+      independentlyVerified: false,
+      platformReceivedFunds: false
+    });
+    const paymentReceiptReplay = await request(app)
+      .post(`/api/store/orders/${orderId}/payment-receipt`)
+      .query({ tenantId: tenantA })
+      .send({ idempotencyKey: paymentReceiptKey });
+    expect(paymentReceiptReplay.status, JSON.stringify(paymentReceiptReplay.body)).toBe(200);
+    expect(paymentReceiptReplay.body.receipt.receiptId).toBe(paymentReceipt.body.receipt.receiptId);
+    expect(paymentReceiptReplay.body.receipt.verificationState).toBe("seller_reported_unverified");
 
     // Synthetic integration fixture only; no production commission rate is approved.
     await adminPool.query(
@@ -3421,10 +3439,16 @@ const fixtureClient = await adminPool.connect();
       [randomUUID(), tenantA, adminUserId]
     );
 
-    const assessmentResponse = await request(app)
+    const assessmentRequest = () => request(app)
       .post(`/api/commission/orders/${orderId}/assess`).query({ tenantId: tenantA })
       .send({});
+    const assessmentResponse = await assessmentRequest();
     expect(assessmentResponse.status, JSON.stringify(assessmentResponse.body)).toBe(201);
+    const assessmentReplay = await assessmentRequest();
+    expect(assessmentReplay.status, JSON.stringify(assessmentReplay.body)).toBe(200);
+    expect(assessmentReplay.body.idempotent).toBe(true);
+    expect(assessmentReplay.body.assessment.assessment_id)
+      .toBe(assessmentResponse.body.assessment.assessment_id);
     const assessment = assessmentResponse.body.assessment as {
       assessment_id: string; commission_minor_units: string; settlement_date: string; state: string;
     };
