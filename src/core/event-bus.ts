@@ -18,6 +18,8 @@ export class InMemoryEventBus implements EventBusPort {
   private readonly handlers = new Map<string, Set<EventHandler<unknown>>>();
   private totalSubscribers = 0;
   private activeDispatches = 0;
+  private closed = false;
+  private readonly activeDeliveries = new Set<Promise<void>>();
 
   subscribe<TPayload>(type: string, handler: EventHandler<TPayload>): () => void {
     validateEventType(type);
@@ -63,6 +65,19 @@ export class InMemoryEventBus implements EventBusPort {
     return (this.handlers.get(type)?.size ?? 0) > 0;
   }
 
+  /** Close publication admission synchronously, then wait for all admitted deliveries. */
+  async closeAndDrain(): Promise<void> {
+    this.closed = true;
+    const pending = [...this.activeDeliveries];
+    const results = await Promise.allSettled(pending);
+    const failures = results
+      .filter((result): result is PromiseRejectedResult => result.status === "rejected")
+      .map((result) => result.reason);
+    if (failures.length > 0) {
+      throw new AggregateError(failures, "One or more event dispatches failed during shutdown.");
+    }
+  }
+
   async publish<TPayload>(type: string, payload: TPayload): Promise<void> {
     await this.dispatch(type, payload, false);
   }
@@ -81,6 +96,7 @@ export class InMemoryEventBus implements EventBusPort {
     requireSubscriber: boolean
   ): Promise<boolean> {
     validateEventType(type);
+    if (this.closed) throw new Error("Event bus is closed to new publications.");
     const handlers = [...(this.handlers.get(type) ?? [])];
     if (requireSubscriber && handlers.length === 0) return false;
     if (handlers.length === 0) return false;
