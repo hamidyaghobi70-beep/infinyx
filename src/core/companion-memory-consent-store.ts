@@ -98,7 +98,7 @@ export class VersionedCompanionMemoryConsentStore implements CompanionMemoryCons
     const ledger = parseHistory(snapshot.value);
     const relevant = ledger.events.filter(event => event.purpose === input.purpose);
     const latest = relevant.at(-1);
-    return latest?.action === "granted";
+    return latest !== undefined && latest.action === "granted";
   }
 
   async record(input: CompanionMemoryConsentCommand): Promise<CompanionMemoryConsentEvent> {
