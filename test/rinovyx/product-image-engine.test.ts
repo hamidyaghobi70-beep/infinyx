@@ -10,7 +10,7 @@ import {
 function codecFor(metadataQueue: DecodedImageMetadata[], output = Buffer.from("RIFF-webp-canonical")) {
   const calls: Array<{ method: string; args?: unknown }> = [];
   const pipeline: ImageCodecPipeline = {
-    metadata: vi.fn(async () => metadataQueue.shift() ?? { format: "webp", width: 800, height: 600 }),
+    metadata: vi.fn(async () => { calls.push({ method: "metadata" }); return metadataQueue.shift() ?? { format: "webp", width: 800, height: 600 }; }),
     timeout: vi.fn((args) => { calls.push({ method: "timeout", args }); return pipeline; }),
     rotate: vi.fn(() => { calls.push({ method: "rotate" }); return pipeline; }),
     resize: vi.fn((args) => { calls.push({ method: "resize", args }); return pipeline; }),
@@ -35,8 +35,9 @@ describe("RINOVYX canonical product image engine", () => {
     expect(result.height).toBe(1_536);
     expect(result.byteSize).toBe(result.bytes.length);
     expect(result.sha256).toMatch(/^[a-f0-9]{64}$/u);
-    expect(calls.map((call) => call.method)).toEqual(["timeout", "rotate", "resize", "webp"]);
+    expect(calls.map((call) => call.method)).toEqual(["timeout", "metadata", "rotate", "resize", "webp", "timeout", "metadata"]);
     expect(calls[0]?.args).toEqual({ seconds: 15 });
+    expect(calls[5]?.args).toEqual({ seconds: 15 });
     expect(pipeline.toBuffer).toHaveBeenCalledOnce();
     expect(codec).toHaveBeenCalledWith(expect.any(Buffer), expect.objectContaining({
       failOn: "warning",
@@ -87,6 +88,15 @@ describe("RINOVYX canonical product image engine", () => {
       { format: "jpeg", width: 100, height: 100 }
     ]);
     vi.mocked(pipeline.toBuffer).mockRejectedValueOnce(new Error("Vips operation timeout"));
+    await expect(normalizeProductImage(Buffer.from("payload"), codec)).rejects.toMatchObject({
+      reason: "processing_timeout"
+    });
+  });
+
+
+  it("classifies metadata parsing timeouts distinctly", async () => {
+    const { codec, pipeline } = codecFor([]);
+    vi.mocked(pipeline.metadata).mockRejectedValueOnce(new Error("Vips metadata timeout"));
     await expect(normalizeProductImage(Buffer.from("payload"), codec)).rejects.toMatchObject({
       reason: "processing_timeout"
     });
