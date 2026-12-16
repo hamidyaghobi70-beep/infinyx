@@ -48,14 +48,16 @@ test("worker exits if its parent disconnects after response delivery but before 
   timeout: 5_000
 }, async () => {
   const workerPath = fileURLToPath(new URL("../../dist/rinovyx/images/product-image-worker.js", import.meta.url));
-  const workerEnvironment = { VIPS_CONCURRENCY: "1" };
-  for (const key of [
-    "PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "TMPDIR", "HOME",
-    "USERPROFILE", "APPDATA", "LOCALAPPDATA", "LD_LIBRARY_PATH",
-    "DYLD_LIBRARY_PATH", "NODE_ENV"
-  ]) {
-    if (process.env[key]) workerEnvironment[key] = process.env[key];
-  }
+  const workerEnvironment = Object.fromEntries(
+    [
+      "PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "TMPDIR", "HOME",
+      "USERPROFILE", "APPDATA", "LOCALAPPDATA", "LD_LIBRARY_PATH",
+      "DYLD_LIBRARY_PATH", "NODE_ENV"
+    ]
+      .filter(key => process.env[key])
+      .map(key => [key, process.env[key]])
+  );
+  workerEnvironment.VIPS_CONCURRENCY = "1";
   const child = fork(workerPath, [], {
     stdio: ["ignore", "ignore", "ignore", "ipc"],
     serialization: "advanced",
