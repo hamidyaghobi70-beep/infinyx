@@ -572,6 +572,13 @@ describe("CoreEngine adapter trust boundaries", () => {
     };
     expect(() => new CoreEngine({ events: adapter as never })).toThrow(/non-Proxy functions/i);
 
+    const incompleteAdapter = {
+      subscribe: () => () => undefined,
+      publish: async () => undefined
+    };
+    expect(() => new CoreEngine({ events: incompleteAdapter as never }))
+      .toThrow(/missing a required method/i);
+
     const proxiedFactory = new Proxy(() => undefined, {});
     expect(() => new CoreEngine({ memory: proxiedFactory as never })).toThrow(/memory factory/i);
   });
