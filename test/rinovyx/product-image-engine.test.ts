@@ -88,6 +88,16 @@ describe("RINOVYX canonical product image engine", () => {
     });
   });
 
+  it("rejects a WebP encoder result that violates the canonical output dimensions", async () => {
+    const { codec } = codecFor([
+      { format: "png", width: 5_000, height: 5_000 },
+      { format: "webp", width: 4_096, height: 2_048 }
+    ]);
+    await expect(normalizeProductImage(Buffer.from("payload"), codec)).rejects.toMatchObject({
+      reason: "decode_failed"
+    });
+  });
+
   it("fails closed when the decoder reports corrupt content", async () => {
     const codec = vi.fn(() => {
       throw new Error("corrupt input");
