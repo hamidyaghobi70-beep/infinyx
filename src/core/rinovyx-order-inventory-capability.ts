@@ -106,12 +106,13 @@ export function createRinovyxOrderInventoryCapability(): {
       for (const productId of productIds) {
         const product = byId.get(productId);
         if (!product || product.archived_at !== null ||
-            product.availability_status !== "active") return "inventory_unavailable";
+            product.availability_status === "inactive") return "inventory_unavailable";
         const quantity = quantities.get(productId)!;
         if (product.stock_quantity !== null &&
             (!Number.isSafeInteger(product.stock_quantity) || product.stock_quantity < quantity)) {
           return "insufficient_stock";
         }
+        if (product.availability_status !== "active") return "inventory_unavailable";
       }
 
       for (const productId of productIds) {
