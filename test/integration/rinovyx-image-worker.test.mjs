@@ -42,7 +42,7 @@ test("isolated runtime exposes the same Sharp decode and WebP encoder as the par
     "  .then(output => sharp(output, { failOn: 'warning', limitInputPixels: 40000000, animated: true, sequentialRead: true }).metadata())",
     "  .then(metadata => process.stdout.write(JSON.stringify(metadata)))",
     "  .catch(error => { console.error(error?.stack ?? String(error)); process.exitCode = 1; });"
-  ].join("\\n");
+  ].join("\n");
   const child = spawnSync(process.execPath, ["-e", script, input.toString("base64")], {
     cwd: process.cwd(),
     env: workerEnvironment,
