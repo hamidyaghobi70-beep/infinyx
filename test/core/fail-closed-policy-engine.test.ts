@@ -702,3 +702,13 @@ describe("Policy delegate cannot forge its internal AbortSignal state", () => {
     });
   });
 });
+
+describe("AbortSignal native brand validation", () => {
+  it("rejects prototype-forged signal objects without throwing", async () => {
+    const fakeSignal = Object.create(AbortSignal.prototype) as AbortSignal;
+    const evaluator = vi.fn(async () => ({ effect: "allow" as const, reason: "must not run" }));
+    const policy = new FailClosedPolicyEngine({ evaluate: evaluator });
+    await expect(policy.evaluate(request, { signal: fakeSignal })).resolves.toMatchObject({ effect: "deny" });
+    expect(evaluator).not.toHaveBeenCalled();
+  });
+});
