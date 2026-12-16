@@ -9,6 +9,7 @@ import { runAuthorizedTenantOperation } from "../security/authorized-tenant-oper
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 import { decryptBuyerContactField } from "../security/rinovyx-buyer-contact-encryption.js";
 import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
+import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draft-capability.js";
 
 type OrderStatus = "draft" | "confirmed" | "fulfilled" | "cancelled";
 interface ProductSnapshotRow {
@@ -116,7 +117,8 @@ function maxMinor(exponent: number): bigint {
 /** Tenant-scoped Order API. Draft-only edits; confirmation freezes item snapshots and totals. */
 export function createRinovyxOrderRouter(
   pool: Pool,
-  orderReadCapability?: RinovyxOrderReadCapabilityPort
+  orderReadCapability?: RinovyxOrderReadCapabilityPort,
+  orderDraftCapability?: RinovyxOrderDraftCapabilityPort
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -318,6 +320,19 @@ export function createRinovyxOrderRouter(
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "order.create", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        if (orderDraftCapability) {
+          const result = await orderDraftCapability.createDraftOrder(tx, principal, orderId, {
+            customerId, notes, items
+          });
+          if (result === "created") {
+            await recordSecurityAuditEvent(auditSink, {
+              type: "privileged.action", outcome: "succeeded", correlationId,
+              actorUserId: principal.userId, tenantId, resourceType: "order", resourceId: orderId
+            }, tx);
+          }
+          return result;
+        }
+
         let attributedCampaignId: string | null = null;
         const stores = await tx.query<{ currency_code: string | null; currency_minor_unit_exponent: number | null }>(
           "SELECT currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1", [tenantId]
@@ -420,6 +435,25 @@ export function createRinovyxOrderRouter(
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "order.update", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        if (orderDraftCapability) {
+          const update: {
+            customerId?: string | null;
+            notes?: string | null;
+            items?: ItemInput[];
+          } = {};
+          if (customerId !== undefined) update.customerId = customerId;
+          if (Object.hasOwn(body, "notes")) update.notes = notes ?? null;
+          if (itemsForUpdate !== undefined) update.items = itemsForUpdate;
+          const result = await orderDraftCapability.updateDraftOrder(tx, principal, orderId, update);
+          if (result === "updated") {
+            await recordSecurityAuditEvent(auditSink, {
+              type: "privileged.action", outcome: "succeeded", correlationId,
+              actorUserId: principal.userId, tenantId, resourceType: "order", resourceId: orderId
+            }, tx);
+          }
+          return result;
+        }
+
         const locked = await tx.query<OrderRow>(
           `SELECT order_id::text AS order_id, customer_id::text AS customer_id,
                   campaign_id::text AS campaign_id, status,
