@@ -1,5 +1,7 @@
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
+import { fork, type ChildProcess } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 export const RINOVYX_IMAGE_LIMITS = Object.freeze({
   maxConcurrentProcessing: 2,
@@ -205,22 +207,150 @@ async function normalizeProductImageWithCodec(
 }
 
 
+export async function normalizeProductImageInWorker(input: Buffer): Promise<CanonicalProductImage> {
+  return normalizeProductImageWithCodec(input, loadSharpCodec());
+}
+
+type WorkerResponse =
+  | { readonly ok: true; readonly bytesBase64: string; readonly width: number; readonly height: number }
+  | { readonly ok: false; readonly reason: ProductImageRejectedError["reason"] };
+
+function isWorkerResponse(value: unknown): value is WorkerResponse {
+  if (!value || typeof value !== "object" || !("ok" in value)) return false;
+  const candidate = value as Record<string, unknown>;
+  if (candidate.ok === true) {
+    return typeof candidate.bytesBase64 === "string" &&
+      Number.isSafeInteger(candidate.width) && Number.isSafeInteger(candidate.height);
+  }
+  return candidate.ok === false && typeof candidate.reason === "string" &&
+    ["empty_input", "input_too_large", "unsupported_format", "invalid_dimensions",
+      "pixel_limit_exceeded", "animated_image", "decode_failed", "output_too_large",
+      "native_decoder_timeout"].includes(candidate.reason);
+}
+
+function canonicalImageFromWorker(response: Extract<WorkerResponse, { ok: true }>): CanonicalProductImage {
+  const bytes = Buffer.from(response.bytesBase64, "base64");
+  if (bytes.length === 0 || bytes.length > RINOVYX_IMAGE_LIMITS.maxOutputBytes ||
+      bytes.subarray(0, 4).toString("ascii") !== "RIFF" ||
+      bytes.subarray(8, 12).toString("ascii") !== "WEBP" ||
+      !Number.isSafeInteger(response.width) || !Number.isSafeInteger(response.height) ||
+      response.width <= 0 || response.height <= 0 ||
+      response.width > RINOVYX_IMAGE_LIMITS.maxOutputWidth ||
+      response.height > RINOVYX_IMAGE_LIMITS.maxOutputHeight) {
+    throw new ProductImageRejectedError("decode_failed");
+  }
+  return Object.freeze({
+    bytes,
+    contentType: "image/webp",
+    extension: "webp",
+    width: response.width,
+    height: response.height,
+    byteSize: bytes.length,
+    sha256: createHash("sha256").update(bytes).digest("hex")
+  });
+}
+
 /**
- * Bounds native decoder concurrency per application process. Image decoding can
- * temporarily expand a small upload into a large pixel buffer, so reject excess
- * work instead of allowing an unbounded queue to exhaust process memory.
+ * Production decoding runs in a disposable child process. The wall-clock timer
+ * begins before process startup and covers metadata parsing, decode, encode and
+ * IPC. A timed-out process keeps its capacity slot until its OS process has
+ * actually closed; this prevents abandoned native work from bypassing the cap.
+ */
+function normalizeProductImageIsolated(input: Buffer): Promise<CanonicalProductImage> {
+  let child: ChildProcess;
+  try {
+    const workerPath = fileURLToPath(new URL("./product-image-worker.js", import.meta.url));
+    child = fork(workerPath, [], {
+      stdio: ["ignore", "ignore", "ignore", "ipc"],
+      serialization: "advanced",
+      execArgv: []
+    });
+  } catch {
+    activeImageProcessing -= 1;
+    return Promise.reject(new Error("RINOVYX_IMAGE_WORKER_START_FAILED"));
+  }
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let response: unknown;
+    const finish = (error?: Error, image?: CanonicalProductImage): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadline);
+      if (error) reject(error);
+      else if (image) resolve(image);
+      else reject(new ProductImageRejectedError("decode_failed"));
+    };
+
+    const deadline = setTimeout(() => {
+      finish(new ProductImageRejectedError("native_decoder_timeout"));
+      child.kill("SIGKILL");
+    }, RINOVYX_IMAGE_LIMITS.libvipsTimeoutMs);
+
+    child.once("message", message => { response = message; });
+    child.once("error", error => {
+      finish(new Error("RINOVYX_IMAGE_WORKER_FAILED", { cause: error }));
+      child.kill("SIGKILL");
+    });
+    child.once("close", code => {
+      clearTimeout(deadline);
+      activeImageProcessing -= 1;
+      if (settled) return;
+      if (code !== 0 || !isWorkerResponse(response)) {
+        finish(new ProductImageRejectedError("decode_failed"));
+        return;
+      }
+      if (!response.ok) {
+        finish(new ProductImageRejectedError(response.reason));
+        return;
+      }
+      try {
+        finish(undefined, canonicalImageFromWorker(response));
+      } catch (error) {
+        finish(error instanceof Error ? error : new ProductImageRejectedError("decode_failed"));
+      }
+    });
+
+    try {
+      child.send({ inputBase64: input.toString("base64") }, error => {
+        if (error) {
+          finish(new Error("RINOVYX_IMAGE_WORKER_IPC_FAILED", { cause: error }));
+          child.kill("SIGKILL");
+        }
+      });
+    } catch (error) {
+      finish(new Error("RINOVYX_IMAGE_WORKER_IPC_FAILED", {
+        cause: error instanceof Error ? error : undefined
+      }));
+      child.kill("SIGKILL");
+    }
+  });
+}
+
+/**
+ * Bounds decoder concurrency per application process. Injected codecs are a
+ * deterministic test seam; production always uses a killable child process.
  */
 export async function normalizeProductImage(
   input: Buffer,
   codec?: ImageCodec
 ): Promise<CanonicalProductImage> {
+  if (!Buffer.isBuffer(input) || input.length === 0) {
+    throw new ProductImageRejectedError("empty_input");
+  }
+  if (input.length > RINOVYX_IMAGE_LIMITS.maxInputBytes) {
+    throw new ProductImageRejectedError("input_too_large");
+  }
   if (activeImageProcessing >= RINOVYX_IMAGE_LIMITS.maxConcurrentProcessing) {
     throw new ProductImageProcessingBusyError();
   }
   activeImageProcessing += 1;
-  try {
-    return await normalizeProductImageWithCodec(input, codec ?? loadSharpCodec());
-  } finally {
-    activeImageProcessing -= 1;
+  if (codec) {
+    try {
+      return await normalizeProductImageWithCodec(input, codec);
+    } finally {
+      activeImageProcessing -= 1;
+    }
   }
+  return normalizeProductImageIsolated(input);
 }
