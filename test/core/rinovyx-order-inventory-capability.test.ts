@@ -207,6 +207,43 @@ describe("RINOVYX Core order-inventory capability", () => {
     await core.stop();
   });
 
+  it("aborts inventory release when a reserved product is missing or restoration would overflow", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxOrderInventoryCapability();
+    registerModules(core, capability);
+    await core.initialize();
+    await core.start();
+
+    const missingProduct = database({
+      orderStatus: "confirmed",
+      products: [],
+      reservations: [{ product_id: productId, quantity: 1 }]
+    });
+    await expect(withTenantTransaction(missingProduct.pool, principal, tenantId, tx =>
+      capability.port.releaseOrderInventory(tx, principal, orderId)
+    )).rejects.toThrow("A reserved inventory product is missing");
+    expect(missingProduct.calls.some(call => call.sql.includes("UPDATE products"))).toBe(false);
+    expect(missingProduct.calls.some(call => call.sql.includes("INSERT INTO rinovyx_inventory_events"))).toBe(false);
+    expect(missingProduct.calls.some(call => call.sql.includes("UPDATE rinovyx_order_stock_reservations"))).toBe(false);
+
+    const overflow = database({
+      orderStatus: "confirmed",
+      products: [{
+        product_id: productId, stock_quantity: 2147483647,
+        availability_status: "active", archived_at: null
+      }],
+      reservations: [{ product_id: productId, quantity: 1 }]
+    });
+    await expect(withTenantTransaction(overflow.pool, principal, tenantId, tx =>
+      capability.port.releaseOrderInventory(tx, principal, orderId)
+    )).rejects.toThrow(RangeError);
+    expect(overflow.calls.some(call => call.sql.includes("UPDATE products"))).toBe(false);
+    expect(overflow.calls.some(call => call.sql.includes("INSERT INTO rinovyx_inventory_events"))).toBe(false);
+    expect(overflow.calls.some(call => call.sql.includes("UPDATE rinovyx_order_stock_reservations"))).toBe(false);
+
+    await core.stop();
+  });
+
   it("does not mutate stock when a product is unavailable or stock is insufficient", async () => {
     const core = new CoreEngine();
     const capability = createRinovyxOrderInventoryCapability();
