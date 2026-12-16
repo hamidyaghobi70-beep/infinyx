@@ -85,15 +85,20 @@ describe("RINOVYX Store API boundary", () => {
     try {
       const app = await authenticatedApp();
       const productId = "00000000-0000-4000-8000-000000000002";
-      let lastResponse;
+      let lastStatus: number | undefined;
+      let lastBody: unknown;
+      let lastRetryAfter: string | undefined;
       for (let index = 0; index < 61; index += 1) {
-        lastResponse = await request(app)
+        const response = await request(app)
           .get(`/store/products/${productId}/image`)
           .query({ tenantId: "tenant-image-read-limit" });
+        lastStatus = response.status;
+        lastBody = response.body;
+        lastRetryAfter = response.headers["retry-after"];
       }
-      expect(lastResponse?.status).toBe(429);
-      expect(lastResponse?.body).toEqual({ error: "product_image_read_rate_limited" });
-      expect(lastResponse?.headers["retry-after"]).toBe("60");
+      expect(lastStatus).toBe(429);
+      expect(lastBody).toEqual({ error: "product_image_read_rate_limited" });
+      expect(lastRetryAfter).toBe("60");
     } finally {
       if (previous === undefined) delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
       else process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = previous;
