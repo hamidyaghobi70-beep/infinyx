@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import type { CoreModule, ModuleContext } from "./contracts.js";
+import type { CoreModule } from "./contracts.js";
 
 type ReadinessPool = Pick<Pool, "query">;
 
@@ -16,9 +16,10 @@ interface CapabilityGroup {
  * These modules deliberately do not own domain rules or duplicate route logic.
  * During Core initialization they verify that the minimum required relations
  * exist in the public schema. This is a schema-presence check only: it does not
- * prove runtime grants, RLS authorization, or tenant-scoped data access. A
- * successful start emits a process-local readiness notification; PostgreSQL
- * remains the source of truth.
+ * prove runtime grants, RLS authorization, or tenant-scoped data access.
+ * Runtime readiness notifications are emitted by the host only after the
+ * complete Core Engine has entered its running state; PostgreSQL remains the
+ * source of truth.
  */
 export function createRinovyxBusinessReadinessModules(
   pool: ReadinessPool
@@ -83,12 +84,6 @@ export function createRinovyxBusinessReadinessModules(
           throw new Error("Required RINOVYX schema relation is missing: public." + table);
         }
       }
-    },
-    start: async (context: ModuleContext) => {
-      await context.events.publish("rinovyx.core.capability.ready", {
-        moduleId: group.id,
-        version: group.version
-      });
     }
   })));
 }
