@@ -61,8 +61,11 @@ function redactSensitiveFields(value: unknown): unknown {
  * Pino does not pass child bindings through formatters.bindings. Wrap child()
  * so every child binding is sanitized before Pino stores or serializes it.
  */
-function withRedactedChildBindings<T extends Logger<any, any>>(instance: T): T {
-  const originalChild = instance.child.bind(instance);
+function withRedactedChildBindings<T>(instance: T): T {
+  // Keep the public generic type opaque: Pino's Logger generic parameters are
+  // invariant, so Logger<never, boolean> is not assignable to Logger<any, any>.
+  const typedInstance = instance as unknown as Logger;
+  const originalChild = typedInstance.child.bind(typedInstance);
   const wrappedChild = (
     bindings: Parameters<Logger["child"]>[0],
     options?: Parameters<Logger["child"]>[1]
@@ -77,12 +80,12 @@ function withRedactedChildBindings<T extends Logger<any, any>>(instance: T): T {
 
   // A Proxy preserves Pino's Logger typing and behavior without mutating its
   // overloaded child() method in place.
-  return new Proxy(instance, {
+  return new Proxy(instance as object, {
     get(target, property, receiver) {
       if (property === "child") return wrappedChild;
       return Reflect.get(target, property, receiver);
     }
-  });
+  }) as T;
 }
 
 /** Create the shared structured logger; destination injection keeps redaction testable. */
