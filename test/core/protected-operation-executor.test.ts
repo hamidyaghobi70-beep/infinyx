@@ -1003,3 +1003,21 @@ describe("Protected operation AbortSignal intrinsic boundary", () => {
     expect(handler).not.toHaveBeenCalled();
   });
 });
+
+describe("Protected operation native AbortSignal brand validation", () => {
+  it("rejects prototype-forged caller signals without invoking the handler", async () => {
+    const fakeSignal = Object.create(AbortSignal.prototype) as AbortSignal;
+    const handler = vi.fn(async (input: { readonly value: string }) => input.value);
+    const executor = new ProtectedOperationExecutor({ evaluate: async () => allow }, () => true);
+    const operation = executor.register({
+      id: "records.fake-abort-signal",
+      action: "record.read",
+      resource: "record:fake-signal",
+      validateInput: isRecordInput,
+      handler
+    });
+    const result = await executor.execute(operation, caller, { value: "no" }, { signal: fakeSignal });
+    expect(result).toMatchObject({ status: "denied" });
+    expect(handler).not.toHaveBeenCalled();
+  });
+});
