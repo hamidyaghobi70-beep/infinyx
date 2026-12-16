@@ -75,13 +75,19 @@ function imageDimensionsWithinLimit(width: number, height: number): boolean {
     width * height <= 40_000_000;
 }
 
+const PNG_CRC32_TABLE = new Uint32Array(256);
+for (let value = 0; value < PNG_CRC32_TABLE.length; value += 1) {
+  let crc = value;
+  for (let bit = 0; bit < 8; bit += 1) {
+    crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  PNG_CRC32_TABLE[value] = crc >>> 0;
+}
+
 function pngCrc32(bytes: Buffer, start: number, end: number): number {
   let crc = 0xffffffff;
   for (let index = start; index < end; index += 1) {
-    crc ^= bytes[index]!;
-    for (let bit = 0; bit < 8; bit += 1) {
-      crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
-    }
+    crc = (crc >>> 8) ^ PNG_CRC32_TABLE[(crc ^ bytes[index]!) & 0xff]!;
   }
   return (crc ^ 0xffffffff) >>> 0;
 }
