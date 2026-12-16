@@ -6,6 +6,18 @@ if [[ "${NODE_ENV:-}" != "test" ]]; then
   exit 2
 fi
 
+# This destructive rehearsal is CI-only and must target the local ephemeral service.
+if [[ "${CI:-}" != "true" || "${PGHOST:-}" != "127.0.0.1" || "${PGPORT:-}" != "5432" || "${PGUSER:-}" != "postgres" || "${PGDATABASE:-}" != "postgres" ]]; then
+  echo "Refusing backup/restore rehearsal outside the approved disposable CI PostgreSQL service." >&2
+  exit 2
+fi
+
+# Prevent libpq service or host-address overrides from redirecting connections.
+if [[ -n "${PGHOSTADDR:-}" || -n "${PGSERVICE:-}" || -n "${PGSERVICEFILE:-}" ]]; then
+  echo "Refusing PostgreSQL connection overrides in disposable rehearsal." >&2
+  exit 2
+fi
+
 source_db="${SOURCE_TEST_DATABASE_NAME:-infinyx_backup_source}"
 restore_db="${RESTORE_TEST_DATABASE_NAME:-infinyx_backup_restore}"
 
