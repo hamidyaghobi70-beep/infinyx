@@ -39,4 +39,15 @@ describe("operational health probes", () => {
     expect(response.body).toEqual({ status: "not_ready" });
     expect(JSON.stringify(response.body)).not.toContain("password");
   });
+  it("keeps liveness and readiness probes reachable in demo-only mode", async () => {
+    const app = createApiApp({ demoOnly: true });
+    const [live, ready] = await Promise.all([
+      request(app).get("/health/live"),
+      request(app).get("/health/ready")
+    ]);
+
+    expect(live.status).toBe(200);
+    expect(ready.status).toBe(503);
+    expect(ready.body).toEqual({ status: "not_ready", reason: "not_configured" });
+  });
 });
