@@ -1062,6 +1062,24 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
               !storedCacheControl.includes("no-store")) {
             throw new Error("Private object verification failed.");
           }
+
+          // Verify the exact bytes through the provider's authenticated read path before
+          // committing a database pointer to this object.
+          const readbackUrl = storage.createDownloadUrl(objectKey, 60);
+          const readbackResponse = await fetch(readbackUrl.url, {
+            method: "GET", redirect: "error", signal: AbortSignal.timeout(10_000)
+          });
+          const readbackLengthHeader = readbackResponse.headers.get("content-length");
+          const readbackType = (readbackResponse.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+          if (!readbackResponse.ok || readbackLengthHeader !== String(bytes.length) ||
+              readbackType !== canonicalContentType) {
+            throw new Error("Private object readback metadata verification failed.");
+          }
+          const readbackBytes = await readBoundedPrivateImageResponse(readbackResponse, bytes.length);
+          if (!createHash("sha256").update(readbackBytes).digest().equals(canonicalImage.sha256) ||
+              detectProductImageContentType(readbackBytes) !== canonicalContentType) {
+            throw new Error("Private object readback integrity verification failed.");
+          }
           uploadVerified = true;
         } catch {
           await deletePrivateProductImageObject(storage, objectKey);
