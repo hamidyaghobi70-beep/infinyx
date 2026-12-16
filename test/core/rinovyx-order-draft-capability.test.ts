@@ -41,7 +41,7 @@ function database() {
       if (sql.includes("FROM tenants WHERE id")) {
         return { rows: [{ currency_code: "IRR", currency_minor_unit_exponent: 0 } as Row], rowCount: 1 };
       }
-      if (sql.includes("FROM customers WHERE tenant_id")) {
+      if (sql.includes("FROM customers") && sql.includes("tenant_id = $1")) {
         return { rows: [{ customer_id: customerId, campaign_id: "00000000-0000-4000-8000-000000000030" } as Row], rowCount: 1 };
       }
       if (sql.includes("FROM products WHERE tenant_id")) {
