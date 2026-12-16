@@ -483,6 +483,49 @@ describe("RINOVYX Order API boundary", () => {
     expect(calls.some(call => call.sql.includes("UPDATE products SET stock_quantity"))).toBe(false);
   });
 
+  it("delegates cancellation inventory release to Core inside the authorized tenant transaction", async () => {
+    const calls: Array<{ sql: string; values: unknown[] }> = [];
+    const client = {
+      query: async (sql: string, values: unknown[] = []) => {
+        calls.push({ sql, values });
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+        }
+        if (sql.includes("UPDATE orders SET status")) {
+          return { rows: [{ order_id: "00000000-0000-4000-8000-000000000050" }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release: () => undefined
+    };
+    const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
+    const releaseOrderInventory = vi.fn(async (transaction: unknown, principal: unknown, requestedOrderId: string) => {
+      expect(typeof (transaction as { query?: unknown }).query).toBe("function");
+      expect((principal as { userId: string }).userId).toBe(userId);
+      expect(requestedOrderId).toBe("00000000-0000-4000-8000-000000000050");
+      return "released" as const;
+    });
+    const capability = {
+      reserveOrderInventory: vi.fn(async () => "reserved" as const),
+      releaseOrderInventory
+    } as unknown as RinovyxOrderInventoryCapabilityPort;
+    const app = await appWithPool(pool, undefined, undefined, capability);
+
+    const response = await request(app)
+      .post("/store/orders/00000000-0000-4000-8000-000000000050/cancel")
+      .query({ tenantId })
+      .send({});
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ status: "cancelled" });
+    expect(releaseOrderInventory).toHaveBeenCalledOnce();
+    expect(calls.some(call => call.sql.includes("UPDATE products SET stock_quantity"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
   it("rejects invalid lifecycle route identifiers before DB access", async () => {
     const app = await appWithPrincipal();
     const response = await request(app).post("/store/orders/not-a-uuid/confirm").query({ tenantId: "tenant-a" }).send({});
