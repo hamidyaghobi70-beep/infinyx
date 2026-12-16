@@ -371,10 +371,12 @@ export class CoreEngine {
   }
 
   private isRuntimeDrainTimeout(error: unknown): boolean {
-    return hasCoreErrorCode(error, "POLICY_SHUTDOWN_TIMEOUT") ||
-      hasCoreErrorCode(error, "PROTECTED_OPERATION_DRAIN_TIMEOUT") ||
-      hasCoreErrorCode(error, "EVENT_DISPATCH_DRAIN_TIMEOUT") ||
-      hasCoreErrorCode(error, "POLICY_RUNTIME_UNRESOLVED");
+    if (hasCoreErrorCode(error, "POLICY_SHUTDOWN_TIMEOUT") ||
+        hasCoreErrorCode(error, "PROTECTED_OPERATION_DRAIN_TIMEOUT") ||
+        hasCoreErrorCode(error, "EVENT_DISPATCH_DRAIN_TIMEOUT") ||
+        hasCoreErrorCode(error, "POLICY_RUNTIME_UNRESOLVED")) return true;
+    return error instanceof AggregateError &&
+      error.errors.some((nested) => this.isRuntimeDrainTimeout(nested));
   }
 
   private async drainRuntimeWithinDeadline(deadlineAt: number): Promise<void> {
