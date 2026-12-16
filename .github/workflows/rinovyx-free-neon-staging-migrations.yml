@@ -73,7 +73,21 @@ jobs:
             if (!role || role.rolsuper || role.rolbypassrls || role.rolcanlogin) {
               throw new Error('infinyx_app role does not satisfy the required least-privilege attributes.');
             }
-            console.log('Verified least-privilege infinyx_app role.');
+            const runtimeRole = await pool.query(
+              "SELECT rolcanlogin, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_app_limited'"
+            );
+            const runtime = runtimeRole.rows[0];
+            if (!runtime || !runtime.rolcanlogin || runtime.rolsuper || runtime.rolcreaterole || runtime.rolcreatedb || runtime.rolbypassrls) {
+              throw new Error('rinovyx_app_limited role does not satisfy the required runtime least-privilege attributes.');
+            }
+            await pool.query('GRANT infinyx_app TO rinovyx_app_limited');
+            const membership = await pool.query(
+              "SELECT pg_catalog.pg_has_role('rinovyx_app_limited', 'infinyx_app', 'MEMBER') AS is_member"
+            );
+            if (!membership.rows[0]?.is_member) {
+              throw new Error('Runtime role is not a member of infinyx_app; application grants would not be inherited.');
+            }
+            console.log('Verified least-privilege runtime role and infinyx_app membership.');
           } finally {
             await pool.end();
           }
