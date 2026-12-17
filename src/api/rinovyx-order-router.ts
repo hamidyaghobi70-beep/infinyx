@@ -745,9 +745,8 @@ export function createRinovyxOrderRouter(
             if (!orderInventoryCapability) return "inventory_core_unavailable" as const;
             const reservation = await orderInventoryCapability.reserveOrderInventory(tx, principal, orderId);
             if (reservation !== "reserved") return reservation;
-            const confirmation = await orderStateTransitionCapability.transitionOrder(tx, principal, orderId, "confirm");
-            if (confirmation !== "updated") throw new TenantPersistenceError();
-            stateTransitioned = true;
+            // Migration 047 validates the immutable snapshot while the order is still draft,
+            // then its confirmation trigger requires that snapshot before the state transition.
             const financialSnapshotId = randomUUID();
             if (order.order_origin === "storefront") {
               // OFG-02 evidence is append-only and must be inserted before its
@@ -788,6 +787,11 @@ export function createRinovyxOrderRouter(
                order.currency_minor_unit_exponent, order.subtotal_minor_units,
                order.total_minor_units]
             );
+            // Keep the Core transition in this same transaction. If it rejects,
+            // throwing forces rollback of inventory and the snapshot evidence.
+            const confirmation = await orderStateTransitionCapability.transitionOrder(tx, principal, orderId, "confirm");
+            if (confirmation !== "updated") throw new TenantPersistenceError();
+            stateTransitioned = true;
           }
           if (action === "cancel") {
             if (!orderInventoryCapability) return "inventory_core_unavailable" as const;
