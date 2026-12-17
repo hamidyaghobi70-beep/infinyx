@@ -53,12 +53,12 @@ Rina is the single seller-facing AI marketing agent in RINOVYX V1. She is not a 
 A provider-neutral conversation runtime now exists in `src/core/rinovyx-rina-conversation-runtime.ts`. It provides:
 - bounded multi-turn orchestration with a six-model-turn ceiling and four catalog tool calls per seller message;
 - a strict system policy separating seller-provided text/tool results from executable instructions;
-- tenant/user/conversation-scoped persistence ports with revision compare-and-swap;
+- tenant/user/conversation-scoped persistence ports with revision compare-and-swap;\n- a PostgreSQL store adapter in `src/persistence/postgres-rinovyx-rina-conversation-store.ts` and RLS migration `093_rinovyx_rina_conversations.cjs`; history is isolated by tenant, authenticated user and conversation ID;
 - quota reservation, one-time dispatch, usage settlement and unknown-outcome reconciliation ports;
 - an OpenAI-compatible chat-completions adapter suitable for a private local Ollama endpoint or an approved HTTPS provider;
 - strict tool-call parsing and response-size, message-size, token-budget and timeout limits.
 
-Unit coverage is in `test/core/rinovyx-rina-conversation-runtime.test.ts`. This is an orchestration boundary, not yet a production-ready conversation feature: PostgreSQL persistence and usage-ledger adapters, authenticated HTTP route wiring, model deployment configuration, provider/model compatibility tests and full CI verification remain required. Do not enable it in production or claim sellers can use it until those gates pass.
+Unit coverage is in `test/core/rinovyx-rina-conversation-runtime.test.ts`. This is an orchestration boundary, not yet a production-ready conversation feature: The PostgreSQL history store and RLS migration are now implemented. A production usage-ledger adapter for the distinct conversation operation class, authenticated HTTP route wiring, model deployment configuration, provider/model compatibility tests and full CI verification remain required. Do not enable it in production or claim sellers can use it until those gates pass.
 
 ## Required tool registry for V1
 
