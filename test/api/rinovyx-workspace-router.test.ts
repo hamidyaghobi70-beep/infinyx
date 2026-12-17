@@ -46,11 +46,12 @@ describe("RINOVYX workspace discovery API", () => {
       canReadMembers: workspace.capabilities.canReadMembers,
       canManageMembers: workspace.capabilities.canManageMembers,
       canCancelOrders: workspace.capabilities.canCancelOrders,
-      canManageFollowUps: workspace.capabilities.canManageFollowUps
+      canManageFollowUps: workspace.capabilities.canManageFollowUps,
+      canReadBuyerContact: workspace.capabilities.canReadBuyerContact
     }))).toEqual([
-      { canManageStoreSettings: true, canReadMembers: true, canManageMembers: true, canCancelOrders: true, canManageFollowUps: true },
-      { canManageStoreSettings: false, canReadMembers: true, canManageMembers: false, canCancelOrders: true, canManageFollowUps: false },
-      { canManageStoreSettings: false, canReadMembers: true, canManageMembers: false, canCancelOrders: false, canManageFollowUps: false }
+      { canManageStoreSettings: true, canReadMembers: true, canManageMembers: true, canCancelOrders: true, canManageFollowUps: true, canReadBuyerContact: true },
+      { canManageStoreSettings: false, canReadMembers: true, canManageMembers: false, canCancelOrders: true, canManageFollowUps: false, canReadBuyerContact: true },
+      { canManageStoreSettings: false, canReadMembers: true, canManageMembers: false, canCancelOrders: false, canManageFollowUps: false, canReadBuyerContact: false }
     ]);
   });
 
