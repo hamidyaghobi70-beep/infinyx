@@ -232,4 +232,100 @@ describe("RINOVYX Core order state transition capability", () => {
     await core.stop();
   });
 
+  it("creates an immutable tenant-bound financial snapshot through Core", async () => {
+    const { core, transition } = await startCapability();
+    const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
+    const client: TenantSqlClient = {
+      async query<Row>(sql: string, values?: readonly unknown[]): Promise<SqlQueryResult<Row>> {
+        calls.push({ sql, values });
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000010",
+            role: "owner", status: "active", generation: 1, version: "1"
+          } as Row], rowCount: 1 };
+        }
+        if (sql.includes("FROM orders") && sql.includes("order_origin")) {
+          return { rows: [{
+            status: "draft", order_origin: "storefront",
+            subtotal_minor_units: "250000", total_minor_units: "250000",
+            currency_code: "IRR", currency_minor_unit_exponent: 0
+          } as Row], rowCount: 1 };
+        }
+        if (sql.includes("FROM order_items") && sql.includes("ORDER BY order_item_id")) {
+          return { rows: [{
+            order_item_id: "00000000-0000-4000-8000-000000000060",
+            line_total_minor_units: "250000"
+          } as Row], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release() {}
+    };
+    const pool: TenantSqlPool = { async connect() { return client; } };
+    const snapshotId = "00000000-0000-4000-8000-000000000070";
+
+    const result = await withTenantTransaction(pool, principal, tenantId, tx =>
+      transition.port.createFinancialSnapshot(tx, principal, orderId, snapshotId)
+    );
+
+    expect(result).toBe("created");
+    const allocationIndex = calls.findIndex(call => call.sql.includes("INSERT INTO rinovyx_order_financial_item_allocations"));
+    const snapshotIndex = calls.findIndex(call => call.sql.includes("INSERT INTO rinovyx_order_financial_snapshots"));
+    expect(allocationIndex).toBeGreaterThan(-1);
+    expect(snapshotIndex).toBeGreaterThan(allocationIndex);
+    expect(calls[allocationIndex]!.values).toEqual([
+      expect.any(String), tenantId, orderId, snapshotId,
+      "00000000-0000-4000-8000-000000000060", "250000", "IRR", 0
+    ]);
+    expect(calls[snapshotIndex]!.values).toEqual([
+      snapshotId, tenantId, orderId, "IRR", 0, "250000", "250000"
+    ]);
+    expect(calls.every(call => !call.sql.includes("tenant_id = $1") || call.values?.[0] === tenantId ||
+      call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
+    await core.stop();
+  });
+
+  it("does not write a financial snapshot for a missing, non-draft, or empty order", async () => {
+    const { core, transition } = await startCapability();
+    const makePool = (status: string, found: boolean, hasItems: boolean): TenantSqlPool => {
+      const client: TenantSqlClient = {
+        async query<Row>(sql: string): Promise<SqlQueryResult<Row>> {
+          if (sql.includes("infinyx_get_current_tenant_membership")) {
+            return { rows: [{
+              membership_id: "00000000-0000-4000-8000-000000000010",
+              role: "owner", status: "active", generation: 1, version: "1"
+            } as Row], rowCount: 1 };
+          }
+          if (sql.includes("FROM orders") && sql.includes("order_origin")) {
+            return found ? { rows: [{
+              status, order_origin: "merchant_panel", subtotal_minor_units: "1",
+              total_minor_units: "1", currency_code: "IRR", currency_minor_unit_exponent: 0
+            } as Row], rowCount: 1 } : { rows: [], rowCount: 0 };
+          }
+          if (sql.includes("FROM order_items")) {
+            return { rows: hasItems ? [{
+              order_item_id: "00000000-0000-4000-8000-000000000060",
+              line_total_minor_units: "1"
+            } as Row] : [], rowCount: hasItems ? 1 : 0 };
+          }
+          return { rows: [], rowCount: 1 };
+        },
+        release() {}
+      };
+      return { async connect() { return client; } };
+    };
+    const snapshotId = "00000000-0000-4000-8000-000000000070";
+    expect(await withTenantTransaction(makePool("draft", false, false), principal, tenantId, tx =>
+      transition.port.createFinancialSnapshot(tx, principal, orderId, snapshotId)
+    )).toBe("not_found");
+    expect(await withTenantTransaction(makePool("confirmed", true, true), principal, tenantId, tx =>
+      transition.port.createFinancialSnapshot(tx, principal, orderId, snapshotId)
+    )).toBe("not_draft");
+    expect(await withTenantTransaction(makePool("draft", true, false), principal, tenantId, tx =>
+      transition.port.createFinancialSnapshot(tx, principal, orderId, snapshotId)
+    )).toBe("empty");
+    await core.stop();
+  });
+
+
 });
