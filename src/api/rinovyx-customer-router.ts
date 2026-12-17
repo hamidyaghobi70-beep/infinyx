@@ -4,6 +4,8 @@ import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import type { RinovyxCustomerReadCapabilityPort } from "../core/rinovyx-customer-read-capability.js";
 import { RinovyxCustomerReadCapabilityUnavailableError } from "../core/rinovyx-customer-read-capability.js";
+import type { RinovyxCustomerCreateCapabilityPort } from "../core/rinovyx-customer-create-capability.js";
+import { RinovyxCustomerCreateCapabilityUnavailableError } from "../core/rinovyx-customer-create-capability.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
@@ -92,7 +94,7 @@ function serialize(row: CustomerRow) {
 function handleError(response: Response, error: unknown): void {
   if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
-  else if (error instanceof TenantPersistenceError || error instanceof RinovyxCustomerReadCapabilityUnavailableError) response.status(503).json({ error: "tenant_service_unavailable" });
+  else if (error instanceof TenantPersistenceError || error instanceof RinovyxCustomerReadCapabilityUnavailableError || error instanceof RinovyxCustomerCreateCapabilityUnavailableError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
 
@@ -100,7 +102,11 @@ function handleError(response: Response, error: unknown): void {
  * Manual Lead/Customer records. Source attribution is an owner-entered assertion;
  * no social scraping, message ingestion, external delivery or AI-provider call occurs.
  */
-export function createRinovyxCustomerRouter(pool: Pool, customerReadCapability?: RinovyxCustomerReadCapabilityPort): Router {
+export function createRinovyxCustomerRouter(
+  pool: Pool,
+  customerReadCapability?: RinovyxCustomerReadCapabilityPort,
+  customerCreateCapability?: RinovyxCustomerCreateCapabilityPort
+): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
@@ -164,45 +170,25 @@ export function createRinovyxCustomerRouter(pool: Pool, customerReadCapability?:
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.create", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        let campaignId: string | null = null;
-        if (sourceCode !== null) {
-          // Serialize attributed acquisition against suspension enforcement.
-          // Manual customer records remain available while suspended.
-          await transaction.query(
-            "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-            ["rinovyx-service:" + tenantId]
-          );
-          const activeSuspensions = await transaction.query<{ suspension_id: string }>(
-            `SELECT suspension_id::text AS suspension_id
-               FROM rinovyx_merchant_service_suspensions
-              WHERE tenant_id = $1 AND lifted_at IS NULL
-              LIMIT 1 FOR SHARE`, [tenantId]
-          );
-          if (activeSuspensions.length > 0) return "merchant_suspended" as const;
-          const campaigns = await transaction.query<{ campaign_id: string }>(
-            `SELECT campaign_id::text AS campaign_id
-               FROM marketing_campaigns
-              WHERE tenant_id = $1 AND source_code = $2 AND status = $3
-                AND (starts_at IS NULL OR starts_at <= now())
-                AND (ends_at IS NULL OR ends_at > now())
-              FOR SHARE`,
-            [tenantId, sourceCode, "active"]
-          );
-          if (campaigns.length !== 1) return "campaign_not_attributable" as const;
-          campaignId = campaigns[0]!.campaign_id;
+        if (!customerCreateCapability) throw new RinovyxCustomerCreateCapabilityUnavailableError();
+        const result = await customerCreateCapability.createCustomer(transaction, principal, {
+          customerId: id,
+          recordType: body.recordType as RecordType,
+          name,
+          email,
+          phone,
+          source,
+          notes,
+          sourceCode: sourceCode as string | null
+        });
+        if (result === "created") {
+          // campaign_id is a seller-entered CRM association only; it is not acquisition proof.
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action", outcome: "succeeded", correlationId,
+            actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
+          }, transaction);
         }
-        await transaction.query(
-          `INSERT INTO customers
-             (customer_id, tenant_id, record_type, name, email, phone, source, notes, campaign_id)
-           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9::uuid)`,
-          [id, tenantId, body.recordType, name, email, phone, source, notes, campaignId]
-        );
-        // campaign_id is a seller-entered CRM association only. It is not
-        // acquisition proof and must not change acquisition provenance.
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action", outcome: "succeeded", correlationId,
-          actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
-        }, transaction);
+        return result;
       }
     }).then(result => {
       if (result === "campaign_not_attributable") {
