@@ -101,7 +101,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     const marketingCapability = createRinovyxMarketingAgentCapability();
     const orderInventoryCapability = createRinovyxOrderInventoryCapability();
     const orderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
-    const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability();
+    const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(orderStateTransitionCapability.port);
     core.register(marketingCapability.module);
     core.register(orderInventoryCapability.module);
     core.register(orderStateTransitionCapability.module);
