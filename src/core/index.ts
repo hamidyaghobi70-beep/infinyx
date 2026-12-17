@@ -85,3 +85,5 @@ export type { RinovyxCustomerReadCapabilityPort, RinovyxCustomerReadFilters, Rin
 export * from "./rinovyx-customer-write-capability.js";
 
 export * from "./rinovyx-follow-up-capability.js";
+
+export * from "./rinovyx-growth-read-capability.js";
