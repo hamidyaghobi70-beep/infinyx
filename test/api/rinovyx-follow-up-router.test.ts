@@ -23,7 +23,7 @@ async function activeRecoveryCapability(): Promise<RinovyxMarketingRecoveryCapab
 }
 
 
-async function followUpApiApp(pool: unknown, role: "manager" | "editor" = "editor", capability = {
+async function followUpApiApp(pool: unknown, capability = {
   readFollowUps: async () => [{
     follow_up_id: "00000000-0000-4000-8000-000000000031",
     customer_id: customerId, title: "Call back", due_at: new Date("2026-12-18T10:00:00.000Z"),
@@ -40,7 +40,7 @@ async function followUpApiApp(pool: unknown, role: "manager" | "editor" = "edito
   const app = express();
   app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
   app.use(express.json());
-  app.use(createRinovyxFollowUpRouter(pool as never, await activeRecoveryCapability(), capability as never));
+  app.use(createRinovyxFollowUpRouter(pool as never, undefined, capability as never));
   return app;
 }
 
@@ -163,7 +163,7 @@ describe("RINOVYX internal Follow-up API boundary", () => {
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxFollowUpRouter(pool as never, await activeRecoveryCapability()));
+    app.use(createRinovyxFollowUpRouter(pool as never));
     const response = await request(app).post("/marketing/agent/recovery/suggest")
       .query({ tenantId }).send({ customerId });
 
