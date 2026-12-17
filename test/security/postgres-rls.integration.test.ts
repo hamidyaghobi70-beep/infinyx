@@ -1788,6 +1788,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         .send({
           name: `Buyer ${suffix}`,
           phone: `+4412345678${suffix}`,
+          address: "خیابان نمونه، پلاک ۱۲",
           items: [{ productId, quantity: 1 }],
           idempotencyKey: `public-intent-race-${suffix}-000001`,
           termsVersion: "storefront-direct-settlement-v1",
