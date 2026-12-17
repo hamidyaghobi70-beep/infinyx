@@ -598,6 +598,12 @@ export function createRinovyxSellerStoreCapability(): {
         assignments.push(columns[update.field as RinovyxSellerProductUpdateField] + " = $" + values.length);
       }
 
+      const stores = await transaction.query<{ id: string }>(
+        "SELECT id FROM tenants WHERE id = $1 FOR UPDATE",
+        [context.tenantId]
+      );
+      if (stores.length !== 1) return false;
+
       values.push(new Date());
       assignments.push("updated_at = $" + values.length);
       values.push(context.tenantId, productId);
