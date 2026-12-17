@@ -8,6 +8,7 @@ import { createRinovyxOrderInventoryCapability } from "../../src/core/rinovyx-or
 import { createRinovyxOrderReadCapability } from "../../src/core/rinovyx-order-read-capability.js";
 import { createRinovyxOrderDraftCapability } from "../../src/core/rinovyx-order-draft-capability.js";
 import { createRinovyxOrderPaymentReceiptCapability } from "../../src/core/rinovyx-order-payment-receipt-capability.js";
+import { createRinovyxOrderCaseCapability } from "../../src/core/rinovyx-order-case-capability.js";
 import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-order-fulfillment-capability.js";
 import { createPostgresPool } from "../../src/persistence/postgres-pool.js";
@@ -59,6 +60,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   let sharedOrderReadCapability: ReturnType<typeof createRinovyxOrderReadCapability>;
   let sharedOrderDraftCapability: ReturnType<typeof createRinovyxOrderDraftCapability>;
   let sharedOrderPaymentReceiptCapability: ReturnType<typeof createRinovyxOrderPaymentReceiptCapability>;
+  let sharedOrderCaseCapability: ReturnType<typeof createRinovyxOrderCaseCapability>;
   let sharedOrderInventoryCapability: ReturnType<typeof createRinovyxOrderInventoryCapability>;
   let sharedOrderStateTransitionCapability: ReturnType<typeof createRinovyxOrderStateTransitionCapability>;
   let sharedOrderFulfillmentCapability: ReturnType<typeof createRinovyxOrderFulfillmentCapability>;
@@ -71,7 +73,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     sharedOrderFulfillmentCapability.port,
     sharedOrderInventoryCapability.port,
     undefined, undefined, undefined, sharedOrderPaymentReceiptCapability.port,
-    sharedOrderStateTransitionCapability.port
+    sharedOrderStateTransitionCapability.port,
+    sharedOrderCaseCapability.port
   );
 
 
@@ -584,6 +587,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     sharedOrderReadCapability = createRinovyxOrderReadCapability();
     sharedOrderDraftCapability = createRinovyxOrderDraftCapability();
     sharedOrderPaymentReceiptCapability = createRinovyxOrderPaymentReceiptCapability();
+    sharedOrderCaseCapability = createRinovyxOrderCaseCapability();
     sharedOrderInventoryCapability = createRinovyxOrderInventoryCapability();
     sharedOrderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
     sharedOrderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(sharedOrderStateTransitionCapability.port);
@@ -591,6 +595,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     sharedOrderCore.register(sharedOrderReadCapability.module);
     sharedOrderCore.register(sharedOrderDraftCapability.module);
     sharedOrderCore.register(sharedOrderPaymentReceiptCapability.module);
+    sharedOrderCore.register(sharedOrderCaseCapability.module);
     sharedOrderCore.register(sharedOrderInventoryCapability.module);
     sharedOrderCore.register(sharedOrderStateTransitionCapability.module);
     sharedOrderCore.register(sharedOrderFulfillmentCapability.module);
@@ -3850,7 +3855,8 @@ const fixtureClient = await adminPool.connect();
       sharedOrderInventoryCapability.port,
       undefined, undefined, undefined,
       sharedOrderPaymentReceiptCapability.port,
-      sharedOrderStateTransitionCapability.port
+      sharedOrderStateTransitionCapability.port,
+      sharedOrderCaseCapability.port
     ));
 
     const createdCampaign = await request(app)

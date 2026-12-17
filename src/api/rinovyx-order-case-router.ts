@@ -7,6 +7,7 @@ import { TenantAuthorizationError, TenantPersistenceError } from "../persistence
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
+import { RinovyxOrderCaseCapabilityUnavailableError, type RinovyxOrderCaseCapabilityPort } from "../core/rinovyx-order-case-capability.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
@@ -30,11 +31,12 @@ function tenantIdFrom(request: Request, response: Response): string | null {
 function fail(response: Response, error: unknown): void {
   if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found_or_forbidden" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
+  else if (error instanceof RinovyxOrderCaseCapabilityUnavailableError) response.status(503).json({ error: "order_case_capability_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
 
 /** Seller-side structured case review. It never exposes buyer contact data or performs refunds/order cancellation. */
-export function createRinovyxOrderCaseRouter(pool: Pool): Router {
+export function createRinovyxOrderCaseRouter(pool: Pool, capability?: RinovyxOrderCaseCapabilityPort): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
@@ -55,29 +57,9 @@ export function createRinovyxOrderCaseRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async tx => {
-        const cases = await tx.query<{
-          case_id: string; case_type: string; reason_code: string; state: string;
-          seller_response_code: string | null; buyer_response_code: string | null; submitted_at: Date | string;
-          updated_at: Date | string; closed_at: Date | string | null;
-        }>(
-          `SELECT case_id::text AS case_id, case_type, reason_code, state,
-                  seller_response_code, buyer_response_code, submitted_at, updated_at, closed_at
-             FROM rinovyx_public_order_cases
-            WHERE tenant_id = $1 AND order_id = $2::uuid
-            ORDER BY submitted_at DESC LIMIT 100`,
-          [tenantId, orderId]
-        );
-        const ids = cases.map(row => row.case_id);
-        const events = ids.length ? await tx.query<{
-          case_id: string; actor_kind: string; event_code: string; occurred_at: Date | string;
-        }>(
-          `SELECT case_id::text AS case_id, actor_kind, event_code, occurred_at
-             FROM rinovyx_public_order_case_events
-            WHERE tenant_id = $1 AND case_id = ANY($2::uuid[])
-            ORDER BY occurred_at, event_id`,
-          [tenantId, ids]
-        ) : [];
-        return { cases, events };
+        if (!capability) throw new RinovyxOrderCaseCapabilityUnavailableError();
+        return capability.listOrderCases(tx, principal, orderId);
+
       }
     }).then(result => {
       const history = new Map<string, typeof result.events>();
@@ -123,39 +105,22 @@ export function createRinovyxOrderCaseRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "order.update", audit: { sink: auditSink, correlationId },
       execute: async tx => {
-        const locked = await tx.query<{ state: string }>(
-          `SELECT state FROM rinovyx_public_order_cases
-            WHERE tenant_id = $1 AND order_id = $2::uuid AND case_id = $3::uuid
-            FOR UPDATE`,
-          [tenantId, orderId, caseId]
-        );
-        if (!locked[0]) return "not_found" as const;
-        if (locked[0].state === "closed") return "closed" as const;
-        const nextState = responseCode === "closed_no_order_change" ? "closed" : "responded";
-        await tx.query(
-          `UPDATE rinovyx_public_order_cases
-              SET state = $1, seller_response_code = $2,
-                  seller_actor_user_id = $3::uuid, updated_at = clock_timestamp(),
-                  closed_at = CASE WHEN $1 = 'closed' THEN clock_timestamp() ELSE NULL END
-            WHERE tenant_id = $4 AND order_id = $5::uuid AND case_id = $6::uuid`,
-          [nextState, responseCode, principal.userId, tenantId, orderId, caseId]
-        );
-        await tx.query(
-          `INSERT INTO rinovyx_public_order_case_events
-             (event_id, tenant_id, case_id, actor_kind, actor_user_id, event_code)
-           VALUES ($1::uuid, $2, $3::uuid, 'seller', $4::uuid, $5)`,
-          [randomUUID(), tenantId, caseId, principal.userId, eventCode]
-        );
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action", outcome: "succeeded", correlationId,
-          actorUserId: principal.userId, tenantId,
-          resourceType: "rinovyx.order_case", resourceId: caseId
-        }, tx);
-        return nextState;
+        if (!capability) throw new RinovyxOrderCaseCapabilityUnavailableError();
+        const result = await capability.respondToOrderCase(tx, principal, orderId, caseId, responseCode as
+          "received" | "reviewing" | "need_buyer_action" | "cannot_process" | "closed_no_order_change");
+        if (result === "responded" || result === "closed") {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action", outcome: "succeeded", correlationId,
+            actorUserId: principal.userId, tenantId,
+            resourceType: "rinovyx.order_case", resourceId: caseId
+          }, tx);
+        }
+        return result;
+
       }
     }).then(result => {
       if (result === "not_found") response.status(404).json({ error: "order_case_not_found" });
-      else if (result === "closed") response.status(409).json({ error: "order_case_closed" });
+      else if (result === "already_closed") response.status(409).json({ error: "order_case_closed" });
       else response.status(200).json({ state: result, responseCode });
     }).catch(error => fail(response, error));
   });

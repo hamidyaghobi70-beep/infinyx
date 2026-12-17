@@ -8,6 +8,7 @@ import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fu
 import { createRinovyxOrderInventoryCapability } from "./core/rinovyx-order-inventory-capability.js";
 import { createRinovyxOrderPaymentReceiptCapability } from "./core/rinovyx-order-payment-receipt-capability.js";
 import { createRinovyxOrderStateTransitionCapability } from "./core/rinovyx-order-state-transition-capability.js";
+import { createRinovyxOrderCaseCapability } from "./core/rinovyx-order-case-capability.js";
 import { createRinovyxMarketingAgentCapability } from "./core/rinovyx-marketing-agent-capability.js";
 import { createRinovyxMarketingAnalyticsCapability } from "./core/rinovyx-marketing-analytics-capability.js";
 import { createRinovyxMarketingRecoveryCapability } from "./core/rinovyx-marketing-recovery-capability.js";
@@ -53,6 +54,7 @@ try {
     const orderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
     const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(orderStateTransitionCapability.port);
     const orderPaymentReceiptCapability = createRinovyxOrderPaymentReceiptCapability();
+    const orderCaseCapability = createRinovyxOrderCaseCapability();
     const marketingAgentCapability = createRinovyxMarketingAgentCapability(
       RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER
     );
@@ -92,6 +94,7 @@ try {
       orderInventoryCapability: orderInventoryCapability.port,
       orderPaymentReceiptCapability: orderPaymentReceiptCapability.port,
       orderStateTransitionCapability: orderStateTransitionCapability.port,
+      orderCaseCapability: orderCaseCapability.port,
       marketingAgentCapability: marketingAgentCapability.port,
       marketingAnalyticsCapability: marketingAnalyticsCapability.port,
       marketingRecoveryCapability: marketingRecoveryCapability.port
@@ -114,6 +117,7 @@ try {
       orderInventoryCapability.module,
       orderPaymentReceiptCapability.module,
       orderStateTransitionCapability.module,
+      orderCaseCapability.module,
       marketingAgentCapability.module,
       marketingAnalyticsCapability.module,
       marketingRecoveryCapability.module

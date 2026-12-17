@@ -30,6 +30,7 @@ import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-
 import type { RinovyxOrderFulfillmentCapabilityPort } from "../core/rinovyx-order-fulfillment-capability.js";
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../core/rinovyx-order-payment-receipt-capability.js";
 import type { RinovyxOrderStateTransitionCapabilityPort } from "../core/rinovyx-order-state-transition-capability.js";
+import type { RinovyxOrderCaseCapabilityPort } from "../core/rinovyx-order-case-capability.js";
 import type { RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
 import type { RinovyxMarketingAnalyticsCapabilityPort } from "../core/rinovyx-marketing-analytics-capability.js";
 import type { RinovyxMarketingRecoveryCapabilityPort } from "../core/rinovyx-marketing-recovery-capability.js";
@@ -56,7 +57,8 @@ export function createRinovyxAuthenticatedApiRouter(
   marketingAnalyticsCapability?: RinovyxMarketingAnalyticsCapabilityPort,
   marketingRecoveryCapability?: RinovyxMarketingRecoveryCapabilityPort,
   orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort,
-  orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort
+  orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort,
+  orderCaseCapability?: RinovyxOrderCaseCapabilityPort
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -78,7 +80,7 @@ export function createRinovyxAuthenticatedApiRouter(
     pool, orderReadCapability, orderDraftCapability, orderInventoryCapability,
     orderPaymentReceiptCapability, orderStateTransitionCapability
   ));
-  router.use(createRinovyxOrderCaseRouter(pool));
+  router.use(createRinovyxOrderCaseRouter(pool, orderCaseCapability));
   router.use(createRinovyxMarketingRouter(pool));
   router.use(createRinovyxMarketingAgentRouter(pool, marketingAgentCapability));
   router.use(createRinovyxAnalyticsAgentRouter(pool, marketingAnalyticsCapability));
