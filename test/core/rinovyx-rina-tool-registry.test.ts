@@ -29,9 +29,9 @@ describe("Rina strict catalog tool registry", () => {
     expect(registry.definitions.map(item => item.function.name)).toEqual([
       "store_get_profile",
       "catalog_search",
-      "catalog_get_product",
       "marketing_build_plan",
-      "marketing_create_draft"
+      "marketing_create_draft",
+      "catalog_get_product"
     ]);
     expect(registry.definitions.every(item => item.function.parameters.additionalProperties === false)).toBe(true);
   });
