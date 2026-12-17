@@ -65,6 +65,11 @@ describe("RINOVYX growth read Core capability", () => {
       /rinovyx_growth_attribution_events|rinovyx_seller_referral_conversions|FROM rinovyx_growth_links|FROM tenants/.test(call.sql)
     );
     expect(dataCalls).toHaveLength(4);
+    expect(dataCalls.map(({ sql }) =>
+      sql.includes("FROM tenants") ? "storefront" :
+      sql.includes("FROM rinovyx_growth_links") ? "links" :
+      sql.includes("rinovyx_seller_referral_conversions") ? "referrals" : "attribution"
+    )).toEqual(["attribution", "referrals", "links", "storefront"]);
     expect(dataCalls.every(call => call.values?.[0] === tenantId)).toBe(true);
     expect(calls.some(call => call.sql.includes("LIMIT 100"))).toBe(true);
 
