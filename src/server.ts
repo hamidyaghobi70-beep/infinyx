@@ -11,6 +11,8 @@ import { createRinovyxOrderStateTransitionCapability } from "./core/rinovyx-orde
 import { createRinovyxMarketingAgentCapability } from "./core/rinovyx-marketing-agent-capability.js";
 import { createRinovyxMarketingAnalyticsCapability } from "./core/rinovyx-marketing-analytics-capability.js";
 import { createRinovyxMarketingRecoveryCapability } from "./core/rinovyx-marketing-recovery-capability.js";
+import { createRinovyxRinaConversationCapability } from "./core/rinovyx-rina-conversation-capability.js";
+import { createRinovyxOpenAiCompatibleRinaProvider } from "./core/rinovyx-rina-conversation-runtime.js";
 import { RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER } from "./core/rinovyx-marketing-language-model.js";
 import type { CoreModule } from "./core/contracts.js";
 import { createRinovyxBusinessReadinessModules } from "./core/rinovyx-business-readiness-modules.js";
@@ -58,6 +60,14 @@ try {
     );
     const marketingAnalyticsCapability = createRinovyxMarketingAnalyticsCapability();
     const marketingRecoveryCapability = createRinovyxMarketingRecoveryCapability();
+    const rinaConversationCapability = config.RINOVYX_RINA_CONVERSATION_ENABLED
+      ? createRinovyxRinaConversationCapability(createRinovyxOpenAiCompatibleRinaProvider({
+          baseUrl: requiredRuntimeValue(config.RINOVYX_RINA_PROVIDER_BASE_URL, "RINOVYX_RINA_PROVIDER_BASE_URL"),
+          apiKey: requiredRuntimeValue(config.RINOVYX_RINA_PROVIDER_API_KEY, "RINOVYX_RINA_PROVIDER_API_KEY"),
+          model: requiredRuntimeValue(config.RINOVYX_RINA_PROVIDER_MODEL, "RINOVYX_RINA_PROVIDER_MODEL"),
+          timeoutMs: config.RINOVYX_RINA_PROVIDER_TIMEOUT_MS
+        }))
+      : undefined;
     apiApp = await createRinovyxAuthenticatedApiApp({
       pool,
       oidc: {
@@ -94,7 +104,8 @@ try {
       orderStateTransitionCapability: orderStateTransitionCapability.port,
       marketingAgentCapability: marketingAgentCapability.port,
       marketingAnalyticsCapability: marketingAnalyticsCapability.port,
-      marketingRecoveryCapability: marketingRecoveryCapability.port
+      marketingRecoveryCapability: marketingRecoveryCapability.port,
+      ...(rinaConversationCapability ? { rinaConversationCapability: rinaConversationCapability.port } : {})
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the
