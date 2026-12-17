@@ -1605,7 +1605,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const capabilityFollowUps = await request(followUpApp).get("/store/follow-ups")
       .query({ tenantId: tenantA, status: "open", customerId });
     expect(capabilityFollowUps.status).toBe(200);
-    expect(capabilityFollowUps.body.capabilityFollowUps).toEqual([
+    expect(capabilityFollowUps.body.followUps).toEqual([
       expect.objectContaining({ customerId, title: "Follow up about the catalogue", status: "open" })
     ]);
     const crossTenantFollowUps = await request(followUpApp).get("/store/follow-ups")
