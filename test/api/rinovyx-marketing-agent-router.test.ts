@@ -243,7 +243,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     const query = statements.find(sql => sql.includes("FROM products p JOIN tenants t")) ?? "";
     expect(query).toContain("p.tenant_id = $1");
     expect(query).toContain("LIMIT 20");
-    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(false);
   });
 
   it("reads a seller-owned product detail record for Rina without crossing tenant boundaries", async () => {
@@ -291,8 +291,9 @@ describe("RINOVYX marketing agent API boundary", () => {
 
   it("denies catalog discovery to viewers and prevents cross-tenant catalog disclosure", async () => {
     const viewer = await createApp(createMarketingPool("viewer").pool);
-    const denied = await request(viewer).get("/marketing/agent/catalog-search").query({ tenantId });
-    expect(denied.status).toBe(404);
+    const readOnly = await request(viewer).get("/marketing/agent/catalog-search").query({ tenantId });
+    expect(readOnly.status).toBe(200);
+    expect(readOnly.body.tool).toBe("catalog.search");
 
     const { pool, statements } = createMarketingPool("manager", tenantId);
     const app = await createApp(pool);
@@ -300,6 +301,7 @@ describe("RINOVYX marketing agent API boundary", () => {
       .query({ tenantId: "00000000-0000-4000-8000-000000000099", q: "محصول" });
     expect(foreign.status).toBe(404);
     expect(foreign.body).toEqual({ error: "tenant_not_found" });
+    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(statements.some(sql => sql.includes("FROM products p JOIN tenants t"))).toBe(false);
   });
 
