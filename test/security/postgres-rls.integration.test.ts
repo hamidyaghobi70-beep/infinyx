@@ -1526,6 +1526,17 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(otherTenant.status).toBe(404);
     expect(otherTenant.body).toEqual({ error: "tenant_not_found" });
 
+    const crossTenantUpdate = await request(app)
+      .patch(`/store/customers/${customerId}`)
+      .query({ tenantId: tenantB }).send({ notes: "Cross-tenant write must fail" });
+    expect(crossTenantUpdate.status).toBe(404);
+    expect(crossTenantUpdate.body).toEqual({ error: "tenant_not_found" });
+    const originalTenantRecord = await adminPool.query(
+      "SELECT notes FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid",
+      [tenantA, customerId]
+    );
+    expect(originalTenantRecord.rows).toEqual([{ notes: "Asked for product details" }]);
+
     const converted = await request(app)
       .post(`/store/customers/${customerId}/convert`)
       .query({ tenantId: tenantA }).send({});
