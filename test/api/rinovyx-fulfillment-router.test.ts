@@ -3,7 +3,7 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createRinovyxFulfillmentRouter } from "../../src/api/rinovyx-fulfillment-router.js";
 import type { RinovyxOrderReadCapabilityPort } from "../../src/core/rinovyx-order-read-capability.js";
-import type { RinovyxOrderFulfillmentCapabilityPort } from "../../src/core/rinovyx-order-fulfillment-capability.js";
+import { RinovyxOrderFulfillmentCapabilityUnavailableError, type RinovyxOrderFulfillmentCapabilityPort } from "../../src/core/rinovyx-order-fulfillment-capability.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
 const unusedPool = {
@@ -118,9 +118,20 @@ describe("RINOVYX seller fulfilment API", () => {
     expect(calls.some(call => call.sql.includes("FROM rinovyx_order_fulfillment_events"))).toBe(false);
   });
 
-  it("advances a confirmed seller order through preparation, dispatch and completion exactly once", async () => {
-    const { pool, calls, state } = createFulfillmentPool();
-    const app = await authenticatedApp(pool);
+  it("advances a confirmed seller order through Core for preparation, dispatch and completion exactly once", async () => {
+    const { pool, state } = createFulfillmentPool();
+    const next: Record<string, string | null> = {
+      not_started: "preparing", preparing: "dispatched", dispatched: "completed", completed: null
+    };
+    const advanceFulfillment = vi.fn(async () => {
+      const following = next[state.fulfillmentStatus];
+      if (!following) return { status: "terminal" as const };
+      state.fulfillmentStatus = following;
+      if (following === "completed") state.orderStatus = "fulfilled";
+      return { status: "advanced" as const, fulfillmentStatus: following as "preparing" | "dispatched" | "completed" };
+    });
+    const capability = { advanceFulfillment } as unknown as RinovyxOrderFulfillmentCapabilityPort;
+    const app = await authenticatedApp(pool, undefined, capability);
     const url = "/store/orders/00000000-0000-4000-8000-000000000050/fulfillment/advance";
     const first = await request(app).post(url).query({ tenantId: "tenant-a" }).send({ note: "Preparing" });
     const second = await request(app).post(url).query({ tenantId: "tenant-a" }).send({ note: "Dispatched" });
@@ -134,9 +145,34 @@ describe("RINOVYX seller fulfilment API", () => {
     expect(replay.status).toBe(409);
     expect(replay.body).toEqual({ error: "fulfillment_already_completed" });
     expect(state).toEqual({ orderStatus: "fulfilled", fulfillmentStatus: "completed" });
-    expect(calls.filter(call => call.sql.includes("INSERT INTO rinovyx_order_fulfillment_events"))).toHaveLength(3);
+    expect(advanceFulfillment).toHaveBeenCalledTimes(4);
   });
 
+
+  it("fails closed when the lifecycle-owned fulfillment Core capability is missing", async () => {
+    const { pool, calls } = createFulfillmentPool();
+    const app = await authenticatedApp(pool);
+    const response = await request(app)
+      .post("/store/orders/00000000-0000-4000-8000-000000000050/fulfillment/advance")
+      .query({ tenantId: "tenant-a" }).send({ note: "Preparing" });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_fulfillment_core_unavailable" });
+    expect(calls.some(call => call.sql.includes("FROM orders") && call.sql.includes("FOR UPDATE"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("UPDATE orders SET"))).toBe(false);
+  });
+
+  it("maps a stopped fulfillment Core capability to HTTP 503", async () => {
+    const { pool } = createFulfillmentPool();
+    const advanceFulfillment = vi.fn(async () => { throw new RinovyxOrderFulfillmentCapabilityUnavailableError(); });
+    const capability = { advanceFulfillment } as unknown as RinovyxOrderFulfillmentCapabilityPort;
+    const app = await authenticatedApp(pool, undefined, capability);
+    const response = await request(app)
+      .post("/store/orders/00000000-0000-4000-8000-000000000050/fulfillment/advance")
+      .query({ tenantId: "tenant-a" }).send({ note: "Preparing" });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_fulfillment_capability_unavailable" });
+    expect(advanceFulfillment).toHaveBeenCalledOnce();
+  });
 
   it("delegates fulfillment transitions to the lifecycle-owned Core capability after order.update authorization", async () => {
     const { pool, calls } = createFulfillmentPool();
