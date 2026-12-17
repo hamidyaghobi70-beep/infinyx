@@ -49,7 +49,7 @@ export interface RinovyxOrderCaseCapabilityPort {
     orderId: string,
     caseId: string,
     responseCode: RinovyxOrderCaseResponseCode
-  ): Promise<"not_found" | "closed" | "responded">;
+  ): Promise<"not_found" | "already_closed" | "closed" | "responded">;
 }
 
 export class RinovyxOrderCaseCapabilityUnavailableError extends Error {
@@ -117,7 +117,7 @@ export function createRinovyxOrderCaseCapability(): {
         [context.tenantId, orderId, caseId]
       );
       if (!locked[0]) return "not_found";
-      if (locked[0].state === "closed") return "closed";
+      if (locked[0].state === "closed") return "already_closed";
       const nextState = responseCode === "closed_no_order_change" ? "closed" : "responded";
       await transaction.query(
         `UPDATE rinovyx_public_order_cases
