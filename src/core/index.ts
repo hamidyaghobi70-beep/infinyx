@@ -79,3 +79,6 @@ export type {
   ShutdownDiagnosticsRead,
   ShutdownDiagnosticsSnapshot
 } from "./shutdown-diagnostics.js";
+
+export { createRinovyxCustomerReadCapability, RinovyxCustomerReadCapabilityUnavailableError } from "./rinovyx-customer-read-capability.js";
+export type { RinovyxCustomerReadCapabilityPort, RinovyxCustomerReadFilters, RinovyxCustomerRecord, RinovyxCustomerRecordType } from "./rinovyx-customer-read-capability.js";

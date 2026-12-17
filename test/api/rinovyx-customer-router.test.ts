@@ -73,7 +73,7 @@ function createCustomerPool(attributable = true, sourceForUpdate = "website") {
   };
 }
 
-async function appWithPool(pool: unknown) {
+async function appWithPool(pool: unknown, customerReadCapability?: { readCustomers: (...args: unknown[]) => Promise<readonly unknown[]> }) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
     audience: "infinyx-test",
@@ -86,12 +86,23 @@ async function appWithPool(pool: unknown) {
     next();
   });
   app.use(express.json());
-  app.use(createRinovyxCustomerRouter(pool as never));
+  app.use(createRinovyxCustomerRouter(pool as never, customerReadCapability as never));
   return app;
 }
 async function authenticatedApp() { return appWithPool(unusedPool); }
 
 describe("RINOVYX Lead and Customer API boundary", () => {
+  it("fails closed after tenant authorization when the Core customer-read capability is unavailable", async () => {
+    const { pool, calls } = createCustomerPool();
+    const app = await appWithPool(pool);
+    const response = await request(app).get("/store/customers").query({ tenantId });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "tenant_service_unavailable" });
+    expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("FROM customers"))).toBe(false);
+  });
+
+
   it("rejects unauthenticated reads and writes", async () => {
     const app = express();
     app.use(express.json());
@@ -105,7 +116,27 @@ describe("RINOVYX Lead and Customer API boundary", () => {
 
   it("redacts storefront buyer contacts while preserving seller-entered CRM contacts", async () => {
     const { pool } = createCustomerPool();
-    const app = await appWithPool(pool);
+    const app = await appWithPool(pool, {
+      readCustomers: async (...args: unknown[]) => {
+        expect(args[2]).toEqual({ includeArchived: false, recordType: null });
+        return [
+          {
+            customer_id: "00000000-0000-4000-8000-000000000091",
+            record_type: "customer", name: "Website Buyer", email: "buyer@example.com",
+            phone: "+44123456789", source: "website", notes: "contact me at buyer@example.com",
+            archived_at: null, created_at: new Date("2026-12-12T10:00:00.000Z"),
+            updated_at: new Date("2026-12-12T10:00:00.000Z")
+          },
+          {
+            customer_id: "00000000-0000-4000-8000-000000000092",
+            record_type: "customer", name: "Manual Customer", email: "manual@example.com",
+            phone: "+44987654321", source: "manual", notes: "Seller-entered CRM note",
+            archived_at: null, created_at: new Date("2026-12-12T09:00:00.000Z"),
+            updated_at: new Date("2026-12-12T09:00:00.000Z")
+          }
+        ];
+      }
+    });
     const response = await request(app).get("/store/customers").query({ tenantId });
 
     expect(response.status).toBe(200);

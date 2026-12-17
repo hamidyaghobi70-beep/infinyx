@@ -2,6 +2,7 @@ import { app as defaultApp } from "./api/app.js";
 import { createRinovyxAuthenticatedApiApp } from "./api/rinovyx-app.js";
 import { createPrivateAlphaCore } from "./core/private-alpha-core.js";
 import { createRinovyxSellerStoreCapability } from "./core/rinovyx-seller-store-capability.js";
+import { createRinovyxCustomerReadCapability } from "./core/rinovyx-customer-read-capability.js";
 import { createRinovyxOrderReadCapability } from "./core/rinovyx-order-read-capability.js";
 import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fulfillment-capability.js";
@@ -48,6 +49,7 @@ try {
     await assertRinovyxSchemaReady(pool);
 
     const sellerStoreCapability = createRinovyxSellerStoreCapability();
+    const customerReadCapability = createRinovyxCustomerReadCapability();
     const orderReadCapability = createRinovyxOrderReadCapability();
     const orderDraftCapability = createRinovyxOrderDraftCapability();
     const orderInventoryCapability = createRinovyxOrderInventoryCapability();
@@ -88,6 +90,7 @@ try {
       ),
       apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE"),
       sellerStoreCapability: sellerStoreCapability.port,
+      customerReadCapability: customerReadCapability.port,
       orderReadCapability: orderReadCapability.port,
       orderDraftCapability: orderDraftCapability.port,
       orderFulfillmentCapability: orderFulfillmentCapability.port,
@@ -111,6 +114,7 @@ try {
     rinovyxCoreModules = [
       ...createRinovyxBusinessReadinessModules(pool),
       sellerStoreCapability.module,
+      customerReadCapability.module,
       orderReadCapability.module,
       orderDraftCapability.module,
       orderFulfillmentCapability.module,
