@@ -24,7 +24,7 @@ function fixture() {
 }
 
 describe("Rina strict catalog tool registry", () => {
-  it("publishes only the two implemented read-only catalog tools", () => {
+  it("publishes the implemented read-only store-profile and catalog tools", () => {
     const { registry } = fixture();
     expect(registry.definitions.map(item => item.function.name)).toEqual([
       "store_get_profile",
@@ -70,6 +70,7 @@ describe("Rina strict catalog tool registry", () => {
       { name: "catalog_search", arguments: { query: "x".repeat(81) } }
     ]);
     expect(results.every(result => !result.ok && result.error === "invalid_arguments")).toBe(true);
+    expect(port.getStoreProfile).not.toHaveBeenCalled();
     expect(port.getStoreProfile).not.toHaveBeenCalled();
     expect(port.search).not.toHaveBeenCalled();
     expect(port.getProduct).not.toHaveBeenCalled();
