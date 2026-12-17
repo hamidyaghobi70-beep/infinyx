@@ -190,6 +190,40 @@ describe("Rina tenant-scoped conversation runtime", () => {
     expect(f.conversations.save).not.toHaveBeenCalled();
   });
 
+  it("rejects duplicate provider tool-call identifiers before executing catalog tools", async () => {
+    const f = fixture();
+    const provider = {
+      complete: vi.fn(async () => ({
+        message: {
+          role: "assistant" as const,
+          content: null,
+          tool_calls: [
+            { id: "duplicate-call", type: "function" as const,
+              function: { name: "catalog_search", arguments: JSON.stringify({ query: "کیف" }) } },
+            { id: "duplicate-call", type: "function" as const,
+              function: { name: "catalog_search", arguments: JSON.stringify({ query: "کفش" }) } }
+          ]
+        },
+        inputTokens: 20,
+        outputTokens: 10,
+        requestId: "duplicate-tool-call"
+      }))
+    };
+    const runtime = createRinovyxRinaConversationRuntime({
+      provider,
+      conversations: f.conversations,
+      usage: f.usage,
+      tools: createRinovyxRinaToolRegistry(f.catalog),
+      authorize: async () => true
+    });
+    const result = await runtime.turn(principal, {
+      tenantId, subjectId, conversationId, message: "محصولاتم را جست‌وجو کن."
+    });
+    expect(result.status).toBe("pending_reconciliation");
+    expect(f.catalog.search).not.toHaveBeenCalled();
+    expect(f.conversations.save).not.toHaveBeenCalled();
+  });
+
   it("uses a private local Ollama-compatible endpoint and parses function calls", async () => {
     const fetcher = vi.fn(async () => new Response(JSON.stringify({
       id: "chatcmpl-1",
