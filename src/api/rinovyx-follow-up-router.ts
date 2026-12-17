@@ -95,7 +95,8 @@ function fail(response: Response, error: unknown): void {
  */
 export function createRinovyxFollowUpRouter(
   pool: Pool,
-  recoveryCapability?: RinovyxMarketingRecoveryCapabilityPort
+  recoveryCapability?: RinovyxMarketingRecoveryCapabilityPort,
+  followUpCapability?: RinovyxFollowUpCapabilityPort
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -126,37 +127,19 @@ export function createRinovyxFollowUpRouter(
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.read", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        const rows = await transaction.query<{
-          name: string; record_type: "lead" | "customer"; source: "manual" | "instagram" | "website" | "referral" | "other" | "unknown";
-          created_at: Date | string; open_follow_up_count: number; last_completed_follow_up_at: Date | string | null;
-          has_order: boolean;
-        }>(
-          `SELECT c.name, c.record_type, c.source, c.created_at,
-                  (SELECT count(*)::int FROM customer_follow_ups f
-                    WHERE f.tenant_id = c.tenant_id AND f.customer_id = c.customer_id AND f.status = 'open')
-                    AS open_follow_up_count,
-                  (SELECT max(f.completed_at) FROM customer_follow_ups f
-                    WHERE f.tenant_id = c.tenant_id AND f.customer_id = c.customer_id AND f.status = 'completed')
-                    AS last_completed_follow_up_at,
-                  EXISTS (SELECT 1 FROM orders o
-                    WHERE o.tenant_id = c.tenant_id AND o.customer_id = c.customer_id
-                      AND o.status IN ('confirmed', 'fulfilled')) AS has_order
-             FROM customers c
-            WHERE c.tenant_id = $1 AND c.customer_id = $2::uuid AND c.archived_at IS NULL`,
-          [tenantId, customerId]
-        );
-        const row = rows[0];
-        if (!row) return null;
+        if (!followUpCapability) throw new RinovyxFollowUpCapabilityUnavailableError();
+        const context = await followUpCapability.readRecoveryContext(transaction, principal, customerId);
+        if (!context) return null;
         const plan = recoveryCapability.suggest({
-            customerName: row.name,
-            recordType: row.record_type,
-            source: row.source,
-            createdAt: iso(row.created_at),
+            customerName: context.customerName,
+            recordType: context.recordType,
+            source: context.source,
+            createdAt: iso(context.createdAt),
             now: new Date().toISOString(),
-            openFollowUpCount: row.open_follow_up_count,
-            lastCompletedFollowUpAt: row.last_completed_follow_up_at === null
-              ? null : iso(row.last_completed_follow_up_at),
-            hasOrder: row.has_order
+            openFollowUpCount: context.openFollowUpCount,
+            lastCompletedFollowUpAt: context.lastCompletedFollowUpAt === null
+              ? null : iso(context.lastCompletedFollowUpAt),
+            hasOrder: context.hasOrder
         });
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
