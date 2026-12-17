@@ -33,6 +33,8 @@ describe("RINOVYX private buyer shipping address migration 100", () => {
     expect(sql).toContain("buyer_shipping_details_shared_at IS NOT NULL");
     expect(sql).toContain("NEW.buyer_shipping_details_shared_at := clock_timestamp()");
     expect(sql).toContain("a_rinovyx_set_storefront_shipping_details_consent");
+    expect(sql).toContain("Buyer shipping-details consent evidence is immutable");
+    expect(sql).toContain("rinovyx_buyer_shipping_details_consent_immutable");
     expect(sql).toContain("rinovyx_get_storefront_buyer_shipping_details_ciphertext");
     expect(sql).toContain("'address', shipping_row.buyer_address_ciphertext");
     expect(sql).toContain("'postalCode', shipping_row.buyer_postal_code_ciphertext");
