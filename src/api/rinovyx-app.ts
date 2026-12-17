@@ -71,7 +71,8 @@ export async function createRinovyxAuthenticatedApiApp(
     options.marketingAnalyticsCapability,
     options.marketingRecoveryCapability,
     options.orderPaymentReceiptCapability,
-    options.orderStateTransitionCapability
+    options.orderStateTransitionCapability,
+    options.rinaConversationCapability
   );
   router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();
