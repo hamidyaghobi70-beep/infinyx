@@ -340,7 +340,7 @@ export function createRinovyxOpenAiCompatibleRinaProvider(config: {
     : 60_000;
 
   return Object.freeze({
-    async complete(input): Promise<RinovyxRinaProviderCompletion> {
+    async complete(input: Parameters<RinovyxRinaLanguageProvider["complete"]>[0]): Promise<RinovyxRinaProviderCompletion> {
       const controller = new AbortController();
       const abort = () => controller.abort();
       input.signal.addEventListener("abort", abort, { once: true });
