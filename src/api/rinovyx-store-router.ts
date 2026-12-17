@@ -18,40 +18,13 @@ import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../s
 import { isRinovyxProductCategoryCode } from "../core/rinovyx-product-categories.js";
 import type {
   RinovyxSellerProductCreate,
+  RinovyxSellerProductRecord,
   RinovyxSellerProductUpdate,
   RinovyxSellerStoreCapabilityPort,
   RinovyxSellerStoreProfileUpdateField,
   RinovyxStorefrontPublishResult
 } from "../core/rinovyx-seller-store-capability.js";
 import { RinovyxSellerStoreCapabilityUnavailableError } from "../core/rinovyx-seller-store-capability.js";
-
-interface StoreProfileRow {
-  readonly id: string;
-  readonly name: string;
-  readonly business_description: string | null;
-  readonly public_business_email: string | null;
-  readonly public_business_phone: string | null;
-  readonly website_url: string | null;
-  readonly timezone: string;
-  readonly currency_code: string | null;
-  readonly currency_minor_unit_exponent: number | null;
-}
-
-interface ProductRow {
-  readonly product_id: string;
-  readonly name: string;
-  readonly description: string | null;
-  readonly sku: string | null;
-  readonly category_code: string | null;
-  readonly price_minor_units: string;
-  readonly stock_quantity: number | null;
-  readonly availability_status: "active" | "out_of_stock" | "inactive";
-  readonly archived_at: Date | string | null;
-  readonly created_at: Date | string;
-  readonly updated_at: Date | string;
-  readonly currency_code: string;
-  readonly currency_minor_unit_exponent: number;
-}
 
 const TENANT_ID_MAX_LENGTH = 256;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -318,7 +291,7 @@ function toIsoString(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
-function serializeProduct(row: ProductRow) {
+function serializeProduct(row: RinovyxSellerProductRecord) {
   return {
     productId: row.product_id,
     name: row.name,
@@ -371,17 +344,8 @@ export function createRinovyxStoreRouter(
       permission: "tenant.read",
       audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async transaction => {
-        if (sellerStoreCapability) {
-          return sellerStoreCapability.readProfile(transaction, principal);
-        }
-        const rows = await transaction.query<StoreProfileRow>(
-          `SELECT id, name, business_description, public_business_email,
-                  public_business_phone, website_url, timezone, currency_code,
-                  currency_minor_unit_exponent
-             FROM tenants WHERE id = $1`,
-          [tenantId]
-        );
-        return rows[0] ?? null;
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
+        return sellerStoreCapability.readProfile(transaction, principal);
       }
     }).then(profile => {
       if (!profile) {
@@ -499,34 +463,22 @@ export function createRinovyxStoreRouter(
       permission: "tenant.settings.manage",
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        let updated: boolean;
-        if (sellerStoreCapability) {
-          const fieldsByColumn: Record<string, RinovyxSellerStoreProfileUpdateField> = {
-            name: "name",
-            business_description: "businessDescription",
-            public_business_email: "publicBusinessEmail",
-            public_business_phone: "publicBusinessPhone",
-            website_url: "websiteUrl",
-            timezone: "timezone",
-            currency_code: "currencyCode",
-            currency_minor_unit_exponent: "currencyMinorUnitExponent"
-          };
-          updated = await sellerStoreCapability.updateProfile(
-            transaction,
-            principal,
-            updates.map(item => ({ field: fieldsByColumn[item.column]!, value: item.value }))
-          );
-        } else {
-          const assignments = updates.map((item, index) => `${item.column} = $${index + 1}`);
-          const values: unknown[] = updates.map(item => item.value);
-          values.push(tenantId);
-          const rows = await transaction.query<{ id: string }>(
-            `UPDATE tenants SET ${assignments.join(", ")}
-              WHERE id = $${values.length} RETURNING id`,
-            values
-          );
-          updated = rows.length === 1;
-        }
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
+        const fieldsByColumn: Record<string, RinovyxSellerStoreProfileUpdateField> = {
+          name: "name",
+          business_description: "businessDescription",
+          public_business_email: "publicBusinessEmail",
+          public_business_phone: "publicBusinessPhone",
+          website_url: "websiteUrl",
+          timezone: "timezone",
+          currency_code: "currencyCode",
+          currency_minor_unit_exponent: "currencyMinorUnitExponent"
+        };
+        const updated = await sellerStoreCapability.updateProfile(
+          transaction,
+          principal,
+          updates.map(item => ({ field: fieldsByColumn[item.column]!, value: item.value }))
+        );
         if (!updated) return false;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
@@ -568,22 +520,8 @@ export function createRinovyxStoreRouter(
       permission: "product.read",
       audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async transaction => {
-        if (sellerStoreCapability) {
-          return sellerStoreCapability.readProducts(transaction, principal, includeArchived);
-        }
-        return transaction.query<ProductRow>(
-          `SELECT p.product_id::text AS product_id, p.name, p.description, p.sku, p.category_code,
-                  p.price_minor_units::text AS price_minor_units, p.stock_quantity, p.availability_status,
-                  p.archived_at, p.created_at, p.updated_at, t.currency_code,
-                  t.currency_minor_unit_exponent
-             FROM products p
-             JOIN tenants t ON t.id = p.tenant_id
-            WHERE p.tenant_id = $1
-              AND ($2::boolean OR p.archived_at IS NULL)
-            ORDER BY p.created_at DESC, p.product_id DESC
-            LIMIT 100`,
-          [tenantId, includeArchived]
-        );
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
+        return sellerStoreCapability.readProducts(transaction, principal, includeArchived);
       }
     }).then(products => {
       response.status(200).json({ products: products.map(serializeProduct) });
@@ -675,37 +613,16 @@ export function createRinovyxStoreRouter(
         }
         const priceMinor = parseAmountToMinorUnits(body.price, store.currency_minor_unit_exponent);
         if (priceMinor === null) return { outcome: "invalid_price" as const };
-        if (sellerStoreCapability) {
-          const product: RinovyxSellerProductCreate = {
-            name,
-            description,
-            sku,
-            categoryCode,
-            priceMinorUnits: priceMinor.toString(),
-            stockQuantity
-          };
-          await sellerStoreCapability.createProduct(transaction, principal, productId, product);
-        } else {
-          await transaction.query(
-            `INSERT INTO products
-               (product_id, tenant_id, name, description, sku, category_code, price_minor_units,
-                stock_quantity, availability_status)
-             VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9)`,
-            [productId, tenantId, name, description, sku, categoryCode, priceMinor.toString(),
-             stockQuantity, stockQuantity === 0 ? "out_of_stock" : "active"]
-          );
-          if (stockQuantity !== null) {
-            await transaction.query(
-              `INSERT INTO rinovyx_inventory_events
-                 (event_id, tenant_id, product_id, actor_user_id,
-                  previous_stock_quantity, new_stock_quantity,
-                  previous_availability_status, new_availability_status, reason)
-               VALUES ($1::uuid, $2, $3::uuid, $4::uuid, NULL, $5, 'active', $6, 'seller_update')`,
-              [randomUUID(), tenantId, productId, principal.userId, stockQuantity,
-               stockQuantity === 0 ? "out_of_stock" : "active"]
-            );
-          }
-        }
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
+        const product: RinovyxSellerProductCreate = {
+          name,
+          description,
+          sku,
+          categoryCode,
+          priceMinorUnits: priceMinor.toString(),
+          stockQuantity
+        };
+        await sellerStoreCapability.createProduct(transaction, principal, productId, product);
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
@@ -754,8 +671,6 @@ export function createRinovyxStoreRouter(
       return;
     }
 
-    const assignments: string[] = [];
-    const values: unknown[] = [];
     const coreUpdates: RinovyxSellerProductUpdate[] = [];
     const coreFieldByColumn = {
       name: "name",
@@ -768,8 +683,6 @@ export function createRinovyxStoreRouter(
       column: keyof typeof coreFieldByColumn,
       value: string | null
     ) => {
-      values.push(value);
-      assignments.push(column + " = $" + values.length);
       coreUpdates.push({ field: coreFieldByColumn[column], value });
     };
     if (Object.hasOwn(body, "name")) {
@@ -835,27 +748,13 @@ export function createRinovyxStoreRouter(
           if (priceMinor === null) return "invalid_price" as const;
           pushUpdate("price_minor_units", priceMinor.toString());
         }
-        let updated: boolean;
-        if (sellerStoreCapability) {
-          updated = await sellerStoreCapability.updateProduct(
-            transaction,
-            principal,
-            productId,
-            coreUpdates
-          );
-        } else {
-          values.push(new Date());
-          assignments.push("updated_at = $" + values.length);
-          values.push(tenantId, productId);
-          const rows = await transaction.query<{ product_id: string }>(
-            `UPDATE products SET ${assignments.join(", ")}
-              WHERE tenant_id = $${values.length - 1}
-                AND product_id = $${values.length}::uuid
-            RETURNING product_id::text AS product_id`,
-            values
-          );
-          updated = rows.length === 1;
-        }
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
+        const updated = await sellerStoreCapability.updateProduct(
+          transaction,
+          principal,
+          productId,
+          coreUpdates
+        );
         if (!updated) return "not_found" as const;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
@@ -944,26 +843,13 @@ export function createRinovyxStoreRouter(
             return "capacity_reached" as const;
           }
         }
-        let updated: boolean;
-        if (sellerStoreCapability) {
-          updated = await sellerStoreCapability.archiveProduct(
-            transaction,
-            principal,
-            productId,
-            archived
-          );
-        } else {
-          const rows = await transaction.query<{ product_id: string }>(
-            `UPDATE products
-                SET archived_at = CASE WHEN $1::boolean THEN COALESCE(archived_at, now())
-                                       ELSE NULL END,
-                    updated_at = now()
-              WHERE tenant_id = $2 AND product_id = $3::uuid
-            RETURNING product_id::text AS product_id`,
-            [archived, tenantId, productId]
-          );
-          updated = rows.length === 1;
-        }
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
+        const updated = await sellerStoreCapability.archiveProduct(
+          transaction,
+          principal,
+          productId,
+          archived
+        );
         if (!updated) return "not_found" as const;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
@@ -1242,16 +1128,8 @@ export function createRinovyxStoreRouter(
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "tenant.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async transaction => {
-        if (sellerStoreCapability) return sellerStoreCapability.readStorefront(transaction, principal);
-        const rows = await transaction.query<{
-          storefront_slug: string | null;
-          storefront_status: "draft" | "published" | "suspended";
-          storefront_published_at: Date | string | null;
-        }>(
-          "SELECT storefront_slug, storefront_status, storefront_published_at FROM tenants WHERE id = $1",
-          [tenantId]
-        );
-        return rows[0] ?? null;
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
+        return sellerStoreCapability.readStorefront(transaction, principal);
       }
     }).then(storefront => {
       if (!storefront) { response.status(404).json({ error: "tenant_not_found" }); return; }
@@ -1289,22 +1167,8 @@ export function createRinovyxStoreRouter(
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "tenant.settings.manage", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        let result: "not_found" | "not_editable" | "updated";
-        if (sellerStoreCapability) {
-          result = await sellerStoreCapability.configureStorefront(transaction, principal, slug);
-        } else {
-          const rows = await transaction.query<{ storefront_status: string }>(
-            "SELECT storefront_status FROM tenants WHERE id = $1 FOR UPDATE", [tenantId]
-          );
-          if (!rows[0]) return "not_found" as const;
-          if (rows[0].storefront_status !== "draft") return "not_editable" as const;
-          const updated = await transaction.query<{ storefront_slug: string }>(
-            "UPDATE tenants SET storefront_slug = $1 WHERE id = $2 AND storefront_status = 'draft' RETURNING storefront_slug",
-            [slug, tenantId]
-          );
-          if (updated.length !== 1) return "not_editable" as const;
-          result = "updated";
-        }
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
+        const result = await sellerStoreCapability.configureStorefront(transaction, principal, slug);
         if (result !== "updated") return result;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
@@ -1350,50 +1214,8 @@ export function createRinovyxStoreRouter(
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "tenant.settings.manage", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        let result: RinovyxStorefrontPublishResult;
-        if (sellerStoreCapability) {
-          result = await sellerStoreCapability.publishStorefront(transaction, principal);
-        } else {
-          const stores = await transaction.query<{
-            storefront_slug: string | null;
-            storefront_status: string;
-            currency_code: string | null;
-          }>(
-            "SELECT storefront_slug, storefront_status, currency_code FROM tenants WHERE id = $1 FOR UPDATE",
-            [tenantId]
-          );
-          const store = stores[0];
-          if (!store) return "not_found" as const;
-          if (!store.storefront_slug || !isValidRinovyxStorefrontSlug(store.storefront_slug)) {
-            return "slug_required" as const;
-          }
-          if (store.storefront_status === "published") return "already_published" as const;
-          if (store.storefront_status !== "draft") return "not_publishable" as const;
-          if (!store.currency_code) return "currency_required" as const;
-          const acceptances = await transaction.query<{ policy_version: string }>(
-            "SELECT policy_version FROM rinovyx_store_commission_policy_acceptances WHERE tenant_id = $1 AND policy_version = $2",
-            [tenantId, "pilot-2026-12-v3"]
-          );
-          if (acceptances.length !== 1) return "policy_acceptance_required" as const;
-          const products = await transaction.query<{ active_count: number; unclassified_count: number }>(
-            `SELECT count(*)::int AS active_count,
-                    count(*) FILTER (WHERE category_code IS NULL)::int AS unclassified_count
-               FROM products WHERE tenant_id = $1 AND archived_at IS NULL`,
-            [tenantId]
-          );
-          const activeCount = Number(products[0]?.active_count ?? 0);
-          const unclassifiedCount = Number(products[0]?.unclassified_count ?? 0);
-          if (!Number.isSafeInteger(activeCount) || !Number.isSafeInteger(unclassifiedCount)) {
-            throw new TenantPersistenceError();
-          }
-          if (activeCount < 1) return "products_required" as const;
-          if (unclassifiedCount > 0) return "product_categories_required" as const;
-          await transaction.query(
-            "UPDATE tenants SET storefront_status = 'published', storefront_published_at = now() WHERE id = $1",
-            [tenantId]
-          );
-          result = { outcome: "published", slug: store.storefront_slug };
-        }
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
+        const result = await sellerStoreCapability.publishStorefront(transaction, principal);
         if (typeof result === "object") {
           await recordSecurityAuditEvent(auditSink, {
             type: "privileged.action", outcome: "succeeded", correlationId,
@@ -1433,16 +1255,8 @@ export function createRinovyxStoreRouter(
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "tenant.settings.manage", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        let result: { readonly updated: boolean; readonly slug: string | null };
-        if (sellerStoreCapability) {
-          result = await sellerStoreCapability.unpublishStorefront(transaction, principal);
-        } else {
-          const rows = await transaction.query<{ storefront_slug: string | null }>(
-            "UPDATE tenants SET storefront_status = 'draft', storefront_published_at = NULL WHERE id = $1 AND storefront_status = 'published' RETURNING storefront_slug",
-            [tenantId]
-          );
-          result = { updated: rows.length === 1, slug: rows[0]?.storefront_slug ?? null };
-        }
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
+        const result = await sellerStoreCapability.unpublishStorefront(transaction, principal);
         if (!result.updated) return false;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
