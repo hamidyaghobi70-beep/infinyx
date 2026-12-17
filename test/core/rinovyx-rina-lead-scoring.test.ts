@@ -33,6 +33,9 @@ describe("Rina explainable lead qualification", () => {
     expect(ranked[2]?.assessment.priority).toBe("discard");
     expect(ranked[2]?.assessment.reasons.some(reason => reason.includes("تکراری"))).toBe(true);
   });
+  it("rejects implausibly future-dated prospect signals", () => {
+    expect(assessRinovyxRinaLead(signal({ observedAt: "2026-12-19T00:00:00.000Z" }), now).priority).toBe("discard");
+  });
   it("fails closed on malformed runtime values even when a connector violates its TypeScript contract", () => {
     const malformed = { ...signal(), intent: "secret_intent" } as unknown as RinovyxRinaLeadSignal;
     expect(assessRinovyxRinaLead(malformed, now).priority).toBe("discard");
