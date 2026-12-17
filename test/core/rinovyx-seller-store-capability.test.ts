@@ -44,8 +44,39 @@ function database() {
           version: "1"
         } as Row], rowCount: 1 };
       }
+      if (sql.includes("SELECT storefront_status FROM tenants WHERE id = $1 FOR UPDATE")) {
+        return { rows: [{ storefront_status: "draft" } as Row], rowCount: 1 };
+      }
+      if (sql.includes("SELECT storefront_slug, storefront_status, currency_code FROM tenants WHERE id = $1 FOR UPDATE")) {
+        return { rows: [{ storefront_slug: "pilot-store", storefront_status: "draft", currency_code: "IRR" } as Row], rowCount: 1 };
+      }
+      if (sql.includes("FROM rinovyx_store_commission_policy_acceptances")) {
+        return { rows: [{ policy_version: "pilot-2026-12-v3" } as Row], rowCount: 1 };
+      }
+      if (sql.includes("count(*) FILTER (WHERE category_code IS NULL)")) {
+        return { rows: [{ active_count: 2, unclassified_count: 0 } as Row], rowCount: 1 };
+      }
+      if (sql.includes("UPDATE tenants SET storefront_slug")) {
+        return { rows: [{ storefront_slug: "pilot-store" } as Row], rowCount: 1 };
+      }
+      if (sql.includes("UPDATE tenants SET storefront_status = 'published'")) {
+        return { rows: [], rowCount: 1 };
+      }
+      if (sql.includes("UPDATE tenants SET storefront_status = 'draft'")) {
+        return { rows: [{ storefront_slug: "pilot-store" } as Row], rowCount: 1 };
+      }
+      if (sql.includes("SELECT storefront_slug, storefront_status, storefront_published_at FROM tenants")) {
+        return { rows: [{
+          storefront_slug: "pilot-store",
+          storefront_status: "draft",
+          storefront_published_at: null
+        } as Row], rowCount: 1 };
+      }
       if (sql.includes("FROM tenants WHERE id = $1")) {
         return { rows: [profile as Row], rowCount: 1 };
+      }
+      if (sql.includes("UPDATE tenants SET")) {
+        return { rows: [{ id: "tenant-a" } as Row], rowCount: 1 };
       }
       if (sql.includes("UPDATE products") && sql.includes("SET")) {
         return { rows: [{ product_id: "00000000-0000-4000-8000-000000000101" } as Row], rowCount: 1 };
@@ -140,6 +171,110 @@ describe("RINOVYX Core seller-store capability", () => {
       )
     ).rejects.toBeInstanceOf(RinovyxSellerStoreCapabilityUnavailableError);
     expect(db.releaseCount).toBe(4);
+  });
+
+  it("updates only allow-listed store profile fields inside the live tenant transaction", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    const db = database();
+
+    await expect(
+      withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+        capability.port.updateProfile(transaction, principal, [
+          { field: "name", value: "Updated Pilot Store" }
+        ])
+      )
+    ).rejects.toBeInstanceOf(RinovyxSellerStoreCapabilityUnavailableError);
+
+    await core.initialize();
+    await core.start();
+    const updated = await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.updateProfile(transaction, principal, [
+        { field: "name", value: "Updated Pilot Store" },
+        { field: "businessDescription", value: "Small home business" }
+      ])
+    );
+
+    expect(updated).toBe(true);
+    const query = db.calls.find(call => call.sql.includes("UPDATE tenants SET"));
+    expect(query?.sql).toContain("name = $1");
+    expect(query?.sql).toContain("business_description = $2");
+    expect(query?.sql).toContain("WHERE id = $3");
+    expect(query?.values).toEqual(["Updated Pilot Store", "Small home business", "tenant-a"]);
+
+    await expect(
+      withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+        capability.port.updateProfile(transaction, principal, [
+          { field: "name", value: " " }
+        ])
+      )
+    ).rejects.toThrow("Store name is invalid.");
+    expect(db.calls.filter(call => call.sql.includes("UPDATE tenants SET"))).toHaveLength(1);
+
+    await core.stop();
+    await expect(
+      withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+        capability.port.updateProfile(transaction, principal, [
+          { field: "name", value: "After stop" }
+        ])
+      )
+    ).rejects.toBeInstanceOf(RinovyxSellerStoreCapabilityUnavailableError);
+    expect(db.calls.filter(call => call.sql.includes("UPDATE tenants SET"))).toHaveLength(1);
+  });
+
+  it("owns storefront configuration, publication gates and unpublication in the Core lifecycle", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    const db = database();
+
+    await expect(
+      withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+        capability.port.readStorefront(transaction, principal)
+      )
+    ).rejects.toBeInstanceOf(RinovyxSellerStoreCapabilityUnavailableError);
+
+    await core.initialize();
+    await core.start();
+
+    const storefront = await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.readStorefront(transaction, principal)
+    );
+    expect(storefront).toMatchObject({ storefront_slug: "pilot-store", storefront_status: "draft" });
+
+    const configured = await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.configureStorefront(transaction, principal, "pilot-store")
+    );
+    expect(configured).toBe("updated");
+
+    const published = await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.publishStorefront(transaction, principal)
+    );
+    expect(published).toEqual({ outcome: "published", slug: "pilot-store" });
+
+    const unpublished = await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.unpublishStorefront(transaction, principal)
+    );
+    expect(unpublished).toEqual({ updated: true, slug: "pilot-store" });
+
+    const publicationQuery = db.calls.find(call => call.sql.includes("count(*) FILTER (WHERE category_code IS NULL)"));
+    expect(publicationQuery?.values).toEqual(["tenant-a"]);
+    expect(db.calls.some(call => call.sql.includes("UPDATE tenants SET storefront_status = 'published'"))).toBe(true);
+    expect(db.calls.some(call => call.sql.includes("UPDATE tenants SET storefront_status = 'draft'"))).toBe(true);
+
+    await expect(
+      withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+        capability.port.configureStorefront(transaction, principal, "INVALID SLUG")
+      )
+    ).rejects.toThrow("Storefront slug is invalid.");
+
+    await core.stop();
+    await expect(
+      withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+        capability.port.publishStorefront(transaction, principal)
+      )
+    ).rejects.toBeInstanceOf(RinovyxSellerStoreCapabilityUnavailableError);
   });
 
   it("reads the bounded product catalogue using the live tenant transaction", async () => {

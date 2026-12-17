@@ -3,6 +3,9 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createRinovyxMarketingAgentRouter } from "../../src/api/rinovyx-marketing-agent-router.js";
+import { CoreEngine } from "../../src/core/core-engine.js";
+import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
+import { createRinovyxMarketingAgentCapability } from "../../src/core/rinovyx-marketing-agent-capability.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
 // V1 analysis and recovery are read-only capabilities of the single Smart Marketing Agent.
@@ -167,6 +170,19 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
 }
 
 async function createApp(pool: unknown) {
+  const core = new CoreEngine();
+  core.register({ id: "rinovyx-postgres-pool", version: "1.0.0" });
+  const readinessPool = {
+    async query() { return { rows: [{ present: true }], rowCount: 1 }; }
+  };
+  for (const module of createRinovyxBusinessReadinessModules(readinessPool as never)) {
+    core.register(module);
+  }
+  const marketingCapability = createRinovyxMarketingAgentCapability();
+  core.register(marketingCapability.module);
+  await core.initialize();
+  await core.start();
+
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
     audience: "infinyx-test",
@@ -179,7 +195,7 @@ async function createApp(pool: unknown) {
     next();
   });
   app.use(express.json());
-  app.use(createRinovyxMarketingAgentRouter(pool as never));
+  app.use(createRinovyxMarketingAgentRouter(pool as never, marketingCapability.port));
   return app;
 }
 

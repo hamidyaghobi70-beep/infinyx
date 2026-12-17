@@ -11,6 +11,8 @@ import { decryptBuyerContactField } from "../security/rinovyx-buyer-contact-encr
 import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
 import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draft-capability.js";
 import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
+import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../core/rinovyx-order-payment-receipt-capability.js";
+import { RinovyxOrderPaymentReceiptCapabilityUnavailableError } from "../core/rinovyx-order-payment-receipt-capability.js";
 
 type OrderStatus = "draft" | "confirmed" | "fulfilled" | "cancelled";
 interface ProductSnapshotRow {
@@ -106,7 +108,10 @@ function formatMinor(value: string, exponent: number): string {
   return `${minor / scale}.${(minor % scale).toString().padStart(exponent, "0")}`;
 }
 function fail(response: Response, error: unknown): void {
-  if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
+  if (error instanceof RinovyxOrderPaymentReceiptCapabilityUnavailableError) {
+    response.status(503).json({ error: "order_payment_receipt_capability_unavailable" });
+  }
+  else if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
@@ -120,7 +125,8 @@ export function createRinovyxOrderRouter(
   pool: Pool,
   orderReadCapability?: RinovyxOrderReadCapabilityPort,
   orderDraftCapability?: RinovyxOrderDraftCapabilityPort,
-  orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort
+  orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort,
+  orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -573,6 +579,19 @@ export function createRinovyxOrderRouter(
       permission: "order.payment.receipt.record",
       audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        if (orderPaymentReceiptCapability) {
+          const result = await orderPaymentReceiptCapability.recordSellerPaymentReceipt(
+            tx, principal, orderId, idempotencyKey
+          );
+          if (result.kind === "recorded" && !result.replay) {
+            await recordSecurityAuditEvent(auditSink, {
+              type: "privileged.action", outcome: "succeeded", correlationId,
+              actorUserId: principal.userId, tenantId,
+              resourceType: "rinovyx.order_payment_receipt", resourceId: result.receipt.receipt_id
+            }, tx);
+          }
+          return result;
+        }
         const orders = await tx.query<{
           status: OrderStatus; total_minor_units: string;
           currency_code: string; currency_minor_unit_exponent: number;

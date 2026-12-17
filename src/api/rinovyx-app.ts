@@ -12,6 +12,10 @@ import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-
 import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draft-capability.js";
 import type { RinovyxOrderFulfillmentCapabilityPort } from "../core/rinovyx-order-fulfillment-capability.js";
 import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
+import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../core/rinovyx-order-payment-receipt-capability.js";
+import type { RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
+import type { RinovyxMarketingAnalyticsCapabilityPort } from "../core/rinovyx-marketing-analytics-capability.js";
+import type { RinovyxMarketingRecoveryCapabilityPort } from "../core/rinovyx-marketing-recovery-capability.js";
 
 export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router" | "agenticPublicApi"> & {
   /** External bearer-key API remains off unless an operator explicitly opts in. */
@@ -26,6 +30,14 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
   readonly orderFulfillmentCapability?: RinovyxOrderFulfillmentCapabilityPort;
   /** Core-owned stock reservation; financial snapshot writes remain outside this capability. */
   readonly orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort;
+  /** Core-owned immutable seller payment-receipt attestation capability. */
+  readonly orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort;
+  /** Core-lifecycle-owned Smart Marketing Agent execution capability. */
+  readonly marketingAgentCapability?: RinovyxMarketingAgentCapabilityPort;
+  /** Core-lifecycle-owned deterministic marketing analytics capability. */
+  readonly marketingAnalyticsCapability?: RinovyxMarketingAnalyticsCapabilityPort;
+  /** Core-lifecycle-owned deterministic acquisition follow-up suggestion capability. */
+  readonly marketingRecoveryCapability?: RinovyxMarketingRecoveryCapabilityPort;
 };
 
 /**
@@ -48,7 +60,11 @@ export async function createRinovyxAuthenticatedApiApp(
     options.orderReadCapability,
     options.orderDraftCapability,
     options.orderFulfillmentCapability,
-    options.orderInventoryCapability
+    options.orderInventoryCapability,
+    options.marketingAgentCapability,
+    options.marketingAnalyticsCapability,
+    options.marketingRecoveryCapability,
+    options.orderPaymentReceiptCapability
   );
   router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();

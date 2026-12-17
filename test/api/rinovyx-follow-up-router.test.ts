@@ -1,6 +1,9 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
+import { CoreEngine } from "../../src/core/core-engine.js";
+import { createRinovyxMarketingRecoveryCapability } from "../../src/core/rinovyx-marketing-recovery-capability.js";
+import type { RinovyxMarketingRecoveryCapabilityPort } from "../../src/core/rinovyx-marketing-recovery-capability.js";
 import { createRinovyxFollowUpRouter } from "../../src/api/rinovyx-follow-up-router.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
@@ -8,6 +11,16 @@ const unusedPool = {
   connect: async () => { throw new Error("Database must not be accessed."); },
   query: async () => { throw new Error("Database must not be accessed."); }
 };
+
+async function activeRecoveryCapability(): Promise<RinovyxMarketingRecoveryCapabilityPort> {
+  const core = new CoreEngine();
+  core.register({ id: "rinovyx-marketing-growth", version: "1.0.0" });
+  const capability = createRinovyxMarketingRecoveryCapability();
+  core.register(capability.module);
+  await core.initialize();
+  await core.start();
+  return capability.port;
+}
 
 async function authenticatedApp() {
   const principal = await createTestPrincipal({
@@ -22,7 +35,7 @@ async function authenticatedApp() {
     next();
   });
   app.use(express.json());
-  app.use(createRinovyxFollowUpRouter(unusedPool as never));
+  app.use(createRinovyxFollowUpRouter(unusedPool as never, await activeRecoveryCapability()));
   return app;
 }
 
@@ -76,6 +89,24 @@ describe("RINOVYX internal Follow-up API boundary", () => {
     expect(created.status).toBe(401);
   });
 
+  it("fails closed before database access when the Core recovery port is absent", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-follow-up-no-core", userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxFollowUpRouter(unusedPool as never));
+    const response = await request(app).post("/marketing/agent/recovery/suggest")
+      .query({ tenantId }).send({ customerId });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "recovery_capability_unavailable" });
+  });
+
   it("rejects unauthenticated acquisition-agent suggestions", async () => {
     const app = express();
     app.use(express.json());
@@ -110,7 +141,7 @@ describe("RINOVYX internal Follow-up API boundary", () => {
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxFollowUpRouter(pool as never));
+    app.use(createRinovyxFollowUpRouter(pool as never, await activeRecoveryCapability()));
     const response = await request(app).post("/marketing/agent/recovery/suggest")
       .query({ tenantId }).send({ customerId });
 
@@ -137,7 +168,7 @@ describe("RINOVYX internal Follow-up API boundary", () => {
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxFollowUpRouter(pool as never));
+    app.use(createRinovyxFollowUpRouter(pool as never, await activeRecoveryCapability()));
     const response = await request(app).post("/marketing/agent/recovery/suggest")
       .query({ tenantId: "00000000-0000-4000-8000-000000000099" }).send({ customerId });
 

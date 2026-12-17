@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
-import { RinovyxAgentOperationGateway } from "../agent/index.js";
 import { createPostgresRinovyxAgenticLedger } from "../agent/postgres-rinovyx-agentic-engine-ledger.js";
 import { markDurableAiProviderUsageDispatched, markDurableAiProviderUsageUnknown, releaseDurableAiProviderUsageBeforeDispatch, reserveDurableAiProviderUsage, settleDurableAiProviderUsage } from "../agent/postgres-ai-provider-usage-ledger.js";
 import type { Pool } from "pg";
@@ -9,8 +8,7 @@ import { type RinovyxMarketingChannel, type RinovyxMarketingProductContext } fro
 import { createRinovyxAgenticMarketingEngine } from "../core/rinovyx-agentic-marketing-engine.js";
 import type { RinovyxCharacter } from "../core/rinovyx-marketing-persona.js";
 import type { RinovyxMarketingUsageGuard } from "../core/rinovyx-marketing-language-provider.js";
-import { RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER } from "../core/rinovyx-marketing-language-model.js";
-import { RinovyxLocalAgentOrchestrator } from "../core/rinovyx-local-agent-orchestrator.js";
+import { RinovyxMarketingAgentCapabilityUnavailableError, type RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError, type TenantTransaction } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
@@ -140,57 +138,34 @@ function tenantSelector(request: Request, response: Response): string | null {
 }
 
 function fail(response: Response, error: unknown): void {
-  if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
+  if (error instanceof RinovyxMarketingAgentCapabilityUnavailableError) response.status(503).json({ error: "marketing_agent_unavailable" });
+  else if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
 
 /** Tenant-protected draft endpoint. Publication is impossible; provider spend requires durable budget admission. */
-export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
+export function createRinovyxMarketingAgentRouter(
+  pool: Pool,
+  marketingCapability?: RinovyxMarketingAgentCapabilityPort
+): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
-  const orchestrator = new RinovyxLocalAgentOrchestrator(RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER);
-  const marketingOperationGateway = new RinovyxAgentOperationGateway({
-    execute: async (agentId, operation, payload) => {
-      if (agentId !== "marketing" || operation !== "marketing.content_draft" ||
-          !payload || typeof payload !== "object" || Array.isArray(payload)) {
-        throw new TypeError("Invalid marketing agent operation.");
-      }
-      const operationPayload = payload as {
-        readonly context?: unknown;
-        readonly usageGuard?: unknown;
-        readonly sellerGoal?: unknown;
-        readonly evidenceScope?: unknown;
-      };
-      if (!operationPayload.context || typeof operationPayload.context !== "object" ||
-          !operationPayload.usageGuard || typeof operationPayload.usageGuard !== "object" ||
-          (operationPayload.sellerGoal !== undefined &&
-            (typeof operationPayload.sellerGoal !== "string" || !SELLER_GOALS.has(operationPayload.sellerGoal))) ||
-          !operationPayload.evidenceScope || typeof operationPayload.evidenceScope !== "object" ||
-          Array.isArray(operationPayload.evidenceScope)) {
-        throw new TypeError("Marketing context and durable usage guard are required.");
-      }
-      return orchestrator.run({
-        agent: "marketing",
-        context: operationPayload.context as RinovyxMarketingProductContext,
-        ...(operationPayload.sellerGoal === undefined ? {} : {
-          sellerGoal: operationPayload.sellerGoal as "awareness" | "consideration" | "purchase_intent"
-        }),
-        evidenceScope: operationPayload.evidenceScope as { readonly tenantId: string; readonly productId: string; readonly observedAt: string }
-      }, operationPayload.usageGuard as RinovyxMarketingUsageGuard);
-    }
-  });
 
   router.post("/marketing/agent/draft", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
     const tenantId = tenantSelector(request, response);
     if (!tenantId) return;
+    if (!marketingCapability) {
+      response.status(503).json({ error: "marketing_agent_unavailable" });
+      return;
+    }
 
     const body: unknown = request.body;
     if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -329,18 +304,13 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
             readonly sellerGoal: "awareness" | "consideration" | "purchase_intent" | null;
             readonly evidenceScope: { readonly tenantId: string; readonly productId: string; readonly observedAt: string };
           };
-          const operationResult = await marketingOperationGateway.run({
-            agentId: "marketing",
-            operation: "marketing.content_draft",
-            payload: {
-              context: payload.context,
-              ...(payload.sellerGoal === null ? {} : { sellerGoal: payload.sellerGoal }),
-              evidenceScope: payload.evidenceScope,
-              usageGuard
-            }
+          const output = await marketingCapability.executeDraft({
+            context: payload.context,
+            ...(payload.sellerGoal === null ? {} : { sellerGoal: payload.sellerGoal }),
+            evidenceScope: payload.evidenceScope,
+            usageGuard
           });
-          if (operationResult.status !== "completed") throw new Error("Marketing agent execution failed.");
-          return { output: operationResult.value, usage: { quantity: 1, unit: "operation" as const } };
+          return { output, usage: { quantity: 1, unit: "operation" as const } };
         }
       });
       const engineResult = await agenticEngine.run(agenticPrincipal, {

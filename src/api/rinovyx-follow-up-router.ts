@@ -7,7 +7,10 @@ import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceErro
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
-import { createRinovyxAcquisitionFollowUpPlan } from "../core/rinovyx-acquisition-follow-up-agent.js";
+import {
+  RinovyxMarketingRecoveryCapabilityUnavailableError,
+  type RinovyxMarketingRecoveryCapabilityPort
+} from "../core/rinovyx-marketing-recovery-capability.js";
 
 type FollowUpStatus = "open" | "completed" | "cancelled";
 interface FollowUpRow {
@@ -81,6 +84,7 @@ function fail(response: Response, error: unknown): void {
   if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
+  else if (error instanceof RinovyxMarketingRecoveryCapabilityUnavailableError) response.status(503).json({ error: "recovery_capability_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
 
@@ -88,7 +92,10 @@ function fail(response: Response, error: unknown): void {
  * Internal-only follow-up records. due_at is an instant; clients display it using
  * the Store's configured timezone. No email, push, SMS, social message or worker is triggered.
  */
-export function createRinovyxFollowUpRouter(pool: Pool): Router {
+export function createRinovyxFollowUpRouter(
+  pool: Pool,
+  recoveryCapability?: RinovyxMarketingRecoveryCapabilityPort
+): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
@@ -102,6 +109,10 @@ export function createRinovyxFollowUpRouter(pool: Pool): Router {
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
     const tenantId = tenantSelector(request, response);
     if (!tenantId) return;
+    if (!recoveryCapability) {
+      response.status(503).json({ error: "recovery_capability_unavailable" });
+      return;
+    }
     const body = bodyObject(request);
     if (!body || Object.keys(body).length !== 1 ||
         typeof body.customerId !== "string" || !UUID_PATTERN.test(body.customerId)) {
@@ -135,7 +146,7 @@ export function createRinovyxFollowUpRouter(pool: Pool): Router {
         );
         const row = rows[0];
         if (!row) return null;
-        const plan = createRinovyxAcquisitionFollowUpPlan({
+        const plan = recoveryCapability.suggest({
             customerName: row.name,
             recordType: row.record_type,
             source: row.source,

@@ -29,7 +29,11 @@ describe("RINOVYX business readiness modules", () => {
     await core.start();
 
     expect(core.state).toBe("running");
-    expect(query).toHaveBeenCalledTimes(17);
+    expect(query).toHaveBeenCalledTimes(18);
+    expect(query).toHaveBeenCalledWith(
+      "SELECT to_regclass($1) IS NOT NULL AS present",
+      ["public.customer_follow_ups"]
+    );
     expect(ready).toEqual([]);
   });
 
@@ -49,6 +53,25 @@ describe("RINOVYX business readiness modules", () => {
     await expect(core.initialize()).rejects.toThrow("Core Engine module initialization failed.");
     expect(core.state).toBe("failed");
     expect(core.getModuleStates().get("rinovyx-seller-store")).toBe("failed");
+  });
+
+  it("fails closed when marketing follow-up storage is missing", async () => {
+    const query = vi.fn().mockImplementation(async (_sql: string, values: readonly unknown[]) => ({
+      rows: [{ present: values[0] !== "public.customer_follow_ups" }]
+    }));
+    const core = new CoreEngine();
+    core.register({
+      id: "rinovyx-postgres-pool",
+      version: "1.0.0"
+    });
+    for (const module of createRinovyxBusinessReadinessModules(createPool(query))) {
+      core.register(module);
+    }
+
+    await expect(core.initialize()).rejects.toThrow("Core Engine module initialization failed.");
+    expect(core.state).toBe("failed");
+    expect(core.getModuleStates().get("rinovyx-marketing-growth")).toBe("failed");
+    expect(query).toHaveBeenCalledTimes(16);
   });
 
   it("does not publish readiness before all capability checks complete", async () => {

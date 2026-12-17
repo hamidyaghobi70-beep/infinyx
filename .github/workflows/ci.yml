@@ -7,6 +7,7 @@ on:
       - feat/rinovyx-hanieh-seller-panel-integration-20261216
       # Keep the isolated RINOVYX attribution remediation under full database, API, and browser verification.
       - fix/rinovyx-*
+      - work/rinovyx-*
       - feat/rinovyx-private-product-images-v1-20261213
       - feat/rinovyx-marketing-llm-quality-20261214
       - feat/rinovyx-marketing-intelligence-20261215
@@ -44,6 +45,7 @@ on:
       - feat/rinovyx-seller-panel-complete-v1-20261213
   pull_request:
     branches:
+      # Draft Core integration PRs target the fix/rinovyx-* candidate lineage; validate the stacked head.
       - integration/rinovyx-v1-technical-candidate-20261213
       - feat/rinovyx-marketing-agent-final-copy-20261214
       - feat/rinovyx-marketing-llm-quality-20261214
@@ -70,6 +72,8 @@ on:
       - feat/rinovyx-v1-pilot-product-entitlement
       - integration/rinovyx-v1-pilot-product-and-agent-20261212
       - fix/rinovyx-forward-migration-order-20261212
+      - fix/rinovyx-*
+      - work/rinovyx-*
 
 permissions:
   contents: read

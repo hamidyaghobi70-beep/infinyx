@@ -61,6 +61,7 @@ export function createRinovyxBusinessReadinessModules(
       dependencies: ["rinovyx-product-catalogue"],
       tables: [
         "marketing_campaigns",
+        "customer_follow_ups",
         "rinovyx_growth_links",
         "rinovyx_growth_attribution_events"
       ]

@@ -6,6 +6,11 @@ import { createRinovyxOrderReadCapability } from "./core/rinovyx-order-read-capa
 import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fulfillment-capability.js";
 import { createRinovyxOrderInventoryCapability } from "./core/rinovyx-order-inventory-capability.js";
+import { createRinovyxOrderPaymentReceiptCapability } from "./core/rinovyx-order-payment-receipt-capability.js";
+import { createRinovyxMarketingAgentCapability } from "./core/rinovyx-marketing-agent-capability.js";
+import { createRinovyxMarketingAnalyticsCapability } from "./core/rinovyx-marketing-analytics-capability.js";
+import { createRinovyxMarketingRecoveryCapability } from "./core/rinovyx-marketing-recovery-capability.js";
+import { RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER } from "./core/rinovyx-marketing-language-model.js";
 import type { CoreModule } from "./core/contracts.js";
 import { createRinovyxBusinessReadinessModules } from "./core/rinovyx-business-readiness-modules.js";
 import { loadConfig } from "./core/config.js";
@@ -45,6 +50,12 @@ try {
     const orderDraftCapability = createRinovyxOrderDraftCapability();
     const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability();
     const orderInventoryCapability = createRinovyxOrderInventoryCapability();
+    const orderPaymentReceiptCapability = createRinovyxOrderPaymentReceiptCapability();
+    const marketingAgentCapability = createRinovyxMarketingAgentCapability(
+      RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER
+    );
+    const marketingAnalyticsCapability = createRinovyxMarketingAnalyticsCapability();
+    const marketingRecoveryCapability = createRinovyxMarketingRecoveryCapability();
     apiApp = await createRinovyxAuthenticatedApiApp({
       pool,
       oidc: {
@@ -76,7 +87,11 @@ try {
       orderReadCapability: orderReadCapability.port,
       orderDraftCapability: orderDraftCapability.port,
       orderFulfillmentCapability: orderFulfillmentCapability.port,
-      orderInventoryCapability: orderInventoryCapability.port
+      orderInventoryCapability: orderInventoryCapability.port,
+      orderPaymentReceiptCapability: orderPaymentReceiptCapability.port,
+      marketingAgentCapability: marketingAgentCapability.port,
+      marketingAnalyticsCapability: marketingAnalyticsCapability.port,
+      marketingRecoveryCapability: marketingRecoveryCapability.port
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the
@@ -93,7 +108,11 @@ try {
       orderReadCapability.module,
       orderDraftCapability.module,
       orderFulfillmentCapability.module,
-      orderInventoryCapability.module
+      orderInventoryCapability.module,
+      orderPaymentReceiptCapability.module,
+      marketingAgentCapability.module,
+      marketingAnalyticsCapability.module,
+      marketingRecoveryCapability.module
     ];
     for (const module of rinovyxCoreModules) {
       core.register(module);

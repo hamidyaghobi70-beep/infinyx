@@ -1,36 +1,46 @@
 import { Router, type Request, type Response } from "express";
 import { ipKeyGenerator, rateLimit, type Store } from "express-rate-limit";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { resolveRinovyxCharacterId } from "../core/rinovyx-character-contract.js";
 import { respondLocally } from "../core/rinovyx-companion/local-responder.js";
 
-const CHARACTER_IDS = new Set(["ario", "rina"]);
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
 
-function readTurnBody(request: Request): { characterId: "ario" | "rina"; message: string } | null {
+interface CompanionTurnInput {
+  readonly characterId: "ario" | "rina";
+  readonly canonicalCharacterId: "hamid" | "rina";
+  readonly message: string;
+}
+
+function readTurnBody(request: Request): CompanionTurnInput | null {
   const body: unknown = request.body;
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
   const input = body as Record<string, unknown>;
+  const canonicalCharacterId = resolveRinovyxCharacterId(input.characterId);
   if (Object.keys(input).some(key => key !== "characterId" && key !== "message") ||
-      typeof input.characterId !== "string" || !CHARACTER_IDS.has(input.characterId) ||
+      (canonicalCharacterId !== "hamid" && canonicalCharacterId !== "rina") ||
       typeof input.message !== "string" || input.message.trim().length < 1 ||
       input.message.length > 4000 || CONTROL_CHARACTERS.test(input.message)) {
     return null;
   }
-  return { characterId: input.characterId as "ario" | "rina", message: input.message };
+  return {
+    characterId: canonicalCharacterId === "hamid" ? "ario" : "rina",
+    canonicalCharacterId,
+    message: input.message
+  };
 }
 
 /**
  * Authenticated, local-only V1 companion endpoint.
  * It deliberately has no database, memory, model-provider, or outbound-network dependency.
  * The parent authenticated API must mount this router behind session authentication and CSRF.
+ * Legacy "ario" requests are accepted as an alias; responses use canonical "hamid".
  */
 export function createRinovyxCompanionRouter(rateLimitStore?: Store): Router {
   const router = Router();
   const turnLimit = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 30,
-    // Key by the verified internal account ID so family members sharing one IP do not share a quota.
-    // The parent /api middleware authenticates the request before this router is reached.
     keyGenerator: request => {
       const principal = getAuthenticatedPrincipal(request);
       if (principal) return "user:" + principal.userId;
@@ -62,13 +72,19 @@ export function createRinovyxCompanionRouter(rateLimitStore?: Store): Router {
       return;
     }
 
-    const result = respondLocally(input);
+    const result = respondLocally({
+      characterId: input.characterId,
+      message: input.message
+    });
     response.status(200).json({
-      characterId: result.characterId,
-      characterName: result.characterName,
+      characterId: input.canonicalCharacterId,
+      legacyCharacterId: input.canonicalCharacterId === "hamid" ? "ario" : null,
+      characterName: input.canonicalCharacterId === "hamid" ? "حمید" : "رینا",
       intent: result.intent,
       matched: result.matched,
-      reply: result.reply,
+      reply: input.canonicalCharacterId === "hamid"
+        ? result.reply.replaceAll("آریو", "حمید")
+        : result.reply,
       engine: result.engine
     });
   });
