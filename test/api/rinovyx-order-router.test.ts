@@ -2,7 +2,7 @@ import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
-import { RinovyxOrderReadCapabilityUnavailableError, type RinovyxOrderReadCapabilityPort } from "../../src/core/rinovyx-order-read-capability.js";
+import { createRinovyxOrderReadCapability, RinovyxOrderReadCapabilityUnavailableError, type RinovyxOrderReadCapabilityPort } from "../../src/core/rinovyx-order-read-capability.js";
 import type { RinovyxOrderDraftCapabilityPort } from "../../src/core/rinovyx-order-draft-capability.js";
 import { RinovyxOrderInventoryCapabilityUnavailableError, type RinovyxOrderInventoryCapabilityPort } from "../../src/core/rinovyx-order-inventory-capability.js";
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../../src/core/rinovyx-order-payment-receipt-capability.js";
@@ -459,7 +459,9 @@ describe("RINOVYX Order API boundary", () => {
   it("returns consented shipping details for fulfillment without exposing email or private notes", async () => {
     process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = buyerContactTestKey;
     const { pool, calls } = createBuyerContactPool("manager");
-    const app = await appWithPool(pool);
+    const capability = createRinovyxOrderReadCapability();
+    await capability.module.start();
+    const app = await appWithPool(pool, capability.port);
     const response = await request(app)
       .get(`/store/orders/${buyerContactOrderId}/shipping-details`)
       .query({ tenantId });
