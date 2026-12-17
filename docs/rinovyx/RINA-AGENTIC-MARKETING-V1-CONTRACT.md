@@ -61,7 +61,7 @@ Rina is the single seller-facing AI marketing agent in RINOVYX V1. She is not a 
 | `marketing.performance_report` | Analyze seller-authorized funnel/campaign metrics | Tenant-scoped read |
 | `growth.create_link` | Create a seller-owned trackable link/QR asset | Explicit seller confirmation; existing growth API only |
 
-The registry is a target contract. The authenticated read-only HTTP adapter for `catalog.search` is implemented at `GET /marketing/agent/catalog-search`, with tenant authorization, a bounded query, a 20-result limit, and audit logging. It is not yet registered as a model-callable tool. The remaining tools are not available to the model until their implementation, authorization, tests, and runtime registration are complete.
+The registry is a target contract. The authenticated read-only HTTP adapters for `catalog.search` (`GET /marketing/agent/catalog-search`) and `catalog.get_product` (`GET /marketing/agent/catalog/:productId`) are implemented with tenant authorization, bounded results, ownership checks, and audit logging. They are not yet registered as model-callable tools. The remaining tools are not available to the model until their implementation, authorization, tests, and runtime registration are complete.
 
 ## Acceptance tests
 
