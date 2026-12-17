@@ -2,6 +2,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
+import { createRinovyxCustomerWriteCapability } from "../../src/core/rinovyx-customer-write-capability.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
 const tenantId = "00000000-0000-4000-8000-000000000010";
@@ -86,7 +87,7 @@ async function appWithPool(pool: unknown, customerReadCapability?: { readCustome
     next();
   });
   app.use(express.json());
-  app.use(createRinovyxCustomerRouter(pool as never, customerReadCapability as never));
+  app.use(createRinovyxCustomerRouter(pool as never, customerReadCapability as never, writeCapability.port));
   return app;
 }
 async function authenticatedApp() { return appWithPool(unusedPool); }
