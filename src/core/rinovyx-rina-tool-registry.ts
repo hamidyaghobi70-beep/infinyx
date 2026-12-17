@@ -1,6 +1,17 @@
 export const RINOVYX_RINA_TOOL_MAX_CALLS_PER_TURN = 4;
 export const RINOVYX_RINA_TOOL_MAX_ARGUMENT_BYTES = 4_096;
 export const RINOVYX_RINA_TOOL_MAX_RESULT_BYTES = 24_000;
+export const RINOVYX_RINA_TOOL_TIMEOUT_MS = 5_000;
+
+function withToolTimeout<T>(operation: () => Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Rina tool timed out")), timeoutMs);
+  });
+  return Promise.race([Promise.resolve().then(operation), timeout]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
+}
 
 export type RinovyxRinaToolName = "store.get_profile" | "catalog.search" | "catalog.get_product";
 
@@ -61,7 +72,14 @@ function parseProductArguments(value: unknown): { productId: string } | null {
  * already be bound to the authenticated seller's tenant; this registry never
  * accepts tenant IDs from model arguments and never exposes arbitrary methods.
  */
-export function createRinovyxRinaToolRegistry(port: RinovyxRinaCatalogPort) {
+export function createRinovyxRinaToolRegistry(
+  port: RinovyxRinaCatalogPort,
+  options: { readonly timeoutMs?: number } = {}
+) {
+  const configuredTimeout = options.timeoutMs ?? RINOVYX_RINA_TOOL_TIMEOUT_MS;
+  const timeoutMs = Number.isSafeInteger(configuredTimeout)
+    ? Math.min(15_000, Math.max(100, configuredTimeout))
+    : RINOVYX_RINA_TOOL_TIMEOUT_MS;
   if (!port || typeof port.getStoreProfile !== "function" || typeof port.search !== "function" || typeof port.getProduct !== "function") {
     throw new TypeError("Tenant-scoped Rina catalog tools are required.");
   }
@@ -126,7 +144,7 @@ export function createRinovyxRinaToolRegistry(port: RinovyxRinaCatalogPort) {
               continue;
             }
             name = "store.get_profile";
-            result = await port.getStoreProfile();
+            result = await withToolTimeout(() => port.getStoreProfile(), timeoutMs);
             if (result === null) {
               results.push({ name, ok: false, error: "not_found" });
               continue;
@@ -138,7 +156,7 @@ export function createRinovyxRinaToolRegistry(port: RinovyxRinaCatalogPort) {
               continue;
             }
             name = "catalog.search";
-            result = await port.search(args);
+            result = await withToolTimeout(() => port.search(args), timeoutMs);
           } else if (call.name === "catalog_get_product") {
             const args = parseProductArguments(call.arguments);
             if (!args) {
@@ -146,7 +164,7 @@ export function createRinovyxRinaToolRegistry(port: RinovyxRinaCatalogPort) {
               continue;
             }
             name = "catalog.get_product";
-            result = await port.getProduct(args);
+            result = await withToolTimeout(() => port.getProduct(args), timeoutMs);
             if (result === null) {
               results.push({ name, ok: false, error: "not_found" });
               continue;
