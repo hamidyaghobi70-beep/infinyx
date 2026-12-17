@@ -209,7 +209,11 @@ export function createRinovyxOrderInventoryCapability(): {
       for (const productId of productIds) {
         const product = byId.get(productId)!;
         const quantity = quantities.get(productId)!;
-        if (product.stock_quantity === null || !Number.isSafeInteger(product.stock_quantity) ||
+        // Stock tracking may have been disabled by an older application version
+        // while this reservation was active. In that legacy state there is no
+        // quantity to restore; releasing the reservation must still allow cancellation.
+        if (product.stock_quantity === null) continue;
+        if (!Number.isSafeInteger(product.stock_quantity) ||
             product.stock_quantity < 0 || product.stock_quantity + quantity > MAX_STOCK) {
           throw new RangeError("Restored inventory quantity is outside the supported range.");
         }
@@ -217,7 +221,9 @@ export function createRinovyxOrderInventoryCapability(): {
 
       for (const productId of productIds) {
         const product = byId.get(productId)!;
-        const restoredQuantity = product.stock_quantity! + quantities.get(productId)!;
+        // An untracked product has no numeric stock balance to restore.
+        if (product.stock_quantity === null) continue;
+        const restoredQuantity = product.stock_quantity + quantities.get(productId)!;
         const restoredStatus: AvailabilityStatus = product.archived_at !== null ||
           product.availability_status === "inactive"
           ? "inactive"
