@@ -44,10 +44,13 @@ describe("RINOVYX canonical character contract", () => {
     }
   });
 
-  it("assigns marketing ownership only to Haniyeh", () => {
-    expect(RINOVYX_CHARACTER_PROFILES.hanieh.purpose).toBe("marketing");
+  it("activates only Rina as the V1 marketing persona and defers the other identities", () => {
+    expect(RINOVYX_CHARACTER_PROFILES.rina.purpose).toBe("marketing");
+    expect(RINOVYX_CHARACTER_PROFILES.rina.release).toBe("v1");
     expect(RINOVYX_CHARACTER_PROFILES.hamid.purpose).toBe("advisor");
-    expect(RINOVYX_CHARACTER_PROFILES.rina.purpose).toBe("conversation");
+    expect(RINOVYX_CHARACTER_PROFILES.hamid.release).toBe("later");
+    expect(RINOVYX_CHARACTER_PROFILES.hanieh.purpose).toBe("deferred");
+    expect(RINOVYX_CHARACTER_PROFILES.hanieh.release).toBe("later");
   });
 
   it("does not grant external or financial side effects to any character", () => {
