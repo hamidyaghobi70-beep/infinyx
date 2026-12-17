@@ -612,6 +612,14 @@ export function createRinovyxStoreRouter(
           transaction, principal, productId, product, productLimit
         );
         if (createOutcome === "capacity_reached") {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action",
+            outcome: "denied",
+            correlationId,
+            actorUserId: principal.userId,
+            tenantId,
+            resourceType: "product.capacity"
+          }, transaction);
           return { outcome: "capacity_reached" as const, productLimit };
         }
         await recordSecurityAuditEvent(auditSink, {
