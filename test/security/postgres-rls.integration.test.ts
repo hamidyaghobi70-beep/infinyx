@@ -3866,7 +3866,7 @@ const fixtureClient = await adminPool.connect();
     });
     app.use(express.json());
     app.use(createRinovyxStoreRouter(appPool, sharedSellerStoreCapability.port));
-    app.use(createRinovyxCustomerRouter(appPool, sharedCustomerReadCapability.port));
+    app.use(createRinovyxCustomerRouter(appPool, sharedCustomerReadCapability.port, sharedCustomerWriteCapability.port));
     app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
     app.use("/api", createRinovyxAuthenticatedApiRouter(
       appPool, testPlatformFinanceMfaPolicy,
