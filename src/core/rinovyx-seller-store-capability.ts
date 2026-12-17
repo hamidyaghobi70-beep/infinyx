@@ -37,11 +37,14 @@ export interface RinovyxSellerProductRecord {
   readonly currency_minor_unit_exponent: number;
 }
 
-export interface RinovyxSellerProductCreationContext {
-  readonly currency_code: string | null;
-  readonly currency_minor_unit_exponent: number | null;
-  readonly active_product_count: number;
-}
+export type RinovyxSellerProductCreationContext =
+  | { readonly outcome: "capacity_reached"; readonly active_product_count: number }
+  | {
+      readonly outcome: "ready";
+      readonly currency_code: string | null;
+      readonly currency_minor_unit_exponent: number | null;
+      readonly active_product_count: number;
+    };
 
 export interface RinovyxSellerProductCreate {
   readonly name: string;
@@ -141,7 +144,8 @@ export interface RinovyxSellerStoreCapabilityPort {
   /** Read currency and active-product capacity under the tenant serialization lock. */
   readProductCreationContext(
     transaction: TenantTransaction,
-    principal: AuthenticatedPrincipal
+    principal: AuthenticatedPrincipal,
+    activeProductLimit: number
   ): Promise<RinovyxSellerProductCreationContext | null>;
   readProductCurrencyExponent(
     transaction: TenantTransaction,
@@ -402,8 +406,15 @@ export function createRinovyxSellerStoreCapability(): {
       }
       return exponent;
     },
-    async readProductCreationContext(transaction: TenantTransaction, principal: AuthenticatedPrincipal) {
+    async readProductCreationContext(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      activeProductLimit: number
+    ) {
       if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      if (!Number.isSafeInteger(activeProductLimit) || activeProductLimit < 1) {
+        throw new TypeError("Active product limit is invalid.");
+      }
       const context = getTenantTransactionContext(transaction, principal);
       const stores = await transaction.query<{
         id: string;
@@ -427,7 +438,11 @@ export function createRinovyxSellerStoreCapability(): {
       );
       const activeCount = Number(products[0]?.active_count ?? 0);
       if (!Number.isSafeInteger(activeCount) || activeCount < 0) throw new TenantPersistenceError();
+      if (activeCount >= activeProductLimit) {
+        return { outcome: "capacity_reached" as const, active_product_count: activeCount };
+      }
       return {
+        outcome: "ready" as const,
         currency_code: store.currency_code,
         currency_minor_unit_exponent: store.currency_minor_unit_exponent,
         active_product_count: activeCount
