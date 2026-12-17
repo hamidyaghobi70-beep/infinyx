@@ -122,16 +122,15 @@ export function createRinovyxCustomerRouter(pool: Pool, customerReadCapability?:
     if (type !== undefined && type !== "lead" && type !== "customer") {
       response.status(400).json({ error: "invalid_record_type" }); return;
     }
-    if (!customerReadCapability) {
-      response.status(503).json({ error: "tenant_service_unavailable" });
-      return;
-    }
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.read", audit: { sink: auditSink, correlationId: randomUUID() },
-      execute: transaction => customerReadCapability.readCustomers(
-        transaction, principal, { includeArchived, recordType: (type as RecordType | undefined) ?? null }
-      )
+      execute: transaction => {
+        if (!customerReadCapability) throw new RinovyxCustomerReadCapabilityUnavailableError();
+        return customerReadCapability.readCustomers(
+          transaction, principal, { includeArchived, recordType: (type as RecordType | undefined) ?? null }
+        );
+      }
     }).then(rows => response.status(200).json({ customers: rows.map(serialize) }))
       .catch(error => handleError(response, error));
   });
