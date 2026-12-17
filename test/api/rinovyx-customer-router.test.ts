@@ -55,7 +55,7 @@ function createCustomerPool(attributable = true, sourceForUpdate = "website") {
           }
         ], rowCount: 2 };
       }
-      if (sql.includes("UPDATE customers SET notes")) {
+      if (sql.includes("UPDATE customers SET archived_at")) {\n        return { rows: [{ customer_id: "00000000-0000-4000-8000-000000000091" }], rowCount: 1 };\n      }\n      if (sql.includes("UPDATE customers SET notes")) {
         return { rows: [{ customer_id: "00000000-0000-4000-8000-000000000091" }], rowCount: 1 };
       }
       if (sql.includes("UPDATE customers SET record_type = 'customer'")) {
@@ -271,6 +271,23 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(calls.some(call => call.sql.includes("rinovyx_record_seller_campaign_acquisition"))).toBe(false);
     expect(calls.some(call => call.sql.includes("UPDATE customers SET acquisition_class"))).toBe(false);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
+  });
+
+  it("archives and restores customer records through Core and records the privileged action", async () => {
+    const { pool, calls } = createCustomerPool(true, "manual");
+    const app = await appWithPool(pool);
+    const customerId = "00000000-0000-4000-8000-000000000091";
+    const archived = await request(app).patch(`/store/customers/${customerId}/archive`)
+      .query({ tenantId }).send({ archived: true });
+    const restored = await request(app).patch(`/store/customers/${customerId}/archive`)
+      .query({ tenantId }).send({ archived: false });
+    expect(archived.status).toBe(200);
+    expect(archived.body).toEqual({ status: "archived" });
+    expect(restored.status).toBe(200);
+    expect(restored.body).toEqual({ status: "restored" });
+    expect(calls.some(call => call.sql.includes("COALESCE(archived_at, now())"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("archived_at = NULL"))).toBe(true);
+    expect(calls.filter(call => call.sql.includes("INSERT INTO security_audit_events"))).toHaveLength(2);
   });
 
   it("converts only an active lead within the selected tenant and audits the change", async () => {
