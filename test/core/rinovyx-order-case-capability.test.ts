@@ -12,6 +12,7 @@ import {
   type TenantSqlPool
 } from "../../src/persistence/tenant-transaction.js";
 
+const tenantId = "00000000-0000-4000-8000-000000000010";
 const principal = await createTestPrincipal({
   issuer: "https://identity.infinyx.test",
   audience: "infinyx-api",
@@ -19,7 +20,6 @@ const principal = await createTestPrincipal({
   userId: "10000000-0000-4000-8000-000000000001",
   tenantId: tenantId
 });
-const tenantId = "00000000-0000-4000-8000-000000000010";
 const orderId = "00000000-0000-4000-8000-000000000050";
 const caseId = "00000000-0000-4000-8000-000000000060";
 
