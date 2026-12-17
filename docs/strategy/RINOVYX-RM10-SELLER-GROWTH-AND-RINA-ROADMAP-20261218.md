@@ -49,7 +49,19 @@ The network effect is intentional and beneficial: a customer arriving through Se
 
 Do not assume that every marketplace feature is already implemented. Inspect the current code and tests, record gaps, and extend existing capabilities rather than rebuilding the application from scratch.
 
-## 4. Seller distribution and sharing plan
+## 4. Seller distribution, Instagram presence and sharing plan
+
+Sellers should actively introduce their own storefront using channels they already use for their business:
+- Put their RINOVYX storefront link in the Instagram bio/profile link.
+- Share the storefront in Stories using a clickable Link Sticker where available.
+- In posts and Reels, use a clear “لینک در بیو” call to action where caption URLs are not clickable.
+- Use their own messaging channels, business pages, customer groups and QR materials where appropriate and permitted.
+
+As part of the RM10 pilot participation expectations, sellers should also follow the official RINOVYX Instagram account to receive platform news, seller education and feature announcements. The official account URL must be confirmed by the owner before it is shown in onboarding or any UI.
+
+The seller-sharing commitment must be clear, proportionate and limited to channels the seller actually uses. Do not require spam, unsolicited mass messaging or channels the seller does not operate. Explain the expectation before acceptance; use reminders and support rather than hidden penalties or extra commissions.
+
+Following the official RINOVYX account is a requested participation commitment and prominent CTA, but it must not be a technical gate that blocks panel access because follow status cannot be reliably verified.
 
 The seller should be encouraged to share their own storefront in the channels they actually use:
 - Instagram bio and profile links.
@@ -62,6 +74,15 @@ Use seller-centered language such as “فروشگاه آنلاین من” and 
 
 A seller-sharing commitment may be part of the free-pilot participation agreement, but it must be clear, proportionate and limited to channels the seller actually uses. Avoid punitive rules, hidden conditions or extra commissions. A reasonable response to non-participation is a reminder and an opportunity to correct it, not an undisclosed penalty.
 
+## 4A. Catalogue capacity and image-cost controls
+
+- Initial/default capacity for a small or home-based seller: up to 50 products per storefront.
+- Eligible stores may be reviewed for an increase up to 100 products; requests above 100 require separate review and approval.
+- Current design ceiling: up to 5 seller-uploaded images per product. Per-file size, allowed formats/dimensions, compression, storage quota and delivery bandwidth are separate controls.
+- Seller-uploaded product photos are not counted against Rina's AI image-generation quota. AI-generated promotional designs use a separate bounded quota and budget.
+- Do not promise unlimited uploads. Enforce all product-count, image-count, file-size, storage and rate limits server-side, not only in the UI.
+- The 50/100 capacities are product-policy limits, not a claim that storage and bandwidth costs have already been verified. Reassess after checking the actual storage provider and traffic pricing.
+
 ## 5. Rina — one bounded V1 marketing agent
 
 V1 should provide one focused marketing assistant for the seller, not a collection of expensive agents.
@@ -73,7 +94,9 @@ Initial useful capabilities, subject to implementation and verification:
 - Help improve the seller's storefront content.
 - Answer bounded questions using the seller's own catalogue and approved store information.
 
-Rina must not invent stock, product properties, discounts, delivery promises, certifications or performance claims. Seller review is required before any draft is published or sent externally.
+Rina must not invent stock, product properties, discounts, delivery promises, certifications or performance claims.
+
+For seller promotional artwork, the seller's product and store identity must remain dominant. Do not place the RINOVYX logo on the seller's promotional image/post. Preserve the seller's real product photo rather than regenerating or altering the product; add only the approved graphic layout and seller-approved copy. A small optional text reference to the seller's storefront on RINOVYX may be used, but must not dominate the artwork. Seller review is required before any draft is published or sent externally.
 
 The seller-facing experience should use ownership-oriented wording such as **«عامل بازاریابی فروشگاه من»** or **«بازاریاب فروشگاه شما»**. RINOVYX can be identified transparently as the provider of the tool and platform. This is product language that improves clarity and motivation, not a reason to conceal platform ownership, commercial terms or data practices.
 
@@ -138,8 +161,10 @@ The initial offer should communicate a real benefit: a free storefront and acces
 ## 9. Commercial model and cost discipline
 
 Current V1 direction:
-- No mandatory seller subscription for the pilot.
-- Free seller panel, with RINOVYX earning through the agreed commission on eligible marketplace-attributed sales.
+- Seller panel, seller storefront and marketplace participation are free; RINOVYX earns commission on eligible marketplace-attributed sales under the approved contract.
+- Rina has a free, bounded base tier for all sellers and an optional paid professional subscription for advanced/high-cost capabilities only after those capabilities are implemented, tested and costed.
+- Rina subscription is never required to register, manage the seller panel, list products or participate in the marketplace.
+- Free-tier quotas, professional-tier quotas and subscription pricing remain undecided until actual text/image inference, storage and delivery costs are measured.
 - No upfront paid advertising budget.
 - Keep AI and infrastructure costs near zero or within verified cash flow.
 - Prefer Iranian/rial-compatible providers where technically and commercially suitable; do not commit to expensive GPU purchases or high fixed monthly inference costs before demand and revenue are proven.
