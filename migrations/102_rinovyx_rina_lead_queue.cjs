@@ -10,7 +10,7 @@ exports.up = pgm => {
     CREATE TABLE public.rinovyx_rina_leads (
       lead_id uuid PRIMARY KEY,
       tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE RESTRICT,
-      user_id uuid NOT NULL,
+      user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
       source varchar(32) NOT NULL,
       source_fingerprint varchar(64) NOT NULL,
       public_url text NOT NULL,
@@ -24,7 +24,7 @@ exports.up = pgm => {
       reasons jsonb NOT NULL DEFAULT '[]'::jsonb,
       review_state varchar(16) NOT NULL DEFAULT 'pending',
       reviewed_at timestamptz,
-      reviewed_by uuid,
+      reviewed_by uuid REFERENCES public.users(id) ON DELETE RESTRICT,
       created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       expires_at timestamptz NOT NULL DEFAULT (clock_timestamp() + interval '30 days'),
@@ -42,7 +42,8 @@ exports.up = pgm => {
         (review_state <> 'pending' AND reviewed_at IS NOT NULL AND reviewed_by IS NOT NULL)
       ),
       CONSTRAINT rinovyx_rina_leads_expiry CHECK (expires_at > created_at),
-      CONSTRAINT rinovyx_rina_leads_unique_signal UNIQUE (tenant_id, user_id, source, source_fingerprint)
+      CONSTRAINT rinovyx_rina_leads_unique_signal UNIQUE (tenant_id, user_id, source, source_fingerprint),
+      CONSTRAINT rinovyx_rina_leads_tenant_user_id_unique UNIQUE (tenant_id, user_id, lead_id)
     );
 
     CREATE INDEX rinovyx_rina_leads_review_queue_idx
@@ -55,14 +56,14 @@ exports.up = pgm => {
       event_id uuid PRIMARY KEY,
       tenant_id text NOT NULL,
       user_id uuid NOT NULL,
-      lead_id uuid NOT NULL REFERENCES public.rinovyx_rina_leads(lead_id) ON DELETE RESTRICT,
-      actor_user_id uuid NOT NULL,
+      lead_id uuid NOT NULL,
+      actor_user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
       event_type varchar(32) NOT NULL,
       previous_state varchar(16),
       next_state varchar(16),
       metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
       created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-      CONSTRAINT rinovyx_rina_lead_events_type CHECK (event_type IN ('discovered','review_approved','review_rejected','expired')),
+      CONSTRAINT rinovyx_rina_lead_events_lead_scope_fk FOREIGN KEY (tenant_id, user_id, lead_id)\n        REFERENCES public.rinovyx_rina_leads(tenant_id, user_id, lead_id) ON DELETE RESTRICT,\n      CONSTRAINT rinovyx_rina_lead_events_type CHECK (event_type IN ('discovered','review_approved','review_rejected','expired')), 
       CONSTRAINT rinovyx_rina_lead_events_metadata CHECK (jsonb_typeof(metadata) = 'object' AND octet_length(metadata::text) <= 4096)
     );
     CREATE INDEX rinovyx_rina_lead_events_history_idx
