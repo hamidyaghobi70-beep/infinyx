@@ -7,6 +7,7 @@ import { CoreEngine } from "../../src/core/core-engine.js";
 import { createRinovyxOrderInventoryCapability } from "../../src/core/rinovyx-order-inventory-capability.js";
 import { createRinovyxOrderReadCapability } from "../../src/core/rinovyx-order-read-capability.js";
 import { createRinovyxOrderDraftCapability } from "../../src/core/rinovyx-order-draft-capability.js";
+import { createRinovyxOrderPaymentReceiptCapability } from "../../src/core/rinovyx-order-payment-receipt-capability.js";
 import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-order-fulfillment-capability.js";
 import { createPostgresPool } from "../../src/persistence/postgres-pool.js";
@@ -57,6 +58,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   let sharedOrderCore: CoreEngine | undefined;
   let sharedOrderReadCapability: ReturnType<typeof createRinovyxOrderReadCapability>;
   let sharedOrderDraftCapability: ReturnType<typeof createRinovyxOrderDraftCapability>;
+  let sharedOrderPaymentReceiptCapability: ReturnType<typeof createRinovyxOrderPaymentReceiptCapability>;
   let sharedOrderInventoryCapability: ReturnType<typeof createRinovyxOrderInventoryCapability>;
   let sharedOrderStateTransitionCapability: ReturnType<typeof createRinovyxOrderStateTransitionCapability>;
   let sharedOrderFulfillmentCapability: ReturnType<typeof createRinovyxOrderFulfillmentCapability>;
@@ -68,7 +70,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     sharedOrderDraftCapability.port,
     sharedOrderFulfillmentCapability.port,
     sharedOrderInventoryCapability.port,
-    undefined, undefined, undefined, undefined,
+    undefined, undefined, undefined, sharedOrderPaymentReceiptCapability.port,
     sharedOrderStateTransitionCapability.port
   );
 
@@ -581,12 +583,14 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     sharedOrderCore = new CoreEngine();
     sharedOrderReadCapability = createRinovyxOrderReadCapability();
     sharedOrderDraftCapability = createRinovyxOrderDraftCapability();
+    sharedOrderPaymentReceiptCapability = createRinovyxOrderPaymentReceiptCapability();
     sharedOrderInventoryCapability = createRinovyxOrderInventoryCapability();
     sharedOrderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
     sharedOrderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(sharedOrderStateTransitionCapability.port);
     sharedOrderCore.register({ id: "rinovyx-order-fulfillment", version: "1.0.0" });
     sharedOrderCore.register(sharedOrderReadCapability.module);
     sharedOrderCore.register(sharedOrderDraftCapability.module);
+    sharedOrderCore.register(sharedOrderPaymentReceiptCapability.module);
     sharedOrderCore.register(sharedOrderInventoryCapability.module);
     sharedOrderCore.register(sharedOrderStateTransitionCapability.module);
     sharedOrderCore.register(sharedOrderFulfillmentCapability.module);
