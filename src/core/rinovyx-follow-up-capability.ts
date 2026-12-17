@@ -68,7 +68,7 @@ export function createRinovyxFollowUpCapability(): {
   const assertActive = () => {
     if (!active) throw new RinovyxFollowUpCapabilityUnavailableError();
   };
-  const port: RinovyxFollowUpCapabilityPort = Object.freeze({
+  const portImplementation: RinovyxFollowUpCapabilityPort = {
     async readFollowUps(transaction, principal, filters) {
       assertActive();
       if (!filters || (filters.status !== null && !STATUSES.includes(filters.status)) ||
@@ -178,7 +178,9 @@ export function createRinovyxFollowUpCapability(): {
       );
       return rows.length === 0 ? "not_found" : "updated";
     }
-  });
+  };
+  const port = Object.freeze(portImplementation);
+
   const module: CoreModule = Object.freeze({
     id: "rinovyx-follow-up-operations",
     version: "1.0.0",
