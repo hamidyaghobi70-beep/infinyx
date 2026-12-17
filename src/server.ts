@@ -4,6 +4,7 @@ import { createPrivateAlphaCore } from "./core/private-alpha-core.js";
 import { createRinovyxSellerStoreCapability } from "./core/rinovyx-seller-store-capability.js";
 import { createRinovyxCustomerReadCapability } from "./core/rinovyx-customer-read-capability.js";
 import { createRinovyxCustomerWriteCapability } from "./core/rinovyx-customer-write-capability.js";
+import { createRinovyxFollowUpCapability } from "./core/rinovyx-follow-up-capability.js";
 import { createRinovyxOrderReadCapability } from "./core/rinovyx-order-read-capability.js";
 import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fulfillment-capability.js";
@@ -51,7 +52,7 @@ try {
 
     const sellerStoreCapability = createRinovyxSellerStoreCapability();
     const customerReadCapability = createRinovyxCustomerReadCapability();
-    const customerWriteCapability = createRinovyxCustomerWriteCapability();
+    const customerWriteCapability = createRinovyxCustomerWriteCapability();\n    const followUpCapability = createRinovyxFollowUpCapability();
     const orderReadCapability = createRinovyxOrderReadCapability();
     const orderDraftCapability = createRinovyxOrderDraftCapability();
     const orderInventoryCapability = createRinovyxOrderInventoryCapability();
@@ -93,7 +94,7 @@ try {
       apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE"),
       sellerStoreCapability: sellerStoreCapability.port,
       customerReadCapability: customerReadCapability.port,
-      customerWriteCapability: customerWriteCapability.port,
+      customerWriteCapability: customerWriteCapability.port,\n      followUpCapability: followUpCapability.port,
       orderReadCapability: orderReadCapability.port,
       orderDraftCapability: orderDraftCapability.port,
       orderFulfillmentCapability: orderFulfillmentCapability.port,
@@ -118,7 +119,7 @@ try {
       ...createRinovyxBusinessReadinessModules(pool),
       sellerStoreCapability.module,
       customerReadCapability.module,
-      customerWriteCapability.module,
+      customerWriteCapability.module,\n      followUpCapability.module,
       orderReadCapability.module,
       orderDraftCapability.module,
       orderFulfillmentCapability.module,
