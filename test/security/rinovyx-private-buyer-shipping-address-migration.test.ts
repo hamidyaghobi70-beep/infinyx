@@ -17,7 +17,8 @@ describe("RINOVYX private buyer shipping address migration 100", () => {
     expect(sql).toContain("buyer_postal_code_ciphertext text");
     expect(sql).toContain("app.rinovyx_buyer_address_ciphertext");
     expect(sql).toContain("app.rinovyx_buyer_postal_code_ciphertext");
-    expect(sql).toContain("OR (encrypted_notes IS NOT NULL AND encrypted_notes !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*    expect(sql).toContain("buyer_address_ciphertext ~");
+    expect(sql).toContain("OR (encrypted_notes IS NOT NULL AND encrypted_notes !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$')");
+    expect(sql).toContain("buyer_address_ciphertext ~");
     expect(sql).toContain("buyer_postal_code_ciphertext ~");
     expect(sql).not.toMatch(/ADD COLUMN\s+buyer_address\s+varchar/iu);
     expect(sql).not.toMatch(/ADD COLUMN\s+buyer_postal_code\s+varchar/iu);
