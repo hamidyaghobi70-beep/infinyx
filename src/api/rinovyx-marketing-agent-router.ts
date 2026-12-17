@@ -171,7 +171,7 @@ export function createRinovyxMarketingAgentRouter(
       return;
     }
     const query = typeof rawQuery === "string" ? rawQuery.normalize("NFC").trim() : "";
-    if (query.length > 80 || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(query)) {
+    if (query.length > 80 || /[\u0000-\u001f\u007f-\u009f]/u.test(query)) {
       response.status(400).json({ error: "invalid_catalog_query" });
       return;
     }
