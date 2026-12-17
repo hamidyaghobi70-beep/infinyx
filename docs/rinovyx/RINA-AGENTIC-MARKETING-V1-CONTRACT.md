@@ -50,7 +50,7 @@ Rina is the single seller-facing AI marketing agent in RINOVYX V1. She is not a 
 
 ## Current implementation status (2026-12-17)
 
-The Rina conversation path is implemented as an opt-in capability, but it is not yet approved for seller use.
+The Rina conversation path is implemented as an opt-in capability, but it is not yet approved for seller use. The seller lead review queue is also implemented; live discovery adapters and the ingestion worker are not.
 
 - `src/core/rinovyx-rina-conversation-runtime.ts` provides bounded multi-turn orchestration, a six-model-turn ceiling, four catalog tool calls per seller message, strict tool-call parsing, prompt-injection separation, token/response/time limits, and compare-and-swap conversation history.
 - `src/persistence/postgres-rinovyx-rina-conversation-store.ts` persists tenant-, user- and conversation-scoped history. Migration `101_rinovyx_rina_conversations.cjs` enforces forced RLS and bounded JSON history.
@@ -59,8 +59,11 @@ The Rina conversation path is implemented as an opt-in capability, but it is not
 - `src/agent/rinovyx-rina-conversation-usage-adapter.ts` reserves and settles usage through the durable AI provider ledger under the distinct `marketing.agent_conversation` operation class. It does not mislabel chat turns as `marketing.content_draft` operations.
 - The authenticated endpoint `POST /marketing/agent/conversation` is wired behind the authenticated API and requires an `Idempotency-Key`. Provider activation is disabled by default and requires explicit `RINOVYX_RINA_CONVERSATION_ENABLED=true` plus a validated HTTPS or loopback-only provider endpoint.
 - The local GPU/Ollama smoke script checks GPU visibility, loopback binding, Persian responses and function calling. It has not yet been run against the rented GPU/model.
+- Lead qualification and multi-source discovery coordination are implemented with runtime validation, source checks, bounded adapters, timeout, canonical URL deduplication and explainable scoring.
+- Migration `102_rinovyx_rina_lead_queue.cjs` adds a tenant/user-scoped durable prospect review queue, 30-day expiry, RLS and append-only review events. `GET /marketing/agent/leads` and `POST /marketing/agent/leads/:leadId/review` expose seller review only; approval never sends outreach.
+- The queue currently has no live source ingestion worker or approved social-platform adapters. Campaign analytics exists but is not per-lead paid-order attribution.
 
-Remaining release gates: pass the complete CI suite, verify the selected model's multi-turn/tool-call behavior on the actual GPU, configure the durable provider budget policy with accurate cost assumptions, and complete authenticated browser E2E. Until then, keep the capability disabled and do not describe it as production-ready.
+Remaining release gates: connect at least one approved live source adapter and a scheduled ingestion worker; implement per-lead order/payment/refund attribution; configure the durable provider budget policy with verified model pricing; apply and test migration 102; pass the complete CI and PostgreSQL RLS suites; verify the selected model's multi-turn/tool-call behavior on the actual GPU; and complete authenticated browser E2E. Until then, keep the capability disabled and do not describe it as production-ready.
 
 ## Required tool registry for V1
 
