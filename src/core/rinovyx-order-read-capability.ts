@@ -46,6 +46,11 @@ export interface RinovyxOrderDetail {
   readonly items: readonly RinovyxOrderItemRecord[];
 }
 
+export interface RinovyxOrderBuyerContactCiphertext {
+  readonly name: string;
+  readonly phone: string | null;
+}
+
 export interface RinovyxBuyerShippingDetailsCiphertext {
   readonly name: string;
   readonly phone: string;
@@ -54,6 +59,11 @@ export interface RinovyxBuyerShippingDetailsCiphertext {
 }
 
 export interface RinovyxOrderReadCapabilityPort {
+  readBuyerContact(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    orderId: string
+  ): Promise<RinovyxOrderBuyerContactCiphertext | null>;
   readBuyerShippingDetails(
     transaction: TenantTransaction,
     principal: AuthenticatedPrincipal,
@@ -174,6 +184,23 @@ export function createRinovyxOrderReadCapability(): {
           LIMIT 100`,
         [context.tenantId, status]
       );
+    },
+
+    async readBuyerContact(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      orderId: string
+    ) {
+      if (!active) throw new RinovyxOrderReadCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      if (typeof orderId !== "string" || !UUID.test(orderId)) {
+        throw new TypeError("orderId must be a UUID.");
+      }
+      const rows = await transaction.query<{ contact: RinovyxOrderBuyerContactCiphertext | null }>(
+        "SELECT public.rinovyx_get_storefront_buyer_contact_ciphertext($1, $2::uuid) AS contact",
+        [context.tenantId, orderId]
+      );
+      return rows[0]?.contact ?? null;
     },
 
     async readBuyerShippingDetails(
