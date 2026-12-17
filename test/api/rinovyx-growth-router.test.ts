@@ -28,6 +28,58 @@ async function authenticatedApp() {
 }
 
 describe("RINOVYX Growth API boundary", () => {
+  it("delegates attribution, referral and link reads to Core and preserves API response mapping", async () => {
+    const statements: string[] = [];
+    const client = {
+      query: async (sql: string) => {
+        statements.push(sql);
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 0 };
+      },
+      release: () => undefined
+    };
+    const pool = { connect: async () => client, query: async (sql: string) => client.query(sql) };
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-growth-read-core-success", userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const invoked: string[] = [];
+    const capability = {
+      readAttribution: async () => { invoked.push("attribution"); return [{ channel: "seller_social", landing_views: "12", unique_visitors: "9" }]; },
+      readReferrals: async () => { invoked.push("referrals"); return [{ link_id: "00000000-0000-4000-8000-000000000031", link_code: "ABC123", conversions: "2", latest_conversion_at: "2026-12-16T10:00:00.000Z" }]; },
+      readLinks: async () => { invoked.push("links"); return { slug: "shop", rows: [{ link_id: "00000000-0000-4000-8000-000000000031", link_code: "ABC123", link_kind: "seller_invite" as const, channel: "seller_referral" as const, product_id: null, campaign_code: null, disabled_at: null, expires_at: null, created_at: "2026-12-16T10:00:00.000Z" }] }; }
+    };
+    const app = express();
+    app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
+    app.use(express.json());
+    app.use(createRinovyxGrowthRouter(pool as never, capability as never));
+    const previous = process.env.RINOVYX_BASE_DOMAIN;
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.test";
+    try {
+      const tenant = "00000000-0000-4000-8000-000000000010";
+      const attribution = await request(app).get("/growth/attribution").query({ tenantId: tenant });
+      const referrals = await request(app).get("/growth/referrals").query({ tenantId: tenant });
+      const links = await request(app).get("/growth/links").query({ tenantId: tenant });
+      expect(attribution.status).toBe(200);
+      expect(attribution.body.channels).toEqual([{ channel: "seller_social", landingViews: "12", uniqueVisitors: "9" }]);
+      expect(referrals.status).toBe(200);
+      expect(referrals.body.referrals[0]).toMatchObject({ code: "ABC123", successfulSellerSignups: "2" });
+      expect(links.status).toBe(200);
+      expect(links.body.links[0]).toMatchObject({ code: "ABC123", kind: "seller_invite", channel: "seller_referral" });
+      expect(links.body.links[0].url).toContain("rinovyx.test");
+      expect(invoked).toEqual(["attribution", "referrals", "links"]);
+      expect(statements.some(sql => /rinovyx_growth_attribution_events|rinovyx_seller_referral_conversions|FROM rinovyx_growth_links/.test(sql))).toBe(false);
+    } finally {
+      if (previous === undefined) delete process.env.RINOVYX_BASE_DOMAIN;
+      else process.env.RINOVYX_BASE_DOMAIN = previous;
+    }
+  });
+
   it("fails closed for Core-owned growth reads when the capability is absent", async () => {
     const statements: string[] = [];
     const client = {
