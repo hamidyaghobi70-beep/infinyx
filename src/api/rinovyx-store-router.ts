@@ -870,26 +870,13 @@ export function createRinovyxStoreRouter(
             return "capacity_reached" as const;
           }
         }
-        let updated: boolean;
-        if (sellerStoreCapability) {
-          updated = await sellerStoreCapability.archiveProduct(
-            transaction,
-            principal,
-            productId,
-            archived
-          );
-        } else {
-          const rows = await transaction.query<{ product_id: string }>(
-            `UPDATE products
-                SET archived_at = CASE WHEN $1::boolean THEN COALESCE(archived_at, now())
-                                       ELSE NULL END,
-                    updated_at = now()
-              WHERE tenant_id = $2 AND product_id = $3::uuid
-            RETURNING product_id::text AS product_id`,
-            [archived, tenantId, productId]
-          );
-          updated = rows.length === 1;
-        }
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
+        const updated = await sellerStoreCapability.archiveProduct(
+          transaction,
+          principal,
+          productId,
+          archived
+        );
         if (!updated) return "not_found" as const;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
