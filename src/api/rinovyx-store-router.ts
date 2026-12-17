@@ -599,7 +599,6 @@ export function createRinovyxStoreRouter(
         }
         const priceMinor = parseAmountToMinorUnits(body.price, creationContext.currency_minor_unit_exponent);
         if (priceMinor === null) return { outcome: "invalid_price" as const };
-        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
         const product: RinovyxSellerProductCreate = {
           name,
           description,
