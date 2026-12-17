@@ -48,6 +48,18 @@ Rina is the single seller-facing AI marketing agent in RINOVYX V1. She is not a 
 - Use deterministic policy checks for high-risk claims and actions. The model may propose; the policy layer decides what is allowed.
 - Search results must be cited in Rina's answer. No search source means no claim of external research.
 
+## Current implementation status (2026-12-17)
+
+A provider-neutral conversation runtime now exists in `src/core/rinovyx-rina-conversation-runtime.ts`. It provides:
+- bounded multi-turn orchestration with a six-model-turn ceiling and four catalog tool calls per seller message;
+- a strict system policy separating seller-provided text/tool results from executable instructions;
+- tenant/user/conversation-scoped persistence ports with revision compare-and-swap;
+- quota reservation, one-time dispatch, usage settlement and unknown-outcome reconciliation ports;
+- an OpenAI-compatible chat-completions adapter suitable for a private local Ollama endpoint or an approved HTTPS provider;
+- strict tool-call parsing and response-size, message-size, token-budget and timeout limits.
+
+Unit coverage is in `test/core/rinovyx-rina-conversation-runtime.test.ts`. This is an orchestration boundary, not yet a production-ready conversation feature: PostgreSQL persistence and usage-ledger adapters, authenticated HTTP route wiring, model deployment configuration, provider/model compatibility tests and full CI verification remain required. Do not enable it in production or claim sellers can use it until those gates pass.
+
 ## Required tool registry for V1
 
 | Tool | Purpose | Permission / boundary |
