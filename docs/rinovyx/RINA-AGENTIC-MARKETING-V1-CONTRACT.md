@@ -53,7 +53,7 @@ Rina is the single seller-facing AI marketing agent in RINOVYX V1. She is not a 
 | Tool | Purpose | Permission / boundary |
 |---|---|---|
 | `store.get_profile` | Read current seller profile and storefront status | Tenant-scoped read |
-| `catalog.search` | Search the seller's own products | Tenant-scoped read; active products by default |
+| `catalog.search` | Search the seller's own products | Tenant-scoped read; non-archived products, maximum 20 results |
 | `catalog.get_product` | Read one seller-owned product and verified fields | Tenant-scoped read |
 | `research.web_search` | Find public market/category/competitor evidence | Allowlisted public search; bounded and cited |
 | `marketing.build_plan` | Build a goal-based marketing plan | Draft only |
@@ -79,7 +79,8 @@ The registry is a target contract. The authenticated read-only HTTP adapter for 
 
 ## Implementation order
 
-1. Introduce a tenant-scoped conversation/task API and persistence contract; keep the existing local companion route explicitly separate from the marketing agent.\n2. Register the implemented catalog-search adapter in a typed, allowlisted model tool registry, with strict argument validation and tool-result size limits.
+1. Introduce a tenant-scoped conversation/task API and persistence contract; keep the existing local companion route explicitly separate from the marketing agent.
+2. Register the implemented catalog-search adapter in a typed, allowlisted model tool registry, with strict argument validation and tool-result size limits.
 3. Extend the provider boundary from one-shot copy generation to bounded tool-calling turns with a strict typed tool registry.
 4. Implement tenant-scoped catalog detail reads and tests.
 5. Implement a public research adapter, source normalization, citations, timeouts, and fail-closed behavior. Enable it only when a vetted provider and credentials are configured.
