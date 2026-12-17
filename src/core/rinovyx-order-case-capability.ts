@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { AuthenticatedPrincipal } from "./authenticated-principal.js";
 import { getTenantTransactionContext, type TenantTransaction } from "../persistence/tenant-transaction.js";
 
@@ -130,7 +131,7 @@ export function createRinovyxOrderCaseCapability(): {
         `INSERT INTO rinovyx_public_order_case_events
            (event_id, tenant_id, case_id, actor_kind, actor_user_id, event_code)
          VALUES ($1::uuid, $2, $3::uuid, 'seller', $4::uuid, $5)`,
-        [crypto.randomUUID(), context.tenantId, caseId, principal.userId, RESPONSE_EVENT[responseCode]]
+        [randomUUID(), context.tenantId, caseId, principal.userId, RESPONSE_EVENT[responseCode]]
       );
       return nextState;
     }
