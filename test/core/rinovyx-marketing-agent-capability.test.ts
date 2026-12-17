@@ -7,7 +7,7 @@ import {
 } from "../../src/core/rinovyx-marketing-agent-capability.js";
 
 describe("RINOVYX Core Smart Marketing Agent capability", () => {
-  it("is admitted only while the dependent Core lifecycle is running and keeps Haniyeh canonical", async () => {
+  it("is admitted only while the dependent Core lifecycle is running and keeps Rina canonical", async () => {
     const core = new CoreEngine();
     const capability = createRinovyxMarketingAgentCapability();
     core.register({ id: "rinovyx-postgres-pool", version: "1.0.0" });
@@ -48,8 +48,8 @@ describe("RINOVYX Core Smart Marketing Agent capability", () => {
     await core.initialize();
     await core.start();
     const draft = await capability.port.executeDraft(input);
-    expect(draft.character).toBe("hanieh");
-    expect(draft.characterName).toBe("هانیه");
+    expect(draft.character).toBe("rina");
+    expect(draft.characterName).toBe("رینا");
     expect(draft.agent).toBe("RINOVYX Smart Marketing Agent");
 
     await core.stop();
