@@ -1,0 +1,44 @@
+import { createRequire } from "node:module";
+import { describe, expect, it } from "vitest";
+
+const require = createRequire(import.meta.url);
+const migration = require("../../migrations/100_rinovyx_private_buyer_shipping_address.cjs");
+
+describe("RINOVYX private buyer shipping address migration 100", () => {
+  function sqlText(): string {
+    const statements: string[] = [];
+    migration.up({ sql: (statement: string) => statements.push(statement) });
+    return statements.join("\n");
+  }
+
+  it("stores delivery address and postal code only as authenticated ciphertext", () => {
+    const sql = sqlText();
+    expect(sql).toContain("buyer_address_ciphertext text");
+    expect(sql).toContain("buyer_postal_code_ciphertext text");
+    expect(sql).toContain("app.rinovyx_buyer_address_ciphertext");
+    expect(sql).toContain("app.rinovyx_buyer_postal_code_ciphertext");
+    expect(sql).toContain("buyer_address_ciphertext ~");
+    expect(sql).toContain("buyer_postal_code_ciphertext ~");
+    expect(sql).not.toMatch(/ADD COLUMN\s+buyer_address\s+varchar/iu);
+    expect(sql).not.toMatch(/ADD COLUMN\s+buyer_postal_code\s+varchar/iu);
+  });
+
+  it("keeps disclosure bound to explicit consent and verified seller-owned acquisition", () => {
+    const sql = sqlText();
+    expect(sql).toContain("contact_sharing_accepted IS DISTINCT FROM true");
+    expect(sql).toContain("orders.acquisition_class_snapshot = 'seller_owned_channel'");
+    expect(sql).toContain("orders.acquisition_actor_snapshot = 'seller'");
+    expect(sql).toContain("orders.acquisition_evidence_id_snapshot IS NOT NULL");
+    expect(sql).toContain("orders.acquisition_recorded_at_snapshot IS NOT NULL");
+    expect(sql).toContain("'address', contact_row.buyer_address_ciphertext");
+    expect(sql).toContain("'postalCode', contact_row.buyer_postal_code_ciphertext");
+  });
+
+  it("retires legacy public signatures and exposes only address-aware order submission", () => {
+    const sql = sqlText();
+    expect(sql).toContain("FROM PUBLIC, infinyx_app");
+    expect(sql).toContain("text, text, text, text, text, text, text, jsonb, text, text, text, boolean, text");
+    expect(sql).toContain("TO infinyx_app");
+    expect(() => migration.down({ sql: () => undefined })).toThrow(/forward-only/);
+  });
+});
