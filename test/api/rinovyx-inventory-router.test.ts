@@ -9,6 +9,27 @@ const unusedPool = {
   query: async () => { throw new Error("Database must not be accessed."); }
 };
 
+function authorizedPool() {
+  return {
+    query: async () => ({ rows: [], rowCount: 0 }),
+    connect: async () => ({
+      query: async (sql: string) => {
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000010",
+            role: "owner", generation: 1, version: "1"
+          }], rowCount: 1 };
+        }
+        if (sql.includes("infinyx_get_active_merchant_suspension")) {
+          return { rows: [], rowCount: 0 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release: () => undefined
+    })
+  };
+}
+
 async function authenticatedApp(
   pool: unknown = unusedPool,
   sellerStoreCapability?: unknown
@@ -98,7 +119,7 @@ describe("RINOVYX seller inventory API", () => {
         stock_quantity: 4, availability_status: "active", archived_at: null
       })
     };
-    const app = await authenticatedApp(unusedPool, capability);
+    const app = await authenticatedApp(authorizedPool(), capability);
     const response = await request(app)
       .get("/store/products/00000000-0000-4000-8000-000000000002/inventory")
       .query({ tenantId: "tenant-a" });
@@ -112,7 +133,7 @@ describe("RINOVYX seller inventory API", () => {
     const capability = {
       updateInventory: async () => "active_reservations"
     };
-    const app = await authenticatedApp(undefined, capability);
+    const app = await authenticatedApp(authorizedPool(), capability);
     const response = await request(app)
       .patch("/store/products/00000000-0000-4000-8000-000000000002/inventory")
       .query({ tenantId: "tenant-a" }).send({ stockQuantity: null });
