@@ -208,7 +208,7 @@ export function createRinovyxCustomerRouter(pool: Pool, customerReadCapability?:
     if (!body || keys.length === 0 || keys.some(key => !allowed.has(key))) {
       response.status(400).json({ error: "invalid_customer_fields" }); return;
     }
-    const updates: { column: string; value: string | null }[] = [];
+    const updates: { column: "name" | "email" | "phone" | "source" | "notes"; value: string | null }[] = [];
     for (const key of keys) {
       if (key === "source") {
         const source = readSource(body.source);
