@@ -16,7 +16,10 @@ function createPool(options: { customerExists?: boolean; followUpExists?: boolea
       if (sql.includes("infinyx_get_current_tenant_membership")) {
         return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
       }
-      if (sql.includes("FROM customers c")) {\n        return { rows: [{ name: "Prospect", record_type: "lead", source: "instagram", created_at: "2026-12-17T09:00:00.000Z", open_follow_up_count: 2, last_completed_follow_up_at: "2026-12-16T09:00:00.000Z", has_order: true }], rowCount: 1 };\n      }\n      if (sql.includes("FROM customer_follow_ups") && sql.includes("ORDER BY")) {
+      if (sql.includes("FROM customers c")) {
+        return { rows: [{ name: "Prospect", record_type: "lead", source: "instagram", created_at: "2026-12-17T09:00:00.000Z", open_follow_up_count: 2, last_completed_follow_up_at: "2026-12-16T09:00:00.000Z", has_order: true }], rowCount: 1 };
+      }
+      if (sql.includes("FROM customer_follow_ups") && sql.includes("ORDER BY")) {
         return { rows: [{ follow_up_id: followUpId, customer_id: customerId, title: "Call back", due_at: "2026-12-18T10:00:00.000Z", notes: null, status: "open", completed_at: null, created_at: "2026-12-17T10:00:00.000Z", updated_at: "2026-12-17T10:00:00.000Z" }], rowCount: 1 };
       }
       if (sql.includes("INSERT INTO customer_follow_ups")) {
