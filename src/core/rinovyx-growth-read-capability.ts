@@ -59,7 +59,7 @@ export function createRinovyxGrowthReadCapability(): {
   const assertActive = () => {
     if (!active) throw new RinovyxGrowthReadCapabilityUnavailableError();
   };
-  const port: RinovyxGrowthReadCapabilityPort = Object.freeze({
+  const portImplementation: RinovyxGrowthReadCapabilityPort = {
     async readAttribution(transaction, principal) {
       assertActive();
       const tenantId = verifiedTenant(transaction, principal);
@@ -113,7 +113,8 @@ export function createRinovyxGrowthReadCapability(): {
       );
       return { rows, slug: stores[0]?.storefront_slug ?? null };
     }
-  });
+  };
+  const port = Object.freeze(portImplementation);
   const module: CoreModule = Object.freeze({
     id: "rinovyx-growth-read-operations",
     version: "1.0.0",
