@@ -34,7 +34,7 @@ function authorizedPool() {
   };
 }
 
-async function app(authenticated = true) {
+async function app(authenticated = true, routerPool: unknown = pool) {
   const app = express();
   if (authenticated) {
     const principal = await createTestPrincipal({
@@ -47,28 +47,14 @@ async function app(authenticated = true) {
     });
   }
   app.use(express.json());
-  app.use(createRinovyxOrderCaseRouter(pool as never));
+  app.use(createRinovyxOrderCaseRouter(routerPool as never));
   return app;
 }
 
 describe("RINOVYX seller order case API boundary", () => {
   it("fails closed when the Core order-case capability is missing", async () => {
-    const app = express();
-    const principal = await createTestPrincipal({
-      issuer: "https://identity.infinyx.test",
-      audience: "infinyx-api",
-      subject: "order-case-test",
-      userId,
-      tenantId
-    });
-    app.use((request: Request, _response: Response, next: NextFunction) => {
-      request.auth = { payload: { sub: principal.subject, iss: principal.issuer, aud: principal.audience } } as never;
-      response.locals.authenticatedPrincipal = principal;
-      next();
-    });
-    app.use(express.json());
-    app.use(createRinovyxOrderCaseRouter(authorizedPool() as never));
-    const response = await request(app)
+    const server = await app(true, authorizedPool());
+    const response = await request(server)
       .get(`/store/orders/${orderId}/customer-cases`)
       .query({ tenantId });
 
