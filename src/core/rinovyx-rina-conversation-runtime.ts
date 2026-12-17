@@ -323,7 +323,8 @@ export function createRinovyxOpenAiCompatibleRinaProvider(config: {
     : new URL(`${path}/chat/completions`.replace(/^\/\/chat/u, "/chat"), base.origin).toString();
   const fetcher = config.fetcher ?? fetch;
   const configuredTimeout = config.timeoutMs ?? 60_000;
-  const requestTimeout = Number.isFinite(configuredTimeout)\n    ? Math.min(90_000, Math.max(5_000, Math.trunc(configuredTimeout)))
+  const requestTimeout = Number.isFinite(configuredTimeout)
+    ? Math.min(90_000, Math.max(5_000, Math.trunc(configuredTimeout)))
     : 60_000;
 
   return Object.freeze({
