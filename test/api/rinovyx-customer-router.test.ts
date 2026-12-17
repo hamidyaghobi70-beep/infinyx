@@ -73,7 +73,7 @@ function createCustomerPool(attributable = true, sourceForUpdate = "website") {
   };
 }
 
-async function appWithPool(pool: unknown, customerReadCapability?: { readCustomers: (...args: any[]) => Promise<readonly unknown[]> }) {
+async function appWithPool(pool: unknown, customerReadCapability?: { readCustomers: (...args: unknown[]) => Promise<readonly unknown[]> }) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
     audience: "infinyx-test",
@@ -114,8 +114,8 @@ describe("RINOVYX Lead and Customer API boundary", () => {
   it("redacts storefront buyer contacts while preserving seller-entered CRM contacts", async () => {
     const { pool } = createCustomerPool();
     const app = await appWithPool(pool, {
-      readCustomers: async (_transaction, _principal, filters) => {
-        expect(filters).toEqual({ includeArchived: false, recordType: null });
+      readCustomers: async (...args: unknown[]) => {
+        expect(args[2]).toEqual({ includeArchived: false, recordType: null });
         return [
           {
             customer_id: "00000000-0000-4000-8000-000000000091",
