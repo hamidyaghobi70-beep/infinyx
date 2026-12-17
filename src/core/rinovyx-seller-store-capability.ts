@@ -234,7 +234,7 @@ export function createRinovyxSellerStoreCapability(): {
         }
         if (field === "currencyMinorUnitExponent") {
           if (typeof update.value !== "number" || !Number.isInteger(update.value) ||
-              update.value < 0 || update.value > 4) {
+              update.value < 0 || update.value > 3) {
             throw new TypeError("Store currency exponent is invalid.");
           }
         } else {
