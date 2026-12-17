@@ -1097,7 +1097,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         catch{setFormStatus("order-status","تغییر مرحله آماده‌سازی یا ارسال انجام نشد.","error");}
       }});
       if(canReadOrders && item.orderOrigin==="storefront")actions.push({label:"پرونده‌های خریدار",run:async()=>{await loadOrderCases(item.orderId);}});
-      if(canUpdateOrders && item.orderOrigin==="storefront")actions.push({label:"اطلاعات ارسال",run:async()=>{await loadOrderShippingDetails(item.orderId);}});
+      if(hasSelectedCapability("canReadBuyerContact") && item.orderOrigin==="storefront")actions.push({label:"اطلاعات ارسال",run:async()=>{await loadOrderShippingDetails(item.orderId);}});
       if(canCancelOrders && (item.status==="draft"||item.status==="confirmed"))actions.push({label:"لغو سفارش",run:async()=>{
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/cancel?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","لغو سفارش انجام نشد.","error");}
