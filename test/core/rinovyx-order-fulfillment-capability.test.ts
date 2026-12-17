@@ -5,6 +5,8 @@ import {
   RinovyxOrderFulfillmentCapabilityUnavailableError
 } from "../../src/core/rinovyx-order-fulfillment-capability.js";
 import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
+import { createRinovyxOrderInventoryCapability } from "../../src/core/rinovyx-order-inventory-capability.js";
+import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rinovyx-order-state-transition-capability.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 import {
   withTenantTransaction,
@@ -40,9 +42,13 @@ function database(initialStatus = "confirmed", initialFulfillment = "not_started
           ? { rows: [{ status: state.status, fulfillment_status: state.fulfillmentStatus } as Row], rowCount: 1 }
           : { rows: [], rowCount: 0 };
       }
+      if (sql.includes("UPDATE orders SET status = 'fulfilled'")) {
+        state.status = "fulfilled";
+        state.fulfillmentStatus = "completed";
+        return { rows: [], rowCount: 1 };
+      }
       if (sql.includes("UPDATE orders SET fulfillment_status")) {
         state.fulfillmentStatus = String(values?.[0]);
-        if (state.fulfillmentStatus === "completed" && state.status === "confirmed") state.status = "fulfilled";
         return { rows: [], rowCount: 1 };
       }
       if (sql.includes("INSERT INTO rinovyx_order_fulfillment_events")) {
@@ -56,18 +62,27 @@ function database(initialStatus = "confirmed", initialFulfillment = "not_started
   return { calls, pool, state, get releaseCount() { return releaseCount; } };
 }
 
-function registerModules(core: CoreEngine, capability: ReturnType<typeof createRinovyxOrderFulfillmentCapability>) {
+function registerModules(
+  core: CoreEngine,
+  inventory: ReturnType<typeof createRinovyxOrderInventoryCapability>,
+  stateTransition: ReturnType<typeof createRinovyxOrderStateTransitionCapability>,
+  capability: ReturnType<typeof createRinovyxOrderFulfillmentCapability>
+) {
   core.register({ id: "rinovyx-postgres-pool", version: "1.0.0" });
   const readinessPool = { async query() { return { rows: [{ present: true }], rowCount: 1 }; } };
   for (const module of createRinovyxBusinessReadinessModules(readinessPool as never)) core.register(module);
+  core.register(inventory.module);
+  core.register(stateTransition.module);
   core.register(capability.module);
 }
 
 describe("RINOVYX Core order-fulfillment capability", () => {
   it("advances the state machine under a live authorized tenant transaction and appends each event", async () => {
     const core = new CoreEngine();
-    const capability = createRinovyxOrderFulfillmentCapability();
-    registerModules(core, capability);
+    const inventory = createRinovyxOrderInventoryCapability();
+    const stateTransition = createRinovyxOrderStateTransitionCapability();
+    const capability = createRinovyxOrderFulfillmentCapability(stateTransition.port);
+    registerModules(core, inventory, stateTransition, capability);
     const db = database();
 
     await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
@@ -96,7 +111,7 @@ describe("RINOVYX Core order-fulfillment capability", () => {
     expect(db.state).toEqual({ status: "fulfilled", fulfillmentStatus: "completed" });
     expect(db.calls.filter(call => call.sql.includes("INSERT INTO rinovyx_order_fulfillment_events"))).toHaveLength(3);
     expect(db.calls.filter(call => call.sql.includes("FROM orders") && call.sql.includes("FOR UPDATE")))
-      .toHaveLength(4);
+      .toHaveLength(5);
     expect(db.releaseCount).toBe(5);
 
     await core.stop();
@@ -107,8 +122,10 @@ describe("RINOVYX Core order-fulfillment capability", () => {
 
   it("rejects missing and unconfirmed orders without writing fulfillment events", async () => {
     const core = new CoreEngine();
-    const capability = createRinovyxOrderFulfillmentCapability();
-    registerModules(core, capability);
+    const inventory = createRinovyxOrderInventoryCapability();
+    const stateTransition = createRinovyxOrderStateTransitionCapability();
+    const capability = createRinovyxOrderFulfillmentCapability(stateTransition.port);
+    registerModules(core, inventory, stateTransition, capability);
     await core.initialize();
     await core.start();
 
@@ -132,8 +149,10 @@ describe("RINOVYX Core order-fulfillment capability", () => {
 
   it("rejects malformed order IDs and notes before querying order data", async () => {
     const core = new CoreEngine();
-    const capability = createRinovyxOrderFulfillmentCapability();
-    registerModules(core, capability);
+    const inventory = createRinovyxOrderInventoryCapability();
+    const stateTransition = createRinovyxOrderStateTransitionCapability();
+    const capability = createRinovyxOrderFulfillmentCapability(stateTransition.port);
+    registerModules(core, inventory, stateTransition, capability);
     await core.initialize();
     await core.start();
     const db = database();

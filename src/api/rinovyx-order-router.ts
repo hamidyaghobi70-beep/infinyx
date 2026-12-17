@@ -10,9 +10,11 @@ import { recordSecurityAuditEvent } from "../security/security-audit.js";
 import { decryptBuyerContactField } from "../security/rinovyx-buyer-contact-encryption.js";
 import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
 import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draft-capability.js";
-import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
+import { RinovyxOrderInventoryCapabilityUnavailableError, type RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../core/rinovyx-order-payment-receipt-capability.js";
 import { RinovyxOrderPaymentReceiptCapabilityUnavailableError } from "../core/rinovyx-order-payment-receipt-capability.js";
+import type { RinovyxOrderStateTransitionCapabilityPort } from "../core/rinovyx-order-state-transition-capability.js";
+import { RinovyxOrderStateTransitionCapabilityUnavailableError } from "../core/rinovyx-order-state-transition-capability.js";
 
 type OrderStatus = "draft" | "confirmed" | "fulfilled" | "cancelled";
 interface ProductSnapshotRow {
@@ -108,9 +110,12 @@ function formatMinor(value: string, exponent: number): string {
   return `${minor / scale}.${(minor % scale).toString().padStart(exponent, "0")}`;
 }
 function fail(response: Response, error: unknown): void {
-  if (error instanceof RinovyxOrderPaymentReceiptCapabilityUnavailableError) {
+  if (error instanceof RinovyxOrderInventoryCapabilityUnavailableError) {
+    response.status(503).json({ error: "order_inventory_capability_unavailable" });
+  } else if (error instanceof RinovyxOrderPaymentReceiptCapabilityUnavailableError) {
     response.status(503).json({ error: "order_payment_receipt_capability_unavailable" });
   }
+  else if (error instanceof RinovyxOrderStateTransitionCapabilityUnavailableError) response.status(503).json({ error: "order_state_transition_capability_unavailable" });
   else if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
@@ -126,7 +131,8 @@ export function createRinovyxOrderRouter(
   orderReadCapability?: RinovyxOrderReadCapabilityPort,
   orderDraftCapability?: RinovyxOrderDraftCapabilityPort,
   orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort,
-  orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort
+  orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort,
+  orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -708,15 +714,10 @@ export function createRinovyxOrderRouter(
         permission: action === "cancel" ? "order.cancel" : "order.update",
         audit: { sink: auditSink, correlationId },
         execute: async tx => {
-          if (action === "fulfill") {
-            const fulfillment = await tx.query<{ status: OrderStatus; fulfillment_status: string }>(
-              "SELECT status, fulfillment_status FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE",
-              [tenantId, orderId]
-            );
-            const current = fulfillment[0];
-            if (!current || current.fulfillment_status !== "completed") return "not_transitionable" as const;
-            if (current.status === "fulfilled") return "updated" as const;
-          }
+          // Canonical status transitions must be owned by the running Core.
+          // Fail closed before inventory or financial side effects if it is absent.
+          if (!orderStateTransitionCapability) return "core_unavailable" as const;
+          let stateTransitioned = false;
           if (action === "confirm") {
             const locked = await tx.query<{
               status: OrderStatus; subtotal_minor_units: string; total_minor_units: string;
@@ -741,42 +742,11 @@ export function createRinovyxOrderRouter(
               [tenantId, orderId]
             );
             if (Number(count[0]?.count ?? "0") < 1) return "empty" as const;
-            if (orderInventoryCapability) {
-              const reservation = await orderInventoryCapability.reserveOrderInventory(tx, principal, orderId);
-              if (reservation !== "reserved") return reservation;
-            } else {
-              const orderLines = await tx.query<{ product_id: string; quantity: number }>(
-                "SELECT product_id::text AS product_id, quantity FROM order_items WHERE tenant_id = $1 AND order_id = $2::uuid ORDER BY product_id ASC",
-                [tenantId, orderId]
-              );
-              const stockProducts = await tx.query<{
-                product_id: string; stock_quantity: number | null;
-                availability_status: "active" | "out_of_stock" | "inactive";
-                archived_at: Date | string | null;
-              }>(
-                "SELECT product_id::text AS product_id, stock_quantity, availability_status, archived_at FROM products WHERE tenant_id = $1 AND product_id = ANY($2::uuid[]) ORDER BY product_id ASC FOR UPDATE",
-                [tenantId, orderLines.map(line => line.product_id)]
-              );
-              if (stockProducts.length !== orderLines.length) return "inventory_unavailable" as const;
-              const productById = new Map(stockProducts.map(product => [product.product_id, product]));
-              for (const line of orderLines) {
-                const product = productById.get(line.product_id)!;
-                if (product.archived_at !== null || product.availability_status !== "active") return "inventory_unavailable" as const;
-                if (product.stock_quantity !== null && product.stock_quantity < line.quantity) return "insufficient_stock" as const;
-              }
-              for (const line of orderLines) {
-                const product = productById.get(line.product_id)!;
-                if (product.stock_quantity === null) continue;
-                const nextQuantity = product.stock_quantity - line.quantity;
-                const nextStatus = nextQuantity === 0 ? "out_of_stock" : "active";
-                await tx.query("UPDATE products SET stock_quantity = $1, availability_status = $2, updated_at = now() WHERE tenant_id = $3 AND product_id = $4::uuid",
-                  [nextQuantity, nextStatus, tenantId, line.product_id]);
-                await tx.query("INSERT INTO rinovyx_inventory_events (event_id, tenant_id, product_id, actor_user_id, previous_stock_quantity, new_stock_quantity, previous_availability_status, new_availability_status, reason) VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, 'order_reservation')",
-                  [randomUUID(), tenantId, line.product_id, principal.userId, product.stock_quantity, nextQuantity, product.availability_status, nextStatus]);
-                await tx.query("INSERT INTO rinovyx_order_stock_reservations (reservation_id, tenant_id, order_id, product_id, quantity) VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5)",
-                  [randomUUID(), tenantId, orderId, line.product_id, line.quantity]);
-              }
-            }
+            if (!orderInventoryCapability) return "inventory_core_unavailable" as const;
+            const reservation = await orderInventoryCapability.reserveOrderInventory(tx, principal, orderId);
+            if (reservation !== "reserved") return reservation;
+            // Migration 047 validates the immutable snapshot while the order is still draft,
+            // then its confirmation trigger requires that snapshot before the state transition.
             const financialSnapshotId = randomUUID();
             if (order.order_origin === "storefront") {
               // OFG-02 evidence is append-only and must be inserted before its
@@ -817,50 +787,25 @@ export function createRinovyxOrderRouter(
                order.currency_minor_unit_exponent, order.subtotal_minor_units,
                order.total_minor_units]
             );
+            // Keep the Core transition in this same transaction. If it rejects,
+            // throwing forces rollback of inventory and the snapshot evidence.
+            const confirmation = await orderStateTransitionCapability.transitionOrder(tx, principal, orderId, "confirm");
+            if (confirmation !== "updated") throw new TenantPersistenceError();
+            stateTransitioned = true;
           }
           if (action === "cancel") {
-            if (orderInventoryCapability) {
-              const release = await orderInventoryCapability.releaseOrderInventory(tx, principal, orderId);
-              if (release === "not_found") return "not_found" as const;
-              if (release === "not_cancellable") return "not_transitionable" as const;
-            } else {
-              const reservations = await tx.query<{ product_id: string; quantity: number }>(
-                "SELECT product_id::text AS product_id, quantity FROM rinovyx_order_stock_reservations WHERE tenant_id = $1 AND order_id = $2::uuid AND released_at IS NULL ORDER BY product_id ASC FOR UPDATE",
-                [tenantId, orderId]
-              );
-              for (const reservation of reservations) {
-                const products = await tx.query<{
-                  stock_quantity: number | null;
-                  availability_status: "active" | "out_of_stock" | "inactive";
-                  archived_at: Date | string | null;
-                }>(
-                  "SELECT stock_quantity, availability_status, archived_at FROM products WHERE tenant_id = $1 AND product_id = $2::uuid FOR UPDATE",
-                  [tenantId, reservation.product_id]
-                );
-                const product = products[0];
-                if (!product || product.stock_quantity === null) throw new TenantPersistenceError();
-                const restoredQuantity = product.stock_quantity + reservation.quantity;
-                if (!Number.isSafeInteger(restoredQuantity) || restoredQuantity > 2147483647) throw new TenantPersistenceError();
-                const restoredStatus = product.archived_at !== null || product.availability_status === "inactive" ? "inactive" : restoredQuantity > 0 ? "active" : "out_of_stock";
-                await tx.query("UPDATE products SET stock_quantity = $1, availability_status = $2, updated_at = now() WHERE tenant_id = $3 AND product_id = $4::uuid",
-                  [restoredQuantity, restoredStatus, tenantId, reservation.product_id]);
-                await tx.query("INSERT INTO rinovyx_inventory_events (event_id, tenant_id, product_id, actor_user_id, previous_stock_quantity, new_stock_quantity, previous_availability_status, new_availability_status, reason) VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, 'order_release')",
-                  [randomUUID(), tenantId, reservation.product_id, principal.userId, product.stock_quantity, restoredQuantity, product.availability_status, restoredStatus]);
-                await tx.query("UPDATE rinovyx_order_stock_reservations SET released_at = now() WHERE tenant_id = $1 AND order_id = $2::uuid AND product_id = $3::uuid AND released_at IS NULL",
-                  [tenantId, orderId, reservation.product_id]);
-              }
-            }
+            if (!orderInventoryCapability) return "inventory_core_unavailable" as const;
+            const release = await orderInventoryCapability.releaseOrderInventory(tx, principal, orderId);
+            if (release === "not_found") return "not_found" as const;
+            if (release === "not_cancellable") return "not_transitionable" as const;
           }
-          const column = action === "confirm" ? "confirmed_at" : action === "fulfill" ? "fulfilled_at" : "cancelled_at";
-          const from = action === "confirm" ? ["draft"] : action === "fulfill" ? ["confirmed"] : ["draft", "confirmed"];
-          const rows = await tx.query<{ order_id: string }>(
-            `UPDATE orders SET status = $1, ${column} = now(), updated_at = now()
-              WHERE tenant_id = $2 AND order_id = $3::uuid AND status = ANY($4::text[])
-              RETURNING order_id::text AS order_id`,
-            [action === "confirm" ? "confirmed" : action === "fulfill" ? "fulfilled" : "cancelled",
-             tenantId, orderId, from]
-          );
-          if (rows.length !== 1) return "not_transitionable" as const;
+          const result = stateTransitioned
+            ? "updated" as const
+            : await orderStateTransitionCapability.transitionOrder(tx, principal, orderId, action);
+          if (result !== "updated") {
+            if (action === "cancel") throw new TenantPersistenceError();
+            return result;
+          }
           await recordSecurityAuditEvent(auditSink, {
             type: "privileged.action", outcome: "succeeded", correlationId,
             actorUserId: principal.userId, tenantId, resourceType: "order", resourceId: orderId
@@ -875,6 +820,8 @@ export function createRinovyxOrderRouter(
         else if (result === "insufficient_stock") response.status(409).json({ error: "insufficient_stock" });
         else if (result === "financial_scope_ack_required") response.status(409).json({ error: "financial_scope_ack_required" });
         else if (result === "not_transitionable") response.status(409).json({ error: "order_transition_not_allowed" });
+        else if (result === "core_unavailable") response.status(503).json({ error: "order_core_unavailable" });
+        else if (result === "inventory_core_unavailable") response.status(503).json({ error: "order_inventory_capability_unavailable" });
         else response.status(200).json({ status: action === "confirm" ? "confirmed" : action === "fulfill" ? "fulfilled" : "cancelled" });
       }).catch(error => fail(response, error));
     };

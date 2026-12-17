@@ -25,7 +25,7 @@ const principal = await createTestPrincipal({
   tenantId
 });
 
-function database() {
+function database(currencyExponent = 0) {
   const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
   let releaseCount = 0;
   let orderStatus = "draft";
@@ -39,7 +39,7 @@ function database() {
         } as Row], rowCount: 1 };
       }
       if (sql.includes("FROM tenants WHERE id")) {
-        return { rows: [{ currency_code: "IRR", currency_minor_unit_exponent: 0 } as Row], rowCount: 1 };
+        return { rows: [{ currency_code: "IRR", currency_minor_unit_exponent: currencyExponent } as Row], rowCount: 1 };
       }
       if (sql.includes("FROM customers") && sql.includes("tenant_id = $1")) {
         return { rows: [{ customer_id: customerId, campaign_id: "00000000-0000-4000-8000-000000000030" } as Row], rowCount: 1 };
@@ -107,6 +107,27 @@ describe("RINOVYX Core order-draft capability", () => {
     expect(insertItem?.values).toContain("250000");
     expect(db.calls.some(call => /rinovyx_inventory_events|rinovyx_order_stock_reservations|financial_snapshot/i.test(call.sql))).toBe(false);
     expect(db.releaseCount).toBe(2);
+    await core.stop();
+  });
+
+  it("rejects currency precision outside the database-supported range before inserting an order", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxOrderDraftCapability();
+    registerModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database(4);
+
+    await expect(withTenantTransaction(db.pool, principal, tenantId, tx =>
+      capability.port.createDraftOrder(tx, principal, orderId, {
+        customerId: null,
+        notes: null,
+        items: [{ productId, quantity: 1 }]
+      })
+    )).rejects.toThrow("Store currency exponent is invalid.");
+
+    expect(db.calls.some(call => call.sql.includes("INSERT INTO orders"))).toBe(false);
+    expect(db.calls.some(call => call.sql.includes("INSERT INTO order_items"))).toBe(false);
     await core.stop();
   });
 

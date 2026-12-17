@@ -7,6 +7,7 @@ import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-ca
 import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fulfillment-capability.js";
 import { createRinovyxOrderInventoryCapability } from "./core/rinovyx-order-inventory-capability.js";
 import { createRinovyxOrderPaymentReceiptCapability } from "./core/rinovyx-order-payment-receipt-capability.js";
+import { createRinovyxOrderStateTransitionCapability } from "./core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxMarketingAgentCapability } from "./core/rinovyx-marketing-agent-capability.js";
 import { createRinovyxMarketingAnalyticsCapability } from "./core/rinovyx-marketing-analytics-capability.js";
 import { createRinovyxMarketingRecoveryCapability } from "./core/rinovyx-marketing-recovery-capability.js";
@@ -48,8 +49,9 @@ try {
     const sellerStoreCapability = createRinovyxSellerStoreCapability();
     const orderReadCapability = createRinovyxOrderReadCapability();
     const orderDraftCapability = createRinovyxOrderDraftCapability();
-    const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability();
     const orderInventoryCapability = createRinovyxOrderInventoryCapability();
+    const orderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
+    const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(orderStateTransitionCapability.port);
     const orderPaymentReceiptCapability = createRinovyxOrderPaymentReceiptCapability();
     const marketingAgentCapability = createRinovyxMarketingAgentCapability(
       RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER
@@ -89,6 +91,7 @@ try {
       orderFulfillmentCapability: orderFulfillmentCapability.port,
       orderInventoryCapability: orderInventoryCapability.port,
       orderPaymentReceiptCapability: orderPaymentReceiptCapability.port,
+      orderStateTransitionCapability: orderStateTransitionCapability.port,
       marketingAgentCapability: marketingAgentCapability.port,
       marketingAnalyticsCapability: marketingAnalyticsCapability.port,
       marketingRecoveryCapability: marketingRecoveryCapability.port
@@ -110,6 +113,7 @@ try {
       orderFulfillmentCapability.module,
       orderInventoryCapability.module,
       orderPaymentReceiptCapability.module,
+      orderStateTransitionCapability.module,
       marketingAgentCapability.module,
       marketingAnalyticsCapability.module,
       marketingRecoveryCapability.module

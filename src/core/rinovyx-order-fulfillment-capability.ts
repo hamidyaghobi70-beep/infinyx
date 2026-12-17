@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { AuthenticatedPrincipal } from "./authenticated-principal.js";
 import type { CoreModule } from "./contracts.js";
+import type { RinovyxOrderStateTransitionCapabilityPort } from "./rinovyx-order-state-transition-capability.js";
 import {
   getTenantTransactionContext,
+  TenantPersistenceError,
   type TenantTransaction
 } from "../persistence/tenant-transaction.js";
 
@@ -38,7 +40,7 @@ const NEXT: Readonly<Record<RinovyxFulfillmentStatus, Exclude<RinovyxFulfillment
   completed: null
 };
 
-export function createRinovyxOrderFulfillmentCapability(): {
+export function createRinovyxOrderFulfillmentCapability(stateTransitionCapability: RinovyxOrderStateTransitionCapabilityPort): {
   readonly module: CoreModule;
   readonly port: RinovyxOrderFulfillmentCapabilityPort;
 } {
@@ -78,16 +80,25 @@ export function createRinovyxOrderFulfillmentCapability(): {
       const next = NEXT[order.fulfillment_status];
       if (!next) return { status: "terminal" };
 
-      await transaction.query(
-        "UPDATE orders SET fulfillment_status = $1::varchar, status = CASE WHEN $1::varchar = 'completed' AND status = 'confirmed' THEN 'fulfilled' ELSE status END, fulfilled_at = CASE WHEN $1::varchar = 'completed' AND status = 'confirmed' THEN now() ELSE fulfilled_at END, updated_at = now() WHERE tenant_id = $2 AND order_id = $3::uuid",
-        [next, context.tenantId, orderId]
-      );
-      await transaction.query(
-        `INSERT INTO rinovyx_order_fulfillment_events
-           (event_id, tenant_id, order_id, actor_user_id, previous_status, new_status, note)
-         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7)`,
-        [randomUUID(), context.tenantId, orderId, principal.userId, order.fulfillment_status, next, note]
-      );
+      if (next === "completed") {
+        // The canonical state-transition capability atomically completes both
+        // order.status and fulfillment_status under Migration 062's constraint.
+        const transition = await stateTransitionCapability.transitionOrder(
+          transaction, principal, orderId, "fulfill", note
+        );
+        if (transition !== "updated") throw new TenantPersistenceError();
+      } else {
+        await transaction.query(
+          "UPDATE orders SET fulfillment_status = $1::varchar, updated_at = now() WHERE tenant_id = $2 AND order_id = $3::uuid",
+          [next, context.tenantId, orderId]
+        );
+        await transaction.query(
+          `INSERT INTO rinovyx_order_fulfillment_events
+             (event_id, tenant_id, order_id, actor_user_id, previous_status, new_status, note)
+           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7)`,
+          [randomUUID(), context.tenantId, orderId, principal.userId, order.fulfillment_status, next, note]
+        );
+      }
       return { status: "advanced", fulfillmentStatus: next };
     }
   });
@@ -95,7 +106,7 @@ export function createRinovyxOrderFulfillmentCapability(): {
   const module: CoreModule = Object.freeze({
     id: "rinovyx-order-fulfillment-operations",
     version: "1.0.0",
-    dependencies: ["rinovyx-order-fulfillment"],
+    dependencies: ["rinovyx-order-fulfillment", "rinovyx-order-state-transitions"],
     start: async () => { active = true; },
     stop: async () => { active = false; }
   });

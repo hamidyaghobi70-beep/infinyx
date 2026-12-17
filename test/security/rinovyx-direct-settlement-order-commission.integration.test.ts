@@ -8,6 +8,10 @@ import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js"
 import { createRinovyxFulfillmentRouter } from "../../src/api/rinovyx-fulfillment-router.js";
 import { createRinovyxCommissionRouter } from "../../src/api/rinovyx-commission-router.js";
 import { createTestPrincipal } from "./test-principal.js";
+import { CoreEngine } from "../../src/core/core-engine.js";
+import { createRinovyxOrderInventoryCapability } from "../../src/core/rinovyx-order-inventory-capability.js";
+import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rinovyx-order-state-transition-capability.js";
+import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-order-fulfillment-capability.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -18,7 +22,9 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
   const admin = new Pool({ connectionString: databaseUrl, max: 4 });
   let appPool: Pool | null = null;
   let appRoleName: string | null = null;
+  let core: CoreEngine | null = null;
   afterAll(async () => {
+    await core?.stop();
     await appPool?.end();
     if (appRoleName) {
       await admin.query(`REVOKE infinyx_app FROM ${appRoleName}`).catch(() => undefined);
@@ -120,6 +126,17 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     appUrl.password = appPassword;
     appPool = new Pool({ connectionString: appUrl.toString(), max: 4 });
 
+    core = new CoreEngine();
+    const orderInventoryCapability = createRinovyxOrderInventoryCapability();
+    const orderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
+    const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(orderStateTransitionCapability.port);
+    core.register({ id: "rinovyx-order-fulfillment", version: "1.0.0" });
+    core.register(orderInventoryCapability.module);
+    core.register(orderStateTransitionCapability.module);
+    core.register(orderFulfillmentCapability.module);
+    await core.initialize();
+    await core.start();
+
     const app = express();
     app.use((_request, response, next) => {
       response.locals.authenticatedPrincipal = principal;
@@ -127,8 +144,8 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     });
     app.use(express.json());
     app.use(createRinovyxPublicStorefrontRouter(appPool));
-    app.use(createRinovyxOrderRouter(appPool));
-    app.use(createRinovyxFulfillmentRouter(appPool));
+    app.use(createRinovyxOrderRouter(appPool, undefined, undefined, orderInventoryCapability.port, undefined, orderStateTransitionCapability.port));
+    app.use(createRinovyxFulfillmentRouter(appPool, undefined, orderFulfillmentCapability.port));
     app.use(createRinovyxCommissionRouter(appPool));
 
     const functionDiagnostics = await admin.query(`
