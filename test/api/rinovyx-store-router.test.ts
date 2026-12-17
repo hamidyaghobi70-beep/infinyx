@@ -331,6 +331,7 @@ describe("RINOVYX Store API boundary", () => {
       readProductCreationContext: vi.fn(async () => {
         order.push("store-locked", "capacity-checked");
         return {
+          outcome: "ready",
           currency_code: "IRR",
           currency_minor_unit_exponent: 0,
           active_product_count: 0
