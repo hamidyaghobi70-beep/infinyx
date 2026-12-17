@@ -2,7 +2,7 @@ import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
-import type { RinovyxOrderReadCapabilityPort } from "../../src/core/rinovyx-order-read-capability.js";
+import { RinovyxOrderReadCapabilityUnavailableError, type RinovyxOrderReadCapabilityPort } from "../../src/core/rinovyx-order-read-capability.js";
 import type { RinovyxOrderDraftCapabilityPort } from "../../src/core/rinovyx-order-draft-capability.js";
 import { RinovyxOrderInventoryCapabilityUnavailableError, type RinovyxOrderInventoryCapabilityPort } from "../../src/core/rinovyx-order-inventory-capability.js";
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../../src/core/rinovyx-order-payment-receipt-capability.js";
@@ -274,6 +274,30 @@ describe("RINOVYX Order API boundary", () => {
     expect(calls.some(call => call.sql.includes("INSERT INTO orders") || call.sql.includes("UPDATE orders"))).toBe(false);
   });
 
+  it("fails closed when Core order-read capability is missing for order lists", async () => {
+    const { pool, calls } = createOrderPool();
+    const app = await appWithPool(pool);
+    const response = await request(app).get("/store/orders").query({ tenantId });
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_read_capability_unavailable" });
+    expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("FROM orders"))).toBe(false);
+  });
+
+  it("fails closed when Core order-read capability is missing for order details", async () => {
+    const { pool, calls } = createOrderPool();
+    const app = await appWithPool(pool);
+    const response = await request(app)
+      .get(`/store/orders/${buyerContactOrderId}`)
+      .query({ tenantId });
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_read_capability_unavailable" });
+    expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("FROM orders"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("FROM order_items"))).toBe(false);
+  });
   it("delegates the order list to Core only after the existing order.read authorization boundary", async () => {
     const { pool, calls } = createOrderPool();
     const order = {
