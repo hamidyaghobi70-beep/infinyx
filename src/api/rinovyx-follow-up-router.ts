@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { RinovyxFollowUpCapabilityUnavailableError, type RinovyxFollowUpCapabilityPort } from "../core/rinovyx-follow-up-capability.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
@@ -83,7 +84,7 @@ function serialize(row: FollowUpRow) {
 function fail(response: Response, error: unknown): void {
   if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
-  else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
+  else if (error instanceof TenantPersistenceError || error instanceof RinovyxFollowUpCapabilityUnavailableError) response.status(503).json({ error: "tenant_service_unavailable" });
   else if (error instanceof RinovyxMarketingRecoveryCapabilityUnavailableError) response.status(503).json({ error: "recovery_capability_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
@@ -186,16 +187,13 @@ export function createRinovyxFollowUpRouter(
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.read", audit: { sink: auditSink, correlationId: randomUUID() },
-      execute: transaction => transaction.query<FollowUpRow>(
-        `SELECT follow_up_id::text AS follow_up_id, customer_id::text AS customer_id,
-                title, due_at, notes, status, completed_at, created_at, updated_at
-           FROM customer_follow_ups
-          WHERE tenant_id = $1
-            AND ($2::text IS NULL OR status = $2)
-            AND ($3::uuid IS NULL OR customer_id = $3::uuid)
-          ORDER BY (status = 'open') DESC, due_at ASC, follow_up_id ASC
-          LIMIT 100`, [tenantId, status ?? null, customerId ?? null]
-      )
+      execute: transaction => {
+        if (!followUpCapability) throw new RinovyxFollowUpCapabilityUnavailableError();
+        return followUpCapability.readFollowUps(transaction, principal, {
+          status: (status as FollowUpStatus | undefined) ?? null,
+          customerId: (customerId as string | undefined) ?? null
+        });
+      }
     }).then(rows => response.status(200).json({ followUps: rows.map(serialize) }))
       .catch(error => fail(response, error));
   });
@@ -224,24 +222,20 @@ export function createRinovyxFollowUpRouter(
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.followup.manage", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        const inserted = await transaction.query<{ follow_up_id: string }>(
-          `INSERT INTO customer_follow_ups
-             (follow_up_id, tenant_id, customer_id, title, due_at, notes)
-           SELECT $1::uuid, $2, customer_id, $4, $5::timestamptz, $6
-             FROM customers
-            WHERE tenant_id = $2 AND customer_id = $3::uuid AND archived_at IS NULL
-           RETURNING follow_up_id::text AS follow_up_id`,
-          [id, tenantId, customerId, title, dueAt, notes]
-        );
-        if (inserted.length === 0) return false;
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action", outcome: "succeeded", correlationId,
-          actorUserId: principal.userId, tenantId,
-          resourceType: "customer_follow_up", resourceId: id
-        }, transaction);
-        return true;
+        if (!followUpCapability) throw new RinovyxFollowUpCapabilityUnavailableError();
+        const result = await followUpCapability.createFollowUp(transaction, principal, {
+          followUpId: id, customerId, title, dueAt, notes
+        });
+        if (result === "created") {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action", outcome: "succeeded", correlationId,
+            actorUserId: principal.userId, tenantId,
+            resourceType: "customer_follow_up", resourceId: id
+          }, transaction);
+        }
+        return result;
       }
-    }).then(created => created
+    }).then(created => created === "created"
       ? response.status(201).json({ followUpId: id })
       : response.status(404).json({ error: "active_customer_not_found" }))
       .catch(error => fail(response, error));
@@ -286,29 +280,18 @@ export function createRinovyxFollowUpRouter(
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.followup.manage", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        const assignments = updates.map((item, index) =>
-          `${item.column} = $${index + 1}${item.column === "due_at" ? "::timestamptz" : ""}`);
-        const values: unknown[] = updates.map(item => item.value);
-        const statusIndex = updates.findIndex(item => item.column === "status");
-        if (statusIndex >= 0) {
-          assignments.push(`completed_at = CASE WHEN $${statusIndex + 1}::text = 'completed' THEN now() ELSE NULL END`);
+        if (!followUpCapability) throw new RinovyxFollowUpCapabilityUnavailableError();
+        const result = await followUpCapability.updateFollowUp(transaction, principal, id, updates);
+        if (result === "updated") {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action", outcome: "succeeded", correlationId,
+            actorUserId: principal.userId, tenantId,
+            resourceType: "customer_follow_up", resourceId: id
+          }, transaction);
         }
-        assignments.push("updated_at = now()");
-        values.push(id, tenantId);
-        const rows = await transaction.query<{ follow_up_id: string }>(
-          `UPDATE customer_follow_ups SET ${assignments.join(", ")}
-            WHERE follow_up_id = $${values.length - 1}::uuid AND tenant_id = $${values.length}
-            RETURNING follow_up_id::text AS follow_up_id`, values
-        );
-        if (rows.length === 0) return false;
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action", outcome: "succeeded", correlationId,
-          actorUserId: principal.userId, tenantId,
-          resourceType: "customer_follow_up", resourceId: id
-        }, transaction);
-        return true;
+        return result;
       }
-    }).then(updated => updated
+    }).then(updated => updated === "updated"
       ? response.status(200).json({ status: "updated" })
       : response.status(404).json({ error: "follow_up_not_found" }))
       .catch(error => fail(response, error));
