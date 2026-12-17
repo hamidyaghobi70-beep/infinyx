@@ -63,7 +63,8 @@ export function createRinovyxAuthenticatedApiRouter(
   orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort,
   orderCaseCapability?: RinovyxOrderCaseCapabilityPort,
   customerReadCapability?: RinovyxCustomerReadCapabilityPort,
-  customerWriteCapability?: RinovyxCustomerWriteCapabilityPort
+  customerWriteCapability?: RinovyxCustomerWriteCapabilityPort,
+  followUpCapability?: RinovyxFollowUpCapabilityPort
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
