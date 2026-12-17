@@ -608,7 +608,12 @@ export function createRinovyxStoreRouter(
           priceMinorUnits: priceMinor.toString(),
           stockQuantity
         };
-        await sellerStoreCapability.createProduct(transaction, principal, productId, product);
+        const createOutcome = await sellerStoreCapability.createProduct(
+          transaction, principal, productId, product, productLimit
+        );
+        if (createOutcome === "capacity_reached") {
+          return { outcome: "capacity_reached" as const, productLimit };
+        }
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
