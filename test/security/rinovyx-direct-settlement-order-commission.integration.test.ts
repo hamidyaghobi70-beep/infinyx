@@ -203,6 +203,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       .send({
         name: "Synthetic Buyer",
         phone: "+989120000001",
+        address: "خیابان نمونه، پلاک ۱۲",
         items: [{ productId, quantity: 1 }],
         idempotencyKey: `direct-e2e-${randomUUID()}`,
         termsVersion: "storefront-direct-settlement-v1",
