@@ -433,11 +433,12 @@ describe("RINOVYX Store API boundary", () => {
     const sellerStoreCapability = {
       readProfile: vi.fn(async () => null),
       readProducts: vi.fn(async () => []),
-      archiveProduct: vi.fn(async (_transaction: unknown, _principal: unknown, productId: string, archived: boolean) => {
-        order.push("core-product-archive");
+      archiveProduct: vi.fn(async (_transaction: unknown, _principal: unknown, productId: string, archived: boolean, activeProductLimit: number) => {
+        order.push("store-locked", "product-locked", "core-product-archive");
         expect(productId).toBe("00000000-0000-4000-8000-000000000101");
         expect(archived).toBe(true);
-        return true;
+        expect(activeProductLimit).toBeGreaterThan(0);
+        return "updated" as const;
       })
     } as unknown as RinovyxSellerStoreCapabilityPort;
     const principal = await createTestPrincipal({
