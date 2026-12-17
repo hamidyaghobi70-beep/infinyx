@@ -119,6 +119,24 @@ describe("RINOVYX customer write capability", () => {
     await capability.module.stop?.();
   });
 
+  it("rejects duplicate update columns and malformed customer identifiers", async () => {
+    const actor = await principal();
+    const { pool, calls } = createPool();
+    const capability = createRinovyxCustomerWriteCapability();
+    await capability.module.start?.();
+    await expect(withTenantTransaction(pool as never, actor, tenantId, transaction =>
+      capability.port.updateCustomer(transaction, actor, customerId, [
+        { column: "name", value: "First" },
+        { column: "name", value: "Second" }
+      ])
+    )).rejects.toThrow("Customer update fields are invalid.");
+    await expect(withTenantTransaction(pool as never, actor, tenantId, transaction =>
+      capability.port.convertLead(transaction, actor, "not-a-uuid")
+    )).rejects.toThrow("Customer ID is invalid.");
+    expect(calls.some(call => call.sql.includes("SELECT source FROM customers"))).toBe(false);
+    await capability.module.stop?.();
+  });
+
   it("protects platform-managed storefront buyer contact data", async () => {
     const actor = await principal();
     const { pool, calls } = createPool({ source: "website" });
