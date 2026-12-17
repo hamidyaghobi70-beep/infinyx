@@ -141,9 +141,10 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
         `INSERT INTO public.orders
           (order_id, tenant_id, customer_id, status, currency_code,
            currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
-           order_origin, buyer_terms_version, buyer_terms_accepted_at, buyer_contact_shared_at)
+           order_origin, buyer_terms_version, buyer_terms_accepted_at, buyer_contact_shared_at,
+           buyer_shipping_details_shared_at)
          VALUES ($1::uuid, $2, $3::uuid, 'draft', 'IRR', 0, 0, 0,
-                 'storefront', 'storefront-direct-settlement-v1', clock_timestamp(), clock_timestamp())`,
+                 'storefront', 'storefront-direct-settlement-v1', clock_timestamp(), clock_timestamp(), clock_timestamp())`,
         [orderId, tenantId, customerId]
       );
 
@@ -185,7 +186,9 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
         name: "Unknown Provenance Buyer",
         email: "unknown@example.test",
         phone: "+989120000099",
-        notes: "Must remain private"
+        notes: "Must remain private",
+        address: "خیابان نمونه، پلاک ۱۲",
+        postalCode: "1234567890"
       });
       await adminPool.query(
         `INSERT INTO public.orders
@@ -206,6 +209,16 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
           [tenantId, orderId]
         );
         expect(result.rows).toEqual([{ contact: null }]);
+        const shipping = await client.query(
+          "SELECT public.rinovyx_get_storefront_buyer_shipping_details_ciphertext($1, $2::uuid) AS shipping",
+          [tenantId, orderId]
+        );
+        expect(shipping.rows[0]!.shipping).toMatchObject({
+          name: expect.stringMatching(/^v1\./u),
+          phone: expect.stringMatching(/^v1\./u),
+          address: expect.stringMatching(/^v1\./u),
+          postalCode: expect.stringMatching(/^v1\./u)
+        });
         await client.query("COMMIT");
       } catch (error) {
         await client.query("ROLLBACK");
