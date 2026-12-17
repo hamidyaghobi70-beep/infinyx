@@ -81,7 +81,7 @@ function database(options: { archivedAt?: Date | null; activeCount?: number } = 
       if (sql.includes("SELECT archived_at FROM products")) {
         return { rows: [{ archived_at: options.archivedAt ?? null } as Row], rowCount: 1 };
       }
-      if (sql.includes("count(*)::int AS active_count FROM products")) {
+      if (sql.includes("count(*) AS active_count FROM products")) {
         return { rows: [{ active_count: options.activeCount ?? 2 } as Row], rowCount: 1 };
       }
       if (sql.includes("UPDATE tenants SET")) {
