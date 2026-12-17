@@ -1772,7 +1772,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         .send({
           name: "Public intent final-stock item",
           sku: "INTENT-RACE-" + randomUUID(),
-          categoryCode: "apparel_bags_shoes",
+          categoryCode: "apparel",
           price: "9.99",
           stockQuantity: 1
         });
