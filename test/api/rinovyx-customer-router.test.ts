@@ -81,6 +81,8 @@ async function appWithPool(pool: unknown, customerReadCapability?: { readCustome
     subject: "rinovyx-customer-api-test",
     userId
   });
+  const writeCapability = createRinovyxCustomerWriteCapability();
+  await writeCapability.module.start?.();
   const app = express();
   app.use((_request, response, next) => {
     response.locals.authenticatedPrincipal = principal;
