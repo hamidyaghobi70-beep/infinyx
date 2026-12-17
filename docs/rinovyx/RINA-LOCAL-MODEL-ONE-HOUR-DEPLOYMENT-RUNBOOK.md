@@ -42,12 +42,13 @@ chmod +x scripts/rinovyx-rina-gpu-smoke.sh
 RINOVYX_RINA_MODEL=qwen3:4b ./scripts/rinovyx-rina-gpu-smoke.sh
 ```
 
-The script checks NVIDIA GPU visibility, starts Ollama on loopback only if needed, refuses a non-loopback listener, pulls the model, tests a Persian response and requests a `catalog_search` function call. Evidence is saved under `/tmp/rinovyx-rina-gpu-smoke`. The script does not open a firewall port, configure public ingress, connect to production, or activate the Rina API.
+The script checks NVIDIA GPU visibility, starts Ollama on loopback only if needed, refuses a non-loopback listener, pulls the model, tests a Persian response requests a `catalog_search` function call, validates the emitted JSON arguments, returns a bounded mock catalog result to the model, and verifies that the model produces a final Persian response. Evidence is saved under `/tmp/rinovyx-rina-gpu-smoke`. The script does not open a firewall port, configure public ingress, connect to production, or activate the Rina API.
 
 Expected terminal markers:
 
 - `PERSIAN_CHAT=PASS`
 - `FUNCTION_CALL=PASS`
+- `TOOL_ROUND_TRIP=PASS`
 - `SMOKE_TEST=PASS`
 
 If any marker is absent, the smoke test has failed. Do not treat a fluent Persian answer alone as a successful agent test.
