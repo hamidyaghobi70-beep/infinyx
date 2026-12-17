@@ -63,7 +63,7 @@ describe("RINOVYX dashboard read Core capability", () => {
     expect(snapshot.dueFollowUps[0]?.customer_name).toBe("Test buyer");
     expect(snapshot.leadCohort.converted_from_last_30_days).toBe(1);
     expect(snapshot.campaignFunnel[0]?.conversion_rate_percent).toBe("33.3");
-    const reads = calls.filter(call => call.sql.trimStart().startsWith("SELECT") && !call.sql.includes("set_config"));
+    const reads = calls.filter(call => call.sql.trimStart().startsWith("SELECT") && !call.sql.includes("set_config") && !call.sql.includes("infinyx_get_current_tenant_membership"));
     expect(reads).toHaveLength(10);
     expect(reads.every(call => call.values?.[0] === tenantId)).toBe(true);
     await capability.module.stop?.();
