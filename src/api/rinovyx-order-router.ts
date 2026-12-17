@@ -214,6 +214,7 @@ export function createRinovyxOrderRouter(
       execute: async tx => {
         const rows = await tx.query<{ contact: {
           name: string; email: string | null; phone: string | null; notes: string | null;
+          address: string | null; postalCode: string | null;
         } | null }>(
           "SELECT public.rinovyx_get_storefront_buyer_contact_ciphertext($1, $2::uuid) AS contact",
           [tenantId, orderId]
@@ -232,13 +233,17 @@ export function createRinovyxOrderRouter(
           email: string | null;
           phone: string | null;
           notes: string | null;
+          address: string | null;
+          postalCode: string | null;
         };
         try {
           buyerContact = {
             name: decryptBuyerContactField(contact.name, "name"),
             email: decryptBuyerContactField(contact.email, "email"),
             phone: decryptBuyerContactField(contact.phone, "phone"),
-            notes: decryptBuyerContactField(contact.notes, "notes")
+            notes: decryptBuyerContactField(contact.notes, "notes"),
+            address: decryptBuyerContactField(contact.address, "address"),
+            postalCode: decryptBuyerContactField(contact.postalCode, "postalCode")
           };
         } catch {
           return { kind: "encryption_unavailable" as const };
