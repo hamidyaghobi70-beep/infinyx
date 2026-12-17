@@ -13,6 +13,7 @@ import { createRinovyxCommissionRouter } from "../../src/api/rinovyx-commission-
 import { CoreEngine } from "../../src/core/core-engine.js";
 import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
 import { createRinovyxMarketingAgentCapability } from "../../src/core/rinovyx-marketing-agent-capability.js";
+import { createRinovyxCustomerWriteCapability } from "../../src/core/rinovyx-customer-write-capability.js";
 import { createRinovyxOrderInventoryCapability } from "../../src/core/rinovyx-order-inventory-capability.js";
 import { createRinovyxOrderDraftCapability } from "../../src/core/rinovyx-order-draft-capability.js";
 import { createRinovyxOrderPaymentReceiptCapability } from "../../src/core/rinovyx-order-payment-receipt-capability.js";
@@ -101,12 +102,14 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       core.register(module);
     }
     const marketingCapability = createRinovyxMarketingAgentCapability();
+    const customerWriteCapability = createRinovyxCustomerWriteCapability();
     const orderInventoryCapability = createRinovyxOrderInventoryCapability();
     const orderDraftCapability = createRinovyxOrderDraftCapability();
     const orderPaymentReceiptCapability = createRinovyxOrderPaymentReceiptCapability();
     const orderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
     const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(orderStateTransitionCapability.port);
     core.register(marketingCapability.module);
+    core.register(customerWriteCapability.module);
     core.register(orderInventoryCapability.module);
     core.register(orderDraftCapability.module);
     core.register(orderPaymentReceiptCapability.module);
@@ -123,7 +126,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     app.use(express.json());
     app.use(createRinovyxMarketingRouter(appPool));
     app.use(createRinovyxMarketingAgentRouter(appPool, marketingCapability.port));
-    app.use(createRinovyxCustomerRouter(appPool));
+    app.use(createRinovyxCustomerRouter(appPool, undefined, customerWriteCapability.port));
     app.use(createRinovyxOrderRouter(appPool, undefined, orderDraftCapability.port, orderInventoryCapability.port, orderPaymentReceiptCapability.port, orderStateTransitionCapability.port));
     app.use(createRinovyxFulfillmentRouter(appPool, undefined, orderFulfillmentCapability.port));
 
