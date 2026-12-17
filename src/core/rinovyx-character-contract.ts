@@ -9,7 +9,7 @@ export type RinovyxCharacterId = typeof RINOVYX_CHARACTER_IDS[number];
 export interface RinovyxCharacterProfile {
   readonly id: RinovyxCharacterId;
   readonly displayName: "حمید" | "هانیه" | "رینا";
-  readonly purpose: "advisor" | "marketing" | "conversation";
+  readonly purpose: "advisor" | "marketing" | "conversation" | "deferred";\n  readonly release: "v1" | "later";
   readonly voice: string;
   readonly permittedProductDomains: readonly string[];
   readonly prohibitedActions: readonly string[];

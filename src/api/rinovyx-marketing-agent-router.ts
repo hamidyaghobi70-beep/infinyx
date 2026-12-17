@@ -198,7 +198,7 @@ export function createRinovyxMarketingAgentRouter(
 
     const productId = input.productId as string;
     const channel = input.channel as RinovyxMarketingChannel;
-    const character = (input.character ?? "hanieh") as RinovyxCharacter;
+    const character = (input.character ?? "rina") as RinovyxCharacter;
     const sellerGoal = input.sellerGoal as "awareness" | "consideration" | "purchase_intent" | undefined;
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({

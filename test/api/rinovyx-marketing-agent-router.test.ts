@@ -274,8 +274,8 @@ describe("RINOVYX marketing agent API boundary", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.draft.agent).toBe("RINOVYX Smart Marketing Agent");
-    expect(response.body.draft.character).toBe("hanieh");
-    expect(response.body.draft.characterName).toBe("هانیه");
+    expect(response.body.draft.character).toBe("rina");
+    expect(response.body.draft.characterName).toBe("رینا");
     expect(response.body.draft.caption).toContain("سلام دوست عزیزم");
     expect(response.body.draft.mode).toBe("local_rules_no_external_ai");
     expect(response.body.draft.reviewStatus).toBe("approved");
@@ -335,7 +335,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     });
   });
 
-  it("accepts canonical Haniyeh and normalizes legacy selectors at the API boundary", async () => {
+  it("accepts historical selectors and always resolves to the canonical V1 Rina persona", async () => {
     for (const character of ["hanieh", "hana", "hamid", "rina", "ario"] as const) {
       const { pool } = createMarketingPool("manager");
       const app = await createApp(pool);
