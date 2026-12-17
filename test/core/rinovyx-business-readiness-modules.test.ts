@@ -8,7 +8,7 @@ function createPool(query = vi.fn().mockResolvedValue({ rows: [{ present: true }
 }
 
 describe("RINOVYX business readiness modules", () => {
-  it("registers explicit capability dependencies and verifies schema presence", async () => {
+  it("registers explicit capability dependencies and verifies schema and critical function presence", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [{ present: true }] });
     const core = new CoreEngine();
     core.register({
@@ -29,7 +29,11 @@ describe("RINOVYX business readiness modules", () => {
     await core.start();
 
     expect(core.state).toBe("running");
-    expect(query).toHaveBeenCalledTimes(17);
+    expect(query).toHaveBeenCalledTimes(21);
+    expect(query).toHaveBeenCalledWith(
+      "SELECT to_regprocedure($1) IS NOT NULL AS present",
+      ["public.rinovyx_get_storefront_buyer_shipping_details_ciphertext(text,uuid)"]
+    );
     expect(ready).toEqual([]);
   });
 
@@ -49,6 +53,27 @@ describe("RINOVYX business readiness modules", () => {
     await expect(core.initialize()).rejects.toThrow("Core Engine module initialization failed.");
     expect(core.state).toBe("failed");
     expect(core.getModuleStates().get("rinovyx-seller-store")).toBe("failed");
+  });
+
+  it("fails closed when the shipping-details database function is missing", async () => {
+    const query = vi.fn().mockImplementation(async (_sql: string, values: readonly unknown[] = []) => ({
+      rows: [{
+        present: values[0] !==
+          "public.rinovyx_get_storefront_buyer_shipping_details_ciphertext(text,uuid)"
+      }]
+    }));
+    const core = new CoreEngine();
+    core.register({
+      id: "rinovyx-postgres-pool",
+      version: "1.0.0"
+    });
+    for (const module of createRinovyxBusinessReadinessModules(createPool(query))) {
+      core.register(module);
+    }
+
+    await expect(core.initialize()).rejects.toThrow("Core Engine module initialization failed.");
+    expect(core.state).toBe("failed");
+    expect(core.getModuleStates().get("rinovyx-order-fulfillment")).toBe("failed");
   });
 
   it("does not publish readiness before all capability checks complete", async () => {
