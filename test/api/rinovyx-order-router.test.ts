@@ -177,7 +177,9 @@ function createBuyerContactPool(role: string) {
     name: "Synthetic Buyer",
     email: "buyer@example.test",
     phone: "+989120000001",
-    notes: "Delivery note"
+    notes: "Delivery note",
+    address: "خیابان نمونه، پلاک ۱۲",
+    postalCode: "1234567890"
   });
   const client = {
     query: async (sql: string) => {
@@ -188,7 +190,8 @@ function createBuyerContactPool(role: string) {
           role, status: "active", generation: 1, version: "1"
         }], rowCount: 1 };
       }
-      if (sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext")) {
+      if (sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext") ||
+          sql.includes("rinovyx_get_storefront_buyer_shipping_details_ciphertext")) {
         return { rows: [{ contact: encrypted }], rowCount: 1 };
       }
       if (sql.includes("INSERT INTO security_audit_events")) {
@@ -447,11 +450,44 @@ describe("RINOVYX Order API boundary", () => {
       name: "Synthetic Buyer",
       email: "buyer@example.test",
       phone: "+989120000001",
-      notes: "Delivery note",
+      notes: "Delivery note"
+    });
+    expect(calls.some(sql => sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext"))).toBe(true);
+    expect(calls.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
+  it("returns consented shipping details for fulfillment without exposing email or private notes", async () => {
+    process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = buyerContactTestKey;
+    const { pool, calls } = createBuyerContactPool("manager");
+    const app = await appWithPool(pool);
+    const response = await request(app)
+      .get(`/store/orders/${buyerContactOrderId}/shipping-details`)
+      .query({ tenantId });
+
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.body.shippingDetails).toEqual({
+      name: "Synthetic Buyer",
+      phone: "+989120000001",
       address: "خیابان نمونه، پلاک ۱۲",
       postalCode: "1234567890"
     });
-    expect(calls.some(sql => sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext"))).toBe(true);
+    expect(JSON.stringify(response.body.shippingDetails)).not.toContain("buyer@example.test");
+    expect(JSON.stringify(response.body.shippingDetails)).not.toContain("Delivery note");
+    expect(calls.some(sql => sql.includes("rinovyx_get_storefront_buyer_shipping_details_ciphertext"))).toBe(true);
+    expect(calls.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
+  it.each(["editor", "viewer"])("denies %s shipping-details access before reading ciphertext", async role => {
+    process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = buyerContactTestKey;
+    const { pool, calls } = createBuyerContactPool(role);
+    const app = await appWithPool(pool);
+    const response = await request(app)
+      .get(`/store/orders/${buyerContactOrderId}/shipping-details`)
+      .query({ tenantId });
+
+    expect(response.status).toBe(404);
+    expect(calls.some(sql => sql.includes("rinovyx_get_storefront_buyer_shipping_details_ciphertext"))).toBe(false);
     expect(calls.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
   });
 
