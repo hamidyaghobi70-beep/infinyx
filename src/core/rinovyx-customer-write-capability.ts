@@ -58,6 +58,15 @@ export function createRinovyxCustomerWriteCapability(): {
   const port: RinovyxCustomerWriteCapabilityPort = Object.freeze({
     async createCustomer(transaction, principal, input) {
       assertActive();
+      if (!input || (input.recordType !== "lead" && input.recordType !== "customer") ||
+          !["manual", "instagram", "website", "referral", "other", "unknown"].includes(input.source) ||
+          typeof input.customerId !== "string" || typeof input.name !== "string" ||
+          (input.email !== null && typeof input.email !== "string") ||
+          (input.phone !== null && typeof input.phone !== "string") ||
+          (input.notes !== null && typeof input.notes !== "string") ||
+          (input.sourceCode !== null && typeof input.sourceCode !== "string")) {
+        throw new TypeError("Customer create input is invalid.");
+      }
       const tenantId = tenantIdFor(transaction, principal);
       let campaignId: string | null = null;
       if (input.sourceCode !== null) {
@@ -95,6 +104,12 @@ export function createRinovyxCustomerWriteCapability(): {
 
     async updateCustomer(transaction, principal, customerId, updates) {
       assertActive();
+      if (!Array.isArray(updates) || updates.length === 0 || updates.some(item =>
+        !item || typeof item !== "object" || !CUSTOMER_UPDATE_COLUMNS.has(item.column) ||
+        (item.value !== null && typeof item.value !== "string")
+      )) {
+        throw new TypeError("Customer update fields are invalid.");
+      }
       const tenantId = tenantIdFor(transaction, principal);
       const existing = await transaction.query<{ source: RinovyxCustomerWriteSource }>(
         "SELECT source FROM customers WHERE customer_id = $1::uuid AND tenant_id = $2 FOR UPDATE",
