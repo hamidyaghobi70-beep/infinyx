@@ -229,6 +229,70 @@ export function createRinovyxMarketingAgentRouter(
     }).catch(error => fail(response, error));
   });
 
+  // Read-only detail lookup; product ownership is re-checked inside the tenant transaction.
+  router.get("/marketing/agent/catalog/:productId", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    const productId = request.params.productId;
+    if (typeof productId !== "string" || !UUID.test(productId)) {
+      response.status(400).json({ error: "invalid_product_id" });
+      return;
+    }
+
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool,
+      principal,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "marketing.read",
+      audit: { sink: auditSink, correlationId },
+      execute: async tx => {
+        const rows = await tx.query<{
+          product_id: string;
+          name: string;
+          description: string | null;
+          sku: string | null;
+          category_code: string | null;
+          price_minor_units: string;
+          currency_code: string | null;
+          stock_quantity: number | null;
+          availability_status: "active" | "out_of_stock" | "inactive";
+          created_at: string;
+          updated_at: string;
+        }>(
+          "SELECT p.product_id::text AS product_id, p.name, p.description, p.sku, p.category_code, " +
+          "p.price_minor_units::text AS price_minor_units, t.currency_code, p.stock_quantity, " +
+          "p.availability_status, p.created_at::text AS created_at, p.updated_at::text AS updated_at " +
+          "FROM products p JOIN tenants t ON t.id = p.tenant_id " +
+          "WHERE p.tenant_id = $1 AND p.product_id = $2::uuid AND p.archived_at IS NULL LIMIT 1",
+          [tenantId, productId]
+        );
+        const row = rows[0];
+        if (!row) return null;
+        return {
+          productId: row.product_id,
+          name: row.name,
+          description: row.description,
+          sku: row.sku,
+          categoryCode: row.category_code,
+          category: productCategoryLabel(row.category_code),
+          priceMinorUnits: row.price_minor_units,
+          currencyCode: row.currency_code,
+          stockQuantity: row.stock_quantity,
+          availabilityStatus: row.availability_status,
+          createdAt: row.created_at,
+          updatedAt: row.updated_at
+        };
+      }
+    }).then(product => {
+      if (!product) { response.status(404).json({ error: "product_not_found" }); return; }
+      response.status(200).json({ tool: "catalog.get_product", tenantScoped: true, product });
+    }).catch(error => fail(response, error));
+  });
+
   router.post("/marketing/agent/draft", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
