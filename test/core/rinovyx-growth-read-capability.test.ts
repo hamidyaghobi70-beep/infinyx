@@ -61,7 +61,9 @@ describe("RINOVYX growth read Core capability", () => {
     expect(referrals[0]).toMatchObject({ link_code: "ABC123", conversions: "2" });
     expect(links.slug).toBe("shop");
     expect(links.rows[0]).toMatchObject({ link_kind: "seller_invite", channel: "seller_referral" });
-    const dataCalls = calls.filter(call => /rinovyx_growth_attribution_events|rinovyx_seller_referral_conversions|FROM rinovyx_growth_links|FROM tenants/.test(call.sql));
+    const dataCalls = calls.filter(call =>
+      /rinovyx_growth_attribution_events|rinovyx_seller_referral_conversions|FROM rinovyx_growth_links|FROM tenants/.test(call.sql)
+    );
     expect(dataCalls).toHaveLength(4);
     expect(dataCalls.every(call => call.values?.[0] === tenantId)).toBe(true);
     expect(calls.some(call => call.sql.includes("LIMIT 100"))).toBe(true);
