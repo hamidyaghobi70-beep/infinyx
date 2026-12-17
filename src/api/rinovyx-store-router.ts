@@ -698,8 +698,6 @@ export function createRinovyxStoreRouter(
       return;
     }
 
-    const assignments: string[] = [];
-    const values: unknown[] = [];
     const coreUpdates: RinovyxSellerProductUpdate[] = [];
     const coreFieldByColumn = {
       name: "name",
@@ -712,8 +710,6 @@ export function createRinovyxStoreRouter(
       column: keyof typeof coreFieldByColumn,
       value: string | null
     ) => {
-      values.push(value);
-      assignments.push(column + " = $" + values.length);
       coreUpdates.push({ field: coreFieldByColumn[column], value });
     };
     if (Object.hasOwn(body, "name")) {
@@ -779,27 +775,13 @@ export function createRinovyxStoreRouter(
           if (priceMinor === null) return "invalid_price" as const;
           pushUpdate("price_minor_units", priceMinor.toString());
         }
-        let updated: boolean;
-        if (sellerStoreCapability) {
-          updated = await sellerStoreCapability.updateProduct(
-            transaction,
-            principal,
-            productId,
-            coreUpdates
-          );
-        } else {
-          values.push(new Date());
-          assignments.push("updated_at = $" + values.length);
-          values.push(tenantId, productId);
-          const rows = await transaction.query<{ product_id: string }>(
-            `UPDATE products SET ${assignments.join(", ")}
-              WHERE tenant_id = $${values.length - 1}
-                AND product_id = $${values.length}::uuid
-            RETURNING product_id::text AS product_id`,
-            values
-          );
-          updated = rows.length === 1;
-        }
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
+        const updated = await sellerStoreCapability.updateProduct(
+          transaction,
+          principal,
+          productId,
+          coreUpdates
+        );
         if (!updated) return "not_found" as const;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
