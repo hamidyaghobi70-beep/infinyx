@@ -47,6 +47,14 @@ function database() {
   const client: TenantSqlClient = {
     async query<Row>(sql: string, values?: readonly unknown[]): Promise<SqlQueryResult<Row>> {
       calls.push({ sql, values });
+      if (sql.includes("infinyx_get_current_tenant_membership")) {
+        return { rows: [{
+          membership_id: "00000000-0000-4000-8000-000000000020",
+          role: "owner",
+          generation: 1,
+          version: "1"
+        } as Row], rowCount: 1 };
+      }
       if (sql.includes("FROM rinovyx_public_order_cases") && sql.includes("ORDER BY submitted_at")) {
         return { rows: cases as Row[], rowCount: cases.length };
       }
