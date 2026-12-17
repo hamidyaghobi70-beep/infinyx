@@ -14,12 +14,10 @@ describe("Rina permissioned multi-source lead discovery", () => {
     expect(result.candidates[0]?.assessment.maySendOutreach).toBe(false);
     expect(discover).toHaveBeenCalledTimes(1);
   });
-
   it("returns no_sources without pretending that a search happened", async () => {
     const result = await discoverRinovyxRinaLeads({ adapters: [], query: "کفش", category: "bags_shoes" });
     expect(result).toMatchObject({ status: "no_sources", sourcesQueried: 0, candidates: [] });
   });
-
   it("reports partial availability when a connector fails", async () => {
     const adapters: RinovyxRinaLeadSourceAdapter[] = [
       { source: "instagram", enabled: true, discover: async () => [candidate] },
@@ -29,5 +27,11 @@ describe("Rina permissioned multi-source lead discovery", () => {
     expect(result.status).toBe("partial");
     expect(result.sourcesUnavailable).toEqual(["facebook"]);
     expect(result.candidates).toHaveLength(1);
+  });
+  it("rejects excessive adapters and suppresses duplicate source registrations", async () => {
+    const duplicate = { source: "instagram" as const, enabled: true, discover: async () => [candidate] };
+    const result = await discoverRinovyxRinaLeads({ adapters: [duplicate, duplicate], query: "کیف", category: "bags_shoes" });
+    expect(result.sourcesQueried).toBe(1);
+    await expect(discoverRinovyxRinaLeads({ adapters: Array(8).fill(duplicate), query: "کیف", category: "bags_shoes" })).rejects.toThrow();
   });
 });
