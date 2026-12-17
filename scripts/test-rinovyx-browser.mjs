@@ -506,6 +506,18 @@ try {
       const button = document.querySelector("#product-submit");
       return button instanceof HTMLButtonElement && !button.disabled;
     });
+    // The V1 seller catalogue exposes only the four approved pilot categories.
+    const categoryOptions = await page.locator("#product-form [name=categoryCode] option").evaluateAll(options =>
+      options.map(option => ({ value: option.value, label: option.textContent?.trim() }))
+    );
+    assert.deepEqual(categoryOptions, [
+      { value: "", label: "انتخاب دسته‌بندی" },
+      { value: "home_kitchen", label: "خانه و آشپزخانه" },
+      { value: "bags_shoes", label: "کیف و کفش" },
+      { value: "apparel", label: "شلوار، پیراهن و پوشاک" },
+      { value: "cosmetics_personal_care", label: "لوازم پوستی و زیبایی" }
+    ]);
+
     // The seller workflow uses authenticated API calls and CSRF for every write.
     await page.locator("#product-form [name=name]").fill("محصول آزمایشی");
     await page.locator("#product-form [name=sku]").fill("SKU-TEST");
