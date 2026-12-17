@@ -3,6 +3,7 @@ import { createRinovyxAuthenticatedApiApp } from "./api/rinovyx-app.js";
 import { createPrivateAlphaCore } from "./core/private-alpha-core.js";
 import { createRinovyxSellerStoreCapability } from "./core/rinovyx-seller-store-capability.js";
 import { createRinovyxCustomerReadCapability } from "./core/rinovyx-customer-read-capability.js";
+import { createRinovyxCustomerCreateCapability } from "./core/rinovyx-customer-create-capability.js";
 import { createRinovyxOrderReadCapability } from "./core/rinovyx-order-read-capability.js";
 import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fulfillment-capability.js";
@@ -50,6 +51,7 @@ try {
 
     const sellerStoreCapability = createRinovyxSellerStoreCapability();
     const customerReadCapability = createRinovyxCustomerReadCapability();
+    const customerCreateCapability = createRinovyxCustomerCreateCapability();
     const orderReadCapability = createRinovyxOrderReadCapability();
     const orderDraftCapability = createRinovyxOrderDraftCapability();
     const orderInventoryCapability = createRinovyxOrderInventoryCapability();
@@ -91,6 +93,7 @@ try {
       apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE"),
       sellerStoreCapability: sellerStoreCapability.port,
       customerReadCapability: customerReadCapability.port,
+      customerCreateCapability: customerCreateCapability.port,
       orderReadCapability: orderReadCapability.port,
       orderDraftCapability: orderDraftCapability.port,
       orderFulfillmentCapability: orderFulfillmentCapability.port,
@@ -115,6 +118,7 @@ try {
       ...createRinovyxBusinessReadinessModules(pool),
       sellerStoreCapability.module,
       customerReadCapability.module,
+      customerCreateCapability.module,
       orderReadCapability.module,
       orderDraftCapability.module,
       orderFulfillmentCapability.module,
