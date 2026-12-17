@@ -30,7 +30,9 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
   /** Core-owned customer listing; the route retains tenant authorization and auditing. */
   readonly customerReadCapability?: RinovyxCustomerReadCapabilityPort;
   /** Core-owned customer create/update/convert/archive operations. */
-  readonly customerWriteCapability?: RinovyxCustomerWriteCapabilityPort;\n  /** Core-owned follow-up listing, creation and updates. */\n  readonly followUpCapability?: RinovyxFollowUpCapabilityPort;
+  readonly customerWriteCapability?: RinovyxCustomerWriteCapabilityPort;
+  /** Core-owned follow-up listing, creation and updates. */
+  readonly followUpCapability?: RinovyxFollowUpCapabilityPort;
   /** Core-owned order reads; route authorization and tenant transaction remain authoritative. */
   readonly orderReadCapability?: RinovyxOrderReadCapabilityPort;
   /** Core-owned draft order writes; host authorization and transaction remain authoritative. */
