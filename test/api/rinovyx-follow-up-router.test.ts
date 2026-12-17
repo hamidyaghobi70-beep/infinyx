@@ -163,7 +163,17 @@ describe("RINOVYX internal Follow-up API boundary", () => {
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxFollowUpRouter(pool as never));
+    const followUpPort = {
+      readFollowUps: async () => [],
+      createFollowUp: async () => "created" as const,
+      updateFollowUp: async () => "updated" as const,
+      readRecoveryContext: async () => ({
+        customerName: "مشتری آزمایشی", recordType: "lead" as const, source: "instagram" as const,
+        createdAt: new Date("2026-12-09T08:00:00.000Z"), openFollowUpCount: 0,
+        lastCompletedFollowUpAt: null, hasOrder: false
+      })
+    };
+    app.use(createRinovyxFollowUpRouter(pool as never, await activeRecoveryCapability(), followUpPort as never));
     const response = await request(app).post("/marketing/agent/recovery/suggest")
       .query({ tenantId }).send({ customerId });
 
@@ -172,9 +182,9 @@ describe("RINOVYX internal Follow-up API boundary", () => {
       agent: "RINOVYX Smart Marketing Agent", capability: "recovery",
       sellerApprovalRequired: true, taskCreated: false, messageSent: false
     });
-    expect(statements.some(sql => sql.includes("FROM customers c"))).toBe(true);
+    expect(statements.some(sql => sql.includes("FROM customers c"))).toBe(false);
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
-    expect(statements.some(sql => /INSERT INTO customer_follow_ups|UPDATE customer_follow_ups|INSERT INTO orders/i.test(sql))).toBe(false);
+    expect(statements.some(sql => /FROM customers c|FROM customer_follow_ups|INSERT INTO customer_follow_ups|UPDATE customer_follow_ups|INSERT INTO orders/i.test(sql))).toBe(false);
     expect(statements.at(-1)).toBe("COMMIT");
   });
 
