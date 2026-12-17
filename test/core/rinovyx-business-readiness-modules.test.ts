@@ -56,11 +56,9 @@ describe("RINOVYX business readiness modules", () => {
   });
 
   it("fails closed when marketing follow-up storage is missing", async () => {
-    const query = vi.fn();
-    for (let index = 0; index < 17; index += 1) {
-      query.mockResolvedValueOnce({ rows: [{ present: true }] });
-    }
-    query.mockResolvedValueOnce({ rows: [{ present: false }] });
+    const query = vi.fn().mockImplementation(async (_sql: string, values: readonly unknown[]) => ({
+      rows: [{ present: values[0] !== "public.customer_follow_ups" }]
+    }));
     const core = new CoreEngine();
     core.register({
       id: "rinovyx-postgres-pool",
