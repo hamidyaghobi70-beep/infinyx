@@ -77,6 +77,9 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/marketing/campaigns", methods: ["post"] },
       { path: "/marketing/campaigns/:campaignId", methods: ["patch"] },
       { path: "/marketing/campaigns/:campaignId/generate-draft", methods: ["post"] },
+      { path: "/marketing/agent/catalog-search", methods: ["get"] },
+      { path: "/marketing/agent/catalog/:productId", methods: ["get"] },
+      { path: "/marketing/agent/conversation", methods: ["post"] },
       { path: "/marketing/agent/draft", methods: ["post"] },
       { path: "/marketing/agent/performance", methods: ["get"] },
       { path: "/marketing/agent/analysis/summary", methods: ["get"] },
@@ -109,6 +112,7 @@ describe("RINOVYX authenticated API router", () => {
     const paths = mounted.filter(layer => layer.route).map(layer => layer.route.path);
 
     expect(paths).toContain("/marketing/agent/draft");
+    expect(paths).toContain("/marketing/agent/conversation");
     expect(paths).toContain("/marketing/agent/performance");
     expect(paths).toContain("/marketing/agent/analysis/summary");
     expect(paths).toContain("/marketing/agent/recovery/suggest");
