@@ -29,7 +29,11 @@ describe("RINOVYX business readiness modules", () => {
     await core.start();
 
     expect(core.state).toBe("running");
-    expect(query).toHaveBeenCalledTimes(22);
+    expect(query).toHaveBeenCalledTimes(23);
+    expect(query).toHaveBeenCalledWith(
+      "SELECT to_regprocedure($1) IS NOT NULL AS present",
+      ["public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)"]
+    );
     expect(query).toHaveBeenCalledWith(
       "SELECT to_regprocedure($1) IS NOT NULL AS present",
       ["public.rinovyx_get_storefront_buyer_shipping_details_ciphertext(text,uuid)"]
@@ -64,6 +68,27 @@ describe("RINOVYX business readiness modules", () => {
       rows: [{
         present: values[0] !==
           "public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)"
+      }]
+    }));
+    const core = new CoreEngine();
+    core.register({
+      id: "rinovyx-postgres-pool",
+      version: "1.0.0"
+    });
+    for (const module of createRinovyxBusinessReadinessModules(createPool(query))) {
+      core.register(module);
+    }
+
+    await expect(core.initialize()).rejects.toThrow("Core Engine module initialization failed.");
+    expect(core.state).toBe("failed");
+    expect(core.getModuleStates().get("rinovyx-order-fulfillment")).toBe("failed");
+  });
+
+  it("fails closed when the buyer-contact database function is missing", async () => {
+    const query = vi.fn().mockImplementation(async (_sql: string, values: readonly unknown[] = []) => ({
+      rows: [{
+        present: values[0] !==
+          "public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)"
       }]
     }));
     const core = new CoreEngine();
