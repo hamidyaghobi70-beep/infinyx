@@ -21,10 +21,12 @@ Included:
 - Shareable storefront URL and seller invitation/acquisition path.
 - Public purchase-request submission and seller-side order handling.
 - Privacy-safe buyer contact and delivery-address handling.
-- One shared AI engine with distinct personas; Rina is the V1 store-marketing agent.
+- One shared AI engine with **Rina as the only active, seller-facing AI persona in V1**, focused on practical product/store marketing.
 - Essential operational visibility for the pilot.
 
 Excluded from V1:
+- Activating Hamid or Hana as seller-facing assistants; their capabilities are deferred to later versions.
+- Activating Hanieh as a parallel marketing agent; retain its identity/legacy compatibility for a future, separately scoped role.
 - Automated social posting or unsolicited promotional messaging.
 - Public marketplace-wide search/SEO program.
 - Complex customer/seller referral commissions and automated payouts.
@@ -66,11 +68,12 @@ These facts establish that substantial implementation already exists. They do no
 - Verify commission snapshots and financial state are consistent with the V1 direct-settlement model; do not claim RINOVYX processed buyer funds when it did not.
 - Acceptance: a test buyer submits a request; only the correct seller can view/manage it; audit and financial records remain consistent.
 
-### Gate 4 — V1 marketing assistant
-- Confirm Rina is the V1 store-marketing identity, backed by the shared central intelligence engine.
+### Gate 4 — Rina: V1 marketing assistant
+- Rina is the only active seller-facing AI persona in V1 and is backed by the shared central intelligence engine.
 - Provide practical product/store promotion support within configured quotas and cost controls.
-- Preserve Hamid and Hana as separate personas; retain Hanieh for a later release without enabling a parallel V1 marketing agent.
-- Acceptance: seller can request useful marketing work for a product and receive a bounded, relevant output without cross-tenant memory leakage.
+- Keep Hamid and Hana deferred to later versions; retain Hanieh without enabling a parallel V1 marketing agent.
+- Keep persona boundaries and tenant-scoped memory/data isolation explicit so later personas can be added without rewriting Rina.
+- Acceptance: seller can request useful marketing work for a product and receive a bounded, relevant output without cross-tenant memory leakage; no other persona is exposed as an active V1 assistant.
 
 ### Gate 5 — Pilot operations
 - Prepare a concise seller onboarding guide and support/escalation process.
