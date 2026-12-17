@@ -16,6 +16,9 @@ export interface RinovyxRinaLeadDiscoveryResult {
 const MAX_ADAPTERS = 7;
 const MAX_QUERY = 160;
 const MAX_CATEGORY = 80;
+const ALLOWED_SOURCES = new Set<RinovyxRinaLeadSource>([
+  "instagram", "facebook", "tiktok", "telegram", "linkedin", "web", "seller_referral"
+]);
 
 /**
  * Fan-out coordinator for separately authorized platform connectors.
@@ -34,7 +37,8 @@ export async function discoverRinovyxRinaLeads(input: {
   const category = input.category.normalize("NFC").trim();
   if (!query || query.length > MAX_QUERY || !category || category.length > MAX_CATEGORY) throw new TypeError("A bounded query and category are required.");
   if (!Array.isArray(input.adapters) || input.adapters.length > MAX_ADAPTERS) throw new TypeError("The source adapter list exceeds the configured limit.");
-  const enabled = input.adapters.filter(adapter => adapter && adapter.enabled === true && typeof adapter.discover === "function");
+  const enabled = input.adapters.filter(adapter => adapter && ALLOWED_SOURCES.has(adapter.source) &&
+    adapter.enabled === true && typeof adapter.discover === "function");
   const seenSources = new Set<RinovyxRinaLeadSource>();
   const adapters = enabled.filter(adapter => {
     if (seenSources.has(adapter.source)) return false;
