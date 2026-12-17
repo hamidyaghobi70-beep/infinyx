@@ -12,7 +12,16 @@ export type RinovyxOrderStateTransitionResult =
   | "not_found"
   | "not_transitionable";
 
+export type RinovyxOrderConfirmationPreflightResult =
+  | "ready" | "not_found" | "not_draft" | "empty" | "financial_scope_ack_required";
+
 export interface RinovyxOrderStateTransitionCapabilityPort {
+  validateOrderConfirmation(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    orderId: string,
+    subtotalOnlyAcknowledged: boolean
+  ): Promise<RinovyxOrderConfirmationPreflightResult>;
   createFinancialSnapshot(
     transaction: TenantTransaction,
     principal: AuthenticatedPrincipal,
@@ -49,6 +58,40 @@ export function createRinovyxOrderStateTransitionCapability(): {
 } {
   let active = false;
   const port: RinovyxOrderStateTransitionCapabilityPort = Object.freeze({
+    async validateOrderConfirmation(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      orderId: string,
+      subtotalOnlyAcknowledged: boolean
+    ): Promise<RinovyxOrderConfirmationPreflightResult> {
+      if (!active) throw new RinovyxOrderStateTransitionCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      if (typeof orderId !== "string" || !UUID.test(orderId)) {
+        throw new TypeError("orderId must be a UUID.");
+      }
+      if (typeof subtotalOnlyAcknowledged !== "boolean") {
+        throw new TypeError("Subtotal-only acknowledgement must be boolean.");
+      }
+      const orders = await transaction.query<{ status: string; order_origin: string | null }>(
+        `SELECT status, order_origin FROM orders
+          WHERE tenant_id = $1 AND order_id = $2::uuid
+          FOR UPDATE`,
+        [context.tenantId, orderId]
+      );
+      const order = orders[0];
+      if (!order) return "not_found";
+      if (order.status !== "draft") return "not_draft";
+      if (order.order_origin === "storefront" && !subtotalOnlyAcknowledged) {
+        return "financial_scope_ack_required";
+      }
+      const items = await transaction.query<{ present: boolean }>(
+        `SELECT true AS present FROM order_items
+          WHERE tenant_id = $1 AND order_id = $2::uuid
+          LIMIT 1`,
+        [context.tenantId, orderId]
+      );
+      return items.length > 0 ? "ready" : "empty";
+    },
     async createFinancialSnapshot(
       transaction: TenantTransaction,
       principal: AuthenticatedPrincipal,
