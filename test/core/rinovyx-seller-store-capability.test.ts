@@ -369,7 +369,7 @@ describe("RINOVYX Core seller-store capability", () => {
 
     expect(exponent).toBe(0);
     expect(db.calls.some(call =>
-      call.sql === "SELECT currency_minor_unit_exponent FROM tenants WHERE id = $1" &&
+      call.sql === "SELECT currency_minor_unit_exponent FROM tenants WHERE id = $1 FOR UPDATE" &&
       call.values?.[0] === "tenant-a"
     )).toBe(true);
     await core.stop();
