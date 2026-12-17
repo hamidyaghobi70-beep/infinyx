@@ -73,7 +73,9 @@ describe("RINOVYX Growth API boundary", () => {
       expect(links.body.links[0]).toMatchObject({ code: "ABC123", kind: "seller_invite", channel: "seller_referral" });
       expect(links.body.links[0].url).toContain("rinovyx.test");
       expect(invoked).toEqual(["attribution", "referrals", "links"]);
-      expect(statements.some(sql => /rinovyx_growth_attribution_events|rinovyx_seller_referral_conversions|FROM rinovyx_growth_links/.test(sql))).toBe(false);
+      expect(statements.some(sql =>
+        /rinovyx_growth_attribution_events|rinovyx_seller_referral_conversions|FROM rinovyx_growth_links/.test(sql)
+      )).toBe(false);
     } finally {
       if (previous === undefined) delete process.env.RINOVYX_BASE_DOMAIN;
       else process.env.RINOVYX_BASE_DOMAIN = previous;
@@ -95,7 +97,10 @@ describe("RINOVYX Growth API boundary", () => {
       },
       release: () => undefined
     };
-    const pool = { connect: async () => client, query: async (sql: string, values?: readonly unknown[]) => client.query(sql, values) };
+    const pool = {
+      connect: async () => client,
+      query: async (sql: string, values?: readonly unknown[]) => client.query(sql, values)
+    };
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
       subject: "rinovyx-growth-read-no-core", userId: "00000000-0000-4000-8000-000000000001"
