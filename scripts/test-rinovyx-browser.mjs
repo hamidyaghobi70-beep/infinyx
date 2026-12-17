@@ -152,7 +152,7 @@ async function newPage(workspaceResponse) {
     holdNextProfilePatch: false,
     profilePatchStarted,
     releaseProfilePatch: () => releaseProfilePatch(),
-    products: [], customers: [], followUps: [], orders: [], mutationHeaders: [],
+    products: [], customers: [], followUps: [], orders: [], mutationHeaders: [], marketingDrafts: [], marketingHeaders: [],
     salesSuggestionHeaders: [], salesSuggestions: [], commissionSubmissions: [], onboardingRequests: [],
     storeProfile: { name: "فروشگاه آزمایشی", businessDescription: "توضیح آزمایشی", publicBusinessEmail: "hello@example.com", publicBusinessPhone: "+491234567", websiteUrl: "https://example.com", timezone: "Asia/Tehran", currencyCode: "USD" },
     storeProfileUpdates: [],
@@ -246,6 +246,36 @@ async function newPage(workspaceResponse) {
       contentType: "application/json",
       body: JSON.stringify({ tenantId: "tenant-created", role: "owner" })
     });
+  });
+  await page.route("**/api/marketing/agent/draft**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const body = request.postDataJSON();
+    apiState.marketingHeaders.push({
+      csrf: request.headers()["x-infinyx-csrf"] ?? "",
+      idempotencyKey: request.headers()["idempotency-key"] ?? ""
+    });
+    if (request.method() !== "POST" || path !== "/api/marketing/agent/draft" ||
+        request.headers()["x-infinyx-csrf"] !== "browser-test-csrf" ||
+        !request.headers()["idempotency-key"]) {
+      await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_or_idempotency_rejected" }) });
+      return;
+    }
+    apiState.marketingDrafts.push(body);
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      draft: {
+        character: "rina",
+        characterName: "رینا",
+        variants: [
+          "معرفی محصول آزمایشی بر پایه ویژگی‌های ثبت‌شده.",
+          "محصول آزمایشی؛ انتخابی برای بررسی دقیق‌تر.",
+          "با محصول آزمایشی بیشتر آشنا شوید."
+        ],
+        callToAction: "برای دریافت جزئیات بیشتر پیام دهید.",
+        missingInformation: ["اطلاعات ابعاد محصول"],
+        safetyNotes: ["قیمت و موجودی را پیش از انتشار بررسی کنید."]
+      }
+    }) });
   });
   await page.route("**/api/marketing/agent/reply-suggestion**", async route => {
     const request = route.request();
@@ -485,6 +515,26 @@ try {
     await page.getByText("با موفقیت ثبت شد.").first().waitFor();
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
     assert.equal(test.apiState.products.length, 1);
+
+    await page.waitForFunction(() => {
+      const button = document.querySelector("#marketing-generate");
+      return button instanceof HTMLButtonElement && !button.disabled;
+    });
+    assert.match(await page.locator("#marketing-agent-title").textContent(), /رینا/u);
+    await page.locator("#marketing-agent-form [name=productId]").selectOption(test.apiState.products[0].productId);
+    await page.locator("#marketing-agent-form [name=channel]").selectOption("instagram");
+    await page.locator("#marketing-agent-form [name=sellerGoal]").selectOption("purchase_intent");
+    await page.locator("#marketing-agent-form button[type=submit]").click();
+    await page.getByText("سه پیش‌نویس ساخته شد. هیچ کمپین، پیام یا محتوایی ذخیره یا منتشر نشده است.").waitFor();
+    await page.locator("#marketing-plan-output").getByText("معرفی محصول آزمایشی بر پایه ویژگی‌های ثبت‌شده.").waitFor();
+    assert.deepEqual(test.apiState.marketingDrafts, [{
+      productId: test.apiState.products[0].productId, channel: "instagram", sellerGoal: "purchase_intent"
+    }]);
+    assert.equal(test.apiState.marketingHeaders.length, 1);
+    assert.equal(test.apiState.marketingHeaders[0].csrf, "browser-test-csrf");
+    assert.ok(test.apiState.marketingHeaders[0].idempotencyKey);
+    assert.match(await page.locator("#marketing-plan-output").textContent(), /اطلاعات ابعاد محصول/u);
+    assert.match(await page.locator("#marketing-plan-output").textContent(), /قیمت و موجودی را پیش از انتشار بررسی کنید/u);
 
     await page.locator("#sales-assistant-form [name=productId]").selectOption(test.apiState.products[0].productId);
     await page.locator("#sales-assistant-form [name=customerMessage]").fill("سلام، درباره محصول توضیح می‌خواهم.");
@@ -1127,7 +1177,7 @@ try {
     await context.close();
   }
 
-  console.log("RINOVYX browser E2E passed: companion Ario/Rina chat, CSRF, safe text rendering, mobile layout, seller workspace, sales assistant, commission workflow, isolated platform finance queue, verify/reject UI, CSRF, MFA step-up, permission-denied and responsive RTL states.");
+  console.log("RINOVYX browser E2E passed: companion Ario/Rina chat, CSRF, safe text rendering, mobile layout, seller workspace, Rina marketing draft generation, sales assistant, commission workflow, isolated platform finance queue, verify/reject UI, CSRF, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
