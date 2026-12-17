@@ -213,8 +213,7 @@ exports.up = pgm => {
         RETURN NULL;
       END IF;
 
-      SELECT buyer_name_ciphertext, buyer_email_ciphertext,
-             buyer_phone_ciphertext, buyer_notes_ciphertext
+      SELECT buyer_name_ciphertext, buyer_phone_ciphertext
         INTO contact_row
         FROM public.rinovyx_private_buyer_contacts
        WHERE tenant_id = requested_tenant_id
@@ -225,9 +224,7 @@ exports.up = pgm => {
 
       RETURN jsonb_build_object(
         'name', contact_row.buyer_name_ciphertext,
-        'email', contact_row.buyer_email_ciphertext,
-        'phone', contact_row.buyer_phone_ciphertext,
-        'notes', contact_row.buyer_notes_ciphertext
+        'phone', contact_row.buyer_phone_ciphertext
       );
     END;
     $function$;
