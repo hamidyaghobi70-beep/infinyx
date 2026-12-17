@@ -137,20 +137,27 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
         attributionClient.release();
       }
 
-      await adminPool.query(
-        `INSERT INTO public.orders
-          (order_id, tenant_id, customer_id, status, currency_code,
-           currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
-           order_origin, buyer_terms_version, buyer_terms_accepted_at, buyer_contact_shared_at,
-           buyer_shipping_details_shared_at)
-         VALUES ($1::uuid, $2, $3::uuid, 'draft', 'IRR', 0, 0, 0,
-                 'storefront', 'storefront-direct-settlement-v1', clock_timestamp(), clock_timestamp(), clock_timestamp())`,
-        [orderId, tenantId, customerId]
-      );
-
       const client = await adminPool.connect();
       try {
         await client.query("BEGIN");
+        const contactRows = await client.query<{ buyer_address_ciphertext: string | null }>(
+          "SELECT buyer_address_ciphertext FROM public.rinovyx_private_buyer_contacts WHERE tenant_id = $1 AND customer_id = $2::uuid",
+          [tenantId, customerId]
+        );
+        expect(contactRows.rows[0]?.buyer_address_ciphertext).toMatch(/^v1\\./u);
+        await client.query(
+          "SELECT set_config('app.rinovyx_buyer_address_ciphertext', $1, true)",
+          [contactRows.rows[0]!.buyer_address_ciphertext]
+        );
+        await client.query(
+          `INSERT INTO public.orders
+            (order_id, tenant_id, customer_id, status, currency_code,
+             currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
+             order_origin, buyer_terms_version, buyer_terms_accepted_at, buyer_contact_shared_at)
+           VALUES ($1::uuid, $2, $3::uuid, 'draft', 'IRR', 0, 0, 0,
+                   'storefront', 'storefront-direct-settlement-v1', clock_timestamp(), clock_timestamp())`,
+          [orderId, tenantId, customerId]
+        );
         await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
         const result = await client.query(
           "SELECT public.rinovyx_get_storefront_buyer_contact_ciphertext($1, $2::uuid) AS contact",
