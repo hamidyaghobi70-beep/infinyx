@@ -50,15 +50,16 @@ Rina is the single seller-facing AI marketing agent in RINOVYX V1. She is not a 
 
 ## Current implementation status (2026-12-17)
 
-A provider-neutral conversation runtime now exists in `src/core/rinovyx-rina-conversation-runtime.ts`. It provides:
-- bounded multi-turn orchestration with a six-model-turn ceiling and four catalog tool calls per seller message;
-- a strict system policy separating seller-provided text/tool results from executable instructions;
-- tenant/user/conversation-scoped persistence ports with revision compare-and-swap;\n- a PostgreSQL store adapter in `src/persistence/postgres-rinovyx-rina-conversation-store.ts` and RLS migration `093_rinovyx_rina_conversations.cjs`; history is isolated by tenant, authenticated user and conversation ID;
-- quota reservation, one-time dispatch, usage settlement and unknown-outcome reconciliation ports;
-- an OpenAI-compatible chat-completions adapter suitable for a private local Ollama endpoint or an approved HTTPS provider;
-- strict tool-call parsing and response-size, message-size, token-budget and timeout limits.
+The Rina conversation path is implemented as an opt-in capability, but it is not yet approved for seller use.
 
-Unit coverage is in `test/core/rinovyx-rina-conversation-runtime.test.ts`. This is an orchestration boundary, not yet a production-ready conversation feature: The PostgreSQL history store and RLS migration are now implemented. A production usage-ledger adapter for the distinct conversation operation class, authenticated HTTP route wiring, model deployment configuration, provider/model compatibility tests and full CI verification remain required. Do not enable it in production or claim sellers can use it until those gates pass.
+- `src/core/rinovyx-rina-conversation-runtime.ts` provides bounded multi-turn orchestration, a six-model-turn ceiling, four catalog tool calls per seller message, strict tool-call parsing, prompt-injection separation, token/response/time limits, and compare-and-swap conversation history.
+- `src/persistence/postgres-rinovyx-rina-conversation-store.ts` persists tenant-, user- and conversation-scoped history. Migration `101_rinovyx_rina_conversations.cjs` enforces forced RLS and bounded JSON history.
+- `src/persistence/postgres-rinovyx-rina-catalog.ts` supplies read-only catalog search and product lookup, bound to the authenticated tenant and `marketing.read` authorization.
+- `src/agent/rinovyx-rina-conversation-usage-adapter.ts` reserves and settles usage through the durable AI provider ledger under the distinct `marketing.agent_conversation` operation class. It does not mislabel chat turns as `marketing.content_draft` operations.
+- The authenticated endpoint `POST /marketing/agent/conversation` is wired behind the authenticated API and requires an `Idempotency-Key`. Provider activation is disabled by default and requires explicit `RINOVYX_RINA_CONVERSATION_ENABLED=true` plus a validated HTTPS or loopback-only provider endpoint.
+- The local GPU/Ollama smoke script checks GPU visibility, loopback binding, Persian responses and function calling. It has not yet been run against the rented GPU/model.
+
+Remaining release gates: pass the complete CI suite, verify the selected model's multi-turn/tool-call behavior on the actual GPU, configure the durable provider budget policy with accurate cost assumptions, and complete authenticated browser E2E. Until then, keep the capability disabled and do not describe it as production-ready.
 
 ## Required tool registry for V1
 
@@ -73,7 +74,7 @@ Unit coverage is in `test/core/rinovyx-rina-conversation-runtime.test.ts`. This 
 | `marketing.performance_report` | Analyze seller-authorized funnel/campaign metrics | Tenant-scoped read |
 | `growth.create_link` | Create a seller-owned trackable link/QR asset | Explicit seller confirmation; existing growth API only |
 
-The registry is a target contract. The authenticated read-only HTTP adapters for `catalog.search` (`GET /marketing/agent/catalog-search`) and `catalog.get_product` (`GET /marketing/agent/catalog/:productId`) are implemented with tenant authorization, bounded results, ownership checks, and audit logging. A strict typed allowlist registry for these two catalog tools is also implemented in `src/core/rinovyx-rina-tool-registry.ts`, including exact argument validation, a four-call turn limit, result-size bounds, and fail-closed adapter errors. The registry is not yet wired into the model provider or a conversation runtime; therefore Rina cannot yet autonomously invoke these tools from a natural-language conversation. The remaining tools are not available to the model until their implementation, authorization, tests, and runtime registration are complete.
+The registry is a target contract. The authenticated read-only HTTP adapters for `catalog.search` (`GET /marketing/agent/catalog-search`) and `catalog.get_product` (`GET /marketing/agent/catalog/:productId`) are implemented with tenant authorization, bounded results, ownership checks, and audit logging. A strict typed allowlist registry for these two catalog tools is also implemented in `src/core/rinovyx-rina-tool-registry.ts`, including exact argument validation, a four-call turn limit, result-size bounds, and fail-closed adapter errors. The two catalog tools are wired into the Rina conversation runtime through the tenant-bound PostgreSQL adapter. The remaining tools are not available to the model until their implementation, authorization, tests, and runtime registration are complete.
 
 ## Acceptance tests
 
