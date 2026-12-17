@@ -97,6 +97,7 @@ export function createRinovyxGrowthReadCapability(): {
     async readLinks(transaction, principal) {
       assertActive();
       const tenantId = verifiedTenant(transaction, principal);
+      // Use one query at a time on the same checked-out tenant transaction client.
       const rows = await transaction.query<RinovyxGrowthLinkRecord>(
         `SELECT link_id::text AS link_id, link_code, link_kind, channel,
                 product_id::text AS product_id, campaign_code, disabled_at, expires_at, created_at
