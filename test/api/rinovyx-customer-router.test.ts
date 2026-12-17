@@ -2,6 +2,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
+import { createRinovyxCustomerCreateCapability } from "../../src/core/rinovyx-customer-create-capability.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
 const tenantId = "00000000-0000-4000-8000-000000000010";
@@ -73,7 +74,11 @@ function createCustomerPool(attributable = true, sourceForUpdate = "website") {
   };
 }
 
-async function appWithPool(pool: unknown, customerReadCapability?: { readCustomers: (...args: unknown[]) => Promise<readonly unknown[]> }) {
+async function appWithPool(
+  pool: unknown,
+  customerReadCapability?: { readCustomers: (...args: unknown[]) => Promise<readonly unknown[]> },
+  customerCreateCapability?: { createCustomer: (...args: unknown[]) => Promise<string> }
+) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
     audience: "infinyx-test",
@@ -86,7 +91,7 @@ async function appWithPool(pool: unknown, customerReadCapability?: { readCustome
     next();
   });
   app.use(express.json());
-  app.use(createRinovyxCustomerRouter(pool as never, customerReadCapability as never));
+  app.use(createRinovyxCustomerRouter(pool as never, customerReadCapability as never, customerCreateCapability as never));
   return app;
 }
 async function authenticatedApp() { return appWithPool(unusedPool); }
@@ -233,7 +238,9 @@ describe("RINOVYX Lead and Customer API boundary", () => {
 
   it("attaches an active campaign to a lead only after tenant-scoped source-code validation", async () => {
     const { pool, calls } = createCustomerPool(true);
-    const app = await appWithPool(pool);
+    const capability = createRinovyxCustomerCreateCapability();
+    await capability.module.start?.();
+    const app = await appWithPool(pool, undefined, capability.port);
     const response = await request(app).post("/store/customers").query({ tenantId })
       .send({ recordType: "lead", name: "مشتری آزمایشی", source: "instagram", sourceCode: "ABC12345" });
     expect(response.status).toBe(201);
@@ -245,6 +252,7 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(calls.some(call => call.sql.includes("rinovyx_record_seller_campaign_acquisition"))).toBe(false);
     expect(calls.some(call => call.sql.includes("UPDATE customers SET acquisition_class"))).toBe(false);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
+    await capability.module.stop?.();
   });
 
   it("converts only an active lead within the selected tenant and audits the change", async () => {
@@ -266,12 +274,15 @@ describe("RINOVYX Lead and Customer API boundary", () => {
 
   it("rejects unknown or inactive campaign codes without creating a customer record", async () => {
     const { pool, calls } = createCustomerPool(false);
-    const app = await appWithPool(pool);
+    const capability = createRinovyxCustomerCreateCapability();
+    await capability.module.start?.();
+    const app = await appWithPool(pool, undefined, capability.port);
     const response = await request(app).post("/store/customers").query({ tenantId })
       .send({ recordType: "lead", name: "مشتری آزمایشی", sourceCode: "UNKNOWN1" });
     expect(response.status).toBe(422);
     expect(response.body).toEqual({ error: "campaign_not_attributable" });
     expect(calls.some(call => call.sql.includes("INSERT INTO customers"))).toBe(false);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
+    await capability.module.stop?.();
   });
 });
