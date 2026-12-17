@@ -328,6 +328,14 @@ describe("RINOVYX Store API boundary", () => {
     const sellerStoreCapability = {
       readProfile: vi.fn(async () => null),
       readProducts: vi.fn(async () => []),
+      readProductCreationContext: vi.fn(async () => {
+        order.push("store-locked", "capacity-checked");
+        return {
+          currency_code: "IRR",
+          currency_minor_unit_exponent: 0,
+          active_product_count: 0
+        };
+      }),
       createProduct: vi.fn(async (_transaction: unknown, _principal: unknown, productId: string, product: {
         name: string; description: string | null; sku: string | null;
         categoryCode: string | null; priceMinorUnits: string; stockQuantity: number | null;
