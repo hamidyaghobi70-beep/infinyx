@@ -13,6 +13,7 @@ import { createRinovyxOrderInventoryCapability } from "../../src/core/rinovyx-or
 import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-order-fulfillment-capability.js";
 import { createRinovyxOrderPaymentReceiptCapability } from "../../src/core/rinovyx-order-payment-receipt-capability.js";
+import { createRinovyxOrderReadCapability } from "../../src/core/rinovyx-order-read-capability.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -132,11 +133,13 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     const orderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
     const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(orderStateTransitionCapability.port);
     const orderPaymentReceiptCapability = createRinovyxOrderPaymentReceiptCapability();
+    const orderReadCapability = createRinovyxOrderReadCapability();
     core.register({ id: "rinovyx-order-fulfillment", version: "1.0.0" });
     core.register(orderInventoryCapability.module);
     core.register(orderStateTransitionCapability.module);
     core.register(orderFulfillmentCapability.module);
     core.register(orderPaymentReceiptCapability.module);
+    core.register(orderReadCapability.module);
     await core.initialize();
     await core.start();
 
@@ -147,7 +150,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     });
     app.use(express.json());
     app.use(createRinovyxPublicStorefrontRouter(appPool));
-    app.use(createRinovyxOrderRouter(appPool, undefined, undefined, orderInventoryCapability.port, orderPaymentReceiptCapability.port, orderStateTransitionCapability.port));
+    app.use(createRinovyxOrderRouter(appPool, orderReadCapability.port, undefined, orderInventoryCapability.port, orderPaymentReceiptCapability.port, orderStateTransitionCapability.port));
     app.use(createRinovyxFulfillmentRouter(appPool, undefined, orderFulfillmentCapability.port));
     app.use(createRinovyxCommissionRouter(appPool));
 
