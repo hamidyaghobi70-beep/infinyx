@@ -82,3 +82,5 @@ export type {
 
 export { createRinovyxCustomerReadCapability, RinovyxCustomerReadCapabilityUnavailableError } from "./rinovyx-customer-read-capability.js";
 export type { RinovyxCustomerReadCapabilityPort, RinovyxCustomerReadFilters, RinovyxCustomerRecord, RinovyxCustomerRecordType } from "./rinovyx-customer-read-capability.js";
+export { createRinovyxCustomerCreateCapability, RinovyxCustomerCreateCapabilityUnavailableError } from "./rinovyx-customer-create-capability.js";
+export type { RinovyxCustomerCreateCapabilityPort, RinovyxCustomerCreateInput, RinovyxCustomerCreateResult, RinovyxCustomerCreateRecordType, RinovyxCustomerCreateSource } from "./rinovyx-customer-create-capability.js";
