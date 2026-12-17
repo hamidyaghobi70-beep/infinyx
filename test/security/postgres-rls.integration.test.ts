@@ -1660,7 +1660,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use(createRinovyxStoreRouter(appPool, sharedSellerStoreCapability.port));
     app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
     app.use(createRinovyxFulfillmentRouter(appPool, undefined, sharedOrderFulfillmentCapability.port));
-    app.use(createRinovyxDashboardRouter(appPool));
+    app.use(createRinovyxDashboardRouter(appPool, sharedDashboardReadCapability.port));
 
     const product = await request(app).post("/store/products").query({ tenantId: tenantA })
       .send({ name: "Snapshot item", sku: "ORDER-SNAPSHOT", price: "12.50", stockQuantity: 5 });
