@@ -327,6 +327,29 @@ describe("RINOVYX Core seller-store capability", () => {
     await core.stop();
   });
 
+  it("reads product currency precision through the live tenant capability", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database();
+
+    const exponent = await withTenantTransaction(
+      db.pool,
+      principal,
+      "tenant-a",
+      transaction => capability.port.readProductCurrencyExponent(transaction, principal)
+    );
+
+    expect(exponent).toBe(0);
+    expect(db.calls.some(call =>
+      call.sql === "SELECT currency_minor_unit_exponent FROM tenants WHERE id = $1" &&
+      call.values?.[0] === "tenant-a"
+    )).toBe(true);
+    await core.stop();
+  });
+
   it("archives products using the tenant derived from the live transaction", async () => {
     const core = new CoreEngine();
     const capability = createRinovyxSellerStoreCapability();
