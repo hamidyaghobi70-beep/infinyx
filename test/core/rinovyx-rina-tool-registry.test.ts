@@ -26,8 +26,8 @@ describe("Rina strict catalog tool registry", () => {
   it("publishes only the two implemented read-only catalog tools", () => {
     const { registry } = fixture();
     expect(registry.definitions.map(item => item.function.name)).toEqual([
-      "catalog.search",
-      "catalog.get_product"
+      "catalog_search",
+      "catalog_get_product"
     ]);
     expect(registry.definitions.every(item => item.function.parameters.additionalProperties === false)).toBe(true);
   });
@@ -35,30 +35,30 @@ describe("Rina strict catalog tool registry", () => {
   it("executes catalog search with a bounded query and a server-controlled result limit", async () => {
     const { port, registry } = fixture();
     const results = await registry.executeTurn([{
-      name: "catalog.search",
+      name: "catalog_search",
       arguments: { query: "  محصول آزمایشی  " }
     }]);
-    expect(results[0]).toMatchObject({ name: "catalog.search", ok: true });
+    expect(results[0]).toMatchObject({ name: "catalog_search", ok: true });
     expect(port.search).toHaveBeenCalledWith({ query: "محصول آزمایشی", limit: 20 });
   });
 
   it("executes product detail lookup using a validated UUID", async () => {
     const { port, registry } = fixture();
     const results = await registry.executeTurn([{
-      name: "catalog.get_product",
+      name: "catalog_get_product",
       arguments: { productId: productId.toUpperCase() }
     }]);
-    expect(results[0]).toMatchObject({ name: "catalog.get_product", ok: true });
+    expect(results[0]).toMatchObject({ name: "catalog_get_product", ok: true });
     expect(port.getProduct).toHaveBeenCalledWith({ productId });
   });
 
   it("rejects extra arguments, invalid IDs, control characters and oversized queries", async () => {
     const { port, registry } = fixture();
     const results = await registry.executeTurn([
-      { name: "catalog.search", arguments: { query: "محصول", tenantId: "tenant-other" } },
-      { name: "catalog.get_product", arguments: { productId: "not-a-uuid" } },
-      { name: "catalog.search", arguments: { query: "bad\u0000query" } },
-      { name: "catalog.search", arguments: { query: "x".repeat(81) } }
+      { name: "catalog_search", arguments: { query: "محصول", tenantId: "tenant-other" } },
+      { name: "catalog_get_product", arguments: { productId: "not-a-uuid" } },
+      { name: "catalog_search", arguments: { query: "bad\u0000query" } },
+      { name: "catalog_search", arguments: { query: "x".repeat(81) } }
     ]);
     expect(results.every(result => !result.ok && result.error === "invalid_arguments")).toBe(true);
     expect(port.search).not.toHaveBeenCalled();
@@ -79,7 +79,7 @@ describe("Rina strict catalog tool registry", () => {
   it("bounds tool calls per turn and does not invoke any tool above the limit", async () => {
     const { port, registry } = fixture();
     const calls = Array.from({ length: RINOVYX_RINA_TOOL_MAX_CALLS_PER_TURN + 1 }, () => ({
-      name: "catalog.search",
+      name: "catalog_search",
       arguments: { query: "محصول" }
     }));
     const results = await registry.executeTurn(calls);
@@ -94,18 +94,18 @@ describe("Rina strict catalog tool registry", () => {
       getProduct: async () => null
     });
     expect(await missing.executeTurn([{
-      name: "catalog.get_product",
+      name: "catalog_get_product",
       arguments: { productId }
-    }])).toMatchObject([{ name: "catalog.get_product", ok: false, error: "not_found" }]);
+    }])).toMatchObject([{ name: "catalog_get_product", ok: false, error: "not_found" }]);
 
     const oversized = createRinovyxRinaToolRegistry({
       search: async () => ({ data: "x".repeat(RINOVYX_RINA_TOOL_MAX_RESULT_BYTES + 1) }),
       getProduct: async () => null
     });
     expect(await oversized.executeTurn([{
-      name: "catalog.search",
+      name: "catalog_search",
       arguments: { query: "" }
-    }])).toMatchObject([{ name: "catalog.search", ok: false, error: "result_too_large" }]);
+    }])).toMatchObject([{ name: "catalog_search", ok: false, error: "result_too_large" }]);
   });
 
   it("converts adapter failures into bounded unavailable results without leaking internals", async () => {
@@ -114,10 +114,10 @@ describe("Rina strict catalog tool registry", () => {
       getProduct: async () => null
     });
     const results = await registry.executeTurn([{
-      name: "catalog.search",
+      name: "catalog_search",
       arguments: { query: "محصول" }
     }]);
-    expect(results).toEqual([{ name: "catalog.search", ok: false, error: "unavailable" }]);
+    expect(results).toEqual([{ name: "catalog_search", ok: false, error: "unavailable" }]);
     expect(JSON.stringify(results)).not.toContain("secret");
   });
 });
