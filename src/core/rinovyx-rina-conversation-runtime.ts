@@ -295,14 +295,15 @@ export function createRinovyxRinaConversationRuntime(deps: {
           await reservation.markUnknownOutcome().catch(() => undefined);
           return { status: "pending_reconciliation", message: "پاسخ آماده است اما ثبت قطعی مصرف انجام نشد؛ نتیجه نیازمند تطبیق است." };
         }
+        const expectedRevision = record.revision;
         const saved = await deps.conversations.save({
           tenantId: request.tenantId, subjectId: request.subjectId, conversationId: request.conversationId,
-          expectedRevision: record.revision, messages: persisted
+          expectedRevision, messages: persisted
         });
         if (!saved) return { status: "rejected", code: "CONVERSATION_CONFLICT", message: "گفت‌وگو هم‌زمان تغییر کرده است؛ پیام را دوباره ارسال کن." };
         return {
           status: "completed", conversationId: request.conversationId, reply: finalReply,
-          revision: record.revision + 1, toolCalls: toolCallCount
+          revision: expectedRevision + 1, toolCalls: toolCallCount
         };
       } catch {
         await reservation.markUnknownOutcome().catch(() => undefined);
