@@ -3817,7 +3817,14 @@ const fixtureClient = await adminPool.connect();
     app.use(createRinovyxStoreRouter(appPool));
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool, undefined, undefined, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(
+      appPool, testPlatformFinanceMfaPolicy,
+      undefined, undefined, undefined, undefined,
+      sharedOrderFulfillmentCapability.port,
+      sharedOrderInventoryCapability.port,
+      undefined, undefined, undefined, undefined,
+      sharedOrderStateTransitionCapability.port
+    ));
 
     const createdCampaign = await request(app)
       .post("/api/marketing/campaigns").query({ tenantId: tenantA })
