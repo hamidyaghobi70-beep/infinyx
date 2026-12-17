@@ -126,15 +126,50 @@ tool_result = post("/v1/chat/completions", {
         }
     }]
 })
-tool_calls = tool_result["choices"][0]["message"].get("tool_calls") or []
-valid = any(
-    call.get("type") == "function"
+assistant_message = tool_result["choices"][0]["message"]
+tool_calls = assistant_message.get("tool_calls") or []
+selected = next((
+    call for call in tool_calls
+    if call.get("type") == "function"
     and call.get("function", {}).get("name") == "catalog_search"
-    for call in tool_calls
-)
-if not valid:
+), None)
+if not selected:
     raise RuntimeError("Model did not produce the required catalog_search function call.")
+arguments = json.loads(selected["function"].get("arguments", "{}"))
+if not isinstance(arguments, dict) or not isinstance(arguments.get("query"), str) or not arguments["query"].strip():
+    raise RuntimeError("Model emitted invalid catalog_search arguments.")
 print("FUNCTION_CALL=PASS")
+
+round_trip = post("/v1/chat/completions", {
+    "model": model,
+    "stream": False,
+    "temperature": 0,
+    "max_tokens": 160,
+    "messages": [
+        {"role": "system", "content": "نتیجه ابزار را دقیق و کوتاه به فارسی توضیح بده. ادعای انتشار یا خرید قطعی نکن."},
+        {"role": "user", "content": "محصولات کیف را در کاتالوگ جست‌وجو کن."},
+        assistant_message,
+        {
+            "role": "tool",
+            "tool_call_id": selected["id"],
+            "name": "catalog_search",
+            "content": json.dumps({
+                "ok": True,
+                "result": {
+                    "products": [{
+                        "name": "کیف آزمایشی",
+                        "availabilityStatus": "active",
+                        "stockQuantity": 3
+                    }]
+                }
+            }, ensure_ascii=False)
+        }
+    ]
+})
+final_content = round_trip["choices"][0]["message"].get("content")
+if not isinstance(final_content, str) or len(final_content.strip()) < 8:
+    raise RuntimeError("Model failed to interpret a tool result and produce a final answer.")
+print("TOOL_ROUND_TRIP=PASS")
 print("MODEL=" + model)
 print("SMOKE_TEST=PASS")
 PY
