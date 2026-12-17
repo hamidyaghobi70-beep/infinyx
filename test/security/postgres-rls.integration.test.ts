@@ -566,7 +566,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     sharedOrderCore = new CoreEngine();
     sharedOrderInventoryCapability = createRinovyxOrderInventoryCapability();
     sharedOrderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
-    sharedOrderFulfillmentCapability = createRinovyxOrderFulfillmentCapability();
+    sharedOrderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(sharedOrderStateTransitionCapability.port);
     sharedOrderCore.register({ id: "rinovyx-order-fulfillment", version: "1.0.0" });
     sharedOrderCore.register(sharedOrderInventoryCapability.module);
     sharedOrderCore.register(sharedOrderStateTransitionCapability.module);
