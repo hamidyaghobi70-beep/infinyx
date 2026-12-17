@@ -142,7 +142,8 @@ export function createRinovyxRinaConversationRuntime(deps: {
     throw new TypeError("Rina conversation dependencies are required.");
   }
   const configuredTimeout = deps.timeoutMs ?? 60_000;
-  const timeoutMs = Number.isFinite(configuredTimeout)\n    ? Math.min(90_000, Math.max(5_000, Math.trunc(configuredTimeout)))\n    : 60_000;
+  const timeoutMs = Number.isFinite(configuredTimeout)
+    ? Math.min(90_000, Math.max(5_000, Math.trunc(configuredTimeout)))\n    : 60_000;
 
   return Object.freeze({
     async turn(principal: RinovyxRinaConversationPrincipal, request: RinovyxRinaConversationRequest): Promise<RinovyxRinaConversationResult> {
