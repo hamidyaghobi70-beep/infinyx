@@ -298,6 +298,32 @@ describe("RINOVYX Order API boundary", () => {
     expect(calls.some(call => call.sql.includes("FROM orders"))).toBe(false);
     expect(calls.some(call => call.sql.includes("FROM order_items"))).toBe(false);
   });
+  it("maps a stopped Core order-read capability to HTTP 503 for order lists", async () => {
+    const { pool, calls } = createOrderPool();
+    const readOrders = vi.fn(async () => { throw new RinovyxOrderReadCapabilityUnavailableError(); });
+    const capability = { readOrder: vi.fn(async () => null), readOrders } as unknown as RinovyxOrderReadCapabilityPort;
+    const app = await appWithPool(pool, capability);
+    const response = await request(app).get("/store/orders").query({ tenantId });
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_read_capability_unavailable" });
+    expect(readOrders).toHaveBeenCalledOnce();
+    expect(calls.some(call => call.sql.includes("FROM orders"))).toBe(false);
+  });
+
+  it("maps a stopped Core order-read capability to HTTP 503 for order details", async () => {
+    const { pool, calls } = createOrderPool();
+    const readOrder = vi.fn(async () => { throw new RinovyxOrderReadCapabilityUnavailableError(); });
+    const capability = { readOrder, readOrders: vi.fn(async () => []) } as unknown as RinovyxOrderReadCapabilityPort;
+    const app = await appWithPool(pool, capability);
+    const response = await request(app).get(`/store/orders/${buyerContactOrderId}`).query({ tenantId });
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_read_capability_unavailable" });
+    expect(readOrder).toHaveBeenCalledOnce();
+    expect(calls.some(call => call.sql.includes("FROM orders"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("FROM order_items"))).toBe(false);
+  });
   it("delegates the order list to Core only after the existing order.read authorization boundary", async () => {
     const { pool, calls } = createOrderPool();
     const order = {
