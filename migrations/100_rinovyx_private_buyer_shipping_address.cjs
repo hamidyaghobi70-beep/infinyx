@@ -7,6 +7,39 @@ exports.shorthands = undefined;
  */
 exports.up = pgm => {
   pgm.sql(`
+    ALTER TABLE public.orders
+      ADD COLUMN buyer_shipping_details_shared_at timestamptz,
+      ADD CONSTRAINT orders_shipping_details_consent_pair CHECK (
+        buyer_shipping_details_shared_at IS NULL OR (
+          order_origin = 'storefront'
+          AND buyer_terms_version = 'storefront-direct-settlement-v1'
+          AND buyer_terms_accepted_at IS NOT NULL
+        )
+      );
+
+    CREATE FUNCTION public.rinovyx_set_storefront_shipping_details_consent()
+    RETURNS trigger
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    SET row_security = off
+    AS $function$
+    BEGIN
+      IF NEW.order_origin = 'storefront'
+         AND NULLIF(current_setting('app.rinovyx_buyer_address_ciphertext', true), '') IS NOT NULL THEN
+        NEW.buyer_shipping_details_shared_at := clock_timestamp();
+      END IF;
+      RETURN NEW;
+    END;
+    $function$;
+
+    REVOKE ALL ON FUNCTION public.rinovyx_set_storefront_shipping_details_consent() FROM PUBLIC;
+
+    CREATE TRIGGER a_rinovyx_set_storefront_shipping_details_consent
+      BEFORE INSERT ON public.orders
+      FOR EACH ROW
+      EXECUTE FUNCTION public.rinovyx_set_storefront_shipping_details_consent();
+
     ALTER TABLE public.rinovyx_private_buyer_contacts
       ADD COLUMN buyer_address_ciphertext text,
       ADD COLUMN buyer_postal_code_ciphertext text,
@@ -181,8 +214,7 @@ exports.up = pgm => {
       END IF;
 
       SELECT buyer_name_ciphertext, buyer_email_ciphertext,
-             buyer_phone_ciphertext, buyer_notes_ciphertext,
-             buyer_address_ciphertext, buyer_postal_code_ciphertext
+             buyer_phone_ciphertext, buyer_notes_ciphertext
         INTO contact_row
         FROM public.rinovyx_private_buyer_contacts
        WHERE tenant_id = requested_tenant_id
@@ -195,15 +227,65 @@ exports.up = pgm => {
         'name', contact_row.buyer_name_ciphertext,
         'email', contact_row.buyer_email_ciphertext,
         'phone', contact_row.buyer_phone_ciphertext,
-        'notes', contact_row.buyer_notes_ciphertext,
-        'address', contact_row.buyer_address_ciphertext,
-        'postalCode', contact_row.buyer_postal_code_ciphertext
+        'notes', contact_row.buyer_notes_ciphertext
       );
     END;
     $function$;
 
     REVOKE ALL ON FUNCTION public.rinovyx_get_storefront_buyer_contact_ciphertext(text, uuid) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION public.rinovyx_get_storefront_buyer_contact_ciphertext(text, uuid) TO infinyx_app;
+
+    CREATE FUNCTION public.rinovyx_get_storefront_buyer_shipping_details_ciphertext(
+      requested_tenant_id text,
+      requested_order_id uuid
+    )
+    RETURNS jsonb
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    SET row_security = off
+    AS $function$
+    DECLARE
+      customer_identifier uuid;
+      shipping_row record;
+    BEGIN
+      IF requested_tenant_id IS NULL
+         OR current_setting('app.tenant_id', true) IS DISTINCT FROM requested_tenant_id THEN
+        RAISE EXCEPTION 'Buyer shipping-details tenant context mismatch' USING ERRCODE = '42501';
+      END IF;
+
+      SELECT orders.customer_id
+        INTO customer_identifier
+        FROM public.orders
+       WHERE orders.tenant_id = requested_tenant_id
+         AND orders.order_id = requested_order_id
+         AND orders.order_origin = 'storefront'
+         AND orders.buyer_shipping_details_shared_at IS NOT NULL;
+      IF NOT FOUND THEN
+        RETURN NULL;
+      END IF;
+
+      SELECT buyer_name_ciphertext, buyer_phone_ciphertext,
+             buyer_address_ciphertext, buyer_postal_code_ciphertext
+        INTO shipping_row
+        FROM public.rinovyx_private_buyer_contacts
+       WHERE tenant_id = requested_tenant_id
+         AND customer_id = customer_identifier;
+      IF NOT FOUND THEN
+        RETURN NULL;
+      END IF;
+
+      RETURN jsonb_build_object(
+        'name', shipping_row.buyer_name_ciphertext,
+        'phone', shipping_row.buyer_phone_ciphertext,
+        'address', shipping_row.buyer_address_ciphertext,
+        'postalCode', shipping_row.buyer_postal_code_ciphertext
+      );
+    END;
+    $function$;
+
+    REVOKE ALL ON FUNCTION public.rinovyx_get_storefront_buyer_shipping_details_ciphertext(text, uuid) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_get_storefront_buyer_shipping_details_ciphertext(text, uuid) TO infinyx_app;
 
     CREATE FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent(
       requested_slug text,
@@ -262,7 +344,10 @@ exports.up = pgm => {
       IS 'Storefront buyer contact and delivery fields are stored only as AES-256-GCM ciphertext; plaintext columns are fixed redaction placeholders.';
 
     COMMENT ON FUNCTION public.rinovyx_get_storefront_buyer_contact_ciphertext(text, uuid)
-      IS 'Seller-authorized application path returns encrypted buyer contact and delivery envelopes only after explicit consent and verified seller-owned acquisition provenance.';
+      IS 'Seller-authorized application path returns encrypted buyer contact envelopes only after explicit consent and verified seller-owned acquisition provenance.';
+
+    COMMENT ON FUNCTION public.rinovyx_get_storefront_buyer_shipping_details_ciphertext(text, uuid)
+      IS 'Seller-authorized application path returns only encrypted name, phone and delivery address after explicit per-order shipping consent; independent of marketing attribution provenance.';
   `);
 };
 
