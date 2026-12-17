@@ -328,10 +328,20 @@ describe("RINOVYX Store API boundary", () => {
     const sellerStoreCapability = {
       readProfile: vi.fn(async () => null),
       readProducts: vi.fn(async () => []),
+      readProductCreationContext: vi.fn(async () => {
+        order.push("store-locked", "capacity-checked");
+        return {
+          outcome: "ready",
+          currency_code: "IRR",
+          currency_minor_unit_exponent: 0,
+          active_product_count: 0
+        };
+      }),
       createProduct: vi.fn(async (_transaction: unknown, _principal: unknown, productId: string, product: {
         name: string; description: string | null; sku: string | null;
         categoryCode: string | null; priceMinorUnits: string; stockQuantity: number | null;
-      }) => {
+      }, activeProductLimit: number) => {
+        expect(activeProductLimit).toBeGreaterThan(0);
         order.push("core-product-created");
         expect(productId).toMatch(/^[0-9a-f-]{36}$/iu);
         expect(product).toEqual({
@@ -342,6 +352,7 @@ describe("RINOVYX Store API boundary", () => {
           priceMinorUnits: "125000",
           stockQuantity: 2
         });
+        return "created";
       })
     } as unknown as RinovyxSellerStoreCapabilityPort;
     const principal = await createTestPrincipal({
@@ -425,11 +436,12 @@ describe("RINOVYX Store API boundary", () => {
     const sellerStoreCapability = {
       readProfile: vi.fn(async () => null),
       readProducts: vi.fn(async () => []),
-      archiveProduct: vi.fn(async (_transaction: unknown, _principal: unknown, productId: string, archived: boolean) => {
-        order.push("core-product-archive");
+      archiveProduct: vi.fn(async (_transaction: unknown, _principal: unknown, productId: string, archived: boolean, activeProductLimit: number) => {
+        order.push("store-locked", "product-locked", "core-product-archive");
         expect(productId).toBe("00000000-0000-4000-8000-000000000101");
         expect(archived).toBe(true);
-        return true;
+        expect(activeProductLimit).toBeGreaterThan(0);
+        return "updated" as const;
       })
     } as unknown as RinovyxSellerStoreCapabilityPort;
     const principal = await createTestPrincipal({
@@ -529,6 +541,80 @@ describe("RINOVYX Store API boundary", () => {
     expect(sellerStoreCapability.updateProduct).toHaveBeenCalledOnce();
     expect(order.indexOf("membership-verified")).toBeLessThan(order.indexOf("core-product-update"));
     expect(order).toEqual(["membership-verified", "suspension-checked", "core-product-update", "audit-written"]);
+    expect(releaseCount).toBe(1);
+  });
+
+  it("reads currency precision through Core before converting a product price update", async () => {
+    const order: string[] = [];
+    let releaseCount = 0;
+    const client = {
+      async query(sql: string) {
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          order.push("membership-verified");
+          return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000010",
+            role: "owner",
+            generation: 1,
+            version: "1"
+          }], rowCount: 1 };
+        }
+        if (sql.includes("infinyx_get_active_merchant_suspension")) {
+          order.push("suspension-checked");
+          return { rows: [], rowCount: 0 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
+          order.push("audit-written");
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000099" }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release() { releaseCount += 1; }
+    };
+    const pool = {
+      connect: async () => client,
+      query: async () => ({ rows: [], rowCount: 0 })
+    };
+    const sellerStoreCapability = {
+      readProductCurrencyExponent: vi.fn(async () => {
+        order.push("core-currency-read");
+        return 0;
+      }),
+      updateProduct: vi.fn(async (_transaction: unknown, _principal: unknown, productId: string, updates: readonly { field: string; value: string | null }[]) => {
+        order.push("core-product-update");
+        expect(productId).toBe("00000000-0000-4000-8000-000000000101");
+        expect(updates).toEqual([{ field: "priceMinorUnits", value: "125000" }]);
+        return true;
+      })
+    } as unknown as RinovyxSellerStoreCapabilityPort;
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-product-price-update-api-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(pool as never, sellerStoreCapability));
+
+    const response = await request(app)
+      .patch("/store/products/00000000-0000-4000-8000-000000000101")
+      .query({ tenantId: "tenant-a" })
+      .send({ price: "125000" });
+
+    expect(response.status).toBe(200);
+    expect(sellerStoreCapability.readProductCurrencyExponent).toHaveBeenCalledOnce();
+    expect(sellerStoreCapability.updateProduct).toHaveBeenCalledOnce();
+    expect(order).toEqual([
+      "membership-verified",
+      "suspension-checked",
+      "core-currency-read",
+      "core-product-update",
+      "audit-written"
+    ]);
     expect(releaseCount).toBe(1);
   });
 
@@ -878,4 +964,68 @@ describe("RINOVYX Store API boundary", () => {
     expect(list.status).toBe(400);
     expect(list.body).toEqual({ error: "invalid_include_archived" });
   });
+
+  it("fails closed for seller-store reads when the Core capability is unavailable after tenant authorization", async () => {
+    const client = {
+      async query<Row>(sql: string) {
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000010",
+            role: "owner",
+            status: "active",
+            generation: 1,
+            version: "1"
+          } as Row], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 0 };
+      },
+      release() {}
+    };
+    const pool = {
+      connect: async () => client,
+      async query<Row>() { return { rows: [] as Row[], rowCount: 0 }; }
+    };
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-store-core-unavailable-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(pool as never));
+
+    const previousDomain = process.env.RINOVYX_BASE_DOMAIN;
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    try {
+      const tenant = { tenantId: "tenant-a" };
+      const productId = "00000000-0000-4000-8000-000000000002";
+      const responses = await Promise.all([
+        request(app).get("/store/profile").query(tenant),
+        request(app).get("/store/products").query(tenant),
+        request(app).post("/store/products").query(tenant)
+          .send({ name: "New item", price: "125000", categoryCode: "apparel", stockQuantity: 1 }),
+        request(app).get("/store/storefront").query(tenant),
+        request(app).patch("/store/profile").query(tenant).send({ name: "Updated Store" }),
+        request(app).patch(`/store/products/${productId}`).query(tenant).send({ name: "Updated Product" }),
+        request(app).patch(`/store/products/${productId}/archive`).query(tenant).send({ archived: true }),
+        request(app).patch("/store/storefront").query(tenant).send({ slug: "pilot-store" }),
+        request(app).post("/store/storefront/publish").query(tenant).send({}),
+        request(app).post("/store/storefront/unpublish").query(tenant).send({})
+      ]);
+
+      for (const response of responses) {
+        expect(response.status).toBe(503);
+        expect(response.body).toEqual({ error: "seller_store_capability_unavailable" });
+      }
+    } finally {
+      if (previousDomain === undefined) delete process.env.RINOVYX_BASE_DOMAIN;
+      else process.env.RINOVYX_BASE_DOMAIN = previousDomain;
+    }
+  });
+
 });

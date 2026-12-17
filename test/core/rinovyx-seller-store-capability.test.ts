@@ -7,7 +7,8 @@ import {
   withTenantTransaction,
   type SqlQueryResult,
   type TenantSqlClient,
-  type TenantSqlPool
+  type TenantSqlPool,
+  TenantPersistenceError
 } from "../../src/persistence/tenant-transaction.js";
 
 const principal = await createTestPrincipal({
@@ -18,7 +19,7 @@ const principal = await createTestPrincipal({
   tenantId: "tenant-a"
 });
 
-function database() {
+function database(options: { archivedAt?: Date | null; activeCount?: number; unclassifiedCount?: number | string } = {}) {
   const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
   let releaseCount = 0;
   const profile = {
@@ -54,7 +55,7 @@ function database() {
         return { rows: [{ policy_version: "pilot-2026-12-v3" } as Row], rowCount: 1 };
       }
       if (sql.includes("count(*) FILTER (WHERE category_code IS NULL)")) {
-        return { rows: [{ active_count: 2, unclassified_count: 0 } as Row], rowCount: 1 };
+        return { rows: [{ active_count: options.activeCount ?? 2, unclassified_count: options.unclassifiedCount ?? 0 } as Row], rowCount: 1 };
       }
       if (sql.includes("UPDATE tenants SET storefront_slug")) {
         return { rows: [{ storefront_slug: "pilot-store" } as Row], rowCount: 1 };
@@ -74,6 +75,15 @@ function database() {
       }
       if (sql.includes("FROM tenants WHERE id = $1")) {
         return { rows: [profile as Row], rowCount: 1 };
+      }
+      if (sql.includes("SELECT id FROM tenants WHERE id = $1 FOR UPDATE")) {
+        return { rows: [{ id: "tenant-a" } as Row], rowCount: 1 };
+      }
+      if (sql.includes("SELECT archived_at FROM products")) {
+        return { rows: [{ archived_at: options.archivedAt ?? null } as Row], rowCount: 1 };
+      }
+      if (sql.includes("count(*) AS active_count FROM products")) {
+        return { rows: [{ active_count: options.activeCount ?? 2 } as Row], rowCount: 1 };
       }
       if (sql.includes("UPDATE tenants SET")) {
         return { rows: [{ id: "tenant-a" } as Row], rowCount: 1 };
@@ -287,6 +297,24 @@ describe("RINOVYX Core seller-store capability", () => {
     ).rejects.toBeInstanceOf(RinovyxSellerStoreCapabilityUnavailableError);
   });
 
+  it("preserves bigint product counts when validating storefront publication", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database({ activeCount: 2_147_483_648, unclassifiedCount: "0" });
+
+    const published = await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.publishStorefront(transaction, principal)
+    );
+
+    expect(published).toEqual({ outcome: "published", slug: "pilot-store" });
+    const countQuery = db.calls.find(call => call.sql.includes("count(*) FILTER (WHERE category_code IS NULL)"));
+    expect(countQuery?.sql).not.toContain("::int");
+    await core.stop();
+  });
+
   it("reads the bounded product catalogue using the live tenant transaction", async () => {
     const core = new CoreEngine();
     const capability = createRinovyxSellerStoreCapability();
@@ -318,6 +346,89 @@ describe("RINOVYX Core seller-store capability", () => {
     await core.stop();
   });
 
+  it("reads currency and active product capacity under the tenant lock", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database();
+
+    const result = await withTenantTransaction(
+      db.pool,
+      principal,
+      "tenant-a",
+      transaction => capability.port.readProductCreationContext(transaction, principal, 3)
+    );
+
+    expect(result).toEqual({
+      outcome: "ready",
+      currency_code: "IRR",
+      currency_minor_unit_exponent: 0,
+      active_product_count: 2
+    });
+    expect(db.calls.some(call => call.sql.includes("FROM tenants WHERE id = $1 FOR UPDATE"))).toBe(true);
+    expect(db.calls.some(call => call.sql.includes("count(*) AS active_count FROM products"))).toBe(true);
+    await core.stop();
+  });
+
+  it("enforces the active-product limit inside the locked Core capability", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database({ activeCount: 3 });
+
+    const result = await withTenantTransaction(
+      db.pool, principal, "tenant-a",
+      transaction => capability.port.readProductCreationContext(transaction, principal, 3)
+    );
+
+    expect(result).toEqual({ outcome: "capacity_reached", active_product_count: 3 });
+    expect(db.calls.some(call => call.sql.includes("FROM tenants WHERE id = $1 FOR UPDATE"))).toBe(true);
+    await core.stop();
+  });
+
+  it("fails closed when the active product count exceeds JavaScript safe integer precision", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database({ activeCount: Number.MAX_SAFE_INTEGER + 1 });
+
+    await expect(withTenantTransaction(
+      db.pool, principal, "tenant-a",
+      transaction => capability.port.readProductCreationContext(transaction, principal, 20)
+    )).rejects.toThrow(TenantPersistenceError);
+
+    await core.stop();
+  });
+
+  it("reads product currency precision through the live tenant capability", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database();
+
+    const exponent = await withTenantTransaction(
+      db.pool,
+      principal,
+      "tenant-a",
+      transaction => capability.port.readProductCurrencyExponent(transaction, principal)
+    );
+
+    expect(exponent).toBe(0);
+    expect(db.calls.some(call =>
+      call.sql === "SELECT currency_minor_unit_exponent FROM tenants WHERE id = $1 FOR UPDATE" &&
+      call.values?.[0] === "tenant-a"
+    )).toBe(true);
+    await core.stop();
+  });
+
   it("archives products using the tenant derived from the live transaction", async () => {
     const core = new CoreEngine();
     const capability = createRinovyxSellerStoreCapability();
@@ -331,16 +442,38 @@ describe("RINOVYX Core seller-store capability", () => {
       db.pool,
       principal,
       "tenant-a",
-      transaction => capability.port.archiveProduct(transaction, principal, productId, true)
+      transaction => capability.port.archiveProduct(transaction, principal, productId, true, 10)
     );
 
-    expect(archived).toBe(true);
+    expect(archived).toBe("updated");
     const query = db.calls.find(call => call.sql.includes("UPDATE products") && call.sql.includes("archived_at = CASE"));
     expect(query?.sql).toContain("archived_at = CASE WHEN $1::boolean");
     expect(query?.sql).toContain("WHERE tenant_id = $2 AND product_id = $3::uuid");
     expect(query?.values).toEqual([true, "tenant-a", productId]);
     expect(db.releaseCount).toBe(1);
 
+    await core.stop();
+  });
+
+  it("refuses to restore an archived product when tenant capacity is exhausted", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database({ archivedAt: new Date("2026-12-16T08:00:00.000Z"), activeCount: 10 });
+    const productId = "00000000-0000-4000-8000-000000000101";
+
+    const outcome = await withTenantTransaction(
+      db.pool,
+      principal,
+      "tenant-a",
+      transaction => capability.port.archiveProduct(transaction, principal, productId, false, 10)
+    );
+
+    expect(outcome).toBe("capacity_reached");
+    expect(db.calls.some(call => call.sql.includes("UPDATE products") && call.sql.includes("archived_at = CASE"))).toBe(false);
+    expect(db.releaseCount).toBe(1);
     await core.stop();
   });
 
@@ -361,7 +494,7 @@ describe("RINOVYX Core seller-store capability", () => {
         categoryCode: "decor_handicrafts_art",
         priceMinorUnits: "125000",
         stockQuantity: 0
-      })
+      }, 10)
     );
 
     const insert = db.calls.find(call => call.sql.includes("INSERT INTO products"));
@@ -376,6 +509,31 @@ describe("RINOVYX Core seller-store capability", () => {
     ]);
     expect(db.releaseCount).toBe(1);
 
+    await core.stop();
+  });
+
+  it("refuses product creation at the capacity boundary inside Core", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database({ activeCount: 10 });
+
+    const outcome = await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.createProduct(transaction, principal, "00000000-0000-4000-8000-000000000103", {
+        name: "Capacity item",
+        description: null,
+        sku: null,
+        categoryCode: "decor_handicrafts_art",
+        priceMinorUnits: "100",
+        stockQuantity: null
+      }, 10)
+    );
+
+    expect(outcome).toBe("capacity_reached");
+    expect(db.calls.some(call => call.sql.includes("INSERT INTO products"))).toBe(false);
+    expect(db.calls.some(call => call.sql.includes("INSERT INTO rinovyx_inventory_events"))).toBe(false);
     await core.stop();
   });
 
@@ -399,7 +557,8 @@ describe("RINOVYX Core seller-store capability", () => {
           categoryCode: null,
           priceMinorUnits: "0",
           stockQuantity: null
-        }
+        },
+        10
       )
     );
 
@@ -428,6 +587,10 @@ describe("RINOVYX Core seller-store capability", () => {
     );
 
     expect(updated).toBe(true);
+    const tenantLockIndex = db.calls.findIndex(call => call.sql.includes("SELECT id FROM tenants WHERE id = $1 FOR UPDATE"));
+    const productUpdateIndex = db.calls.findIndex(call => call.sql.includes("UPDATE products SET"));
+    expect(tenantLockIndex).toBeGreaterThanOrEqual(0);
+    expect(productUpdateIndex).toBeGreaterThan(tenantLockIndex);
     const query = db.calls.find(call => call.sql.includes("UPDATE products SET"));
     expect(query?.sql).toContain("WHERE tenant_id = $4");
     expect(query?.sql).toContain("product_id = $5::uuid");

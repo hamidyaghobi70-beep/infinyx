@@ -575,29 +575,16 @@ export function createRinovyxStoreRouter(
       execute: async transaction => {
         // Serialize product creation/restoration per tenant so concurrent
         // requests cannot exceed the active-product entitlement.
-        const stores = await transaction.query<{
-          id: string;
-          currency_code: string | null;
-          currency_minor_unit_exponent: number | null;
-        }>(
-          "SELECT id, currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1 FOR UPDATE",
-          [tenantId]
-        );
-        const store = stores[0];
-        if (!store) return { outcome: "not_found" as const };
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
         const productLimit = getActiveProductLimit(
           tenantId,
           process.env.RINOVYX_PILOT_STORE_IDS
         );
-        const activeProducts = await transaction.query<{ active_count: number | string }>(
-          "SELECT count(*)::int AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
-          [tenantId]
+        const creationContext = await sellerStoreCapability.readProductCreationContext(
+          transaction, principal, productLimit
         );
-        const activeCount = Number(activeProducts[0]?.active_count ?? 0);
-        if (!Number.isSafeInteger(activeCount) || activeCount < 0) {
-          throw new TenantPersistenceError();
-        }
-        if (activeCount >= productLimit) {
+        if (!creationContext) return { outcome: "not_found" as const };
+        if (creationContext.outcome === "capacity_reached") {
           await recordSecurityAuditEvent(auditSink, {
             type: "privileged.action",
             outcome: "denied",
@@ -608,12 +595,11 @@ export function createRinovyxStoreRouter(
           }, transaction);
           return { outcome: "capacity_reached" as const, productLimit };
         }
-        if (!store.currency_code || store.currency_minor_unit_exponent === null) {
+        if (!creationContext.currency_code || creationContext.currency_minor_unit_exponent === null) {
           return { outcome: "currency_required" as const };
         }
-        const priceMinor = parseAmountToMinorUnits(body.price, store.currency_minor_unit_exponent);
+        const priceMinor = parseAmountToMinorUnits(body.price, creationContext.currency_minor_unit_exponent);
         if (priceMinor === null) return { outcome: "invalid_price" as const };
-        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
         const product: RinovyxSellerProductCreate = {
           name,
           description,
@@ -622,7 +608,20 @@ export function createRinovyxStoreRouter(
           priceMinorUnits: priceMinor.toString(),
           stockQuantity
         };
-        await sellerStoreCapability.createProduct(transaction, principal, productId, product);
+        const createOutcome = await sellerStoreCapability.createProduct(
+          transaction, principal, productId, product, productLimit
+        );
+        if (createOutcome === "capacity_reached") {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action",
+            outcome: "denied",
+            correlationId,
+            actorUserId: principal.userId,
+            tenantId,
+            resourceType: "product.capacity"
+          }, transaction);
+          return { outcome: "capacity_reached" as const, productLimit };
+        }
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
@@ -735,20 +734,14 @@ export function createRinovyxStoreRouter(
       permission: "product.update",
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
         if (Object.hasOwn(body, "price")) {
-          const stores = await transaction.query<{
-            currency_minor_unit_exponent: number | null;
-          }>(
-            "SELECT currency_minor_unit_exponent FROM tenants WHERE id = $1",
-            [tenantId]
-          );
-          const exponent = stores[0]?.currency_minor_unit_exponent;
-          if (exponent === null || exponent === undefined) return "currency_required" as const;
+          const exponent = await sellerStoreCapability.readProductCurrencyExponent(transaction, principal);
+          if (exponent === null) return "currency_required" as const;
           const priceMinor = parseAmountToMinorUnits(body.price, exponent);
           if (priceMinor === null) return "invalid_price" as const;
           pushUpdate("price_minor_units", priceMinor.toString());
         }
-        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
         const updated = await sellerStoreCapability.updateProduct(
           transaction,
           principal,
@@ -804,52 +797,31 @@ export function createRinovyxStoreRouter(
       permission: "product.update",
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        // Use the same tenant-row lock order as creation to serialize restores.
-        const stores = await transaction.query<{ id: string }>(
-          "SELECT id FROM tenants WHERE id = $1 FOR UPDATE",
-          [tenantId]
-        );
-        if (stores.length !== 1) return "not_found" as const;
-        const current = await transaction.query<{ archived_at: Date | string | null }>(
-          `SELECT archived_at FROM products
-            WHERE tenant_id = $1 AND product_id = $2::uuid
-            FOR UPDATE`,
-          [tenantId, productId]
-        );
-        if (current.length !== 1) return "not_found" as const;
-        if (!archived && current[0]!.archived_at !== null) {
-          const productLimit = getActiveProductLimit(
-            tenantId,
-            process.env.RINOVYX_PILOT_STORE_IDS
-          );
-          const activeProducts = await transaction.query<{ active_count: number | string }>(
-            "SELECT count(*)::int AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
-            [tenantId]
-          );
-          const activeCount = Number(activeProducts[0]?.active_count ?? 0);
-          if (!Number.isSafeInteger(activeCount) || activeCount < 0) {
-            throw new TenantPersistenceError();
-          }
-          if (activeCount >= productLimit) {
-            await recordSecurityAuditEvent(auditSink, {
-              type: "privileged.action",
-              outcome: "denied",
-              correlationId,
-              actorUserId: principal.userId,
-              tenantId,
-              resourceType: "product.capacity",
-              resourceId: productId
-            }, transaction);
-            return "capacity_reached" as const;
-          }
-        }
         if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
-        const updated = await sellerStoreCapability.archiveProduct(
+        const productLimit = getActiveProductLimit(
+          tenantId,
+          process.env.RINOVYX_PILOT_STORE_IDS
+        );
+        const archiveResult = await sellerStoreCapability.archiveProduct(
           transaction,
           principal,
           productId,
-          archived
+          archived,
+          productLimit
         );
+        if (archiveResult === "capacity_reached") {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action",
+            outcome: "denied",
+            correlationId,
+            actorUserId: principal.userId,
+            tenantId,
+            resourceType: "product.capacity",
+            resourceId: productId
+          }, transaction);
+          return "capacity_reached" as const;
+        }
+        const updated = archiveResult === "updated";
         if (!updated) return "not_found" as const;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
