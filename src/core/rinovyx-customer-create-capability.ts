@@ -73,7 +73,7 @@ export function createRinovyxCustomerCreateCapability(): {
       let campaignId: string | null = null;
       if (input.sourceCode !== null) {
         // Serialize attributed acquisition against suspension enforcement.
-        // Manual customer records remain available while suspended.
+        // The outer authorization boundary enforces merchant suspension for customer.create; this lock also serializes campaign attribution.
         await transaction.query(
           "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
           ["rinovyx-service:" + context.tenantId]
