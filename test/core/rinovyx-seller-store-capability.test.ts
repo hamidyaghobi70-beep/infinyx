@@ -525,6 +525,10 @@ describe("RINOVYX Core seller-store capability", () => {
     );
 
     expect(updated).toBe(true);
+    const tenantLockIndex = db.calls.findIndex(call => call.sql.includes("SELECT id FROM tenants WHERE id = $1 FOR UPDATE"));
+    const productUpdateIndex = db.calls.findIndex(call => call.sql.includes("UPDATE products SET"));
+    expect(tenantLockIndex).toBeGreaterThanOrEqual(0);
+    expect(productUpdateIndex).toBeGreaterThan(tenantLockIndex);
     const query = db.calls.find(call => call.sql.includes("UPDATE products SET"));
     expect(query?.sql).toContain("WHERE tenant_id = $4");
     expect(query?.sql).toContain("product_id = $5::uuid");
