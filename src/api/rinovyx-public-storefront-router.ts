@@ -442,7 +442,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         (value.phone !== undefined && value.phone !== null && typeof value.phone !== "string") ||
         (value.notes !== undefined && value.notes !== null && typeof value.notes !== "string") ||
         typeof value.address !== "string" || value.address !== value.address.trim() ||
-        value.address.length < 5 || value.address.length > 1000 || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(value.address) ||
+        value.address.length < 5 || value.address.length > 1000 || /[\x00-\x1f\x7f-\x9f]/u.test(value.address) ||
         (value.postalCode !== undefined && value.postalCode !== null &&
           (typeof value.postalCode !== "string" || !/^[0-9]{10}$/u.test(value.postalCode))) ||
         typeof value.phone !== "string" ||
