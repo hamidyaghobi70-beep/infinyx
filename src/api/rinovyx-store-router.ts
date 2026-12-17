@@ -640,37 +640,16 @@ export function createRinovyxStoreRouter(
         }
         const priceMinor = parseAmountToMinorUnits(body.price, store.currency_minor_unit_exponent);
         if (priceMinor === null) return { outcome: "invalid_price" as const };
-        if (sellerStoreCapability) {
-          const product: RinovyxSellerProductCreate = {
-            name,
-            description,
-            sku,
-            categoryCode,
-            priceMinorUnits: priceMinor.toString(),
-            stockQuantity
-          };
-          await sellerStoreCapability.createProduct(transaction, principal, productId, product);
-        } else {
-          await transaction.query(
-            `INSERT INTO products
-               (product_id, tenant_id, name, description, sku, category_code, price_minor_units,
-                stock_quantity, availability_status)
-             VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9)`,
-            [productId, tenantId, name, description, sku, categoryCode, priceMinor.toString(),
-             stockQuantity, stockQuantity === 0 ? "out_of_stock" : "active"]
-          );
-          if (stockQuantity !== null) {
-            await transaction.query(
-              `INSERT INTO rinovyx_inventory_events
-                 (event_id, tenant_id, product_id, actor_user_id,
-                  previous_stock_quantity, new_stock_quantity,
-                  previous_availability_status, new_availability_status, reason)
-               VALUES ($1::uuid, $2, $3::uuid, $4::uuid, NULL, $5, 'active', $6, 'seller_update')`,
-              [randomUUID(), tenantId, productId, principal.userId, stockQuantity,
-               stockQuantity === 0 ? "out_of_stock" : "active"]
-            );
-          }
-        }
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
+        const product: RinovyxSellerProductCreate = {
+          name,
+          description,
+          sku,
+          categoryCode,
+          priceMinorUnits: priceMinor.toString(),
+          stockQuantity
+        };
+        await sellerStoreCapability.createProduct(transaction, principal, productId, product);
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
