@@ -61,7 +61,7 @@ Rina is the single seller-facing AI marketing agent in RINOVYX V1. She is not a 
 | `marketing.performance_report` | Analyze seller-authorized funnel/campaign metrics | Tenant-scoped read |
 | `growth.create_link` | Create a seller-owned trackable link/QR asset | Explicit seller confirmation; existing growth API only |
 
-The registry is a target contract. A tool is not available to the model until its implementation, authorization, tests, and runtime registration are complete.
+The registry is a target contract. The authenticated read-only HTTP adapter for \`catalog.search\` is implemented at \`GET /marketing/agent/catalog-search\`, with tenant authorization, a bounded query, a 20-result limit, and audit logging. It is not yet registered as a model-callable tool. The remaining tools are not available to the model until their implementation, authorization, tests, and runtime registration are complete.
 
 ## Acceptance tests
 
@@ -79,12 +79,12 @@ The registry is a target contract. A tool is not available to the model until it
 
 ## Implementation order
 
-1. Introduce a tenant-scoped conversation/task API and persistence contract; keep the existing local companion route explicitly separate from the marketing agent.
-2. Extend the provider boundary from one-shot copy generation to bounded tool-calling turns with a strict typed tool registry.
-3. Implement tenant-scoped catalog search/read tools and tests.
-4. Implement a public research adapter, source normalization, citations, timeouts, and fail-closed behavior. Enable it only when a vetted provider and credentials are configured.
-5. Connect planning, drafting, performance analysis, and approved growth-link actions through the same orchestrator.
-6. Add seller-facing conversation UI and end-to-end tests, then verify cost limits and tenant isolation.
+1. Introduce a tenant-scoped conversation/task API and persistence contract; keep the existing local companion route explicitly separate from the marketing agent.\n2. Register the implemented catalog-search adapter in a typed, allowlisted model tool registry, with strict argument validation and tool-result size limits.
+3. Extend the provider boundary from one-shot copy generation to bounded tool-calling turns with a strict typed tool registry.
+4. Implement tenant-scoped catalog detail reads and tests.
+5. Implement a public research adapter, source normalization, citations, timeouts, and fail-closed behavior. Enable it only when a vetted provider and credentials are configured.
+6. Connect planning, drafting, performance analysis, and approved growth-link actions through the same orchestrator.
+7. Add seller-facing conversation UI and end-to-end tests, then verify cost limits and tenant isolation.
 
 ## Release gate
 
