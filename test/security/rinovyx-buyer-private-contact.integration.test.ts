@@ -144,7 +144,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
           "SELECT buyer_address_ciphertext FROM public.rinovyx_private_buyer_contacts WHERE tenant_id = $1 AND customer_id = $2::uuid",
           [tenantId, customerId]
         );
-        expect(contactRows.rows[0]?.buyer_address_ciphertext).toMatch(/^v1\\./u);
+        expect(contactRows.rows[0]?.buyer_address_ciphertext).toMatch(/^v1\./u);
         await client.query(
           "SELECT set_config('app.rinovyx_buyer_address_ciphertext', $1, true)",
           [contactRows.rows[0]!.buyer_address_ciphertext]
