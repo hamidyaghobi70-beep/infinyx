@@ -40,7 +40,8 @@ export interface RinovyxFollowUpUpdateField {
   readonly value: string | null;
 }
 export interface RinovyxFollowUpCapabilityPort {
-  readFollowUps(transaction: TenantTransaction, principal: AuthenticatedPrincipal, filters: RinovyxFollowUpFilters): Promise<readonly RinovyxFollowUpRecord[]>;\n  readRecoveryContext(transaction: TenantTransaction, principal: AuthenticatedPrincipal, customerId: string): Promise<RinovyxFollowUpRecoveryContext | null>;
+  readFollowUps(transaction: TenantTransaction, principal: AuthenticatedPrincipal, filters: RinovyxFollowUpFilters): Promise<readonly RinovyxFollowUpRecord[]>;
+  readRecoveryContext(transaction: TenantTransaction, principal: AuthenticatedPrincipal, customerId: string): Promise<RinovyxFollowUpRecoveryContext | null>;
   createFollowUp(transaction: TenantTransaction, principal: AuthenticatedPrincipal, input: RinovyxFollowUpCreateInput): Promise<"created" | "not_found">;
   updateFollowUp(transaction: TenantTransaction, principal: AuthenticatedPrincipal, followUpId: string, updates: readonly RinovyxFollowUpUpdateField[]): Promise<"updated" | "not_found">;
 }
