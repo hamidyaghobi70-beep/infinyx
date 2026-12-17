@@ -49,10 +49,10 @@ try {
     const sellerStoreCapability = createRinovyxSellerStoreCapability();
     const orderReadCapability = createRinovyxOrderReadCapability();
     const orderDraftCapability = createRinovyxOrderDraftCapability();
-    const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability();
     const orderInventoryCapability = createRinovyxOrderInventoryCapability();
-    const orderPaymentReceiptCapability = createRinovyxOrderPaymentReceiptCapability();
     const orderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
+    const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(orderStateTransitionCapability.port);
+    const orderPaymentReceiptCapability = createRinovyxOrderPaymentReceiptCapability();
     const marketingAgentCapability = createRinovyxMarketingAgentCapability(
       RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER
     );
