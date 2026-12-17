@@ -14,6 +14,7 @@ import type { RinovyxOrderFulfillmentCapabilityPort } from "../core/rinovyx-orde
 import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../core/rinovyx-order-payment-receipt-capability.js";
 import type { RinovyxOrderStateTransitionCapabilityPort } from "../core/rinovyx-order-state-transition-capability.js";
+import type { RinovyxOrderCaseCapabilityPort } from "../core/rinovyx-order-case-capability.js";
 import type { RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
 import type { RinovyxMarketingAnalyticsCapabilityPort } from "../core/rinovyx-marketing-analytics-capability.js";
 import type { RinovyxMarketingRecoveryCapabilityPort } from "../core/rinovyx-marketing-recovery-capability.js";
@@ -35,6 +36,8 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
   readonly orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort;
   /** Core-lifecycle-owned canonical order status state machine. */
   readonly orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort;
+  /** Core-owned seller order-case reads and structured responses. */
+  readonly orderCaseCapability?: RinovyxOrderCaseCapabilityPort;
   /** Core-lifecycle-owned Smart Marketing Agent execution capability. */
   readonly marketingAgentCapability?: RinovyxMarketingAgentCapabilityPort;
   /** Core-lifecycle-owned deterministic marketing analytics capability. */
@@ -68,7 +71,8 @@ export async function createRinovyxAuthenticatedApiApp(
     options.marketingAnalyticsCapability,
     options.marketingRecoveryCapability,
     options.orderPaymentReceiptCapability,
-    options.orderStateTransitionCapability
+    options.orderStateTransitionCapability,
+    options.orderCaseCapability
   );
   router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();
