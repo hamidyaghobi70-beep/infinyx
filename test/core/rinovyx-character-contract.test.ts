@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveRinovyxCanonicalPersona } from "../../src/core/rinovyx-marketing-persona.js";
+import { isRinovyxHamidPersona, resolveRinovyxCanonicalPersona } from "../../src/core/rinovyx-marketing-persona.js";
 import {
   RINOVYX_CHARACTER_IDS,
   RINOVYX_CHARACTER_PROFILES,
@@ -60,7 +60,7 @@ describe("RINOVYX canonical character contract", () => {
     }
   });
 
-  it("keeps all historical marketing selectors on the single Rina persona", () => {
+  it("does not expose a parallel Hamid marketing persona in V1", () => {\n    for (const selector of ["hamid", "ario", "rina", "hanieh", "hana", "haniyeh"] as const) {\n      expect(isRinovyxHamidPersona(selector)).toBe(false);\n    }\n  });\n\n  it("keeps all historical marketing selectors on the single Rina persona", () => {
     for (const selector of ["hamid", "hanieh", "rina", "ario", "hana", "haniyeh"] as const) {
       expect(resolveRinovyxCanonicalPersona(selector)).toBe("rina");
     }
