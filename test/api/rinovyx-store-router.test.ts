@@ -900,16 +900,6 @@ describe("RINOVYX Store API boundary", () => {
             version: "1"
           } as Row], rowCount: 1 };
         }
-        if (sql.includes("SELECT id, currency_code, currency_minor_unit_exponent FROM tenants")) {
-          return { rows: [{
-            id: "tenant-a",
-            currency_code: "IRR",
-            currency_minor_unit_exponent: 0
-          } as Row], rowCount: 1 };
-        }
-        if (sql.includes("SELECT count(*)::int AS active_count FROM products")) {
-          return { rows: [{ active_count: 0 } as Row], rowCount: 1 };
-        }
         return { rows: [], rowCount: 0 };
       },
       release() {}
