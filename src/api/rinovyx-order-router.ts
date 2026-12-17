@@ -746,7 +746,7 @@ export function createRinovyxOrderRouter(
             const reservation = await orderInventoryCapability.reserveOrderInventory(tx, principal, orderId);
             if (reservation !== "reserved") return reservation;
             const confirmation = await orderStateTransitionCapability.transitionOrder(tx, principal, orderId, "confirm");
-            if (confirmation !== "updated") return confirmation;
+            if (confirmation !== "updated") throw new TenantPersistenceError();
             stateTransitioned = true;
             const financialSnapshotId = randomUUID();
             if (order.order_origin === "storefront") {
@@ -798,7 +798,10 @@ export function createRinovyxOrderRouter(
           const result = stateTransitioned
             ? "updated" as const
             : await orderStateTransitionCapability.transitionOrder(tx, principal, orderId, action);
-          if (result !== "updated") return result;
+          if (result !== "updated") {
+            if (action === "cancel") throw new TenantPersistenceError();
+            return result;
+          }
           await recordSecurityAuditEvent(auditSink, {
             type: "privileged.action", outcome: "succeeded", correlationId,
             actorUserId: principal.userId, tenantId, resourceType: "order", resourceId: orderId
