@@ -97,21 +97,19 @@ export function createRinovyxGrowthReadCapability(): {
     async readLinks(transaction, principal) {
       assertActive();
       const tenantId = verifiedTenant(transaction, principal);
-      const [rows, stores] = await Promise.all([
-        transaction.query<RinovyxGrowthLinkRecord>(
-          `SELECT link_id::text AS link_id, link_code, link_kind, channel,
-                  product_id::text AS product_id, campaign_code, disabled_at, expires_at, created_at
-             FROM rinovyx_growth_links
-            WHERE tenant_id = $1
-            ORDER BY created_at DESC, link_id DESC
-            LIMIT 100`,
-          [tenantId]
-        ),
-        transaction.query<{ storefront_slug: string | null; storefront_status: string }>(
-          "SELECT storefront_slug, storefront_status FROM tenants WHERE id = $1",
-          [tenantId]
-        )
-      ]);
+      const rows = await transaction.query<RinovyxGrowthLinkRecord>(
+        `SELECT link_id::text AS link_id, link_code, link_kind, channel,
+                product_id::text AS product_id, campaign_code, disabled_at, expires_at, created_at
+           FROM rinovyx_growth_links
+          WHERE tenant_id = $1
+          ORDER BY created_at DESC, link_id DESC
+          LIMIT 100`,
+        [tenantId]
+      );
+      const stores = await transaction.query<{ storefront_slug: string | null; storefront_status: string }>(
+        "SELECT storefront_slug, storefront_status FROM tenants WHERE id = $1",
+        [tenantId]
+      );
       return { rows, slug: stores[0]?.storefront_slug ?? null };
     }
   });
