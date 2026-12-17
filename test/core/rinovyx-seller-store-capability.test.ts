@@ -18,7 +18,7 @@ const principal = await createTestPrincipal({
   tenantId: "tenant-a"
 });
 
-function database() {
+function database(options: { archivedAt?: Date | null; activeCount?: number } = {}) {
   const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
   let releaseCount = 0;
   const profile = {
@@ -79,10 +79,10 @@ function database() {
         return { rows: [{ id: "tenant-a" } as Row], rowCount: 1 };
       }
       if (sql.includes("SELECT archived_at FROM products")) {
-        return { rows: [{ archived_at: null } as Row], rowCount: 1 };
+        return { rows: [{ archived_at: options.archivedAt ?? null } as Row], rowCount: 1 };
       }
       if (sql.includes("count(*)::int AS active_count FROM products")) {
-        return { rows: [{ active_count: 2 } as Row], rowCount: 1 };
+        return { rows: [{ active_count: options.activeCount ?? 2 } as Row], rowCount: 1 };
       }
       if (sql.includes("UPDATE tenants SET")) {
         return { rows: [{ id: "tenant-a" } as Row], rowCount: 1 };
@@ -350,6 +350,28 @@ describe("RINOVYX Core seller-store capability", () => {
     expect(query?.values).toEqual([true, "tenant-a", productId]);
     expect(db.releaseCount).toBe(1);
 
+    await core.stop();
+  });
+
+  it("refuses to restore an archived product when tenant capacity is exhausted", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database({ archivedAt: new Date("2026-12-16T08:00:00.000Z"), activeCount: 10 });
+    const productId = "00000000-0000-4000-8000-000000000101";
+
+    const outcome = await withTenantTransaction(
+      db.pool,
+      principal,
+      "tenant-a",
+      transaction => capability.port.archiveProduct(transaction, principal, productId, false, 10)
+    );
+
+    expect(outcome).toBe("capacity_reached");
+    expect(db.calls.some(call => call.sql.includes("UPDATE products") && call.sql.includes("archived_at = CASE"))).toBe(false);
+    expect(db.releaseCount).toBe(1);
     await core.stop();
   });
 
