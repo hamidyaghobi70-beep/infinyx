@@ -232,6 +232,34 @@ describe("RINOVYX Core order state transition capability", () => {
     await core.stop();
   });
 
+  it("validates confirmation preflight in Core and preserves storefront acknowledgement", async () => {
+    const { core, transition } = await startCapability();
+    const makePool = (found: boolean, status: string, origin: string | null, hasItems: boolean): TenantSqlPool => {
+      const client: TenantSqlClient = {
+        async query<Row>(sql: string): Promise<SqlQueryResult<Row>> {
+          if (sql.includes("infinyx_get_current_tenant_membership")) return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000010", role: "owner", status: "active", generation: 1, version: "1"
+          } as Row], rowCount: 1 };
+          if (sql.includes("FROM orders") && sql.includes("order_origin")) return found
+            ? { rows: [{ status, order_origin: origin } as Row], rowCount: 1 } : { rows: [], rowCount: 0 };
+          if (sql.includes("FROM order_items")) return { rows: hasItems ? [{ present: true } as Row] : [], rowCount: hasItems ? 1 : 0 };
+          return { rows: [], rowCount: 1 };
+        }, release() {}
+      };
+      return { async connect() { return client; } };
+    };
+    const run = (pool: TenantSqlPool, acknowledged: boolean) => withTenantTransaction(pool, principal, tenantId, tx =>
+      transition.port.validateOrderConfirmation(tx, principal, orderId, acknowledged)
+    );
+    expect(await run(makePool(false, "draft", "storefront", true), true)).toBe("not_found");
+    expect(await run(makePool(true, "confirmed", "storefront", true), true)).toBe("not_draft");
+    expect(await run(makePool(true, "draft", "storefront", true), false)).toBe("financial_scope_ack_required");
+    expect(await run(makePool(true, "draft", "storefront", false), true)).toBe("empty");
+    expect(await run(makePool(true, "draft", "storefront", true), true)).toBe("ready");
+    expect(await run(makePool(true, "draft", "merchant_panel", true), false)).toBe("ready");
+    await core.stop();
+  });
+
   it("creates an immutable tenant-bound financial snapshot through Core", async () => {
     const { core, transition } = await startCapability();
     const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
