@@ -55,7 +55,10 @@ function createCustomerPool(attributable = true, sourceForUpdate = "website") {
           }
         ], rowCount: 2 };
       }
-      if (sql.includes("UPDATE customers SET archived_at")) {\n        return { rows: [{ customer_id: "00000000-0000-4000-8000-000000000091" }], rowCount: 1 };\n      }\n      if (sql.includes("UPDATE customers SET notes")) {
+      if (sql.includes("UPDATE customers SET archived_at")) {
+        return { rows: [{ customer_id: "00000000-0000-4000-8000-000000000091" }], rowCount: 1 };
+      }
+      if (sql.includes("UPDATE customers SET notes")) {
         return { rows: [{ customer_id: "00000000-0000-4000-8000-000000000091" }], rowCount: 1 };
       }
       if (sql.includes("UPDATE customers SET record_type = 'customer'")) {
