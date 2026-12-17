@@ -225,7 +225,7 @@ export function createRinovyxRinaConversationRuntime(deps: {
       const timeout = setTimeout(() => controller.abort(), timeoutMs);
       let inputTokens = 0;
       let outputTokens = 0;
-      let lastRequestId: string | null = null;
+      const providerRequestIds: string[] = [];
       let toolCallCount = 0;
       const callIds = new Set<string>();
       try {
@@ -246,7 +246,7 @@ export function createRinovyxRinaConversationRuntime(deps: {
           inputTokens += completion.inputTokens;
           outputTokens += completion.outputTokens;
           if (inputTokens > 12_000 || outputTokens > 3_000) throw new Error("Conversation token budget exceeded");
-          lastRequestId = completion.requestId;
+          if (completion.requestId !== null) providerRequestIds.push(completion.requestId);
           const assistant = completion.message;
           const calls = assistant.tool_calls ?? [];
           if (calls.length === 0) {
@@ -288,8 +288,8 @@ export function createRinovyxRinaConversationRuntime(deps: {
         const persisted = [...prior, { role: "user" as const, content: message }, { role: "assistant" as const, content: finalReply }]
           .slice(-RINOVYX_RINA_CONVERSATION_MAX_HISTORY);
         const settled = await reservation.settle({
-          inputTokens, outputTokens, requestId: lastRequestId,
-          evidenceHash: fingerprint({ requestFingerprint, reply: finalReply, inputTokens, outputTokens, toolCallCount })
+          inputTokens, outputTokens, requestId: providerRequestIds.length === 1 ? providerRequestIds[0]! : null,
+          evidenceHash: fingerprint({ requestFingerprint, reply: finalReply, inputTokens, outputTokens, toolCallCount, providerRequestIds })
         });
         if (!settled) {
           await reservation.markUnknownOutcome().catch(() => undefined);
