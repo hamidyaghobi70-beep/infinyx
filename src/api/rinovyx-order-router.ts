@@ -17,12 +17,6 @@ import type { RinovyxOrderStateTransitionCapabilityPort } from "../core/rinovyx-
 import { RinovyxOrderStateTransitionCapabilityUnavailableError } from "../core/rinovyx-order-state-transition-capability.js";
 
 type OrderStatus = "draft" | "confirmed" | "fulfilled" | "cancelled";
-interface ProductSnapshotRow {
-  readonly product_id: string;
-  readonly name: string;
-  readonly sku: string | null;
-  readonly price_minor_units: string;
-}
 interface OrderRow {
   readonly order_id: string;
   readonly customer_id: string | null;
@@ -48,7 +42,6 @@ interface OrderRow {
 interface ItemInput { productId: string; quantity: number; }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
-const MAX_MINOR_DIGITS = 15;
 
 function tenantIdFrom(request: Request, response: Response): string | null {
   const value = request.query.tenantId;
@@ -124,9 +117,6 @@ function fail(response: Response, error: unknown): void {
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
-}
-function maxMinor(exponent: number): bigint {
-  return (10n ** BigInt(MAX_MINOR_DIGITS) * (10n ** BigInt(exponent))) - 1n;
 }
 
 /** Tenant-scoped Order API. Draft-only edits; confirmation freezes item snapshots and totals. */
