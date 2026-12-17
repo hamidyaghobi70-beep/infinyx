@@ -41,7 +41,7 @@ async function principal() {
 }
 
 describe("RINOVYX growth read Core capability", () => {
-  it("executes attribution, referral and link reads within the verified tenant transaction", async () => {
+  it("executes ordered attribution, referral and link reads within the verified tenant transaction", async () => {
     const actor = await principal();
     const { pool, calls } = createPool();
     const capability = createRinovyxGrowthReadCapability();
