@@ -214,3 +214,36 @@ Immediate next work:
 **Production activation authorization:** NOT GRANTED  
 **Finance rates finalized by this document:** NO  
 **VIP dates/benefits finalized by this document:** NO
+
+
+## 14. Mandatory seller orientation before entering the panel
+
+Before a new seller can enter the operational seller panel for the first time, provide a dedicated onboarding step titled **«راهنمای فروشگاه من و مسیر رشد آن»**. The seller must be able to read the complete, plain-language explanation, review the applicable seller terms and commission policy, and explicitly acknowledge them before continuing. Do not hide material terms in marketing copy or imply guaranteed customers or guaranteed sales.
+
+The orientation should explain, in seller-centered language:
+
+1. **My online shop:** the seller receives a dedicated storefront, product pages, a shareable store link and a QR code when available.
+2. **The shared marketplace:** customers who arrive at this store may also discover other stores and products in the RINOVYX marketplace. The seller remains clearly identified as the responsible seller for their own products and fulfilment.
+3. **Free panel and commission:** the seller panel has no mandatory subscription for the pilot. The applicable commission, what counts as an attributed sale, payment timing, refunds/complaints and seller responsibilities must be shown plainly before acceptance.
+4. **My store's marketing assistant:** describe the currently available capabilities accurately. Use the seller-facing phrase «بازاریاب فروشگاه من» where suitable. Do not describe unbuilt capabilities as available, promise a sales result, or frame future capability development as a defect in the platform.
+5. **Store growth levels:** explain that the store's growth path may include levels such as VIP 1, VIP 2 and later levels. Progress is assessed against published, understandable criteria that may include sustained meaningful activity, catalogue quality, responsible order handling, policy compliance and verified performance. Do not say that sales alone guarantee an upgrade, and do not publish level benefits until they are real and available.
+6. **Sharing my store:** show practical examples for sharing the seller's own store link: Instagram bio, story link sticker, posts/reels (with “link in bio” where appropriate), customer messages where permitted, other business profiles and QR materials.
+7. **RINOVYX updates:** invite the seller to follow the official RINOVYX Instagram account for marketplace news, tips and feature announcements. Provide the verified official profile link once confirmed.
+
+### UX and acceptance requirements
+
+- Present this orientation as a clear, readable onboarding page or short guided sequence before the first panel entry; do not make it an unreadable wall of text.
+- Include a concise summary, expandable full explanations, and links to the actual seller agreement, privacy notice and commission policy.
+- Require an explicit acknowledgement checkbox for having read and understood the seller terms and the key commercial conditions; record the accepted policy/version and timestamp in the server-side audit record.
+- Do not treat following the Instagram account as a legally binding acceptance condition or block access based on an unverifiable follow status. Make it a prominent, friendly call to action and explain its benefit. If a future verified integration can confirm follows lawfully and reliably, reconsider only through a separate product/privacy review.
+- Allow the seller to revisit this guide from the panel at any time.
+- Do not expose the panel until mandatory identity, account and other approved activation checks have passed; reading this guide is not a substitute for KYC or seller eligibility checks.
+- Keep the wording honest: seller ownership refers to their dedicated storefront and catalogue, not ownership of the RINOVYX marketplace or its underlying infrastructure.
+
+### Suggested seller-facing opening copy
+
+**«فروشگاه آنلاین خودت را بساز و رشدش بده»**
+
+«در RINOVYX یک صفحه اختصاصی برای معرفی فروشگاه و محصولاتت داری. می‌توانی لینک فروشگاه خودت را با مشتریانت به اشتراک بگذاری و از بازارچه‌ای استفاده کنی که فروشگاه‌های کوچک و خانگی را کنار هم قرار می‌دهد. ابزارهای بازاریابی و مسیر رشد فروشگاهت بر اساس فعالیت واقعی، کیفیت ارائه محصولات و عملکردت ارزیابی می‌شوند. شرایط همکاری، کمیسیون و مسئولیت‌ها را در این راهنما بخوان؛ بعد از تأیید آن‌ها می‌توانی وارد پنلت شوی.»
+
+This copy is a starting point for UX writing, not a substitute for the full commercial/legal terms. The exact official Instagram URL must be verified before it is displayed.
