@@ -157,6 +157,78 @@ export function createRinovyxMarketingAgentRouter(
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
 
+  // Read-only catalog discovery tool for Rina. The tenant boundary is enforced
+  // by the authenticated principal, membership check, transaction scope and RLS.
+  router.get("/marketing/agent/catalog-search", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+
+    const rawQuery = request.query.q;
+    if (rawQuery !== undefined && typeof rawQuery !== "string") {
+      response.status(400).json({ error: "invalid_catalog_query" });
+      return;
+    }
+    const query = typeof rawQuery === "string" ? rawQuery.normalize("NFC").trim() : "";
+    if (query.length > 80 || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(query)) {
+      response.status(400).json({ error: "invalid_catalog_query" });
+      return;
+    }
+
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool,
+      principal,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "marketing.read",
+      audit: { sink: auditSink, correlationId },
+      execute: async tx => {
+        const rows = await tx.query<{
+          product_id: string;
+          name: string;
+          description: string | null;
+          category_code: string | null;
+          price_minor_units: string;
+          currency_code: string | null;
+          stock_quantity: number | null;
+          availability_status: "active" | "out_of_stock" | "inactive";
+          updated_at: string;
+        }>(
+          "SELECT p.product_id::text AS product_id, p.name, p.description, p.category_code, " +
+          "p.price_minor_units::text AS price_minor_units, t.currency_code, p.stock_quantity, " +
+          "p.availability_status, p.updated_at::text AS updated_at " +
+          "FROM products p JOIN tenants t ON t.id = p.tenant_id " +
+          "WHERE p.tenant_id = $1 AND p.archived_at IS NULL " +
+          "AND ($2 = '' OR position(lower($2) in lower(coalesce(p.name, '') || ' ' || coalesce(p.description, ''))) > 0) " +
+          "ORDER BY p.updated_at DESC, p.product_id ASC LIMIT 20",
+          [tenantId, query]
+        );
+        return rows.map(row => ({
+          productId: row.product_id,
+          name: row.name,
+          description: row.description,
+          categoryCode: row.category_code,
+          category: productCategoryLabel(row.category_code),
+          priceMinorUnits: row.price_minor_units,
+          currencyCode: row.currency_code,
+          stockQuantity: row.stock_quantity,
+          availabilityStatus: row.availability_status,
+          updatedAt: row.updated_at
+        }));
+      }
+    }).then(products => {
+      response.status(200).json({
+        tool: "catalog.search",
+        tenantScoped: true,
+        query,
+        limit: 20,
+        products
+      });
+    }).catch(error => fail(response, error));
+  });
+
   router.post("/marketing/agent/draft", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
