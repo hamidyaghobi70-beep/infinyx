@@ -55,6 +55,25 @@ export interface RinovyxSellerProductCreate {
   readonly stockQuantity: number | null;
 }
 
+export type RinovyxInventoryAvailability = "active" | "out_of_stock" | "inactive";
+
+export interface RinovyxSellerInventoryRecord {
+  readonly stock_quantity: number | null;
+  readonly availability_status: RinovyxInventoryAvailability;
+  readonly archived_at: Date | string | null;
+}
+
+export interface RinovyxSellerInventoryUpdate {
+  readonly stockQuantity?: number | null;
+  readonly availabilityStatus?: RinovyxInventoryAvailability;
+}
+
+export type RinovyxSellerInventoryUpdateResult =
+  | "not_found"
+  | "archived"
+  | "active_reservations"
+  | { readonly kind: "updated"; readonly inventory: Pick<RinovyxSellerInventoryRecord, "stock_quantity" | "availability_status"> };
+
 export type RinovyxSellerProductUpdateField =
   | "name"
   | "description"
@@ -151,6 +170,17 @@ export interface RinovyxSellerStoreCapabilityPort {
     transaction: TenantTransaction,
     principal: AuthenticatedPrincipal
   ): Promise<number | null>;
+  readInventory(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    productId: string
+  ): Promise<RinovyxSellerInventoryRecord | null>;
+  updateInventory(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    productId: string,
+    update: RinovyxSellerInventoryUpdate
+  ): Promise<RinovyxSellerInventoryUpdateResult>;
   /**
    * Persist a seller-created product and its initial inventory evidence using
    * the caller's already-authorized tenant transaction.
@@ -406,6 +436,98 @@ export function createRinovyxSellerStoreCapability(): {
         throw new TenantPersistenceError();
       }
       return exponent;
+    },
+    async readInventory(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      productId: string
+    ) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(productId)) {
+        throw new TypeError("productId must be a UUID.");
+      }
+      const rows = await transaction.query<RinovyxSellerInventoryRecord>(
+        `SELECT stock_quantity, availability_status, archived_at
+           FROM products WHERE tenant_id = $1 AND product_id = $2::uuid`,
+        [context.tenantId, productId]
+      );
+      return rows[0] ?? null;
+    },
+    async updateInventory(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      productId: string,
+      update: RinovyxSellerInventoryUpdate
+    ) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(productId)) {
+        throw new TypeError("productId must be a UUID.");
+      }
+      if (!update || typeof update !== "object" || Array.isArray(update)) {
+        throw new TypeError("Inventory update is invalid.");
+      }
+      const keys = Object.keys(update);
+      if (keys.length === 0 || keys.some(key => key !== "stockQuantity" && key !== "availabilityStatus")) {
+        throw new TypeError("Inventory update contains unsupported fields.");
+      }
+      if (Object.hasOwn(update, "stockQuantity") && update.stockQuantity !== null &&
+          (!Number.isSafeInteger(update.stockQuantity) || update.stockQuantity! < 0 || update.stockQuantity! > 2147483647)) {
+        throw new TypeError("Inventory stock quantity is invalid.");
+      }
+      const requestedStatus = update.availabilityStatus;
+      if (requestedStatus !== undefined &&
+          requestedStatus !== "active" && requestedStatus !== "out_of_stock" && requestedStatus !== "inactive") {
+        throw new TypeError("Inventory availability status is invalid.");
+      }
+      if (requestedStatus === "out_of_stock" && update.stockQuantity !== 0) {
+        throw new TypeError("Out-of-stock status requires zero quantity.");
+      }
+      const current = await transaction.query<RinovyxSellerInventoryRecord>(
+        `SELECT stock_quantity, availability_status, archived_at
+           FROM products WHERE tenant_id = $1 AND product_id = $2::uuid FOR UPDATE`,
+        [context.tenantId, productId]
+      );
+      const before = current[0];
+      if (!before) return "not_found" as const;
+      if (Object.hasOwn(update, "stockQuantity") && update.stockQuantity === null) {
+        const reservations = await transaction.query<{ has_active_reservations: boolean }>(
+          `SELECT EXISTS (
+             SELECT 1 FROM rinovyx_order_stock_reservations
+              WHERE tenant_id = $1 AND product_id = $2::uuid AND released_at IS NULL
+           ) AS has_active_reservations`,
+          [context.tenantId, productId]
+        );
+        if (reservations[0]?.has_active_reservations === true) return "active_reservations" as const;
+      }
+      const stock = Object.hasOwn(update, "stockQuantity") ? update.stockQuantity! : before.stock_quantity;
+      let status: RinovyxInventoryAvailability = requestedStatus ?? before.availability_status;
+      if (stock === 0 && status !== "inactive") status = "out_of_stock";
+      else if (status === "out_of_stock" && stock !== 0) status = "active";
+      if (before.archived_at !== null && status === "active") return "archived" as const;
+      const updated = await transaction.query<{
+        stock_quantity: number | null; availability_status: RinovyxInventoryAvailability;
+      }>(
+        `UPDATE products
+            SET stock_quantity = $1, availability_status = $2, updated_at = now()
+          WHERE tenant_id = $3 AND product_id = $4::uuid
+          RETURNING stock_quantity, availability_status`,
+        [stock, status, context.tenantId, productId]
+      );
+      if (updated.length !== 1) return "not_found" as const;
+      await transaction.query(
+        `INSERT INTO rinovyx_inventory_events
+           (event_id, tenant_id, product_id, actor_user_id,
+            previous_stock_quantity, new_stock_quantity,
+            previous_availability_status, new_availability_status, reason)
+         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, $9)`,
+        [randomUUID(), context.tenantId, productId, context.userId,
+         before.stock_quantity, updated[0]!.stock_quantity,
+         before.availability_status, updated[0]!.availability_status,
+         Object.hasOwn(update, "stockQuantity") ? "stock_recount" : "availability_change"]
+      );
+      return { kind: "updated" as const, inventory: updated[0]! };
     },
     async readProductCreationContext(
       transaction: TenantTransaction,
