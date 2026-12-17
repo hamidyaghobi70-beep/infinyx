@@ -340,7 +340,8 @@ describe("RINOVYX Store API boundary", () => {
       createProduct: vi.fn(async (_transaction: unknown, _principal: unknown, productId: string, product: {
         name: string; description: string | null; sku: string | null;
         categoryCode: string | null; priceMinorUnits: string; stockQuantity: number | null;
-      }) => {
+      }, activeProductLimit: number) => {
+        expect(activeProductLimit).toBe(20);
         order.push("core-product-created");
         expect(productId).toMatch(/^[0-9a-f-]{36}$/iu);
         expect(product).toEqual({
@@ -351,6 +352,7 @@ describe("RINOVYX Store API boundary", () => {
           priceMinorUnits: "125000",
           stockQuantity: 2
         });
+        return "created";
       })
     } as unknown as RinovyxSellerStoreCapabilityPort;
     const principal = await createTestPrincipal({
