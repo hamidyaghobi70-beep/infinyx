@@ -10,7 +10,7 @@ import { recordSecurityAuditEvent } from "../security/security-audit.js";
 import { decryptBuyerContactField } from "../security/rinovyx-buyer-contact-encryption.js";
 import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
 import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draft-capability.js";
-import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
+import { RinovyxOrderInventoryCapabilityUnavailableError, type RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../core/rinovyx-order-payment-receipt-capability.js";
 import { RinovyxOrderPaymentReceiptCapabilityUnavailableError } from "../core/rinovyx-order-payment-receipt-capability.js";
 import type { RinovyxOrderStateTransitionCapabilityPort } from "../core/rinovyx-order-state-transition-capability.js";
@@ -110,7 +110,10 @@ function formatMinor(value: string, exponent: number): string {
   return `${minor / scale}.${(minor % scale).toString().padStart(exponent, "0")}`;
 }
 function fail(response: Response, error: unknown): void {
-  if (error instanceof RinovyxOrderPaymentReceiptCapabilityUnavailableError) {
+  if (error instanceof RinovyxOrderInventoryCapabilityUnavailableError) {
+    response.status(503).json({ error: "order_inventory_capability_unavailable" });
+  }
+  else   if (error instanceof RinovyxOrderPaymentReceiptCapabilityUnavailableError) {
     response.status(503).json({ error: "order_payment_receipt_capability_unavailable" });
   }
   else if (error instanceof RinovyxOrderStateTransitionCapabilityUnavailableError) response.status(503).json({ error: "order_state_transition_capability_unavailable" });
