@@ -159,8 +159,11 @@ export function createRinovyxOrderInventoryCapability(): {
       // Keep the same lock order as reservation: order first, then reservations,
       // then products in stable product_id order. All writes remain in the caller's
       // tenant transaction, so a failed release cannot partially restore stock.
-      const orders = await transaction.query<{ status: string }>(
-        `SELECT status FROM orders
+      const orders = await transaction.query<{
+        status: string;
+        fulfillment_status: "not_started" | "preparing" | "dispatched" | "completed";
+      }>(
+        `SELECT status, fulfillment_status FROM orders
           WHERE tenant_id = $1 AND order_id = $2::uuid
           FOR UPDATE`,
         [context.tenantId, orderId]
@@ -168,6 +171,9 @@ export function createRinovyxOrderInventoryCapability(): {
       const order = orders[0];
       if (!order) return "not_found";
       if (order.status !== "draft" && order.status !== "confirmed") return "not_cancellable";
+      if (order.fulfillment_status === "dispatched" || order.fulfillment_status === "completed") {
+        return "not_cancellable";
+      }
 
       const reservations = await transaction.query<{ product_id: string; quantity: number }>(
         `SELECT product_id::text AS product_id, quantity
