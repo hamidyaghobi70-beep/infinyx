@@ -448,92 +448,18 @@ export function createRinovyxOrderRouter(
       permission: "order.payment.receipt.record",
       audit: { sink: auditSink, correlationId },
       execute: async tx => {
-        if (orderPaymentReceiptCapability) {
-          const result = await orderPaymentReceiptCapability.recordSellerPaymentReceipt(
-            tx, principal, orderId, idempotencyKey
-          );
-          if (result.kind === "recorded" && !result.replay) {
-            await recordSecurityAuditEvent(auditSink, {
-              type: "privileged.action", outcome: "succeeded", correlationId,
-              actorUserId: principal.userId, tenantId,
-              resourceType: "rinovyx.order_payment_receipt", resourceId: result.receipt.receipt_id
-            }, tx);
-          }
-          return result;
-        }
-        const orders = await tx.query<{
-          status: OrderStatus; total_minor_units: string;
-          currency_code: string; currency_minor_unit_exponent: number;
-          financial_snapshot_id: string | null; calculation_version: string | null;
-          payable_total_minor_units: string | null;
-        }>(
-          `SELECT orders.status, orders.total_minor_units::text, orders.currency_code,
-                  orders.currency_minor_unit_exponent,
-                  snapshot.snapshot_id::text AS financial_snapshot_id,
-                  snapshot.calculation_version,
-                  snapshot.payable_total_minor_units::text AS payable_total_minor_units
-             FROM orders
-             LEFT JOIN rinovyx_order_financial_snapshots AS snapshot
-               ON snapshot.tenant_id = orders.tenant_id AND snapshot.order_id = orders.order_id
-            WHERE orders.tenant_id = $1 AND orders.order_id = $2::uuid
-            FOR UPDATE OF orders`,
-          [tenantId, orderId]
+        if (!orderPaymentReceiptCapability) throw new RinovyxOrderPaymentReceiptCapabilityUnavailableError();
+        const result = await orderPaymentReceiptCapability.recordSellerPaymentReceipt(
+          tx, principal, orderId, idempotencyKey
         );
-        const order = orders[0];
-        if (!order) return { kind: "not_found" as const };
-        if (order.status !== "confirmed" && order.status !== "fulfilled") {
-          return { kind: "order_not_payable" as const };
+        if (result.kind === "recorded" && !result.replay) {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action", outcome: "succeeded", correlationId,
+            actorUserId: principal.userId, tenantId,
+            resourceType: "rinovyx.order_payment_receipt", resourceId: result.receipt.receipt_id
+          }, tx);
         }
-
-        const existing = await tx.query<{
-          receipt_id: string; order_id: string; received_at: Date | string;
-          amount_minor_units: string; currency_code: string;
-          currency_minor_unit_exponent: number; idempotency_key: string;
-        }>(
-          `SELECT receipt_id::text, order_id::text, received_at,
-                  amount_minor_units::text, currency_code,
-                  currency_minor_unit_exponent, idempotency_key
-             FROM rinovyx_order_payment_receipts
-            WHERE tenant_id = $1 AND (order_id = $2::uuid OR idempotency_key = $3)
-            LIMIT 1`,
-          [tenantId, orderId, idempotencyKey]
-        );
-        if (existing[0]) {
-          if (existing[0].order_id === orderId && existing[0].idempotency_key === idempotencyKey) {
-            return { kind: "recorded" as const, receipt: existing[0], replay: true };
-          }
-          return { kind: "conflict" as const };
-        }
-
-        const inserted = await tx.query<{
-          receipt_id: string; order_id: string; received_at: Date | string;
-          amount_minor_units: string; currency_code: string;
-          currency_minor_unit_exponent: number; idempotency_key: string;
-        }>(
-          `INSERT INTO rinovyx_order_payment_receipts
-             (receipt_id, tenant_id, order_id, amount_minor_units, currency_code,
-              currency_minor_unit_exponent, recorded_by_user_id, idempotency_key,
-              financial_snapshot_id, calculation_version)
-           VALUES ($1::uuid, $2, $3::uuid, $4::bigint, $5, $6, $7::uuid, $8, $9::uuid, $10)
-           ON CONFLICT DO NOTHING
-           RETURNING receipt_id::text, order_id::text, received_at,
-                     amount_minor_units::text, currency_code,
-                     currency_minor_unit_exponent, idempotency_key`,
-          [randomUUID(), tenantId, orderId,
-           order.payable_total_minor_units ?? order.total_minor_units,
-           order.currency_code, order.currency_minor_unit_exponent, principal.userId, idempotencyKey,
-           order.financial_snapshot_id, order.calculation_version]
-        );
-        const receipt = inserted[0];
-        if (!receipt) {
-          return { kind: "conflict" as const };
-        }
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action", outcome: "succeeded", correlationId,
-          actorUserId: principal.userId, tenantId,
-          resourceType: "rinovyx.order_payment_receipt", resourceId: receipt.receipt_id
-        }, tx);
-        return { kind: "recorded" as const, receipt, replay: false };
+        return result;
       }
     }).then(result => {
       if (result.kind === "not_found") response.status(404).json({ error: "order_not_found" });
