@@ -717,6 +717,7 @@ export function createRinovyxOrderRouter(
           // Canonical status transitions must be owned by the running Core.
           // Fail closed before inventory or financial side effects if it is absent.
           if (!orderStateTransitionCapability) return "core_unavailable" as const;
+          let stateTransitioned = false;
           if (action === "confirm") {
             const locked = await tx.query<{
               status: OrderStatus; subtotal_minor_units: string; total_minor_units: string;
@@ -744,6 +745,9 @@ export function createRinovyxOrderRouter(
             if (!orderInventoryCapability) return "inventory_core_unavailable" as const;
             const reservation = await orderInventoryCapability.reserveOrderInventory(tx, principal, orderId);
             if (reservation !== "reserved") return reservation;
+            const confirmation = await orderStateTransitionCapability.transitionOrder(tx, principal, orderId, "confirm");
+            if (confirmation !== "updated") return confirmation;
+            stateTransitioned = true;
             const financialSnapshotId = randomUUID();
             if (order.order_origin === "storefront") {
               // OFG-02 evidence is append-only and must be inserted before its
@@ -791,7 +795,9 @@ export function createRinovyxOrderRouter(
             if (release === "not_found") return "not_found" as const;
             if (release === "not_cancellable") return "not_transitionable" as const;
           }
-          const result = await orderStateTransitionCapability.transitionOrder(tx, principal, orderId, action);
+          const result = stateTransitioned
+            ? "updated" as const
+            : await orderStateTransitionCapability.transitionOrder(tx, principal, orderId, action);
           if (result !== "updated") return result;
           await recordSecurityAuditEvent(auditSink, {
             type: "privileged.action", outcome: "succeeded", correlationId,
