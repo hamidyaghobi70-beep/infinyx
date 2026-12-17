@@ -83,3 +83,4 @@ export type {
 export { createRinovyxCustomerReadCapability, RinovyxCustomerReadCapabilityUnavailableError } from "./rinovyx-customer-read-capability.js";
 export type { RinovyxCustomerReadCapabilityPort, RinovyxCustomerReadFilters, RinovyxCustomerRecord, RinovyxCustomerRecordType } from "./rinovyx-customer-read-capability.js";
 export * from "./rinovyx-customer-write-capability.js";
+\nexport * from "./rinovyx-follow-up-capability.js";\n
