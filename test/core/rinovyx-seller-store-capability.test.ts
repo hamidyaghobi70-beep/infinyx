@@ -18,7 +18,7 @@ const principal = await createTestPrincipal({
   tenantId: "tenant-a"
 });
 
-function database(options: { archivedAt?: Date | null; activeCount?: number } = {}) {
+function database(options: { archivedAt?: Date | null; activeCount?: number; unclassifiedCount?: number | string } = {}) {
   const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
   let releaseCount = 0;
   const profile = {
@@ -54,7 +54,7 @@ function database(options: { archivedAt?: Date | null; activeCount?: number } = 
         return { rows: [{ policy_version: "pilot-2026-12-v3" } as Row], rowCount: 1 };
       }
       if (sql.includes("count(*) FILTER (WHERE category_code IS NULL)")) {
-        return { rows: [{ active_count: 2, unclassified_count: 0 } as Row], rowCount: 1 };
+        return { rows: [{ active_count: options.activeCount ?? 2, unclassified_count: options.unclassifiedCount ?? 0 } as Row], rowCount: 1 };
       }
       if (sql.includes("UPDATE tenants SET storefront_slug")) {
         return { rows: [{ storefront_slug: "pilot-store" } as Row], rowCount: 1 };
@@ -294,6 +294,24 @@ describe("RINOVYX Core seller-store capability", () => {
         capability.port.publishStorefront(transaction, principal)
       )
     ).rejects.toBeInstanceOf(RinovyxSellerStoreCapabilityUnavailableError);
+  });
+
+  it("preserves bigint product counts when validating storefront publication", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database({ activeCount: 2_147_483_648, unclassifiedCount: "0" });
+
+    const published = await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.publishStorefront(transaction, principal)
+    );
+
+    expect(published).toEqual({ outcome: "published", slug: "pilot-store" });
+    const countQuery = db.calls.find(call => call.sql.includes("count(*) FILTER (WHERE category_code IS NULL)"));
+    expect(countQuery?.sql).not.toContain("::int");
+    await core.stop();
   });
 
   it("reads the bounded product catalogue using the live tenant transaction", async () => {
