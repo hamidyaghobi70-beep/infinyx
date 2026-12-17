@@ -213,32 +213,25 @@ export function createRinovyxOrderRouter(
       permission: "order.buyer_contact.read", audit: { sink: auditSink, correlationId },
       execute: async tx => {
         const rows = await tx.query<{ contact: {
-          name: string; email: string | null; phone: string | null; notes: string | null;
+          name: string; phone: string;
         } | null }>(
           "SELECT public.rinovyx_get_storefront_buyer_contact_ciphertext($1, $2::uuid) AS contact",
           [tenantId, orderId]
         );
         const contact = rows[0]?.contact ?? null;
         if (!contact) return { kind: "missing" as const };
-        if (typeof contact.name !== "string" ||
-            (contact.email !== null && typeof contact.email !== "string") ||
-            (contact.phone !== null && typeof contact.phone !== "string") ||
-            (contact.notes !== null && typeof contact.notes !== "string")) {
+        if (typeof contact.name !== "string" || typeof contact.phone !== "string") {
           return { kind: "encryption_unavailable" as const };
         }
 
         let buyerContact: {
           name: string | null;
-          email: string | null;
           phone: string | null;
-          notes: string | null;
         };
         try {
           buyerContact = {
             name: decryptBuyerContactField(contact.name, "name"),
-            email: decryptBuyerContactField(contact.email, "email"),
-            phone: decryptBuyerContactField(contact.phone, "phone"),
-            notes: decryptBuyerContactField(contact.notes, "notes")
+            phone: decryptBuyerContactField(contact.phone, "phone")
           };
         } catch {
           return { kind: "encryption_unavailable" as const };
