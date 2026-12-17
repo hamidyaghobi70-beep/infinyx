@@ -326,7 +326,7 @@ jobs:
           import pg from 'pg';
 
           const expectedHistoricalCount = 36;
-          const expectedCurrentCount = 95;
+          const expectedCurrentCount = 96;
           const readLedger = async () => {
             const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
             try {
