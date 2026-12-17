@@ -42,7 +42,7 @@ export interface RinovyxOrderCaseCapabilityPort {
     transaction: TenantTransaction,
     principal: AuthenticatedPrincipal,
     orderId: string
-  ): Promise<{ cases: RinovyxOrderCaseRow[]; events: RinovyxOrderCaseEventRow[] }>;
+  ): Promise<{ cases: readonly RinovyxOrderCaseRow[]; events: readonly RinovyxOrderCaseEventRow[] }>;
   respondToOrderCase(
     transaction: TenantTransaction,
     principal: AuthenticatedPrincipal,
