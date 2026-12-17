@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
 import type { RinovyxOrderReadCapabilityPort } from "../../src/core/rinovyx-order-read-capability.js";
 import type { RinovyxOrderDraftCapabilityPort } from "../../src/core/rinovyx-order-draft-capability.js";
-import type { RinovyxOrderInventoryCapabilityPort } from "../../src/core/rinovyx-order-inventory-capability.js";
+import { RinovyxOrderInventoryCapabilityUnavailableError, type RinovyxOrderInventoryCapabilityPort } from "../../src/core/rinovyx-order-inventory-capability.js";
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../../src/core/rinovyx-order-payment-receipt-capability.js";
 import type { RinovyxOrderStateTransitionCapabilityPort } from "../../src/core/rinovyx-order-state-transition-capability.js";
 import { encryptBuyerContact } from "../../src/security/rinovyx-buyer-contact-encryption.js";
@@ -732,6 +732,50 @@ describe("RINOVYX Order API boundary", () => {
     } else {
       expect(calls.some(call => call.sql.includes("FROM orders") && call.sql.includes("FOR UPDATE"))).toBe(true);
     }
+  });
+
+  it.each(["confirm", "cancel"] as const)("maps a stopped inventory Core to HTTP 503 for %s", async action => {
+    const calls: string[] = [];
+    const client = {
+      query: async (sql: string) => {
+        calls.push(sql);
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+        }
+        if (action === "confirm" && sql.includes("FROM orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{
+            status: "draft", subtotal_minor_units: "1250000", total_minor_units: "1250000",
+            currency_code: "IRR", currency_minor_unit_exponent: 0, order_origin: "merchant_panel"
+          }], rowCount: 1 };
+        }
+        if (action === "confirm" && sql.includes("SELECT count(*)::text AS count FROM order_items")) {
+          return { rows: [{ count: "1" }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release: () => undefined
+    };
+    const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
+    const unavailable = async (): Promise<never> => { throw new RinovyxOrderInventoryCapabilityUnavailableError(); };
+    const inventoryCapability = {
+      reserveOrderInventory: unavailable,
+      releaseOrderInventory: unavailable
+    } as unknown as RinovyxOrderInventoryCapabilityPort;
+    const transitionOrder = vi.fn(async () => "updated" as const);
+    const stateCapability = { transitionOrder } as unknown as RinovyxOrderStateTransitionCapabilityPort;
+    const app = await appWithPool(pool, undefined, undefined, inventoryCapability, undefined, stateCapability);
+
+    const response = await request(app)
+      .post(`/store/orders/00000000-0000-4000-8000-000000000050/${action}`)
+      .query({ tenantId })
+      .send({});
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_inventory_capability_unavailable" });
+    expect(calls.some(sql => sql.includes("UPDATE products SET stock_quantity"))).toBe(false);
+    expect(calls.some(sql => sql.includes("UPDATE rinovyx_order_stock_reservations"))).toBe(false);
+    expect(calls.some(sql => sql.includes("INSERT INTO rinovyx_order_financial_snapshots"))).toBe(false);
+    expect(transitionOrder).not.toHaveBeenCalled();
   });
 
   it("rejects invalid lifecycle route identifiers before DB access", async () => {
