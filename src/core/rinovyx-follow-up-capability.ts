@@ -180,6 +180,7 @@ export function createRinovyxFollowUpCapability(): {
     }
   };
   const port = Object.freeze(portImplementation);
+
   const module: CoreModule = Object.freeze({
     id: "rinovyx-follow-up-operations",
     version: "1.0.0",
