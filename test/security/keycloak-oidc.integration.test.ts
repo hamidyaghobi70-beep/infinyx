@@ -243,7 +243,8 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
         orderFulfillmentCapability.port,
         orderInventoryCapability.port,
         undefined, undefined, undefined, undefined,
-        orderStateTransitionCapability.port
+        orderStateTransitionCapability.port,
+        undefined, undefined, customerWriteCapability.port, followUpCapability.port
       ));
         router.get("/protected-test", (request, response) => {
         const principal = getAuthenticatedPrincipal(request);
