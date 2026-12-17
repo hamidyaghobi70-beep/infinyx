@@ -112,8 +112,7 @@ function formatMinor(value: string, exponent: number): string {
 function fail(response: Response, error: unknown): void {
   if (error instanceof RinovyxOrderInventoryCapabilityUnavailableError) {
     response.status(503).json({ error: "order_inventory_capability_unavailable" });
-  }
-  else   if (error instanceof RinovyxOrderPaymentReceiptCapabilityUnavailableError) {
+  } else if (error instanceof RinovyxOrderPaymentReceiptCapabilityUnavailableError) {
     response.status(503).json({ error: "order_payment_receipt_capability_unavailable" });
   }
   else if (error instanceof RinovyxOrderStateTransitionCapabilityUnavailableError) response.status(503).json({ error: "order_state_transition_capability_unavailable" });
