@@ -33,6 +33,7 @@ import type { RinovyxOrderStateTransitionCapabilityPort } from "../core/rinovyx-
 import type { RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
 import type { RinovyxMarketingAnalyticsCapabilityPort } from "../core/rinovyx-marketing-analytics-capability.js";
 import type { RinovyxMarketingRecoveryCapabilityPort } from "../core/rinovyx-marketing-recovery-capability.js";
+import type { RinovyxRinaConversationCapabilityPort } from "../core/rinovyx-rina-conversation-capability.js";
 
 /**
  * Compose the complete manual RINOVYX MVP API under the authenticated /api
@@ -80,7 +81,7 @@ export function createRinovyxAuthenticatedApiRouter(
   ));
   router.use(createRinovyxOrderCaseRouter(pool));
   router.use(createRinovyxMarketingRouter(pool));
-  router.use(createRinovyxMarketingAgentRouter(pool, marketingAgentCapability));
+  router.use(createRinovyxMarketingAgentRouter(pool, marketingAgentCapability, rinaConversationCapability));
   router.use(createRinovyxAnalyticsAgentRouter(pool, marketingAnalyticsCapability));
   router.use(createRinovyxSalesAssistantRouter(pool));
   router.use(createRinovyxCommissionRouter(pool));
