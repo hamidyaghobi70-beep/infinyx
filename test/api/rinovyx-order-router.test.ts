@@ -483,6 +483,7 @@ describe("RINOVYX Order API boundary", () => {
   });
 
   it("fails closed when the Core shipping-details read capability is not running", async () => {
+    process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = buyerContactTestKey;
     const { pool, calls } = createBuyerContactPool("manager");
     const capability = createRinovyxOrderReadCapability();
     const app = await appWithPool(pool, capability.port);
