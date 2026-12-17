@@ -391,7 +391,11 @@ export function createRinovyxSellerStoreCapability(): {
         "SELECT currency_minor_unit_exponent FROM tenants WHERE id = $1 FOR UPDATE",
         [context.tenantId]
       );
-      return rows[0]?.currency_minor_unit_exponent ?? null;
+      const exponent = rows[0]?.currency_minor_unit_exponent ?? null;
+      if (exponent !== null && (!Number.isInteger(exponent) || exponent < 0 || exponent > 3)) {
+        throw new TenantPersistenceError();
+      }
+      return exponent;
     },
     async readProductCreationContext(transaction: TenantTransaction, principal: AuthenticatedPrincipal) {
       if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
@@ -406,6 +410,12 @@ export function createRinovyxSellerStoreCapability(): {
       );
       const store = stores[0];
       if (!store) return null;
+      const exponent = store.currency_minor_unit_exponent;
+      if ((store.currency_code === null) !== (exponent === null) ||
+          (exponent !== null && (!Number.isInteger(exponent) || exponent < 0 || exponent > 3)) ||
+          (store.currency_code !== null && !/^[A-Z]{3}$/u.test(store.currency_code))) {
+        throw new TenantPersistenceError();
+      }
       const products = await transaction.query<{ active_count: number | string }>(
         "SELECT count(*) AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
         [context.tenantId]
