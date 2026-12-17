@@ -910,6 +910,23 @@ describe("RINOVYX Order API boundary", () => {
     expect(response.body).toEqual({ error: "invalid_order_id" });
   });
 
+  it("maps Core product-availability rejection to a conflict without SQL fallback", async () => {
+    const { pool, calls } = createOrderPool();
+    const capability = {
+      createDraftOrder: vi.fn(async () => "products_unavailable" as const),
+      updateDraftOrder: vi.fn(async () => "products_unavailable" as const)
+    } as unknown as RinovyxOrderDraftCapabilityPort;
+    const app = await appWithPool(pool, undefined, capability);
+    const response = await request(app).post("/store/orders").query({ tenantId })
+      .send({ customerId, items: [{ productId, quantity: 1 }] });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "active_products_required" });
+    expect(calls.some(call => call.sql.includes("FROM products WHERE tenant_id"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("INSERT INTO orders"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(false);
+  });
+
   it("fails closed when the Core order-draft capability is missing", async () => {
     const { pool, calls } = createOrderPool();
     const app = await appWithPool(pool);
