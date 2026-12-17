@@ -25,7 +25,7 @@ async function insertEncryptedWebsiteCustomer(
   pool: Pool,
   tenantId: string,
   customerId: string,
-  fields: { name: string; email: string | null; phone: string | null; notes: string | null }
+  fields: { name: string; email: string | null; phone: string | null; notes: string | null; address?: string | null; postalCode?: string | null }
 ): Promise<void> {
   process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = testEncryptionKey;
   const encrypted = encryptBuyerContact(fields);
@@ -36,6 +36,8 @@ async function insertEncryptedWebsiteCustomer(
     await client.query("SELECT set_config('app.rinovyx_buyer_email_ciphertext', $1, true)", [encrypted.email ?? ""]);
     await client.query("SELECT set_config('app.rinovyx_buyer_phone_ciphertext', $1, true)", [encrypted.phone ?? ""]);
     await client.query("SELECT set_config('app.rinovyx_buyer_notes_ciphertext', $1, true)", [encrypted.notes ?? ""]);
+    await client.query("SELECT set_config('app.rinovyx_buyer_address_ciphertext', $1, true)", [encrypted.address ?? ""]);
+    await client.query("SELECT set_config('app.rinovyx_buyer_postal_code_ciphertext', $1, true)", [encrypted.postalCode ?? ""]);
     await client.query(
       `INSERT INTO public.customers
         (customer_id, tenant_id, record_type, name, email, phone, source, notes)
@@ -64,7 +66,8 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
       await adminPool.query("INSERT INTO public.tenants (id, name) VALUES ($1, $2)", [tenantId, "Buyer privacy integration test"]);
       await insertEncryptedWebsiteCustomer(adminPool, tenantId, customerId, {
         name: "Buyer Example", email: "buyer@example.test",
-        phone: "+989121234567", notes: "Private delivery note"
+        phone: "+989121234567", notes: "Private delivery note",
+        address: "خیابان نمونه، پلاک ۱۲", postalCode: "1234567890"
       });
       const sellerView = await adminPool.query(
         `SELECT name, email, phone, notes, source FROM public.customers
@@ -74,7 +77,8 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
       const privateView = await adminPool.query(
         `SELECT buyer_name, buyer_email, buyer_phone, buyer_notes,
                 buyer_name_ciphertext, buyer_email_ciphertext,
-                buyer_phone_ciphertext, buyer_notes_ciphertext
+                buyer_phone_ciphertext, buyer_notes_ciphertext,
+                buyer_address_ciphertext, buyer_postal_code_ciphertext
            FROM public.rinovyx_private_buyer_contacts
           WHERE tenant_id = $1 AND customer_id = $2::uuid`, [tenantId, customerId]
       );
@@ -86,6 +90,8 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
       expect(decryptBuyerContactField(privateView.rows[0]!.buyer_email_ciphertext, "email")).toBe("buyer@example.test");
       expect(decryptBuyerContactField(privateView.rows[0]!.buyer_phone_ciphertext, "phone")).toBe("+989121234567");
       expect(decryptBuyerContactField(privateView.rows[0]!.buyer_notes_ciphertext, "notes")).toBe("Private delivery note");
+      expect(decryptBuyerContactField(privateView.rows[0]!.buyer_address_ciphertext, "address")).toBe("خیابان نمونه، پلاک ۱۲");
+      expect(decryptBuyerContactField(privateView.rows[0]!.buyer_postal_code_ciphertext, "postalCode")).toBe("1234567890");
     } finally { await deleteAgenticQuotaState(adminPool, tenantId);
       await adminPool.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]); }
   });
