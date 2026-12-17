@@ -2,6 +2,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
+import { createRinovyxCustomerWriteCapability } from "../../src/core/rinovyx-customer-write-capability.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
 const tenantId = "00000000-0000-4000-8000-000000000010";
@@ -54,6 +55,9 @@ function createCustomerPool(attributable = true, sourceForUpdate = "website") {
           }
         ], rowCount: 2 };
       }
+      if (sql.includes("UPDATE customers SET archived_at")) {
+        return { rows: [{ customer_id: "00000000-0000-4000-8000-000000000091" }], rowCount: 1 };
+      }
       if (sql.includes("UPDATE customers SET notes")) {
         return { rows: [{ customer_id: "00000000-0000-4000-8000-000000000091" }], rowCount: 1 };
       }
@@ -80,13 +84,15 @@ async function appWithPool(pool: unknown, customerReadCapability?: { readCustome
     subject: "rinovyx-customer-api-test",
     userId
   });
+  const writeCapability = createRinovyxCustomerWriteCapability();
+  await writeCapability.module.start?.();
   const app = express();
   app.use((_request, response, next) => {
     response.locals.authenticatedPrincipal = principal;
     next();
   });
   app.use(express.json());
-  app.use(createRinovyxCustomerRouter(pool as never, customerReadCapability as never));
+  app.use(createRinovyxCustomerRouter(pool as never, customerReadCapability as never, writeCapability.port));
   return app;
 }
 async function authenticatedApp() { return appWithPool(unusedPool); }
@@ -102,6 +108,29 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(calls.some(call => call.sql.includes("FROM customers"))).toBe(false);
   });
 
+
+  it("fails closed after tenant authorization when the Core customer-write capability is unavailable", async () => {
+    const { pool, calls } = createCustomerPool();
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-customer-write-unavailable-test",
+      userId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxCustomerRouter(pool as never));
+    const response = await request(app).post("/store/customers").query({ tenantId })
+      .send({ recordType: "lead", name: "Fail closed prospect" });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "tenant_service_unavailable" });
+    expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("INSERT INTO customers"))).toBe(false);
+  });
 
   it("rejects unauthenticated reads and writes", async () => {
     const app = express();
@@ -245,6 +274,23 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(calls.some(call => call.sql.includes("rinovyx_record_seller_campaign_acquisition"))).toBe(false);
     expect(calls.some(call => call.sql.includes("UPDATE customers SET acquisition_class"))).toBe(false);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
+  });
+
+  it("archives and restores customer records through Core and records the privileged action", async () => {
+    const { pool, calls } = createCustomerPool(true, "manual");
+    const app = await appWithPool(pool);
+    const customerId = "00000000-0000-4000-8000-000000000091";
+    const archived = await request(app).patch(`/store/customers/${customerId}/archive`)
+      .query({ tenantId }).send({ archived: true });
+    const restored = await request(app).patch(`/store/customers/${customerId}/archive`)
+      .query({ tenantId }).send({ archived: false });
+    expect(archived.status).toBe(200);
+    expect(archived.body).toEqual({ status: "archived" });
+    expect(restored.status).toBe(200);
+    expect(restored.body).toEqual({ status: "restored" });
+    expect(calls.some(call => call.sql.includes("COALESCE(archived_at, now())"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("archived_at = NULL"))).toBe(true);
+    expect(calls.filter(call => call.sql.includes("INSERT INTO security_audit_events"))).toHaveLength(2);
   });
 
   it("converts only an active lead within the selected tenant and audits the change", async () => {
