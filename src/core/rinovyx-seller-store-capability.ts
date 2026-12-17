@@ -332,15 +332,20 @@ export function createRinovyxSellerStoreCapability(): {
         [context.tenantId, "pilot-2026-12-v3"]
       );
       if (acceptances.length !== 1) return "policy_acceptance_required" as const;
-      const products = await transaction.query<{ active_count: number; unclassified_count: number }>(
-        `SELECT count(*)::int AS active_count,
-                count(*) FILTER (WHERE category_code IS NULL)::int AS unclassified_count
+      const products = await transaction.query<{
+        active_count: number | string;
+        unclassified_count: number | string;
+      }>(
+        `SELECT count(*) AS active_count,
+                count(*) FILTER (WHERE category_code IS NULL) AS unclassified_count
            FROM products WHERE tenant_id = $1 AND archived_at IS NULL`,
         [context.tenantId]
       );
       const activeCount = Number(products[0]?.active_count ?? 0);
       const unclassifiedCount = Number(products[0]?.unclassified_count ?? 0);
-      if (!Number.isSafeInteger(activeCount) || !Number.isSafeInteger(unclassifiedCount)) {
+      if (!Number.isSafeInteger(activeCount) || activeCount < 0 ||
+          !Number.isSafeInteger(unclassifiedCount) || unclassifiedCount < 0 ||
+          unclassifiedCount > activeCount) {
         throw new TenantPersistenceError();
       }
       if (activeCount < 1) return "products_required" as const;
