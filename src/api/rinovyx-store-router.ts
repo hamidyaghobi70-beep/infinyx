@@ -576,14 +576,15 @@ export function createRinovyxStoreRouter(
         // Serialize product creation/restoration per tenant so concurrent
         // requests cannot exceed the active-product entitlement.
         if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
-        const creationContext = await sellerStoreCapability.readProductCreationContext(transaction, principal);
-        if (!creationContext) return { outcome: "not_found" as const };
         const productLimit = getActiveProductLimit(
           tenantId,
           process.env.RINOVYX_PILOT_STORE_IDS
         );
-        const activeCount = creationContext.active_product_count;
-        if (activeCount >= productLimit) {
+        const creationContext = await sellerStoreCapability.readProductCreationContext(
+          transaction, principal, productLimit
+        );
+        if (!creationContext) return { outcome: "not_found" as const };
+        if (creationContext.outcome === "capacity_reached") {
           await recordSecurityAuditEvent(auditSink, {
             type: "privileged.action",
             outcome: "denied",
