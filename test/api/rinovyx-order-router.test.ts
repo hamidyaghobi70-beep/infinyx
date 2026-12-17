@@ -689,6 +689,25 @@ describe("RINOVYX Order API boundary", () => {
     expect(calls.some(call => call.sql.includes("INSERT INTO rinovyx_order_financial_snapshots"))).toBe(false);
   });
 
+  it.each(["confirm", "cancel"] as const)("fails closed when the Core inventory capability is unavailable for %s", async action => {
+    const { pool, calls } = createOrderPool();
+    const transitionOrder = vi.fn(async () => "updated" as const);
+    const stateCapability = { transitionOrder } as unknown as RinovyxOrderStateTransitionCapabilityPort;
+    const app = await appWithPool(pool, undefined, undefined, undefined, undefined, stateCapability);
+
+    const response = await request(app)
+      .post(`/store/orders/00000000-0000-4000-8000-000000000050/${action}`)
+      .query({ tenantId })
+      .send({});
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_inventory_capability_unavailable" });
+    expect(calls.some(call => call.sql.includes("FROM orders"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("UPDATE products SET stock_quantity"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("UPDATE rinovyx_order_stock_reservations"))).toBe(false);
+    expect(transitionOrder).not.toHaveBeenCalled();
+  });
+
   it("rejects invalid lifecycle route identifiers before DB access", async () => {
     const app = await appWithPrincipal();
     const response = await request(app).post("/store/orders/not-a-uuid/confirm").query({ tenantId: "tenant-a" }).send({});
