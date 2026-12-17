@@ -10,6 +10,7 @@ import { createRinovyxAgenticApiKeyManagementRouter } from "./rinovyx-agentic-ap
 import type { RinovyxSellerStoreCapabilityPort } from "../core/rinovyx-seller-store-capability.js";
 import type { RinovyxCustomerReadCapabilityPort } from "../core/rinovyx-customer-read-capability.js";
 import type { RinovyxCustomerWriteCapabilityPort } from "../core/rinovyx-customer-write-capability.js";
+import type { RinovyxFollowUpCapabilityPort } from "../core/rinovyx-follow-up-capability.js";
 import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
 import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draft-capability.js";
 import type { RinovyxOrderFulfillmentCapabilityPort } from "../core/rinovyx-order-fulfillment-capability.js";
@@ -30,6 +31,8 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
   readonly customerReadCapability?: RinovyxCustomerReadCapabilityPort;
   /** Core-owned customer create/update/convert/archive operations. */
   readonly customerWriteCapability?: RinovyxCustomerWriteCapabilityPort;
+  /** Core-owned follow-up listing, creation and updates. */
+  readonly followUpCapability?: RinovyxFollowUpCapabilityPort;
   /** Core-owned order reads; route authorization and tenant transaction remain authoritative. */
   readonly orderReadCapability?: RinovyxOrderReadCapabilityPort;
   /** Core-owned draft order writes; host authorization and transaction remain authoritative. */
@@ -80,7 +83,8 @@ export async function createRinovyxAuthenticatedApiApp(
     options.orderStateTransitionCapability,
     options.orderCaseCapability,
     options.customerReadCapability,
-    options.customerWriteCapability
+    options.customerWriteCapability,
+    options.followUpCapability
   );
   router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();

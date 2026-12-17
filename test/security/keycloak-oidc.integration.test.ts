@@ -16,6 +16,7 @@ import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rino
 import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-order-fulfillment-capability.js";
 import { createRinovyxSellerStoreCapability } from "../../src/core/rinovyx-seller-store-capability.js";
 import { createRinovyxCustomerWriteCapability } from "../../src/core/rinovyx-customer-write-capability.js";
+import { createRinovyxFollowUpCapability } from "../../src/core/rinovyx-follow-up-capability.js";
 import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
 import { getAuthenticatedPrincipal } from "../../src/core/authenticated-principal.js";
 import { getSessionAccessToken } from "../../src/web/oidc-bff.js";
@@ -158,6 +159,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
     const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(orderStateTransitionCapability.port);
     const sellerStoreCapability = createRinovyxSellerStoreCapability();
     const customerWriteCapability = createRinovyxCustomerWriteCapability();
+    const followUpCapability = createRinovyxFollowUpCapability();
     core.register({
       id: "rinovyx-postgres-pool",
       version: "1.0.0",
@@ -172,6 +174,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
     core.register(orderFulfillmentCapability.module);
     core.register(sellerStoreCapability.module);
     core.register(customerWriteCapability.module);
+    core.register(followUpCapability.module);
     let coreStarted = false;
     const userId = randomUUID();
     let server: Server | undefined;
@@ -233,7 +236,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       const router = express.Router();
       router.use(createRinovyxStoreRouter(pool, sellerStoreCapability.port));
       router.use(createRinovyxCustomerRouter(pool, undefined, customerWriteCapability.port));
-      router.use(createRinovyxFollowUpRouter(pool));
+      router.use(createRinovyxFollowUpRouter(pool, undefined, followUpCapability.port));
       router.use(createRinovyxOrderRouter(pool, undefined, orderDraftCapability.port, orderInventoryCapability.port, undefined, orderStateTransitionCapability.port));
       router.use(createRinovyxAuthenticatedApiRouter(
         pool, undefined, undefined, sellerStoreCapability.port, undefined, orderDraftCapability.port,
@@ -241,7 +244,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
         orderInventoryCapability.port,
         undefined, undefined, undefined, undefined,
         orderStateTransitionCapability.port,
-        undefined, undefined, customerWriteCapability.port
+        undefined, undefined, customerWriteCapability.port, followUpCapability.port
       ));
         router.get("/protected-test", (request, response) => {
         const principal = getAuthenticatedPrincipal(request);

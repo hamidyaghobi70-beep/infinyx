@@ -12,6 +12,7 @@ import { createRinovyxOrderCaseCapability } from "../../src/core/rinovyx-order-c
 import { createRinovyxSellerStoreCapability } from "../../src/core/rinovyx-seller-store-capability.js";
 import { createRinovyxCustomerReadCapability } from "../../src/core/rinovyx-customer-read-capability.js";
 import { createRinovyxCustomerWriteCapability } from "../../src/core/rinovyx-customer-write-capability.js";
+import { createRinovyxFollowUpCapability } from "../../src/core/rinovyx-follow-up-capability.js";
 import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
 import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-order-fulfillment-capability.js";
@@ -68,6 +69,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   let sharedSellerStoreCapability: ReturnType<typeof createRinovyxSellerStoreCapability>;
   let sharedCustomerReadCapability: ReturnType<typeof createRinovyxCustomerReadCapability>;
   let sharedCustomerWriteCapability: ReturnType<typeof createRinovyxCustomerWriteCapability>;
+  let sharedFollowUpCapability: ReturnType<typeof createRinovyxFollowUpCapability>;
   let sharedOrderInventoryCapability: ReturnType<typeof createRinovyxOrderInventoryCapability>;
   let sharedOrderStateTransitionCapability: ReturnType<typeof createRinovyxOrderStateTransitionCapability>;
   let sharedOrderFulfillmentCapability: ReturnType<typeof createRinovyxOrderFulfillmentCapability>;
@@ -83,7 +85,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     sharedOrderStateTransitionCapability.port,
     sharedOrderCaseCapability.port,
     sharedCustomerReadCapability.port,
-    sharedCustomerWriteCapability.port
+    sharedCustomerWriteCapability.port,
+    sharedFollowUpCapability.port
   );
 
 
@@ -600,6 +603,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     sharedSellerStoreCapability = createRinovyxSellerStoreCapability();
     sharedCustomerReadCapability = createRinovyxCustomerReadCapability();
     sharedCustomerWriteCapability = createRinovyxCustomerWriteCapability();
+    sharedFollowUpCapability = createRinovyxFollowUpCapability();
     sharedOrderInventoryCapability = createRinovyxOrderInventoryCapability();
     sharedOrderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
     sharedOrderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(sharedOrderStateTransitionCapability.port);
@@ -618,6 +622,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     sharedOrderCore.register(sharedSellerStoreCapability.module);
     sharedOrderCore.register(sharedCustomerReadCapability.module);
     sharedOrderCore.register(sharedCustomerWriteCapability.module);
+    sharedOrderCore.register(sharedFollowUpCapability.module);
     sharedOrderCore.register(sharedOrderInventoryCapability.module);
     sharedOrderCore.register(sharedOrderStateTransitionCapability.module);
     sharedOrderCore.register(sharedOrderFulfillmentCapability.module);
@@ -1449,6 +1454,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     });
     app.use(express.json());
     app.use(createRinovyxCustomerRouter(appPool, sharedCustomerReadCapability.port, sharedCustomerWriteCapability.port));
+    app.use(createRinovyxFollowUpRouter(appPool, undefined, sharedFollowUpCapability.port));
 
     const created = await request(app)
       .post("/store/customers")
@@ -1549,6 +1555,22 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .send({ notes: "Follow up next week", source: "referral" });
     expect(updated.status).toBe(200);
 
+    const followUp = await request(app).post("/store/follow-ups").query({ tenantId: tenantA })
+      .send({ customerId, title: "Call prospect", dueAt: "2026-12-18T10:00:00Z", notes: "Discuss product fit" });
+    expect(followUp.status).toBe(201);
+    const followUpId = followUp.body.followUpId as string;
+    const followUps = await request(app).get("/store/follow-ups").query({ tenantId: tenantA, customerId });
+    expect(followUps.status).toBe(200);
+    expect(followUps.body.followUps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ followUpId, customerId, title: "Call prospect", status: "open" })
+    ]));
+    const followUpUpdate = await request(app).patch(`/store/follow-ups/${followUpId}`)
+      .query({ tenantId: tenantA }).send({ status: "completed" });
+    expect(followUpUpdate.status).toBe(200);
+    const crossTenantFollowUpUpdate = await request(app).patch(`/store/follow-ups/${followUpId}`)
+      .query({ tenantId: tenantB }).send({ status: "cancelled" });
+    expect(crossTenantFollowUpUpdate.status).toBe(404);
+
     const archived = await request(app)
       .patch(`/store/customers/${customerId}/archive`)
       .query({ tenantId: tenantA }).send({ archived: true });
@@ -1568,17 +1590,17 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     followUpApp.use(express.json());
-    followUpApp.use(createRinovyxFollowUpRouter(appPool));
+    followUpApp.use(createRinovyxFollowUpRouter(appPool, undefined, sharedFollowUpCapability.port));
     const dueAt = "2026-12-07T10:30:00.000Z";
     const followUpCreated = await request(followUpApp)
       .post("/store/follow-ups").query({ tenantId: tenantA })
       .send({ customerId, title: "Follow up about the catalogue", dueAt, notes: "Customer asked for details" });
     expect(followUpCreated.status).toBe(201);
     expect(followUpCreated.body.followUpId).toMatch(/^[0-9a-f-]{36}$/iu);
-    const followUps = await request(followUpApp).get("/store/follow-ups")
+    const capabilityFollowUps = await request(followUpApp).get("/store/follow-ups")
       .query({ tenantId: tenantA, status: "open", customerId });
-    expect(followUps.status).toBe(200);
-    expect(followUps.body.followUps).toEqual([
+    expect(capabilityFollowUps.status).toBe(200);
+    expect(capabilityFollowUps.body.followUps).toEqual([
       expect.objectContaining({ customerId, title: "Follow up about the catalogue", status: "open" })
     ]);
     const crossTenantFollowUps = await request(followUpApp).get("/store/follow-ups")
@@ -2339,7 +2361,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use(express.json());
     app.use(createRinovyxStoreRouter(appPool, sharedSellerStoreCapability.port));
     app.use(createRinovyxCustomerRouter(appPool, sharedCustomerReadCapability.port, sharedCustomerWriteCapability.port));
-    app.use(createRinovyxFollowUpRouter(appPool));
+    app.use(createRinovyxFollowUpRouter(appPool, undefined, sharedFollowUpCapability.port));
     app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
     app.use("/api", createAuthenticatedApiRouter());
 
@@ -3891,7 +3913,8 @@ const fixtureClient = await adminPool.connect();
       sharedOrderStateTransitionCapability.port,
       sharedOrderCaseCapability.port,
       sharedCustomerReadCapability.port,
-      sharedCustomerWriteCapability.port
+      sharedCustomerWriteCapability.port,
+      sharedFollowUpCapability.port
     ));
 
     const createdCampaign = await request(app)

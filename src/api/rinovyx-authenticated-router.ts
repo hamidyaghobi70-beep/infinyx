@@ -26,6 +26,7 @@ import type { PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
 import type { RinovyxSellerStoreCapabilityPort } from "../core/rinovyx-seller-store-capability.js";
 import type { RinovyxCustomerReadCapabilityPort } from "../core/rinovyx-customer-read-capability.js";
 import type { RinovyxCustomerWriteCapabilityPort } from "../core/rinovyx-customer-write-capability.js";
+import type { RinovyxFollowUpCapabilityPort } from "../core/rinovyx-follow-up-capability.js";
 import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
 import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draft-capability.js";
 import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
@@ -62,7 +63,8 @@ export function createRinovyxAuthenticatedApiRouter(
   orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort,
   orderCaseCapability?: RinovyxOrderCaseCapabilityPort,
   customerReadCapability?: RinovyxCustomerReadCapabilityPort,
-  customerWriteCapability?: RinovyxCustomerWriteCapabilityPort
+  customerWriteCapability?: RinovyxCustomerWriteCapabilityPort,
+  followUpCapability?: RinovyxFollowUpCapabilityPort
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -79,7 +81,7 @@ export function createRinovyxAuthenticatedApiRouter(
   router.use(createRinovyxInventoryRouter(pool, sellerStoreCapability));
   router.use(createRinovyxFulfillmentRouter(pool, orderReadCapability, orderFulfillmentCapability));
   router.use(createRinovyxCustomerRouter(pool, customerReadCapability, customerWriteCapability));
-  router.use(createRinovyxFollowUpRouter(pool, marketingRecoveryCapability));
+  router.use(createRinovyxFollowUpRouter(pool, marketingRecoveryCapability, followUpCapability));
   router.use(createRinovyxOrderRouter(
     pool, orderReadCapability, orderDraftCapability, orderInventoryCapability,
     orderPaymentReceiptCapability, orderStateTransitionCapability

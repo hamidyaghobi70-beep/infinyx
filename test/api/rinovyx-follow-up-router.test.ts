@@ -22,6 +22,28 @@ async function activeRecoveryCapability(): Promise<RinovyxMarketingRecoveryCapab
   return capability.port;
 }
 
+
+async function followUpApiApp(pool: unknown, capability = {
+  readFollowUps: async () => [{
+    follow_up_id: "00000000-0000-4000-8000-000000000031",
+    customer_id: customerId, title: "Call back", due_at: new Date("2026-12-18T10:00:00.000Z"),
+    notes: null, status: "open" as const, completed_at: null,
+    created_at: new Date("2026-12-17T10:00:00.000Z"), updated_at: new Date("2026-12-17T10:00:00.000Z")
+  }],
+  createFollowUp: async () => "created" as const,
+  updateFollowUp: async () => "updated" as const
+}) {
+  const principal = await createTestPrincipal({
+    issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+    subject: "rinovyx-follow-up-write-test", userId: "00000000-0000-4000-8000-000000000001"
+  });
+  const app = express();
+  app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
+  app.use(express.json());
+  app.use(createRinovyxFollowUpRouter(pool as never, undefined, capability as never));
+  return app;
+}
+
 async function authenticatedApp() {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
@@ -42,7 +64,7 @@ async function authenticatedApp() {
 const tenantId = "00000000-0000-4000-8000-000000000010";
 const customerId = "00000000-0000-4000-8000-000000000021";
 
-function createSuggestionPool(allowedTenantId = tenantId) {
+function createSuggestionPool(allowedTenantId = tenantId, role: "manager" | "editor" = "manager") {
   const statements: string[] = [];
   const client = {
     query: async (sql: string, values?: readonly unknown[]) => {
@@ -51,7 +73,7 @@ function createSuggestionPool(allowedTenantId = tenantId) {
         const allowed = values?.[0] === allowedTenantId;
         return { rows: allowed ? [{
           membership_id: "00000000-0000-4000-8000-000000000020",
-          role: "manager", generation: 1, version: "1"
+          role, generation: 1, version: "1"
         }] : [], rowCount: allowed ? 1 : 0 };
       }
       if (sql.includes("FROM customers c")) {
@@ -141,7 +163,17 @@ describe("RINOVYX internal Follow-up API boundary", () => {
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxFollowUpRouter(pool as never, await activeRecoveryCapability()));
+    const followUpPort = {
+      readFollowUps: async () => [],
+      createFollowUp: async () => "created" as const,
+      updateFollowUp: async () => "updated" as const,
+      readRecoveryContext: async () => ({
+        customerName: "مشتری آزمایشی", recordType: "lead" as const, source: "instagram" as const,
+        createdAt: new Date("2026-12-09T08:00:00.000Z"), openFollowUpCount: 0,
+        lastCompletedFollowUpAt: null, hasOrder: false
+      })
+    };
+    app.use(createRinovyxFollowUpRouter(pool as never, await activeRecoveryCapability(), followUpPort as never));
     const response = await request(app).post("/marketing/agent/recovery/suggest")
       .query({ tenantId }).send({ customerId });
 
@@ -150,9 +182,9 @@ describe("RINOVYX internal Follow-up API boundary", () => {
       agent: "RINOVYX Smart Marketing Agent", capability: "recovery",
       sellerApprovalRequired: true, taskCreated: false, messageSent: false
     });
-    expect(statements.some(sql => sql.includes("FROM customers c"))).toBe(true);
+    expect(statements.some(sql => sql.includes("FROM customers c"))).toBe(false);
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
-    expect(statements.some(sql => /INSERT INTO customer_follow_ups|UPDATE customer_follow_ups|INSERT INTO orders/i.test(sql))).toBe(false);
+    expect(statements.some(sql => /FROM customers c|FROM customer_follow_ups|INSERT INTO customer_follow_ups|UPDATE customer_follow_ups|INSERT INTO orders/i.test(sql))).toBe(false);
     expect(statements.at(-1)).toBe("COMMIT");
   });
 
@@ -176,6 +208,43 @@ describe("RINOVYX internal Follow-up API boundary", () => {
     expect(response.body).toEqual({ error: "tenant_not_found" });
     expect(statements.some(sql => sql.includes("FROM customers c"))).toBe(false);
     expect(statements.some(sql => sql === "ROLLBACK")).toBe(true);
+  });
+
+  it("lists, creates and updates follow-ups through Core with tenant permission and audit", async () => {
+    const { pool, statements } = createSuggestionPool(tenantId, "editor");
+    const app = await followUpApiApp(pool);
+    const listed = await request(app).get("/store/follow-ups").query({ tenantId, status: "open", customerId });
+    expect(listed.status).toBe(200);
+    expect(listed.body.followUps[0]).toMatchObject({
+      followUpId: "00000000-0000-4000-8000-000000000031", customerId, title: "Call back", status: "open"
+    });
+    const created = await request(app).post("/store/follow-ups").query({ tenantId })
+      .send({ customerId, title: "Call back", dueAt: "2026-12-18T10:00:00Z" });
+    expect(created.status).toBe(201);
+    expect(created.body.followUpId).toMatch(/^[0-9a-f-]{36}$/iu);
+    const updated = await request(app).patch("/store/follow-ups/00000000-0000-4000-8000-000000000031")
+      .query({ tenantId }).send({ status: "completed" });
+    expect(updated.status).toBe(200);
+    expect(updated.body).toEqual({ status: "updated" });
+    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+    expect(statements.some(sql => /FROM customer_follow_ups|INSERT INTO customer_follow_ups|UPDATE customer_follow_ups/i.test(sql))).toBe(false);
+  });
+
+  it("fails closed after tenant authorization when the Core follow-up capability is absent", async () => {
+    const { pool, statements } = createSuggestionPool(tenantId, "editor");
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-follow-up-no-core-port", userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
+    app.use(express.json());
+    app.use(createRinovyxFollowUpRouter(pool as never, await activeRecoveryCapability()));
+    const response = await request(app).get("/store/follow-ups").query({ tenantId });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "tenant_service_unavailable" });
+    expect(statements.some(sql => sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
+    expect(statements.some(sql => sql.includes("FROM customer_follow_ups"))).toBe(false);
   });
 
   it("validates tenant, filters, identifiers, dates, status and unexpected fields before DB access", async () => {
