@@ -575,28 +575,14 @@ export function createRinovyxStoreRouter(
       execute: async transaction => {
         // Serialize product creation/restoration per tenant so concurrent
         // requests cannot exceed the active-product entitlement.
-        const stores = await transaction.query<{
-          id: string;
-          currency_code: string | null;
-          currency_minor_unit_exponent: number | null;
-        }>(
-          "SELECT id, currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1 FOR UPDATE",
-          [tenantId]
-        );
-        const store = stores[0];
-        if (!store) return { outcome: "not_found" as const };
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
+        const creationContext = await sellerStoreCapability.readProductCreationContext(transaction, principal);
+        if (!creationContext) return { outcome: "not_found" as const };
         const productLimit = getActiveProductLimit(
           tenantId,
           process.env.RINOVYX_PILOT_STORE_IDS
         );
-        const activeProducts = await transaction.query<{ active_count: number | string }>(
-          "SELECT count(*)::int AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
-          [tenantId]
-        );
-        const activeCount = Number(activeProducts[0]?.active_count ?? 0);
-        if (!Number.isSafeInteger(activeCount) || activeCount < 0) {
-          throw new TenantPersistenceError();
-        }
+        const activeCount = creationContext.active_product_count;
         if (activeCount >= productLimit) {
           await recordSecurityAuditEvent(auditSink, {
             type: "privileged.action",
@@ -608,10 +594,10 @@ export function createRinovyxStoreRouter(
           }, transaction);
           return { outcome: "capacity_reached" as const, productLimit };
         }
-        if (!store.currency_code || store.currency_minor_unit_exponent === null) {
+        if (!creationContext.currency_code || creationContext.currency_minor_unit_exponent === null) {
           return { outcome: "currency_required" as const };
         }
-        const priceMinor = parseAmountToMinorUnits(body.price, store.currency_minor_unit_exponent);
+        const priceMinor = parseAmountToMinorUnits(body.price, creationContext.currency_minor_unit_exponent);
         if (priceMinor === null) return { outcome: "invalid_price" as const };
         if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
         const product: RinovyxSellerProductCreate = {
