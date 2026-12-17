@@ -20,13 +20,13 @@ const unusedPool = {
   query: async () => { throw new Error("Database must not be accessed."); }
 };
 
-function createOrderPool() {
+function createOrderPool(role: "manager" | "owner" = "manager") {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   const client = {
     query: async (sql: string, values: unknown[] = []) => {
       calls.push({ sql, values });
       if (sql.includes("infinyx_get_current_tenant_membership")) {
-        return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+        return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role, generation: 1, version: "1" }], rowCount: 1 };
       }
       if (sql.includes("FROM tenants WHERE id")) {
         return { rows: [{ currency_code: "IRR", currency_minor_unit_exponent: 0 }], rowCount: 1 };
@@ -435,7 +435,7 @@ describe("RINOVYX Order API boundary", () => {
   });
 
   it("fails closed when the Core payment-receipt capability is missing", async () => {
-    const { pool, calls } = createOrderPool();
+    const { pool, calls } = createOrderPool("owner");
     const app = await appWithPool(pool);
     const response = await request(app)
       .post("/store/orders/00000000-0000-4000-8000-000000000050/payment-receipt")
@@ -449,7 +449,7 @@ describe("RINOVYX Order API boundary", () => {
   });
 
   it("fails closed when the Core payment-receipt capability is stopped", async () => {
-    const { pool, calls } = createOrderPool();
+    const { pool, calls } = createOrderPool("owner");
     const capability = createRinovyxOrderPaymentReceiptCapability();
     const app = await appWithPool(pool, undefined, undefined, undefined, capability.port);
     const response = await request(app)
