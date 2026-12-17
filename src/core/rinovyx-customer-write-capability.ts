@@ -6,6 +6,8 @@ import { getTenantTransactionContext } from "../persistence/tenant-transaction.j
 export type RinovyxCustomerWriteRecordType = "lead" | "customer";
 export type RinovyxCustomerWriteSource = "manual" | "instagram" | "website" | "referral" | "other" | "unknown";
 
+const CUSTOMER_UPDATE_COLUMNS = new Set(["name", "email", "phone", "source", "notes"]);
+
 export interface RinovyxCustomerCreateInput {
   readonly customerId: string;
   readonly recordType: RinovyxCustomerWriteRecordType;
