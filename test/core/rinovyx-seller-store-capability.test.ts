@@ -7,7 +7,8 @@ import {
   withTenantTransaction,
   type SqlQueryResult,
   type TenantSqlClient,
-  type TenantSqlPool
+  type TenantSqlPool,
+  TenantPersistenceError
 } from "../../src/persistence/tenant-transaction.js";
 
 const principal = await createTestPrincipal({
@@ -386,6 +387,22 @@ describe("RINOVYX Core seller-store capability", () => {
 
     expect(result).toEqual({ outcome: "capacity_reached", active_product_count: 3 });
     expect(db.calls.some(call => call.sql.includes("FROM tenants WHERE id = $1 FOR UPDATE"))).toBe(true);
+    await core.stop();
+  });
+
+  it("fails closed when the active product count exceeds JavaScript safe integer precision", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database({ activeCount: Number.MAX_SAFE_INTEGER + 1 });
+
+    await expect(withTenantTransaction(
+      db.pool, principal, "tenant-a",
+      transaction => capability.port.readProductCreationContext(transaction, principal, 20)
+    )).rejects.toThrow(TenantPersistenceError);
+
     await core.stop();
   });
 
