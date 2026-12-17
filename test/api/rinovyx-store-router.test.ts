@@ -879,7 +879,7 @@ describe("RINOVYX Store API boundary", () => {
     expect(list.body).toEqual({ error: "invalid_include_archived" });
   });
 
-  it("fails closed when the seller-store Core capability is unavailable after tenant authorization", async () => {
+  it("fails closed for seller-store reads when the Core capability is unavailable after tenant authorization", async () => {
     const client = {
       async query<Row>(sql: string) {
         if (sql.includes("infinyx_get_current_tenant_membership")) {
@@ -913,10 +913,23 @@ describe("RINOVYX Store API boundary", () => {
     app.use(express.json());
     app.use(createRinovyxStoreRouter(pool as never));
 
-    const response = await request(app).get("/store/profile").query({ tenantId: "tenant-a" });
+    const previousDomain = process.env.RINOVYX_BASE_DOMAIN;
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    try {
+      const responses = await Promise.all([
+        request(app).get("/store/profile").query({ tenantId: "tenant-a" }),
+        request(app).get("/store/products").query({ tenantId: "tenant-a" }),
+        request(app).get("/store/storefront").query({ tenantId: "tenant-a" })
+      ]);
 
-    expect(response.status).toBe(503);
-    expect(response.body).toEqual({ error: "seller_store_capability_unavailable" });
+      for (const response of responses) {
+        expect(response.status).toBe(503);
+        expect(response.body).toEqual({ error: "seller_store_capability_unavailable" });
+      }
+    } finally {
+      if (previousDomain === undefined) delete process.env.RINOVYX_BASE_DOMAIN;
+      else process.env.RINOVYX_BASE_DOMAIN = previousDomain;
+    }
   });
 
 });
