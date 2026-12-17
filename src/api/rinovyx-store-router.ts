@@ -790,52 +790,31 @@ export function createRinovyxStoreRouter(
       permission: "product.update",
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        // Use the same tenant-row lock order as creation to serialize restores.
-        const stores = await transaction.query<{ id: string }>(
-          "SELECT id FROM tenants WHERE id = $1 FOR UPDATE",
-          [tenantId]
-        );
-        if (stores.length !== 1) return "not_found" as const;
-        const current = await transaction.query<{ archived_at: Date | string | null }>(
-          `SELECT archived_at FROM products
-            WHERE tenant_id = $1 AND product_id = $2::uuid
-            FOR UPDATE`,
-          [tenantId, productId]
-        );
-        if (current.length !== 1) return "not_found" as const;
-        if (!archived && current[0]!.archived_at !== null) {
-          const productLimit = getActiveProductLimit(
-            tenantId,
-            process.env.RINOVYX_PILOT_STORE_IDS
-          );
-          const activeProducts = await transaction.query<{ active_count: number | string }>(
-            "SELECT count(*)::int AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
-            [tenantId]
-          );
-          const activeCount = Number(activeProducts[0]?.active_count ?? 0);
-          if (!Number.isSafeInteger(activeCount) || activeCount < 0) {
-            throw new TenantPersistenceError();
-          }
-          if (activeCount >= productLimit) {
-            await recordSecurityAuditEvent(auditSink, {
-              type: "privileged.action",
-              outcome: "denied",
-              correlationId,
-              actorUserId: principal.userId,
-              tenantId,
-              resourceType: "product.capacity",
-              resourceId: productId
-            }, transaction);
-            return "capacity_reached" as const;
-          }
-        }
         if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
-        const updated = await sellerStoreCapability.archiveProduct(
+        const productLimit = getActiveProductLimit(
+          tenantId,
+          process.env.RINOVYX_PILOT_STORE_IDS
+        );
+        const archiveResult = await sellerStoreCapability.archiveProduct(
           transaction,
           principal,
           productId,
-          archived
+          archived,
+          productLimit
         );
+        if (archiveResult === "capacity_reached") {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action",
+            outcome: "denied",
+            correlationId,
+            actorUserId: principal.userId,
+            tenantId,
+            resourceType: "product.capacity",
+            resourceId: productId
+          }, transaction);
+          return "capacity_reached" as const;
+        }
+        const updated = archiveResult === "updated";
         if (!updated) return "not_found" as const;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
