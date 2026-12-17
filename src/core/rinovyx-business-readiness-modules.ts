@@ -52,6 +52,7 @@ export function createRinovyxBusinessReadinessModules(
         "rinovyx_private_buyer_contacts"
       ],
       functions: [
+        "public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)",
         "public.rinovyx_get_storefront_buyer_shipping_details_ciphertext(text,uuid)",
         "public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)",
         "public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean)",
