@@ -203,6 +203,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       .send({
         name: "Synthetic Buyer",
         phone: "+989120000001",
+        address: "خیابان نمونه، پلاک ۱۲",
         items: [{ productId, quantity: 1 }],
         idempotencyKey: `direct-e2e-${randomUUID()}`,
         termsVersion: "storefront-direct-settlement-v1",
@@ -288,6 +289,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       .send({
         name: "Verified Referral Buyer",
         phone: "+989120000002",
+        address: "خیابان نمونه، پلاک ۱۲",
         items: [{ productId, quantity: 1 }],
         idempotencyKey: `direct-referral-e2e-${randomUUID()}`,
         termsVersion: "storefront-direct-settlement-v1",
@@ -336,6 +338,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       .send({
         name: "Replayed Referral Buyer",
         phone: "+989120000003",
+        address: "خیابان نمونه، پلاک ۱۲",
         items: [{ productId, quantity: 1 }],
         idempotencyKey: `direct-referral-replay-${randomUUID()}`,
         termsVersion: "storefront-direct-settlement-v1",

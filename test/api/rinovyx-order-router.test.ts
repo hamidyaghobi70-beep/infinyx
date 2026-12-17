@@ -2,7 +2,7 @@ import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
-import { RinovyxOrderReadCapabilityUnavailableError, type RinovyxOrderReadCapabilityPort } from "../../src/core/rinovyx-order-read-capability.js";
+import { createRinovyxOrderReadCapability, RinovyxOrderReadCapabilityUnavailableError, type RinovyxOrderReadCapabilityPort } from "../../src/core/rinovyx-order-read-capability.js";
 import type { RinovyxOrderDraftCapabilityPort } from "../../src/core/rinovyx-order-draft-capability.js";
 import { RinovyxOrderInventoryCapabilityUnavailableError, type RinovyxOrderInventoryCapabilityPort } from "../../src/core/rinovyx-order-inventory-capability.js";
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../../src/core/rinovyx-order-payment-receipt-capability.js";
@@ -177,7 +177,9 @@ function createBuyerContactPool(role: string) {
     name: "Synthetic Buyer",
     email: "buyer@example.test",
     phone: "+989120000001",
-    notes: "Delivery note"
+    notes: "Delivery note",
+    address: "خیابان نمونه، پلاک ۱۲",
+    postalCode: "1234567890"
   });
   const client = {
     query: async (sql: string) => {
@@ -187,6 +189,9 @@ function createBuyerContactPool(role: string) {
           membership_id: "00000000-0000-4000-8000-000000000020",
           role, status: "active", generation: 1, version: "1"
         }], rowCount: 1 };
+      }
+      if (sql.includes("rinovyx_get_storefront_buyer_shipping_details_ciphertext")) {
+        return { rows: [{ shipping: encrypted }], rowCount: 1 };
       }
       if (sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext")) {
         return { rows: [{ contact: encrypted }], rowCount: 1 };
@@ -445,11 +450,62 @@ describe("RINOVYX Order API boundary", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.body.buyerContact).toEqual({
       name: "Synthetic Buyer",
-      email: "buyer@example.test",
-      phone: "+989120000001",
-      notes: "Delivery note"
+      phone: "+989120000001"
     });
+    expect(JSON.stringify(response.body.buyerContact)).not.toContain("buyer@example.test");
+    expect(JSON.stringify(response.body.buyerContact)).not.toContain("Delivery note");
     expect(calls.some(sql => sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext"))).toBe(true);
+    expect(calls.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
+  it("returns consented shipping details for fulfillment without exposing email or private notes", async () => {
+    process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = buyerContactTestKey;
+    const { pool, calls } = createBuyerContactPool("manager");
+    const capability = createRinovyxOrderReadCapability();
+    await capability.module.start();
+    const app = await appWithPool(pool, capability.port);
+    const response = await request(app)
+      .get(`/store/orders/${buyerContactOrderId}/shipping-details`)
+      .query({ tenantId });
+
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.body.shippingDetails).toEqual({
+      name: "Synthetic Buyer",
+      phone: "+989120000001",
+      address: "خیابان نمونه، پلاک ۱۲",
+      postalCode: "1234567890"
+    });
+    expect(JSON.stringify(response.body.shippingDetails)).not.toContain("buyer@example.test");
+    expect(JSON.stringify(response.body.shippingDetails)).not.toContain("Delivery note");
+    expect(calls.some(sql => sql.includes("rinovyx_get_storefront_buyer_shipping_details_ciphertext"))).toBe(true);
+    expect(calls.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
+  it("fails closed when the Core shipping-details read capability is not running", async () => {
+    process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = buyerContactTestKey;
+    const { pool, calls } = createBuyerContactPool("manager");
+    const capability = createRinovyxOrderReadCapability();
+    const app = await appWithPool(pool, capability.port);
+    const response = await request(app)
+      .get(`/store/orders/${buyerContactOrderId}/shipping-details`)
+      .query({ tenantId });
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_read_capability_unavailable" });
+    expect(calls.some(sql => sql.includes("rinovyx_get_storefront_buyer_shipping_details_ciphertext"))).toBe(false);
+  });
+
+  it.each(["editor", "viewer"])("denies %s shipping-details access before reading ciphertext", async role => {
+    process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = buyerContactTestKey;
+    const { pool, calls } = createBuyerContactPool(role);
+    const app = await appWithPool(pool);
+    const response = await request(app)
+      .get(`/store/orders/${buyerContactOrderId}/shipping-details`)
+      .query({ tenantId });
+
+    expect(response.status).toBe(404);
+    expect(calls.some(sql => sql.includes("rinovyx_get_storefront_buyer_shipping_details_ciphertext"))).toBe(false);
     expect(calls.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
   });
 

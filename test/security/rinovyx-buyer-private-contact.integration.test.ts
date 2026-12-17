@@ -25,7 +25,7 @@ async function insertEncryptedWebsiteCustomer(
   pool: Pool,
   tenantId: string,
   customerId: string,
-  fields: { name: string; email: string | null; phone: string | null; notes: string | null }
+  fields: { name: string; email: string | null; phone: string | null; notes: string | null; address?: string | null; postalCode?: string | null }
 ): Promise<void> {
   process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = testEncryptionKey;
   const encrypted = encryptBuyerContact(fields);
@@ -36,6 +36,8 @@ async function insertEncryptedWebsiteCustomer(
     await client.query("SELECT set_config('app.rinovyx_buyer_email_ciphertext', $1, true)", [encrypted.email ?? ""]);
     await client.query("SELECT set_config('app.rinovyx_buyer_phone_ciphertext', $1, true)", [encrypted.phone ?? ""]);
     await client.query("SELECT set_config('app.rinovyx_buyer_notes_ciphertext', $1, true)", [encrypted.notes ?? ""]);
+    await client.query("SELECT set_config('app.rinovyx_buyer_address_ciphertext', $1, true)", [encrypted.address ?? ""]);
+    await client.query("SELECT set_config('app.rinovyx_buyer_postal_code_ciphertext', $1, true)", [encrypted.postalCode ?? ""]);
     await client.query(
       `INSERT INTO public.customers
         (customer_id, tenant_id, record_type, name, email, phone, source, notes)
@@ -64,7 +66,8 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
       await adminPool.query("INSERT INTO public.tenants (id, name) VALUES ($1, $2)", [tenantId, "Buyer privacy integration test"]);
       await insertEncryptedWebsiteCustomer(adminPool, tenantId, customerId, {
         name: "Buyer Example", email: "buyer@example.test",
-        phone: "+989121234567", notes: "Private delivery note"
+        phone: "+989121234567", notes: "Private delivery note",
+        address: "خیابان نمونه، پلاک ۱۲", postalCode: "1234567890"
       });
       const sellerView = await adminPool.query(
         `SELECT name, email, phone, notes, source FROM public.customers
@@ -74,7 +77,8 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
       const privateView = await adminPool.query(
         `SELECT buyer_name, buyer_email, buyer_phone, buyer_notes,
                 buyer_name_ciphertext, buyer_email_ciphertext,
-                buyer_phone_ciphertext, buyer_notes_ciphertext
+                buyer_phone_ciphertext, buyer_notes_ciphertext,
+                buyer_address_ciphertext, buyer_postal_code_ciphertext
            FROM public.rinovyx_private_buyer_contacts
           WHERE tenant_id = $1 AND customer_id = $2::uuid`, [tenantId, customerId]
       );
@@ -86,6 +90,8 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
       expect(decryptBuyerContactField(privateView.rows[0]!.buyer_email_ciphertext, "email")).toBe("buyer@example.test");
       expect(decryptBuyerContactField(privateView.rows[0]!.buyer_phone_ciphertext, "phone")).toBe("+989121234567");
       expect(decryptBuyerContactField(privateView.rows[0]!.buyer_notes_ciphertext, "notes")).toBe("Private delivery note");
+      expect(decryptBuyerContactField(privateView.rows[0]!.buyer_address_ciphertext, "address")).toBe("خیابان نمونه، پلاک ۱۲");
+      expect(decryptBuyerContactField(privateView.rows[0]!.buyer_postal_code_ciphertext, "postalCode")).toBe("1234567890");
     } finally { await deleteAgenticQuotaState(adminPool, tenantId);
       await adminPool.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]); }
   });
@@ -179,27 +185,47 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
         name: "Unknown Provenance Buyer",
         email: "unknown@example.test",
         phone: "+989120000099",
-        notes: "Must remain private"
+        notes: "Must remain private",
+        address: "خیابان نمونه، پلاک ۱۲",
+        postalCode: "1234567890"
       });
-      await adminPool.query(
-        `INSERT INTO public.orders
-          (order_id, tenant_id, customer_id, status, currency_code,
-           currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
-           order_origin, buyer_terms_version, buyer_terms_accepted_at, buyer_contact_shared_at)
-         VALUES ($1::uuid, $2, $3::uuid, 'draft', 'IRR', 0, 0, 0,
-                 'storefront', 'storefront-direct-settlement-v1', clock_timestamp(), clock_timestamp())`,
-        [orderId, tenantId, customerId]
-      );
-
       const client = await adminPool.connect();
       try {
         await client.query("BEGIN");
+        const contactRows = await client.query<{ buyer_address_ciphertext: string | null }>(
+          "SELECT buyer_address_ciphertext FROM public.rinovyx_private_buyer_contacts WHERE tenant_id = $1 AND customer_id = $2::uuid",
+          [tenantId, customerId]
+        );
+        expect(contactRows.rows[0]?.buyer_address_ciphertext).toMatch(/^v1\./u);
+        await client.query(
+          "SELECT set_config('app.rinovyx_buyer_address_ciphertext', $1, true)",
+          [contactRows.rows[0]!.buyer_address_ciphertext]
+        );
+        await client.query(
+          `INSERT INTO public.orders
+            (order_id, tenant_id, customer_id, status, currency_code,
+             currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
+             order_origin, buyer_terms_version, buyer_terms_accepted_at, buyer_contact_shared_at)
+           VALUES ($1::uuid, $2, $3::uuid, 'draft', 'IRR', 0, 0, 0,
+                   'storefront', 'storefront-direct-settlement-v1', clock_timestamp(), clock_timestamp())`,
+          [orderId, tenantId, customerId]
+        );
         await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
         const result = await client.query(
           "SELECT public.rinovyx_get_storefront_buyer_contact_ciphertext($1, $2::uuid) AS contact",
           [tenantId, orderId]
         );
         expect(result.rows).toEqual([{ contact: null }]);
+        const shipping = await client.query(
+          "SELECT public.rinovyx_get_storefront_buyer_shipping_details_ciphertext($1, $2::uuid) AS shipping",
+          [tenantId, orderId]
+        );
+        expect(shipping.rows[0]!.shipping).toMatchObject({
+          name: expect.stringMatching(/^v1\./u),
+          phone: expect.stringMatching(/^v1\./u),
+          address: expect.stringMatching(/^v1\./u),
+          postalCode: expect.stringMatching(/^v1\./u)
+        });
         await client.query("COMMIT");
       } catch (error) {
         await client.query("ROLLBACK");
@@ -325,14 +351,17 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
                  AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
              ) AS encrypted_order_public_execute,
              has_function_privilege('infinyx_app', 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)', 'EXECUTE') AS encrypted_order_runtime_execute,
-             pg_get_functiondef('public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure) AS attributed_order_wrapper_definition,
+             pg_get_functiondef('public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean)'::regprocedure) AS address_aware_order_definition,
+             has_function_privilege('infinyx_app', 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean)', 'EXECUTE') AS address_aware_order_runtime_execute,
+             has_function_privilege('infinyx_app', 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean,text)', 'EXECUTE') AS legacy_attributed_order_runtime_execute,
+             pg_get_functiondef('public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure) AS attributed_order_wrapper_definition,
              EXISTS (
                SELECT 1 FROM pg_proc p
                CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
-               WHERE p.oid = 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure
+               WHERE p.oid = 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure
                  AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
              ) AS attributed_order_wrapper_public_execute,
-             has_function_privilege('infinyx_app', 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean,text)', 'EXECUTE') AS attributed_order_wrapper_runtime_execute,
+             has_function_privilege('infinyx_app', 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)', 'EXECUTE') AS attributed_order_wrapper_runtime_execute,
              has_function_privilege('infinyx_app', 'public.rinovyx_submit_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)', 'EXECUTE') AS legacy_direct_runtime_execute,
              pg_get_functiondef('public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)'::regprocedure) AS buyer_contact_read_definition,
              EXISTS (
@@ -341,7 +370,15 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
                WHERE p.oid = 'public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)'::regprocedure
                  AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
              ) AS buyer_contact_read_public_execute,
-             has_function_privilege('infinyx_app', 'public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)', 'EXECUTE') AS buyer_contact_read_runtime_execute
+             has_function_privilege('infinyx_app', 'public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)', 'EXECUTE') AS buyer_contact_read_runtime_execute,
+             pg_get_functiondef('public.rinovyx_get_storefront_buyer_shipping_details_ciphertext(text,uuid)'::regprocedure) AS buyer_shipping_read_definition,
+             EXISTS (
+               SELECT 1 FROM pg_proc p
+               CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+               WHERE p.oid = 'public.rinovyx_get_storefront_buyer_shipping_details_ciphertext(text,uuid)'::regprocedure
+                 AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+             ) AS buyer_shipping_read_public_execute,
+             has_function_privilege('infinyx_app', 'public.rinovyx_get_storefront_buyer_shipping_details_ciphertext(text,uuid)', 'EXECUTE') AS buyer_shipping_read_runtime_execute
     `);
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0]!.storefront_definition).toMatch(/availability_status\s*=\s*'active'/iu);
@@ -357,7 +394,10 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(result.rows[0]!.encrypted_order_definition).toMatch(/buyer_name !~ '\^v1\[\.\]/u);
     expect(result.rows[0]!.encrypted_order_definition).toMatch(/set_config\('app\.rinovyx_buyer_name_ciphertext'/u);
     expect(result.rows[0]!.encrypted_order_public_execute).toBe(false);
-    expect(result.rows[0]!.encrypted_order_runtime_execute).toBe(true);
+    expect(result.rows[0]!.encrypted_order_runtime_execute).toBe(false);
+    expect(result.rows[0]!.address_aware_order_definition).toMatch(/app\.rinovyx_buyer_address_ciphertext/u);
+    expect(result.rows[0]!.address_aware_order_runtime_execute).toBe(true);
+    expect(result.rows[0]!.legacy_attributed_order_runtime_execute).toBe(false);
     expect(result.rows[0]!.attributed_order_wrapper_definition).toMatch(/app\.rinovyx_attribution_proof_digest/u);
     expect(result.rows[0]!.attributed_order_wrapper_public_execute).toBe(false);
     expect(result.rows[0]!.attributed_order_wrapper_runtime_execute).toBe(true);
@@ -370,6 +410,9 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/buyer_name_ciphertext/iu);
     expect(result.rows[0]!.buyer_contact_read_public_execute).toBe(false);
     expect(result.rows[0]!.buyer_contact_read_runtime_execute).toBe(true);
+    expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/buyer_shipping_details_shared_at IS NOT NULL/iu);
+    expect(result.rows[0]!.buyer_shipping_read_public_execute).toBe(false);
+    expect(result.rows[0]!.buyer_shipping_read_runtime_execute).toBe(true);
   });
 
 

@@ -8,6 +8,7 @@ interface CapabilityGroup {
   readonly version: string;
   readonly dependencies: readonly string[];
   readonly tables: readonly string[];
+  readonly functions?: readonly string[];
 }
 
 /**
@@ -15,8 +16,9 @@ interface CapabilityGroup {
  *
  * These modules deliberately do not own domain rules or duplicate route logic.
  * During Core initialization they verify that the minimum required relations
- * exist in the public schema. This is a schema-presence check only: it does not
- * prove runtime grants, RLS authorization, or tenant-scoped data access.
+ * and critical database functions exist in the public schema. This is a
+ * schema-presence check only: it does not prove runtime grants, RLS
+ * authorization, or tenant-scoped data access.
  * Runtime readiness notifications are emitted by the host only after the
  * complete Core Engine has entered its running state; PostgreSQL remains the
  * source of truth.
@@ -41,7 +43,21 @@ export function createRinovyxBusinessReadinessModules(
       id: "rinovyx-order-fulfillment",
       version: "1.0.0",
       dependencies: ["rinovyx-product-catalogue"],
-      tables: ["orders", "order_items", "rinovyx_order_payment_receipts", "rinovyx_order_financial_snapshots", "rinovyx_order_fulfillment_events"]
+      tables: [
+        "orders",
+        "order_items",
+        "rinovyx_order_payment_receipts",
+        "rinovyx_order_financial_snapshots",
+        "rinovyx_order_fulfillment_events",
+        "rinovyx_private_buyer_contacts"
+      ],
+      functions: [
+        "public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)",
+        "public.rinovyx_get_storefront_buyer_shipping_details_ciphertext(text,uuid)",
+        "public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)",
+        "public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean)",
+        "public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)"
+      ]
     },
     {
       id: "rinovyx-finance-trust",
@@ -82,6 +98,16 @@ export function createRinovyxBusinessReadinessModules(
         );
         if (result.rows[0]?.present !== true) {
           throw new Error("Required RINOVYX schema relation is missing: public." + table);
+        }
+      }
+      for (const signature of group.functions ?? []) {
+        // to_regprocedure checks the exact overload without executing it.
+        const result = await pool.query(
+          "SELECT to_regprocedure($1) IS NOT NULL AS present",
+          [signature]
+        );
+        if (result.rows[0]?.present !== true) {
+          throw new Error("Required RINOVYX database function is missing: " + signature);
         }
       }
     }

@@ -60,6 +60,16 @@ function database() {
   const client: TenantSqlClient = {
     async query<Row>(sql: string, values?: readonly unknown[]): Promise<SqlQueryResult<Row>> {
       calls.push({ sql, values });
+      if (sql.includes("rinovyx_get_storefront_buyer_shipping_details_ciphertext")) {
+        return { rows: [{
+          shipping: {
+            name: "encrypted-name",
+            phone: "encrypted-phone",
+            address: "encrypted-address",
+            postalCode: "encrypted-postal"
+          }
+        } as Row], rowCount: 1 };
+      }
       if (sql.includes("infinyx_get_current_tenant_membership")) {
         return { rows: [{
           membership_id: "00000000-0000-4000-8000-000000000010",
@@ -161,6 +171,39 @@ describe("RINOVYX Core order-read capability", () => {
     )).rejects.toThrow("Order status is invalid.");
     expect(db.releaseCount).toBe(2);
     await core.stop();
+  });
+
+  it("reads consented shipping ciphertext through Core without widening the contact payload", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxOrderReadCapability();
+    registerModules(core, capability);
+    const db = database();
+
+    await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.readBuyerShippingDetails(tx, principal, orderId)
+    )).rejects.toBeInstanceOf(RinovyxOrderReadCapabilityUnavailableError);
+
+    await core.initialize();
+    await core.start();
+    const shipping = await withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.readBuyerShippingDetails(tx, principal, orderId)
+    );
+
+    expect(shipping).toEqual({
+      name: "encrypted-name",
+      phone: "encrypted-phone",
+      address: "encrypted-address",
+      postalCode: "encrypted-postal"
+    });
+    const query = db.calls.find(call => call.sql.includes("rinovyx_get_storefront_buyer_shipping_details_ciphertext"));
+    expect(query?.values).toEqual(["tenant-a", orderId]);
+    expect(db.calls.some(call => call.sql.includes("FROM rinovyx_private_buyer_contacts"))).toBe(false);
+    expect(db.releaseCount).toBe(2);
+
+    await core.stop();
+    await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.readBuyerShippingDetails(tx, principal, orderId)
+    )).rejects.toBeInstanceOf(RinovyxOrderReadCapabilityUnavailableError);
   });
 
   it("reads fulfillment state and append-only history using the same authorized tenant transaction", async () => {

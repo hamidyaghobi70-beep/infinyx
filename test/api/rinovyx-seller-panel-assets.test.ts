@@ -37,6 +37,19 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).not.toContain("innerHTML");
   });
 
+  it("renders a consent-gated shipping-details action for seller-managed storefront orders", async () => {
+    const page = await request(app).get("/");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('id="order-shipping-panel"');
+    expect(page.text).toContain("اطلاعات ارسال");
+    expect(page.text).toContain('if(hasSelectedCapability("canReadBuyerContact") && item.orderOrigin==="storefront")actions.push');
+    expect(page.text).not.toContain('if(canUpdateOrders && item.orderOrigin==="storefront")actions.push({label:"اطلاعات ارسال"');
+    expect(page.text).toContain("/shipping-details?tenantId=");
+    expect(page.text).toContain("اطلاعات ارسال فقط برای تکمیل این سفارش نمایش داده شد.");
+    expect(page.text).toContain('id="order-shipping-close"');
+    expect(page.text).toContain('$("order-shipping-list").textContent');
+  });
+
   it("submits Haniyeh marketing drafts with a seller goal and an idempotency key", async () => {
     const page = await request(app).get("/");
     expect(page.status).toBe(200);
