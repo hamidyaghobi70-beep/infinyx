@@ -9,6 +9,7 @@ import { createRinovyxRinaToolRegistry } from "../core/rinovyx-rina-tool-registr
 import { RinovyxRinaConversationCapabilityUnavailableError, type RinovyxRinaConversationCapabilityPort } from "../core/rinovyx-rina-conversation-capability.js";
 import { createPostgresRinovyxRinaConversationStore } from "../persistence/postgres-rinovyx-rina-conversation-store.js";
 import { createPostgresRinovyxRinaCatalog } from "../persistence/postgres-rinovyx-rina-catalog.js";
+import { createPostgresRinovyxRinaLeadQueue } from "../persistence/postgres-rinovyx-rina-lead-queue.js";
 import { type RinovyxMarketingChannel, type RinovyxMarketingProductContext } from "../core/rinovyx-marketing-engine.js";
 import { createRinovyxAgenticMarketingEngine } from "../core/rinovyx-agentic-marketing-engine.js";
 import type { RinovyxCharacter } from "../core/rinovyx-marketing-persona.js";
@@ -297,6 +298,64 @@ export function createRinovyxMarketingAgentRouter(
     }).then(product => {
       if (!product) { response.status(404).json({ error: "product_not_found" }); return; }
       response.status(200).json({ tool: "catalog.get_product", tenantScoped: true, product });
+    }).catch(error => fail(response, error));
+  });
+
+  // Durable seller-owned lead review queue. Reviewing a lead never sends outreach.
+  router.get("/marketing/agent/leads", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    const rawLimit = request.query.limit;
+    if (rawLimit !== undefined && (typeof rawLimit !== "string" || !/^\\d{1,2}$/u.test(rawLimit))) {
+      response.status(400).json({ error: "invalid_lead_limit" });
+      return;
+    }
+    const limit = rawLimit === undefined ? 30 : Number(rawLimit);
+    if (limit < 1 || limit > 50) { response.status(400).json({ error: "invalid_lead_limit" }); return; }
+    const correlationId = randomUUID();
+    const queue = createPostgresRinovyxRinaLeadQueue({ pool, principal, auditSink, correlationId });
+    void queue.listPending({ tenantId, subjectId: principal.userId }, limit).then(leads => {
+      response.status(200).json({
+        leads,
+        policy: {
+          externalOutreachEnabled: false,
+          automaticMessagingEnabled: false,
+          automaticPublicationEnabled: false,
+          reviewApprovalMeansSellerReviewedOnly: true
+        }
+      });
+    }).catch(error => fail(response, error));
+  });
+
+  router.post("/marketing/agent/leads/:leadId/review", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    const leadId = request.params.leadId;
+    const body: unknown = request.body;
+    if (typeof leadId !== "string" || !UUID.test(leadId) ||
+        !body || typeof body !== "object" || Array.isArray(body)) {
+      response.status(400).json({ error: "invalid_lead_review_request" });
+      return;
+    }
+    const input = body as Record<string, unknown>;
+    if (Object.keys(input).length !== 1 || (input.decision !== "approved" && input.decision !== "rejected")) {
+      response.status(400).json({ error: "invalid_lead_review_decision" });
+      return;
+    }
+    const correlationId = randomUUID();
+    const queue = createPostgresRinovyxRinaLeadQueue({ pool, principal, auditSink, correlationId });
+    void queue.review({ tenantId, subjectId: principal.userId, leadId }, input.decision).then(updated => {
+      if (!updated) { response.status(409).json({ error: "lead_not_pending_or_not_found" }); return; }
+      response.status(200).json({
+        leadId,
+        reviewState: input.decision,
+        externalOutreachPerformed: false,
+        publicationPerformed: false
+      });
     }).catch(error => fail(response, error));
   });
 
