@@ -19,6 +19,15 @@ export interface RinovyxFollowUpFilters {
   readonly status: RinovyxFollowUpStatus | null;
   readonly customerId: string | null;
 }
+export interface RinovyxFollowUpRecoveryContext {
+  readonly customerName: string;
+  readonly recordType: "lead" | "customer";
+  readonly source: "manual" | "instagram" | "website" | "referral" | "other" | "unknown";
+  readonly createdAt: Date | string;
+  readonly openFollowUpCount: number;
+  readonly lastCompletedFollowUpAt: Date | string | null;
+  readonly hasOrder: boolean;
+}
 export interface RinovyxFollowUpCreateInput {
   readonly followUpId: string;
   readonly customerId: string;
@@ -31,7 +40,7 @@ export interface RinovyxFollowUpUpdateField {
   readonly value: string | null;
 }
 export interface RinovyxFollowUpCapabilityPort {
-  readFollowUps(transaction: TenantTransaction, principal: AuthenticatedPrincipal, filters: RinovyxFollowUpFilters): Promise<readonly RinovyxFollowUpRecord[]>;
+  readFollowUps(transaction: TenantTransaction, principal: AuthenticatedPrincipal, filters: RinovyxFollowUpFilters): Promise<readonly RinovyxFollowUpRecord[]>;\n  readRecoveryContext(transaction: TenantTransaction, principal: AuthenticatedPrincipal, customerId: string): Promise<RinovyxFollowUpRecoveryContext | null>;
   createFollowUp(transaction: TenantTransaction, principal: AuthenticatedPrincipal, input: RinovyxFollowUpCreateInput): Promise<"created" | "not_found">;
   updateFollowUp(transaction: TenantTransaction, principal: AuthenticatedPrincipal, followUpId: string, updates: readonly RinovyxFollowUpUpdateField[]): Promise<"updated" | "not_found">;
 }
@@ -76,6 +85,45 @@ export function createRinovyxFollowUpCapability(): {
           ORDER BY (status = 'open') DESC, due_at ASC, follow_up_id ASC
           LIMIT 100`, [tenantId, filters.status, filters.customerId]
       );
+    },
+
+    async readRecoveryContext(transaction, principal, customerId) {
+      assertActive();
+      if (!UUID_PATTERN.test(customerId)) throw new TypeError("Customer ID is invalid.");
+      const tenantId = tenantIdFor(transaction, principal);
+      const rows = await transaction.query<{
+        name: string;
+        record_type: "lead" | "customer";
+        source: RinovyxFollowUpRecoveryContext["source"];
+        created_at: Date | string;
+        open_follow_up_count: number;
+        last_completed_follow_up_at: Date | string | null;
+        has_order: boolean;
+      }>(
+        `SELECT c.name, c.record_type, c.source, c.created_at,
+                (SELECT count(*)::int FROM customer_follow_ups f
+                  WHERE f.tenant_id = c.tenant_id AND f.customer_id = c.customer_id AND f.status = 'open')
+                  AS open_follow_up_count,
+                (SELECT max(f.completed_at) FROM customer_follow_ups f
+                  WHERE f.tenant_id = c.tenant_id AND f.customer_id = c.customer_id AND f.status = 'completed')
+                  AS last_completed_follow_up_at,
+                EXISTS (SELECT 1 FROM orders o
+                  WHERE o.tenant_id = c.tenant_id AND o.customer_id = c.customer_id
+                    AND o.status IN ('confirmed', 'fulfilled')) AS has_order
+           FROM customers c
+          WHERE c.tenant_id = $1 AND c.customer_id = $2::uuid AND c.archived_at IS NULL`,
+        [tenantId, customerId]
+      );
+      const row = rows[0];
+      return row ? {
+        customerName: row.name,
+        recordType: row.record_type,
+        source: row.source,
+        createdAt: row.created_at,
+        openFollowUpCount: row.open_follow_up_count,
+        lastCompletedFollowUpAt: row.last_completed_follow_up_at,
+        hasOrder: row.has_order
+      } : null;
     },
 
     async createFollowUp(transaction, principal, input) {
