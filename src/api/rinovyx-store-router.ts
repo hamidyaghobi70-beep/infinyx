@@ -18,40 +18,13 @@ import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../s
 import { isRinovyxProductCategoryCode } from "../core/rinovyx-product-categories.js";
 import type {
   RinovyxSellerProductCreate,
+  RinovyxSellerProductRecord,
   RinovyxSellerProductUpdate,
   RinovyxSellerStoreCapabilityPort,
   RinovyxSellerStoreProfileUpdateField,
   RinovyxStorefrontPublishResult
 } from "../core/rinovyx-seller-store-capability.js";
 import { RinovyxSellerStoreCapabilityUnavailableError } from "../core/rinovyx-seller-store-capability.js";
-
-interface StoreProfileRow {
-  readonly id: string;
-  readonly name: string;
-  readonly business_description: string | null;
-  readonly public_business_email: string | null;
-  readonly public_business_phone: string | null;
-  readonly website_url: string | null;
-  readonly timezone: string;
-  readonly currency_code: string | null;
-  readonly currency_minor_unit_exponent: number | null;
-}
-
-interface ProductRow {
-  readonly product_id: string;
-  readonly name: string;
-  readonly description: string | null;
-  readonly sku: string | null;
-  readonly category_code: string | null;
-  readonly price_minor_units: string;
-  readonly stock_quantity: number | null;
-  readonly availability_status: "active" | "out_of_stock" | "inactive";
-  readonly archived_at: Date | string | null;
-  readonly created_at: Date | string;
-  readonly updated_at: Date | string;
-  readonly currency_code: string;
-  readonly currency_minor_unit_exponent: number;
-}
 
 const TENANT_ID_MAX_LENGTH = 256;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -318,7 +291,7 @@ function toIsoString(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
-function serializeProduct(row: ProductRow) {
+function serializeProduct(row: RinovyxSellerProductRecord) {
   return {
     productId: row.product_id,
     name: row.name,
