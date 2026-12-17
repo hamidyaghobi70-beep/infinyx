@@ -105,6 +105,20 @@ describe("RINOVYX customer write capability", () => {
     await capability.module.stop?.();
   });
 
+  it("rejects untrusted update column names before composing SQL", async () => {
+    const actor = await principal();
+    const { pool, calls } = createPool();
+    const capability = createRinovyxCustomerWriteCapability();
+    await capability.module.start?.();
+    await expect(withTenantTransaction(pool as never, actor, tenantId, transaction =>
+      capability.port.updateCustomer(transaction, actor, customerId, [
+        { column: "name; DELETE FROM customers; --" as never, value: "Injected" }
+      ])
+    )).rejects.toThrow("Customer update fields are invalid.");
+    expect(calls.some(call => call.sql.includes("SELECT source FROM customers"))).toBe(false);
+    await capability.module.stop?.();
+  });
+
   it("protects platform-managed storefront buyer contact data", async () => {
     const actor = await principal();
     const { pool, calls } = createPool({ source: "website" });
