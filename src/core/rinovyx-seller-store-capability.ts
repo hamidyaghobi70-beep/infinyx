@@ -407,7 +407,7 @@ export function createRinovyxSellerStoreCapability(): {
       const store = stores[0];
       if (!store) return null;
       const products = await transaction.query<{ active_count: number | string }>(
-        "SELECT count(*)::int AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
+        "SELECT count(*) AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
         [context.tenantId]
       );
       const activeCount = Number(products[0]?.active_count ?? 0);
