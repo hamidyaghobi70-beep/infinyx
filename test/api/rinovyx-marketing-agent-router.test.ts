@@ -312,6 +312,19 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(response.status).toBe(401);
   });
 
+  it("keeps Rina conversations unavailable until the provider capability is explicitly enabled", async () => {
+    const app = await createApp(unavailablePool);
+    const response = await request(app).post("/marketing/agent/conversation")
+      .query({ tenantId })
+      .set("Idempotency-Key", "rina-chat-" + randomUUID())
+      .send({
+        conversationId: "00000000-0000-4000-8000-000000000123",
+        message: "سلام"
+      });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "rina_conversation_unavailable" });
+  });
+
   it("rejects unauthenticated plan requests", async () => {
     const app = express();
     app.use(express.json());
