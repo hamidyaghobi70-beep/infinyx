@@ -153,7 +153,8 @@ function fail(response: Response, error: unknown): void {
 /** Tenant-protected draft endpoint. Publication is impossible; provider spend requires durable budget admission. */
 export function createRinovyxMarketingAgentRouter(
   pool: Pool,
-  marketingCapability?: RinovyxMarketingAgentCapabilityPort
+  marketingCapability?: RinovyxMarketingAgentCapabilityPort,
+  rinaConversationCapability?: RinovyxRinaConversationCapabilityPort
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
