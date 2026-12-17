@@ -54,7 +54,8 @@ The Rina conversation path is implemented as an opt-in capability, but it is not
 
 - `src/core/rinovyx-rina-conversation-runtime.ts` provides bounded multi-turn orchestration, a six-model-turn ceiling, four catalog tool calls per seller message, strict tool-call parsing, prompt-injection separation, token/response/time limits, and compare-and-swap conversation history.
 - `src/persistence/postgres-rinovyx-rina-conversation-store.ts` persists tenant-, user- and conversation-scoped history. Migration `101_rinovyx_rina_conversations.cjs` enforces forced RLS and bounded JSON history.
-- `src/persistence/postgres-rinovyx-rina-catalog.ts` supplies read-only catalog search and product lookup, bound to the authenticated tenant and `marketing.read` authorization.
+- `src/persistence/postgres-rinovyx-rina-catalog.ts` supplies read-only seller store-profile lookup, catalog search and product lookup, bound to the authenticated tenant and `marketing.read` authorization.
+- The strict tool registry exposes `store.get_profile` alongside the two bounded catalog tools; it accepts no model-supplied tenant selector and returns only the current seller's own profile fields.
 - `src/agent/rinovyx-rina-conversation-usage-adapter.ts` reserves and settles usage through the durable AI provider ledger under the distinct `marketing.agent_conversation` operation class. It does not mislabel chat turns as `marketing.content_draft` operations.
 - The authenticated endpoint `POST /marketing/agent/conversation` is wired behind the authenticated API and requires an `Idempotency-Key`. Provider activation is disabled by default and requires explicit `RINOVYX_RINA_CONVERSATION_ENABLED=true` plus a validated HTTPS or loopback-only provider endpoint.
 - The local GPU/Ollama smoke script checks GPU visibility, loopback binding, Persian responses and function calling. It has not yet been run against the rented GPU/model.
