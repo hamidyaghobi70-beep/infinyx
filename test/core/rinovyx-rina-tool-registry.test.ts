@@ -64,13 +64,13 @@ describe("Rina strict catalog tool registry", () => {
   it("rejects extra arguments, invalid IDs, control characters and oversized queries", async () => {
     const { port, registry } = fixture();
     const results = await registry.executeTurn([
+      { name: "store_get_profile", arguments: { tenantId: "tenant-other" } },
       { name: "catalog_search", arguments: { query: "محصول", tenantId: "tenant-other" } },
       { name: "catalog_get_product", arguments: { productId: "not-a-uuid" } },
       { name: "catalog_search", arguments: { query: "bad\u0000query" } },
       { name: "catalog_search", arguments: { query: "x".repeat(81) } }
     ]);
     expect(results.every(result => !result.ok && result.error === "invalid_arguments")).toBe(true);
-    expect(port.getStoreProfile).not.toHaveBeenCalled();
     expect(port.getStoreProfile).not.toHaveBeenCalled();
     expect(port.search).not.toHaveBeenCalled();
     expect(port.getProduct).not.toHaveBeenCalled();
@@ -83,6 +83,7 @@ describe("Rina strict catalog tool registry", () => {
       { name: "research.web_search", arguments: { query: "competitors" } }
     ]);
     expect(results.every(result => !result.ok && result.error === "invalid_arguments")).toBe(true);
+    expect(port.getStoreProfile).not.toHaveBeenCalled();
     expect(port.search).not.toHaveBeenCalled();
     expect(port.getProduct).not.toHaveBeenCalled();
   });
