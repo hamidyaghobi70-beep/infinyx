@@ -159,8 +159,9 @@ export interface RinovyxSellerStoreCapabilityPort {
     transaction: TenantTransaction,
     principal: AuthenticatedPrincipal,
     productId: string,
-    product: RinovyxSellerProductCreate
-  ): Promise<void>;
+    product: RinovyxSellerProductCreate,
+    activeProductLimit: number
+  ): Promise<"capacity_reached" | "created">;
   /**
    * Archive or restore a product inside the already-authorized tenant
    * transaction. Capacity and serialization policy are enforced in Core.
@@ -452,9 +453,13 @@ export function createRinovyxSellerStoreCapability(): {
       transaction: TenantTransaction,
       principal: AuthenticatedPrincipal,
       productId: string,
-      product: RinovyxSellerProductCreate
+      product: RinovyxSellerProductCreate,
+      activeProductLimit: number
     ) {
       if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      if (!Number.isSafeInteger(activeProductLimit) || activeProductLimit < 1) {
+        throw new TypeError("Active product limit is invalid.");
+      }
       const context = getTenantTransactionContext(transaction, principal);
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(productId)) {
         throw new TypeError("productId must be a UUID.");
@@ -490,6 +495,19 @@ export function createRinovyxSellerStoreCapability(): {
         throw new TypeError("Product stock quantity is invalid.");
       }
 
+      const stores = await transaction.query<{ id: string }>(
+        "SELECT id FROM tenants WHERE id = $1 FOR UPDATE",
+        [context.tenantId]
+      );
+      if (stores.length !== 1) throw new TenantPersistenceError();
+      const counts = await transaction.query<{ active_count: number | string }>(
+        "SELECT count(*) AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
+        [context.tenantId]
+      );
+      const activeCount = Number(counts[0]?.active_count ?? 0);
+      if (!Number.isSafeInteger(activeCount) || activeCount < 0) throw new TenantPersistenceError();
+      if (activeCount >= activeProductLimit) return "capacity_reached" as const;
+
       const availabilityStatus = product.stockQuantity === 0 ? "out_of_stock" : "active";
       await transaction.query(
         `INSERT INTO products
@@ -510,6 +528,7 @@ export function createRinovyxSellerStoreCapability(): {
            product.stockQuantity, availabilityStatus]
         );
       }
+      return "created" as const;
     },
     async archiveProduct(
       transaction: TenantTransaction,
