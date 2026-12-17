@@ -178,6 +178,46 @@ describe("Private Alpha runtime configuration", () => {
     })).toThrow();
   });
 
+  it("keeps Rina conversations disabled unless explicitly enabled", () => {
+    expect(loadConfig(privateRuntimeEnvironment())).toMatchObject({
+      RINOVYX_RINA_CONVERSATION_ENABLED: false
+    });
+  });
+
+  it("requires complete authenticated provider configuration when Rina conversations are enabled", () => {
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_RINA_CONVERSATION_ENABLED: "true"
+    })).toThrow();
+    expect(loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_RINA_CONVERSATION_ENABLED: "true",
+      RINOVYX_RINA_PROVIDER_BASE_URL: "https://rina-inference.private.example/v1",
+      RINOVYX_RINA_PROVIDER_API_KEY: "private-test-key",
+      RINOVYX_RINA_PROVIDER_MODEL: "qwen3:4b"
+    })).toMatchObject({ RINOVYX_RINA_CONVERSATION_ENABLED: true });
+  });
+
+  it("rejects public plain HTTP Rina inference endpoints", () => {
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_RINA_CONVERSATION_ENABLED: "true",
+      RINOVYX_RINA_PROVIDER_BASE_URL: "http://198.51.100.10:11434/v1",
+      RINOVYX_RINA_PROVIDER_API_KEY: "private-test-key",
+      RINOVYX_RINA_PROVIDER_MODEL: "qwen3:4b"
+    })).toThrow();
+  });
+
+  it("allows loopback HTTP only for local Rina inference", () => {
+    expect(loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_RINA_CONVERSATION_ENABLED: "true",
+      RINOVYX_RINA_PROVIDER_BASE_URL: "http://127.0.0.1:11434/v1",
+      RINOVYX_RINA_PROVIDER_API_KEY: "ollama",
+      RINOVYX_RINA_PROVIDER_MODEL: "qwen3:4b"
+    })).toMatchObject({ RINOVYX_RINA_CONVERSATION_ENABLED: true });
+  });
+
   it("rejects an OIDC callback outside the configured HTTPS origin", () => {
     expect(() => loadConfig({
       ...privateRuntimeEnvironment(),
