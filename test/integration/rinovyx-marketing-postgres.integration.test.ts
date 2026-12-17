@@ -13,6 +13,9 @@ import { createRinovyxCommissionRouter } from "../../src/api/rinovyx-commission-
 import { CoreEngine } from "../../src/core/core-engine.js";
 import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
 import { createRinovyxMarketingAgentCapability } from "../../src/core/rinovyx-marketing-agent-capability.js";
+import { createRinovyxOrderInventoryCapability } from "../../src/core/rinovyx-order-inventory-capability.js";
+import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rinovyx-order-state-transition-capability.js";
+import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-order-fulfillment-capability.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -96,7 +99,13 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       core.register(module);
     }
     const marketingCapability = createRinovyxMarketingAgentCapability();
+    const orderInventoryCapability = createRinovyxOrderInventoryCapability();
+    const orderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
+    const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability();
     core.register(marketingCapability.module);
+    core.register(orderInventoryCapability.module);
+    core.register(orderStateTransitionCapability.module);
+    core.register(orderFulfillmentCapability.module);
     await core.initialize();
     await core.start();
 
@@ -109,8 +118,8 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     app.use(createRinovyxMarketingRouter(appPool));
     app.use(createRinovyxMarketingAgentRouter(appPool, marketingCapability.port));
     app.use(createRinovyxCustomerRouter(appPool));
-    app.use(createRinovyxOrderRouter(appPool));
-    app.use(createRinovyxFulfillmentRouter(appPool));
+    app.use(createRinovyxOrderRouter(appPool, undefined, undefined, orderInventoryCapability.port, undefined, orderStateTransitionCapability.port));
+    app.use(createRinovyxFulfillmentRouter(appPool, undefined, orderFulfillmentCapability.port));
 
     const ownerPrincipal = await createTestPrincipal({
       issuer: "https://issuer.rinovyx.integration.test",
@@ -124,8 +133,8 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       next();
     });
     ownerApp.use(express.json());
-    ownerApp.use(createRinovyxOrderRouter(appPool));
-    ownerApp.use(createRinovyxFulfillmentRouter(appPool));
+    ownerApp.use(createRinovyxOrderRouter(appPool, undefined, undefined, orderInventoryCapability.port, undefined, orderStateTransitionCapability.port));
+    ownerApp.use(createRinovyxFulfillmentRouter(appPool, undefined, orderFulfillmentCapability.port));
     ownerApp.use(createRinovyxCommissionRouter(appPool));
   }, 30_000);
 
