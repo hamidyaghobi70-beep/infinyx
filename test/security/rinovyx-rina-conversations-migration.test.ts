@@ -2,9 +2,9 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const migration = require("../../migrations/093_rinovyx_rina_conversations.cjs");
+const migration = require("../../migrations/101_rinovyx_rina_conversations.cjs");
 
-describe("RINOVYX Rina conversation persistence migration 093", () => {
+describe("RINOVYX Rina conversation persistence migration 101", () => {
   function sqlText(): string {
     const statements: string[] = [];
     migration.up({ sql: (statement: string) => statements.push(statement) });
