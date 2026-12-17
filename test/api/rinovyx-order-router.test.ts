@@ -519,7 +519,8 @@ describe("RINOVYX Order API boundary", () => {
     const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
     const reserveOrderInventory = vi.fn(async () => "insufficient_stock" as const);
     const capability = { reserveOrderInventory } as unknown as RinovyxOrderInventoryCapabilityPort;
-    const app = await appWithPool(pool, undefined, undefined, capability);
+    const stateCapability = { transitionOrder: vi.fn(async () => "updated" as const) } as unknown as RinovyxOrderStateTransitionCapabilityPort;
+    const app = await appWithPool(pool, undefined, undefined, capability, undefined, stateCapability);
 
     const response = await request(app)
       .post("/store/orders/00000000-0000-4000-8000-000000000050/confirm")
@@ -564,7 +565,8 @@ describe("RINOVYX Order API boundary", () => {
       reserveOrderInventory: vi.fn(async () => "reserved" as const),
       releaseOrderInventory
     } as unknown as RinovyxOrderInventoryCapabilityPort;
-    const app = await appWithPool(pool, undefined, undefined, capability);
+    const stateCapability = { transitionOrder: vi.fn(async () => "updated" as const) } as unknown as RinovyxOrderStateTransitionCapabilityPort;
+    const app = await appWithPool(pool, undefined, undefined, capability, undefined, stateCapability);
 
     const response = await request(app)
       .post("/store/orders/00000000-0000-4000-8000-000000000050/cancel")
@@ -593,7 +595,8 @@ describe("RINOVYX Order API boundary", () => {
     const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
     const releaseOrderInventory = vi.fn(async () => "not_found" as const);
     const capability = { reserveOrderInventory: vi.fn(), releaseOrderInventory } as unknown as RinovyxOrderInventoryCapabilityPort;
-    const app = await appWithPool(pool, undefined, undefined, capability);
+    const stateCapability = { transitionOrder: vi.fn(async () => "not_found" as const) } as unknown as RinovyxOrderStateTransitionCapabilityPort;
+    const app = await appWithPool(pool, undefined, undefined, capability, undefined, stateCapability);
 
     const response = await request(app)
       .post("/store/orders/00000000-0000-4000-8000-000000000050/cancel")
@@ -669,6 +672,21 @@ describe("RINOVYX Order API boundary", () => {
     expect(recordSellerPaymentReceipt).toHaveBeenCalledOnce();
     expect(calls.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(calls.some(sql => sql.includes("INSERT INTO rinovyx_order_payment_receipts"))).toBe(false);
+  });
+
+  it("fails closed when the Core order-state capability is unavailable", async () => {
+    const { pool, calls } = createOrderPool();
+    const app = await appWithPool(pool);
+    const response = await request(app)
+      .post("/store/orders/00000000-0000-4000-8000-000000000050/confirm")
+      .query({ tenantId })
+      .send({});
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_core_unavailable" });
+    expect(calls.some(call => call.sql.includes("FROM orders"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("UPDATE orders SET status"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("INSERT INTO rinovyx_order_financial_snapshots"))).toBe(false);
   });
 
   it("rejects invalid lifecycle route identifiers before DB access", async () => {
