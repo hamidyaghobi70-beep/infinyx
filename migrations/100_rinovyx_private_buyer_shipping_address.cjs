@@ -12,7 +12,7 @@ exports.up = pgm => {
       ADD COLUMN buyer_postal_code_ciphertext text,
       ADD CONSTRAINT rinovyx_buyer_contact_address_ciphertext_shape CHECK (
         buyer_address_ciphertext IS NULL OR
-        buyer_address_ciphertext ~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$'
+        buyer_address_ciphertext ~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$'
       ),
       ADD CONSTRAINT rinovyx_buyer_contact_postal_ciphertext_shape CHECK (
         buyer_postal_code_ciphertext IS NULL OR
@@ -46,8 +46,8 @@ exports.up = pgm => {
            OR encrypted_name !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$'
            OR (encrypted_email IS NOT NULL AND encrypted_email !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$')
            OR (encrypted_phone IS NOT NULL AND encrypted_phone !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$')
-           OR (encrypted_notes IS NOT NULL AND encrypted_notes !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$')
-           OR (encrypted_address IS NOT NULL AND encrypted_address !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$')
+           OR (encrypted_notes IS NOT NULL AND encrypted_notes !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$')
+           OR (encrypted_address IS NOT NULL AND encrypted_address !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$')
            OR (encrypted_postal_code IS NOT NULL AND encrypted_postal_code !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$')
            OR (encrypted_email IS NULL AND encrypted_phone IS NULL) THEN
           RAISE EXCEPTION 'Encrypted buyer contact envelope is missing or invalid' USING ERRCODE = '22023';
@@ -104,7 +104,7 @@ exports.up = pgm => {
       order_result jsonb;
     BEGIN
       IF buyer_address IS NULL
-         OR buyer_address !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$'
+         OR buyer_address !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$'
          OR (buyer_postal_code IS NOT NULL AND
              buyer_postal_code !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$')
          OR contact_sharing_accepted IS DISTINCT FROM true THEN
