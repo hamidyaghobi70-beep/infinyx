@@ -916,4 +916,75 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     });
   });
 
+  it("keeps Rina prospect review tenant-scoped and never sends outreach on approval", async () => {
+    const leadId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO public.rinovyx_rina_leads
+        (lead_id, tenant_id, user_id, source, source_fingerprint, public_url, observed_at,
+         intent, category_match, seller_can_fulfil, explicit_business_contact_invitation,
+         score, priority, reasons)
+       VALUES ($1::uuid, $2, $3::uuid, 'instagram', $4, 'https://www.instagram.com/p/rina-review-test/',
+               clock_timestamp(), 'asking_for_price', 'exact', true, true, 83, 'high',
+               '["قصد خرید صریح", "تطابق دسته"]'::jsonb)`,
+      [leadId, tenantId, userId, "a".repeat(64)]
+    );
+    await adminPool.query(
+      `INSERT INTO public.rinovyx_rina_lead_events
+        (event_id, tenant_id, user_id, lead_id, actor_user_id, event_type)
+       VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $3::uuid, 'discovered')`,
+      [randomUUID(), tenantId, userId, leadId]
+    );
+
+    const listed = await request(app).get("/marketing/agent/leads").query({ tenantId });
+    expect(listed.status, JSON.stringify(listed.body)).toBe(200);
+    expect(listed.body.leads).toContainEqual(expect.objectContaining({
+      leadId, source: "instagram", priority: "high", reviewState: "pending"
+    }));
+    expect(listed.body.policy).toMatchObject({
+      externalOutreachEnabled: false,
+      automaticMessagingEnabled: false,
+      automaticPublicationEnabled: false,
+      reviewApprovalMeansSellerReviewedOnly: true
+    });
+
+    const foreign = await request(app).get("/marketing/agent/leads").query({ tenantId: foreignTenantId });
+    expect(foreign.status).toBe(404);
+
+    const reviewed = await request(app)
+      .post(`/marketing/agent/leads/${leadId}/review`)
+      .query({ tenantId })
+      .send({ decision: "approved" });
+    expect(reviewed.status, JSON.stringify(reviewed.body)).toBe(200);
+    expect(reviewed.body).toMatchObject({
+      leadId, reviewState: "approved", externalOutreachPerformed: false, publicationPerformed: false
+    });
+
+    const replay = await request(app)
+      .post(`/marketing/agent/leads/${leadId}/review`)
+      .query({ tenantId })
+      .send({ decision: "approved" });
+    expect(replay.status).toBe(409);
+
+    const stored = await adminPool.query<{ review_state: string; reviewed_by: string }>(
+      `SELECT review_state, reviewed_by::text FROM public.rinovyx_rina_leads
+        WHERE tenant_id = $1 AND lead_id = $2::uuid`,
+      [tenantId, leadId]
+    );
+    expect(stored.rows[0]).toEqual({ review_state: "approved", reviewed_by: userId });
+
+    const events = await adminPool.query<{ event_type: string; previous_state: string | null; next_state: string | null }>(
+      `SELECT event_type, previous_state, next_state FROM public.rinovyx_rina_lead_events
+        WHERE tenant_id = $1 AND lead_id = $2::uuid ORDER BY created_at, event_id`,
+      [tenantId, leadId]
+    );
+    expect(events.rows.map(row => row.event_type)).toEqual(["discovered", "review_approved"]);
+    expect(events.rows[1]).toMatchObject({ previous_state: "pending", next_state: "approved" });
+
+    await expect(adminPool.query(
+      `UPDATE public.rinovyx_rina_lead_events SET metadata = '{"tampered":true}'::jsonb
+        WHERE tenant_id = $1 AND lead_id = $2::uuid`,
+      [tenantId, leadId]
+    )).rejects.toThrow(/append-only/u);
+  });
+
 });
