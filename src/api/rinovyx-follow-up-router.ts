@@ -256,7 +256,7 @@ export function createRinovyxFollowUpRouter(
     if (!body || keys.length === 0 || keys.some(key => !allowed.has(key))) {
       response.status(400).json({ error: "invalid_follow_up_fields" }); return;
     }
-    const updates: { column: string; value: string | null }[] = [];
+    const updates: { column: "title" | "due_at" | "notes" | "status"; value: string | null }[] = [];
     for (const key of keys) {
       if (key === "status") {
         if (body.status !== "open" && body.status !== "completed" && body.status !== "cancelled") {
@@ -272,7 +272,7 @@ export function createRinovyxFollowUpRouter(
         if (value === undefined || (key === "title" && value === null)) {
           response.status(400).json({ error: `invalid_follow_up_${key}` }); return;
         }
-        updates.push({ column: key, value });
+        updates.push({ column: key as "title" | "notes", value });
       }
     }
     const correlationId = randomUUID();
