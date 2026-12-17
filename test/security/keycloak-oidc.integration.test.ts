@@ -15,6 +15,8 @@ import { createRinovyxOrderDraftCapability } from "../../src/core/rinovyx-order-
 import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-order-fulfillment-capability.js";
 import { createRinovyxSellerStoreCapability } from "../../src/core/rinovyx-seller-store-capability.js";
+import { createRinovyxCustomerWriteCapability } from "../../src/core/rinovyx-customer-write-capability.js";
+import { createRinovyxFollowUpCapability } from "../../src/core/rinovyx-follow-up-capability.js";
 import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
 import { getAuthenticatedPrincipal } from "../../src/core/authenticated-principal.js";
 import { getSessionAccessToken } from "../../src/web/oidc-bff.js";
@@ -156,6 +158,8 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
     const orderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
     const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(orderStateTransitionCapability.port);
     const sellerStoreCapability = createRinovyxSellerStoreCapability();
+    const customerWriteCapability = createRinovyxCustomerWriteCapability();
+    const followUpCapability = createRinovyxFollowUpCapability();
     core.register({
       id: "rinovyx-postgres-pool",
       version: "1.0.0",
@@ -169,6 +173,8 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
     core.register(orderStateTransitionCapability.module);
     core.register(orderFulfillmentCapability.module);
     core.register(sellerStoreCapability.module);
+    core.register(customerWriteCapability.module);
+    core.register(followUpCapability.module);
     let coreStarted = false;
     const userId = randomUUID();
     let server: Server | undefined;
@@ -229,8 +235,8 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       const transactionEncryptionKey = randomBytes(32);
       const router = express.Router();
       router.use(createRinovyxStoreRouter(pool, sellerStoreCapability.port));
-      router.use(createRinovyxCustomerRouter(pool));
-      router.use(createRinovyxFollowUpRouter(pool));
+      router.use(createRinovyxCustomerRouter(pool, undefined, customerWriteCapability.port));
+      router.use(createRinovyxFollowUpRouter(pool, followUpCapability.port));
       router.use(createRinovyxOrderRouter(pool, undefined, orderDraftCapability.port, orderInventoryCapability.port, undefined, orderStateTransitionCapability.port));
       router.use(createRinovyxAuthenticatedApiRouter(
         pool, undefined, undefined, sellerStoreCapability.port, undefined, orderDraftCapability.port,
