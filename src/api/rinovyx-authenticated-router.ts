@@ -28,6 +28,7 @@ import type { RinovyxCustomerReadCapabilityPort } from "../core/rinovyx-customer
 import type { RinovyxCustomerWriteCapabilityPort } from "../core/rinovyx-customer-write-capability.js";
 import type { RinovyxFollowUpCapabilityPort } from "../core/rinovyx-follow-up-capability.js";
 import type { RinovyxGrowthReadCapabilityPort } from "../core/rinovyx-growth-read-capability.js";
+import type { RinovyxDashboardReadCapabilityPort } from "../core/rinovyx-dashboard-read-capability.js";
 import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
 import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draft-capability.js";
 import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
@@ -66,7 +67,8 @@ export function createRinovyxAuthenticatedApiRouter(
   customerReadCapability?: RinovyxCustomerReadCapabilityPort,
   customerWriteCapability?: RinovyxCustomerWriteCapabilityPort,
   followUpCapability?: RinovyxFollowUpCapabilityPort,
-  growthReadCapability?: RinovyxGrowthReadCapabilityPort
+  growthReadCapability?: RinovyxGrowthReadCapabilityPort,
+  dashboardReadCapability?: RinovyxDashboardReadCapabilityPort
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -77,7 +79,7 @@ export function createRinovyxAuthenticatedApiRouter(
   router.use(createRinovyxCompanionRouter(companionRateLimitStore));
   router.use(createTenantRouter(pool));
   router.use(createRinovyxWorkspaceRouter(pool));
-  router.use(createRinovyxDashboardRouter(pool));
+  router.use(createRinovyxDashboardRouter(pool, dashboardReadCapability));
   router.use(createRinovyxGrowthRouter(pool, growthReadCapability));
   router.use(createRinovyxStoreRouter(pool, sellerStoreCapability));
   router.use(createRinovyxInventoryRouter(pool, sellerStoreCapability));

@@ -17,6 +17,7 @@ import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-
 import { createRinovyxSellerStoreCapability } from "../../src/core/rinovyx-seller-store-capability.js";
 import { createRinovyxCustomerWriteCapability } from "../../src/core/rinovyx-customer-write-capability.js";
 import { createRinovyxFollowUpCapability } from "../../src/core/rinovyx-follow-up-capability.js";
+import { createRinovyxDashboardReadCapability } from "../../src/core/rinovyx-dashboard-read-capability.js";
 import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
 import { getAuthenticatedPrincipal } from "../../src/core/authenticated-principal.js";
 import { getSessionAccessToken } from "../../src/web/oidc-bff.js";
@@ -160,6 +161,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
     const sellerStoreCapability = createRinovyxSellerStoreCapability();
     const customerWriteCapability = createRinovyxCustomerWriteCapability();
     const followUpCapability = createRinovyxFollowUpCapability();
+    const dashboardReadCapability = createRinovyxDashboardReadCapability();
     core.register({
       id: "rinovyx-postgres-pool",
       version: "1.0.0",
@@ -175,6 +177,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
     core.register(sellerStoreCapability.module);
     core.register(customerWriteCapability.module);
     core.register(followUpCapability.module);
+    core.register(dashboardReadCapability.module);
     let coreStarted = false;
     const userId = randomUUID();
     let server: Server | undefined;
@@ -244,7 +247,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
         orderInventoryCapability.port,
         undefined, undefined, undefined, undefined,
         orderStateTransitionCapability.port,
-        undefined, undefined, customerWriteCapability.port, followUpCapability.port
+        undefined, undefined, customerWriteCapability.port, followUpCapability.port, undefined, dashboardReadCapability.port
       ));
         router.get("/protected-test", (request, response) => {
         const principal = getAuthenticatedPrincipal(request);

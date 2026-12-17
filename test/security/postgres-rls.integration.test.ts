@@ -14,6 +14,7 @@ import { createRinovyxCustomerReadCapability } from "../../src/core/rinovyx-cust
 import { createRinovyxCustomerWriteCapability } from "../../src/core/rinovyx-customer-write-capability.js";
 import { createRinovyxFollowUpCapability } from "../../src/core/rinovyx-follow-up-capability.js";
 import { createRinovyxGrowthReadCapability } from "../../src/core/rinovyx-growth-read-capability.js";
+import { createRinovyxDashboardReadCapability } from "../../src/core/rinovyx-dashboard-read-capability.js";
 import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
 import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-order-fulfillment-capability.js";
@@ -72,6 +73,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   let sharedCustomerWriteCapability: ReturnType<typeof createRinovyxCustomerWriteCapability>;
   let sharedFollowUpCapability: ReturnType<typeof createRinovyxFollowUpCapability>;
   let sharedGrowthReadCapability: ReturnType<typeof createRinovyxGrowthReadCapability>;
+  let sharedDashboardReadCapability: ReturnType<typeof createRinovyxDashboardReadCapability>;
   let sharedOrderInventoryCapability: ReturnType<typeof createRinovyxOrderInventoryCapability>;
   let sharedOrderStateTransitionCapability: ReturnType<typeof createRinovyxOrderStateTransitionCapability>;
   let sharedOrderFulfillmentCapability: ReturnType<typeof createRinovyxOrderFulfillmentCapability>;
@@ -89,7 +91,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     sharedCustomerReadCapability.port,
     sharedCustomerWriteCapability.port,
     sharedFollowUpCapability.port,
-    sharedGrowthReadCapability.port
+    sharedGrowthReadCapability.port,
+    sharedDashboardReadCapability.port
   );
 
 
@@ -608,6 +611,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     sharedCustomerWriteCapability = createRinovyxCustomerWriteCapability();
     sharedFollowUpCapability = createRinovyxFollowUpCapability();
     sharedGrowthReadCapability = createRinovyxGrowthReadCapability();
+    sharedDashboardReadCapability = createRinovyxDashboardReadCapability();
     sharedOrderInventoryCapability = createRinovyxOrderInventoryCapability();
     sharedOrderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
     sharedOrderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(sharedOrderStateTransitionCapability.port);
@@ -628,6 +632,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     sharedOrderCore.register(sharedCustomerWriteCapability.module);
     sharedOrderCore.register(sharedFollowUpCapability.module);
     sharedOrderCore.register(sharedGrowthReadCapability.module);
+    sharedOrderCore.register(sharedDashboardReadCapability.module);
     sharedOrderCore.register(sharedOrderInventoryCapability.module);
     sharedOrderCore.register(sharedOrderStateTransitionCapability.module);
     sharedOrderCore.register(sharedOrderFulfillmentCapability.module);
@@ -1655,7 +1660,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use(createRinovyxStoreRouter(appPool, sharedSellerStoreCapability.port));
     app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
     app.use(createRinovyxFulfillmentRouter(appPool, undefined, sharedOrderFulfillmentCapability.port));
-    app.use(createRinovyxDashboardRouter(appPool));
+    app.use(createRinovyxDashboardRouter(appPool, sharedDashboardReadCapability.port));
 
     const product = await request(app).post("/store/products").query({ tenantId: tenantA })
       .send({ name: "Snapshot item", sku: "ORDER-SNAPSHOT", price: "12.50", stockQuantity: 5 });
