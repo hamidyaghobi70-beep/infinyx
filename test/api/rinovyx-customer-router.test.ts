@@ -97,6 +97,18 @@ async function appWithPool(
 async function authenticatedApp() { return appWithPool(unusedPool); }
 
 describe("RINOVYX Lead and Customer API boundary", () => {
+  it("fails closed after tenant authorization when the Core customer-create capability is unavailable", async () => {
+    const { pool, calls } = createCustomerPool();
+    const app = await appWithPool(pool);
+    const response = await request(app).post("/store/customers").query({ tenantId })
+      .send({ recordType: "lead", name: "Prospect" });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "tenant_service_unavailable" });
+    expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("INSERT INTO customers"))).toBe(false);
+  });
+
+
   it("fails closed after tenant authorization when the Core customer-read capability is unavailable", async () => {
     const { pool, calls } = createCustomerPool();
     const app = await appWithPool(pool);
