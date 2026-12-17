@@ -29,11 +29,34 @@ describe("Rina strict catalog tool registry", () => {
     expect(registry.definitions.map(item => item.function.name)).toEqual([
       "store_get_profile",
       "catalog_search",
-      "catalog_get_product"
+      "catalog_get_product",
+      "marketing_build_plan",
+      "marketing_create_draft"
     ]);
     expect(registry.definitions.every(item => item.function.parameters.additionalProperties === false)).toBe(true);
   });
 
+  it("builds a marketing plan from the authenticated seller profile and catalog without external actions", async () => {
+    const { port, registry } = fixture();
+    const results = await registry.executeTurn([{ name: "marketing_build_plan", arguments: { goal: "purchase_intent" } }]);
+    expect(results[0]).toMatchObject({ name: "marketing.build_plan", ok: true, result: { goal: "purchase_intent", productsWithUsableNames: 1, recommendationsOnly: true, publicationPerformed: false } });
+    expect(port.getStoreProfile).toHaveBeenCalledTimes(1);
+    expect(port.search).toHaveBeenCalledWith({ query: "", limit: 20 });
+  });
+
+  it("creates a seller-reviewed channel draft only from verified catalog fields", async () => {
+    const { registry } = fixture();
+    const results = await registry.executeTurn([{ name: "marketing_create_draft", arguments: { productId, channel: "instagram" } }]);
+    expect(results[0]).toMatchObject({ name: "marketing.create_draft", ok: true, result: { status: "draft_only", channel: "instagram", title: "محصول فروشنده", requiresSellerReview: true, publicationPerformed: false } });
+  });
+
+  it("rejects unsupported marketing goals, channels and injected tenant selectors", async () => {
+    const { port, registry } = fixture();
+    const results = await registry.executeTurn([{ name: "marketing_build_plan", arguments: { goal: "guaranteed_sales" } }, { name: "marketing_create_draft", arguments: { productId, channel: "spam", tenantId: "other" } }]);
+    expect(results.every(result => !result.ok && result.error === "invalid_arguments")).toBe(true);
+    expect(port.getStoreProfile).not.toHaveBeenCalled();
+    expect(port.getProduct).not.toHaveBeenCalled();
+  });
   it("reads only the authenticated seller's store profile with an empty argument object", async () => {
     const { port, registry } = fixture();
     const results = await registry.executeTurn([{ name: "store_get_profile", arguments: {} }]);
