@@ -41,6 +41,7 @@ on:
       - feat/rinovyx-v1-complete-pilot-20261212
       - feat/rinovyx-seller-onboarding-flow-20261213
       - feat/rinovyx-seller-panel-complete-v1-20261213
+      - feat/rinovyx-private-shipping-address-20261217
   pull_request:
     branches:
       # Draft Core integration PRs target the fix/rinovyx-* candidate lineage; validate the stacked head.
@@ -68,6 +69,7 @@ on:
       - security/revocation-038-review-base
       - feature/rinovyx-private-demo-panel-v0-1
       - feat/rinovyx-v1-pilot-product-entitlement
+      - fix/rinovyx-order-read-fail-closed-20261217
       - integration/rinovyx-v1-pilot-product-and-agent-20261212
       - fix/rinovyx-forward-migration-order-20261212
       - fix/rinovyx-*
