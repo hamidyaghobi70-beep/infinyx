@@ -69,7 +69,7 @@ export function createPostgresRinovyxRinaCatalog(input: {
     });
 
   return Object.freeze({
-    async search(request) {
+    async search(request: Parameters<RinovyxRinaCatalogPort["search"]>[0]) {
       const query = request.query.normalize("NFC").trim();
       if (query.length > 80 || request.limit !== 20 || /[\u0000-\u001f\u007f-\u009f]/u.test(query)) {
         throw new TypeError("Invalid Rina catalog search request.");
@@ -89,7 +89,7 @@ export function createPostgresRinovyxRinaCatalog(input: {
       });
     },
 
-    async getProduct(request) {
+    async getProduct(request: Parameters<RinovyxRinaCatalogPort["getProduct"]>[0]) {
       if (!request || typeof request.productId !== "string" || !UUID.test(request.productId)) {
         throw new TypeError("Invalid Rina product identifier.");
       }
