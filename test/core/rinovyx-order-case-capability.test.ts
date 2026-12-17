@@ -17,8 +17,9 @@ const principal = await createTestPrincipal({
   audience: "infinyx-api",
   subject: "order-case-capability-test",
   userId: "10000000-0000-4000-8000-000000000001",
-  tenantId: "tenant-a"
+  tenantId: tenantId
 });
+const tenantId = "00000000-0000-4000-8000-000000000010";
 const orderId = "00000000-0000-4000-8000-000000000050";
 const caseId = "00000000-0000-4000-8000-000000000060";
 
@@ -86,13 +87,13 @@ describe("RINOVYX Core order-case capability", () => {
     core.register(capability.module);
     const db = database();
 
-    await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+    await expect(withTenantTransaction(db.pool, principal, tenantId, tx =>
       capability.port.listOrderCases(tx, principal, orderId)
     )).rejects.toBeInstanceOf(RinovyxOrderCaseCapabilityUnavailableError);
 
     await core.initialize();
     await core.start();
-    const result = await withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+    const result = await withTenantTransaction(db.pool, principal, tenantId, tx =>
       capability.port.listOrderCases(tx, principal, orderId)
     );
 
@@ -112,15 +113,15 @@ describe("RINOVYX Core order-case capability", () => {
     await core.start();
     const db = database();
 
-    const result = await withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+    const result = await withTenantTransaction(db.pool, principal, tenantId, tx =>
       capability.port.respondToOrderCase(tx, principal, orderId, caseId, "need_buyer_action")
     );
 
     expect(result).toBe("responded");
     const update = db.calls.find(call => call.sql.includes("UPDATE rinovyx_public_order_cases"));
-    expect(update?.values).toEqual(["responded", "need_buyer_action", principal.userId, "tenant-a", orderId, caseId]);
+    expect(update?.values).toEqual(["responded", "need_buyer_action", principal.userId, tenantId, orderId, caseId]);
     const event = db.calls.find(call => call.sql.includes("INSERT INTO rinovyx_public_order_case_events"));
-    expect(event?.values?.slice(1)).toEqual(["tenant-a", caseId, principal.userId, "buyer_action_requested"]);
+    expect(event?.values?.slice(1)).toEqual([tenantId, caseId, principal.userId, "buyer_action_requested"]);
     expect(db.releaseCount).toBe(1);
     await core.stop();
   });
@@ -134,7 +135,7 @@ describe("RINOVYX Core order-case capability", () => {
 
     const missing = database();
     missing.lockedState = null;
-    const missingResult = await withTenantTransaction(missing.pool, principal, "tenant-a", tx =>
+    const missingResult = await withTenantTransaction(missing.pool, principal, tenantId, tx =>
       capability.port.respondToOrderCase(tx, principal, orderId, caseId, "received")
     );
     expect(missingResult).toBe("not_found");
@@ -142,7 +143,7 @@ describe("RINOVYX Core order-case capability", () => {
 
     const closed = database();
     closed.lockedState = "closed";
-    const closedResult = await withTenantTransaction(closed.pool, principal, "tenant-a", tx =>
+    const closedResult = await withTenantTransaction(closed.pool, principal, tenantId, tx =>
       capability.port.respondToOrderCase(tx, principal, orderId, caseId, "received")
     );
     expect(closedResult).toBe("already_closed");
@@ -158,12 +159,12 @@ describe("RINOVYX Core order-case capability", () => {
     await core.start();
     const db = database();
 
-    await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+    await expect(withTenantTransaction(db.pool, principal, tenantId, tx =>
       capability.port.listOrderCases(tx, principal, "not-a-uuid")
     )).rejects.toThrow("orderId must be a UUID.");
 
     await core.stop();
-    await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+    await expect(withTenantTransaction(db.pool, principal, tenantId, tx =>
       capability.port.respondToOrderCase(tx, principal, orderId, caseId, "received")
     )).rejects.toBeInstanceOf(RinovyxOrderCaseCapabilityUnavailableError);
   });
