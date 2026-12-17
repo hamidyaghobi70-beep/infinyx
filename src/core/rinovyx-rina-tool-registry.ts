@@ -2,7 +2,7 @@ export const RINOVYX_RINA_TOOL_MAX_CALLS_PER_TURN = 4;
 export const RINOVYX_RINA_TOOL_MAX_ARGUMENT_BYTES = 4_096;
 export const RINOVYX_RINA_TOOL_MAX_RESULT_BYTES = 24_000;
 
-export type RinovyxRinaToolName = "catalog.search" | "catalog.get_product";
+export type RinovyxRinaToolName = "store.get_profile" | "catalog.search" | "catalog.get_product";
 
 export interface RinovyxRinaToolCall {
   readonly name: string;
@@ -17,6 +17,7 @@ export interface RinovyxRinaToolResult {
 }
 
 export interface RinovyxRinaCatalogPort {
+  getStoreProfile(): Promise<unknown | null>;
   search(input: { readonly query: string; readonly limit: 20 }): Promise<unknown>;
   getProduct(input: { readonly productId: string }): Promise<unknown | null>;
 }
@@ -61,12 +62,21 @@ function parseProductArguments(value: unknown): { productId: string } | null {
  * accepts tenant IDs from model arguments and never exposes arbitrary methods.
  */
 export function createRinovyxRinaToolRegistry(port: RinovyxRinaCatalogPort) {
-  if (!port || typeof port.search !== "function" || typeof port.getProduct !== "function") {
+  if (!port || typeof port.getStoreProfile !== "function" || typeof port.search !== "function" || typeof port.getProduct !== "function") {
     throw new TypeError("Tenant-scoped Rina catalog tools are required.");
   }
 
   return Object.freeze({
     definitions: Object.freeze([
+      Object.freeze({
+        type: "function" as const,
+        function: Object.freeze({
+          name: "store_get_profile",
+          strict: true,
+          description: "Read the authenticated seller's own store profile and business description.",
+          parameters: Object.freeze({ type: "object", additionalProperties: false, properties: Object.freeze({}), required: Object.freeze([]) })
+        })
+      }),
       Object.freeze({
         type: "function" as const,
         function: Object.freeze({
@@ -110,7 +120,18 @@ export function createRinovyxRinaToolRegistry(port: RinovyxRinaCatalogPort) {
         try {
           let result: unknown;
           let name: RinovyxRinaToolName;
-          if (call.name === "catalog_search") {
+          if (call.name === "store_get_profile") {
+            if (!exactRecord(call.arguments, [])) {
+              results.push({ name: "store.get_profile", ok: false, error: "invalid_arguments" });
+              continue;
+            }
+            name = "store.get_profile";
+            result = await port.getStoreProfile();
+            if (result === null) {
+              results.push({ name, ok: false, error: "not_found" });
+              continue;
+            }
+          } else if (call.name === "catalog_search") {
             const args = parseSearchArguments(call.arguments);
             if (!args) {
               results.push({ name: "catalog.search", ok: false, error: "invalid_arguments" });
@@ -141,7 +162,8 @@ export function createRinovyxRinaToolRegistry(port: RinovyxRinaCatalogPort) {
           results.push({ name, ok: true, result });
         } catch {
           results.push({
-            name: call.name === "catalog_get_product" ? "catalog.get_product" : "catalog.search",
+            name: call.name === "store_get_profile" ? "store.get_profile" :
+              call.name === "catalog_get_product" ? "catalog.get_product" : "catalog.search",
             ok: false,
             error: "unavailable"
           });
