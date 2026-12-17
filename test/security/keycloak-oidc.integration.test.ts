@@ -155,8 +155,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
     core.register(orderInventoryCapability.module);
     core.register(orderStateTransitionCapability.module);
     core.register(orderFulfillmentCapability.module);
-    await core.initialize();
-    await core.start();
+    let coreStarted = false;
     const userId = randomUUID();
     let server: Server | undefined;
     const completeProviderLogin = async (url: URL) => {
@@ -182,6 +181,9 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       });
     };
     try {
+      await core.initialize();
+      await core.start();
+      coreStarted = true;
       const client = await discoverOidcClient(configuration);
       const state = oidc.randomState(), nonce = oidc.randomNonce(), verifier = oidc.randomPKCECodeVerifier();
       const challenge = await oidc.calculatePKCECodeChallenge(verifier);
@@ -429,7 +431,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       expect(revoked.rows[0]?.revoked_at).not.toBeNull();
     } finally {
       if (server?.listening) await new Promise<void>((resolve, reject) => server!.close(error => error ? reject(error) : resolve()));
-      await core.stop();
+      if (coreStarted) await core.stop();
       await pool.end();
     }
   }, 120_000);
