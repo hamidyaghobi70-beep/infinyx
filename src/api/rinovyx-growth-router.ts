@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { RinovyxGrowthReadCapabilityUnavailableError, type RinovyxGrowthReadCapabilityPort } from "../core/rinovyx-growth-read-capability.js";
 import {
   buildRinovyxGrowthUrl,
   createRinovyxGrowthCode,
@@ -54,7 +55,7 @@ function iso(value: Date | string | null): string | null {
 function fail(response: Response, error: unknown): void {
   if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
-  else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
+  else if (error instanceof TenantPersistenceError || error instanceof RinovyxGrowthReadCapabilityUnavailableError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
 function publicOrigin(): string | null {
@@ -65,7 +66,7 @@ function publicOrigin(): string | null {
 }
 
 /** Seller-owned growth links. Every read/write is tenant-authorized and audited. */
-export function createRinovyxGrowthRouter(pool: Pool): Router {
+export function createRinovyxGrowthRouter(pool: Pool, growthReadCapability?: RinovyxGrowthReadCapabilityPort): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
@@ -83,18 +84,10 @@ export function createRinovyxGrowthRouter(pool: Pool): Router {
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "marketing.read", audit: { sink: auditSink, correlationId: randomUUID() },
-      execute: tx => tx.query<{
-        channel: string; landing_views: string; unique_visitors: string;
-      }>(
-        `SELECT channel,
-                count(*)::text AS landing_views,
-                count(DISTINCT visitor_hash)::text AS unique_visitors
-           FROM rinovyx_growth_attribution_events
-          WHERE tenant_id = $1 AND event_type = 'landing_view'
-          GROUP BY channel
-          ORDER BY count(*) DESC, channel ASC`,
-        [tenantId]
-      )
+      execute: tx => {
+        if (!growthReadCapability) throw new RinovyxGrowthReadCapabilityUnavailableError();
+        return growthReadCapability.readAttribution(tx, principal);
+      }
     }).then(channels => {
       response.status(200).json({ channels: channels.map(item => ({
         channel: item.channel,
@@ -113,24 +106,10 @@ export function createRinovyxGrowthRouter(pool: Pool): Router {
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "marketing.read", audit: { sink: auditSink, correlationId: randomUUID() },
-      execute: tx => tx.query<{
-        link_id: string; link_code: string; conversions: string; latest_conversion_at: Date | string | null;
-      }>(
-        `SELECT link.link_id::text AS link_id, link.link_code,
-                count(conversion.conversion_id)::text AS conversions,
-                max(conversion.converted_at) AS latest_conversion_at
-           FROM rinovyx_growth_links link
-           LEFT JOIN rinovyx_seller_referral_conversions conversion
-             ON conversion.referrer_tenant_id = link.tenant_id
-            AND conversion.link_id = link.link_id
-          WHERE link.tenant_id = $1
-            AND link.link_kind = 'seller_invite'
-            AND link.channel = 'seller_referral'
-          GROUP BY link.link_id, link.link_code, link.created_at
-          ORDER BY link.created_at DESC, link.link_id DESC
-          LIMIT 100`,
-        [tenantId]
-      )
+      execute: tx => {
+        if (!growthReadCapability) throw new RinovyxGrowthReadCapabilityUnavailableError();
+        return growthReadCapability.readReferrals(tx, principal);
+      }
     }).then(rows => {
       response.status(200).json({ referrals: rows.map(row => ({
         linkId: row.link_id,
@@ -150,19 +129,9 @@ export function createRinovyxGrowthRouter(pool: Pool): Router {
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "marketing.read", audit: { sink: auditSink, correlationId: randomUUID() },
-      execute: async tx => {
-        const [rows, stores] = await Promise.all([
-          tx.query<LinkRow>(
-            `SELECT link_id::text AS link_id, link_code, link_kind, channel,
-                    product_id::text AS product_id, campaign_code, disabled_at, expires_at, created_at
-               FROM rinovyx_growth_links
-              WHERE tenant_id = $1
-              ORDER BY created_at DESC, link_id DESC
-              LIMIT 100`, [tenantId]
-          ),
-          tx.query<StoreRow>("SELECT storefront_slug, storefront_status FROM tenants WHERE id = $1", [tenantId])
-        ]);
-        return { rows, slug: stores[0]?.storefront_slug ?? null };
+      execute: tx => {
+        if (!growthReadCapability) throw new RinovyxGrowthReadCapabilityUnavailableError();
+        return growthReadCapability.readLinks(tx, principal);
       }
     }).then(result => {
       const origin = publicOrigin();
