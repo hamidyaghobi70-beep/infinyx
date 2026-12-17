@@ -83,6 +83,7 @@ describe("RINOVYX seller inventory API", () => {
   it("prevents disabling stock tracking while an active order reservation must remain restorable", async () => {
     const statements: string[] = [];
     const pool = {
+      query: async () => ({ rows: [], rowCount: 0 }),
       connect: async () => ({
         query: async (sql: string) => {
           statements.push(sql);
