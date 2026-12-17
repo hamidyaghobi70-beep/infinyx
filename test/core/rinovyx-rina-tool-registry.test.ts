@@ -38,7 +38,7 @@ describe("Rina strict catalog tool registry", () => {
       name: "catalog_search",
       arguments: { query: "  محصول آزمایشی  " }
     }]);
-    expect(results[0]).toMatchObject({ name: "catalog_search", ok: true });
+    expect(results[0]).toMatchObject({ name: "catalog.search", ok: true });
     expect(port.search).toHaveBeenCalledWith({ query: "محصول آزمایشی", limit: 20 });
   });
 
@@ -48,7 +48,7 @@ describe("Rina strict catalog tool registry", () => {
       name: "catalog_get_product",
       arguments: { productId: productId.toUpperCase() }
     }]);
-    expect(results[0]).toMatchObject({ name: "catalog_get_product", ok: true });
+    expect(results[0]).toMatchObject({ name: "catalog.get_product", ok: true });
     expect(port.getProduct).toHaveBeenCalledWith({ productId });
   });
 
@@ -96,7 +96,7 @@ describe("Rina strict catalog tool registry", () => {
     expect(await missing.executeTurn([{
       name: "catalog_get_product",
       arguments: { productId }
-    }])).toMatchObject([{ name: "catalog_get_product", ok: false, error: "not_found" }]);
+    }])).toMatchObject([{ name: "catalog.get_product", ok: false, error: "not_found" }]);
 
     const oversized = createRinovyxRinaToolRegistry({
       search: async () => ({ data: "x".repeat(RINOVYX_RINA_TOOL_MAX_RESULT_BYTES + 1) }),
@@ -105,7 +105,7 @@ describe("Rina strict catalog tool registry", () => {
     expect(await oversized.executeTurn([{
       name: "catalog_search",
       arguments: { query: "" }
-    }])).toMatchObject([{ name: "catalog_search", ok: false, error: "result_too_large" }]);
+    }])).toMatchObject([{ name: "catalog.search", ok: false, error: "result_too_large" }]);
   });
 
   it("converts adapter failures into bounded unavailable results without leaking internals", async () => {
@@ -117,7 +117,7 @@ describe("Rina strict catalog tool registry", () => {
       name: "catalog_search",
       arguments: { query: "محصول" }
     }]);
-    expect(results).toEqual([{ name: "catalog_search", ok: false, error: "unavailable" }]);
+    expect(results).toEqual([{ name: "catalog.search", ok: false, error: "unavailable" }]);
     expect(JSON.stringify(results)).not.toContain("secret");
   });
 });
