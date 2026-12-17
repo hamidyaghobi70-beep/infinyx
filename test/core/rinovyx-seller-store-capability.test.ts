@@ -87,7 +87,7 @@ function database() {
           name: "Handmade item",
           description: "Pilot catalogue item",
           sku: "HM-001",
-          category_code: "decor_handicrafts_art",
+          category_code: "home_kitchen",
           price_minor_units: "125000",
           stock_quantity: 4,
           availability_status: "active",
@@ -358,7 +358,7 @@ describe("RINOVYX Core seller-store capability", () => {
         name: "Handmade item",
         description: "Initial listing",
         sku: "HM-001",
-        categoryCode: "decor_handicrafts_art",
+        categoryCode: "home_kitchen",
         priceMinorUnits: "125000",
         stockQuantity: 0
       })
@@ -367,7 +367,7 @@ describe("RINOVYX Core seller-store capability", () => {
     const insert = db.calls.find(call => call.sql.includes("INSERT INTO products"));
     expect(insert?.values).toEqual([
       productId, "tenant-a", "Handmade item", "Initial listing", "HM-001",
-      "decor_handicrafts_art", "125000", 0, "out_of_stock"
+      "home_kitchen", "125000", 0, "out_of_stock"
     ]);
     const inventory = db.calls.find(call => call.sql.includes("INSERT INTO rinovyx_inventory_events"));
     expect(inventory?.values?.[0]).toMatch(/^[0-9a-f-]{36}$/iu);
