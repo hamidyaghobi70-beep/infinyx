@@ -24,6 +24,7 @@ on:
       - feat/rinovyx-seller-onboarding-flow-20261213
       - feat/rinovyx-seller-panel-complete-v1-20261213
       - feat/rinovyx-private-shipping-address-20261217
+      - work/rinovyx-10-store-pilot-20261217
   pull_request:
     branches:
       - integration/rinovyx-v1-technical-candidate-20261213
