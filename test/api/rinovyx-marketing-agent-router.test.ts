@@ -100,11 +100,13 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             product_id: productId,
             name: "محصول آزمایشی",
             description: productDescription,
+            sku: "RINA-001",
             category_code: "cosmetics_personal_care",
             price_minor_units: "1250000",
             currency_code: "IRR",
             stock_quantity: 4,
             availability_status: "active",
+            created_at: "2026-12-14T00:00:00.000Z",
             updated_at: "2026-12-15T00:00:00.000Z"
           }],
           rowCount: 1
@@ -242,6 +244,37 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(query).toContain("p.tenant_id = $1");
     expect(query).toContain("LIMIT 20");
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
+  it("reads a seller-owned product detail record for Rina without crossing tenant boundaries", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const response = await request(app).get("/marketing/agent/catalog/" + productId).query({ tenantId });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      tool: "catalog.get_product",
+      tenantScoped: true,
+      product: {
+        productId,
+        name: "محصول آزمایشی",
+        sku: "RINA-001",
+        categoryCode: "cosmetics_personal_care",
+        priceMinorUnits: "1250000",
+        currencyCode: "IRR",
+        stockQuantity: 4
+      }
+    });
+    const detailQuery = statements.find(sql =>
+      sql.includes("FROM products p JOIN tenants t") && sql.includes("p.product_id = $2::uuid")
+    ) ?? "";
+    expect(detailQuery).toContain("p.tenant_id = $1");
+    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+
+    const foreign = await request(app).get("/marketing/agent/catalog/" + productId)
+      .query({ tenantId: "00000000-0000-4000-8000-000000000099" });
+    expect(foreign.status).toBe(404);
+    expect(foreign.body).toEqual({ error: "tenant_not_found" });
   });
 
   it("rejects unsafe or oversized catalog search input before database access", async () => {
