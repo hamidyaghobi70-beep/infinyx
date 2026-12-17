@@ -70,9 +70,12 @@ async function appWithPool(
     next();
   });
   app.use(express.json());
+  const stateCapability = orderStateTransitionCapability
+    ? ({ validateOrderConfirmation: vi.fn(async () => "ready" as const), ...orderStateTransitionCapability } as RinovyxOrderStateTransitionCapabilityPort)
+    : undefined;
   app.use(createRinovyxOrderRouter(
     pool as never, orderReadCapability, orderDraftCapability, orderInventoryCapability,
-    orderPaymentReceiptCapability, orderStateTransitionCapability
+    orderPaymentReceiptCapability, stateCapability
   ));
   return app;
 }
