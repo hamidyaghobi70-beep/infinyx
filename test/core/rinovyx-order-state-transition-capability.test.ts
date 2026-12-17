@@ -48,12 +48,12 @@ function database(initial: {
           ? { rows: [], rowCount: 0 }
           : { rows: [{ status: state.status, fulfillment_status: state.fulfillmentStatus } as Row], rowCount: 1 };
       }
-      if (sql.includes("UPDATE orders SET status = 'confirmed'")) status = "confirmed";
+      if (sql.includes("UPDATE orders SET status = 'confirmed'")) state.status = "confirmed";
       if (sql.includes("UPDATE orders SET status = 'fulfilled'")) {
         state.status = "fulfilled";
         state.fulfillmentStatus = "completed";
       }
-      if (sql.includes("UPDATE orders SET status = 'cancelled'")) status = "cancelled";
+      if (sql.includes("UPDATE orders SET status = 'cancelled'")) state.status = "cancelled";
       return { rows: [], rowCount: 1 };
     },
     release() {}
