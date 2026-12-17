@@ -190,8 +190,10 @@ function createBuyerContactPool(role: string) {
           role, status: "active", generation: 1, version: "1"
         }], rowCount: 1 };
       }
-      if (sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext") ||
-          sql.includes("rinovyx_get_storefront_buyer_shipping_details_ciphertext")) {
+      if (sql.includes("rinovyx_get_storefront_buyer_shipping_details_ciphertext")) {
+        return { rows: [{ shipping: encrypted }], rowCount: 1 };
+      }
+      if (sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext")) {
         return { rows: [{ contact: encrypted }], rowCount: 1 };
       }
       if (sql.includes("INSERT INTO security_audit_events")) {
