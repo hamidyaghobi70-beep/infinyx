@@ -69,6 +69,28 @@ export function createPostgresRinovyxRinaCatalog(input: {
     });
 
   return Object.freeze({
+    async getStoreProfile() {
+      return authorized(async transaction => {
+        const rows = await transaction.query<{
+          name: string;
+          business_description: string | null;
+          website_url: string | null;
+          currency_code: string | null;
+        }>(
+          "SELECT name, business_description, website_url, currency_code " +
+          "FROM public.tenants WHERE id = $1 LIMIT 1",
+          [input.tenantId]
+        );
+        const store = rows[0];
+        return store ? Object.freeze({
+          storeName: store.name,
+          businessDescription: store.business_description,
+          websiteUrl: store.website_url,
+          currencyCode: store.currency_code
+        }) : null;
+      });
+    },
+
     async search(request: Parameters<RinovyxRinaCatalogPort["search"]>[0]) {
       const query = request.query.normalize("NFC").trim();
       if (query.length > 80 || request.limit !== 20 || /[\u0000-\u001f\u007f-\u009f]/u.test(query)) {
