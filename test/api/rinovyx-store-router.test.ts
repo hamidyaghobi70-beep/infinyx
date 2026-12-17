@@ -916,10 +916,17 @@ describe("RINOVYX Store API boundary", () => {
     const previousDomain = process.env.RINOVYX_BASE_DOMAIN;
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     try {
+      const tenant = { tenantId: "tenant-a" };
+      const productId = "00000000-0000-4000-8000-000000000002";
       const responses = await Promise.all([
-        request(app).get("/store/profile").query({ tenantId: "tenant-a" }),
-        request(app).get("/store/products").query({ tenantId: "tenant-a" }),
-        request(app).get("/store/storefront").query({ tenantId: "tenant-a" })
+        request(app).get("/store/profile").query(tenant),
+        request(app).get("/store/products").query(tenant),
+        request(app).get("/store/storefront").query(tenant),
+        request(app).patch("/store/profile").query(tenant).send({ name: "Updated Store" }),
+        request(app).patch(`/store/products/${productId}`).query(tenant).send({ name: "Updated Product" }),
+        request(app).patch("/store/storefront").query(tenant).send({ slug: "pilot-store" }),
+        request(app).post("/store/storefront/publish").query(tenant).send({}),
+        request(app).post("/store/storefront/unpublish").query(tenant).send({})
       ]);
 
       for (const response of responses) {
