@@ -85,7 +85,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     sharedOrderStateTransitionCapability.port,
     sharedOrderCaseCapability.port,
     sharedCustomerReadCapability.port,
-    sharedCustomerWriteCapability.port
+    sharedCustomerWriteCapability.port,
+    sharedFollowUpCapability.port
   );
 
 
@@ -2360,7 +2361,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use(express.json());
     app.use(createRinovyxStoreRouter(appPool, sharedSellerStoreCapability.port));
     app.use(createRinovyxCustomerRouter(appPool, sharedCustomerReadCapability.port, sharedCustomerWriteCapability.port));
-    app.use(createRinovyxFollowUpRouter(appPool));
+    app.use(createRinovyxFollowUpRouter(appPool, undefined, sharedFollowUpCapability.port));
     app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
     app.use("/api", createAuthenticatedApiRouter());
 
