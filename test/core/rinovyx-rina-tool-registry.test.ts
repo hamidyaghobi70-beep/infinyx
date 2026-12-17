@@ -9,6 +9,7 @@ const productId = "00000000-0000-4000-8000-000000000001";
 
 function fixture() {
   const port = {
+    getStoreProfile: vi.fn(async () => ({ storeName: "فروشگاه فروشنده", businessDescription: "کسب‌وکار خانگی" })),
     search: vi.fn(async (input: { query: string; limit: 20 }) => ({
       query: input.query,
       limit: input.limit,
@@ -26,10 +27,18 @@ describe("Rina strict catalog tool registry", () => {
   it("publishes only the two implemented read-only catalog tools", () => {
     const { registry } = fixture();
     expect(registry.definitions.map(item => item.function.name)).toEqual([
+      "store_get_profile",
       "catalog_search",
       "catalog_get_product"
     ]);
     expect(registry.definitions.every(item => item.function.parameters.additionalProperties === false)).toBe(true);
+  });
+
+  it("reads only the authenticated seller's store profile with an empty argument object", async () => {
+    const { port, registry } = fixture();
+    const results = await registry.executeTurn([{ name: "store_get_profile", arguments: {} }]);
+    expect(results[0]).toMatchObject({ name: "store.get_profile", ok: true, result: { storeName: "فروشگاه فروشنده" } });
+    expect(port.getStoreProfile).toHaveBeenCalledTimes(1);
   });
 
   it("executes catalog search with a bounded query and a server-controlled result limit", async () => {
@@ -61,6 +70,7 @@ describe("Rina strict catalog tool registry", () => {
       { name: "catalog_search", arguments: { query: "x".repeat(81) } }
     ]);
     expect(results.every(result => !result.ok && result.error === "invalid_arguments")).toBe(true);
+    expect(port.getStoreProfile).not.toHaveBeenCalled();
     expect(port.search).not.toHaveBeenCalled();
     expect(port.getProduct).not.toHaveBeenCalled();
   });
@@ -90,6 +100,7 @@ describe("Rina strict catalog tool registry", () => {
 
   it("rejects missing products and oversized tool results", async () => {
     const missing = createRinovyxRinaToolRegistry({
+      getStoreProfile: async () => null,
       search: async () => ({ products: [] }),
       getProduct: async () => null
     });
@@ -99,6 +110,7 @@ describe("Rina strict catalog tool registry", () => {
     }])).toMatchObject([{ name: "catalog.get_product", ok: false, error: "not_found" }]);
 
     const oversized = createRinovyxRinaToolRegistry({
+      getStoreProfile: async () => ({ storeName: "فروشگاه" }),
       search: async () => ({ data: "x".repeat(RINOVYX_RINA_TOOL_MAX_RESULT_BYTES + 1) }),
       getProduct: async () => null
     });
@@ -110,6 +122,7 @@ describe("Rina strict catalog tool registry", () => {
 
   it("converts adapter failures into bounded unavailable results without leaking internals", async () => {
     const registry = createRinovyxRinaToolRegistry({
+      getStoreProfile: async () => ({ storeName: "فروشگاه" }),
       search: async () => { throw new Error("secret database connection string"); },
       getProduct: async () => null
     });
