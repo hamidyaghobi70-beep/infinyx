@@ -94,6 +94,22 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
           rowCount: matchesTenant ? 1 : 0
         };
       }
+      if (sql.includes("FROM products p JOIN tenants t")) {
+        return {
+          rows: [{
+            product_id: productId,
+            name: "محصول آزمایشی",
+            description: productDescription,
+            category_code: "cosmetics_personal_care",
+            price_minor_units: "1250000",
+            currency_code: "IRR",
+            stock_quantity: 4,
+            availability_status: "active",
+            updated_at: "2026-12-15T00:00:00.000Z"
+          }],
+          rowCount: 1
+        };
+      }
       if (sql.includes("FROM tenants t JOIN products p")) {
         return {
           rows: [{
@@ -200,6 +216,60 @@ async function createApp(pool: unknown) {
 }
 
 describe("RINOVYX marketing agent API boundary", () => {
+  it("exposes a bounded, tenant-scoped catalog search tool for Rina", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const response = await request(app).get("/marketing/agent/catalog-search")
+      .query({ tenantId, q: "محصول" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      tool: "catalog.search",
+      tenantScoped: true,
+      query: "محصول",
+      limit: 20
+    });
+    expect(response.body.products).toHaveLength(1);
+    expect(response.body.products[0]).toMatchObject({
+      productId,
+      name: "محصول آزمایشی",
+      categoryCode: "cosmetics_personal_care",
+      category: "آرایشی و مراقبت شخصی",
+      currencyCode: "IRR",
+      availabilityStatus: "active"
+    });
+    const query = statements.find(sql => sql.includes("FROM products p JOIN tenants t")) ?? "";
+    expect(query).toContain("p.tenant_id = $1");
+    expect(query).toContain("LIMIT 20");
+    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
+  it("rejects unsafe or oversized catalog search input before database access", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const tooLong = await request(app).get("/marketing/agent/catalog-search")
+      .query({ tenantId, q: "x".repeat(81) });
+    const invalidType = await request(app).get("/marketing/agent/catalog-search")
+      .query({ tenantId, q: ["one", "two"] });
+    expect(tooLong.status).toBe(400);
+    expect(invalidType.status).toBe(400);
+    expect(statements.some(sql => sql.includes("FROM products p JOIN tenants t"))).toBe(false);
+  });
+
+  it("denies catalog discovery to viewers and prevents cross-tenant catalog disclosure", async () => {
+    const viewer = await createApp(createMarketingPool("viewer").pool);
+    const denied = await request(viewer).get("/marketing/agent/catalog-search").query({ tenantId });
+    expect(denied.status).toBe(404);
+
+    const { pool, statements } = createMarketingPool("manager", tenantId);
+    const app = await createApp(pool);
+    const foreign = await request(app).get("/marketing/agent/catalog-search")
+      .query({ tenantId: "00000000-0000-4000-8000-000000000099", q: "محصول" });
+    expect(foreign.status).toBe(404);
+    expect(foreign.body).toEqual({ error: "tenant_not_found" });
+    expect(statements.some(sql => sql.includes("FROM products p JOIN tenants t"))).toBe(false);
+  });
+
   it("rejects unauthenticated campaign performance requests", async () => {
     const app = express();
     app.use(express.json());
