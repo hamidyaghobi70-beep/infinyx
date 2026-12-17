@@ -55,6 +55,27 @@ describe("RINOVYX business readiness modules", () => {
     expect(core.getModuleStates().get("rinovyx-seller-store")).toBe("failed");
   });
 
+  it("fails closed when marketing follow-up storage is missing", async () => {
+    const query = vi.fn();
+    for (let index = 0; index < 17; index += 1) {
+      query.mockResolvedValueOnce({ rows: [{ present: true }] });
+    }
+    query.mockResolvedValueOnce({ rows: [{ present: false }] });
+    const core = new CoreEngine();
+    core.register({
+      id: "rinovyx-postgres-pool",
+      version: "1.0.0"
+    });
+    for (const module of createRinovyxBusinessReadinessModules(createPool(query))) {
+      core.register(module);
+    }
+
+    await expect(core.initialize()).rejects.toThrow("Core Engine module initialization failed.");
+    expect(core.state).toBe("failed");
+    expect(core.getModuleStates().get("rinovyx-marketing-growth")).toBe("failed");
+    expect(query).toHaveBeenCalledTimes(18);
+  });
+
   it("does not publish readiness before all capability checks complete", async () => {
     const query = vi.fn().mockRejectedValue(new Error("database unavailable"));
     const core = new CoreEngine();
