@@ -122,6 +122,19 @@ describe("Rina strict catalog tool registry", () => {
     }])).toMatchObject([{ name: "catalog.search", ok: false, error: "result_too_large" }]);
   });
 
+  it("fails closed when a tenant-bound read tool exceeds its execution deadline", async () => {
+    const registry = createRinovyxRinaToolRegistry({
+      getStoreProfile: async () => ({ storeName: "فروشگاه" }),
+      search: async () => new Promise(() => undefined),
+      getProduct: async () => null
+    }, { timeoutMs: 100 });
+    const results = await registry.executeTurn([{
+      name: "catalog_search",
+      arguments: { query: "محصول" }
+    }]);
+    expect(results).toEqual([{ name: "catalog.search", ok: false, error: "unavailable" }]);
+  });
+
   it("converts adapter failures into bounded unavailable results without leaking internals", async () => {
     const registry = createRinovyxRinaToolRegistry({
       getStoreProfile: async () => ({ storeName: "فروشگاه" }),
