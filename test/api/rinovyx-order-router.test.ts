@@ -450,10 +450,10 @@ describe("RINOVYX Order API boundary", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.body.buyerContact).toEqual({
       name: "Synthetic Buyer",
-      email: "buyer@example.test",
-      phone: "+989120000001",
-      notes: "Delivery note"
+      phone: "+989120000001"
     });
+    expect(JSON.stringify(response.body.buyerContact)).not.toContain("buyer@example.test");
+    expect(JSON.stringify(response.body.buyerContact)).not.toContain("Delivery note");
     expect(calls.some(sql => sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext"))).toBe(true);
     expect(calls.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
   });
