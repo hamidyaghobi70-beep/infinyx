@@ -9,7 +9,7 @@ import { runAuthorizedTenantOperation } from "../security/authorized-tenant-oper
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 import { decryptBuyerContactField } from "../security/rinovyx-buyer-contact-encryption.js";
 import { RinovyxOrderReadCapabilityUnavailableError, type RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
-import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draft-capability.js";
+import { RinovyxOrderDraftCapabilityUnavailableError, type RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draft-capability.js";
 import { RinovyxOrderInventoryCapabilityUnavailableError, type RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../core/rinovyx-order-payment-receipt-capability.js";
 import { RinovyxOrderPaymentReceiptCapabilityUnavailableError } from "../core/rinovyx-order-payment-receipt-capability.js";
@@ -17,12 +17,6 @@ import type { RinovyxOrderStateTransitionCapabilityPort } from "../core/rinovyx-
 import { RinovyxOrderStateTransitionCapabilityUnavailableError } from "../core/rinovyx-order-state-transition-capability.js";
 
 type OrderStatus = "draft" | "confirmed" | "fulfilled" | "cancelled";
-interface ProductSnapshotRow {
-  readonly product_id: string;
-  readonly name: string;
-  readonly sku: string | null;
-  readonly price_minor_units: string;
-}
 interface OrderRow {
   readonly order_id: string;
   readonly customer_id: string | null;
@@ -48,7 +42,6 @@ interface OrderRow {
 interface ItemInput { productId: string; quantity: number; }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
-const MAX_MINOR_DIGITS = 15;
 
 function tenantIdFrom(request: Request, response: Response): string | null {
   const value = request.query.tenantId;
@@ -112,6 +105,8 @@ function formatMinor(value: string, exponent: number): string {
 function fail(response: Response, error: unknown): void {
   if (error instanceof RinovyxOrderReadCapabilityUnavailableError) {
     response.status(503).json({ error: "order_read_capability_unavailable" });
+  } else if (error instanceof RinovyxOrderDraftCapabilityUnavailableError) {
+    response.status(503).json({ error: "order_draft_capability_unavailable" });
   } else if (error instanceof RinovyxOrderInventoryCapabilityUnavailableError) {
     response.status(503).json({ error: "order_inventory_capability_unavailable" });
   } else if (error instanceof RinovyxOrderPaymentReceiptCapabilityUnavailableError) {
@@ -122,9 +117,6 @@ function fail(response: Response, error: unknown): void {
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
-}
-function maxMinor(exponent: number): bigint {
-  return (10n ** BigInt(MAX_MINOR_DIGITS) * (10n ** BigInt(exponent))) - 1n;
 }
 
 /** Tenant-scoped Order API. Draft-only edits; confirmation freezes item snapshots and totals. */
@@ -341,78 +333,17 @@ export function createRinovyxOrderRouter(
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "order.create", audit: { sink: auditSink, correlationId },
       execute: async tx => {
-        if (orderDraftCapability) {
-          const result = await orderDraftCapability.createDraftOrder(tx, principal, orderId, {
-            customerId, notes, items
-          });
-          if (result === "created") {
-            await recordSecurityAuditEvent(auditSink, {
-              type: "privileged.action", outcome: "succeeded", correlationId,
-              actorUserId: principal.userId, tenantId, resourceType: "order", resourceId: orderId
-            }, tx);
-          }
-          return result;
-        }
-
-        let attributedCampaignId: string | null = null;
-        const stores = await tx.query<{ currency_code: string | null; currency_minor_unit_exponent: number | null }>(
-          "SELECT currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1", [tenantId]
-        );
-        const currencyCode = stores[0]?.currency_code;
-        const exponent = stores[0]?.currency_minor_unit_exponent;
-        if (!currencyCode || exponent === null || exponent === undefined) return "currency_required" as const;
-        if (customerId !== null) {
-          const customers = await tx.query<{ customer_id: string; campaign_id: string | null }>(
-            "SELECT customer_id::text AS customer_id, campaign_id::text AS campaign_id FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid AND archived_at IS NULL",
-            [tenantId, customerId]
-          );
-          if (customers.length !== 1) return "customer_not_found" as const;
-          attributedCampaignId = customers[0]!.campaign_id;
-        }
-        const products = await tx.query<ProductSnapshotRow>(
-          `SELECT product_id::text AS product_id, name, sku, price_minor_units::text
-             FROM products WHERE tenant_id = $1 AND archived_at IS NULL
-              AND availability_status = 'active'
-              AND product_id = ANY($2::uuid[])`,
-          [tenantId, items.map(item => item.productId)]
-        );
-        if (products.length !== items.length) return "products_unavailable" as const;
-        const byId = new Map(products.map(product => [product.product_id, product]));
-        const limit = maxMinor(exponent);
-        let subtotal = 0n;
-        const snapshots = items.map(item => {
-          const product = byId.get(item.productId)!;
-          const unit = BigInt(product.price_minor_units);
-          const line = unit * BigInt(item.quantity);
-          if (line > limit) throw new RangeError("order_total_limit");
-          subtotal += line;
-          if (subtotal > limit) throw new RangeError("order_total_limit");
-          return { ...item, product, line: line.toString() };
+        if (!orderDraftCapability) throw new RinovyxOrderDraftCapabilityUnavailableError();
+        const result = await orderDraftCapability.createDraftOrder(tx, principal, orderId, {
+          customerId, notes, items
         });
-        await tx.query(
-          `INSERT INTO orders
-             (order_id, tenant_id, customer_id, campaign_id, status, currency_code,
-              currency_minor_unit_exponent, subtotal_minor_units, total_minor_units, notes, order_origin)
-           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'draft', $5, $6, $7, $7, $8, 'merchant_panel')`,
-          [orderId, tenantId, customerId, attributedCampaignId, currencyCode, exponent, subtotal.toString(), notes]
-        );
-        for (const snapshot of snapshots) {
-          await tx.query(
-            `INSERT INTO order_items
-               (order_item_id, tenant_id, order_id, product_id, product_name_snapshot,
-                sku_snapshot, quantity, unit_price_minor_units, line_total_minor_units,
-                currency_code, currency_minor_unit_exponent)
-             VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10, $11)`,
-            [randomUUID(), tenantId, orderId, snapshot.product.product_id, snapshot.product.name,
-             snapshot.product.sku, snapshot.quantity, snapshot.product.price_minor_units,
-             snapshot.line, currencyCode, exponent]
-          );
+        if (result === "created") {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action", outcome: "succeeded", correlationId,
+            actorUserId: principal.userId, tenantId, resourceType: "order", resourceId: orderId
+          }, tx);
         }
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action", outcome: "succeeded", correlationId,
-          actorUserId: principal.userId, tenantId, resourceType: "order", resourceId: orderId
-        }, tx);
-        return "created" as const;
+        return result;
       }
     }).then(result => {
       if (result === "currency_required") response.status(409).json({ error: "store_currency_required" });
@@ -456,98 +387,23 @@ export function createRinovyxOrderRouter(
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "order.update", audit: { sink: auditSink, correlationId },
       execute: async tx => {
-        if (orderDraftCapability) {
-          const update: {
-            customerId?: string | null;
-            notes?: string | null;
-            items?: ItemInput[];
-          } = {};
-          if (customerId !== undefined) update.customerId = customerId;
-          if (Object.hasOwn(body, "notes")) update.notes = notes ?? null;
-          if (itemsForUpdate !== undefined) update.items = itemsForUpdate;
-          const result = await orderDraftCapability.updateDraftOrder(tx, principal, orderId, update);
-          if (result === "updated") {
-            await recordSecurityAuditEvent(auditSink, {
-              type: "privileged.action", outcome: "succeeded", correlationId,
-              actorUserId: principal.userId, tenantId, resourceType: "order", resourceId: orderId
-            }, tx);
-          }
-          return result;
+        if (!orderDraftCapability) throw new RinovyxOrderDraftCapabilityUnavailableError();
+        const update: {
+          customerId?: string | null;
+          notes?: string | null;
+          items?: ItemInput[];
+        } = {};
+        if (customerId !== undefined) update.customerId = customerId;
+        if (Object.hasOwn(body, "notes")) update.notes = notes ?? null;
+        if (itemsForUpdate !== undefined) update.items = itemsForUpdate;
+        const result = await orderDraftCapability.updateDraftOrder(tx, principal, orderId, update);
+        if (result === "updated") {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action", outcome: "succeeded", correlationId,
+            actorUserId: principal.userId, tenantId, resourceType: "order", resourceId: orderId
+          }, tx);
         }
-
-        const locked = await tx.query<OrderRow>(
-          `SELECT order_id::text AS order_id, customer_id::text AS customer_id,
-                  campaign_id::text AS campaign_id, status,
-                  currency_code, currency_minor_unit_exponent, subtotal_minor_units::text,
-                  notes, confirmed_at, fulfilled_at, cancelled_at, created_at, updated_at
-             FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE`,
-          [tenantId, orderId]
-        );
-        const order = locked[0];
-        if (!order) return "not_found" as const;
-        if (order.status !== "draft") return "not_draft" as const;
-        const nextCustomer = customerId === undefined ? order.customer_id : customerId;
-        let nextCampaignId: string | null = order.campaign_id ?? null;
-        if (nextCustomer === null) {
-          nextCampaignId = null;
-        } else if (nextCustomer !== undefined) {
-          const valid = await tx.query<{ customer_id: string; campaign_id: string | null }>(
-            "SELECT customer_id::text AS customer_id, campaign_id::text AS campaign_id FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid AND archived_at IS NULL",
-            [tenantId, nextCustomer]
-          );
-          if (valid.length !== 1) return "customer_not_found" as const;
-          nextCampaignId = valid[0]!.campaign_id;
-        }
-        let total = BigInt(order.subtotal_minor_units);
-        let snapshots: Array<{ product: ProductSnapshotRow; quantity: number; line: string }> | null = null;
-        if (itemsForUpdate !== undefined) {
-          const products = await tx.query<ProductSnapshotRow>(
-            `SELECT product_id::text AS product_id, name, sku, price_minor_units::text
-               FROM products WHERE tenant_id = $1 AND archived_at IS NULL
-              AND availability_status = 'active'
-              AND product_id = ANY($2::uuid[])`,
-            [tenantId, itemsForUpdate.map(item => item.productId)]
-          );
-          if (products.length !== itemsForUpdate.length) return "products_unavailable" as const;
-          const byId = new Map(products.map(product => [product.product_id, product]));
-          const limit = maxMinor(order.currency_minor_unit_exponent);
-          total = 0n;
-          snapshots = itemsForUpdate.map(item => {
-            const product = byId.get(item.productId)!;
-            const line = BigInt(product.price_minor_units) * BigInt(item.quantity);
-            if (line > limit) throw new RangeError("order_total_limit");
-            total += line;
-            if (total > limit) throw new RangeError("order_total_limit");
-            return { product, quantity: item.quantity, line: line.toString() };
-          });
-        }
-        await tx.query(
-          `UPDATE orders SET customer_id = $1::uuid, campaign_id = $2::uuid, notes = $3,
-                  subtotal_minor_units = $4, total_minor_units = $4, updated_at = now()
-            WHERE tenant_id = $5 AND order_id = $6::uuid`,
-          [nextCustomer ?? null, nextCampaignId, notes === undefined ? order.notes : notes,
-           total.toString(), tenantId, orderId]
-        );
-        if (snapshots) {
-          await tx.query("DELETE FROM order_items WHERE tenant_id = $1 AND order_id = $2::uuid", [tenantId, orderId]);
-          for (const item of snapshots) {
-            await tx.query(
-              `INSERT INTO order_items
-                 (order_item_id, tenant_id, order_id, product_id, product_name_snapshot,
-                  sku_snapshot, quantity, unit_price_minor_units, line_total_minor_units,
-                  currency_code, currency_minor_unit_exponent)
-               VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10, $11)`,
-              [randomUUID(), tenantId, orderId, item.product.product_id, item.product.name,
-               item.product.sku, item.quantity, item.product.price_minor_units, item.line,
-               order.currency_code, order.currency_minor_unit_exponent]
-            );
-          }
-        }
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action", outcome: "succeeded", correlationId,
-          actorUserId: principal.userId, tenantId, resourceType: "order", resourceId: orderId
-        }, tx);
-        return "updated" as const;
+        return result;
       }
     }).then(result => {
       if (result === "not_found") response.status(404).json({ error: "order_not_found" });

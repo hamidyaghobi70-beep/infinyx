@@ -6,6 +6,7 @@ import { Pool } from "pg";
 import { CoreEngine } from "../../src/core/core-engine.js";
 import { createRinovyxOrderInventoryCapability } from "../../src/core/rinovyx-order-inventory-capability.js";
 import { createRinovyxOrderReadCapability } from "../../src/core/rinovyx-order-read-capability.js";
+import { createRinovyxOrderDraftCapability } from "../../src/core/rinovyx-order-draft-capability.js";
 import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-order-fulfillment-capability.js";
 import { createPostgresPool } from "../../src/persistence/postgres-pool.js";
@@ -55,9 +56,21 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   let targetMembershipId: string;
   let sharedOrderCore: CoreEngine | undefined;
   let sharedOrderReadCapability: ReturnType<typeof createRinovyxOrderReadCapability>;
+  let sharedOrderDraftCapability: ReturnType<typeof createRinovyxOrderDraftCapability>;
   let sharedOrderInventoryCapability: ReturnType<typeof createRinovyxOrderInventoryCapability>;
   let sharedOrderStateTransitionCapability: ReturnType<typeof createRinovyxOrderStateTransitionCapability>;
   let sharedOrderFulfillmentCapability: ReturnType<typeof createRinovyxOrderFulfillmentCapability>;
+
+  const createAuthenticatedApiRouter = () => createRinovyxAuthenticatedApiRouter(
+    appPool, testPlatformFinanceMfaPolicy,
+    undefined, undefined,
+    sharedOrderReadCapability.port,
+    sharedOrderDraftCapability.port,
+    sharedOrderFulfillmentCapability.port,
+    sharedOrderInventoryCapability.port,
+    undefined, undefined, undefined, undefined,
+    sharedOrderStateTransitionCapability.port
+  );
 
 
 
@@ -567,11 +580,13 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     });
     sharedOrderCore = new CoreEngine();
     sharedOrderReadCapability = createRinovyxOrderReadCapability();
+    sharedOrderDraftCapability = createRinovyxOrderDraftCapability();
     sharedOrderInventoryCapability = createRinovyxOrderInventoryCapability();
     sharedOrderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
     sharedOrderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(sharedOrderStateTransitionCapability.port);
     sharedOrderCore.register({ id: "rinovyx-order-fulfillment", version: "1.0.0" });
     sharedOrderCore.register(sharedOrderReadCapability.module);
+    sharedOrderCore.register(sharedOrderDraftCapability.module);
     sharedOrderCore.register(sharedOrderInventoryCapability.module);
     sharedOrderCore.register(sharedOrderStateTransitionCapability.module);
     sharedOrderCore.register(sharedOrderFulfillmentCapability.module);
@@ -1455,7 +1470,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     orderApp.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
     orderApp.use(express.json());
     orderApp.use(createRinovyxStoreRouter(appPool));
-    orderApp.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, undefined, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
+    orderApp.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
     const product = await request(orderApp).post("/store/products").query({ tenantId: tenantA })
       .send({ name: "Provenance snapshot item", sku: "PROV-" + randomUUID().slice(0, 8), price: "12.50", stockQuantity: 2 });
     expect(product.status).toBe(201);
@@ -1569,7 +1584,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     });
     app.use(express.json());
     app.use(createRinovyxStoreRouter(appPool));
-    app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, undefined, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
+    app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
     app.use(createRinovyxFulfillmentRouter(appPool, undefined, sharedOrderFulfillmentCapability.port));
     app.use(createRinovyxDashboardRouter(appPool));
 
@@ -1766,7 +1781,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       });
       sellerApp.use(express.json());
       sellerApp.use(createRinovyxStoreRouter(appPool));
-      sellerApp.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, undefined, capability.port, undefined, sharedOrderStateTransitionCapability.port));
+      sellerApp.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, capability.port, undefined, sharedOrderStateTransitionCapability.port));
 
       const product = await request(sellerApp).post("/store/products").query({ tenantId: tenantA })
         .send({
@@ -1855,7 +1870,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
       app.use(express.json());
       app.use(createRinovyxStoreRouter(appPool));
-      app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, undefined, capability.port, undefined, sharedOrderStateTransitionCapability.port));
+      app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, capability.port, undefined, sharedOrderStateTransitionCapability.port));
       const product = await request(app).post("/store/products").query({ tenantId: tenantA })
         .send({ name: "Concurrent final-stock item", sku: "CONCURRENT-" + randomUUID(), price: "9.99", stockQuantity: 1 });
       expect(product.status, JSON.stringify(product.body)).toBe(201);
@@ -1904,7 +1919,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
       app.use(express.json());
       app.use(createRinovyxStoreRouter(appPool));
-      app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, undefined, capability.port, undefined, sharedOrderStateTransitionCapability.port));
+      app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, capability.port, undefined, sharedOrderStateTransitionCapability.port));
       const product = await request(app).post("/store/products").query({ tenantId: tenantA })
         .send({ name: "Cancellation release item", sku: "RELEASE-" + randomUUID(), price: "12.00", stockQuantity: 2 });
       expect(product.status, JSON.stringify(product.body)).toBe(201);
@@ -1978,7 +1993,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
       app.use(express.json());
       app.use(createRinovyxStoreRouter(appPool));
-      app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, undefined, capability.port, undefined, sharedOrderStateTransitionCapability.port));
+      app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, capability.port, undefined, sharedOrderStateTransitionCapability.port));
 
       const product = await request(app).post("/store/products").query({ tenantId: tenantA })
         .send({ name: "Confirm-cancel race item", sku: "RACE-" + randomUUID(), price: "9.00", stockQuantity: 2 });
@@ -2077,7 +2092,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       });
       tenantBApp.use(express.json());
       tenantBApp.use(createRinovyxStoreRouter(appPool));
-      tenantBApp.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, undefined, capability.port, undefined, sharedOrderStateTransitionCapability.port));
+      tenantBApp.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, capability.port, undefined, sharedOrderStateTransitionCapability.port));
 
       const tenantAApp = express();
       tenantAApp.use((_request, response, next) => {
@@ -2085,7 +2100,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         next();
       });
       tenantAApp.use(express.json());
-      tenantAApp.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, undefined, capability.port, undefined, sharedOrderStateTransitionCapability.port));
+      tenantAApp.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, capability.port, undefined, sharedOrderStateTransitionCapability.port));
 
       const product = await request(tenantBApp).post("/store/products")
         .query({ tenantId: tenantB })
@@ -2283,8 +2298,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use(createRinovyxStoreRouter(appPool));
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxFollowUpRouter(appPool));
-    app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, undefined, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
+    app.use("/api", createAuthenticatedApiRouter());
 
     const workspaces = await request(app).get("/api/workspaces");
     expect(workspaces.status).toBe(200);
@@ -2377,7 +2392,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(foreignWorkspace.body).toEqual({ error: "tenant_not_found" });
 
     const anonymousApp = express();
-    anonymousApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    anonymousApp.use("/api", createAuthenticatedApiRouter());
     const anonymous = await request(anonymousApp).get("/api/workspaces");
     expect(anonymous.status).toBe(401);
     expect(anonymous.body).toEqual({ error: "unauthorized" });
@@ -2492,7 +2507,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createAuthenticatedApiRouter());
 
     const start = await request(app).post("/api/commission/suspensions/start")
       .query({ tenantId: tenantA }).send({});
@@ -2568,7 +2583,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     verifierApp.use(express.json());
-    verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    verifierApp.use("/api", createAuthenticatedApiRouter());
 
     const commissionReviews = await request(verifierApp)
       .get("/api/platform/finance/commission-reviews");
@@ -2799,7 +2814,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createAuthenticatedApiRouter());
 
     const deniedManagerSubmission = await request(app)
       .post(`/api/commission/assessments/${assessmentIds[0]}/disputes`)
@@ -2986,7 +3001,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createAuthenticatedApiRouter());
 
     const response = await request(app)
       .post("/api/commission/suspensions/start")
@@ -3098,7 +3113,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createAuthenticatedApiRouter());
 
     const paymentReceipt = await request(app)
       .post(`/api/store/orders/${orderId}/payment-receipt`)
@@ -3341,7 +3356,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createAuthenticatedApiRouter());
 
     const deniedManagerDispute = await request(app)
       .post(`/api/commission/assessments/${disputedAssessmentId}/disputes`)
@@ -3508,7 +3523,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createAuthenticatedApiRouter());
 
     const campaignId = randomUUID();
     const secondCampaignId = randomUUID();
@@ -3611,7 +3626,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createAuthenticatedApiRouter());
 
     const campaignId = randomUUID();
     const secondCampaignId = randomUUID();
@@ -3714,7 +3729,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createAuthenticatedApiRouter());
 
     const campaignId = randomUUID();
     const secondCampaignId = randomUUID();
@@ -3821,7 +3836,7 @@ const fixtureClient = await adminPool.connect();
     app.use(express.json());
     app.use(createRinovyxStoreRouter(appPool));
     app.use(createRinovyxCustomerRouter(appPool));
-    app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, undefined, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
+    app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
     app.use("/api", createRinovyxAuthenticatedApiRouter(
       appPool, testPlatformFinanceMfaPolicy,
       undefined, undefined, undefined, undefined,
@@ -4016,7 +4031,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     accessAdminApp.use(express.json());
-    accessAdminApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    accessAdminApp.use("/api", createAuthenticatedApiRouter());
     const accessAdminAttempt = await request(accessAdminApp)
       .post(`/api/platform/finance/payment-submissions/${paymentSubmissionId}/verify`)
       .send({});
@@ -4070,7 +4085,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     verifierApp.use(express.json());
-    verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    verifierApp.use("/api", createAuthenticatedApiRouter());
 
     const verified = await request(verifierApp)
       .post(`/api/platform/finance/payment-submissions/${paymentSubmissionId}/verify`)
@@ -4144,7 +4159,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createAuthenticatedApiRouter());
 
     const callerDateAttempt = await request(app)
       .post("/api/commission/suspensions/start")

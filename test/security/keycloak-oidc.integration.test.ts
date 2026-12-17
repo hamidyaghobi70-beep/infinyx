@@ -11,6 +11,7 @@ import { createRinovyxFollowUpRouter } from "../../src/api/rinovyx-follow-up-rou
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
 import { CoreEngine } from "../../src/core/core-engine.js";
 import { createRinovyxOrderInventoryCapability } from "../../src/core/rinovyx-order-inventory-capability.js";
+import { createRinovyxOrderDraftCapability } from "../../src/core/rinovyx-order-draft-capability.js";
 import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-order-fulfillment-capability.js";
 import { getAuthenticatedPrincipal } from "../../src/core/authenticated-principal.js";
@@ -149,10 +150,12 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
     const pool = new Pool({ connectionString: environment.databaseUrl, ssl: false, max: 4 });
     const core = new CoreEngine();
     const orderInventoryCapability = createRinovyxOrderInventoryCapability();
+    const orderDraftCapability = createRinovyxOrderDraftCapability();
     const orderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
     const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(orderStateTransitionCapability.port);
     core.register({ id: "rinovyx-order-fulfillment", version: "1.0.0" });
     core.register(orderInventoryCapability.module);
+    core.register(orderDraftCapability.module);
     core.register(orderStateTransitionCapability.module);
     core.register(orderFulfillmentCapability.module);
     let coreStarted = false;
@@ -217,9 +220,9 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       router.use(createRinovyxStoreRouter(pool));
       router.use(createRinovyxCustomerRouter(pool));
       router.use(createRinovyxFollowUpRouter(pool));
-      router.use(createRinovyxOrderRouter(pool, undefined, undefined, orderInventoryCapability.port, undefined, orderStateTransitionCapability.port));
+      router.use(createRinovyxOrderRouter(pool, undefined, orderDraftCapability.port, orderInventoryCapability.port, undefined, orderStateTransitionCapability.port));
       router.use(createRinovyxAuthenticatedApiRouter(
-        pool, undefined, undefined, undefined, undefined, undefined,
+        pool, undefined, undefined, undefined, undefined, orderDraftCapability.port,
         orderFulfillmentCapability.port,
         orderInventoryCapability.port,
         undefined, undefined, undefined, undefined,

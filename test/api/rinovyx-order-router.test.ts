@@ -3,7 +3,7 @@ import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
 import { createRinovyxOrderReadCapability, RinovyxOrderReadCapabilityUnavailableError, type RinovyxOrderReadCapabilityPort } from "../../src/core/rinovyx-order-read-capability.js";
-import type { RinovyxOrderDraftCapabilityPort } from "../../src/core/rinovyx-order-draft-capability.js";
+import { createRinovyxOrderDraftCapability, type RinovyxOrderDraftCapabilityPort } from "../../src/core/rinovyx-order-draft-capability.js";
 import { RinovyxOrderInventoryCapabilityUnavailableError, type RinovyxOrderInventoryCapabilityPort } from "../../src/core/rinovyx-order-inventory-capability.js";
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../../src/core/rinovyx-order-payment-receipt-capability.js";
 import type { RinovyxOrderStateTransitionCapabilityPort } from "../../src/core/rinovyx-order-state-transition-capability.js";
@@ -50,47 +50,6 @@ function createOrderPool() {
   };
 }
 
-
-function createDraftUpdatePool() {
-  const calls: Array<{ sql: string; values: unknown[] }> = [];
-  const client = {
-    query: async (sql: string, values: unknown[] = []) => {
-      calls.push({ sql, values });
-      if (sql.includes("infinyx_get_current_tenant_membership")) {
-        return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
-      }
-      if (sql.includes("FROM orders") && sql.includes("FOR UPDATE")) {
-        return { rows: [{
-          order_id: "00000000-0000-4000-8000-000000000050",
-          customer_id: customerId,
-          campaign_id: campaignId,
-          status: "draft",
-          currency_code: "IRR",
-          currency_minor_unit_exponent: 0,
-          subtotal_minor_units: "1250000",
-          notes: null,
-          confirmed_at: null,
-          fulfilled_at: null,
-          cancelled_at: null,
-          created_at: new Date("2026-12-12T00:00:00.000Z"),
-          updated_at: new Date("2026-12-12T00:00:00.000Z")
-        }], rowCount: 1 };
-      }
-      if (sql.includes("FROM customers WHERE tenant_id")) {
-        return { rows: [{ customer_id: customerId, campaign_id: campaignId }], rowCount: 1 };
-      }
-      if (sql.includes("FROM products WHERE tenant_id")) {
-        return { rows: [], rowCount: 0 };
-      }
-      return { rows: [], rowCount: 0 };
-    },
-    release: () => undefined
-  };
-  return {
-    pool: { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) },
-    calls
-  };
-}
 
 function createSellerPaymentAttestationPool() {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
@@ -951,43 +910,51 @@ describe("RINOVYX Order API boundary", () => {
     expect(response.body).toEqual({ error: "invalid_order_id" });
   });
 
-  it("copies the customer's campaign attribution onto the new order inside the same tenant transaction", async () => {
+  it("maps Core product-availability rejection to a conflict without SQL fallback", async () => {
+    const { pool, calls } = createOrderPool();
+    const capability = {
+      createDraftOrder: vi.fn(async () => "products_unavailable" as const),
+      updateDraftOrder: vi.fn(async () => "products_unavailable" as const)
+    } as unknown as RinovyxOrderDraftCapabilityPort;
+    const app = await appWithPool(pool, undefined, capability);
+    const response = await request(app).post("/store/orders").query({ tenantId })
+      .send({ customerId, items: [{ productId, quantity: 1 }] });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "active_products_required" });
+    expect(calls.some(call => call.sql.includes("FROM products WHERE tenant_id"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("INSERT INTO orders"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(false);
+  });
+
+  it("fails closed when the Core order-draft capability is missing", async () => {
     const { pool, calls } = createOrderPool();
     const app = await appWithPool(pool);
     const response = await request(app).post("/store/orders").query({ tenantId })
       .send({ customerId, items: [{ productId, quantity: 1 }] });
 
-    expect(response.status).toBe(201);
-    const customerLookup = calls.find(call => call.sql.includes("FROM customers WHERE tenant_id"));
-    expect(customerLookup?.values).toEqual([tenantId, customerId]);
-    const productLookup = calls.find(call => call.sql.includes('FROM products WHERE tenant_id'));
-    expect(productLookup?.sql).toContain("availability_status = 'active'");
-    const orderInsert = calls.find(call => call.sql.includes("INSERT INTO orders"));
-    expect(orderInsert?.values[1]).toBe(tenantId);
-    expect(orderInsert?.values[2]).toBe(customerId);
-    expect(orderInsert?.values[3]).toBe(campaignId);
-    expect(orderInsert?.sql).not.toContain("acquisition_class_snapshot");
-    expect(orderInsert?.sql).toContain("order_origin");
-    expect(calls.some(call => call.sql.includes("INSERT INTO order_items"))).toBe(true);
-    expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
-    expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_draft_capability_unavailable" });
+    expect(calls.some(call => call.sql.includes("FROM products WHERE tenant_id"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("INSERT INTO orders"))).toBe(false);
   });
 
-  it("rejects draft order edits when a requested product is no longer active", async () => {
-    const { pool, calls } = createDraftUpdatePool();
-    const app = await appWithPool(pool);
-    const response = await request(app)
-      .patch("/store/orders/00000000-0000-4000-8000-000000000050")
-      .query({ tenantId })
-      .send({ items: [{ productId, quantity: 1 }] });
+  it("fails closed when the Core order-draft capability is stopped for create and update", async () => {
+    const { pool, calls } = createOrderPool();
+    const capability = createRinovyxOrderDraftCapability();
+    const app = await appWithPool(pool, undefined, capability.port);
+    const created = await request(app).post("/store/orders").query({ tenantId })
+      .send({ customerId, items: [{ productId, quantity: 1 }] });
+    const updated = await request(app).patch("/store/orders/00000000-0000-4000-8000-000000000050")
+      .query({ tenantId }).send({ notes: "Updated note" });
 
-    expect(response.status).toBe(409);
-    expect(response.body).toEqual({ error: "active_products_required" });
-    const productLookup = calls.find(call => call.sql.includes("FROM products WHERE tenant_id"));
-    expect(productLookup?.sql).toContain("availability_status = 'active'");
-    expect(calls.some(call => call.sql.includes("UPDATE orders SET"))).toBe(false);
+    expect(created.status).toBe(503);
+    expect(created.body).toEqual({ error: "order_draft_capability_unavailable" });
+    expect(updated.status).toBe(503);
+    expect(updated.body).toEqual({ error: "order_draft_capability_unavailable" });
+    expect(calls.some(call => call.sql.includes("FROM products WHERE tenant_id"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("INSERT INTO orders") || call.sql.includes("UPDATE orders"))).toBe(false);
   });
-
 
   it("delegates cancellation state mutation to Core after inventory release in the same tenant transaction", async () => {
     const calls: string[] = [];
