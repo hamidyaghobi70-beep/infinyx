@@ -30,8 +30,10 @@ function database(initial: {
   found?: boolean;
 }) {
   const calls: string[] = [];
-  let status = initial.status;
-  const fulfillmentStatus = initial.fulfillmentStatus ?? "not_started";
+  const state = {
+    status: initial.status,
+    fulfillmentStatus: initial.fulfillmentStatus ?? "not_started"
+  };
   const client: TenantSqlClient = {
     async query<Row>(sql: string): Promise<SqlQueryResult<Row>> {
       calls.push(sql);
@@ -44,17 +46,20 @@ function database(initial: {
       if (sql.includes("SELECT status, fulfillment_status") && sql.includes("FROM orders")) {
         return initial.found === false
           ? { rows: [], rowCount: 0 }
-          : { rows: [{ status, fulfillment_status: fulfillmentStatus } as Row], rowCount: 1 };
+          : { rows: [{ status: state.status, fulfillment_status: state.fulfillmentStatus } as Row], rowCount: 1 };
       }
       if (sql.includes("UPDATE orders SET status = 'confirmed'")) status = "confirmed";
-      if (sql.includes("UPDATE orders SET status = 'fulfilled'")) status = "fulfilled";
+      if (sql.includes("UPDATE orders SET status = 'fulfilled'")) {
+        state.status = "fulfilled";
+        state.fulfillmentStatus = "completed";
+      }
       if (sql.includes("UPDATE orders SET status = 'cancelled'")) status = "cancelled";
       return { rows: [], rowCount: 1 };
     },
     release() {}
   };
   const pool: TenantSqlPool = { async connect() { return client; } };
-  return { pool, calls, get status() { return status; } };
+  return { pool, calls, get status() { return state.status; }, get fulfillmentStatus() { return state.fulfillmentStatus; } };
 }
 
 async function startCapability() {
@@ -111,23 +116,25 @@ describe("RINOVYX Core order state transition capability", () => {
     await core.stop();
   });
 
-  it("fulfills only completed fulfillment and treats a completed fulfillment replay idempotently", async () => {
+  it("atomically completes a dispatched order and treats a completed replay idempotently", async () => {
     const { core, transition } = await startCapability();
-    const incomplete = database({ status: "confirmed", fulfillmentStatus: "dispatched" });
+    const incomplete = database({ status: "confirmed", fulfillmentStatus: "preparing" });
     expect(await withTenantTransaction(incomplete.pool, principal, tenantId, tx =>
       transition.port.transitionOrder(tx, principal, orderId, "fulfill")
     )).toBe("not_transitionable");
     expect(incomplete.status).toBe("confirmed");
 
-    const complete = database({ status: "confirmed", fulfillmentStatus: "completed" });
+    const complete = database({ status: "confirmed", fulfillmentStatus: "dispatched" });
     expect(await withTenantTransaction(complete.pool, principal, tenantId, tx =>
-      transition.port.transitionOrder(tx, principal, orderId, "fulfill")
+      transition.port.transitionOrder(tx, principal, orderId, "fulfill", "Package handed to carrier")
     )).toBe("updated");
     expect(await withTenantTransaction(complete.pool, principal, tenantId, tx =>
       transition.port.transitionOrder(tx, principal, orderId, "fulfill")
     )).toBe("updated");
     expect(complete.status).toBe("fulfilled");
+    expect(complete.fulfillmentStatus).toBe("completed");
     expect(complete.calls.filter(sql => sql.includes("UPDATE orders SET status = 'fulfilled'"))).toHaveLength(1);
+    expect(complete.calls.filter(sql => sql.includes("INSERT INTO rinovyx_order_fulfillment_events"))).toHaveLength(1);
     await core.stop();
   });
 
