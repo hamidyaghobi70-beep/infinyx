@@ -60,7 +60,13 @@ describe("RINOVYX canonical character contract", () => {
     }
   });
 
-  it("does not expose a parallel Hamid marketing persona in V1", () => {\n    for (const selector of ["hamid", "ario", "rina", "hanieh", "hana", "haniyeh"] as const) {\n      expect(isRinovyxHamidPersona(selector)).toBe(false);\n    }\n  });\n\n  it("keeps all historical marketing selectors on the single Rina persona", () => {
+  it("does not expose a parallel Hamid marketing persona in V1", () => {
+    for (const selector of ["hamid", "ario", "rina", "hanieh", "hana", "haniyeh"] as const) {
+      expect(isRinovyxHamidPersona(selector)).toBe(false);
+    }
+  });
+
+  it("keeps all historical marketing selectors on the single Rina persona", () => {
     for (const selector of ["hamid", "hanieh", "rina", "ario", "hana", "haniyeh"] as const) {
       expect(resolveRinovyxCanonicalPersona(selector)).toBe("rina");
     }
