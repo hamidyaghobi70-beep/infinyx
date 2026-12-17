@@ -244,7 +244,7 @@ export function createRinovyxCustomerRouter(pool: Pool, customerReadCapability?:
       if (updated === "website_buyer_data_managed_by_platform") {
         return response.status(409).json({ error: "website_buyer_data_managed_by_platform" });
       }
-      return updated
+      return updated === "updated"
         ? response.status(200).json({ status: "updated" })
         : response.status(404).json({ error: "customer_not_found" });
     })
