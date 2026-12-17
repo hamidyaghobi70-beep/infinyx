@@ -7,6 +7,8 @@ export type RinovyxCustomerWriteRecordType = "lead" | "customer";
 export type RinovyxCustomerWriteSource = "manual" | "instagram" | "website" | "referral" | "other" | "unknown";
 
 const CUSTOMER_UPDATE_COLUMNS = new Set(["name", "email", "phone", "source", "notes"]);
+const CUSTOMER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+const CUSTOMER_SOURCE_VALUES = ["manual", "instagram", "website", "referral", "other", "unknown"] as const;
 
 export interface RinovyxCustomerCreateInput {
   readonly customerId: string;
@@ -59,12 +61,13 @@ export function createRinovyxCustomerWriteCapability(): {
     async createCustomer(transaction, principal, input) {
       assertActive();
       if (!input || (input.recordType !== "lead" && input.recordType !== "customer") ||
-          !["manual", "instagram", "website", "referral", "other", "unknown"].includes(input.source) ||
-          typeof input.customerId !== "string" || typeof input.name !== "string" ||
+          !CUSTOMER_SOURCE_VALUES.includes(input.source) ||
+          typeof input.customerId !== "string" || !CUSTOMER_ID_PATTERN.test(input.customerId) ||
+          typeof input.name !== "string" || input.name.trim().length === 0 || input.name.length > 160 ||
           (input.email !== null && typeof input.email !== "string") ||
           (input.phone !== null && typeof input.phone !== "string") ||
           (input.notes !== null && typeof input.notes !== "string") ||
-          (input.sourceCode !== null && typeof input.sourceCode !== "string")) {
+          (input.sourceCode !== null && (typeof input.sourceCode !== "string" || !/^[A-Z0-9]{6,32}$/u.test(input.sourceCode)))) {
         throw new TypeError("Customer create input is invalid.");
       }
       const tenantId = tenantIdFor(transaction, principal);
@@ -104,9 +107,11 @@ export function createRinovyxCustomerWriteCapability(): {
 
     async updateCustomer(transaction, principal, customerId, updates) {
       assertActive();
-      if (!Array.isArray(updates) || updates.length === 0 || updates.some(item =>
+      if (!CUSTOMER_ID_PATTERN.test(customerId) || !Array.isArray(updates) || updates.length === 0 ||
+          new Set(updates.map(item => item?.column)).size !== updates.length || updates.some(item =>
         !item || typeof item !== "object" || !CUSTOMER_UPDATE_COLUMNS.has(item.column) ||
-        (item.value !== null && typeof item.value !== "string")
+        (item.value !== null && typeof item.value !== "string") ||
+        (item.column === "name" && (typeof item.value !== "string" || item.value.trim().length === 0 || item.value.length > 160))
       )) {
         throw new TypeError("Customer update fields are invalid.");
       }
@@ -134,6 +139,7 @@ export function createRinovyxCustomerWriteCapability(): {
 
     async convertLead(transaction, principal, customerId) {
       assertActive();
+      if (!CUSTOMER_ID_PATTERN.test(customerId)) throw new TypeError("Customer ID is invalid.");
       const tenantId = tenantIdFor(transaction, principal);
       const rows = await transaction.query<{ record_type: RinovyxCustomerWriteRecordType }>(
         `UPDATE customers SET record_type = 'customer', converted_at = now(), updated_at = now()
@@ -146,6 +152,9 @@ export function createRinovyxCustomerWriteCapability(): {
 
     async setCustomerArchived(transaction, principal, customerId, archived) {
       assertActive();
+      if (!CUSTOMER_ID_PATTERN.test(customerId) || typeof archived !== "boolean") {
+        throw new TypeError("Customer archive input is invalid.");
+      }
       const tenantId = tenantIdFor(transaction, principal);
       const rows = await transaction.query<{ customer_id: string }>(
         `UPDATE customers SET archived_at = ${archived ? "COALESCE(archived_at, now())" : "NULL"},
