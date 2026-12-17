@@ -82,7 +82,7 @@ export function createPostgresRinovyxRinaConversationStore(input: {
   };
 
   return Object.freeze({
-    async load(scope): Promise<{ revision: number; messages: readonly RinovyxRinaChatMessage[] }> {
+    async load(scope: Parameters<RinovyxRinaConversationStore["load"]>[0]): Promise<{ revision: number; messages: readonly RinovyxRinaChatMessage[] }> {
       assertScope(scope.tenantId, scope.subjectId, scope.conversationId);
       return authorize(scope.tenantId, "marketing.read", async transaction => {
         const rows = await transaction.query<{ revision: number; messages: unknown }>(
@@ -99,7 +99,7 @@ export function createPostgresRinovyxRinaConversationStore(input: {
       });
     },
 
-    async save(change): Promise<boolean> {
+    async save(change: Parameters<RinovyxRinaConversationStore["save"]>[0]): Promise<boolean> {
       assertScope(change.tenantId, change.subjectId, change.conversationId);
       if (!Number.isSafeInteger(change.expectedRevision) || change.expectedRevision < 0 ||
           !Array.isArray(change.messages) || change.messages.length > MAX_MESSAGES ||
