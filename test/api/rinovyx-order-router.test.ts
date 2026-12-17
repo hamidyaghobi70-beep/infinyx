@@ -778,6 +778,52 @@ describe("RINOVYX Order API boundary", () => {
     expect(transitionOrder).not.toHaveBeenCalled();
   });
 
+  it.each(["confirm", "cancel"] as const)("rolls back inventory work when Core rejects the %s transition", async action => {
+    const calls: string[] = [];
+    const client = {
+      query: async (sql: string) => {
+        calls.push(sql);
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+        }
+        if (action === "confirm" && sql.includes("FROM orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{
+            status: "draft", subtotal_minor_units: "1250000", total_minor_units: "1250000",
+            currency_code: "IRR", currency_minor_unit_exponent: 0, order_origin: "merchant_panel"
+          }], rowCount: 1 };
+        }
+        if (action === "confirm" && sql.includes("SELECT count(*)::text AS count FROM order_items")) {
+          return { rows: [{ count: "1" }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release: () => undefined
+    };
+    const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
+    const reserveOrderInventory = vi.fn(async () => "reserved" as const);
+    const releaseOrderInventory = vi.fn(async () => "released" as const);
+    const inventoryCapability = {
+      reserveOrderInventory, releaseOrderInventory
+    } as unknown as RinovyxOrderInventoryCapabilityPort;
+    const transitionOrder = vi.fn(async () => "not_transitionable" as const);
+    const stateCapability = { transitionOrder } as unknown as RinovyxOrderStateTransitionCapabilityPort;
+    const app = await appWithPool(pool, undefined, undefined, inventoryCapability, undefined, stateCapability);
+
+    const response = await request(app)
+      .post(`/store/orders/00000000-0000-4000-8000-000000000050/${action}`)
+      .query({ tenantId })
+      .send({});
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "tenant_service_unavailable" });
+    expect(calls).toContain("ROLLBACK");
+    expect(calls).not.toContain("COMMIT");
+    expect(calls.some(sql => sql.includes("INSERT INTO rinovyx_order_financial_snapshots"))).toBe(false);
+    expect(transitionOrder).toHaveBeenCalledOnce();
+    if (action === "confirm") expect(reserveOrderInventory).toHaveBeenCalledOnce();
+    else expect(releaseOrderInventory).toHaveBeenCalledOnce();
+  });
+
   it("rejects invalid lifecycle route identifiers before DB access", async () => {
     const app = await appWithPrincipal();
     const response = await request(app).post("/store/orders/not-a-uuid/confirm").query({ tenantId: "tenant-a" }).send({});
