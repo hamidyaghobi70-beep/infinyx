@@ -674,11 +674,11 @@ describe("RINOVYX Order API boundary", () => {
     expect(calls.some(sql => sql.includes("INSERT INTO rinovyx_order_payment_receipts"))).toBe(false);
   });
 
-  it("fails closed when the Core order-state capability is unavailable", async () => {
+  it.each(["confirm", "fulfill", "cancel"] as const)("fails closed when the Core order-state capability is unavailable for %s", async action => {
     const { pool, calls } = createOrderPool();
     const app = await appWithPool(pool);
     const response = await request(app)
-      .post("/store/orders/00000000-0000-4000-8000-000000000050/confirm")
+      .post(`/store/orders/00000000-0000-4000-8000-000000000050/${action}`)
       .query({ tenantId })
       .send({});
 
@@ -686,6 +686,7 @@ describe("RINOVYX Order API boundary", () => {
     expect(response.body).toEqual({ error: "order_core_unavailable" });
     expect(calls.some(call => call.sql.includes("FROM orders"))).toBe(false);
     expect(calls.some(call => call.sql.includes("UPDATE orders SET status"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("UPDATE products SET stock_quantity"))).toBe(false);
     expect(calls.some(call => call.sql.includes("INSERT INTO rinovyx_order_financial_snapshots"))).toBe(false);
   });
 
