@@ -472,9 +472,14 @@ export function createRinovyxSellerStoreCapability(): {
       if (keys.length === 0 || keys.some(key => key !== "stockQuantity" && key !== "availabilityStatus")) {
         throw new TypeError("Inventory update contains unsupported fields.");
       }
-      if (Object.hasOwn(update, "stockQuantity") && update.stockQuantity !== null &&
-          (!Number.isSafeInteger(update.stockQuantity) || update.stockQuantity! < 0 || update.stockQuantity! > 2147483647)) {
+      if (Object.hasOwn(update, "stockQuantity") &&
+          (update.stockQuantity === undefined ||
+           (update.stockQuantity !== null &&
+            (!Number.isSafeInteger(update.stockQuantity) || update.stockQuantity < 0 || update.stockQuantity > 2147483647)))) {
         throw new TypeError("Inventory stock quantity is invalid.");
+      }
+      if (Object.hasOwn(update, "availabilityStatus") && update.availabilityStatus === undefined) {
+        throw new TypeError("Inventory availability status is invalid.");
       }
       const requestedStatus = update.availabilityStatus;
       if (requestedStatus !== undefined &&
