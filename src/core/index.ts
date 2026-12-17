@@ -89,4 +89,4 @@ export * from "./rinovyx-follow-up-capability.js";
 export * from "./rinovyx-growth-read-capability.js";
 
 export { createRinovyxDashboardReadCapability, RinovyxDashboardReadCapabilityUnavailableError } from "./rinovyx-dashboard-read-capability.js";
-export type { RinovyxDashboardReadCapabilityPort, RinovyxDashboardReadCapabilitySnapshot } from "./rinovyx-dashboard-read-capability.js";
+export type { RinovyxDashboardReadCapabilityPort, RinovyxDashboardSnapshot } from "./rinovyx-dashboard-read-capability.js";
