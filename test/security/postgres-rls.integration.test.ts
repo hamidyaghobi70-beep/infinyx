@@ -10,6 +10,7 @@ import { createRinovyxOrderDraftCapability } from "../../src/core/rinovyx-order-
 import { createRinovyxOrderPaymentReceiptCapability } from "../../src/core/rinovyx-order-payment-receipt-capability.js";
 import { createRinovyxOrderCaseCapability } from "../../src/core/rinovyx-order-case-capability.js";
 import { createRinovyxSellerStoreCapability } from "../../src/core/rinovyx-seller-store-capability.js";
+import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
 import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-order-fulfillment-capability.js";
 import { createPostgresPool } from "../../src/persistence/postgres-pool.js";
@@ -594,8 +595,14 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     sharedOrderInventoryCapability = createRinovyxOrderInventoryCapability();
     sharedOrderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
     sharedOrderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(sharedOrderStateTransitionCapability.port);
-    sharedOrderCore.register({ id: "rinovyx-order-fulfillment", version: "1.0.0" });
-    sharedOrderCore.register({ id: "rinovyx-seller-store", version: "1.0.0" });
+    sharedOrderCore.register({
+      id: "rinovyx-postgres-pool",
+      version: "1.0.0",
+      start: async () => undefined
+    });
+    for (const module of createRinovyxBusinessReadinessModules(appPool)) {
+      sharedOrderCore.register(module);
+    }
     sharedOrderCore.register(sharedOrderReadCapability.module);
     sharedOrderCore.register(sharedOrderDraftCapability.module);
     sharedOrderCore.register(sharedOrderPaymentReceiptCapability.module);
