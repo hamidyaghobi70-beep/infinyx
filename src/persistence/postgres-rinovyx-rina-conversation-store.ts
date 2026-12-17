@@ -1,6 +1,7 @@
 import type { AuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import type { RinovyxRinaChatMessage, RinovyxRinaConversationStore } from "../core/rinovyx-rina-conversation-runtime.js";
 import type { PostgresPoolLike } from "./postgres-pool-adapter.js";
+import type { TenantTransaction } from "./tenant-transaction.js";
 import { createTenantSqlPool } from "./postgres-pool-adapter.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import type { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
@@ -61,7 +62,7 @@ export function createPostgresRinovyxRinaConversationStore(input: {
   }
   const pool = createTenantSqlPool(input.pool);
   const authorize = <Result>(tenantId: string, permission: "marketing.read" | "marketing.manage",
-    execute: Parameters<typeof runAuthorizedTenantOperation<Result>>[0]["execute"]) =>
+    execute: (transaction: TenantTransaction) => Promise<Result>) =>
     runAuthorizedTenantOperation({
       pool,
       principal: input.principal,
