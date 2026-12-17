@@ -22,7 +22,7 @@ function createPool() {
       }
       if (sql.includes("AS active_products")) return { rows: [{ active_products: 12 }], rowCount: 1 };
       if (sql.includes("AS draft_orders")) return { rows: [{ draft_orders: 2, confirmed_orders: 3, fulfilled_orders: 4, cancelled_orders: 1 }], rowCount: 1 };
-      if (sql.includes("total_minor_units")) return { rows: [{ currency_code: "IRR", currency_minor_unit_exponent: 0, order_count: 7, total_minor_units: "123456" }], rowCount: 1 };
+      if (sql.includes("sum(total_minor_units::numeric)")) return { rows: [{ currency_code: "IRR", currency_minor_unit_exponent: 0, order_count: 7, total_minor_units: "123456" }], rowCount: 1 };
       if (sql.includes("AS open_follow_ups")) return { rows: [{ open_follow_ups: 5, overdue_follow_ups: 2, due_next_7_days: 3 }], rowCount: 1 };
       if (sql.includes("AS order_id")) return { rows: [{ order_id: "00000000-0000-4000-8000-000000000030", status: "confirmed", currency_code: "IRR", currency_minor_unit_exponent: 0, total_minor_units: "1000", created_at: "2026-12-16T10:00:00.000Z" }], rowCount: 1 };
       if (sql.includes("AS customer_name")) return { rows: [{ follow_up_id: "00000000-0000-4000-8000-000000000031", customer_id: "00000000-0000-4000-8000-000000000032", customer_name: "Test buyer", title: "Call buyer", due_at: "2026-12-17T10:00:00.000Z" }], rowCount: 1 };
