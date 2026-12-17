@@ -104,7 +104,7 @@ describe("RINOVYX customer create capability", () => {
     await capability.module.stop?.();
   });
 
-  it("allows manual CRM creation without campaign attribution while suspended", async () => {
+  it("does not run campaign-specific suspension checks for manual CRM creation", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
