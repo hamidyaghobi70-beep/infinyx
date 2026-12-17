@@ -690,7 +690,27 @@ describe("RINOVYX Order API boundary", () => {
   });
 
   it.each(["confirm", "cancel"] as const)("fails closed when the Core inventory capability is unavailable for %s", async action => {
-    const { pool, calls } = createOrderPool();
+    const calls: Array<{ sql: string; values: unknown[] }> = [];
+    const client = {
+      query: async (sql: string, values: unknown[] = []) => {
+        calls.push({ sql, values });
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+        }
+        if (action === "confirm" && sql.includes("FROM orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{
+            status: "draft", subtotal_minor_units: "1250000", total_minor_units: "1250000",
+            currency_code: "IRR", currency_minor_unit_exponent: 0, order_origin: "merchant_panel"
+          }], rowCount: 1 };
+        }
+        if (action === "confirm" && sql.includes("SELECT count(*)::text AS count FROM order_items")) {
+          return { rows: [{ count: "1" }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release: () => undefined
+    };
+    const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
     const transitionOrder = vi.fn(async () => "updated" as const);
     const stateCapability = { transitionOrder } as unknown as RinovyxOrderStateTransitionCapabilityPort;
     const app = await appWithPool(pool, undefined, undefined, undefined, undefined, stateCapability);
@@ -702,10 +722,15 @@ describe("RINOVYX Order API boundary", () => {
 
     expect(response.status).toBe(503);
     expect(response.body).toEqual({ error: "order_inventory_capability_unavailable" });
-    expect(calls.some(call => call.sql.includes("FROM orders"))).toBe(false);
     expect(calls.some(call => call.sql.includes("UPDATE products SET stock_quantity"))).toBe(false);
     expect(calls.some(call => call.sql.includes("UPDATE rinovyx_order_stock_reservations"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("INSERT INTO rinovyx_order_financial_snapshots"))).toBe(false);
     expect(transitionOrder).not.toHaveBeenCalled();
+    if (action === "cancel") {
+      expect(calls.some(call => call.sql.includes("FROM orders"))).toBe(false);
+    } else {
+      expect(calls.some(call => call.sql.includes("FROM orders") && call.sql.includes("FOR UPDATE"))).toBe(true);
+    }
   });
 
   it("rejects invalid lifecycle route identifiers before DB access", async () => {
