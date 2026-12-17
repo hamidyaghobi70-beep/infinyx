@@ -286,13 +286,8 @@ export function createRinovyxOrderRouter(
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "order.buyer_contact.read", audit: { sink: auditSink, correlationId },
       execute: async tx => {
-        const rows = await tx.query<{ contact: {
-          name: string; phone: string; address: string; postalCode: string | null;
-        } | null }>(
-          "SELECT public.rinovyx_get_storefront_buyer_shipping_details_ciphertext($1, $2::uuid) AS contact",
-          [tenantId, orderId]
-        );
-        const contact = rows[0]?.contact ?? null;
+        if (!orderReadCapability) throw new RinovyxOrderReadCapabilityUnavailableError();
+        const contact = await orderReadCapability.readBuyerShippingDetails(tx, principal, orderId);
         if (!contact) return { kind: "missing" as const };
         if (typeof contact.name !== "string" || typeof contact.phone !== "string" ||
             typeof contact.address !== "string" ||
