@@ -38,7 +38,7 @@ export function createRinovyxRinaConversationCapability(
 ): { readonly module: CoreModule; readonly port: RinovyxRinaConversationCapabilityPort } {
   let active = false;
   const port: RinovyxRinaConversationCapabilityPort = Object.freeze({
-    async turn(input) {
+    async turn(input: Parameters<RinovyxRinaConversationCapabilityPort["turn"]>[0]) {
       if (!active || !provider) throw new RinovyxRinaConversationCapabilityUnavailableError();
       const runtime = createRinovyxRinaConversationRuntime({
         provider,
