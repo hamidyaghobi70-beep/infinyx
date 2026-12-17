@@ -442,9 +442,16 @@ describe("RINOVYX Order API boundary", () => {
 
   it("delegates inventory reservation to Core while keeping financial snapshots in the API transaction", async () => {
     const calls: Array<{ sql: string; values: unknown[] }> = [];
+    const events: string[] = [];
+    let orderStatusAtSnapshot: string | null = null;
+    let simulatedOrderStatus = "draft";
     const client = {
       query: async (sql: string, values: unknown[] = []) => {
         calls.push({ sql, values });
+        if (sql.includes("INSERT INTO rinovyx_order_financial_snapshots")) {
+          events.push("financial-snapshot");
+          orderStatusAtSnapshot = simulatedOrderStatus;
+        }
         if (sql.includes("infinyx_get_current_tenant_membership")) {
           return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
         }
@@ -472,10 +479,15 @@ describe("RINOVYX Order API boundary", () => {
       expect(typeof (transaction as { query?: unknown }).query).toBe("function");
       expect((principal as { userId: string }).userId).toBe(userId);
       expect(requestedOrderId).toBe("00000000-0000-4000-8000-000000000050");
+      events.push("inventory-reserved");
       return "reserved" as const;
     });
     const capability = { reserveOrderInventory } as unknown as RinovyxOrderInventoryCapabilityPort;
-    const transitionOrder = vi.fn(async () => "updated" as const);
+    const transitionOrder = vi.fn(async () => {
+      events.push("core-confirm");
+      simulatedOrderStatus = "confirmed";
+      return "updated" as const;
+    });
     const stateCapability = { transitionOrder } as unknown as RinovyxOrderStateTransitionCapabilityPort;
     const app = await appWithPool(pool, undefined, undefined, capability, undefined, stateCapability);
 
@@ -488,6 +500,8 @@ describe("RINOVYX Order API boundary", () => {
     expect(response.body).toEqual({ status: "confirmed" });
     expect(reserveOrderInventory).toHaveBeenCalledOnce();
     expect(transitionOrder).toHaveBeenCalledOnce();
+    expect(events).toEqual(["inventory-reserved", "financial-snapshot", "core-confirm"]);
+    expect(orderStatusAtSnapshot).toBe("draft");
     expect(transitionOrder).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ userId }), "00000000-0000-4000-8000-000000000050", "confirm");
     expect(calls.some(call => call.sql.includes("UPDATE orders SET status"))).toBe(false);
     expect(calls.filter(call => call.sql.includes("INSERT INTO rinovyx_order_financial_snapshots"))).toHaveLength(1);
@@ -818,7 +832,7 @@ describe("RINOVYX Order API boundary", () => {
     expect(response.body).toEqual({ error: "tenant_service_unavailable" });
     expect(calls).toContain("ROLLBACK");
     expect(calls).not.toContain("COMMIT");
-    expect(calls.some(sql => sql.includes("INSERT INTO rinovyx_order_financial_snapshots"))).toBe(false);
+    expect(calls.some(sql => sql.includes("INSERT INTO rinovyx_order_financial_snapshots"))).toBe(action === "confirm");
     expect(transitionOrder).toHaveBeenCalledOnce();
     if (action === "confirm") expect(reserveOrderInventory).toHaveBeenCalledOnce();
     else expect(releaseOrderInventory).toHaveBeenCalledOnce();
