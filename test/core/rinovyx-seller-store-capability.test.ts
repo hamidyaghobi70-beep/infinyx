@@ -494,7 +494,7 @@ describe("RINOVYX Core seller-store capability", () => {
         categoryCode: "decor_handicrafts_art",
         priceMinorUnits: "125000",
         stockQuantity: 0
-      })
+      }, 10)
     );
 
     const insert = db.calls.find(call => call.sql.includes("INSERT INTO products"));
@@ -509,6 +509,31 @@ describe("RINOVYX Core seller-store capability", () => {
     ]);
     expect(db.releaseCount).toBe(1);
 
+    await core.stop();
+  });
+
+  it("refuses product creation at the capacity boundary inside Core", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database({ activeCount: 10 });
+
+    const outcome = await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.createProduct(transaction, principal, "00000000-0000-4000-8000-000000000103", {
+        name: "Capacity item",
+        description: null,
+        sku: null,
+        categoryCode: "decor_handicrafts_art",
+        priceMinorUnits: "100",
+        stockQuantity: null
+      }, 10)
+    );
+
+    expect(outcome).toBe("capacity_reached");
+    expect(db.calls.some(call => call.sql.includes("INSERT INTO products"))).toBe(false);
+    expect(db.calls.some(call => call.sql.includes("INSERT INTO rinovyx_inventory_events"))).toBe(false);
     await core.stop();
   });
 
@@ -532,7 +557,8 @@ describe("RINOVYX Core seller-store capability", () => {
           categoryCode: null,
           priceMinorUnits: "0",
           stockQuantity: null
-        }
+        },
+        10
       )
     );
 
