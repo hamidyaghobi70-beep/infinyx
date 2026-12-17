@@ -127,7 +127,8 @@ try {
       orderStateTransitionCapability.module,
       marketingAgentCapability.module,
       marketingAnalyticsCapability.module,
-      marketingRecoveryCapability.module
+      marketingRecoveryCapability.module,
+      ...(rinaConversationCapability ? [rinaConversationCapability.module] : [])
     ];
     for (const module of rinovyxCoreModules) {
       core.register(module);
