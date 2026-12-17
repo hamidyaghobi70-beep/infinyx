@@ -71,7 +71,7 @@ describe("RINOVYX business readiness modules", () => {
     await expect(core.initialize()).rejects.toThrow("Core Engine module initialization failed.");
     expect(core.state).toBe("failed");
     expect(core.getModuleStates().get("rinovyx-marketing-growth")).toBe("failed");
-    expect(query).toHaveBeenCalledTimes(18);
+    expect(query).toHaveBeenCalledTimes(16);
   });
 
   it("does not publish readiness before all capability checks complete", async () => {
