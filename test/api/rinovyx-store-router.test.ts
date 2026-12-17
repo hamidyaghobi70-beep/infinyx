@@ -891,6 +891,16 @@ describe("RINOVYX Store API boundary", () => {
             version: "1"
           } as Row], rowCount: 1 };
         }
+        if (sql.includes("SELECT id, currency_code, currency_minor_unit_exponent FROM tenants")) {
+          return { rows: [{
+            id: "tenant-a",
+            currency_code: "IRR",
+            currency_minor_unit_exponent: 0
+          } as Row], rowCount: 1 };
+        }
+        if (sql.includes("SELECT count(*)::int AS active_count FROM products")) {
+          return { rows: [{ active_count: 0 } as Row], rowCount: 1 };
+        }
         return { rows: [], rowCount: 0 };
       },
       release() {}
@@ -921,6 +931,8 @@ describe("RINOVYX Store API boundary", () => {
       const responses = await Promise.all([
         request(app).get("/store/profile").query(tenant),
         request(app).get("/store/products").query(tenant),
+        request(app).post("/store/products").query(tenant)
+          .send({ name: "New item", price: "125000", categoryCode: "apparel", stockQuantity: 1 }),
         request(app).get("/store/storefront").query(tenant),
         request(app).patch("/store/profile").query(tenant).send({ name: "Updated Store" }),
         request(app).patch(`/store/products/${productId}`).query(tenant).send({ name: "Updated Product" }),
