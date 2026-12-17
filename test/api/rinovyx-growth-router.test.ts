@@ -28,6 +28,38 @@ async function authenticatedApp() {
 }
 
 describe("RINOVYX Growth API boundary", () => {
+  it("fails closed for Core-owned growth reads when the capability is absent", async () => {
+    const statements: string[] = [];
+    const client = {
+      query: async (sql: string, values?: readonly unknown[]) => {
+        statements.push(sql);
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 0 };
+      },
+      release: () => undefined
+    };
+    const pool = { connect: async () => client, query: async (sql: string, values?: readonly unknown[]) => client.query(sql, values) };
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-growth-read-no-core", userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
+    app.use(express.json());
+    app.use(createRinovyxGrowthRouter(pool as never));
+    const response = await request(app).get("/growth/attribution")
+      .query({ tenantId: "00000000-0000-4000-8000-000000000010" });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "tenant_service_unavailable" });
+    expect(statements.some(sql => sql.includes("rinovyx_growth_attribution_events"))).toBe(false);
+  });
+
+
 
 
   it("requires authentication and a valid tenant selector for channel attribution reports", async () => {
