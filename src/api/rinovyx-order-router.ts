@@ -214,7 +214,6 @@ export function createRinovyxOrderRouter(
       execute: async tx => {
         const rows = await tx.query<{ contact: {
           name: string; email: string | null; phone: string | null; notes: string | null;
-          address: string | null; postalCode: string | null;
         } | null }>(
           "SELECT public.rinovyx_get_storefront_buyer_contact_ciphertext($1, $2::uuid) AS contact",
           [tenantId, orderId]
@@ -233,17 +232,13 @@ export function createRinovyxOrderRouter(
           email: string | null;
           phone: string | null;
           notes: string | null;
-          address: string | null;
-          postalCode: string | null;
         };
         try {
           buyerContact = {
             name: decryptBuyerContactField(contact.name, "name"),
             email: decryptBuyerContactField(contact.email, "email"),
             phone: decryptBuyerContactField(contact.phone, "phone"),
-            notes: decryptBuyerContactField(contact.notes, "notes"),
-            address: decryptBuyerContactField(contact.address, "address"),
-            postalCode: decryptBuyerContactField(contact.postalCode, "postalCode")
+            notes: decryptBuyerContactField(contact.notes, "notes")
           };
         } catch {
           return { kind: "encryption_unavailable" as const };
@@ -272,6 +267,66 @@ export function createRinovyxOrderRouter(
         return;
       }
       response.status(200).json({ buyerContact: result.buyerContact });
+    }).catch(error => fail(response, error));
+  });
+
+  router.get("/store/orders/:orderId/shipping-details", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantIdFrom(request, response);
+    if (!tenantId) return;
+    const orderId = request.params.orderId;
+    if (typeof orderId !== "string" || !UUID.test(orderId)) {
+      response.status(400).json({ error: "invalid_order_id" });
+      return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "order.buyer_contact.read", audit: { sink: auditSink, correlationId },
+      execute: async tx => {
+        const rows = await tx.query<{ contact: {
+          name: string; phone: string; address: string; postalCode: string | null;
+        } | null }>(
+          "SELECT public.rinovyx_get_storefront_buyer_shipping_details_ciphertext($1, $2::uuid) AS contact",
+          [tenantId, orderId]
+        );
+        const contact = rows[0]?.contact ?? null;
+        if (!contact) return { kind: "missing" as const };
+        if (typeof contact.name !== "string" || typeof contact.phone !== "string" ||
+            typeof contact.address !== "string" ||
+            (contact.postalCode !== null && typeof contact.postalCode !== "string")) {
+          return { kind: "encryption_unavailable" as const };
+        }
+        let shippingDetails: { name: string | null; phone: string | null; address: string | null; postalCode: string | null };
+        try {
+          shippingDetails = {
+            name: decryptBuyerContactField(contact.name, "name"),
+            phone: decryptBuyerContactField(contact.phone, "phone"),
+            address: decryptBuyerContactField(contact.address, "address"),
+            postalCode: decryptBuyerContactField(contact.postalCode, "postalCode")
+          };
+        } catch {
+          return { kind: "encryption_unavailable" as const };
+        }
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "buyer_shipping_details.read", resourceId: orderId
+        }, tx);
+        return { kind: "available" as const, shippingDetails };
+      }
+    }).then(result => {
+      if (result.kind === "missing") {
+        response.status(404).json({ error: "buyer_shipping_details_not_available" });
+        return;
+      }
+      if (result.kind === "encryption_unavailable") {
+        response.status(503).json({ error: "buyer_shipping_details_encryption_unavailable" });
+        return;
+      }
+      response.status(200).json({ shippingDetails: result.shippingDetails });
     }).catch(error => fail(response, error));
   });
 
