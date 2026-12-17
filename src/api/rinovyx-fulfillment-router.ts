@@ -7,13 +7,12 @@ import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceErro
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
-import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
+import { RinovyxOrderReadCapabilityUnavailableError, type RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
 import { RinovyxOrderFulfillmentCapabilityUnavailableError, type RinovyxOrderFulfillmentCapabilityPort } from "../core/rinovyx-order-fulfillment-capability.js";
 import { RinovyxOrderStateTransitionCapabilityUnavailableError } from "../core/rinovyx-order-state-transition-capability.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
-type FulfillmentStatus = "not_started" | "preparing" | "dispatched" | "completed";
 
 function tenantId(request: Request, response: Response): string | null {
   const value = request.query.tenantId;
@@ -23,7 +22,8 @@ function tenantId(request: Request, response: Response): string | null {
   return value;
 }
 function fail(response: Response, error: unknown): void {
-  if (error instanceof RinovyxOrderFulfillmentCapabilityUnavailableError || error instanceof RinovyxOrderStateTransitionCapabilityUnavailableError) response.status(503).json({ error: "order_fulfillment_capability_unavailable" });
+  if (error instanceof RinovyxOrderReadCapabilityUnavailableError) response.status(503).json({ error: "order_read_capability_unavailable" });
+  else if (error instanceof RinovyxOrderFulfillmentCapabilityUnavailableError || error instanceof RinovyxOrderStateTransitionCapabilityUnavailableError) response.status(503).json({ error: "order_fulfillment_capability_unavailable" });
   else if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
@@ -56,22 +56,8 @@ export function createRinovyxFulfillmentRouter(
       pool: tenantPool, principal, tenantId: selectedTenant, resourceTenantId: selectedTenant,
       permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async tx => {
-        if (orderReadCapability) {
-          return orderReadCapability.readFulfillment(tx, principal, orderId);
-        }
-        const rows = await tx.query<{ status: string; fulfillment_status: FulfillmentStatus }>(
-          "SELECT status, fulfillment_status FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid",
-          [selectedTenant, orderId]
-        );
-        if (!rows[0]) return null;
-        const events = await tx.query<{ previous_status: string; new_status: string; note: string | null; occurred_at: Date | string }>(
-          `SELECT previous_status, new_status, note, occurred_at
-             FROM rinovyx_order_fulfillment_events
-            WHERE tenant_id = $1 AND order_id = $2::uuid
-            ORDER BY occurred_at, event_id`,
-          [selectedTenant, orderId]
-        );
-        return { current: rows[0], events };
+        if (!orderReadCapability) throw new RinovyxOrderReadCapabilityUnavailableError();
+        return orderReadCapability.readFulfillment(tx, principal, orderId);
       }
     }).then(result => {
       if (!result) { response.status(404).json({ error: "order_not_found" }); return; }

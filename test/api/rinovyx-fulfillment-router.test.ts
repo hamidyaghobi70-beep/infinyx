@@ -2,7 +2,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createRinovyxFulfillmentRouter } from "../../src/api/rinovyx-fulfillment-router.js";
-import type { RinovyxOrderReadCapabilityPort } from "../../src/core/rinovyx-order-read-capability.js";
+import { RinovyxOrderReadCapabilityUnavailableError, type RinovyxOrderReadCapabilityPort } from "../../src/core/rinovyx-order-read-capability.js";
 import { RinovyxOrderFulfillmentCapabilityUnavailableError, type RinovyxOrderFulfillmentCapabilityPort } from "../../src/core/rinovyx-order-fulfillment-capability.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
@@ -116,6 +116,37 @@ describe("RINOVYX seller fulfilment API", () => {
     expect(readFulfillment.mock.calls[0]).toHaveLength(3);
     expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
     expect(calls.some(call => call.sql.includes("FROM rinovyx_order_fulfillment_events"))).toBe(false);
+  });
+
+  it("fails closed when the lifecycle-owned order-read Core capability is missing", async () => {
+    const { pool, calls } = createFulfillmentPool();
+    const app = await authenticatedApp(pool);
+    const response = await request(app)
+      .get("/store/orders/00000000-0000-4000-8000-000000000050/fulfillment")
+      .query({ tenantId: "tenant-a" });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_read_capability_unavailable" });
+    expect(calls.some(call => call.sql.includes("FROM orders"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("FROM rinovyx_order_fulfillment_events"))).toBe(false);
+  });
+
+  it("maps a stopped order-read Core capability to HTTP 503", async () => {
+    const { pool } = createFulfillmentPool();
+    const readFulfillment = vi.fn(async () => {
+      throw new RinovyxOrderReadCapabilityUnavailableError();
+    });
+    const capability = {
+      readOrder: vi.fn(async () => null),
+      readOrders: vi.fn(async () => []),
+      readFulfillment
+    } as unknown as RinovyxOrderReadCapabilityPort;
+    const app = await authenticatedApp(pool, capability);
+    const response = await request(app)
+      .get("/store/orders/00000000-0000-4000-8000-000000000050/fulfillment")
+      .query({ tenantId: "tenant-a" });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_read_capability_unavailable" });
+    expect(readFulfillment).toHaveBeenCalledOnce();
   });
 
   it("advances a confirmed seller order through Core for preparation, dispatch and completion exactly once", async () => {
