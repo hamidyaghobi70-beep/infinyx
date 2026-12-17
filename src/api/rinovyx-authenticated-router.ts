@@ -57,7 +57,8 @@ export function createRinovyxAuthenticatedApiRouter(
   marketingAnalyticsCapability?: RinovyxMarketingAnalyticsCapabilityPort,
   marketingRecoveryCapability?: RinovyxMarketingRecoveryCapabilityPort,
   orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort,
-  orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort
+  orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort,
+  rinaConversationCapability?: RinovyxRinaConversationCapabilityPort
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
