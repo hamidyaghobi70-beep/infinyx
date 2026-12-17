@@ -37,6 +37,12 @@ export interface RinovyxSellerProductRecord {
   readonly currency_minor_unit_exponent: number;
 }
 
+export interface RinovyxSellerProductCreationContext {
+  readonly currency_code: string | null;
+  readonly currency_minor_unit_exponent: number | null;
+  readonly active_product_count: number;
+}
+
 export interface RinovyxSellerProductCreate {
   readonly name: string;
   readonly description: string | null;
@@ -132,6 +138,11 @@ export interface RinovyxSellerStoreCapabilityPort {
     principal: AuthenticatedPrincipal,
     includeArchived: boolean
   ): Promise<readonly RinovyxSellerProductRecord[]>;
+  /** Read currency and active-product capacity under the tenant serialization lock. */
+  readProductCreationContext(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal
+  ): Promise<RinovyxSellerProductCreationContext | null>;
   /**
    * Persist a seller-created product and its initial inventory evidence using
    * the caller's already-authorized tenant transaction.
@@ -367,6 +378,31 @@ export function createRinovyxSellerStoreCapability(): {
           LIMIT 100`,
         [context.tenantId, includeArchived]
       );
+    },
+    async readProductCreationContext(transaction: TenantTransaction, principal: AuthenticatedPrincipal) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      const stores = await transaction.query<{
+        id: string;
+        currency_code: string | null;
+        currency_minor_unit_exponent: number | null;
+      }>(
+        "SELECT id, currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1 FOR UPDATE",
+        [context.tenantId]
+      );
+      const store = stores[0];
+      if (!store) return null;
+      const products = await transaction.query<{ active_count: number | string }>(
+        "SELECT count(*)::int AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
+        [context.tenantId]
+      );
+      const activeCount = Number(products[0]?.active_count ?? 0);
+      if (!Number.isSafeInteger(activeCount) || activeCount < 0) throw new TenantPersistenceError();
+      return {
+        currency_code: store.currency_code,
+        currency_minor_unit_exponent: store.currency_minor_unit_exponent,
+        active_product_count: activeCount
+      };
     },
     async createProduct(
       transaction: TenantTransaction,
