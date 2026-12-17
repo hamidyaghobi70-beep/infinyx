@@ -1,0 +1,216 @@
+# RINOVYX RM10 — Seller Growth, Storefront Network & Rina Roadmap
+
+**Date:** 2026-12-18  
+**Product:** RINOVYX V1 — مسیر ۱۰ فروشگاه  
+**Repository:** `hamidyaghobi70-beep/infinyx`  
+**Working branch:** `work/rinovyx-10-store-pilot-20261217`  
+**Related work:** Draft PR #324  
+**Document status:** APPROVED PRODUCT DIRECTION — DESIGN AND IMPLEMENTATION GATES REMAIN  
+**Owner:** Hamid Yaghoobi
+
+---
+
+## 1. Purpose and operating principle
+
+RINOVYX is an online marketplace for small and home-based businesses. V1 is a deliberately lean pilot whose first objective is to onboard 10 suitable sellers, validate the complete order-to-payment-evidence cycle, and learn from real usage without upfront advertising spend.
+
+The product must make each seller feel that they have a useful online storefront of their own, while remaining transparent that the storefront, marketplace discovery, order infrastructure and platform rules are provided by RINOVYX.
+
+**Core sequence:** launch a reliable minimum V1; start improving Rina immediately after launch; release improvements in small, tested increments before sellers become eligible for the corresponding growth levels. Do not wait for a complete, expensive AI system before launching.
+
+## 2. Target sellers and onboarding
+
+- Prioritize home-based businesses and small online/Instagram sellers, not only traditional physical shops.
+- Do not make a physical shop or a shop-specific trade license a universal prerequisite.
+- Require reliable identity verification of the actual business owner and verification of seller/payment-settlement details before activation.
+- Collect and verify the seller's settlement account ownership. Do not activate money settlement based only on unverified submitted details.
+- Keep onboarding simple and explain responsibilities before the seller accepts the terms.
+- Sellers remain responsible for product accuracy, quality, packaging, dispatch and fulfilment. RINOVYX provides the marketplace, records, buyer-facing process and complaint coordination according to the published policy.
+
+## 3. Seller-owned storefront and shared marketplace network
+
+Every seller should receive a dedicated storefront page and a shareable link that can be presented as the seller's own online shop.
+
+The storefront should support:
+- Seller identity, store description and approved branding.
+- Seller catalogue, product details, photos, prices and fulfilment conditions.
+- A stable share link and, where supported, a QR code.
+- A clear route back to discovering other stores and products in the RINOVYX marketplace.
+
+The shared marketplace should, within the approved V1 scope, provide:
+- A public marketplace entry point.
+- The four approved RM10 product categories; do not add or rename categories without a separate product decision.
+- Shared product/store discovery and search at the level already supported by the implementation.
+- A seller-specific storefront and product pages.
+- Correct seller ownership of products and orders.
+- Separate seller fulfilment/order records where a buyer's basket involves more than one seller, unless the existing verified architecture provides a safe supported alternative.
+
+The network effect is intentional and beneficial: a customer arriving through Seller A's storefront may discover products from Seller B. This must be reflected in navigation and product discovery without obscuring which seller is responsible for each product and order.
+
+Do not assume that every marketplace feature is already implemented. Inspect the current code and tests, record gaps, and extend existing capabilities rather than rebuilding the application from scratch.
+
+## 4. Seller distribution and sharing plan
+
+The seller should be encouraged to share their own storefront in the channels they actually use:
+- Instagram bio and profile links.
+- Stories using a clickable link sticker where available.
+- Product posts/reels with a clear “link in bio” instruction when the caption URL is not clickable.
+- Messaging channels, business pages and existing customer groups where appropriate.
+- QR code on packaging, thank-you cards or printed materials when available.
+
+Use seller-centered language such as “فروشگاه آنلاین من” and “محصولات من را اینجا ببینید”. Do not falsely imply that the seller owns or operates the RINOVYX platform itself. The interface should communicate both the seller's storefront identity and RINOVYX's role as the marketplace infrastructure.
+
+A seller-sharing commitment may be part of the free-pilot participation agreement, but it must be clear, proportionate and limited to channels the seller actually uses. Avoid punitive rules, hidden conditions or extra commissions. A reasonable response to non-participation is a reminder and an opportunity to correct it, not an undisclosed penalty.
+
+## 5. Rina — one bounded V1 marketing agent
+
+V1 should provide one focused marketing assistant for the seller, not a collection of expensive agents.
+
+Initial useful capabilities, subject to implementation and verification:
+- Draft product descriptions from seller-provided facts.
+- Draft captions and short promotional copy.
+- Suggest practical ways to present a product or improve its listing.
+- Help improve the seller's storefront content.
+- Answer bounded questions using the seller's own catalogue and approved store information.
+
+Rina must not invent stock, product properties, discounts, delivery promises, certifications or performance claims. Seller review is required before any draft is published or sent externally.
+
+The seller-facing experience should use ownership-oriented wording such as **«عامل بازاریابی فروشگاه من»** or **«بازاریاب فروشگاه شما»**. RINOVYX can be identified transparently as the provider of the tool and platform. This is product language that improves clarity and motivation, not a reason to conceal platform ownership, commercial terms or data practices.
+
+V1 does not authorize Rina to send cold messages, send unsolicited promotional messages, publish automatically to social networks, change prices/stock, issue refunds or move money. Drafting content is distinct from publishing or sending it.
+
+## 6. Seller loyalty and VIP progression
+
+Create a product program named **«مسیر رشد هوشمند فروشگاه من»**. The seller panel should eventually show the seller's current level, verified progress toward the next level, the requirements, and the additional capabilities that are actually available at that level.
+
+Proposed level names:
+- شروع / پایه
+- VIP 1
+- VIP 2
+- VIP 3
+- VIP 4
+
+The exact level names, eligibility windows, thresholds and benefits are a design proposal, not a finalized public promise. A possible planning sequence to evaluate is an initial level at onboarding, followed by review milestones around month 1, month 2, month 4 and month 6. These intervals must be calibrated against development capacity, model cost and real seller activity before being shown as guaranteed dates.
+
+Eligibility should combine:
+- Time since verified activation.
+- Meaningful use of the seller panel and marketing tools.
+- Product catalogue completeness and freshness.
+- Compliance with seller obligations and marketplace policies.
+- Reliable order handling and evidence completion where orders exist.
+
+Do not base progression only on sales volume. A small seller with low order volume but consistent, responsible participation must have a fair path to progress. Do not reward inactive accounts merely because time has passed.
+
+Possible future benefits, only after they exist and pass testing, may include richer product-specific marketing drafts, more tailored content suggestions, basic performance insights, campaign planning assistance, and later more advanced analysis. Each level must unlock a real, defined capability; do not display fictitious locked features or imply that a capability is already available.
+
+The purpose is to reward sustained participation and help sellers grow, not to trap them. Sellers must retain access to their own lawful business data and receive clear notice of the terms.
+
+## 7. Rina's incremental development after V1 launch
+
+Development of Rina should begin as soon as V1 is released, while the pilot is operating. Work should be delivered in small increments so that the team can improve the product during the period before sellers reach later milestones.
+
+Operating sequence:
+1. Launch the verified V1 baseline with the small, useful marketing assistant that is genuinely ready.
+2. Collect seller feedback and usage evidence; identify the most valuable next capability.
+3. Implement one bounded improvement at a time.
+4. Add tests for correctness, tenant isolation, permissions, cost limits and failure handling.
+5. Enable the capability only after verification.
+6. Update the VIP progression benefits only when the corresponding capability is available.
+7. Continue this cycle; do not attempt a complete AI upgrade in one expensive project.
+
+A level's elapsed-time milestone must never automatically enable an unbuilt feature. If a seller reaches a milestone before the relevant feature is ready, show the real status honestly and do not promise a fixed delivery date.
+
+## 8. Acquisition of the first 10 sellers
+
+Use founder-led, low-cost and personalized outreach to suitable home-based and small online businesses. The working idea discussed is a daily target of up to 50 relevant direct messages across the founder and willing helpers, but this is a planning ceiling to test, not a guaranteed platform allowance or a reason to send spam.
+
+Outreach rules:
+- Personalize messages and contact businesses that plausibly fit the pilot.
+- Explain that the pilot seller panel is free and describe exactly what is included.
+- Do not promise guaranteed sales, guaranteed customers or guaranteed marketing results.
+- Do not automate cold outreach in V1.
+- Respect Instagram and other platform rules, account limits, opt-outs and user requests not to be contacted.
+- Start at a sustainable pace, monitor warnings/restrictions and response quality, and reduce volume if deliverability or account health is affected.
+- Track outreach, replies, qualified interest, onboarding completion and activation without collecting unnecessary personal data.
+
+The initial offer should communicate a real benefit: a free storefront and access to the marketplace pilot, with clear conditions and no hidden subscription. Commission terms must be disclosed before acceptance.
+
+## 9. Commercial model and cost discipline
+
+Current V1 direction:
+- No mandatory seller subscription for the pilot.
+- Free seller panel, with RINOVYX earning through the agreed commission on eligible marketplace-attributed sales.
+- No upfront paid advertising budget.
+- Keep AI and infrastructure costs near zero or within verified cash flow.
+- Prefer Iranian/rial-compatible providers where technically and commercially suitable; do not commit to expensive GPU purchases or high fixed monthly inference costs before demand and revenue are proven.
+- Reinvest a controlled portion of actual collected revenue into Rina and platform improvements only after operating, payment and refund obligations are accounted for.
+
+Commission rates, attribution rules, refunds, payment evidence and settlement timing must follow the latest separately approved finance decisions and contracts. Do not infer or hardcode rates from brainstorming examples in this document. Resolve conflicts against the current finance policy before implementation.
+
+## 10. V1 boundaries and deferred scope
+
+Unless separately approved, keep the following out of V1:
+- Automated social publishing.
+- Automated cold DMs or unsolicited promotional messages.
+- Automated promotional messaging to buyers.
+- Claims that a view or click definitively caused a purchase without verified attribution evidence.
+- A full customer/seller referral commission and payout program.
+- A comprehensive referral fraud platform.
+- A large, advanced public SEO/search program beyond the minimum discovery needed for the pilot.
+- Multiple specialized AI agents or a complex multi-agent system.
+- Expensive model hosting or GPU acquisition before financial validation.
+
+The aim is a complete, trustworthy basic transaction and seller experience, not a broad but fragile feature set.
+
+## 11. Architecture and implementation rules
+
+- Work only in the existing `hamidyaghobi70-beep/infinyx` repository.
+- Preserve the existing modular-monolith architecture and current approved identity/character contracts.
+- Do not introduce Cloudflare services, Workers, configuration or dependencies; Cloudflare is not part of the approved project architecture.
+- Before implementation, inspect the current branch, PR, relevant modules, migrations, API routes, UI and tests. Produce a gap list tied to actual files and behavior.
+- Extend existing seller, catalogue, storefront, order, payment-evidence and marketing capabilities; avoid duplicate systems and speculative rewrites.
+- Preserve authenticated API boundaries, tenant isolation, forced RLS where applicable, least-privilege authorization, audit evidence, idempotency and bounded resource use.
+- Keep AI tools allowlisted and tenant-bound. Model output is untrusted input; validate tool arguments and all business-critical data in application code.
+- Use explicit cost budgets, quotas, timeout limits and safe handling of unknown provider outcomes.
+- Do not execute production migrations, deploy, activate Rina in production, merge PRs or release without the required verification and explicit owner authorization.
+- A document or a passing unit test alone does not prove production readiness.
+
+## 12. Delivery sequence and acceptance gates
+
+| Stage | Work | Acceptance evidence |
+|---|---|---|
+| A — V1 readiness | Verify seller onboarding, store/catalogue, discovery, orders, payment evidence and core security boundaries | Relevant automated tests, database/RLS checks, authenticated browser flow and documented gaps |
+| B — 10-store pilot | Onboard qualified sellers, issue storefront links, test seller sharing and real order handling | Verified seller activation and end-to-end evidence; no unsupported sales claims |
+| C — Rina baseline | Enable only the bounded marketing drafts and catalogue-grounded assistance that are implemented | Provider round-trip test, cost/timeout controls, tenant isolation and seller review |
+| D — Growth levels | Design VIP requirements and panel progress display | Approved eligibility policy, clear terms, tested level calculations and no fictional benefits |
+| E — Incremental upgrades | Deliver one Rina capability at a time | Capability-specific tests, security/cost verification and release approval before unlock |
+| F — Expansion decision | Review pilot economics and seller feedback | Evidence-based decision; no automatic expansion of V1 scope |
+
+Use explicit implementation states:
+- PROPOSED
+- DESIGNED
+- IMPLEMENTED
+- TESTED
+- VERIFIED
+- APPROVED FOR RELEASE
+
+Never describe a capability as implemented, available or released unless its corresponding evidence exists.
+
+## 13. Current repository context and immediate next work
+
+At the time this document is added, PR #324 is a Draft, open and unmerged. Its description states that Rina conversation is disabled by default and lists remaining integration, provider, migration, CI, database and browser verification gates. This document does not waive those gates.
+
+Immediate next work:
+1. Keep this product direction as the source of truth for the seller growth/VIP and staged Rina roadmap.
+2. Review the current PR and implementation against the requirements above; do not assume the requirements are already implemented.
+3. Produce a file-level gap matrix with priority, dependencies, tests and estimated operating cost.
+4. Implement only the highest-priority V1 gaps that fit the 10-store pilot.
+5. Keep the VIP schedule and benefits internal planning until they are validated and ready to be communicated accurately to sellers.
+
+---
+
+**Merge authorization:** NOT GRANTED  
+**Release authorization:** NOT GRANTED  
+**Production activation authorization:** NOT GRANTED  
+**Finance rates finalized by this document:** NO  
+**VIP dates/benefits finalized by this document:** NO
