@@ -3873,7 +3873,8 @@ const fixtureClient = await adminPool.connect();
       undefined, undefined, undefined,
       sharedOrderPaymentReceiptCapability.port,
       sharedOrderStateTransitionCapability.port,
-      sharedOrderCaseCapability.port
+      sharedOrderCaseCapability.port,
+      sharedCustomerReadCapability.port
     ));
 
     const createdCampaign = await request(app)
