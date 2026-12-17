@@ -52,7 +52,7 @@ describe("RINOVYX Growth API boundary", () => {
     const capability = {
       readAttribution: async () => { invoked.push("attribution"); return [{ channel: "seller_social", landing_views: "12", unique_visitors: "9" }]; },
       readReferrals: async () => { invoked.push("referrals"); return [{ link_id: "00000000-0000-4000-8000-000000000031", link_code: "ABC123", conversions: "2", latest_conversion_at: "2026-12-16T10:00:00.000Z" }]; },
-      readLinks: async () => { invoked.push("links"); return { slug: "shop", rows: [{ link_id: "00000000-0000-4000-8000-000000000031", link_code: "ABC123", link_kind: "seller_invite" as const, channel: "seller_referral" as const, product_id: null, campaign_code: null, disabled_at: null, expires_at: null, created_at: "2026-12-16T10:00:00.000Z" }] }; }
+      readLinks: async () => { invoked.push("links"); return { slug: "shop", rows: [{ link_id: "00000000-0000-4000-8000-000000000031", link_code: "ABCDEF0123456789ABCDEF01", link_kind: "seller_invite" as const, channel: "seller_referral" as const, product_id: null, campaign_code: null, disabled_at: null, expires_at: null, created_at: "2026-12-16T10:00:00.000Z" }] }; }
     };
     const app = express();
     app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
@@ -70,7 +70,7 @@ describe("RINOVYX Growth API boundary", () => {
       expect(referrals.status).toBe(200);
       expect(referrals.body.referrals[0]).toMatchObject({ code: "ABC123", successfulSellerSignups: "2" });
       expect(links.status).toBe(200);
-      expect(links.body.links[0]).toMatchObject({ code: "ABC123", kind: "seller_invite", channel: "seller_referral" });
+      expect(links.body.links[0]).toMatchObject({ code: "ABCDEF0123456789ABCDEF01", kind: "seller_invite", channel: "seller_referral" });
       expect(links.body.links[0].url).toContain("rinovyx.test");
       expect(invoked).toEqual(["attribution", "referrals", "links"]);
       expect(statements.some(sql =>
