@@ -146,6 +146,13 @@ describe("RINOVYX Core order state transition capability", () => {
     )).toBe("updated");
     expect(confirmed.status).toBe("cancelled");
 
+    const dispatched = database({ status: "confirmed", fulfillmentStatus: "dispatched" });
+    expect(await withTenantTransaction(dispatched.pool, principal, tenantId, tx =>
+      transition.port.transitionOrder(tx, principal, orderId, "cancel")
+    )).toBe("not_transitionable");
+    expect(dispatched.status).toBe("confirmed");
+    expect(dispatched.calls.some(sql => sql.includes("UPDATE orders SET status = 'cancelled'"))).toBe(false);
+
     const fulfilled = database({ status: "fulfilled", fulfillmentStatus: "completed" });
     expect(await withTenantTransaction(fulfilled.pool, principal, tenantId, tx =>
       transition.port.transitionOrder(tx, principal, orderId, "cancel")
