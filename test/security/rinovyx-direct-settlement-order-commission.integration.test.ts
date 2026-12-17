@@ -129,7 +129,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     core = new CoreEngine();
     const orderInventoryCapability = createRinovyxOrderInventoryCapability();
     const orderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
-    const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability();
+    const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(orderStateTransitionCapability.port);
     core.register({ id: "rinovyx-order-fulfillment", version: "1.0.0" });
     core.register(orderInventoryCapability.module);
     core.register(orderStateTransitionCapability.module);
