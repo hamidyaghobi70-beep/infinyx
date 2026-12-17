@@ -25,7 +25,7 @@ const principal = await createTestPrincipal({
   tenantId
 });
 
-function database(currencyExponent = 0) {
+function database(currencyExponent = 0, productAvailable = true) {
   const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
   let releaseCount = 0;
   let orderStatus = "draft";
@@ -45,9 +45,12 @@ function database(currencyExponent = 0) {
         return { rows: [{ customer_id: customerId, campaign_id: "00000000-0000-4000-8000-000000000030" } as Row], rowCount: 1 };
       }
       if (sql.includes("FROM products WHERE tenant_id")) {
-        return { rows: [{
-          product_id: productId, name: "Handmade item", sku: "HM-001", price_minor_units: "125000"
-        } as Row], rowCount: 1 };
+        return {
+          rows: productAvailable ? [{
+            product_id: productId, name: "Handmade item", sku: "HM-001", price_minor_units: "125000"
+          } as Row] : [],
+          rowCount: productAvailable ? 1 : 0
+        };
       }
       if (sql.includes("FROM orders") && sql.includes("FOR UPDATE")) {
         return { rows: [{
@@ -128,6 +131,26 @@ describe("RINOVYX Core order-draft capability", () => {
 
     expect(db.calls.some(call => call.sql.includes("INSERT INTO orders"))).toBe(false);
     expect(db.calls.some(call => call.sql.includes("INSERT INTO order_items"))).toBe(false);
+    await core.stop();
+  });
+
+  it("rejects draft updates when the requested product is no longer active", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxOrderDraftCapability();
+    registerModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database(0, false);
+
+    const result = await withTenantTransaction(db.pool, principal, tenantId, tx =>
+      capability.port.updateDraftOrder(tx, principal, orderId, {
+        items: [{ productId, quantity: 1 }]
+      })
+    );
+
+    expect(result).toBe("products_unavailable");
+    expect(db.calls.some(call => call.sql.includes("UPDATE orders"))).toBe(false);
+    expect(db.calls.some(call => call.sql.includes("DELETE FROM order_items"))).toBe(false);
     await core.stop();
   });
 
