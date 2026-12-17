@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import {
   RINOVYX_RINA_TOOL_MAX_CALLS_PER_TURN,
-  type RinovyxRinaToolCall,
-  type RinovyxRinaToolRegistry
+  createRinovyxRinaToolRegistry,
+  type RinovyxRinaToolCall
 } from "./rinovyx-rina-tool-registry.js";
 
 export const RINOVYX_RINA_CONVERSATION_MAX_TURNS = 6;
@@ -133,7 +133,7 @@ export function createRinovyxRinaConversationRuntime(deps: {
   readonly provider: RinovyxRinaLanguageProvider;
   readonly conversations: RinovyxRinaConversationStore;
   readonly usage: RinovyxRinaConversationUsageGuard;
-  readonly tools: ReturnType<typeof import("./rinovyx-rina-tool-registry.js").createRinovyxRinaToolRegistry>;
+  readonly tools: ReturnType<typeof createRinovyxRinaToolRegistry>;
   readonly authorize: (principal: RinovyxRinaConversationPrincipal) => Promise<boolean>;
   readonly timeoutMs?: number;
 }) {
@@ -226,6 +226,7 @@ export function createRinovyxRinaConversationRuntime(deps: {
           if (!validProviderCompletion(completion)) throw new Error("Invalid model response");
           inputTokens += completion.inputTokens;
           outputTokens += completion.outputTokens;
+          if (inputTokens > 12_000 || outputTokens > 3_000) throw new Error("Conversation token budget exceeded");
           lastRequestId = completion.requestId;
           const assistant = completion.message;
           const calls = assistant.tool_calls ?? [];
