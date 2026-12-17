@@ -490,6 +490,25 @@ describe("RINOVYX Core seller-store capability", () => {
     await core.stop();
   });
 
+  it("rejects explicitly undefined inventory update values", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database();
+
+    await expect(withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.updateInventory(
+        transaction, principal, "00000000-0000-4000-8000-000000000101",
+        { stockQuantity: undefined } as never
+      )
+    )).rejects.toThrow(TypeError);
+
+    expect(db.calls.some(call => call.sql.includes("UPDATE products"))).toBe(false);
+    await core.stop();
+  });
+
   it("does not reactivate an archived product through inventory updates", async () => {
     const core = new CoreEngine();
     const capability = createRinovyxSellerStoreCapability();
