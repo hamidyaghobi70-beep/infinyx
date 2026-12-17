@@ -5,6 +5,7 @@ import { createRinovyxSellerStoreCapability } from "./core/rinovyx-seller-store-
 import { createRinovyxCustomerReadCapability } from "./core/rinovyx-customer-read-capability.js";
 import { createRinovyxCustomerWriteCapability } from "./core/rinovyx-customer-write-capability.js";
 import { createRinovyxFollowUpCapability } from "./core/rinovyx-follow-up-capability.js";
+import { createRinovyxGrowthReadCapability } from "./core/rinovyx-growth-read-capability.js";
 import { createRinovyxOrderReadCapability } from "./core/rinovyx-order-read-capability.js";
 import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fulfillment-capability.js";
@@ -54,6 +55,7 @@ try {
     const customerReadCapability = createRinovyxCustomerReadCapability();
     const customerWriteCapability = createRinovyxCustomerWriteCapability();
     const followUpCapability = createRinovyxFollowUpCapability();
+    const growthReadCapability = createRinovyxGrowthReadCapability();
     const orderReadCapability = createRinovyxOrderReadCapability();
     const orderDraftCapability = createRinovyxOrderDraftCapability();
     const orderInventoryCapability = createRinovyxOrderInventoryCapability();
@@ -97,6 +99,7 @@ try {
       customerReadCapability: customerReadCapability.port,
       customerWriteCapability: customerWriteCapability.port,
       followUpCapability: followUpCapability.port,
+      growthReadCapability: growthReadCapability.port,
       orderReadCapability: orderReadCapability.port,
       orderDraftCapability: orderDraftCapability.port,
       orderFulfillmentCapability: orderFulfillmentCapability.port,
@@ -123,6 +126,7 @@ try {
       customerReadCapability.module,
       customerWriteCapability.module,
       followUpCapability.module,
+      growthReadCapability.module,
       orderReadCapability.module,
       orderDraftCapability.module,
       orderFulfillmentCapability.module,
