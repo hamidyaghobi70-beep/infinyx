@@ -143,6 +143,10 @@ export interface RinovyxSellerStoreCapabilityPort {
     transaction: TenantTransaction,
     principal: AuthenticatedPrincipal
   ): Promise<RinovyxSellerProductCreationContext | null>;
+  readProductCurrencyExponent(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal
+  ): Promise<number | null>;
   /**
    * Persist a seller-created product and its initial inventory evidence using
    * the caller's already-authorized tenant transaction.
@@ -155,7 +159,7 @@ export interface RinovyxSellerStoreCapabilityPort {
   ): Promise<void>;
   /**
    * Archive or restore a product inside the already-authorized tenant
-   * transaction. Capacity policy remains in the application route.
+   * transaction. Capacity and serialization policy are enforced in Core.
    */
   archiveProduct(
     transaction: TenantTransaction,
@@ -379,6 +383,15 @@ export function createRinovyxSellerStoreCapability(): {
           LIMIT 100`,
         [context.tenantId, includeArchived]
       );
+    },
+    async readProductCurrencyExponent(transaction: TenantTransaction, principal: AuthenticatedPrincipal) {
+      if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
+      const context = getTenantTransactionContext(transaction, principal);
+      const rows = await transaction.query<{ currency_minor_unit_exponent: number | null }>(
+        "SELECT currency_minor_unit_exponent FROM tenants WHERE id = $1",
+        [context.tenantId]
+      );
+      return rows[0]?.currency_minor_unit_exponent ?? null;
     },
     async readProductCreationContext(transaction: TenantTransaction, principal: AuthenticatedPrincipal) {
       if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
