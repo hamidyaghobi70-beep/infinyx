@@ -18,7 +18,7 @@ export interface RinovyxGrowthLinkRecord {
   readonly link_id: string;
   readonly link_code: string;
   readonly link_kind: "store" | "product" | "customer_invite" | "seller_invite" | "campaign";
-  readonly channel: "seller_social" | "smart_marketing_agent" | "platform_discovery" | "search_engine" | "customer_referral" | "seller_referral" | "partner" | "offline_qr";
+  readonly channel: "seller_social" | "smart_marketing_agent" | "platform_discovery" | "search_engine" | "customer_referral" | "seller_referral" | "partner" | "offline_qr" | "direct";
   readonly product_id: string | null;
   readonly campaign_code: string | null;
   readonly disabled_at: Date | string | null;
