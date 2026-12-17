@@ -14,21 +14,27 @@ describe("Rina explainable lead qualification", () => {
     expect(result.maySendOutreach).toBe(false);
     expect(result.confirmedCustomer).toBe(false);
   });
-
   it("discards data without a valid public URL or permission for business use", () => {
     expect(assessRinovyxRinaLead(signal({ publicUrl: "javascript:alert(1)" }), now).priority).toBe("discard");
     expect(assessRinovyxRinaLead(signal({ sourceAllowsBusinessUse: false }), now).eligibleForSellerReview).toBe(false);
   });
-
   it("reduces priority when fulfilment capability is not confirmed", () => {
     const result = assessRinovyxRinaLead(signal({ sellerCanFulfil: false }), now);
     expect(result.score).toBeLessThan(70);
     expect(result.reasons.some(reason => reason.includes("تأمین"))).toBe(true);
   });
-
-  it("deduplicates candidates and sorts by explainable score", () => {
-    const ranked = rankRinovyxRinaLeads([signal({ intent: "unknown", duplicateKey: "same" }), signal({ duplicateKey: "same" }), signal({ intent: "asking_for_price", duplicateKey: "other" })], now);
+  it("deduplicates both by provider key and canonical public URL", () => {
+    const ranked = rankRinovyxRinaLeads([
+      signal({ intent: "unknown", duplicateKey: undefined, publicUrl: "https://www.instagram.com/p/same/?utm_source=a" }),
+      signal({ duplicateKey: undefined, publicUrl: "https://www.instagram.com/p/same/" }),
+      signal({ intent: "asking_for_price", duplicateKey: "other" })
+    ], now);
     expect(ranked[0]?.assessment.score).toBeGreaterThan(ranked[1]?.assessment.score ?? 0);
     expect(ranked[2]?.assessment.priority).toBe("discard");
+    expect(ranked[2]?.assessment.reasons.some(reason => reason.includes("تکراری"))).toBe(true);
+  });
+  it("fails closed on malformed runtime values even when a connector violates its TypeScript contract", () => {
+    const malformed = { ...signal(), intent: "secret_intent" } as unknown as RinovyxRinaLeadSignal;
+    expect(assessRinovyxRinaLead(malformed, now).priority).toBe("discard");
   });
 });
