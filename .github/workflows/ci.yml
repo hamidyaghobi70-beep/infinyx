@@ -8,6 +8,8 @@ on:
       # Keep the isolated RINOVYX attribution remediation under full database, API, and browser verification.
       - fix/rinovyx-*
       - work/rinovyx-*
+      - refactor/rinovyx-*
+      - refactor/rinovyx-*
       - feat/rinovyx-private-product-images-v1-20261213
       - feat/rinovyx-marketing-llm-quality-20261214
       - feat/rinovyx-marketing-intelligence-20261215
