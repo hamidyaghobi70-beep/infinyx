@@ -75,6 +75,15 @@ function database() {
       if (sql.includes("FROM tenants WHERE id = $1")) {
         return { rows: [profile as Row], rowCount: 1 };
       }
+      if (sql.includes("SELECT id FROM tenants WHERE id = $1 FOR UPDATE")) {
+        return { rows: [{ id: "tenant-a" } as Row], rowCount: 1 };
+      }
+      if (sql.includes("SELECT archived_at FROM products")) {
+        return { rows: [{ archived_at: null } as Row], rowCount: 1 };
+      }
+      if (sql.includes("count(*)::int AS active_count FROM products")) {
+        return { rows: [{ active_count: 2 } as Row], rowCount: 1 };
+      }
       if (sql.includes("UPDATE tenants SET")) {
         return { rows: [{ id: "tenant-a" } as Row], rowCount: 1 };
       }
@@ -331,10 +340,10 @@ describe("RINOVYX Core seller-store capability", () => {
       db.pool,
       principal,
       "tenant-a",
-      transaction => capability.port.archiveProduct(transaction, principal, productId, true)
+      transaction => capability.port.archiveProduct(transaction, principal, productId, true, 10)
     );
 
-    expect(archived).toBe(true);
+    expect(archived).toBe("updated");
     const query = db.calls.find(call => call.sql.includes("UPDATE products") && call.sql.includes("archived_at = CASE"));
     expect(query?.sql).toContain("archived_at = CASE WHEN $1::boolean");
     expect(query?.sql).toContain("WHERE tenant_id = $2 AND product_id = $3::uuid");
