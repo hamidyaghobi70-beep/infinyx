@@ -212,6 +212,16 @@ describe("RINOVYX Core seller-store capability", () => {
     ).rejects.toThrow("Store name is invalid.");
     expect(db.calls.filter(call => call.sql.includes("UPDATE tenants SET"))).toHaveLength(1);
 
+    await expect(
+      withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+        capability.port.updateProfile(transaction, principal, [
+          { field: "currencyCode", value: "IRR" },
+          { field: "currencyMinorUnitExponent", value: 4 }
+        ])
+      )
+    ).rejects.toThrow("Store currency exponent is invalid.");
+    expect(db.calls.filter(call => call.sql.includes("UPDATE tenants SET"))).toHaveLength(1);
+
     await core.stop();
     await expect(
       withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
