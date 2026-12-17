@@ -222,7 +222,7 @@ export function createRinovyxCustomerRouter(pool: Pool, customerReadCapability?:
               (value.length < 3 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value)))) {
           response.status(400).json({ error: `invalid_customer_${key}` }); return;
         }
-        updates.push({ column: key, value });
+        updates.push({ column: key as "name" | "email" | "phone" | "notes", value });
       }
     }
     const correlationId = randomUUID();
