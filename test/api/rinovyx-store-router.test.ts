@@ -216,7 +216,7 @@ describe("RINOVYX Store API boundary", () => {
       name: "Handmade item",
       description: "Pilot catalogue item",
       sku: "HM-001",
-      category_code: "decor_handicrafts_art",
+      category_code: "home_kitchen",
       price_minor_units: "125000",
       stock_quantity: 4,
       availability_status: "active",
@@ -338,7 +338,7 @@ describe("RINOVYX Store API boundary", () => {
           name: "Handmade item",
           description: "Pilot listing",
           sku: "HM-001",
-          categoryCode: "decor_handicrafts_art",
+          categoryCode: "home_kitchen",
           priceMinorUnits: "125000",
           stockQuantity: 2
         });
@@ -366,7 +366,7 @@ describe("RINOVYX Store API boundary", () => {
         description: "Pilot listing",
         sku: "HM-001",
         price: "125000",
-        categoryCode: "decor_handicrafts_art",
+        categoryCode: "home_kitchen",
         stockQuantity: 2
       });
 
