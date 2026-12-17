@@ -15,6 +15,7 @@ import { createRinovyxOrderDraftCapability } from "../../src/core/rinovyx-order-
 import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-order-fulfillment-capability.js";
 import { createRinovyxSellerStoreCapability } from "../../src/core/rinovyx-seller-store-capability.js";
+import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
 import { getAuthenticatedPrincipal } from "../../src/core/authenticated-principal.js";
 import { getSessionAccessToken } from "../../src/web/oidc-bff.js";
 import { PostgresOidcLoginTransactionStore } from "../../src/web/oidc-login-transactions.js";
@@ -155,8 +156,14 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
     const orderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
     const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(orderStateTransitionCapability.port);
     const sellerStoreCapability = createRinovyxSellerStoreCapability();
-    core.register({ id: "rinovyx-order-fulfillment", version: "1.0.0" });
-    core.register({ id: "rinovyx-seller-store", version: "1.0.0" });
+    core.register({
+      id: "rinovyx-postgres-pool",
+      version: "1.0.0",
+      start: async () => undefined
+    });
+    for (const module of createRinovyxBusinessReadinessModules(pool)) {
+      core.register(module);
+    }
     core.register(orderInventoryCapability.module);
     core.register(orderDraftCapability.module);
     core.register(orderStateTransitionCapability.module);
