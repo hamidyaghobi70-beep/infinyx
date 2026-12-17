@@ -3843,10 +3843,13 @@ const fixtureClient = await adminPool.connect();
     app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
     app.use("/api", createRinovyxAuthenticatedApiRouter(
       appPool, testPlatformFinanceMfaPolicy,
-      undefined, undefined, undefined, undefined,
+      undefined, undefined,
+      sharedOrderReadCapability.port,
+      sharedOrderDraftCapability.port,
       sharedOrderFulfillmentCapability.port,
       sharedOrderInventoryCapability.port,
-      undefined, undefined, undefined, undefined,
+      undefined, undefined, undefined,
+      sharedOrderPaymentReceiptCapability.port,
       sharedOrderStateTransitionCapability.port
     ));
 
