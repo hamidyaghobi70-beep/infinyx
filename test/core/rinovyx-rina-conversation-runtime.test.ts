@@ -36,6 +36,7 @@ function fixture() {
     }))
   };
   const catalog = {
+    getStoreProfile: vi.fn(async () => ({ storeName: "فروشگاه آزمایشی", businessDescription: "کسب‌وکار خانگی" })),
     search: vi.fn(async () => ({ products: [{ productId: "p-1", name: "کیف چرمی" }] })),
     getProduct: vi.fn(async () => ({ productId: "p-1", name: "کیف چرمی", material: "چرم طبیعی" }))
   };
