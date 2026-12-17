@@ -13,7 +13,6 @@ import { createRinovyxSellerStoreCapability } from "../../src/core/rinovyx-selle
 import { createRinovyxCustomerReadCapability } from "../../src/core/rinovyx-customer-read-capability.js";
 import { createRinovyxCustomerWriteCapability } from "../../src/core/rinovyx-customer-write-capability.js";
 import { createRinovyxFollowUpCapability } from "../../src/core/rinovyx-follow-up-capability.js";
-import { createRinovyxFollowUpRouter } from "../../src/api/rinovyx-follow-up-router.js";
 import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
 import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-order-fulfillment-capability.js";
@@ -1590,7 +1589,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     followUpApp.use(express.json());
-    followUpApp.use(createRinovyxFollowUpRouter(appPool));
+    followUpApp.use(createRinovyxFollowUpRouter(appPool, undefined, sharedFollowUpCapability.port));
     const dueAt = "2026-12-07T10:30:00.000Z";
     const followUpCreated = await request(followUpApp)
       .post("/store/follow-ups").query({ tenantId: tenantA })
