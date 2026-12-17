@@ -5,15 +5,16 @@ export type RinovyxCharacter = RinovyxCharacterId | "haniyeh" | "hana" | "ario";
 export type RinovyxCanonicalPersona = Extract<RinovyxCharacterId, "rina">;
 
 /**
- * Marketing generation has one owner-facing persona: Haniyeh.
- * Historical selectors are accepted at the boundary but never select Hamid
- * or Rina as marketing personas; those remain separate companion/advisor profiles.
+ * Rina is the only owner-facing marketing persona in V1.
+ * Historical selectors remain accepted at the boundary for compatibility,
+ * but every marketing-generation request resolves to Rina. Hamid, Hana and
+ * Hanieh remain deferred and cannot be selected as parallel V1 agents.
  */
 export function resolveRinovyxCanonicalPersona(_character?: RinovyxCharacter | null): RinovyxCanonicalPersona {
   return "rina";
 }
 
-/** @deprecated Hamid is a companion/advisor, not a marketing-generation persona. */
+/** @deprecated Hamid is deferred and is not a V1 marketing-generation persona. */
 export function isRinovyxHamidPersona(_character?: RinovyxCharacter | null): false {
   return false;
 }
