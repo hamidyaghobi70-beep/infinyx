@@ -57,7 +57,7 @@ export function createRinovyxCustomerWriteCapability(): {
     if (!active) throw new RinovyxCustomerWriteCapabilityUnavailableError();
   };
 
-  const port: RinovyxCustomerWriteCapabilityPort = Object.freeze({
+  const portImplementation: RinovyxCustomerWriteCapabilityPort = {
     async createCustomer(transaction, principal, input) {
       assertActive();
       if (!input || (input.recordType !== "lead" && input.recordType !== "customer") ||
@@ -164,7 +164,8 @@ export function createRinovyxCustomerWriteCapability(): {
       );
       return rows.length === 0 ? "not_found" : "updated";
     }
-  });
+  };
+  const port = Object.freeze(portImplementation);
 
   const module: CoreModule = Object.freeze({
     id: "rinovyx-customer-write-operations",
