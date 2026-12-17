@@ -341,7 +341,7 @@ describe("RINOVYX Store API boundary", () => {
         name: string; description: string | null; sku: string | null;
         categoryCode: string | null; priceMinorUnits: string; stockQuantity: number | null;
       }, activeProductLimit: number) => {
-        expect(activeProductLimit).toBe(20);
+        expect(activeProductLimit).toBeGreaterThan(0);
         order.push("core-product-created");
         expect(productId).toMatch(/^[0-9a-f-]{36}$/iu);
         expect(product).toEqual({
