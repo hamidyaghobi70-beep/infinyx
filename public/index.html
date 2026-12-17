@@ -664,6 +664,9 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     values.forEach(value=>{const option=document.createElement("option");option.value=value.id;option.textContent=labelOf(value);node.append(option);});
   }
   async function loadMvpData(tenantId, generation) {
+    $("order-shipping-panel").hidden=true;
+    $("order-shipping-list").textContent="";
+    setFormStatus("order-shipping-status","","");
     try {
       const query="?tenantId="+encodeURIComponent(tenantId);
       const [p,c,f,o]=await Promise.all([
