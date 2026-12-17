@@ -82,7 +82,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     undefined, undefined, undefined, sharedOrderPaymentReceiptCapability.port,
     sharedOrderStateTransitionCapability.port,
     sharedOrderCaseCapability.port,
-    sharedCustomerReadCapability.port
+    sharedCustomerReadCapability.port,
+    sharedCustomerWriteCapability.port
   );
 
 
@@ -2326,7 +2327,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     });
     app.use(express.json());
     app.use(createRinovyxStoreRouter(appPool, sharedSellerStoreCapability.port));
-    app.use(createRinovyxCustomerRouter(appPool, sharedCustomerReadCapability.port));
+    app.use(createRinovyxCustomerRouter(appPool, sharedCustomerReadCapability.port, sharedCustomerWriteCapability.port));
     app.use(createRinovyxFollowUpRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
     app.use("/api", createAuthenticatedApiRouter());
@@ -3878,7 +3879,8 @@ const fixtureClient = await adminPool.connect();
       sharedOrderPaymentReceiptCapability.port,
       sharedOrderStateTransitionCapability.port,
       sharedOrderCaseCapability.port,
-      sharedCustomerReadCapability.port
+      sharedCustomerReadCapability.port,
+      sharedCustomerWriteCapability.port
     ));
 
     const createdCampaign = await request(app)
