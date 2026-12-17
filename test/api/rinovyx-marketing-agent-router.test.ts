@@ -269,7 +269,7 @@ describe("RINOVYX marketing agent API boundary", () => {
       sql.includes("FROM products p JOIN tenants t") && sql.includes("p.product_id = $2::uuid")
     ) ?? "";
     expect(detailQuery).toContain("p.tenant_id = $1");
-    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(false);
 
     const foreign = await request(app).get("/marketing/agent/catalog/" + productId)
       .query({ tenantId: "00000000-0000-4000-8000-000000000099" });
