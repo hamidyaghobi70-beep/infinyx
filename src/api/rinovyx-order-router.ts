@@ -8,7 +8,7 @@ import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-s
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 import { decryptBuyerContactField } from "../security/rinovyx-buyer-contact-encryption.js";
-import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
+import { RinovyxOrderReadCapabilityUnavailableError, type RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
 import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draft-capability.js";
 import { RinovyxOrderInventoryCapabilityUnavailableError, type RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../core/rinovyx-order-payment-receipt-capability.js";
@@ -110,7 +110,9 @@ function formatMinor(value: string, exponent: number): string {
   return `${minor / scale}.${(minor % scale).toString().padStart(exponent, "0")}`;
 }
 function fail(response: Response, error: unknown): void {
-  if (error instanceof RinovyxOrderInventoryCapabilityUnavailableError) {
+  if (error instanceof RinovyxOrderReadCapabilityUnavailableError) {
+    response.status(503).json({ error: "order_read_capability_unavailable" });
+  } else if (error instanceof RinovyxOrderInventoryCapabilityUnavailableError) {
     response.status(503).json({ error: "order_inventory_capability_unavailable" });
   } else if (error instanceof RinovyxOrderPaymentReceiptCapabilityUnavailableError) {
     response.status(503).json({ error: "order_payment_receipt_capability_unavailable" });
@@ -155,38 +157,8 @@ export function createRinovyxOrderRouter(
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async tx => {
-        if (orderReadCapability) {
-          return orderReadCapability.readOrder(tx, principal, orderId);
-        }
-        const orders = await tx.query<OrderRow>(
-          `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status, orders.fulfillment_status, orders.order_origin,
-                  orders.acquisition_class_snapshot, orders.acquisition_channel_snapshot, orders.acquisition_actor_snapshot,
-                  orders.currency_code, orders.currency_minor_unit_exponent, orders.subtotal_minor_units::text,
-                  financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
-                  orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.buyer_received_at, orders.cancelled_at,
-                  orders.created_at, orders.updated_at
-             FROM orders
-             LEFT JOIN rinovyx_order_financial_snapshots AS financial_snapshot
-               ON financial_snapshot.tenant_id = orders.tenant_id
-              AND financial_snapshot.order_id = orders.order_id
-            WHERE orders.tenant_id = $1 AND orders.order_id = $2::uuid`,
-          [tenantId, orderId]
-        );
-        if (!orders[0]) return null;
-        const items = await tx.query<{
-          order_item_id: string; product_id: string; product_name_snapshot: string;
-          sku_snapshot: string | null; quantity: number; unit_price_minor_units: string;
-          line_total_minor_units: string; currency_code: string; currency_minor_unit_exponent: number;
-        }>(
-          `SELECT order_item_id::text AS order_item_id, product_id::text AS product_id,
-                  product_name_snapshot, sku_snapshot, quantity,
-                  unit_price_minor_units::text, line_total_minor_units::text,
-                  currency_code, currency_minor_unit_exponent
-             FROM order_items WHERE tenant_id = $1 AND order_id = $2::uuid
-            ORDER BY created_at ASC, order_item_id ASC`,
-          [tenantId, orderId]
-        );
-        return { order: orders[0], items };
+        if (!orderReadCapability) throw new RinovyxOrderReadCapabilityUnavailableError();
+        return orderReadCapability.readOrder(tx, principal, orderId);
       }
     }).then(result => {
       if (!result) { response.status(404).json({ error: "order_not_found" }); return; }
@@ -216,23 +188,10 @@ export function createRinovyxOrderRouter(
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
-      execute: tx => orderReadCapability
-        ? orderReadCapability.readOrders(tx, principal, (status as OrderStatus | undefined) ?? null)
-        : tx.query<OrderRow>(
-          `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status, orders.order_origin,
-                  orders.acquisition_class_snapshot, orders.acquisition_channel_snapshot, orders.acquisition_actor_snapshot,
-                  orders.currency_code, orders.currency_minor_unit_exponent, orders.subtotal_minor_units::text,
-                  financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
-                  orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.buyer_received_at, orders.cancelled_at,
-                  orders.created_at, orders.updated_at
-             FROM orders
-             LEFT JOIN rinovyx_order_financial_snapshots AS financial_snapshot
-               ON financial_snapshot.tenant_id = orders.tenant_id
-              AND financial_snapshot.order_id = orders.order_id
-            WHERE orders.tenant_id = $1 AND ($2::text IS NULL OR orders.status = $2)
-            ORDER BY orders.created_at DESC, orders.order_id DESC LIMIT 100`,
-          [tenantId, status ?? null]
-        )
+      execute: tx => {
+        if (!orderReadCapability) throw new RinovyxOrderReadCapabilityUnavailableError();
+        return orderReadCapability.readOrders(tx, principal, (status as OrderStatus | undefined) ?? null);
+      }
     }).then(rows => response.status(200).json({ orders: rows.map(serialize) }))
       .catch(error => fail(response, error));
   });
