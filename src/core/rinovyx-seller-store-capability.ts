@@ -388,7 +388,7 @@ export function createRinovyxSellerStoreCapability(): {
       if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
       const context = getTenantTransactionContext(transaction, principal);
       const rows = await transaction.query<{ currency_minor_unit_exponent: number | null }>(
-        "SELECT currency_minor_unit_exponent FROM tenants WHERE id = $1",
+        "SELECT currency_minor_unit_exponent FROM tenants WHERE id = $1 FOR UPDATE",
         [context.tenantId]
       );
       return rows[0]?.currency_minor_unit_exponent ?? null;
