@@ -55,7 +55,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('name="phone"');
     expect(response.text).toContain('name="address"');
     expect(response.text).toContain('name="postalCode"');
-    expect(response.text).toContain("نشانی تحویل واردشده");
+    expect(response.text).toContain("نشانی تحویل فقط برای ارسال همین سفارش");
     expect(response.text).toContain("ثبت درخواست خرید");
     expect(response.text).toContain("shareContactWithSeller");
     expect(response.text).toContain("فقط برای ارسال همین سفارش");
