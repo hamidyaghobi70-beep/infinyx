@@ -861,8 +861,9 @@ describe("RINOVYX Order API boundary", () => {
     const inventoryCapability = {
       reserveOrderInventory, releaseOrderInventory
     } as unknown as RinovyxOrderInventoryCapabilityPort;
+    const createFinancialSnapshot = vi.fn(async () => "created" as const);
     const transitionOrder = vi.fn(async () => "not_transitionable" as const);
-    const stateCapability = { createFinancialSnapshot: vi.fn(async () => "created" as const), transitionOrder } as unknown as RinovyxOrderStateTransitionCapabilityPort;
+    const stateCapability = { createFinancialSnapshot, transitionOrder } as unknown as RinovyxOrderStateTransitionCapabilityPort;
     const app = await appWithPool(pool, undefined, undefined, inventoryCapability, undefined, stateCapability);
 
     const response = await request(app)
@@ -874,7 +875,8 @@ describe("RINOVYX Order API boundary", () => {
     expect(response.body).toEqual({ error: "tenant_service_unavailable" });
     expect(calls).toContain("ROLLBACK");
     expect(calls).not.toContain("COMMIT");
-    expect(calls.some(sql => sql.includes("INSERT INTO rinovyx_order_financial_snapshots"))).toBe(action === "confirm");
+    expect(createFinancialSnapshot).toHaveBeenCalledTimes(action === "confirm" ? 1 : 0);
+    expect(calls.some(sql => sql.includes("INSERT INTO rinovyx_order_financial_snapshots"))).toBe(false);
     expect(transitionOrder).toHaveBeenCalledOnce();
     if (action === "confirm") expect(reserveOrderInventory).toHaveBeenCalledOnce();
     else expect(releaseOrderInventory).toHaveBeenCalledOnce();
