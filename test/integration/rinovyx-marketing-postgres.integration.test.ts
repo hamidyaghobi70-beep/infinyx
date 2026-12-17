@@ -15,6 +15,7 @@ import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-bu
 import { createRinovyxMarketingAgentCapability } from "../../src/core/rinovyx-marketing-agent-capability.js";
 import { createRinovyxOrderInventoryCapability } from "../../src/core/rinovyx-order-inventory-capability.js";
 import { createRinovyxOrderDraftCapability } from "../../src/core/rinovyx-order-draft-capability.js";
+import { createRinovyxOrderPaymentReceiptCapability } from "../../src/core/rinovyx-order-payment-receipt-capability.js";
 import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-order-fulfillment-capability.js";
 
@@ -102,11 +103,13 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     const marketingCapability = createRinovyxMarketingAgentCapability();
     const orderInventoryCapability = createRinovyxOrderInventoryCapability();
     const orderDraftCapability = createRinovyxOrderDraftCapability();
+    const orderPaymentReceiptCapability = createRinovyxOrderPaymentReceiptCapability();
     const orderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
     const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(orderStateTransitionCapability.port);
     core.register(marketingCapability.module);
     core.register(orderInventoryCapability.module);
     core.register(orderDraftCapability.module);
+    core.register(orderPaymentReceiptCapability.module);
     core.register(orderStateTransitionCapability.module);
     core.register(orderFulfillmentCapability.module);
     await core.initialize();
@@ -121,7 +124,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     app.use(createRinovyxMarketingRouter(appPool));
     app.use(createRinovyxMarketingAgentRouter(appPool, marketingCapability.port));
     app.use(createRinovyxCustomerRouter(appPool));
-    app.use(createRinovyxOrderRouter(appPool, undefined, orderDraftCapability.port, orderInventoryCapability.port, undefined, orderStateTransitionCapability.port));
+    app.use(createRinovyxOrderRouter(appPool, undefined, orderDraftCapability.port, orderInventoryCapability.port, orderPaymentReceiptCapability.port, orderStateTransitionCapability.port));
     app.use(createRinovyxFulfillmentRouter(appPool, undefined, orderFulfillmentCapability.port));
 
     const ownerPrincipal = await createTestPrincipal({
@@ -136,7 +139,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       next();
     });
     ownerApp.use(express.json());
-    ownerApp.use(createRinovyxOrderRouter(appPool, undefined, orderDraftCapability.port, orderInventoryCapability.port, undefined, orderStateTransitionCapability.port));
+    ownerApp.use(createRinovyxOrderRouter(appPool, undefined, orderDraftCapability.port, orderInventoryCapability.port, orderPaymentReceiptCapability.port, orderStateTransitionCapability.port));
     ownerApp.use(createRinovyxFulfillmentRouter(appPool, undefined, orderFulfillmentCapability.port));
     ownerApp.use(createRinovyxCommissionRouter(appPool));
   }, 30_000);
