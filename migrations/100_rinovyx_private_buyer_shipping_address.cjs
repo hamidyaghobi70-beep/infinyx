@@ -40,6 +40,28 @@ exports.up = pgm => {
       FOR EACH ROW
       EXECUTE FUNCTION public.rinovyx_set_storefront_shipping_details_consent();
 
+    CREATE FUNCTION public.reject_rinovyx_buyer_shipping_details_consent_mutation()
+    RETURNS trigger
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    SET row_security = off
+    AS $function$
+    BEGIN
+      IF NEW.buyer_shipping_details_shared_at IS DISTINCT FROM OLD.buyer_shipping_details_shared_at THEN
+        RAISE EXCEPTION 'Buyer shipping-details consent evidence is immutable' USING ERRCODE = '55000';
+      END IF;
+      RETURN NEW;
+    END;
+    $function$;
+
+    REVOKE ALL ON FUNCTION public.reject_rinovyx_buyer_shipping_details_consent_mutation() FROM PUBLIC;
+
+    CREATE TRIGGER rinovyx_buyer_shipping_details_consent_immutable
+      BEFORE UPDATE OF buyer_shipping_details_shared_at ON public.orders
+      FOR EACH ROW
+      EXECUTE FUNCTION public.reject_rinovyx_buyer_shipping_details_consent_mutation();
+
     ALTER TABLE public.rinovyx_private_buyer_contacts
       ADD COLUMN buyer_address_ciphertext text,
       ADD COLUMN buyer_postal_code_ciphertext text,
