@@ -70,7 +70,8 @@ export function createRinovyxRinaToolRegistry(port: RinovyxRinaCatalogPort) {
       Object.freeze({
         type: "function" as const,
         function: Object.freeze({
-          name: "catalog.search",
+          name: "catalog_search",
+          strict: true,
           description: "Search products in the authenticated seller's own catalog. Never search other stores.",
           parameters: Object.freeze({
             type: "object",
@@ -83,7 +84,8 @@ export function createRinovyxRinaToolRegistry(port: RinovyxRinaCatalogPort) {
       Object.freeze({
         type: "function" as const,
         function: Object.freeze({
-          name: "catalog.get_product",
+          name: "catalog_get_product",
+          strict: true,
           description: "Read one product belonging to the authenticated seller by product ID.",
           parameters: Object.freeze({
             type: "object",
@@ -108,7 +110,7 @@ export function createRinovyxRinaToolRegistry(port: RinovyxRinaCatalogPort) {
         try {
           let result: unknown;
           let name: RinovyxRinaToolName;
-          if (call.name === "catalog.search") {
+          if (call.name === "catalog_search") {
             const args = parseSearchArguments(call.arguments);
             if (!args) {
               results.push({ name: "catalog.search", ok: false, error: "invalid_arguments" });
@@ -116,7 +118,7 @@ export function createRinovyxRinaToolRegistry(port: RinovyxRinaCatalogPort) {
             }
             name = "catalog.search";
             result = await port.search(args);
-          } else if (call.name === "catalog.get_product") {
+          } else if (call.name === "catalog_get_product") {
             const args = parseProductArguments(call.arguments);
             if (!args) {
               results.push({ name: "catalog.get_product", ok: false, error: "invalid_arguments" });
@@ -139,7 +141,7 @@ export function createRinovyxRinaToolRegistry(port: RinovyxRinaCatalogPort) {
           results.push({ name, ok: true, result });
         } catch {
           results.push({
-            name: call.name === "catalog.get_product" ? "catalog.get_product" : "catalog.search",
+            name: call.name === "catalog_get_product" ? "catalog.get_product" : "catalog.search",
             ok: false,
             error: "unavailable"
           });
