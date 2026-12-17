@@ -31,6 +31,17 @@ Use one short, prepaid or credited GPU session to verify that a Persian-capable 
 5. Ensure the model download can complete within the session. If no cache or preloaded image exists, the one-hour target is at risk.
 6. Prepare a private endpoint and access method. Do not open an unauthenticated inference port to the internet.
 
+## Prepared smoke-test command
+
+The repository now contains `scripts/rinovyx-rina-gpu-smoke.sh`. After selecting a GPU image with Ollama installed, run:
+
+```bash
+chmod +x scripts/rinovyx-rina-gpu-smoke.sh
+RINOVYX_RINA_MODEL=qwen3:4b ./scripts/rinovyx-rina-gpu-smoke.sh
+```
+
+The script checks NVIDIA GPU visibility, starts Ollama on loopback if needed, refuses non-loopback listeners, pulls the selected model, checks a Persian response, and requires a `catalog_search` function call. It stores bounded smoke-test evidence under `/tmp/rinovyx-rina-gpu-smoke`. It does not open firewall ports, configure a public endpoint, or deploy the model into production. Ollama must already be installed in the selected image.
+
 ## One-hour session sequence
 
 - 0-10 min: verify GPU, driver/runtime, disk, network, and private access.
