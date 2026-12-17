@@ -1,4 +1,4 @@
-import type { RinovyxRinaConversationUsageGuard } from "../core/rinovyx-rina-conversation-runtime.js";
+import type { RinovyxRinaConversationReservation, RinovyxRinaConversationUsageGuard } from "../core/rinovyx-rina-conversation-runtime.js";
 import type { RinovyxMarketingUsageGuard } from "../core/rinovyx-marketing-language-provider.js";
 
 /**
@@ -14,7 +14,7 @@ export function createRinovyxRinaConversationUsageAdapter(
   }
 
   return Object.freeze({
-    async reserve(input) {
+    async reserve(input: Parameters<RinovyxRinaConversationUsageGuard["reserve"]>[0]) {
       const reservation = await guard.reserve({
         operationClass: "marketing.agent_conversation",
         requestFingerprint: input.requestFingerprint
@@ -29,14 +29,14 @@ export function createRinovyxRinaConversationUsageAdapter(
 
       return Object.freeze({
         markDispatched: () => reservation.markDispatched(),
-        settle: async usage => (await reservation.settle({
+        settle: async (usage: Parameters<RinovyxRinaConversationReservation["settle"]>[0]) => (await reservation.settle({
           inputTokens: usage.inputTokens,
           outputTokens: usage.outputTokens,
           providerRequestId: usage.requestId,
           evidenceHash: usage.evidenceHash
         })) === "SETTLED",
         markUnknownOutcome: () => reservation.markUnknownOutcome(),
-        releaseBeforeDispatch: evidenceHash => reservation.releaseBeforeDispatch(evidenceHash)
+        releaseBeforeDispatch: (evidenceHash: string) => reservation.releaseBeforeDispatch(evidenceHash)
       });
     }
   });
