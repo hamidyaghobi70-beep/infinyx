@@ -16,7 +16,7 @@ function createPool(options: { customerExists?: boolean; followUpExists?: boolea
       if (sql.includes("infinyx_get_current_tenant_membership")) {
         return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
       }
-      if (sql.includes("FROM customer_follow_ups") && sql.includes("ORDER BY")) {
+      if (sql.includes("FROM customers c")) {\n        return { rows: [{ name: "Prospect", record_type: "lead", source: "instagram", created_at: "2026-12-17T09:00:00.000Z", open_follow_up_count: 2, last_completed_follow_up_at: "2026-12-16T09:00:00.000Z", has_order: true }], rowCount: 1 };\n      }\n      if (sql.includes("FROM customer_follow_ups") && sql.includes("ORDER BY")) {
         return { rows: [{ follow_up_id: followUpId, customer_id: customerId, title: "Call back", due_at: "2026-12-18T10:00:00.000Z", notes: null, status: "open", completed_at: null, created_at: "2026-12-17T10:00:00.000Z", updated_at: "2026-12-17T10:00:00.000Z" }], rowCount: 1 };
       }
       if (sql.includes("INSERT INTO customer_follow_ups")) {
@@ -54,6 +54,24 @@ describe("RINOVYX follow-up Core capability", () => {
     expect(calls.find(call => call.sql.includes("FROM customer_follow_ups") && call.sql.includes("ORDER BY"))?.values)
       .toEqual([tenantId, "open", customerId]);
     expect(calls.some(call => call.sql.includes("LIMIT 100"))).toBe(true);
+    await capability.module.stop?.();
+  });
+
+  it("reads recovery context and related order/follow-up facts under tenant scope", async () => {
+    const actor = await principal();
+    const { pool, calls } = createPool();
+    const capability = createRinovyxFollowUpCapability();
+    await capability.module.start?.();
+    const context = await withTenantTransaction(pool as never, actor, tenantId, transaction =>
+      capability.port.readRecoveryContext(transaction, actor, customerId)
+    );
+    expect(context).toMatchObject({
+      customerName: "Prospect", recordType: "lead", source: "instagram",
+      openFollowUpCount: 2, lastCompletedFollowUpAt: "2026-12-16T09:00:00.000Z", hasOrder: true
+    });
+    expect(calls.find(call => call.sql.includes("FROM customers c"))?.values).toEqual([tenantId, customerId]);
+    expect(calls.some(call => call.sql.includes("FROM orders o"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("FROM customer_follow_ups f"))).toBe(true);
     await capability.module.stop?.();
   });
 
