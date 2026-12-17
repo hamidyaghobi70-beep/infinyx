@@ -3,6 +3,8 @@ import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import type { RinovyxCustomerReadCapabilityPort } from "../core/rinovyx-customer-read-capability.js";
+import type { RinovyxCustomerWriteCapabilityPort } from "../core/rinovyx-customer-write-capability.js";
+import { RinovyxCustomerWriteCapabilityUnavailableError } from "../core/rinovyx-customer-write-capability.js";
 import { RinovyxCustomerReadCapabilityUnavailableError } from "../core/rinovyx-customer-read-capability.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
@@ -92,7 +94,7 @@ function serialize(row: CustomerRow) {
 function handleError(response: Response, error: unknown): void {
   if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
-  else if (error instanceof TenantPersistenceError || error instanceof RinovyxCustomerReadCapabilityUnavailableError) response.status(503).json({ error: "tenant_service_unavailable" });
+  else if (error instanceof TenantPersistenceError || error instanceof RinovyxCustomerReadCapabilityUnavailableError || error instanceof RinovyxCustomerWriteCapabilityUnavailableError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
 
@@ -100,7 +102,7 @@ function handleError(response: Response, error: unknown): void {
  * Manual Lead/Customer records. Source attribution is an owner-entered assertion;
  * no social scraping, message ingestion, external delivery or AI-provider call occurs.
  */
-export function createRinovyxCustomerRouter(pool: Pool, customerReadCapability?: RinovyxCustomerReadCapabilityPort): Router {
+export function createRinovyxCustomerRouter(pool: Pool, customerReadCapability?: RinovyxCustomerReadCapabilityPort, customerWriteCapability?: RinovyxCustomerWriteCapabilityPort): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
@@ -164,45 +166,19 @@ export function createRinovyxCustomerRouter(pool: Pool, customerReadCapability?:
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.create", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        let campaignId: string | null = null;
-        if (sourceCode !== null) {
-          // Serialize attributed acquisition against suspension enforcement.
-          // Manual customer records remain available while suspended.
-          await transaction.query(
-            "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-            ["rinovyx-service:" + tenantId]
-          );
-          const activeSuspensions = await transaction.query<{ suspension_id: string }>(
-            `SELECT suspension_id::text AS suspension_id
-               FROM rinovyx_merchant_service_suspensions
-              WHERE tenant_id = $1 AND lifted_at IS NULL
-              LIMIT 1 FOR SHARE`, [tenantId]
-          );
-          if (activeSuspensions.length > 0) return "merchant_suspended" as const;
-          const campaigns = await transaction.query<{ campaign_id: string }>(
-            `SELECT campaign_id::text AS campaign_id
-               FROM marketing_campaigns
-              WHERE tenant_id = $1 AND source_code = $2 AND status = $3
-                AND (starts_at IS NULL OR starts_at <= now())
-                AND (ends_at IS NULL OR ends_at > now())
-              FOR SHARE`,
-            [tenantId, sourceCode, "active"]
-          );
-          if (campaigns.length !== 1) return "campaign_not_attributable" as const;
-          campaignId = campaigns[0]!.campaign_id;
+        if (!customerWriteCapability) throw new RinovyxCustomerWriteCapabilityUnavailableError();
+        const result = await customerWriteCapability.createCustomer(transaction, principal, {
+          customerId: id, recordType: body.recordType as RecordType, name,
+          email, phone, source, notes, sourceCode: sourceCode as string | null
+        });
+        if (result === "created") {
+          // campaign_id is a seller-entered CRM association only, not acquisition proof.
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action", outcome: "succeeded", correlationId,
+            actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
+          }, transaction);
         }
-        await transaction.query(
-          `INSERT INTO customers
-             (customer_id, tenant_id, record_type, name, email, phone, source, notes, campaign_id)
-           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9::uuid)`,
-          [id, tenantId, body.recordType, name, email, phone, source, notes, campaignId]
-        );
-        // campaign_id is a seller-entered CRM association only. It is not
-        // acquisition proof and must not change acquisition provenance.
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action", outcome: "succeeded", correlationId,
-          actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
-        }, transaction);
+        return result;
       }
     }).then(result => {
       if (result === "campaign_not_attributable") {
@@ -254,32 +230,15 @@ export function createRinovyxCustomerRouter(pool: Pool, customerReadCapability?:
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.update", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        const existing = await transaction.query<{ source: Source }>(
-          "SELECT source FROM customers WHERE customer_id = $1::uuid AND tenant_id = $2 FOR UPDATE",
-          [id, tenantId]
-        );
-        if (existing.length === 0) return false;
-        const websiteBuyer = existing[0]!.source === "website";
-        if (websiteBuyer && updates.some(item =>
-          item.column === "email" || item.column === "phone" || item.column === "notes" ||
-          (item.column === "source" && item.value !== "website")
-        )) {
-          return "website_buyer_data_managed_by_platform" as const;
+        if (!customerWriteCapability) throw new RinovyxCustomerWriteCapabilityUnavailableError();
+        const result = await customerWriteCapability.updateCustomer(transaction, principal, id, updates);
+        if (result === "updated") {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action", outcome: "succeeded", correlationId,
+            actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
+          }, transaction);
         }
-        const assignments = updates.map((item, index) => `${item.column} = $${index + 1}`);
-        const values: unknown[] = updates.map(item => item.value);
-        values.push(id, tenantId);
-        const rows = await transaction.query<{ customer_id: string }>(
-          `UPDATE customers SET ${assignments.join(", ")}, updated_at = now()
-            WHERE customer_id = $${values.length - 1}::uuid AND tenant_id = $${values.length}
-            RETURNING customer_id::text AS customer_id`, values
-        );
-        if (rows.length === 0) return false;
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action", outcome: "succeeded", correlationId,
-          actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
-        }, transaction);
-        return true;
+        return result;
       }
     }).then(updated => {
       if (updated === "website_buyer_data_managed_by_platform") {
@@ -306,20 +265,17 @@ export function createRinovyxCustomerRouter(pool: Pool, customerReadCapability?:
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.update", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        const rows = await transaction.query<{ record_type: RecordType }>(
-          `UPDATE customers SET record_type = 'customer', converted_at = now(), updated_at = now()
-            WHERE customer_id = $1::uuid AND tenant_id = $2 AND record_type = 'lead'
-              AND archived_at IS NULL
-            RETURNING record_type`, [id, tenantId]
-        );
-        if (rows.length === 0) return false;
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action", outcome: "succeeded", correlationId,
-          actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
-        }, transaction);
-        return true;
+        if (!customerWriteCapability) throw new RinovyxCustomerWriteCapabilityUnavailableError();
+        const result = await customerWriteCapability.convertLead(transaction, principal, id);
+        if (result === "updated") {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action", outcome: "succeeded", correlationId,
+            actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
+          }, transaction);
+        }
+        return result;
       }
-    }).then(converted => converted
+    }).then(converted => converted === "updated"
       ? response.status(200).json({ status: "converted", recordType: "customer" })
       : response.status(404).json({ error: "lead_not_found" }))
       .catch(error => handleError(response, error));
@@ -343,20 +299,17 @@ export function createRinovyxCustomerRouter(pool: Pool, customerReadCapability?:
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.update", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        const rows = await transaction.query<{ customer_id: string }>(
-          `UPDATE customers SET archived_at = ${body.archived ? "COALESCE(archived_at, now())" : "NULL"},
-                  updated_at = now()
-            WHERE customer_id = $1::uuid AND tenant_id = $2
-            RETURNING customer_id::text AS customer_id`, [id, tenantId]
-        );
-        if (rows.length === 0) return false;
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action", outcome: "succeeded", correlationId,
-          actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
-        }, transaction);
-        return true;
+        if (!customerWriteCapability) throw new RinovyxCustomerWriteCapabilityUnavailableError();
+        const result = await customerWriteCapability.setCustomerArchived(transaction, principal, id, body.archived as boolean);
+        if (result === "updated") {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action", outcome: "succeeded", correlationId,
+            actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
+          }, transaction);
+        }
+        return result;
       }
-    }).then(updated => updated
+    }).then(updated => updated === "updated"
       ? response.status(200).json({ status: body.archived ? "archived" : "restored" })
       : response.status(404).json({ error: "customer_not_found" }))
       .catch(error => handleError(response, error));
