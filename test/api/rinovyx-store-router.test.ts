@@ -924,6 +924,7 @@ describe("RINOVYX Store API boundary", () => {
         request(app).get("/store/storefront").query(tenant),
         request(app).patch("/store/profile").query(tenant).send({ name: "Updated Store" }),
         request(app).patch(`/store/products/${productId}`).query(tenant).send({ name: "Updated Product" }),
+        request(app).patch(`/store/products/${productId}/archive`).query(tenant).send({ archived: true }),
         request(app).patch("/store/storefront").query(tenant).send({ slug: "pilot-store" }),
         request(app).post("/store/storefront/publish").query(tenant).send({}),
         request(app).post("/store/storefront/unpublish").query(tenant).send({})
