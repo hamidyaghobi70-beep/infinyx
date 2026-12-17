@@ -482,6 +482,19 @@ describe("RINOVYX Order API boundary", () => {
     expect(calls.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
   });
 
+  it("fails closed when the Core shipping-details read capability is not running", async () => {
+    const { pool, calls } = createBuyerContactPool("manager");
+    const capability = createRinovyxOrderReadCapability();
+    const app = await appWithPool(pool, capability.port);
+    const response = await request(app)
+      .get(`/store/orders/${buyerContactOrderId}/shipping-details`)
+      .query({ tenantId });
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_read_capability_unavailable" });
+    expect(calls.some(sql => sql.includes("rinovyx_get_storefront_buyer_shipping_details_ciphertext"))).toBe(false);
+  });
+
   it.each(["editor", "viewer"])("denies %s shipping-details access before reading ciphertext", async role => {
     process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = buyerContactTestKey;
     const { pool, calls } = createBuyerContactPool(role);
