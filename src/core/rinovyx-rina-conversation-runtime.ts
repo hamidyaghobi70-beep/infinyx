@@ -181,6 +181,17 @@ export function createRinovyxRinaConversationRuntime(deps: {
         item && (item.role === "user" || item.role === "assistant") &&
         typeof item.content === "string" && item.content.length <= RINOVYX_RINA_CONVERSATION_MAX_OUTPUT_CHARS
       ).slice(-RINOVYX_RINA_CONVERSATION_MAX_HISTORY);
+      // Keep persisted context within a hard byte budget before any paid/provider dispatch.
+      while (prior.length > 0 && Buffer.byteLength(JSON.stringify([
+        { role: "system", content: SYSTEM_PROMPT }, ...prior, { role: "user", content: message }
+      ]), "utf8") > RINOVYX_RINA_CONVERSATION_MAX_HISTORY_BYTES) {
+        prior.shift();
+      }
+      if (Buffer.byteLength(JSON.stringify([
+        { role: "system", content: SYSTEM_PROMPT }, ...prior, { role: "user", content: message }
+      ]), "utf8") > RINOVYX_RINA_CONVERSATION_MAX_HISTORY_BYTES) {
+        return { status: "rejected", code: "INVALID_MESSAGE", message: "حجم پیام برای پردازش بیش از حد مجاز است." };
+      }
       const requestFingerprint = fingerprint({
         tenantId: request.tenantId, subjectId: request.subjectId, conversationId: request.conversationId,
         revision: record.revision, message
