@@ -11,6 +11,7 @@ import { createRinovyxOrderPaymentReceiptCapability } from "../../src/core/rinov
 import { createRinovyxOrderCaseCapability } from "../../src/core/rinovyx-order-case-capability.js";
 import { createRinovyxSellerStoreCapability } from "../../src/core/rinovyx-seller-store-capability.js";
 import { createRinovyxCustomerReadCapability } from "../../src/core/rinovyx-customer-read-capability.js";
+import { createRinovyxCustomerCreateCapability } from "../../src/core/rinovyx-customer-create-capability.js";
 import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
 import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-order-fulfillment-capability.js";
@@ -66,6 +67,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   let sharedOrderCaseCapability: ReturnType<typeof createRinovyxOrderCaseCapability>;
   let sharedSellerStoreCapability: ReturnType<typeof createRinovyxSellerStoreCapability>;
   let sharedCustomerReadCapability: ReturnType<typeof createRinovyxCustomerReadCapability>;
+  let sharedCustomerCreateCapability: ReturnType<typeof createRinovyxCustomerCreateCapability>;
   let sharedOrderInventoryCapability: ReturnType<typeof createRinovyxOrderInventoryCapability>;
   let sharedOrderStateTransitionCapability: ReturnType<typeof createRinovyxOrderStateTransitionCapability>;
   let sharedOrderFulfillmentCapability: ReturnType<typeof createRinovyxOrderFulfillmentCapability>;
@@ -80,7 +82,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     undefined, undefined, undefined, sharedOrderPaymentReceiptCapability.port,
     sharedOrderStateTransitionCapability.port,
     sharedOrderCaseCapability.port,
-    sharedCustomerReadCapability.port
+    sharedCustomerReadCapability.port,
+    sharedCustomerCreateCapability.port
   );
 
 
@@ -596,6 +599,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     sharedOrderCaseCapability = createRinovyxOrderCaseCapability();
     sharedSellerStoreCapability = createRinovyxSellerStoreCapability();
     sharedCustomerReadCapability = createRinovyxCustomerReadCapability();
+    sharedCustomerCreateCapability = createRinovyxCustomerCreateCapability();
     sharedOrderInventoryCapability = createRinovyxOrderInventoryCapability();
     sharedOrderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
     sharedOrderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(sharedOrderStateTransitionCapability.port);
@@ -613,6 +617,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     sharedOrderCore.register(sharedOrderCaseCapability.module);
     sharedOrderCore.register(sharedSellerStoreCapability.module);
     sharedOrderCore.register(sharedCustomerReadCapability.module);
+    sharedOrderCore.register(sharedCustomerCreateCapability.module);
     sharedOrderCore.register(sharedOrderInventoryCapability.module);
     sharedOrderCore.register(sharedOrderStateTransitionCapability.module);
     sharedOrderCore.register(sharedOrderFulfillmentCapability.module);
@@ -1443,7 +1448,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxCustomerRouter(appPool, sharedCustomerReadCapability.port));
+    app.use(createRinovyxCustomerRouter(appPool, sharedCustomerReadCapability.port, sharedCustomerCreateCapability.port));
 
     const created = await request(app)
       .post("/store/customers")
@@ -2322,7 +2327,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     });
     app.use(express.json());
     app.use(createRinovyxStoreRouter(appPool, sharedSellerStoreCapability.port));
-    app.use(createRinovyxCustomerRouter(appPool, sharedCustomerReadCapability.port));
+    app.use(createRinovyxCustomerRouter(appPool, sharedCustomerReadCapability.port, sharedCustomerCreateCapability.port));
     app.use(createRinovyxFollowUpRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
     app.use("/api", createAuthenticatedApiRouter());
@@ -3861,7 +3866,7 @@ const fixtureClient = await adminPool.connect();
     });
     app.use(express.json());
     app.use(createRinovyxStoreRouter(appPool, sharedSellerStoreCapability.port));
-    app.use(createRinovyxCustomerRouter(appPool, sharedCustomerReadCapability.port));
+    app.use(createRinovyxCustomerRouter(appPool, sharedCustomerReadCapability.port, sharedCustomerCreateCapability.port));
     app.use(createRinovyxOrderRouter(appPool, sharedOrderReadCapability.port, sharedOrderDraftCapability.port, sharedOrderInventoryCapability.port, undefined, sharedOrderStateTransitionCapability.port));
     app.use("/api", createRinovyxAuthenticatedApiRouter(
       appPool, testPlatformFinanceMfaPolicy,
