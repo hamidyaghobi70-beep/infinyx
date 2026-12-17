@@ -878,4 +878,45 @@ describe("RINOVYX Store API boundary", () => {
     expect(list.status).toBe(400);
     expect(list.body).toEqual({ error: "invalid_include_archived" });
   });
+
+  it("fails closed when the seller-store Core capability is unavailable after tenant authorization", async () => {
+    const client = {
+      async query<Row>(sql: string) {
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000010",
+            role: "owner",
+            status: "active",
+            generation: 1,
+            version: "1"
+          } as Row], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 0 };
+      },
+      release() {}
+    };
+    const pool = {
+      connect: async () => client,
+      async query<Row>() { return { rows: [] as Row[], rowCount: 0 }; }
+    };
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-store-core-unavailable-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(pool as never));
+
+    const response = await request(app).get("/store/profile").query({ tenantId: "tenant-a" });
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "seller_store_capability_unavailable" });
+  });
+
 });
