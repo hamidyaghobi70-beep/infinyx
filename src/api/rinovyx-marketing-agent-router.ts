@@ -1,9 +1,14 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { createPostgresRinovyxAgenticLedger } from "../agent/postgres-rinovyx-agentic-engine-ledger.js";
+import { createRinovyxRinaConversationUsageAdapter } from "../agent/rinovyx-rina-conversation-usage-adapter.js";
 import { markDurableAiProviderUsageDispatched, markDurableAiProviderUsageUnknown, releaseDurableAiProviderUsageBeforeDispatch, reserveDurableAiProviderUsage, settleDurableAiProviderUsage } from "../agent/postgres-ai-provider-usage-ledger.js";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal, type AuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { createRinovyxRinaToolRegistry } from "../core/rinovyx-rina-tool-registry.js";
+import { RinovyxRinaConversationCapabilityUnavailableError, type RinovyxRinaConversationCapabilityPort } from "../core/rinovyx-rina-conversation-capability.js";
+import { createPostgresRinovyxRinaConversationStore } from "../persistence/postgres-rinovyx-rina-conversation-store.js";
+import { createPostgresRinovyxRinaCatalog } from "../persistence/postgres-rinovyx-rina-catalog.js";
 import { type RinovyxMarketingChannel, type RinovyxMarketingProductContext } from "../core/rinovyx-marketing-engine.js";
 import { createRinovyxAgenticMarketingEngine } from "../core/rinovyx-agentic-marketing-engine.js";
 import type { RinovyxCharacter } from "../core/rinovyx-marketing-persona.js";
@@ -138,7 +143,7 @@ function tenantSelector(request: Request, response: Response): string | null {
 }
 
 function fail(response: Response, error: unknown): void {
-  if (error instanceof RinovyxMarketingAgentCapabilityUnavailableError) response.status(503).json({ error: "marketing_agent_unavailable" });
+  if (error instanceof RinovyxMarketingAgentCapabilityUnavailableError || error instanceof RinovyxRinaConversationCapabilityUnavailableError) response.status(503).json({ error: "marketing_agent_unavailable" });
   else if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
@@ -290,6 +295,106 @@ export function createRinovyxMarketingAgentRouter(
     }).then(product => {
       if (!product) { response.status(404).json({ error: "product_not_found" }); return; }
       response.status(200).json({ tool: "catalog.get_product", tenantScoped: true, product });
+    }).catch(error => fail(response, error));
+  });
+
+  router.post("/marketing/agent/conversation", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    if (!rinaConversationCapability) {
+      response.status(503).json({ error: "rina_conversation_unavailable" });
+      return;
+    }
+
+    const body: unknown = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      response.status(400).json({ error: "invalid_rina_conversation_request" });
+      return;
+    }
+    const input = body as Record<string, unknown>;
+    if (Object.keys(input).some(key => !["conversationId", "message"].includes(key)) ||
+        typeof input.conversationId !== "string" || !UUID.test(input.conversationId) ||
+        typeof input.message !== "string" || !input.message.trim() || input.message.length > 4_000 ||
+        /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u.test(input.message)) {
+      response.status(400).json({ error: "invalid_rina_conversation_fields" });
+      return;
+    }
+
+    const idempotencyKey = request.header("Idempotency-Key") ?? null;
+    if (idempotencyKey === null) {
+      response.status(400).json({ error: "idempotency_key_required" });
+      return;
+    }
+    if (idempotencyKey.length < 1 || idempotencyKey.length > 200 ||
+        idempotencyKey.trim() !== idempotencyKey ||
+        /[\u0000-\u001f\u007f-\u009f]/u.test(idempotencyKey)) {
+      response.status(400).json({ error: "invalid_idempotency_key" });
+      return;
+    }
+
+    const correlationId = randomUUID();
+    const conversations = createPostgresRinovyxRinaConversationStore({
+      pool,
+      principal,
+      auditSink,
+      correlationId
+    });
+    const catalog = createPostgresRinovyxRinaCatalog({
+      pool,
+      principal,
+      tenantId,
+      auditSink,
+      correlationId
+    });
+    const usage = createRinovyxRinaConversationUsageAdapter(createMarketingUsageGuard({
+      pool: tenantPool,
+      principal,
+      tenantId,
+      correlationId,
+      idempotencyKey,
+      auditSink
+    }));
+    const rinaPrincipal = {
+      tenantId,
+      subjectId: principal.userId,
+      permissions: ["marketing.read", "marketing.manage"]
+    } as const;
+
+    void rinaConversationCapability.turn({
+      principal: rinaPrincipal,
+      request: {
+        tenantId,
+        subjectId: principal.userId,
+        conversationId: input.conversationId,
+        message: input.message
+      },
+      dependencies: {
+        conversations,
+        usage,
+        tools: createRinovyxRinaToolRegistry(catalog),
+        authorize: async candidate => {
+          if (candidate.tenantId !== tenantId || candidate.subjectId !== principal.userId) return false;
+          return runAuthorizedTenantOperation({
+            pool: tenantPool,
+            principal,
+            tenantId,
+            resourceTenantId: tenantId,
+            permission: "marketing.manage",
+            audit: { sink: auditSink, correlationId },
+            execute: async () => true
+          });
+        }
+      }
+    }).then(result => {
+      if (result.status === "completed") { response.status(200).json(result); return; }
+      if (result.status === "pending_reconciliation") { response.status(202).json(result); return; }
+      if (result.status === "unavailable") { response.status(503).json(result); return; }
+      if (result.code === "QUOTA_EXCEEDED") { response.status(429).json(result); return; }
+      if (result.code === "CONVERSATION_CONFLICT") { response.status(409).json(result); return; }
+      if (result.code === "INVALID_MESSAGE") { response.status(400).json(result); return; }
+      response.status(403).json(result);
     }).catch(error => fail(response, error));
   });
 
