@@ -371,17 +371,8 @@ export function createRinovyxStoreRouter(
       permission: "tenant.read",
       audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async transaction => {
-        if (sellerStoreCapability) {
-          return sellerStoreCapability.readProfile(transaction, principal);
-        }
-        const rows = await transaction.query<StoreProfileRow>(
-          `SELECT id, name, business_description, public_business_email,
-                  public_business_phone, website_url, timezone, currency_code,
-                  currency_minor_unit_exponent
-             FROM tenants WHERE id = $1`,
-          [tenantId]
-        );
-        return rows[0] ?? null;
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
+        return sellerStoreCapability.readProfile(transaction, principal);
       }
     }).then(profile => {
       if (!profile) {
@@ -499,34 +490,22 @@ export function createRinovyxStoreRouter(
       permission: "tenant.settings.manage",
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        let updated: boolean;
-        if (sellerStoreCapability) {
-          const fieldsByColumn: Record<string, RinovyxSellerStoreProfileUpdateField> = {
-            name: "name",
-            business_description: "businessDescription",
-            public_business_email: "publicBusinessEmail",
-            public_business_phone: "publicBusinessPhone",
-            website_url: "websiteUrl",
-            timezone: "timezone",
-            currency_code: "currencyCode",
-            currency_minor_unit_exponent: "currencyMinorUnitExponent"
-          };
-          updated = await sellerStoreCapability.updateProfile(
-            transaction,
-            principal,
-            updates.map(item => ({ field: fieldsByColumn[item.column]!, value: item.value }))
-          );
-        } else {
-          const assignments = updates.map((item, index) => `${item.column} = $${index + 1}`);
-          const values: unknown[] = updates.map(item => item.value);
-          values.push(tenantId);
-          const rows = await transaction.query<{ id: string }>(
-            `UPDATE tenants SET ${assignments.join(", ")}
-              WHERE id = $${values.length} RETURNING id`,
-            values
-          );
-          updated = rows.length === 1;
-        }
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
+        const fieldsByColumn: Record<string, RinovyxSellerStoreProfileUpdateField> = {
+          name: "name",
+          business_description: "businessDescription",
+          public_business_email: "publicBusinessEmail",
+          public_business_phone: "publicBusinessPhone",
+          website_url: "websiteUrl",
+          timezone: "timezone",
+          currency_code: "currencyCode",
+          currency_minor_unit_exponent: "currencyMinorUnitExponent"
+        };
+        const updated = await sellerStoreCapability.updateProfile(
+          transaction,
+          principal,
+          updates.map(item => ({ field: fieldsByColumn[item.column]!, value: item.value }))
+        );
         if (!updated) return false;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
@@ -568,22 +547,8 @@ export function createRinovyxStoreRouter(
       permission: "product.read",
       audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async transaction => {
-        if (sellerStoreCapability) {
-          return sellerStoreCapability.readProducts(transaction, principal, includeArchived);
-        }
-        return transaction.query<ProductRow>(
-          `SELECT p.product_id::text AS product_id, p.name, p.description, p.sku, p.category_code,
-                  p.price_minor_units::text AS price_minor_units, p.stock_quantity, p.availability_status,
-                  p.archived_at, p.created_at, p.updated_at, t.currency_code,
-                  t.currency_minor_unit_exponent
-             FROM products p
-             JOIN tenants t ON t.id = p.tenant_id
-            WHERE p.tenant_id = $1
-              AND ($2::boolean OR p.archived_at IS NULL)
-            ORDER BY p.created_at DESC, p.product_id DESC
-            LIMIT 100`,
-          [tenantId, includeArchived]
-        );
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
+        return sellerStoreCapability.readProducts(transaction, principal, includeArchived);
       }
     }).then(products => {
       response.status(200).json({ products: products.map(serializeProduct) });
