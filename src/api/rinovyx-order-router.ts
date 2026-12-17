@@ -503,29 +503,13 @@ export function createRinovyxOrderRouter(
           if (!orderStateTransitionCapability) return "core_unavailable" as const;
           let stateTransitioned = false;
           if (action === "confirm") {
-            const locked = await tx.query<{
-              status: OrderStatus; subtotal_minor_units: string; total_minor_units: string;
-              currency_code: string; currency_minor_unit_exponent: number; order_origin: string | null;
-            }>(
-              `SELECT status, subtotal_minor_units::text, total_minor_units::text,
-                      currency_code, currency_minor_unit_exponent, order_origin
-                 FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE`,
-              [tenantId, orderId]
+            const body = request.body && typeof request.body === "object" && !Array.isArray(request.body)
+              ? request.body as Record<string, unknown> : null;
+            const subtotalOnlyAcknowledged = Boolean(body && Object.keys(body).length === 1 && body.confirmSubtotalOnly === true);
+            const preflight = await orderStateTransitionCapability.validateOrderConfirmation(
+              tx, principal, orderId, subtotalOnlyAcknowledged
             );
-            const order = locked[0];
-            if (!order || order.status !== "draft") return "not_transitionable" as const;
-            if (order.order_origin === "storefront") {
-              const body = request.body && typeof request.body === "object" && !Array.isArray(request.body)
-                ? request.body as Record<string, unknown> : null;
-              if (!body || Object.keys(body).length !== 1 || body.confirmSubtotalOnly !== true) {
-                return "financial_scope_ack_required" as const;
-              }
-            }
-            const count = await tx.query<{ count: string }>(
-              "SELECT count(*)::text AS count FROM order_items WHERE tenant_id = $1 AND order_id = $2::uuid",
-              [tenantId, orderId]
-            );
-            if (Number(count[0]?.count ?? "0") < 1) return "empty" as const;
+            if (preflight !== "ready") return preflight;
             if (!orderInventoryCapability) return "inventory_core_unavailable" as const;
             const reservation = await orderInventoryCapability.reserveOrderInventory(tx, principal, orderId);
             if (reservation !== "reserved") return reservation;
