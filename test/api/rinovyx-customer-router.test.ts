@@ -104,6 +104,29 @@ describe("RINOVYX Lead and Customer API boundary", () => {
   });
 
 
+  it("fails closed after tenant authorization when the Core customer-write capability is unavailable", async () => {
+    const { pool, calls } = createCustomerPool();
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-customer-write-unavailable-test",
+      userId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxCustomerRouter(pool as never));
+    const response = await request(app).post("/store/customers").query({ tenantId })
+      .send({ recordType: "lead", name: "Fail closed prospect" });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "tenant_service_unavailable" });
+    expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("INSERT INTO customers"))).toBe(false);
+  });
+
   it("rejects unauthenticated reads and writes", async () => {
     const app = express();
     app.use(express.json());
