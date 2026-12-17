@@ -56,7 +56,7 @@ export interface RinovyxDashboardCampaignFunnel {
   readonly channel: string;
   readonly lead_count: number;
   readonly converted_count: number;
-  readonly conversion_rate_percent: number;
+  readonly conversion_rate_percent: number | string;
 }
 export interface RinovyxDashboardSnapshot {
   readonly store: RinovyxDashboardStore | null;
