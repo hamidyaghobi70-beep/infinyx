@@ -67,6 +67,37 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("مبلغ کالا را مستقیماً به فروشنده می‌پردازید");
   });
 
+  it("HTML-escapes seller-controlled storefront and product content before rendering", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const storefront = {
+      slug: "atelier",
+      name: '<img src=x onerror="alert(1)">',
+      businessDescription: '<script>window.pwned=true</script>',
+      products: [{
+        productId: "00000000-0000-4000-8000-000000000002",
+        name: '<svg onload="alert(2)">',
+        description: '<iframe src="javascript:alert(3)"></iframe>',
+        priceMinorUnits: "1200000",
+        currencyCode: "IRR",
+        currencyMinorUnitExponent: 0
+      }]
+    };
+    const query = vi.fn().mockResolvedValue({ rows: [{ storefront }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app).get("/").set("Host", "atelier.rinovyx.ir");
+
+    expect(response.status).toBe(200);
+    expect(response.text).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+    expect(response.text).toContain("&lt;script&gt;window.pwned=true&lt;/script&gt;");
+    expect(response.text).toContain("&lt;svg onload=&quot;alert(2)&quot;&gt;");
+    expect(response.text).toContain("&lt;iframe src=&quot;javascript:alert(3)&quot;&gt;&lt;/iframe&gt;");
+    expect(response.text).not.toContain('<script>window.pwned=true</script>');
+    expect(response.text).not.toContain('<svg onload="alert(2)">');
+  });
+
   it("serves only published storefront data resolved from the direct Host header", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const storefront = {
