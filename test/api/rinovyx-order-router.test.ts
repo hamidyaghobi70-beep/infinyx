@@ -447,7 +447,9 @@ describe("RINOVYX Order API boundary", () => {
       name: "Synthetic Buyer",
       email: "buyer@example.test",
       phone: "+989120000001",
-      notes: "Delivery note"
+      notes: "Delivery note",
+      address: "خیابان نمونه، پلاک ۱۲",
+      postalCode: "1234567890"
     });
     expect(calls.some(sql => sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext"))).toBe(true);
     expect(calls.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
