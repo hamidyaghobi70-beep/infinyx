@@ -357,16 +357,35 @@ describe("RINOVYX Core seller-store capability", () => {
       db.pool,
       principal,
       "tenant-a",
-      transaction => capability.port.readProductCreationContext(transaction, principal)
+      transaction => capability.port.readProductCreationContext(transaction, principal, 3)
     );
 
     expect(result).toEqual({
+      outcome: "ready",
       currency_code: "IRR",
       currency_minor_unit_exponent: 0,
       active_product_count: 2
     });
     expect(db.calls.some(call => call.sql.includes("FROM tenants WHERE id = $1 FOR UPDATE"))).toBe(true);
     expect(db.calls.some(call => call.sql.includes("count(*) AS active_count FROM products"))).toBe(true);
+    await core.stop();
+  });
+
+  it("enforces the active-product limit inside the locked Core capability", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database({ activeCount: 3 });
+
+    const result = await withTenantTransaction(
+      db.pool, principal, "tenant-a",
+      transaction => capability.port.readProductCreationContext(transaction, principal, 3)
+    );
+
+    expect(result).toEqual({ outcome: "capacity_reached", active_product_count: 3 });
+    expect(db.calls.some(call => call.sql.includes("FROM tenants WHERE id = $1 FOR UPDATE"))).toBe(true);
     await core.stop();
   });
 
