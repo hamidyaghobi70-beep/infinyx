@@ -63,7 +63,9 @@ exports.up = pgm => {
       next_state varchar(16),
       metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
       created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-      CONSTRAINT rinovyx_rina_lead_events_lead_scope_fk FOREIGN KEY (tenant_id, user_id, lead_id)\n        REFERENCES public.rinovyx_rina_leads(tenant_id, user_id, lead_id) ON DELETE RESTRICT,\n      CONSTRAINT rinovyx_rina_lead_events_type CHECK (event_type IN ('discovered','review_approved','review_rejected','expired')), 
+      CONSTRAINT rinovyx_rina_lead_events_lead_scope_fk FOREIGN KEY (tenant_id, user_id, lead_id)
+        REFERENCES public.rinovyx_rina_leads(tenant_id, user_id, lead_id) ON DELETE RESTRICT,
+      CONSTRAINT rinovyx_rina_lead_events_type CHECK (event_type IN ('discovered','review_approved','review_rejected','expired')), 
       CONSTRAINT rinovyx_rina_lead_events_metadata CHECK (jsonb_typeof(metadata) = 'object' AND octet_length(metadata::text) <= 4096)
     );
     CREATE INDEX rinovyx_rina_lead_events_history_idx
