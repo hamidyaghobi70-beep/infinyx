@@ -22,7 +22,9 @@ describe("RINOVYX buyer contact encryption", () => {
       name: "Synthetic Buyer",
       email: "buyer@example.test",
       phone: "+989120000001",
-      notes: ""
+      notes: "",
+      address: "خیابان نمونه، پلاک ۱۲",
+      postalCode: "1234567890"
     };
     const encrypted = encryptBuyerContact(fields);
     expect(encrypted.name).toMatch(/^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$/u);
@@ -32,6 +34,8 @@ describe("RINOVYX buyer contact encryption", () => {
     expect(decryptBuyerContactField(encrypted.email, "email")).toBe(fields.email);
     expect(decryptBuyerContactField(encrypted.phone, "phone")).toBe(fields.phone);
     expect(decryptBuyerContactField(encrypted.notes, "notes")).toBe("");
+    expect(decryptBuyerContactField(encrypted.address, "address")).toBe(fields.address);
+    expect(decryptBuyerContactField(encrypted.postalCode, "postalCode")).toBe(fields.postalCode);
   });
 
   it("rejects tampered ciphertext instead of returning unauthenticated plaintext", () => {
@@ -39,7 +43,7 @@ describe("RINOVYX buyer contact encryption", () => {
     const encrypted = encryptBuyerContactField("buyer@example.test", "email")!;
     const parts = encrypted.split(".");
     parts[2] = (parts[2]![0] === "A" ? "B" : "A") + parts[2]!.slice(1);
-    expect(() => decryptBuyerContactField(parts.join("."))).toThrow();
+    expect(() => decryptBuyerContactField(parts.join("."), "email")).toThrow();
   });
 
   it("fails closed when the encryption key is missing or malformed", () => {
