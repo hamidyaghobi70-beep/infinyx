@@ -9,7 +9,7 @@ export const RINOVYX_RINA_CONVERSATION_MAX_TURNS = 6;
 export const RINOVYX_RINA_CONVERSATION_MAX_HISTORY = 20;
 export const RINOVYX_RINA_CONVERSATION_MAX_MESSAGE_CHARS = 4_000;
 export const RINOVYX_RINA_CONVERSATION_MAX_RESPONSE_BYTES = 96 * 1024;
-export const RINOVYX_RINA_CONVERSATION_MAX_OUTPUT_CHARS = 12_000;
+export const RINOVYX_RINA_CONVERSATION_MAX_OUTPUT_CHARS = 12_000;\nexport const RINOVYX_RINA_CONVERSATION_MAX_HISTORY_BYTES = 120 * 1024;
 
 export type RinovyxRinaChatRole = "system" | "user" | "assistant" | "tool";
 export interface RinovyxRinaChatMessage {
