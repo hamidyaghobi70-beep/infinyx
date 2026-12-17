@@ -110,6 +110,38 @@ describe("Rina tenant-scoped conversation runtime", () => {
     )).toBe(true);
   });
 
+  it("bounds oversized stored context before reserving or dispatching inference", async () => {
+    const f = fixture();
+    f.stored.messages = Array.from({ length: 12 }, (_, index) => ({
+      role: index % 2 === 0 ? "user" as const : "assistant" as const,
+      content: "متن سابقه ".repeat(1_000)
+    }));
+    const provider = {
+      complete: vi.fn(async (input: { messages: readonly RinovyxRinaChatMessage[] }) => {
+        expect(Buffer.byteLength(JSON.stringify(input.messages), "utf8")).toBeLessThanOrEqual(120 * 1024);
+        return {
+          message: { role: "assistant" as const, content: "پاسخ کوتاه." },
+          inputTokens: 10,
+          outputTokens: 5,
+          requestId: "bounded-context"
+        };
+      })
+    };
+    const runtime = createRinovyxRinaConversationRuntime({
+      provider,
+      conversations: f.conversations,
+      usage: f.usage,
+      tools: createRinovyxRinaToolRegistry(f.catalog),
+      authorize: async () => true
+    });
+    const result = await runtime.turn(principal, {
+      tenantId, subjectId, conversationId, message: "سلام"
+    });
+    expect(result.status).toBe("completed");
+    expect(f.usage.reserve).toHaveBeenCalledTimes(1);
+    expect(provider.complete).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects cross-tenant and unauthorized conversation access before model dispatch", async () => {
     const f = fixture();
     const provider = { complete: vi.fn() };
