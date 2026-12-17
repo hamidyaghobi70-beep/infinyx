@@ -107,6 +107,11 @@ export function createRinovyxOrderStateTransitionCapability(): {
       if (order.status !== "draft" && order.status !== "confirmed") {
         return "not_transitionable";
       }
+      // Once the parcel is dispatched, cancellation must not restore stock that
+      // has already left the seller's inventory. Preparing orders remain cancellable.
+      if (order.fulfillment_status === "dispatched" || order.fulfillment_status === "completed") {
+        return "not_transitionable";
+      }
       await transaction.query(
         "UPDATE orders SET status = 'cancelled', cancelled_at = now(), updated_at = now() WHERE tenant_id = $1 AND order_id = $2::uuid",
         [context.tenantId, orderId]
