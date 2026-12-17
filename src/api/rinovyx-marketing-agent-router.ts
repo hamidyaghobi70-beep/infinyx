@@ -322,6 +322,8 @@ export function createRinovyxMarketingAgentRouter(
       response.status(400).json({ error: "invalid_rina_conversation_fields" });
       return;
     }
+    const conversationId = input.conversationId;
+    const message = input.message;
 
     const idempotencyKey = request.header("Idempotency-Key") ?? null;
     if (idempotencyKey === null) {
@@ -368,8 +370,8 @@ export function createRinovyxMarketingAgentRouter(
       request: {
         tenantId,
         subjectId: principal.userId,
-        conversationId: input.conversationId,
-        message: input.message
+        conversationId,
+        message
       },
       dependencies: {
         conversations,
