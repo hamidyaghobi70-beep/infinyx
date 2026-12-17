@@ -9,12 +9,14 @@ describe("central tenant permission policy", () => {
     expect(owner.canManageMembers).toBe(true);
     expect(owner.canManageCommissions).toBe(true);
     expect(owner.canRecordOrderPaymentReceipt).toBe(true);
+    expect(owner.canReadBuyerContact).toBe(true);
 
     const admin = getTenantUiCapabilities("admin");
     expect(admin.canManageStoreSettings).toBe(true);
     expect(admin.canManageMembers).toBe(true);
     expect(admin.canManageCommissions).toBe(false);
     expect(admin.canRecordOrderPaymentReceipt).toBe(false);
+    expect(admin.canReadBuyerContact).toBe(true);
 
     const manager = getTenantUiCapabilities("manager");
     expect(manager.canManageStoreSettings).toBe(false);
@@ -22,6 +24,7 @@ describe("central tenant permission policy", () => {
     expect(manager.canCancelOrders).toBe(true);
     expect(manager.canSuggestSalesReplies).toBe(true);
     expect(manager.canManageFollowUps).toBe(false);
+    expect(manager.canReadBuyerContact).toBe(true);
 
     const editor = getTenantUiCapabilities("editor");
     expect(editor.canManageStoreSettings).toBe(false);
@@ -31,6 +34,7 @@ describe("central tenant permission policy", () => {
     expect(editor.canCancelOrders).toBe(false);
     expect(editor.canSuggestSalesReplies).toBe(false);
     expect(editor.canManageFollowUps).toBe(true);
+    expect(editor.canReadBuyerContact).toBe(false);
 
     const viewer = getTenantUiCapabilities("viewer");
     expect(viewer.canReadCustomers).toBe(true);
@@ -39,6 +43,7 @@ describe("central tenant permission policy", () => {
     expect(viewer.canCreateProducts).toBe(false);
     expect(viewer.canUpdateOrders).toBe(false);
     expect(viewer.canManageMarketing).toBe(false);
+    expect(viewer.canReadBuyerContact).toBe(false);
   });
 
   it("grants owner the declared tenant permission set", () => {
