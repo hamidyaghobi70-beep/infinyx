@@ -30,8 +30,10 @@ describe("RINOVYX private buyer shipping address migration 100", () => {
     expect(sql).toContain("orders.acquisition_actor_snapshot = 'seller'");
     expect(sql).toContain("orders.acquisition_evidence_id_snapshot IS NOT NULL");
     expect(sql).toContain("orders.acquisition_recorded_at_snapshot IS NOT NULL");
-    expect(sql).toContain("'address', contact_row.buyer_address_ciphertext");
-    expect(sql).toContain("'postalCode', contact_row.buyer_postal_code_ciphertext");
+    expect(sql).toContain("buyer_shipping_details_shared_at IS NOT NULL");
+    expect(sql).toContain("rinovyx_get_storefront_buyer_shipping_details_ciphertext");
+    expect(sql).toContain("'address', shipping_row.buyer_address_ciphertext");
+    expect(sql).toContain("'postalCode', shipping_row.buyer_postal_code_ciphertext");
   });
 
   it("retires legacy public signatures and exposes only address-aware order submission", () => {
