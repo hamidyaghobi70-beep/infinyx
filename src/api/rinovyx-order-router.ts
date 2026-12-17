@@ -529,48 +529,13 @@ export function createRinovyxOrderRouter(
             if (!orderInventoryCapability) return "inventory_core_unavailable" as const;
             const reservation = await orderInventoryCapability.reserveOrderInventory(tx, principal, orderId);
             if (reservation !== "reserved") return reservation;
-            // Migration 047 validates the immutable snapshot while the order is still draft,
-            // then its confirmation trigger requires that snapshot before the state transition.
+            // Core owns the immutable financial evidence and writes it in this
+            // same authorized tenant transaction before the state transition.
             const financialSnapshotId = randomUUID();
-            if (order.order_origin === "storefront") {
-              // OFG-02 evidence is append-only and must be inserted before its
-              // immutable snapshot header. The FK is deferred until commit.
-              const items = await tx.query<{
-                order_item_id: string; line_total_minor_units: string;
-              }>(
-                `SELECT order_item_id::text AS order_item_id,
-                        line_total_minor_units::text AS line_total_minor_units
-                   FROM order_items
-                  WHERE tenant_id = $1 AND order_id = $2::uuid
-                  ORDER BY order_item_id ASC`,
-                [tenantId, orderId]
-              );
-              if (items.length < 1) throw new TenantPersistenceError();
-              for (const item of items) {
-                await tx.query(
-                  `INSERT INTO rinovyx_order_financial_item_allocations
-                     (allocation_id, tenant_id, order_id, snapshot_id, order_item_id,
-                      gross_minor_units, discount_minor_units, net_merchandise_minor_units,
-                      currency_code, currency_minor_unit_exponent, calculation_version)
-                   VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5::uuid,
-                           $6::bigint, 0, $6::bigint, $7, $8, 'legacy-subtotal-only-v1')`,
-                  [randomUUID(), tenantId, orderId, financialSnapshotId, item.order_item_id,
-                   item.line_total_minor_units, order.currency_code, order.currency_minor_unit_exponent]
-                );
-              }
-            }
-            await tx.query(
-              `INSERT INTO rinovyx_order_financial_snapshots
-                 (snapshot_id, tenant_id, order_id, currency_code,
-                  currency_minor_unit_exponent, merchandise_subtotal_minor_units,
-                  discount_minor_units, tax_minor_units, shipping_minor_units,
-                  other_charge_minor_units, payable_total_minor_units, calculation_version)
-               VALUES ($1::uuid, $2, $3::uuid, $4, $5, $6::bigint,
-                       0, 0, 0, 0, $7::bigint, 'legacy-subtotal-only-v1')`,
-              [financialSnapshotId, tenantId, orderId, order.currency_code,
-               order.currency_minor_unit_exponent, order.subtotal_minor_units,
-               order.total_minor_units]
+            const snapshot = await orderStateTransitionCapability.createFinancialSnapshot(
+              tx, principal, orderId, financialSnapshotId
             );
+            if (snapshot !== "created") throw new TenantPersistenceError();
             // Keep the Core transition in this same transaction. If it rejects,
             // throwing forces rollback of inventory and the snapshot evidence.
             const confirmation = await orderStateTransitionCapability.transitionOrder(tx, principal, orderId, "confirm");
