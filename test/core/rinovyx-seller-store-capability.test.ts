@@ -19,7 +19,14 @@ const principal = await createTestPrincipal({
   tenantId: "tenant-a"
 });
 
-function database(options: { archivedAt?: Date | null; activeCount?: number; unclassifiedCount?: number | string } = {}) {
+function database(options: {
+  archivedAt?: Date | null;
+  activeCount?: number;
+  unclassifiedCount?: number | string;
+  hasActiveReservations?: boolean;
+  inventoryStock?: number | null;
+  inventoryStatus?: "active" | "out_of_stock" | "inactive";
+} = {}) {
   const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
   let releaseCount = 0;
   const profile = {
@@ -82,11 +89,27 @@ function database(options: { archivedAt?: Date | null; activeCount?: number; unc
       if (sql.includes("SELECT archived_at FROM products")) {
         return { rows: [{ archived_at: options.archivedAt ?? null } as Row], rowCount: 1 };
       }
+      if (sql.includes("SELECT stock_quantity, availability_status, archived_at") && sql.includes("FROM products")) {
+        return { rows: [{
+          stock_quantity: options.inventoryStock ?? 4,
+          availability_status: options.inventoryStatus ?? "active",
+          archived_at: options.archivedAt ?? null
+        } as Row], rowCount: 1 };
+      }
+      if (sql.includes("SELECT EXISTS") && sql.includes("rinovyx_order_stock_reservations")) {
+        return { rows: [{ has_active_reservations: options.hasActiveReservations ?? false } as Row], rowCount: 1 };
+      }
       if (sql.includes("count(*) AS active_count FROM products")) {
         return { rows: [{ active_count: options.activeCount ?? 2 } as Row], rowCount: 1 };
       }
       if (sql.includes("UPDATE tenants SET")) {
         return { rows: [{ id: "tenant-a" } as Row], rowCount: 1 };
+      }
+      if (sql.includes("UPDATE products") && sql.includes("RETURNING stock_quantity, availability_status")) {
+        return { rows: [{
+          stock_quantity: values?.[0] as number | null,
+          availability_status: values?.[1] as "active" | "out_of_stock" | "inactive"
+        } as Row], rowCount: 1 };
       }
       if (sql.includes("UPDATE products") && sql.includes("SET")) {
         return { rows: [{ product_id: "00000000-0000-4000-8000-000000000101" } as Row], rowCount: 1 };
@@ -403,6 +426,86 @@ describe("RINOVYX Core seller-store capability", () => {
       transaction => capability.port.readProductCreationContext(transaction, principal, 20)
     )).rejects.toThrow(TenantPersistenceError);
 
+    await core.stop();
+  });
+
+  it("reads seller inventory through the tenant-scoped Core capability", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database();
+    const productId = "00000000-0000-4000-8000-000000000101";
+
+    const inventory = await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.readInventory(transaction, principal, productId)
+    );
+
+    expect(inventory).toEqual({
+      stock_quantity: 4, availability_status: "active", archived_at: null
+    });
+    expect(db.calls.some(call => call.sql.includes("FROM products WHERE tenant_id = $1 AND product_id = $2::uuid"))).toBe(true);
+    await core.stop();
+  });
+
+  it("updates seller inventory and appends immutable inventory evidence in Core", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database({ inventoryStock: 4 });
+    const productId = "00000000-0000-4000-8000-000000000101";
+
+    const result = await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.updateInventory(transaction, principal, productId, { stockQuantity: 7 })
+    );
+
+    expect(result).toEqual({
+      kind: "updated", inventory: { stock_quantity: 7, availability_status: "active" }
+    });
+    expect(db.calls.some(call => call.sql.includes("UPDATE products") && call.sql.includes("stock_quantity = $1"))).toBe(true);
+    expect(db.calls.some(call => call.sql.includes("INSERT INTO rinovyx_inventory_events"))).toBe(true);
+    await core.stop();
+  });
+
+  it("blocks disabling inventory tracking while active order reservations exist", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database({ hasActiveReservations: true });
+
+    const result = await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.updateInventory(
+        transaction, principal, "00000000-0000-4000-8000-000000000101", { stockQuantity: null }
+      )
+    );
+
+    expect(result).toBe("active_reservations");
+    expect(db.calls.some(call => call.sql.includes("UPDATE products"))).toBe(false);
+    expect(db.calls.some(call => call.sql.includes("INSERT INTO rinovyx_inventory_events"))).toBe(false);
+    await core.stop();
+  });
+
+  it("does not reactivate an archived product through inventory updates", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database({ archivedAt: new Date("2026-12-01T00:00:00.000Z") });
+
+    const result = await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.updateInventory(
+        transaction, principal, "00000000-0000-4000-8000-000000000101", { availabilityStatus: "active" }
+      )
+    );
+
+    expect(result).toBe("archived");
+    expect(db.calls.some(call => call.sql.includes("UPDATE products"))).toBe(false);
     await core.stop();
   });
 
