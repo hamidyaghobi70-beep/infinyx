@@ -52,7 +52,8 @@ try {
 
     const sellerStoreCapability = createRinovyxSellerStoreCapability();
     const customerReadCapability = createRinovyxCustomerReadCapability();
-    const customerWriteCapability = createRinovyxCustomerWriteCapability();\n    const followUpCapability = createRinovyxFollowUpCapability();
+    const customerWriteCapability = createRinovyxCustomerWriteCapability();
+    const followUpCapability = createRinovyxFollowUpCapability();
     const orderReadCapability = createRinovyxOrderReadCapability();
     const orderDraftCapability = createRinovyxOrderDraftCapability();
     const orderInventoryCapability = createRinovyxOrderInventoryCapability();
@@ -94,7 +95,8 @@ try {
       apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE"),
       sellerStoreCapability: sellerStoreCapability.port,
       customerReadCapability: customerReadCapability.port,
-      customerWriteCapability: customerWriteCapability.port,\n      followUpCapability: followUpCapability.port,
+      customerWriteCapability: customerWriteCapability.port,
+      followUpCapability: followUpCapability.port,
       orderReadCapability: orderReadCapability.port,
       orderDraftCapability: orderDraftCapability.port,
       orderFulfillmentCapability: orderFulfillmentCapability.port,
@@ -119,7 +121,8 @@ try {
       ...createRinovyxBusinessReadinessModules(pool),
       sellerStoreCapability.module,
       customerReadCapability.module,
-      customerWriteCapability.module,\n      followUpCapability.module,
+      customerWriteCapability.module,
+      followUpCapability.module,
       orderReadCapability.module,
       orderDraftCapability.module,
       orderFulfillmentCapability.module,
