@@ -29,7 +29,11 @@ describe("RINOVYX business readiness modules", () => {
     await core.start();
 
     expect(core.state).toBe("running");
-    expect(query).toHaveBeenCalledTimes(17);
+    expect(query).toHaveBeenCalledTimes(18);
+    expect(query).toHaveBeenCalledWith(
+      "SELECT to_regclass($1) IS NOT NULL AS present",
+      ["public.customer_follow_ups"]
+    );
     expect(ready).toEqual([]);
   });
 
