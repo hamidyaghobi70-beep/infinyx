@@ -39,9 +39,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
 
 /**
- * Owns the canonical order status state machine. The authenticated API remains
- * responsible for authorization, transaction creation, financial snapshot
- * preparation, inventory orchestration, and security audit.
+ * Owns the canonical order status state machine and immutable financial snapshot
+ * preparation. The authenticated API remains responsible for authorization,
+ * transaction creation, inventory orchestration, and security audit.
  */
 export function createRinovyxOrderStateTransitionCapability(): {
   readonly module: CoreModule;
