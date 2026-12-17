@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import type { RinovyxCustomerReadCapabilityPort } from "../core/rinovyx-customer-read-capability.js";
+import { RinovyxCustomerReadCapabilityUnavailableError } from "../core/rinovyx-customer-read-capability.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
@@ -90,7 +92,7 @@ function serialize(row: CustomerRow) {
 function handleError(response: Response, error: unknown): void {
   if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
-  else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
+  else if (error instanceof TenantPersistenceError || error instanceof RinovyxCustomerReadCapabilityUnavailableError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
 
@@ -98,7 +100,7 @@ function handleError(response: Response, error: unknown): void {
  * Manual Lead/Customer records. Source attribution is an owner-entered assertion;
  * no social scraping, message ingestion, external delivery or AI-provider call occurs.
  */
-export function createRinovyxCustomerRouter(pool: Pool): Router {
+export function createRinovyxCustomerRouter(pool: Pool, customerReadCapability?: RinovyxCustomerReadCapabilityPort): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
@@ -120,17 +122,15 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
     if (type !== undefined && type !== "lead" && type !== "customer") {
       response.status(400).json({ error: "invalid_record_type" }); return;
     }
+    if (!customerReadCapability) {
+      response.status(503).json({ error: "tenant_service_unavailable" });
+      return;
+    }
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.read", audit: { sink: auditSink, correlationId: randomUUID() },
-      execute: transaction => transaction.query<CustomerRow>(
-        `SELECT customer_id::text AS customer_id, record_type, name, email, phone, source,\n                acquisition_class, acquisition_channel, acquisition_actor, acquisition_recorded_at, notes,
-                archived_at, created_at, updated_at
-           FROM customers
-          WHERE tenant_id = $1 AND ($2::boolean OR archived_at IS NULL)
-            AND ($3::text IS NULL OR record_type = $3)
-          ORDER BY created_at DESC, customer_id DESC
-          LIMIT 100`, [tenantId, includeArchived, type ?? null]
+      execute: transaction => customerReadCapability.readCustomers(
+        transaction, principal, { includeArchived, recordType: (type as RecordType | undefined) ?? null }
       )
     }).then(rows => response.status(200).json({ customers: rows.map(serialize) }))
       .catch(error => handleError(response, error));
