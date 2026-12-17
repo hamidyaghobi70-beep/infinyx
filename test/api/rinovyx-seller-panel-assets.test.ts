@@ -42,6 +42,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.status).toBe(200);
     expect(page.text).toContain('id="order-shipping-panel"');
     expect(page.text).toContain("اطلاعات ارسال");
+    expect(page.text).toContain('if(hasSelectedCapability("canReadBuyerContact") && item.orderOrigin==="storefront")actions.push');
+    expect(page.text).not.toContain('if(canUpdateOrders && item.orderOrigin==="storefront")actions.push({label:"اطلاعات ارسال"');
     expect(page.text).toContain("/shipping-details?tenantId=");
     expect(page.text).toContain("اطلاعات ارسال فقط برای تکمیل این سفارش نمایش داده شد.");
     expect(page.text).toContain('id="order-shipping-close"');
