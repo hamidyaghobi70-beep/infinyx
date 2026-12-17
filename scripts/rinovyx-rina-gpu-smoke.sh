@@ -45,11 +45,17 @@ curl --silent --fail --max-time 5 "$BASE_URL/api/version" >"$WORK_DIR/ollama-ver
   exit 4
 }
 
-if ! ss -lnt | awk -v port=":$PORT" '$4 ~ port"$" { print $4 }' | grep -Eq "^127\\.0\\.0\\.1:$PORT$"; then
-  echo "Ollama is not confirmed loopback-only. Refusing to send model requests." >&2
-  ss -lnt | grep "$PORT" || true
+mapfile -t OLLAMA_LISTENERS < <(ss -lnt | awk -v port=":$PORT" '$4 ~ port"$" { print $4 }')
+if [[ ${#OLLAMA_LISTENERS[@]} -eq 0 ]]; then
+  echo "Ollama listener was not found. Refusing to send model requests." >&2
   exit 5
 fi
+for listener in "${OLLAMA_LISTENERS[@]}"; do
+  if [[ "$listener" != "127.0.0.1:$PORT" && "$listener" != "[::1]:$PORT" ]]; then
+    echo "Ollama is exposed beyond loopback ($listener). Refusing to send model requests." >&2
+    exit 5
+  fi
+done
 
 echo "Pulling model: $MODEL"
 ollama pull "$MODEL"
