@@ -721,20 +721,14 @@ export function createRinovyxStoreRouter(
       permission: "product.update",
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
         if (Object.hasOwn(body, "price")) {
-          const stores = await transaction.query<{
-            currency_minor_unit_exponent: number | null;
-          }>(
-            "SELECT currency_minor_unit_exponent FROM tenants WHERE id = $1",
-            [tenantId]
-          );
-          const exponent = stores[0]?.currency_minor_unit_exponent;
-          if (exponent === null || exponent === undefined) return "currency_required" as const;
+          const exponent = await sellerStoreCapability.readProductCurrencyExponent(transaction, principal);
+          if (exponent === null) return "currency_required" as const;
           const priceMinor = parseAmountToMinorUnits(body.price, exponent);
           if (priceMinor === null) return "invalid_price" as const;
           pushUpdate("price_minor_units", priceMinor.toString());
         }
-        if (!sellerStoreCapability) throw new RinovyxSellerStoreCapabilityUnavailableError();
         const updated = await sellerStoreCapability.updateProduct(
           transaction,
           principal,
