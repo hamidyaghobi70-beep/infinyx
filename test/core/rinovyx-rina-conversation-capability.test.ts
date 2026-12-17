@@ -30,6 +30,7 @@ describe("Rina conversation lifecycle capability", () => {
         }))
       },
       tools: createRinovyxRinaToolRegistry({
+        getStoreProfile: async () => null,
         search: async () => ({ products: [] }),
         getProduct: async () => null
       }),
