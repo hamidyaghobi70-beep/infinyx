@@ -50,7 +50,7 @@ describe("RINOVYX customer read capability", () => {
     const capability = createRinovyxCustomerReadCapability();
     await capability.module.start?.();
 
-    const records = await withTenantTransaction(pool, principal, tenantId, transaction =>
+    const records = await withTenantTransaction(pool as never, principal, tenantId, transaction =>
       capability.port.readCustomers(transaction, principal, { includeArchived: true, recordType: "customer" })
     );
 
