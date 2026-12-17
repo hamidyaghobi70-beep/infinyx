@@ -53,10 +53,13 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("removeItem(visitorKeyName)");
     expect(response.text).not.toContain("order-form");
     expect(response.text).toContain('name="phone"');
+    expect(response.text).toContain('name="address"');
+    expect(response.text).toContain('name="postalCode"');
+    expect(response.text).toContain("نشانی تحویل فقط برای ارسال همین سفارش");
     expect(response.text).toContain("ثبت درخواست خرید");
     expect(response.text).toContain("shareContactWithSeller");
-    expect(response.text).toContain("فقط در صورت تأیید مسیر ارجاع متعلق به فروشنده");
-    expect(response.text).toContain("تضمین‌کننده تماس مستقیم فروشنده نیست");
+    expect(response.text).toContain("فقط برای ارسال همین سفارش");
+    expect(response.text).toContain("ایمیل و یادداشت‌های خصوصی برای ارسال لازم نیستند");
     expect(response.text).toContain("/api/public/storefront/attribution-proof");
     expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
     expect(response.text).toContain("storefront-direct-settlement-v1");
@@ -168,6 +171,8 @@ describe("RINOVYX public storefront host routing", () => {
       .send({
         name: "Buyer",
         phone: "+44123456789",
+        address: "خیابان نمونه، پلاک ۱۲",
+        postalCode: "1234567890",
         email: "buyer@example.com",
         notes: "Please contact me",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
@@ -194,9 +199,12 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query.mock.calls[0]?.[1]?.[2]).toMatch(/^v1\./u);
     expect(query.mock.calls[0]?.[1]?.[3]).toMatch(/^v1\./u);
     expect(query.mock.calls[0]?.[1]?.[4]).toMatch(/^v1\./u);
-    expect(query.mock.calls[0]?.[1]?.[8]).toBe("storefront-direct-settlement-v1");
-    expect(query.mock.calls[0]?.[1]?.[9]).toBe(true);
-    expect(query.mock.calls[0]?.[1]?.[10]).toBe(
+    expect(query.mock.calls[0]?.[1]?.[5]).toMatch(/^v1\./u);
+    expect(query.mock.calls[0]?.[1]?.[6]).toMatch(/^v1\./u);
+    expect(query.mock.calls[0]?.[1]?.[7]).toContain("productId");
+    expect(query.mock.calls[0]?.[1]?.[10]).toBe("storefront-direct-settlement-v1");
+    expect(query.mock.calls[0]?.[1]?.[11]).toBe(true);
+    expect(query.mock.calls[0]?.[1]?.[12]).toBe(
       createHash("sha256").update(attributionProof, "utf8").digest("hex")
     );
   });
@@ -214,6 +222,7 @@ describe("RINOVYX public storefront host routing", () => {
       .send({
         name: "Buyer",
         phone: "+44123456789",
+        address: "خیابان نمونه، پلاک ۱۲",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
         idempotencyKey: "order-intent-key-000004",
         termsVersion: "storefront-direct-settlement-v1",
@@ -242,6 +251,30 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("requires a delivery phone and address before writing a storefront order", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const common = {
+      name: "Buyer",
+      items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
+      idempotencyKey: "order-intent-key-000007",
+      termsVersion: "storefront-direct-settlement-v1",
+      termsAccepted: true,
+      shareContactWithSeller: true
+    };
+    const missingAddress = await request(app).post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir").send({ ...common, phone: "+44123456789" });
+    const missingPhone = await request(app).post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir").send({ ...common, address: "خیابان نمونه، پلاک ۱۲" });
+
+    expect(missingAddress.status).toBe(400);
+    expect(missingPhone.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("returns the original order id for an idempotent replay", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
@@ -257,6 +290,7 @@ describe("RINOVYX public storefront host routing", () => {
       .send({
         name: "Buyer",
         phone: "+44123456789",
+        address: "خیابان نمونه، پلاک ۱۲",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
         idempotencyKey: "order-intent-key-000003",
         termsVersion: "storefront-direct-settlement-v1",
@@ -280,6 +314,7 @@ describe("RINOVYX public storefront host routing", () => {
       .send({
         name: "Buyer",
         phone: "+44123456789",
+        address: "خیابان نمونه، پلاک ۱۲",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
         idempotencyKey: "order-intent-key-000002",
         termsVersion: "storefront-direct-settlement-v1",

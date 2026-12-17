@@ -419,6 +419,13 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           <div class="mvp-list" id="order-case-list"></div>
           <p class="form-status" id="order-case-status" role="status"></p>
         </article>
+        <article class="panel" id="order-shipping-panel" hidden>
+          <div class="section-head"><h3>اطلاعات ارسال سفارش</h3><span id="order-shipping-order"></span></div>
+          <div class="panel-sub">این اطلاعات فقط برای ارسال همین سفارش نمایش داده می‌شود و در سوابق عمومی مشتری ذخیره نمی‌شود.</div>
+          <div class="mvp-list" id="order-shipping-list"></div>
+          <p class="form-status" id="order-shipping-status" role="status"></p>
+          <button class="action-button" type="button" id="order-shipping-close">بستن اطلاعات ارسال</button>
+        </article>
       </section>
       <section id="commission-workflow" aria-labelledby="commission-workflow-title">
         <div class="section-head"><h2 id="commission-workflow-title">صورتحساب پورسانت</h2><span>نمایش مبالغ ثبت‌شده و وضعیت تسویه</span></div>
@@ -657,6 +664,9 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     values.forEach(value=>{const option=document.createElement("option");option.value=value.id;option.textContent=labelOf(value);node.append(option);});
   }
   async function loadMvpData(tenantId, generation) {
+    $("order-shipping-panel").hidden=true;
+    $("order-shipping-list").textContent="";
+    setFormStatus("order-shipping-status","","");
     try {
       const query="?tenantId="+encodeURIComponent(tenantId);
       const [p,c,f,o]=await Promise.all([
@@ -813,7 +823,41 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     }
   }
 
-  function renderMvpData() {
+  async function loadOrderShippingDetails(orderId) {
+    const tenantId=selectedTenantId;
+    const generation=requestGeneration;
+    if(!tenantId)return;
+    const panel=$("order-shipping-panel");
+    const list=$("order-shipping-list");
+    panel.hidden=false;
+    $("order-shipping-order").textContent="سفارش "+orderId.slice(0,8);
+    list.textContent="";
+    setFormStatus("order-shipping-status","در حال دریافت اطلاعات ارسال…");
+    try {
+      const result=await api("/store/orders/"+encodeURIComponent(orderId)+"/shipping-details?tenantId="+encodeURIComponent(tenantId));
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
+      const details=result.shippingDetails;
+      if(!details||typeof details.name!=="string"||typeof details.phone!=="string"||typeof details.address!=="string"){
+        throw new Error("shipping_details_unavailable");
+      }
+      const detail=[details.name,details.phone,details.address,details.postalCode?"کد پستی: "+details.postalCode:""].filter(Boolean).join(" · ");
+      makeRow(list,"گیرنده سفارش",detail,[]);
+      setFormStatus("order-shipping-status","اطلاعات ارسال فقط برای تکمیل این سفارش نمایش داده شد.","success");
+      panel.scrollIntoView({behavior:"smooth",block:"start"});
+    } catch {
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
+      showEmpty(list,"اطلاعات ارسال در دسترس نیست","مجوز لازم، رضایت خریدار یا اتصال سرویس را بررسی کنید.");
+      setFormStatus("order-shipping-status","دریافت اطلاعات ارسال انجام نشد.","error");
+    }
+  }
+
+  $("order-shipping-close").addEventListener("click",()=>{
+    $("order-shipping-panel").hidden=true;
+    $("order-shipping-list").textContent="";
+    setFormStatus("order-shipping-status","","");
+  });
+
+    function renderMvpData() {
     const canUpdateProducts=hasSelectedCapability("canUpdateProducts");
     const canUpdateCustomers=hasSelectedCapability("canUpdateCustomers");
     const canManageFollowUps=hasSelectedCapability("canManageFollowUps");
@@ -1036,6 +1080,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           catch{setFormStatus("followup-status","لغو پیگیری انجام نشد.","error");}
         }}
       ] : []);});
+    $("order-shipping-panel").hidden=true;$("order-shipping-list").textContent="";
     const orderList=$("order-list");orderList.textContent="";
     if(!orders.length)showEmpty(orderList,"سفارشی ثبت نشده است","پس از ثبت سفارش، پیش‌نویس اینجا نمایش داده می‌شود.");
     const orderLabels={draft:"پیش‌نویس",confirmed:"تأییدشده",fulfilled:"تکمیل‌شده",cancelled:"لغوشده"};
@@ -1052,6 +1097,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         catch{setFormStatus("order-status","تغییر مرحله آماده‌سازی یا ارسال انجام نشد.","error");}
       }});
       if(canReadOrders && item.orderOrigin==="storefront")actions.push({label:"پرونده‌های خریدار",run:async()=>{await loadOrderCases(item.orderId);}});
+      if(canUpdateOrders && item.orderOrigin==="storefront")actions.push({label:"اطلاعات ارسال",run:async()=>{await loadOrderShippingDetails(item.orderId);}});
       if(canCancelOrders && (item.status==="draft"||item.status==="confirmed"))actions.push({label:"لغو سفارش",run:async()=>{
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/cancel?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","لغو سفارش انجام نشد.","error");}
