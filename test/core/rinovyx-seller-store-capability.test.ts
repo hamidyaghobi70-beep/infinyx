@@ -327,6 +327,31 @@ describe("RINOVYX Core seller-store capability", () => {
     await core.stop();
   });
 
+  it("reads currency and active product capacity under the tenant lock", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database();
+
+    const result = await withTenantTransaction(
+      db.pool,
+      principal,
+      "tenant-a",
+      transaction => capability.port.readProductCreationContext(transaction, principal)
+    );
+
+    expect(result).toEqual({
+      currency_code: "IRR",
+      currency_minor_unit_exponent: 0,
+      active_product_count: 2
+    });
+    expect(db.calls.some(call => call.sql.includes("FROM tenants WHERE id = $1 FOR UPDATE"))).toBe(true);
+    expect(db.calls.some(call => call.sql.includes("count(*) AS active_count FROM products"))).toBe(true);
+    await core.stop();
+  });
+
   it("reads product currency precision through the live tenant capability", async () => {
     const core = new CoreEngine();
     const capability = createRinovyxSellerStoreCapability();
