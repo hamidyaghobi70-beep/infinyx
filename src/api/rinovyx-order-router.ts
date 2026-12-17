@@ -712,15 +712,9 @@ export function createRinovyxOrderRouter(
         permission: action === "cancel" ? "order.cancel" : "order.update",
         audit: { sink: auditSink, correlationId },
         execute: async tx => {
-          if (action === "fulfill" && !orderStateTransitionCapability) {
-            const fulfillment = await tx.query<{ status: OrderStatus; fulfillment_status: string }>(
-              "SELECT status, fulfillment_status FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE",
-              [tenantId, orderId]
-            );
-            const current = fulfillment[0];
-            if (!current || current.fulfillment_status !== "completed") return "not_transitionable" as const;
-            if (current.status === "fulfilled") return "updated" as const;
-          }
+          // Canonical status transitions must be owned by the running Core.
+          // Fail closed before inventory or financial side effects if it is absent.
+          if (!orderStateTransitionCapability) return "core_unavailable" as const;
           if (action === "confirm") {
             const locked = await tx.query<{
               status: OrderStatus; subtotal_minor_units: string; total_minor_units: string;
@@ -855,21 +849,8 @@ export function createRinovyxOrderRouter(
               }
             }
           }
-          if (orderStateTransitionCapability) {
-            const result = await orderStateTransitionCapability.transitionOrder(tx, principal, orderId, action);
-            if (result !== "updated") return result;
-          } else {
-            const column = action === "confirm" ? "confirmed_at" : action === "fulfill" ? "fulfilled_at" : "cancelled_at";
-            const from = action === "confirm" ? ["draft"] : action === "fulfill" ? ["confirmed"] : ["draft", "confirmed"];
-            const rows = await tx.query<{ order_id: string }>(
-              `UPDATE orders SET status = $1, ${column} = now(), updated_at = now()
-                WHERE tenant_id = $2 AND order_id = $3::uuid AND status = ANY($4::text[])
-                RETURNING order_id::text AS order_id`,
-              [action === "confirm" ? "confirmed" : action === "fulfill" ? "fulfilled" : "cancelled",
-               tenantId, orderId, from]
-            );
-            if (rows.length !== 1) return "not_transitionable" as const;
-          }
+          const result = await orderStateTransitionCapability.transitionOrder(tx, principal, orderId, action);
+          if (result !== "updated") return result;
           await recordSecurityAuditEvent(auditSink, {
             type: "privileged.action", outcome: "succeeded", correlationId,
             actorUserId: principal.userId, tenantId, resourceType: "order", resourceId: orderId
@@ -884,6 +865,7 @@ export function createRinovyxOrderRouter(
         else if (result === "insufficient_stock") response.status(409).json({ error: "insufficient_stock" });
         else if (result === "financial_scope_ack_required") response.status(409).json({ error: "financial_scope_ack_required" });
         else if (result === "not_transitionable") response.status(409).json({ error: "order_transition_not_allowed" });
+        else if (result === "core_unavailable") response.status(503).json({ error: "order_core_unavailable" });
         else response.status(200).json({ status: action === "confirm" ? "confirmed" : action === "fulfill" ? "fulfilled" : "cancelled" });
       }).catch(error => fail(response, error));
     };
