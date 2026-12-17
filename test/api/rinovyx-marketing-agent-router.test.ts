@@ -344,8 +344,8 @@ describe("RINOVYX marketing agent API boundary", () => {
         .set("Idempotency-Key", "draft-test-" + randomUUID())
         .send({ productId, channel: "instagram", character });
       expect(response.status).toBe(200);
-      expect(response.body.draft.character).toBe("hanieh");
-      expect(response.body.draft.characterName).toBe("هانیه");
+      expect(response.body.draft.character).toBe("rina");
+      expect(response.body.draft.characterName).toBe("رینا");
     }
   });
 
