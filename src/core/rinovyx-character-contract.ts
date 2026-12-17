@@ -9,7 +9,8 @@ export type RinovyxCharacterId = typeof RINOVYX_CHARACTER_IDS[number];
 export interface RinovyxCharacterProfile {
   readonly id: RinovyxCharacterId;
   readonly displayName: "حمید" | "هانیه" | "رینا";
-  readonly purpose: "advisor" | "marketing" | "conversation" | "deferred";\n  readonly release: "v1" | "later";
+  readonly purpose: "advisor" | "marketing" | "conversation" | "deferred";
+  readonly release: "v1" | "later";
   readonly voice: string;
   readonly permittedProductDomains: readonly string[];
   readonly prohibitedActions: readonly string[];
@@ -33,6 +34,7 @@ const CHARACTER_PROFILES: Record<RinovyxCharacterId, RinovyxCharacterProfile> = 
     id: "hamid",
     displayName: "حمید",
     purpose: "advisor",
+    release: "later",
     voice: "تحلیلی، دقیق، مستقیم و مبتنی بر شواهد؛ ریسک‌ها و فرض‌های نامطمئن را روشن بیان می‌کند.",
     permittedProductDomains: Object.freeze(["technical-guidance", "structured-decisions", "general-assistance"]),
     prohibitedActions: SHARED_PROHIBITIONS,
@@ -42,9 +44,10 @@ const CHARACTER_PROFILES: Record<RinovyxCharacterId, RinovyxCharacterProfile> = 
   hanieh: Object.freeze({
     id: "hanieh",
     displayName: "هانیه",
-    purpose: "marketing",
-    voice: "خلاق، روشن و مسئولانه؛ فقط از اطلاعات واقعی محصول برای تولید محتوای بازاریابی استفاده می‌کند.",
-    permittedProductDomains: Object.freeze(["bounded-product-marketing", "seller-content"]),
+    purpose: "deferred",
+    release: "later",
+    voice: "هویت محفوظ برای نسخه‌های بعدی؛ در V1 به‌عنوان عامل بازاریابی فعال نمی‌شود.",
+    permittedProductDomains: Object.freeze(["future-character-capabilities"]),
     prohibitedActions: SHARED_PROHIBITIONS,
     authorization: "authenticated-host-only",
     virtualDisclosure: VIRTUAL_DISCLOSURE
@@ -52,9 +55,10 @@ const CHARACTER_PROFILES: Record<RinovyxCharacterId, RinovyxCharacterProfile> = 
   rina: Object.freeze({
     id: "rina",
     displayName: "رینا",
-    purpose: "conversation",
-    voice: "صبور، روشن و همراه؛ راهنمایی عمومی ارائه می‌کند و محدودیت‌هایش را شفاف می‌گوید.",
-    permittedProductDomains: Object.freeze(["general-conversation", "general-guidance", "product-discovery"]),
+    purpose: "marketing",
+    release: "v1",
+    voice: "بازاریاب حرفه‌ای، دقیق و خلاق؛ ویژگی‌های واقعی محصول را به پیام فروش روشن و مسئولانه تبدیل می‌کند.",
+    permittedProductDomains: Object.freeze(["bounded-product-marketing", "seller-content"]),
     prohibitedActions: SHARED_PROHIBITIONS,
     authorization: "authenticated-host-only",
     virtualDisclosure: VIRTUAL_DISCLOSURE
