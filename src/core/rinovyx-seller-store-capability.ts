@@ -161,8 +161,9 @@ export interface RinovyxSellerStoreCapabilityPort {
     transaction: TenantTransaction,
     principal: AuthenticatedPrincipal,
     productId: string,
-    archived: boolean
-  ): Promise<boolean>;
+    archived: boolean,
+    activeProductLimit: number
+  ): Promise<"not_found" | "capacity_reached" | "updated">;
   /**
    * Update only explicitly supported product fields inside the caller's
    * already-authorized tenant transaction.
@@ -471,15 +472,36 @@ export function createRinovyxSellerStoreCapability(): {
       transaction: TenantTransaction,
       principal: AuthenticatedPrincipal,
       productId: string,
-      archived: boolean
+      archived: boolean,
+      activeProductLimit: number
     ) {
       if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
       const context = getTenantTransactionContext(transaction, principal);
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(productId)) {
         throw new TypeError("productId must be a UUID.");
       }
-      if (typeof archived !== "boolean") {
-        throw new TypeError("archived must be a boolean.");
+      if (typeof archived !== "boolean" || !Number.isSafeInteger(activeProductLimit) || activeProductLimit < 1) {
+        throw new TypeError("Archive state or product limit is invalid.");
+      }
+      const stores = await transaction.query<{ id: string }>(
+        "SELECT id FROM tenants WHERE id = $1 FOR UPDATE", [context.tenantId]
+      );
+      if (stores.length !== 1) return "not_found" as const;
+      const current = await transaction.query<{ archived_at: Date | string | null }>(
+        `SELECT archived_at FROM products
+          WHERE tenant_id = $1 AND product_id = $2::uuid
+          FOR UPDATE`,
+        [context.tenantId, productId]
+      );
+      if (current.length !== 1) return "not_found" as const;
+      if (!archived && current[0]!.archived_at !== null) {
+        const products = await transaction.query<{ active_count: number | string }>(
+          "SELECT count(*)::int AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
+          [context.tenantId]
+        );
+        const activeCount = Number(products[0]?.active_count ?? 0);
+        if (!Number.isSafeInteger(activeCount) || activeCount < 0) throw new TenantPersistenceError();
+        if (activeCount >= activeProductLimit) return "capacity_reached" as const;
       }
       const rows = await transaction.query<{ product_id: string }>(
         `UPDATE products
@@ -490,7 +512,7 @@ export function createRinovyxSellerStoreCapability(): {
         RETURNING product_id::text AS product_id`,
         [archived, context.tenantId, productId]
       );
-      return rows.length === 1;
+      return rows.length === 1 ? "updated" as const : "not_found" as const;
     },
     async updateProduct(
       transaction: TenantTransaction,
