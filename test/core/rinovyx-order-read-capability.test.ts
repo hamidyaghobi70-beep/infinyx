@@ -60,6 +60,11 @@ function database() {
   const client: TenantSqlClient = {
     async query<Row>(sql: string, values?: readonly unknown[]): Promise<SqlQueryResult<Row>> {
       calls.push({ sql, values });
+      if (sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext")) {
+        return { rows: [{
+          contact: { name: "encrypted-name", phone: "encrypted-phone" }
+        } as Row], rowCount: 1 };
+      }
       if (sql.includes("rinovyx_get_storefront_buyer_shipping_details_ciphertext")) {
         return { rows: [{
           shipping: {
@@ -171,6 +176,34 @@ describe("RINOVYX Core order-read capability", () => {
     )).rejects.toThrow("Order status is invalid.");
     expect(db.releaseCount).toBe(2);
     await core.stop();
+  });
+
+  it("reads provenance-gated buyer contact ciphertext through Core", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxOrderReadCapability();
+    registerModules(core, capability);
+    const db = database();
+
+    await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.readBuyerContact(tx, principal, orderId)
+    )).rejects.toBeInstanceOf(RinovyxOrderReadCapabilityUnavailableError);
+
+    await core.initialize();
+    await core.start();
+    const contact = await withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.readBuyerContact(tx, principal, orderId)
+    );
+
+    expect(contact).toEqual({ name: "encrypted-name", phone: "encrypted-phone" });
+    const query = db.calls.find(call => call.sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext"));
+    expect(query?.values).toEqual(["tenant-a", orderId]);
+    expect(db.calls.some(call => call.sql.includes("FROM rinovyx_private_buyer_contacts"))).toBe(false);
+    expect(db.releaseCount).toBe(2);
+
+    await core.stop();
+    await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.readBuyerContact(tx, principal, orderId)
+    )).rejects.toBeInstanceOf(RinovyxOrderReadCapabilityUnavailableError);
   });
 
   it("reads consented shipping ciphertext through Core without widening the contact payload", async () => {

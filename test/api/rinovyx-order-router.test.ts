@@ -352,7 +352,9 @@ describe("RINOVYX Order API boundary", () => {
   it("allows an authorized manager to read buyer contact without caching the decrypted response", async () => {
     process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = buyerContactTestKey;
     const { pool, calls } = createBuyerContactPool("manager");
-    const app = await appWithPool(pool);
+    const capability = createRinovyxOrderReadCapability();
+    await capability.module.start();
+    const app = await appWithPool(pool, capability.port);
     const response = await request(app)
       .get(`/store/orders/${buyerContactOrderId}/buyer-contact`)
       .query({ tenantId });
@@ -401,10 +403,16 @@ describe("RINOVYX Order API boundary", () => {
     const response = await request(app)
       .get(`/store/orders/${buyerContactOrderId}/shipping-details`)
       .query({ tenantId });
+    const contactResponse = await request(app)
+      .get(`/store/orders/${buyerContactOrderId}/buyer-contact`)
+      .query({ tenantId });
 
     expect(response.status).toBe(503);
     expect(response.body).toEqual({ error: "order_read_capability_unavailable" });
+    expect(contactResponse.status).toBe(503);
+    expect(contactResponse.body).toEqual({ error: "order_read_capability_unavailable" });
     expect(calls.some(sql => sql.includes("rinovyx_get_storefront_buyer_shipping_details_ciphertext"))).toBe(false);
+    expect(calls.some(sql => sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext"))).toBe(false);
   });
 
   it.each(["editor", "viewer"])("denies %s shipping-details access before reading ciphertext", async role => {
