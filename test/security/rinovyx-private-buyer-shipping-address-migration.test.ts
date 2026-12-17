@@ -30,6 +30,10 @@ describe("RINOVYX private buyer shipping address migration 100", () => {
     expect(sql).toContain("orders.acquisition_actor_snapshot = 'seller'");
     expect(sql).toContain("orders.acquisition_evidence_id_snapshot IS NOT NULL");
     expect(sql).toContain("orders.acquisition_recorded_at_snapshot IS NOT NULL");
+    const contactStart = sql.indexOf("CREATE OR REPLACE FUNCTION public.rinovyx_get_storefront_buyer_contact_ciphertext");
+    const contactBlock = sql.slice(contactStart, sql.indexOf("$function$;", contactStart));
+    expect(contactBlock).not.toContain("buyer_email_ciphertext");
+    expect(contactBlock).not.toContain("buyer_notes_ciphertext");
     expect(sql).toContain("buyer_shipping_details_shared_at IS NOT NULL");
     expect(sql).toContain("NEW.buyer_shipping_details_shared_at := clock_timestamp()");
     expect(sql).toContain("a_rinovyx_set_storefront_shipping_details_consent");
