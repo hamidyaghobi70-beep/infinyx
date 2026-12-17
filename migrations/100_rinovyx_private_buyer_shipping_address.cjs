@@ -3,7 +3,7 @@ exports.shorthands = undefined;
 /**
  * Adds encrypted delivery address fields to storefront buyer contacts.
  * Plaintext address and postal code are never written to seller-visible rows.
- * Disclosure remains behind the existing seller-owned acquisition gate.
+ * Shipping disclosure uses explicit per-order consent; optional contact disclosure remains provenance-gated.
  */
 exports.up = pgm => {
   pgm.sql(`
