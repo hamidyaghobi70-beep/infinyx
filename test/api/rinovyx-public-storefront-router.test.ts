@@ -251,6 +251,30 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("requires a delivery phone and address before writing a storefront order", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const common = {
+      name: "Buyer",
+      items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
+      idempotencyKey: "order-intent-key-000007",
+      termsVersion: "storefront-direct-settlement-v1",
+      termsAccepted: true,
+      shareContactWithSeller: true
+    };
+    const missingAddress = await request(app).post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir").send({ ...common, phone: "+44123456789" });
+    const missingPhone = await request(app).post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir").send({ ...common, address: "خیابان نمونه، پلاک ۱۲" });
+
+    expect(missingAddress.status).toBe(400);
+    expect(missingPhone.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("returns the original order id for an idempotent replay", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
