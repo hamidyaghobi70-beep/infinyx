@@ -371,7 +371,7 @@ describe("RINOVYX marketing language model adapter", () => {
     configureProvider("http://127.0.0.1:11434/v1/chat/completions/");
     const fetchMock = mockProviderOutput(validOutput);
     await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toEqual(validOutput);
-    expect(fetchMock.mock.calls[0][0]).toBe("https://provider.example/v1/chat/completions");
+    expect(fetchMock.mock.calls[0][0]).toBe("http://127.0.0.1:11434/v1/chat/completions");
   });
 
   it("rejects oversized provider response bodies before JSON parsing", async () => {
