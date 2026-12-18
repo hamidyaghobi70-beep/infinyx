@@ -1,6 +1,6 @@
 # Qwen model integration through Neon AI Gateway
 
-Status: integration contract only. This document does not claim that INFINYX has a working runtime adapter or that a live model request has succeeded.
+Status: a server-side Neon AI Gateway client and authenticated `/api/chat` route have been added on the integration branch. Live connectivity and the target model's availability have not yet been verified.
 
 ## Target architecture
 
@@ -61,14 +61,14 @@ Neon AI Gateway availability depends on the Neon project's region and the accoun
 - [ ] Confirm the INFINYX test environment is linked to the intended Neon branch.
 - [ ] Confirm the branch-specific `NEON_AI_GATEWAY_BASE_URL` and `NEON_AI_GATEWAY_TOKEN` exist in deployment secrets; do not paste the token into GitHub issues or source files.
 - [ ] Query `/v1/models` and confirm the exact Qwen3-4B ID is enabled. If it is not present, stop and choose an explicitly available model only after reviewing the catalog.
-- [ ] Implement the adapter in the actual application runtime.
-- [ ] Add mocked tests for catalog selection, request mapping, timeout, disabled model, gateway errors, and secret redaction.
+- [x] Implement the server-side adapter and authenticated `/api/chat` route on the integration branch.
+- [x] Add mocked tests for catalog selection, request mapping, HTTPS enforcement, disabled-model rejection, and message validation.
 - [ ] Run typecheck, unit tests, and a non-production Neon smoke test.
 - [ ] Switch the primary model only after a successful live response; retain T4 fallback during rollout.
 
 ## Current repository status
 
-At the time of this document revision, repository search identified the Neon migration-validation workflow but did not identify an existing LLM adapter or a confirmed application entry point. This file is an implementation contract, not a claim that the model is already connected to INFINYX.
+The integration branch now includes `src/providers/neon-ai-gateway.ts`, `src/server.ts`, `/api/chat`, a health endpoint, fail-closed JWT authentication, request rate limiting, an environment template, and unit tests. The configured model must still be confirmed in the target branch's `/v1/models` catalog, and the live Neon request plus CI/build must pass before activation.
 
 ## Upstream references
 
