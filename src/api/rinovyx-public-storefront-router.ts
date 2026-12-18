@@ -24,6 +24,7 @@ interface PublicStorefrontRow {
 type PrivateReceiptStorage = ReturnType<typeof createPrivateObjectStorage>;
 interface PublicStorefrontRouterOptions {
   readonly receiptStorage?: PrivateReceiptStorage | null;
+  readonly productImageStorage?: PrivateReceiptStorage | null;
   readonly fetcher?: typeof fetch;
 }
 
@@ -34,6 +35,29 @@ function detectReceiptContentType(bytes: Buffer): string | null {
   if (bytes.length >= 5 && bytes.toString("ascii", 0, 5) === "%PDF-") return "application/pdf";
   return null;
 }
+async function readBoundedPrivateProductImageResponse(objectResponse: Response, expectedBytes: number): Promise<Buffer> {
+  if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 1 || expectedBytes > 5 * 1024 * 1024) throw new Error("Private product image size is outside the permitted range.");
+  const reader = objectResponse.body?.getReader();
+  if (!reader) throw new Error("Private product image response has no body.");
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const result = await reader.read();
+      if (result.done) break;
+      const chunk = Buffer.from(result.value);
+      totalBytes += chunk.length;
+      if (totalBytes > expectedBytes || totalBytes > 5 * 1024 * 1024) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error("Private product image response exceeded its declared size.");
+      }
+      chunks.push(chunk);
+    }
+  } finally { reader.releaseLock(); }
+  if (totalBytes !== expectedBytes) throw new Error("Private product image response size mismatch.");
+  return Buffer.concat(chunks, totalBytes);
+}
+
 
 /**
  * Public read-only storefront lookup. The database function returns only
@@ -52,6 +76,17 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     if (config) {
       try { receiptStorage = createPrivateObjectStorage(config); }
       catch { receiptStorage = null; }
+    }
+  }
+  let productImageStorage = options.productImageStorage;
+  if (productImageStorage === undefined) {
+    productImageStorage = null;
+    if (process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED === "true") {
+      const config = readPrivateObjectStorageConfig();
+      if (config) {
+        try { productImageStorage = createPrivateObjectStorage(config); }
+        catch { productImageStorage = null; }
+      }
     }
   }
   // Token-protected public endpoints get tighter per-IP budgets than the
@@ -78,6 +113,13 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     standardHeaders: true,
     legacyHeaders: false,
     handler: (_request, response) => response.status(429).json({ error: "order_intent_rate_limited" })
+  });
+  const publicProductImageRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 120,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_request, response) => response.status(429).json({ error: "product_image_rate_limited" })
   });
 
   const attributionProofRateLimit = rateLimit({
@@ -304,6 +346,67 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     }).catch(() => {
       response.status(503).json({ error: "storefront_unavailable" });
     });
+  });
+
+  // Stream a seller image publicly only while its storefront and product remain published.
+  // The storage bucket remains private and its signed URL is never returned to the client.
+  router.get("/api/public/storefront/products/:productId/image", publicProductImageRateLimit, (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("Vary", "Host");
+    const slug = resolveRinovyxStorefrontSlug(request.get("host"), process.env.RINOVYX_BASE_DOMAIN);
+    const productId = request.params.productId;
+    if (!slug || typeof productId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(productId)) {
+      response.status(404).json({ error: "product_image_not_found" });
+      return;
+    }
+    const storage = productImageStorage;
+    if (!storage) { response.status(503).json({ error: "public_product_image_unavailable" }); return; }
+    void pool.query<{ object_key: string; content_type: string; byte_size: number | string; sha256: Buffer }>(
+      `SELECT image.object_key, image.content_type, image.byte_size, image.sha256
+         FROM tenants store
+         JOIN products product ON product.tenant_id = store.id
+         JOIN rinovyx_private_product_images image
+           ON image.tenant_id = product.tenant_id AND image.product_id = product.product_id
+        WHERE store.storefront_slug = $1
+          AND store.storefront_status = 'published'
+          AND product.product_id = $2::uuid
+          AND product.archived_at IS NULL
+          AND product.availability_status IN ('active', 'out_of_stock')
+        LIMIT 1`,
+      [slug, productId]
+    ).then(async result => {
+      const image = result.rows[0];
+      if (!image) { response.status(404).json({ error: "product_image_not_found" }); return; }
+      const expectedBytes = Number(image.byte_size);
+      if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 1 || expectedBytes > 5 * 1024 * 1024 ||
+          !["image/jpeg", "image/png", "image/webp"].includes(image.content_type) ||
+          !Buffer.isBuffer(image.sha256) || image.sha256.length !== 32) {
+        response.status(503).json({ error: "public_product_image_unavailable" }); return;
+      }
+      try {
+        const signed = storage.createDownloadUrl(image.object_key, 60);
+        const objectResponse = await fetcher(signed.url, { method: "GET", redirect: "error", signal: AbortSignal.timeout(10_000) });
+        if (!objectResponse.ok) throw new Error("Private product image read failed.");
+        const storedLength = Number(objectResponse.headers.get("content-length"));
+        const storedType = (objectResponse.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+        if (storedLength !== expectedBytes || storedType !== image.content_type) throw new Error("Private product image metadata mismatch.");
+        const bytes = await readBoundedPrivateProductImageResponse(objectResponse, expectedBytes);
+        if (!createHash("sha256").update(bytes).digest().equals(image.sha256) ||
+            detectReceiptContentType(bytes) !== image.content_type) throw new Error("Private product image integrity check failed.");
+        response.status(200);
+        response.setHeader("Content-Type", image.content_type);
+        response.setHeader("Content-Length", String(bytes.length));
+        response.setHeader("Content-Disposition", 'inline; filename="product-image"');
+        response.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+        response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+        response.send(bytes);
+      } catch {
+        response.status(503).json({ error: "public_product_image_unavailable" });
+      }
+    }).catch(() => response.status(503).json({ error: "public_product_image_unavailable" }));
   });
 
 
