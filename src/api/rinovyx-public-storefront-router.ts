@@ -178,7 +178,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     }).join("");
     const description = escapeHtml(storefront.businessDescription);
     const storeName = escapeHtml(storefront.name);
-    return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><title>${storeName} | فروشگاه RINOVYX</title><style>*{box-sizing:border-box}body{margin:0;background:#f7f5fc;color:#17152b;font-family:Tahoma,Arial,sans-serif}.hero{background:#32105f;color:white;padding:38px 20px;text-align:center}.hero h1{margin:0 0 12px;font-size:30px}.hero p{margin:0;line-height:1.9;color:#eee5ff}.wrap{max-width:980px;margin:28px auto;padding:0 16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.product,.checkout{background:white;border:1px solid #e7e0f2;border-radius:16px;padding:18px;box-shadow:0 8px 26px #2410440d}.product h2{font-size:18px}.product-image{display:block;width:100%;max-height:300px;aspect-ratio:4/3;object-fit:contain;border-radius:12px;margin-bottom:12px;background:#f7f5fc}.product-image[hidden]{display:none}.product p{min-height:42px;color:#625b70;line-height:1.7}.product strong{display:block;margin:14px 0;color:#32105f}.product button,form button{border:0;border-radius:10px;padding:12px 16px;background:#32105f;color:white;font-weight:bold;cursor:pointer}.pick{display:flex;align-items:center;gap:8px;margin-top:12px}.pick input,input[type=checkbox]{width:auto}.checkout{margin-top:24px}.checkout h2{margin-top:0}label{display:block;margin:12px 0 6px}input,textarea{width:100%;padding:12px;border:1px solid #d8cde7;border-radius:9px;font:inherit}#message{margin-top:14px;line-height:1.8}.empty{color:#777}.privacy{max-width:980px;margin:18px auto;padding:16px;border:1px solid #d8cde7;border-radius:14px;background:#fff;line-height:1.8}.privacy button{margin:8px 8px 0 0;padding:9px 14px;border:0;border-radius:8px;background:#32105f;color:#fff;cursor:pointer}.privacy button.secondary{background:#e9e3f2;color:#32105f}.privacy-settings{display:block;margin:14px auto;padding:8px 12px;border:1px solid #d8cde7;border-radius:8px;background:#fff;color:#32105f;cursor:pointer}</style><header class="hero"><h1>${storeName}</h1><p>${description}</p></header><aside class="privacy" id="privacy-consent" hidden role="dialog" aria-label="تنظیمات حریم خصوصی"><strong>تنظیمات حریم خصوصی</strong><p>برای اندازه‌گیری آمار بازدید و شناخت مسیر ورود مشتری، می‌توانیم یک شناسه مستعار روی همین مرورگر نگه داریم. بدون رضایت شما هیچ رویداد تحلیلی ثبت نمی‌شود.</p><button id="privacy-accept" type="button">موافقت با تحلیل بازدید</button><button id="privacy-reject" class="secondary" type="button">عدم موافقت</button></aside><main class="wrap"><section class="grid">${cards || '<p class="empty">فعلاً محصول فعالی در این فروشگاه ثبت نشده است.</p>'}</section><section class="checkout"><h2>ثبت درخواست خرید مستقیم از فروشنده</h2><p>این فرم فقط درخواست شما را برای فروشنده ثبت می‌کند؛ پرداختی انجام نمی‌شود و RINOVYX هیچ وجهی دریافت یا پردازش نمی‌کند. پس از بررسی درخواست، فروشنده برای هماهنگی خرید با شما ارتباط می‌گیرد. مبلغ کالا را مستقیماً به فروشنده می‌پردازید.</p><p>با انتخاب گزینه مربوط، اجازه می‌دهید نام، شماره تماس و نشانی تحویل فقط برای ارسال همین سفارش در اختیار فروشنده قرار گیرد. ایمیل و یادداشت‌های خصوصی برای ارسال لازم نیستند و جداگانه محافظت می‌شوند. فروشنده مسئول قیمت نهایی، دریافت وجه، تأیید پرداخت، ارسال، مرجوعی و پاسخ‌گویی درباره محصول است.</p><form id="order-intent-form"><label>نام و نام خانوادگی<input name="name" autocomplete="name" maxlength="160" required></label><label>شماره تماس<input name="phone" type="tel" autocomplete="tel" maxlength="32" required></label><label>ایمیل<input name="email" type="email" autocomplete="email" maxlength="254"></label><label>نشانی کامل تحویل<textarea name="address" autocomplete="street-address" maxlength="1000" rows="3" required></textarea></label><label>کد پستی (اختیاری)<input name="postalCode" inputmode="numeric" autocomplete="postal-code" maxlength="10" pattern="[0-9]{10}"></label><label>توضیحات اختیاری<textarea name="notes" maxlength="1000" rows="3"></textarea></label><label><input id="direct-terms" type="checkbox" required> می‌پذیرم که این فرم فقط درخواست خرید است و پرداخت مستقیماً به فروشنده انجام می‌شود.</label><label><input id="contact-share" type="checkbox" required> با اشتراک‌گذاری نام، شماره تماس و نشانی تحویل من فقط برای ارسال همین سفارش موافقم.</label><button type="submit">ارسال درخواست به فروشنده</button><p id="message" role="status" aria-live="polite"></p></form><small>برای هماهنگی ارسال، واردکردن شماره تماس و نشانی تحویل الزامی است. هیچ اطلاعات کارت، رمز یا رسید پرداختی وارد نکنید.</small></section><button id="privacy-settings" class="privacy-settings" type="button">تنظیمات حریم خصوصی</button></main><script>
+    return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><title>${storeName} | فروشگاه RINOVYX</title><style>*{box-sizing:border-box}body{margin:0;background:#f7f5fc;color:#17152b;font-family:Tahoma,Arial,sans-serif}.hero{background:#32105f;color:white;padding:38px 20px;text-align:center}.hero h1{margin:0 0 12px;font-size:30px}.hero p{margin:0;line-height:1.9;color:#eee5ff}.wrap{max-width:980px;margin:28px auto;padding:0 16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.product,.checkout{background:white;border:1px solid #e7e0f2;border-radius:16px;padding:18px;box-shadow:0 8px 26px #2410440d}.product h2{font-size:18px}.product-image{display:block;width:100%;max-height:300px;aspect-ratio:4/3;object-fit:contain;border-radius:12px;margin-bottom:12px;background:#f7f5fc}.product-image[hidden]{display:none}.product p{min-height:42px;color:#625b70;line-height:1.7}.product strong{display:block;margin:14px 0;color:#32105f}.product button,form button{border:0;border-radius:10px;padding:12px 16px;background:#32105f;color:white;font-weight:bold;cursor:pointer}.pick{display:flex;align-items:center;gap:8px;margin-top:12px}.pick input,input[type=checkbox]{width:auto}.reviews{margin-top:24px;background:white;border:1px solid #e7e0f2;border-radius:16px;padding:18px}.review-card{padding:14px 0;border-bottom:1px solid #eee8f5}.review-card:last-child{border-bottom:0}.review-meta{color:#625b70;font-size:13px}.review-score{line-height:1.9;color:#32105f}.review-response{margin:10px 0 0;padding:10px;border-right:3px solid #8a63b8;background:#f7f3fc}.checkout{margin-top:24px}.checkout h2{margin-top:0}label{display:block;margin:12px 0 6px}input,textarea{width:100%;padding:12px;border:1px solid #d8cde7;border-radius:9px;font:inherit}#message{margin-top:14px;line-height:1.8}.empty{color:#777}.privacy{max-width:980px;margin:18px auto;padding:16px;border:1px solid #d8cde7;border-radius:14px;background:#fff;line-height:1.8}.privacy button{margin:8px 8px 0 0;padding:9px 14px;border:0;border-radius:8px;background:#32105f;color:#fff;cursor:pointer}.privacy button.secondary{background:#e9e3f2;color:#32105f}.privacy-settings{display:block;margin:14px auto;padding:8px 12px;border:1px solid #d8cde7;border-radius:8px;background:#fff;color:#32105f;cursor:pointer}</style><header class="hero"><h1>${storeName}</h1><p>${description}</p></header><aside class="privacy" id="privacy-consent" hidden role="dialog" aria-label="تنظیمات حریم خصوصی"><strong>تنظیمات حریم خصوصی</strong><p>برای اندازه‌گیری آمار بازدید و شناخت مسیر ورود مشتری، می‌توانیم یک شناسه مستعار روی همین مرورگر نگه داریم. بدون رضایت شما هیچ رویداد تحلیلی ثبت نمی‌شود.</p><button id="privacy-accept" type="button">موافقت با تحلیل بازدید</button><button id="privacy-reject" class="secondary" type="button">عدم موافقت</button></aside><main class="wrap"><section class="grid">${cards || '<p class="empty">فعلاً محصول فعالی در این فروشگاه ثبت نشده است.</p>'}</section><section class="reviews" id="store-reviews" aria-labelledby="reviews-title"><h2 id="reviews-title">نظر خریداران</h2><p id="reviews-summary" aria-live="polite">در حال دریافت نظرات...</p><div id="reviews-list"></div><button id="reviews-more" type="button" hidden>نمایش نظرات بیشتر</button></section><section class="checkout"><h2>ثبت درخواست خرید مستقیم از فروشنده</h2><p>این فرم فقط درخواست شما را برای فروشنده ثبت می‌کند؛ پرداختی انجام نمی‌شود و RINOVYX هیچ وجهی دریافت یا پردازش نمی‌کند. پس از بررسی درخواست، فروشنده برای هماهنگی خرید با شما ارتباط می‌گیرد. مبلغ کالا را مستقیماً به فروشنده می‌پردازید.</p><p>با انتخاب گزینه مربوط، اجازه می‌دهید نام، شماره تماس و نشانی تحویل فقط برای ارسال همین سفارش در اختیار فروشنده قرار گیرد. ایمیل و یادداشت‌های خصوصی برای ارسال لازم نیستند و جداگانه محافظت می‌شوند. فروشنده مسئول قیمت نهایی، دریافت وجه، تأیید پرداخت، ارسال، مرجوعی و پاسخ‌گویی درباره محصول است.</p><form id="order-intent-form"><label>نام و نام خانوادگی<input name="name" autocomplete="name" maxlength="160" required></label><label>شماره تماس<input name="phone" type="tel" autocomplete="tel" maxlength="32" required></label><label>ایمیل<input name="email" type="email" autocomplete="email" maxlength="254"></label><label>نشانی کامل تحویل<textarea name="address" autocomplete="street-address" maxlength="1000" rows="3" required></textarea></label><label>کد پستی (اختیاری)<input name="postalCode" inputmode="numeric" autocomplete="postal-code" maxlength="10" pattern="[0-9]{10}"></label><label>توضیحات اختیاری<textarea name="notes" maxlength="1000" rows="3"></textarea></label><label><input id="direct-terms" type="checkbox" required> می‌پذیرم که این فرم فقط درخواست خرید است و پرداخت مستقیماً به فروشنده انجام می‌شود.</label><label><input id="contact-share" type="checkbox" required> با اشتراک‌گذاری نام، شماره تماس و نشانی تحویل من فقط برای ارسال همین سفارش موافقم.</label><button type="submit">ارسال درخواست به فروشنده</button><p id="message" role="status" aria-live="polite"></p></form><small>برای هماهنگی ارسال، واردکردن شماره تماس و نشانی تحویل الزامی است. هیچ اطلاعات کارت، رمز یا رسید پرداختی وارد نکنید.</small></section><button id="privacy-settings" class="privacy-settings" type="button">تنظیمات حریم خصوصی</button></main><script>
 (function(){
   var banner=document.getElementById("privacy-consent");
   var settings=document.getElementById("privacy-settings");
@@ -252,6 +252,60 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
   Array.prototype.forEach.call(document.querySelectorAll(".product-image"),function(image){
     image.addEventListener("error",function(){image.hidden=true;},{once:true});
   });
+
+  // Public reviews are rendered with textContent only; review text is never interpreted as HTML.
+  var reviewOffset=0;
+  var reviewLimit=5;
+  var reviewSummary=document.getElementById("reviews-summary");
+  var reviewList=document.getElementById("reviews-list");
+  var reviewMore=document.getElementById("reviews-more");
+  function appendReviewText(parent,tag,value,className){
+    var node=document.createElement(tag);
+    if(className)node.className=className;
+    node.textContent=String(value||"");
+    parent.appendChild(node);
+    return node;
+  }
+  function loadStoreReviews(reset){
+    if(reset){reviewOffset=0;reviewList.textContent="";}
+    fetch("/api/public/storefront/reviews?limit="+reviewLimit+"&offset="+reviewOffset,{credentials:"omit",headers:{"accept":"application/json"}})
+      .then(function(response){if(!response.ok)throw new Error("reviews_unavailable");return response.json();})
+      .then(function(data){
+        var aggregate=data.aggregate||{};
+        var count=Number(aggregate.count||0);
+        reviewSummary.textContent=count===0?"هنوز نظری برای این فروشگاه ثبت نشده است."
+          :(count<3?"تعداد نظرها: "+count+" — برای نمایش امتیاز کلی هنوز نظر کافی وجود ندارد."
+          :"امتیاز کلی: "+aggregate.overall+" از ۵ — بر اساس "+count+" نظر تأییدشده");
+        if(count>0 && aggregate.enoughReviews){
+          appendReviewText(reviewSummary,"span"," | کیفیت محصول: "+aggregate.productQuality+"، تطابق توضیحات: "+aggregate.listingAccuracy+"، خوش‌قولی: "+aggregate.deliveryPunctuality+"، پاسخ‌گویی: "+aggregate.sellerCommunication);
+        }
+        (Array.isArray(data.reviews)?data.reviews:[]).forEach(function(review){
+          var card=document.createElement("article");
+          card.className="review-card";
+          appendReviewText(card,"strong","خرید تأییدشده");
+          appendReviewText(card,"p","کیفیت "+review.product_quality+"/۵ · تطابق "+review.listing_accuracy+"/۵ · تحویل به‌موقع "+review.delivery_punctuality+"/۵ · پاسخ‌گویی "+review.seller_communication+"/۵,"review-score");
+          if(review.comment)appendReviewText(card,"p",review.comment);
+          if(review.response_text){
+            var responseBox=document.createElement("div");
+            responseBox.className="review-response";
+            appendReviewText(responseBox,"strong","پاسخ فروشنده");
+            appendReviewText(responseBox,"p",review.response_text);
+            card.appendChild(responseBox);
+          }
+          if(review.published_at)appendReviewText(card,"small",new Date(review.published_at).toLocaleDateString("fa-IR"),"review-meta");
+          reviewList.appendChild(card);
+        });
+        reviewOffset+=Array.isArray(data.reviews)?data.reviews.length:0;
+        reviewMore.hidden=reviewOffset>=count || !data.reviews || data.reviews.length<reviewLimit;
+      }).catch(function(){
+        reviewSummary.textContent="نمایش نظرات در حال حاضر ممکن نیست.";
+        reviewMore.hidden=true;
+      });
+  }
+  if(reviewList && reviewSummary && reviewMore){
+    loadStoreReviews(true);
+    reviewMore.addEventListener("click",function(){loadStoreReviews(false);});
+  }
 
   var orderForm=document.getElementById("order-intent-form");
   var orderMessage=document.getElementById("message");
