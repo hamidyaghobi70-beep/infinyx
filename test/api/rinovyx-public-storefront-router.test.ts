@@ -592,5 +592,79 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
     expect(fetcher).not.toHaveBeenCalled();
   });
+  it("serves a published product image through the private-storage proxy with integrity checks", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const imageBytes = Buffer.from([0xff, 0xd8, 0xff, 0x01, 0x02]);
+    const digest = createHash("sha256").update(imageBytes).digest();
+    const query = vi.fn().mockResolvedValue({ rows: [{
+      object_key: "product-images/private-object",
+      content_type: "image/jpeg",
+      byte_size: imageBytes.length,
+      sha256: digest
+    }] });
+    const storage = { createDownloadUrl: vi.fn(() => ({
+      url: "https://private-storage.example/signed-image",
+      expiresAt: "2026-12-18T00:00:00.000Z"
+    })) };
+    const fetcher = vi.fn(async () => new Response(imageBytes, {
+      status: 200,
+      headers: { "content-type": "image/jpeg", "content-length": String(imageBytes.length) }
+    }));
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter(
+        { query } as unknown as Pool,
+        { productImageStorage: storage as never, fetcher: fetcher as unknown as typeof fetch }
+      )
+    });
+    const productId = "00000000-0000-4000-8000-000000000002";
+    const response = await request(app)
+      .get("/api/public/storefront/products/" + productId + "/image")
+      .set("Host", "atelier.rinovyx.ir");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("image/jpeg");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(Buffer.from(response.body)).toEqual(imageBytes);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("store.storefront_status = 'published'"), ["atelier", productId]);
+    expect(storage.createDownloadUrl).toHaveBeenCalledWith("product-images/private-object", 60);
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it("does not expose a product image when its storefront or product is not publicly eligible", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn().mockResolvedValue({ rows: [] });
+    const fetcher = vi.fn();
+    const storage = { createDownloadUrl: vi.fn() };
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter(
+        { query } as unknown as Pool,
+        { productImageStorage: storage as never, fetcher: fetcher as unknown as typeof fetch }
+      )
+    });
+    const response = await request(app)
+      .get("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image")
+      .set("Host", "atelier.rinovyx.ir");
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "product_image_not_found" });
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(storage.createDownloadUrl).not.toHaveBeenCalled();
+  });
+
+  it("does not expose a storage URL when private product image storage is unconfigured", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool, { productImageStorage: null })
+    });
+    const response = await request(app)
+      .get("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image")
+      .set("Host", "atelier.rinovyx.ir");
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "public_product_image_unavailable" });
+    expect(query).not.toHaveBeenCalled();
+  });
+
 
 });
