@@ -35,7 +35,7 @@ Install the small HTTP server dependencies in a new Colab cell:
 Then run the following in a separate cell. It assumes the existing notebook variables are named `model` and `tokenizer`:
 
 ```python
-import os, secrets, threading
+import os, secrets, threading, time, socket
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 import uvicorn
@@ -99,18 +99,34 @@ def chat(body: ChatRequest, authorization: str | None = Header(default=None)):
     except Exception:
         raise HTTPException(status_code=502, detail="inference_failed")
 
-print("INFINYX_COLAB_API_TOKEN =", API_TOKEN)
-print("Start the server in this notebook runtime; keep this value private.")
-uvicorn.run(app, host="0.0.0.0", port=8000)
+# Run Uvicorn in a background thread so Colab can execute other cells.
+server_thread = threading.Thread(
+    target=lambda: uvicorn.run(app, host="0.0.0.0", port=8000, log_level="warning"),
+    daemon=True,
+)
+server_thread.start()
+
+# Wait briefly for the local port to become available.
+for _ in range(20):
+    try:
+        with socket.create_connection(("127.0.0.1", 8000), timeout=0.5):
+            break
+    except OSError:
+        time.sleep(0.5)
+else:
+    raise RuntimeError("Qwen API did not start on port 8000.")
+
+print("Qwen API is listening on port 8000.")
+print("Keep API_TOKEN private; use it only in the INFINYX server secret store.")
 ```
 
-The token is displayed once by the notebook. Keep it private and do not send it in chat. The cell runs the server in the foreground; stop it to end the temporary service.
+The bearer token remains in the notebook variable API_TOKEN; do not print it into chat or commit it. The server runs in a daemon background thread, so other Colab cells remain usable. The service ends when the Colab runtime stops. Configure QWEN_COLAB_BASE_URL and QWEN_COLAB_TOKEN only in the INFINYX server's secret environment.
 
 ## Remaining work before INFINYX can call the model
 
 - Provide a secure, stable HTTPS route from the Colab runtime to the INFINYX server. The URL must be treated as configuration, not supplied by an end user.
-- Add a dedicated OpenAI-compatible upstream adapter to INFINYX (rather than misusing the Neon-specific adapter).
-- Store the endpoint URL and bearer token only in server-side deployment secrets.
+- [x] Add a dedicated OpenAI-compatible Qwen Colab adapter to INFINYX (separate from the Neon-specific adapter).
+- Store the endpoint URL and bearer token only in server-side deployment secrets. The integration branch uses QWEN_COLAB_BASE_URL, QWEN_COLAB_TOKEN, INFINYX_LLM_PROVIDER=qwen-colab, and INFINYX_LLM_MODEL=Qwen/Qwen3-4B.
 - Verify a non-sensitive request end-to-end, then confirm behavior after a Colab disconnect/reconnect.
 - Do not switch production traffic to a Colab session. Use a persistent inference host for production.
 
