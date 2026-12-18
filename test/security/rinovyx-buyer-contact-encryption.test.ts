@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   BuyerContactEncryptionConfigurationError,
   createBuyerContactRequestDigest,
+  createBuyerDeliveryConfirmationToken,
   decryptBuyerContactField,
   encryptBuyerContact,
   encryptBuyerContactField
