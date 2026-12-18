@@ -341,6 +341,10 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
           reportArea.className="review-report";
           var reportReason=document.createElement("select");
           reportReason.setAttribute("aria-label","دلیل گزارش نظر");
+          var reportPlaceholder=document.createElement("option");
+          reportPlaceholder.value="";reportPlaceholder.textContent="انتخاب دلیل گزارش";
+          reportPlaceholder.disabled=true;reportPlaceholder.selected=true;
+          reportReason.appendChild(reportPlaceholder);
           [
             ["abuse","توهین یا محتوای نامناسب"],
             ["personal_information","انتشار اطلاعات شخصی"],
@@ -356,6 +360,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
           var reportStatus=document.createElement("small");
           reportStatus.setAttribute("role","status");reportStatus.setAttribute("aria-live","polite");
           reportButton.addEventListener("click",function(){
+            if(!reportReason.value){reportStatus.textContent="ابتدا دلیل گزارش را انتخاب کنید.";return;}
             reportButton.disabled=true;reportStatus.textContent="در حال ثبت گزارش...";
             fetch("/api/public/storefront/reviews/"+encodeURIComponent(String(review.review_id))+"/reports",{
               method:"POST",credentials:"omit",headers:{"content-type":"application/json"},
