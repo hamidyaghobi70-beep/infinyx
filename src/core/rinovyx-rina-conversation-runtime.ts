@@ -349,6 +349,7 @@ export function createRinovyxOpenAiCompatibleRinaProvider(config: {
       try {
         const response = await fetcher(endpoint, {
           method: "POST",
+          redirect: "error",
           headers: { "content-type": "application/json", authorization: `Bearer ${config.apiKey}` },
           body: JSON.stringify({
             model: config.model,
