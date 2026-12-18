@@ -37,7 +37,10 @@ function createOrderPool() {
       if (sql.includes("FROM products WHERE tenant_id")) {
         return { rows: [{ product_id: productId, name: "محصول آزمایشی", sku: "SKU-1", price_minor_units: "1250000" }], rowCount: 1 };
       }
-      if (sql.includes("INSERT INTO security_audit_events")) {
+      if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
         return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
       }
       return { rows: [], rowCount: 0 };
@@ -127,7 +130,10 @@ function createSellerPaymentAttestationPool() {
           idempotency_key: values[7]
         }], rowCount: 1 };
       }
-      if (sql.includes("INSERT INTO security_audit_events")) {
+      if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
         return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
       }
       return { rows: [], rowCount: 0 };
@@ -196,7 +202,10 @@ function createBuyerContactPool(role: string) {
       if (sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext")) {
         return { rows: [{ contact: encrypted }], rowCount: 1 };
       }
-      if (sql.includes("INSERT INTO security_audit_events")) {
+      if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
         return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
       }
       return { rows: [], rowCount: 1 };
@@ -573,6 +582,9 @@ describe("RINOVYX Order API boundary", () => {
         if (sql.includes("UPDATE orders SET status")) {
           return { rows: [{ order_id: "00000000-0000-4000-8000-000000000050" }], rowCount: 1 };
         }
+        if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
+        }
         if (sql.includes("INSERT INTO security_audit_events")) {
           return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
         }
@@ -667,6 +679,9 @@ describe("RINOVYX Order API boundary", () => {
         if (sql.includes("UPDATE orders SET status")) {
           return { rows: [{ order_id: "00000000-0000-4000-8000-000000000050" }], rowCount: 1 };
         }
+        if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
+        }
         if (sql.includes("INSERT INTO security_audit_events")) {
           return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
         }
@@ -739,6 +754,9 @@ describe("RINOVYX Order API boundary", () => {
             membership_id: "00000000-0000-4000-8000-000000000020",
             role: "owner", status: "active", generation: 1, version: "1"
           }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
         }
         if (sql.includes("INSERT INTO security_audit_events")) {
           return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
@@ -996,6 +1014,9 @@ describe("RINOVYX Order API boundary", () => {
         calls.push(sql);
         if (sql.includes("infinyx_get_current_tenant_membership")) {
           return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
         }
         if (sql.includes("INSERT INTO security_audit_events")) {
           return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
