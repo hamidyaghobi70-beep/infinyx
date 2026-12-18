@@ -7,6 +7,7 @@ import { createRinovyxGrowthRouter } from "./rinovyx-growth-router.js";
 import { createRinovyxDashboardRouter } from "./rinovyx-dashboard-router.js";
 import { createRinovyxOrderRouter } from "./rinovyx-order-router.js";
 import { createRinovyxOrderCaseRouter } from "./rinovyx-order-case-router.js";
+import { createRinovyxSellerStoreReviewRouter } from "./rinovyx-seller-store-review-router.js";
 import { createRinovyxStoreRouter } from "./rinovyx-store-router.js";
 import { createRinovyxInventoryRouter } from "./rinovyx-inventory-router.js";
 import { createRinovyxFulfillmentRouter } from "./rinovyx-fulfillment-router.js";
@@ -81,6 +82,7 @@ export function createRinovyxAuthenticatedApiRouter(
     orderPaymentReceiptCapability, orderStateTransitionCapability
   ));
   router.use(createRinovyxOrderCaseRouter(pool));
+  router.use(createRinovyxSellerStoreReviewRouter(pool));
   router.use(createRinovyxMarketingRouter(pool));
   router.use(createRinovyxMarketingAgentRouter(pool, marketingAgentCapability, rinaConversationCapability));
   router.use(createRinovyxAnalyticsAgentRouter(pool, marketingAnalyticsCapability));
