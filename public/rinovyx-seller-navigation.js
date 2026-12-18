@@ -253,7 +253,7 @@
     reviewList.replaceChildren(create("div", "empty", "در حال دریافت نظرات…"));
     setStatus(reviewStatus, "در حال دریافت نظرات فروشگاه…");
     try {
-      const payload = await settingsRequest("/store/reviews?tenantId=" + encodeURIComponent(tenantId));
+      const payload = await settingsRequest("/reviews?tenantId=" + encodeURIComponent(tenantId));
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
       const reviews = Array.isArray(payload?.reviews) ? payload.reviews : [];
       reviewList.replaceChildren();
