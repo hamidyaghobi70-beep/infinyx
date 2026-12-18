@@ -7,7 +7,8 @@ const migrations = [
   require("../../migrations/106_rinovyx_buyer_delivery_confirmation_intents.cjs"),
   require("../../migrations/107_rinovyx_review_moderation_authority.cjs"),
   require("../../migrations/108_rinovyx_review_safe_read_functions.cjs"),
-  require("../../migrations/109_rinovyx_review_evidence_immutability.cjs")
+  require("../../migrations/109_rinovyx_review_evidence_immutability.cjs"),
+  require("../../migrations/110_rinovyx_buyer_handoff_payment_attestation.cjs")
 ];
 
 function sqlFor(migration: { up: (pgm: { sql: (value: string) => void }) => void }): string {
@@ -66,6 +67,14 @@ describe("RINOVYX verified reviews migrations 105-109", () => {
     expect(sql).toContain("SET row_security = off");
     expect(sql).toContain("rinovyx_list_store_review_moderation_queue");
     expect(sql).toContain("platform.rinovyx.reviews.moderate");
+  });
+
+  it("records buyer-reported direct payment only alongside physical receipt", () => {
+    const sql = sqlFor(migrations[5]!);
+    expect(sql).toContain("ADD COLUMN buyer_payment_reported_at timestamptz");
+    expect(sql).toContain("buyer_payment_reported_at IS NULL OR buyer_received_at IS NOT NULL");
+    expect(sql).toContain("not independently verified by RINOVYX");
+    expect(() => migrations[5]!.down({ sql: () => undefined })).toThrow(/forward-only/);
   });
 
   it("makes reviews, seller responses, reports and event history immutable at database level", () => {
