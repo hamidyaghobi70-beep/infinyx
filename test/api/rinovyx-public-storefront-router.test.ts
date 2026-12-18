@@ -217,14 +217,20 @@ describe("RINOVYX public storefront host routing", () => {
       });
 
     expect(response.status).toBe(201);
-    expect(response.body).toEqual({
+    expect(response.body).toMatchObject({
       orderId,
       status: "submitted_to_seller",
       paymentRequiredThroughRinovyx: false,
       buyerPaysSellerDirectly: true,
       replayed: false
     });
-    expect(query).toHaveBeenCalledTimes(1);
+    expect(response.body.deliveryConfirmationToken).toMatch(/^[a-f0-9]{64}$/u);
+    expect(response.body.deliveryConfirmationInstruction).toContain("فیزیکی");
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[1]?.[0]).toContain("rinovyx_issue_buyer_delivery_confirmation");
+    expect(query.mock.calls[1]?.[1]?.[0]).toBe(orderId);
+    expect(query.mock.calls[1]?.[1]?.[1]).toBe("order-intent-key-000001");
+    expect(query.mock.calls[1]?.[1]?.[2]).toHaveLength(32);
     expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_encrypted_direct_settlement_order_intent");
     expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
     expect(query.mock.calls[0]?.[1]?.[1]).toMatch(/^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$/u);
