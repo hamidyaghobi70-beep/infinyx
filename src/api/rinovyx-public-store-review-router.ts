@@ -62,7 +62,11 @@ export function createRinovyxPublicStoreReviewRouter(pool: Pool): Router {
   router.post("/api/public/storefront/orders/confirm-delivery", submitLimit, (request: Request, response: Response): void => {
     setPrivateHeaders(response);
     const token = /^Bearer ([a-f0-9]{64})$/u.exec(request.get("authorization") ?? "")?.[1];
-    if (!token) { response.status(400).json({ error: "invalid_delivery_confirmation_token" }); return; }
+    const body = request.body as Record<string, unknown> | null;
+    if (!token || !body || typeof body !== "object" || Array.isArray(body) ||
+        Object.keys(body).length !== 1 || body.buyerConfirmsPaymentToSeller !== true) {
+      response.status(400).json({ error: "buyer_delivery_and_payment_confirmation_required" }); return;
+    }
     const tokenHash = createHash("sha256").update(token, "utf8").digest();
     void pool.query<{ order_id: string | null }>(
       "SELECT public.rinovyx_confirm_public_order_receipt($1::bytea) AS order_id",
