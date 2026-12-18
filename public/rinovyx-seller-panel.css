@@ -328,3 +328,39 @@ td{color:#fff!important;border-bottom-color:#252b30!important}
 .seller-review-response-form textarea{width:100%;min-height:84px;resize:vertical;padding:11px;border:1px solid var(--rvx-line);border-radius:10px;background:#080d13;color:var(--rvx-white);font:inherit;line-height:1.8}
 .seller-review-response-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 @media(max-width:640px){.seller-review-card{padding:14px}.seller-review-response-actions{align-items:stretch;flex-direction:column}}
+
+
+/* Premium review experience — responsive RTL */
+.seller-review-management{scroll-margin-top:24px}
+.seller-review-management .section-head{align-items:center}
+.seller-review-management .section-head h2{font-size:clamp(18px,2vw,24px);letter-spacing:-.35px}
+.seller-review-management .panel{position:relative;overflow:hidden;background:linear-gradient(145deg,rgba(107,78,255,.075),transparent 42%),linear-gradient(180deg,#11151b,#0b0e13);border:1px solid rgba(151,133,255,.2);box-shadow:0 18px 50px rgba(0,0,0,.2)}
+.seller-review-management .panel-sub{max-width:760px;color:#aeb8c7;line-height:1.95}
+.seller-review-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}
+.seller-review-card{position:relative;min-width:0;padding:19px;border:1px solid rgba(151,133,255,.16);border-radius:18px;background:linear-gradient(145deg,rgba(24,27,40,.98),rgba(12,16,23,.98));box-shadow:0 12px 30px rgba(0,0,0,.16);transition:border-color .2s ease,transform .2s ease}
+.seller-review-card:hover{border-color:rgba(18,217,255,.42);transform:translateY(-2px)}
+.seller-review-top{padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.07)}
+.seller-review-state{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid rgba(18,217,255,.2);border-radius:999px;background:rgba(18,217,255,.08);color:#9cefff;font-size:11px;font-weight:700}
+.seller-review-state:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor}
+.seller-review-state.state-pending{color:#f3c77a;background:rgba(243,199,122,.08);border-color:rgba(243,199,122,.2)}
+.seller-review-state.state-hidden,.seller-review-state.state-rejected{color:#f29b9b;background:rgba(242,155,155,.08);border-color:rgba(242,155,155,.2)}
+.seller-review-date{color:#7f8a9b;font-size:11px}
+.seller-review-rating{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.seller-review-average{font-size:22px;letter-spacing:-.5px;color:#f4f6fb;font-variant-numeric:tabular-nums}
+.seller-review-stars{direction:ltr;unicode-bidi:isolate;color:#f4bd58;font-size:20px;letter-spacing:2px;text-shadow:0 0 14px rgba(244,189,88,.18)}
+.seller-review-score-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.seller-review-metric{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:10px 11px;border:1px solid rgba(255,255,255,.065);border-radius:11px;background:rgba(255,255,255,.025)}
+.seller-review-metric small{color:#929daf;font-size:10px}
+.seller-review-metric strong{color:#c6bcff;font-size:11px;white-space:nowrap}
+.seller-review-comment{padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.035);color:#e2e7ef;line-height:2}
+.seller-review-response{border-right-color:#8f79ff;background:linear-gradient(100deg,rgba(107,78,255,.1),rgba(18,217,255,.045));line-height:1.9}
+.seller-review-response>strong{color:#c8bdff;font-size:11px}
+.seller-review-response-form{padding:13px;border:1px solid rgba(18,217,255,.16);border-radius:13px;background:rgba(18,217,255,.035)}
+.seller-review-response-form textarea{background:#090d14;border-color:#30394a;transition:border-color .2s,box-shadow .2s}
+.seller-review-response-form textarea:focus{outline:none;border-color:#12d9ff;box-shadow:0 0 0 3px rgba(18,217,255,.1)}
+.seller-review-response-actions .action-button{min-width:120px;padding:10px 16px;border:1px solid rgba(18,217,255,.28);background:linear-gradient(110deg,#3d2c88,#15516a);color:#fff;font-weight:700}
+.seller-review-response-actions .action-button:hover:not(:disabled){filter:brightness(1.15)}
+#seller-review-status{padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.025);color:#9ca8b8}
+@media(max-width:900px){.seller-review-list{grid-template-columns:1fr}}
+@media(max-width:640px){.seller-review-card{padding:15px;border-radius:15px}.seller-review-score-grid{gap:7px}.seller-review-metric{padding:9px}.seller-review-rating{gap:8px}.seller-review-average{font-size:20px}.seller-review-stars{font-size:18px}}
+@media(prefers-reduced-motion:reduce){.seller-review-card{transition:none}.seller-review-card:hover{transform:none}}
