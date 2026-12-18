@@ -131,7 +131,7 @@ exports.up = pgm => {
       END IF;
 
       SELECT c.tenant_id, c.order_id, c.expires_at, c.confirmed_at,
-             o.status, o.order_origin, o.buyer_received_at
+             o.status, o.order_origin, o.buyer_received_at, o.buyer_payment_reported_at
         INTO receipt
         FROM public.rinovyx_public_order_receipt_confirmations c
         JOIN public.orders o
@@ -140,6 +140,7 @@ exports.up = pgm => {
        FOR UPDATE OF c, o;
       IF NOT FOUND OR receipt.expires_at <= submitted_at
          OR receipt.confirmed_at IS NULL OR receipt.buyer_received_at IS NULL
+         OR receipt.buyer_payment_reported_at IS NULL
          OR receipt.order_origin IS DISTINCT FROM 'storefront'
          OR receipt.status IS DISTINCT FROM 'fulfilled' THEN
         RETURN NULL;
