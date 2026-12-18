@@ -39,8 +39,7 @@ function readConfig(): ProviderConfig | null {
 
   const isLocalHttp = parsed.protocol === "http:" &&
     (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1" || parsed.hostname === "[::1]");
-  if ((parsed.protocol !== "https:" && !isLocalHttp) ||
-      !parsed.hostname || parsed.username || parsed.password || parsed.search || parsed.hash) {
+  if (!isLocalHttp || !parsed.hostname || parsed.username || parsed.password || parsed.search || parsed.hash) {
     return null;
   }
 
