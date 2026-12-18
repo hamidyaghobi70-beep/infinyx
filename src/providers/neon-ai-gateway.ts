@@ -189,12 +189,11 @@ export class NeonAiGatewayClient {
   }
 
   private request(path: string, init: RequestInit): Promise<Response> {
+    const headers = new Headers(init.headers);
+    headers.set("authorization", `Bearer ${this.token}`);
     return this.fetchImpl(new URL(path, this.baseUrl), {
       ...init,
-      headers: {
-        authorization: `Bearer ${this.token}`,
-        ...init.headers,
-      },
+      headers,
       signal: AbortSignal.timeout(this.timeoutMs),
     });
   }
