@@ -117,7 +117,7 @@ const environmentSchema = z.object({
         context.addIssue({
           code: "custom",
           path: ["RINOVYX_RINA_PROVIDER_BASE_URL"],
-          message: "Rina provider must use HTTPS or loopback-only HTTP without embedded credentials or query strings."
+          message: "Rina V1 provider must use loopback-only HTTP; remote inference is disabled by the zero-AI-spend policy."
         });
       }
     }
