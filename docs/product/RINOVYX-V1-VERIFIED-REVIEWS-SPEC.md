@@ -47,9 +47,9 @@ Seller must not be able to delete, hide, rewrite, or suppress a review. Seller r
 
 ## Data and authorization contract
 
-Use the existing public order receipt confirmation credential:
-- Public client sends the raw token only in an Authorization header over HTTPS.
-- API hashes it with SHA-256; database stores and matches only the 32-byte hash.
+Use the buyer delivery-confirmation credential issued when the public storefront order intent is created:
+- The server binds issuance to the exact order and its high-entropy idempotency key; the raw token is returned only to the buyer in the no-store order response. Public client sends the raw token only in an Authorization header over HTTPS.
+- API hashes it with SHA-256; database stores and matches only the 32-byte hash. The raw token must never be logged, placed in a URL, or persisted in browser storage.
 - The database function must lock the confirmation/order rows and enforce storefront origin, expiry, buyer receipt confirmation, seller/tenant relation, and one-review-per-order atomically.
 - Enforce uniqueness in PostgreSQL to make concurrent duplicate submissions impossible.
 - RLS must be enabled and forced for tenant-owned data. Public SECURITY DEFINER functions must have a fixed safe search_path, strict argument validation, minimum return fields, revoked default privileges, and narrowly granted execution.
