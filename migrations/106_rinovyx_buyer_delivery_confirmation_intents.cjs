@@ -88,7 +88,9 @@ exports.up = pgm => {
       END IF;
 
       UPDATE public.orders
-         SET buyer_received_at = clock_timestamp(), updated_at = clock_timestamp()
+         SET buyer_received_at = clock_timestamp(),
+           buyer_payment_reported_at = clock_timestamp(),
+           updated_at = clock_timestamp()
        WHERE tenant_id = confirmation_row.tenant_id
          AND order_id = confirmation_row.order_id
          AND status = 'fulfilled'
