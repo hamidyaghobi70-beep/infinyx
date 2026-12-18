@@ -1,0 +1,27 @@
+name: Cloudflare Qwen Worker checks
+
+on:
+  pull_request:
+    paths:
+      - "cloudflare/**"
+      - ".github/workflows/cloudflare-qwen-worker-ci.yml"
+  push:
+    branches:
+      - integration/cloudflare-qwen-gateway
+    paths:
+      - "cloudflare/**"
+      - ".github/workflows/cloudflare-qwen-worker-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  worker-dry-run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate Cloudflare Worker bundle
+        run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.toml
