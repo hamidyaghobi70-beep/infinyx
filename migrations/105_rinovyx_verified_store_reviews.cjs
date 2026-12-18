@@ -126,6 +126,8 @@ exports.up = pgm => {
            length(p_comment) NOT BETWEEN 1 AND 2000
            OR p_comment <> btrim(p_comment)
            OR p_comment ~ '[[:cntrl:]]'
+           OR p_comment ~* '(https?://|www[.]|[[:alnum:]_-]+[.](com|ir|net|org|co|me|io|app|shop)(/|[[:space:]]|$))'
+           OR p_comment ~ '([+]?[0-9][0-9 ().-]{7,}[0-9])'
          )) THEN
         RETURN NULL;
       END IF;
