@@ -11,7 +11,7 @@ on:
       - "package.json"
       - ".github/workflows/neon-ai-gateway-client-ci.yml"
   push:
-    branches: ["integration/qwen3-4b-provider-contract"]
+    branches: ["integration/qwen3-4b-provider-contract", "integration/cloudflare-qwen-gateway"]
     paths:
       - "src/providers/**"
       - "test/**"
