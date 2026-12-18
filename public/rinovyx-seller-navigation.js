@@ -123,9 +123,10 @@
   }
 
   const groups = [
-    { title: "نمای کلی", links: ["#overview"] },
-    { title: "مدیریت فروشگاه", links: ["#storefront-management", "#product-workflow", "#order-workflow", "#customer-workflow", "#followup-workflow", "#seller-review-management"] },
-    { title: "رشد کسب‌وکار", links: ["#marketing-agent", "#growth-engine"] },
+    { title: "نمای کلی", links: ["#overview", "#seller-quickstart"] },
+    { title: "مدیریت فروشگاه", links: ["#workspace-onboarding", "#storefront-management", "#product-workflow", "#order-workflow", "#seller-review-management"] },
+    { title: "مشتریان و عملیات", links: ["#customers", "#customer-workflow", "#orders", "#followups", "#followup-workflow", "#sales-assistant"] },
+    { title: "رشد و تحلیل", links: ["#acquisition-performance", "#marketing-agent", "#growth-engine"] },
     { title: "مالی", links: ["#commission-workflow"] },
     { title: "حساب و دسترسی", links: ["#seller-account-settings"] }
   ];
