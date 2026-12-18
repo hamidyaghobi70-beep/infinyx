@@ -33,6 +33,10 @@ describe("RINOVYX verified reviews migrations 105-109", () => {
     expect(sql).not.toContain("buyer_email");
     expect(sql).not.toContain("buyer_phone");
     expect(sql).not.toContain("buyer_address");
+    expect(sql).toContain("buyer_payment_reported_at IS NULL");
+    expect(sql).toContain("p_comment ~*");
+    expect(sql).toContain("p_comment ~ '([+]?[0-9]");
+
   });
 
   it("binds the buyer delivery credential to the exact order and idempotency key", () => {
@@ -42,6 +46,8 @@ describe("RINOVYX verified reviews migrations 105-109", () => {
     expect(sql).toContain("intent.idempotency_key = p_idempotency_key");
     expect(sql).toContain("octet_length(p_token_hash) <> 32");
     expect(sql).toContain("confirmed_at IS NULL");
+    expect(sql).toContain("buyer_payment_reported_at = clock_timestamp()");
+
     expect(sql).toContain("interval '180 days'");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_issue_buyer_delivery_confirmation(uuid,text,bytea) TO infinyx_app");
     expect(sql).toContain("CREATE OR REPLACE FUNCTION public.rinovyx_confirm_public_order_receipt");
