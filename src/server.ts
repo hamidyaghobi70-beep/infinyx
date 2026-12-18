@@ -1,4 +1,5 @@
 import express, { type Express, type Request, type Response } from "express";
+import type { AuthenticatedPrincipal } from "./core/authenticated-principal.js";
 import rateLimit from "express-rate-limit";
 import {
   createBearerAuthMiddleware,
@@ -13,7 +14,7 @@ import {
 
 interface AppDependencies {
   readonly client?: NeonAiGatewayClient;
-  readonly verifyToken?: (token: string) => ReturnType<typeof createJwtPrincipalVerifier> extends (token: string) => infer T ? T : never;
+  readonly verifyToken?: (token: string) => AuthenticatedPrincipal;
 }
 
 function isChatMessage(value: unknown): value is NeonChatMessage {
