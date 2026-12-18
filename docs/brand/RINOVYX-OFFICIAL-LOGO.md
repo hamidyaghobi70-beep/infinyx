@@ -11,6 +11,19 @@ The authoritative logo is the circular RINOVYX emblem confirmed by the founder o
 
 The founder explicitly reconfirmed that the exact circular emblem shown in the approved reference image is the official RINOVYX logo. This is the canonical brand reference for the application, website, seller panel, storefront, and marketing surfaces.
 
+## Official visual color direction
+
+**All brand-interface and campaign accent colors must be ELECTRIC / NEON in character.** This applies to every color used as a luminous accent, not only red.
+
+- Electric purple and violet.
+- Electric blue.
+- Electric turquoise / cyan.
+- Electric red.
+
+Use vivid, saturated electric tones with controlled glow and clear contrast. Do not introduce gold, muted metallic gold, orange, or ordinary non-electric red as accent colors. Red must specifically be electric/neon red. No accent color should look dull, pastel, dusty, or subdued.
+
+The logo itself remains unchanged: preserve its original white R and its original blue/turquoise orbital details. The electric-red direction governs the surrounding interface and campaign palette; it does not authorize recoloring or modifying the official logo.
+
 ## Asset handling
 - Use the original approved image asset unchanged wherever the full emblem is required.
 - Do not use `public/demo-icon.svg` as the official logo; it is only a demo icon.
