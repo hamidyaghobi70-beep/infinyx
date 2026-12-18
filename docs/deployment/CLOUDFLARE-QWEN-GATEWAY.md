@@ -18,12 +18,12 @@ The repository's root application is Node.js/Express. Do not select an automatic
 
 Set these in the Worker's Settings → Variables and Secrets. Store tokens as **Secrets**, never as plain variables:
 
-- Secret `INFINYX_GATEWAY_TOKEN`: a newly generated random bearer token that callers must send to this gateway.
+- Secret `INFINYX_GATEWAY_TOKEN`: use the private value printed by the Colab bridge cell; this is the separate token for callers of the Cloudflare Worker.
 - Variable `QWEN_UPSTREAM_URL`: the full HTTPS URL of the Colab bridge endpoint, ending in `/v1/chat/completions`.
-- Secret `QWEN_UPSTREAM_TOKEN`: the bearer token printed once by the private Colab notebook cell.
+- Secret `QWEN_UPSTREAM_TOKEN`: the other private value printed by the Colab bridge cell (the upstream API token).
 - Variable `QWEN_MODEL_ID`: `Qwen/Qwen3-4B`.
 
-Do not put any token in GitHub files, commit messages, screenshots, or chat messages. The inbound gateway token and Colab upstream token should be different values.
+Do not put any token in GitHub files, commit messages, screenshots, or chat messages. The Colab bridge cell generates two different random tokens: put `INFINYX_GATEWAY_TOKEN` into the Worker secret and the Node server's `INFINYX_QWEN_GATEWAY_TOKEN`; put `QWEN_UPSTREAM_TOKEN` into the Worker secret named `QWEN_UPSTREAM_TOKEN`.
 
 ## Routes
 
