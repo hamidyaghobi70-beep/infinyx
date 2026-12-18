@@ -76,7 +76,7 @@ describe("RINOVYX marketing language model adapter", () => {
 
   it("does not call an external provider unless the explicit enable flag is true", async () => {
     vi.stubEnv("RINOVYX_MARKETING_LLM_ENABLED", "false");
-    vi.stubEnv("RINOVYX_MARKETING_LLM_BASE_URL", "https://provider.example/v1");
+    vi.stubEnv("RINOVYX_MARKETING_LLM_BASE_URL", "http://127.0.0.1:11434/v1");
     vi.stubEnv("RINOVYX_MARKETING_LLM_API_KEY", "test-secret");
     vi.stubEnv("RINOVYX_MARKETING_LLM_MODEL", "test-model");
     const fetchMock = vi.fn();
