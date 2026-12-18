@@ -47,6 +47,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image");
     expect(response.text).toContain("product-image");
     expect(response.text).toContain("گزارش این نظر");
+    expect(response.text).toContain("review-card-stars");
+    expect(response.text).toContain("review-score-chip");
+    expect(response.text).toContain("review-summary-score");
     expect(response.text).toContain("buyerConfirmsPaymentToSeller");
     expect(response.text).toContain("خرید مستقیم از فروشنده");
     expect(response.text).toContain("RINOVYX هیچ وجهی دریافت یا پردازش نمی‌کند");
