@@ -4260,7 +4260,7 @@ const fixtureClient = await adminPool.connect();
   });
 
 
-  it("enforces the 50-product default cap under concurrent PostgreSQL writes and blocks over-cap restores", async () => {
+  it("enforces the 100-product allowlisted pilot cap under concurrent PostgreSQL writes and blocks over-cap restores", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
@@ -4280,8 +4280,8 @@ const fixtureClient = await adminPool.connect();
       [tenantA]
     );
     const activeBefore = Number(before.rows[0]?.active_count ?? 0);
-    expect(activeBefore).toBeLessThan(50);
-    const activeProductLimit = 50;
+    expect(activeBefore).toBeLessThan(100);
+    const activeProductLimit = 100;
     const availableSlots = activeProductLimit - activeBefore;
 
     const attempts = await Promise.all(
