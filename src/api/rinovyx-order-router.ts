@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { recordRinovyxSellerActivity } from "../core/rinovyx-seller-activity-evidence.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
@@ -812,6 +813,11 @@ export function createRinovyxOrderRouter(
           if (result !== "updated") {
             if (action === "cancel") throw new TenantPersistenceError();
             return result;
+          }
+          if (action === "confirm") {
+            await recordRinovyxSellerActivity(tx, principal, "order.confirmed");
+          } else if (action === "fulfill") {
+            await recordRinovyxSellerActivity(tx, principal, "order.fulfilled");
           }
           await recordSecurityAuditEvent(auditSink, {
             type: "privileged.action", outcome: "succeeded", correlationId,
