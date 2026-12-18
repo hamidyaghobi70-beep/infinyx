@@ -35,7 +35,7 @@ function detectReceiptContentType(bytes: Buffer): string | null {
   if (bytes.length >= 5 && bytes.toString("ascii", 0, 5) === "%PDF-") return "application/pdf";
   return null;
 }
-async function readBoundedPrivateProductImageResponse(objectResponse: Response, expectedBytes: number): Promise<Buffer> {
+async function readBoundedPrivateProductImageResponse(objectResponse: Awaited<ReturnType<typeof fetch>>, expectedBytes: number): Promise<Buffer> {
   if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 1 || expectedBytes > 5 * 1024 * 1024) throw new Error("Private product image size is outside the permitted range.");
   const reader = objectResponse.body?.getReader();
   if (!reader) throw new Error("Private product image response has no body.");
