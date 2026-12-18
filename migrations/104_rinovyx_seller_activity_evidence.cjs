@@ -34,7 +34,9 @@ exports.up = pgm => {
       (tenant_id, actor_user_id, occurred_at DESC);
 
     CREATE FUNCTION public.reject_rinovyx_seller_activity_mutation()
-    RETURNS trigger LANGUAGE plpgsql AS $function$
+    RETURNS trigger LANGUAGE plpgsql
+    SET search_path = pg_catalog, public
+    AS $function$
     BEGIN
       RAISE EXCEPTION 'RINOVYX seller activity evidence is append-only';
     END;
@@ -43,6 +45,9 @@ exports.up = pgm => {
     CREATE TRIGGER rinovyx_seller_activity_append_only
       BEFORE UPDATE OR DELETE ON public.rinovyx_seller_activity_events
       FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_seller_activity_mutation();
+
+    REVOKE ALL ON TABLE public.rinovyx_seller_activity_events FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.reject_rinovyx_seller_activity_mutation() FROM PUBLIC, infinyx_app;
 
     ALTER TABLE public.rinovyx_seller_activity_events ENABLE ROW LEVEL SECURITY;
     ALTER TABLE public.rinovyx_seller_activity_events FORCE ROW LEVEL SECURITY;
@@ -64,6 +69,8 @@ exports.down = pgm => {
       END IF;
     END;
     $preflight$;
+    REVOKE ALL ON TABLE public.rinovyx_seller_activity_events FROM infinyx_app, PUBLIC;
+    REVOKE ALL ON FUNCTION public.reject_rinovyx_seller_activity_mutation() FROM infinyx_app, PUBLIC;
     DROP TABLE public.rinovyx_seller_activity_events;
     DROP FUNCTION public.reject_rinovyx_seller_activity_mutation();
   `);
