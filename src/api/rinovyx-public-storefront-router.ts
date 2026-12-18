@@ -4,7 +4,7 @@ import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
 import type { Pool } from "pg";
 import { resolveRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
-import { createBuyerContactRequestDigest, encryptBuyerContact } from "../security/rinovyx-buyer-contact-encryption.js";
+import { createBuyerContactRequestDigest, createBuyerDeliveryConfirmationToken, encryptBuyerContact } from "../security/rinovyx-buyer-contact-encryption.js";
 
 
 const PUBLIC_STORE_SLUG = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/u;
@@ -711,8 +711,6 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       response.status(503).json({ error: "buyer_contact_encryption_unavailable" });
       return;
     }
-    const deliveryConfirmationToken = randomBytes(32).toString("hex");
-    const deliveryConfirmationTokenHash = createHash("sha256").update(deliveryConfirmationToken, "utf8").digest();
     const attributionProofDigest = typeof value.attributionProof === "string" &&
       /^[A-Za-z0-9_-]{43}$/u.test(value.attributionProof)
       ? createHash("sha256").update(value.attributionProof, "utf8").digest("hex")
@@ -744,6 +742,8 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         response.status(503).json({ error: "order_intent_unavailable" }); return;
       }
       const orderOutcome = outcome as { orderId: string; replayed: boolean };
+      const deliveryConfirmationToken = createBuyerDeliveryConfirmationToken(orderOutcome.orderId, value.idempotencyKey);
+      const deliveryConfirmationTokenHash = createHash("sha256").update(deliveryConfirmationToken, "utf8").digest();
       const credential = await pool.query<{ issued: boolean }>(
         "SELECT public.rinovyx_issue_buyer_delivery_confirmation($1::uuid,$2::text,$3::bytea) AS issued",
         [orderOutcome.orderId, value.idempotencyKey, deliveryConfirmationTokenHash]
