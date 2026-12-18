@@ -628,7 +628,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
     expect(Buffer.from(response.body)).toEqual(imageBytes);
-    expect(query).toHaveBeenCalledWith(expect.stringContaining("store.storefront_status = 'published'"), ["atelier", productId]);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("public.rinovyx_get_public_product_image"), ["atelier", productId]);
     expect(storage.createDownloadUrl).toHaveBeenCalledWith("product-images/private-object", 60);
     expect(fetcher).toHaveBeenCalledOnce();
   });
