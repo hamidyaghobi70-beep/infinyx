@@ -116,53 +116,26 @@ export function createRinovyxPublicStoreReviewRouter(pool: Pool): Router {
         !Number.isInteger(offset) || offset < 0 || offset > 5000) {
       response.status(400).json({ error: "invalid_review_pagination" }); return;
     }
-    void pool.query<{ tenant_id: string }>(
-      "SELECT id::text AS tenant_id FROM public.tenants WHERE storefront_slug = $1 AND storefront_status = 'published'",
-      [slug]
-    ).then(async storeResult => {
-      const tenantId = storeResult.rows[0]?.tenant_id;
-      if (!tenantId) { response.status(404).json({ error: "storefront_not_found" }); return; }
-      const result = await pool.query(
-        `WITH published AS (
-           SELECT r.review_id, r.product_quality, r.listing_accuracy,
-                  r.delivery_punctuality, r.seller_communication, r.comment,
-                  r.published_at, response.response_text, response.created_at AS response_at
-             FROM public.rinovyx_store_reviews r
-             LEFT JOIN public.rinovyx_store_review_responses response
-               ON response.tenant_id = r.tenant_id AND response.review_id = r.review_id
-            WHERE r.tenant_id = $1 AND r.moderation_state = 'published'
-         ), aggregate AS (
-           SELECT count(*)::int AS review_count,
-                  round(avg((product_quality + listing_accuracy + delivery_punctuality + seller_communication)::numeric / 4), 2) AS overall,
-                  round(avg(product_quality), 2) AS product_quality,
-                  round(avg(listing_accuracy), 2) AS listing_accuracy,
-                  round(avg(delivery_punctuality), 2) AS delivery_punctuality,
-                  round(avg(seller_communication), 2) AS seller_communication
-             FROM published
-         )
-         SELECT (SELECT row_to_json(aggregate) FROM aggregate) AS aggregate,
-                COALESCE((SELECT json_agg(page ORDER BY page.published_at DESC, page.review_id DESC)
-                  FROM (SELECT review_id, product_quality, listing_accuracy,
-                               delivery_punctuality, seller_communication, comment,
-                               published_at, response_text, response_at
-                          FROM published
-                         ORDER BY published_at DESC, review_id DESC
-                         LIMIT $2 OFFSET $3) page), '[]'::json) AS reviews`,
-        [tenantId, limit, offset]
-      );
-      const data = result.rows[0] as { aggregate: Record<string, unknown>; reviews: unknown[] } | undefined;
-      const count = Number(data?.aggregate?.review_count ?? 0);
+    void pool.query<{ store_reviews: Record<string, unknown> | null }>(
+      "SELECT public.rinovyx_get_public_store_reviews($1::text,$2::integer,$3::integer) AS store_reviews",
+      [slug, limit, offset]
+    ).then(result => {
+      const data = result.rows[0]?.store_reviews ?? null;
+      if (!data || typeof data !== "object") { response.status(404).json({ error: "storefront_not_found" }); return; }
+      const aggregate = data.aggregate && typeof data.aggregate === "object"
+        ? data.aggregate as Record<string, unknown> : {};
+      const count = Number(aggregate.review_count ?? 0);
       response.status(200).json({
         aggregate: {
           count,
-          overall: count >= 3 ? data?.aggregate?.overall ?? null : null,
-          productQuality: count ? data?.aggregate?.product_quality : null,
-          listingAccuracy: count ? data?.aggregate?.listing_accuracy : null,
-          deliveryPunctuality: count ? data?.aggregate?.delivery_punctuality : null,
-          sellerCommunication: count ? data?.aggregate?.seller_communication : null,
+          overall: count >= 3 ? aggregate.overall ?? null : null,
+          productQuality: count ? aggregate.product_quality : null,
+          listingAccuracy: count ? aggregate.listing_accuracy : null,
+          deliveryPunctuality: count ? aggregate.delivery_punctuality : null,
+          sellerCommunication: count ? aggregate.seller_communication : null,
           enoughReviews: count >= 3
         },
-        reviews: data?.reviews ?? [],
+        reviews: Array.isArray(data.reviews) ? data.reviews : [],
         pagination: { limit, offset }
       });
     }).catch(() => response.status(503).json({ error: "store_reviews_unavailable" }));
