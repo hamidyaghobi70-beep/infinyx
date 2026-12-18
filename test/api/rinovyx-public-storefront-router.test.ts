@@ -339,6 +339,8 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(200);
     expect(response.body.replayed).toBe(true);
     expect(response.body.orderId).toBe(orderId);
+    expect(response.body.deliveryConfirmationToken).toMatch(/^[a-f0-9]{64}$/u);
+    expect(query).toHaveBeenCalledTimes(2);
   });
 
   it("requires explicit direct-settlement and seller contact-sharing consent", async () => {
