@@ -300,8 +300,7 @@ export function createRinovyxMarketingAgentRouter(
     }).catch(error => fail(response, error));
   });
 
-  // Durable seller-owned lead review queue. Reviewing a lead never sends outreach.
-  router.get("/market  router.post("/marketing/agent/conversation", (request: Request, response: Response): void => {
+  router.post("/marketing/agent/conversation", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
     const tenantId = tenantSelector(request, response);
