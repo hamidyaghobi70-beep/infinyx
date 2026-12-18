@@ -43,6 +43,7 @@ import torch
 
 MODEL_ID = "Qwen/Qwen3-4B"
 API_TOKEN = secrets.token_urlsafe(32)
+GATEWAY_TOKEN = secrets.token_urlsafe(32)
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 generation_lock = threading.Lock()
 
@@ -99,8 +100,9 @@ def chat(body: ChatRequest, authorization: str | None = Header(default=None)):
     except Exception:
         raise HTTPException(status_code=502, detail="inference_failed")
 
-print("INFINYX_COLAB_API_TOKEN =", API_TOKEN)
-print("Start the server in this notebook runtime; keep this value private.")
+print("QWEN_UPSTREAM_TOKEN =", API_TOKEN)
+print("INFINYX_GATEWAY_TOKEN =", GATEWAY_TOKEN)
+print("Keep both values private. The two tokens are different.")
 uvicorn.run(app, host="0.0.0.0", port=8000)
 ```
 
