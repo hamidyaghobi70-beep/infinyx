@@ -8,11 +8,13 @@ const source = await readFile(
 );
 
 test("Bearer authorization parser rejects whitespace inside the token", () => {
-  const match = source.match(/if \(!header \|\| (\/\^Bearer \[\^\\s\]\+\$\/)\.test\(header\)\)/);
-  assert.ok(match, "expected strict Bearer token validation in auth middleware");
-  const patternSource = match[1].slice(1, -1);
-  const pattern = new RegExp(patternSource);
+  const expectedImplementation = String.raw`if (!header || !/^Bearer [^\s]+$/.test(header))`;
+  assert.ok(
+    source.includes(expectedImplementation),
+    "expected strict Bearer token validation in auth middleware",
+  );
 
+  const pattern = new RegExp(String.raw`^Bearer [^\s]+$`);
   assert.equal(pattern.test("Bearer valid-token"), true);
   assert.equal(pattern.test("Bearer token with-space"), false);
   assert.equal(pattern.test("Bearer "), false);
