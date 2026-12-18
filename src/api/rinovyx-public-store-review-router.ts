@@ -5,7 +5,7 @@ import type { Pool } from "pg";
 import { resolveRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u;
 const REASONS = new Set(["abuse", "personal_information", "irrelevant", "suspected_fake", "other"]);
 const MAX_COMMENT_LENGTH = 2000;
 
@@ -31,7 +31,7 @@ function parseReviewBody(value: unknown): {
     if (typeof body.comment !== "string") return null;
     comment = body.comment.trim();
     if (comment.length < 1 || comment.length > MAX_COMMENT_LENGTH || CONTROL.test(comment)) return null;
-    if (/(https?:\/\/|www\.|(?:\+?\d[\d\s().-]{7,}\d))/iu.test(comment)) return null;
+    if (/(https?:\/\/|www\.|(?:[a-z0-9_-]+\.)+(?:com|ir|net|org|co|me|io|app|shop)\b|(?:\+?\d[\d\s().-]{7,}\d))/iu.test(comment)) return null;
   }
   return {
     quality: body.productQuality as number,
