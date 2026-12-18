@@ -62,15 +62,15 @@ describe("RINOVYX verified-purchase review API", () => {
 
   it("returns no overall rating before three published reviews", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
-    const query = vi.fn()
-      .mockResolvedValueOnce({ rows: [{ tenant_id: "tenant-1" }] })
-      .mockResolvedValueOnce({ rows: [{
+    const query = vi.fn().mockResolvedValue({ rows: [{
+      store_reviews: {
         aggregate: {
           review_count: 2, overall: "4.50", product_quality: "5.00",
           listing_accuracy: "4.00", delivery_punctuality: "4.00", seller_communication: "5.00"
         },
         reviews: []
-      }] });
+      }
+    }] });
     const app = createApiApp({ publicRouter: createRinovyxPublicStoreReviewRouter({ query } as unknown as Pool) });
     const response = await request(app).get("/api/public/storefront/reviews").set("Host", "atelier.rinovyx.ir");
     expect(response.status).toBe(200);
