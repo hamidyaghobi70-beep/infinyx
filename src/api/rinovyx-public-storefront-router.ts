@@ -665,6 +665,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       return;
     }
 
+    const idempotencyKey = value.idempotencyKey as string;
     const items: Array<{ productId: string; quantity: number }> = [];
     const seenProducts = new Set<string>();
     for (const candidate of value.items) {
@@ -722,7 +723,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       [
         slug, encryptedContact.name, encryptedContact.email, encryptedContact.phone, encryptedContact.notes,
         encryptedContact.address, encryptedContact.postalCode, JSON.stringify(items),
-        value.idempotencyKey, requestDigest, value.termsVersion,
+        idempotencyKey, requestDigest, value.termsVersion,
         value.shareContactWithSeller, attributionProofDigest
       ]
     ).then(async result => {
@@ -742,7 +743,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         response.status(503).json({ error: "order_intent_unavailable" }); return;
       }
       const orderOutcome = outcome as { orderId: string; replayed: boolean };
-      const deliveryConfirmationToken = createBuyerDeliveryConfirmationToken(orderOutcome.orderId, value.idempotencyKey);
+      const deliveryConfirmationToken = createBuyerDeliveryConfirmationToken(orderOutcome.orderId, idempotencyKey);
       const deliveryConfirmationTokenHash = createHash("sha256").update(deliveryConfirmationToken, "utf8").digest();
       const credential = await pool.query<{ issued: boolean }>(
         "SELECT public.rinovyx_issue_buyer_delivery_confirmation($1::uuid,$2::text,$3::bytea) AS issued",
