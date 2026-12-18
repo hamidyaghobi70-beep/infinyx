@@ -254,6 +254,14 @@ describe("Rina tenant-scoped conversation runtime", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
+  it("rejects remote HTTPS inference endpoints under the zero-AI-spend V1 policy", () => {
+    expect(() => createRinovyxOpenAiCompatibleRinaProvider({
+      baseUrl: "https://inference.example/v1",
+      apiKey: "test",
+      model: "qwen3:4b"
+    })).toThrow();
+  });
+
   it("rejects public plain-HTTP inference endpoints", () => {
     expect(() => createRinovyxOpenAiCompatibleRinaProvider({
       baseUrl: "http://203.0.113.10:11434/v1",
