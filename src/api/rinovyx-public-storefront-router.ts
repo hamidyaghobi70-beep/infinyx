@@ -283,7 +283,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
           var card=document.createElement("article");
           card.className="review-card";
           appendReviewText(card,"strong","خرید تأییدشده");
-          appendReviewText(card,"p","کیفیت "+review.product_quality+"/۵ · تطابق "+review.listing_accuracy+"/۵ · تحویل به‌موقع "+review.delivery_punctuality+"/۵ · پاسخ‌گویی "+review.seller_communication+"/۵,"review-score");
+          appendReviewText(card,"p","کیفیت "+review.product_quality+"/۵ · تطابق "+review.listing_accuracy+"/۵ · تحویل به‌موقع "+review.delivery_punctuality+"/۵ · پاسخ‌گویی "+review.seller_communication+"/۵","review-score");
           if(review.comment)appendReviewText(card,"p",review.comment);
           if(review.response_text){
             var responseBox=document.createElement("div");
