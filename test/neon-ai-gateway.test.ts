@@ -57,7 +57,7 @@ describe("NeonAiGatewayClient", () => {
 
     expect(result.choices[0]?.message.content).toBe("سلام");
     const [, init] = fetchImpl.mock.calls[0] ?? [];
-    expect(init?.headers).toMatchObject({ authorization: "Bearer test-token" });
+    expect(new Headers(init?.headers).get("authorization")).toBe("Bearer test-token");
     expect(JSON.parse(String(init?.body))).toMatchObject({
       model: "qwen3-4b",
       stream: false,
