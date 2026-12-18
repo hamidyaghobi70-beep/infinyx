@@ -8,57 +8,15 @@ import { TenantAuthorizationError, TenantPersistenceError } from "../persistence
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
+import {
+  RinovyxMarketingAnalyticsCapabilityUnavailableError,
+  type RinovyxMarketingAnalyticsCapabilityPort
+} from "../core/rinovyx-marketing-analytics-capability.js";
 
 interface StoreCurrencyRow { readonly currency_code: string | null; readonly currency_minor_unit_exponent: number | null; }
 interface CustomerMetricsRow { readonly leads: string; readonly customers: string; }
 interface OrderMetricsRow { readonly orders: string; readonly revenue_minor_units: string; }
 
-
-interface AnalyticsMetrics {
-  readonly leads: string;
-  readonly customers: string;
-  readonly orders: string;
-  readonly revenueMinorUnits: string;
-  readonly currencyCode: string;
-}
-function buildAnalyticsSummary(metrics: AnalyticsMetrics) {
-  const count = /^(0|[1-9][0-9]{0,17})$/u;
-  const money = /^(0|[1-9][0-9]{0,23})$/u;
-  const currency = /^[A-Z]{3}$/u;
-  if (!count.test(metrics.leads) || !count.test(metrics.customers) ||
-      !count.test(metrics.orders) || !money.test(metrics.revenueMinorUnits) ||
-      !currency.test(metrics.currencyCode)) throw new TypeError("Analytics metrics are invalid.");
-  const leads = BigInt(metrics.leads);
-  const customers = BigInt(metrics.customers);
-  const orders = BigInt(metrics.orders);
-  const revenue = BigInt(metrics.revenueMinorUnits);
-  if (customers > leads) throw new RangeError("Customers cannot exceed attributed leads.");
-  const ratio = (n: bigint, d: bigint): number | null => d === 0n ? null : Number((n * 10_000n) / d);
-  const findings: string[] = [];
-  if (leads === 0n) findings.push("برای ارزیابی جذب مشتری، هنوز سرنخ منتسب ثبت نشده است.");
-  else if (customers === 0n) findings.push("سرنخ ثبت شده اما مشتری منتسب ثبت نشده؛ کیفیت سرنخ و پیگیری بررسی شود.");
-  if (customers > 0n && orders === 0n) findings.push("مشتری ثبت شده اما سفارشی ثبت نشده؛ مسیر تبدیل و پیشنهاد فروش بررسی شود.");
-  if (orders > 0n && revenue === 0n) findings.push("سفارش ثبت شده اما مبلغ فروش صفر است؛ داده مالی سفارش‌ها بررسی شود.");
-  if (findings.length === 0) findings.push("داده‌های ورودی برای محاسبه اولیه قیف فروش معتبرند؛ نتیجه به همین داده‌های ثبت‌شده محدود است.");
-  return {
-    agent: "RINOVYX Smart Marketing Agent",
-    capability: "analysis",
-    version: "0.1.0",
-    mode: "local_rules_no_external_ai",
-    metrics: {
-      ...metrics,
-      leadToCustomerBasisPoints: ratio(customers, leads),
-      customerToOrderBasisPoints: ratio(orders, customers),
-      averageOrderValueMinorUnits: orders === 0n ? null : (revenue / orders).toString()
-    },
-    findings,
-    safetyNotes: [
-      "تحلیل فقط بر اساس اعداد ورودی انجام شده و صحت منبع داده را مستقلاً تأیید نمی‌کند.",
-      "نرخ‌ها به‌صورت basis points گزارش می‌شوند؛ 10000 برابر 100 درصد است.",
-      "هیچ تغییر مالی، پیام‌رسانی، تبلیغ یا اقدام خودکاری اجرا نشده است."
-    ]
-  };
-}
 
 function tenantSelector(request: Request, response: Response): string | null {
   const value = request.query.tenantId;
@@ -72,11 +30,15 @@ function tenantSelector(request: Request, response: Response): string | null {
 function fail(response: Response, error: unknown): void {
   if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
+  else if (error instanceof RinovyxMarketingAnalyticsCapabilityUnavailableError) response.status(503).json({ error: "analytics_capability_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
 
 /** Read-only analysis capability of the Smart Marketing Agent. No external provider or business mutations. */
-export function createRinovyxAnalyticsAgentRouter(pool: Pool): Router {
+export function createRinovyxAnalyticsAgentRouter(
+  pool: Pool,
+  analyticsCapability?: RinovyxMarketingAnalyticsCapabilityPort
+): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
@@ -90,6 +52,10 @@ export function createRinovyxAnalyticsAgentRouter(pool: Pool): Router {
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
     const tenantId = tenantSelector(request, response);
     if (!tenantId) return;
+    if (!analyticsCapability) {
+      response.status(503).json({ error: "analytics_capability_unavailable" });
+      return;
+    }
     const correlationId = randomUUID();
 
     void runAuthorizedTenantOperation({
@@ -138,7 +104,7 @@ export function createRinovyxAnalyticsAgentRouter(pool: Pool): Router {
         );
         const customerMetrics = customers[0] ?? { leads: "0", customers: "0" };
         const orderMetrics = orders[0] ?? { orders: "0", revenue_minor_units: "0" };
-        const summary = buildAnalyticsSummary({
+        const summary = analyticsCapability.analyze({
             leads: customerMetrics.leads,
             customers: customerMetrics.customers,
             orders: orderMetrics.orders,

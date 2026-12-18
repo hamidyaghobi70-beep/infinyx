@@ -6,6 +6,14 @@ import { createRinovyxOrderReadCapability } from "./core/rinovyx-order-read-capa
 import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fulfillment-capability.js";
 import { createRinovyxOrderInventoryCapability } from "./core/rinovyx-order-inventory-capability.js";
+import { createRinovyxOrderPaymentReceiptCapability } from "./core/rinovyx-order-payment-receipt-capability.js";
+import { createRinovyxOrderStateTransitionCapability } from "./core/rinovyx-order-state-transition-capability.js";
+import { createRinovyxMarketingAgentCapability } from "./core/rinovyx-marketing-agent-capability.js";
+import { createRinovyxMarketingAnalyticsCapability } from "./core/rinovyx-marketing-analytics-capability.js";
+import { createRinovyxMarketingRecoveryCapability } from "./core/rinovyx-marketing-recovery-capability.js";
+import { createRinovyxRinaConversationCapability } from "./core/rinovyx-rina-conversation-capability.js";
+import { createRinovyxOpenAiCompatibleRinaProvider } from "./core/rinovyx-rina-conversation-runtime.js";
+import { RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER } from "./core/rinovyx-marketing-language-model.js";
 import type { CoreModule } from "./core/contracts.js";
 import { createRinovyxBusinessReadinessModules } from "./core/rinovyx-business-readiness-modules.js";
 import { loadConfig } from "./core/config.js";
@@ -43,8 +51,23 @@ try {
     const sellerStoreCapability = createRinovyxSellerStoreCapability();
     const orderReadCapability = createRinovyxOrderReadCapability();
     const orderDraftCapability = createRinovyxOrderDraftCapability();
-    const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability();
     const orderInventoryCapability = createRinovyxOrderInventoryCapability();
+    const orderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
+    const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(orderStateTransitionCapability.port);
+    const orderPaymentReceiptCapability = createRinovyxOrderPaymentReceiptCapability();
+    const marketingAgentCapability = createRinovyxMarketingAgentCapability(
+      RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER
+    );
+    const marketingAnalyticsCapability = createRinovyxMarketingAnalyticsCapability();
+    const marketingRecoveryCapability = createRinovyxMarketingRecoveryCapability();
+    const rinaConversationCapability = config.RINOVYX_RINA_CONVERSATION_ENABLED
+      ? createRinovyxRinaConversationCapability(createRinovyxOpenAiCompatibleRinaProvider({
+          baseUrl: requiredRuntimeValue(config.RINOVYX_RINA_PROVIDER_BASE_URL, "RINOVYX_RINA_PROVIDER_BASE_URL"),
+          apiKey: requiredRuntimeValue(config.RINOVYX_RINA_PROVIDER_API_KEY, "RINOVYX_RINA_PROVIDER_API_KEY"),
+          model: requiredRuntimeValue(config.RINOVYX_RINA_PROVIDER_MODEL, "RINOVYX_RINA_PROVIDER_MODEL"),
+          timeoutMs: config.RINOVYX_RINA_PROVIDER_TIMEOUT_MS
+        }))
+      : undefined;
     apiApp = await createRinovyxAuthenticatedApiApp({
       pool,
       oidc: {
@@ -76,7 +99,13 @@ try {
       orderReadCapability: orderReadCapability.port,
       orderDraftCapability: orderDraftCapability.port,
       orderFulfillmentCapability: orderFulfillmentCapability.port,
-      orderInventoryCapability: orderInventoryCapability.port
+      orderInventoryCapability: orderInventoryCapability.port,
+      orderPaymentReceiptCapability: orderPaymentReceiptCapability.port,
+      orderStateTransitionCapability: orderStateTransitionCapability.port,
+      marketingAgentCapability: marketingAgentCapability.port,
+      marketingAnalyticsCapability: marketingAnalyticsCapability.port,
+      marketingRecoveryCapability: marketingRecoveryCapability.port,
+      ...(rinaConversationCapability ? { rinaConversationCapability: rinaConversationCapability.port } : {})
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the
@@ -93,7 +122,13 @@ try {
       orderReadCapability.module,
       orderDraftCapability.module,
       orderFulfillmentCapability.module,
-      orderInventoryCapability.module
+      orderInventoryCapability.module,
+      orderPaymentReceiptCapability.module,
+      orderStateTransitionCapability.module,
+      marketingAgentCapability.module,
+      marketingAnalyticsCapability.module,
+      marketingRecoveryCapability.module,
+      ...(rinaConversationCapability ? [rinaConversationCapability.module] : [])
     ];
     for (const module of rinovyxCoreModules) {
       core.register(module);

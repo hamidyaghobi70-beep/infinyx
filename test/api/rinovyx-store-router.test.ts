@@ -110,6 +110,107 @@ describe("RINOVYX Store API boundary", () => {
   });
 
 
+  it("delegates seller profile and storefront lifecycle writes to Core after authorization", async () => {
+    const order: string[] = [];
+    let releaseCount = 0;
+    const client = {
+      async query(sql: string) {
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          order.push("membership-verified");
+          return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000010",
+            role: "owner",
+            status: "active",
+            generation: 1,
+            version: "1"
+          }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
+          order.push("security-audit-written");
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000099" }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release() { releaseCount += 1; }
+    };
+    const pool = {
+      connect: async () => client,
+      query: async () => ({ rows: [], rowCount: 0 })
+    };
+    const sellerStoreCapability = {
+      updateProfile: vi.fn(async (_transaction: unknown, _principal: unknown, updates: unknown) => {
+        order.push("core-profile-updated");
+        expect(updates).toEqual([{ field: "name", value: "Updated Pilot Store" }]);
+        return true;
+      }),
+      readStorefront: vi.fn(async () => ({
+        storefront_slug: "pilot-store",
+        storefront_status: "draft",
+        storefront_published_at: null
+      })),
+      configureStorefront: vi.fn(async () => {
+        order.push("core-storefront-configured");
+        return "updated" as const;
+      }),
+      publishStorefront: vi.fn(async () => {
+        order.push("core-storefront-published");
+        return { outcome: "published" as const, slug: "pilot-store" };
+      }),
+      unpublishStorefront: vi.fn(async () => {
+        order.push("core-storefront-unpublished");
+        return { updated: true, slug: "pilot-store" };
+      })
+    } as unknown as RinovyxSellerStoreCapabilityPort;
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-store-lifecycle-api-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const previousDomain = process.env.RINOVYX_BASE_DOMAIN;
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    try {
+      const app = express();
+      app.use((_request, response, next) => {
+        response.locals.authenticatedPrincipal = principal;
+        next();
+      });
+      app.use(express.json());
+      app.use(createRinovyxStoreRouter(pool as never, sellerStoreCapability));
+
+      const profile = await request(app).patch("/store/profile")
+        .query({ tenantId: "tenant-a" }).send({ name: "Updated Pilot Store" });
+      const readStorefront = await request(app).get("/store/storefront")
+        .query({ tenantId: "tenant-a" });
+      const configureStorefront = await request(app).patch("/store/storefront")
+        .query({ tenantId: "tenant-a" }).send({ slug: "pilot-store" });
+      const publishStorefront = await request(app).post("/store/storefront/publish")
+        .query({ tenantId: "tenant-a" }).send({});
+      const unpublishStorefront = await request(app).post("/store/storefront/unpublish")
+        .query({ tenantId: "tenant-a" }).send({});
+
+      expect(profile.status).toBe(200);
+      expect(readStorefront.status).toBe(200);
+      expect(configureStorefront.status).toBe(200);
+      expect(publishStorefront.status).toBe(200);
+      expect(unpublishStorefront.status).toBe(200);
+      expect(sellerStoreCapability.updateProfile).toHaveBeenCalledOnce();
+      expect(sellerStoreCapability.readStorefront).toHaveBeenCalledOnce();
+      expect(sellerStoreCapability.configureStorefront).toHaveBeenCalledOnce();
+      expect(sellerStoreCapability.publishStorefront).toHaveBeenCalledOnce();
+      expect(sellerStoreCapability.unpublishStorefront).toHaveBeenCalledOnce();
+      expect(order).toContain("security-audit-written");
+      expect(order.filter(value => value === "security-audit-written")).toHaveLength(4);
+      expect(releaseCount).toBe(5);
+    } finally {
+      if (previousDomain === undefined) delete process.env.RINOVYX_BASE_DOMAIN;
+      else process.env.RINOVYX_BASE_DOMAIN = previousDomain;
+    }
+  });
+
   it("delegates the product catalogue read to Core only after product.read authorization", async () => {
     const order: string[] = [];
     let releaseCount = 0;
@@ -118,7 +219,7 @@ describe("RINOVYX Store API boundary", () => {
       name: "Handmade item",
       description: "Pilot catalogue item",
       sku: "HM-001",
-      category_code: "decor_handicrafts_art",
+      category_code: "home_kitchen",
       price_minor_units: "125000",
       stock_quantity: 4,
       availability_status: "active",
@@ -215,6 +316,9 @@ describe("RINOVYX Store API boundary", () => {
           order.push("capacity-checked");
           return { rows: [{ active_count: 0 }], rowCount: 1 };
         }
+        if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
+        }
         if (sql.includes("INSERT INTO security_audit_events")) {
           order.push("audit-written");
           return { rows: [{ event_id: "00000000-0000-4000-8000-000000000099" }], rowCount: 1 };
@@ -240,7 +344,7 @@ describe("RINOVYX Store API boundary", () => {
           name: "Handmade item",
           description: "Pilot listing",
           sku: "HM-001",
-          categoryCode: "decor_handicrafts_art",
+          categoryCode: "home_kitchen",
           priceMinorUnits: "125000",
           stockQuantity: 2
         });
@@ -268,7 +372,7 @@ describe("RINOVYX Store API boundary", () => {
         description: "Pilot listing",
         sku: "HM-001",
         price: "125000",
-        categoryCode: "decor_handicrafts_art",
+        categoryCode: "home_kitchen",
         stockQuantity: 2
       });
 
@@ -311,6 +415,9 @@ describe("RINOVYX Store API boundary", () => {
         if (sql.includes("SELECT archived_at FROM products")) {
           order.push("product-locked");
           return { rows: [{ archived_at: null }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
         }
         if (sql.includes("INSERT INTO security_audit_events")) {
           order.push("audit-written");
@@ -385,6 +492,9 @@ describe("RINOVYX Store API boundary", () => {
           order.push("suspension-checked");
           return { rows: [], rowCount: 0 };
         }
+        if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
+        }
         if (sql.includes("INSERT INTO security_audit_events")) {
           order.push("audit-written");
           return { rows: [{ event_id: "00000000-0000-4000-8000-000000000099" }], rowCount: 1 };
@@ -445,6 +555,9 @@ describe("RINOVYX Store API boundary", () => {
             generation: 1,
             version: "1"
           }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
         }
         if (sql.includes("INSERT INTO security_audit_events")) {
           return { rows: [{ event_id: "00000000-0000-4000-8000-000000000099" }], rowCount: 1 };
@@ -512,7 +625,10 @@ describe("RINOVYX Store API boundary", () => {
         return {
           async query(sql: string) {
             auditStatements.push(sql);
-            if (sql.includes("INSERT INTO security_audit_events")) {
+            if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
               return { rows: [{ event_id: "00000000-0000-4000-8000-000000000099" }], rowCount: 1 };
             }
             return { rows: [], rowCount: 1 };

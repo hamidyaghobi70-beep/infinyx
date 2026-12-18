@@ -35,6 +35,7 @@ describe("RINOVYX local companion API", () => {
     expect(store.prefix).toBe("rinovyx-companion");
     expect(() => new PostgresRateLimitStore({ query: async () => ({ rows: [] }) } as never, Buffer.alloc(32), "invalid namespace!")).toThrow("Invalid rate-limit namespace.");
   });
+
   it("rejects unauthenticated turns", async () => {
     const app = await createApp(false);
     const response = await request(app).post("/companion/turn")
@@ -43,18 +44,27 @@ describe("RINOVYX local companion API", () => {
     expect(response.body).toEqual({ error: "unauthorized" });
   });
 
-  it("returns distinct local Ario and Rina responses without model usage", async () => {
+  it("returns canonical Hamid and Rina identities while retaining the Ario request alias", async () => {
     const app = await createApp();
-    const [ario, rina] = await Promise.all([
+    const [hamid, rina] = await Promise.all([
       request(app).post("/companion/turn").send({ characterId: "ario", message: "سلام" }),
       request(app).post("/companion/turn").send({ characterId: "rina", message: "سلام" })
     ]);
-    expect(ario.status).toBe(200);
+    expect(hamid.status).toBe(200);
     expect(rina.status).toBe(200);
-    expect(ario.body.engine).toBe("local-rules");
+    expect(hamid.body.engine).toBe("local-rules");
+    expect(hamid.body.characterId).toBe("hamid");
+    expect(hamid.body.legacyCharacterId).toBe("ario");
+    expect(hamid.body.characterName).toBe("حمید");
+    expect(rina.body.characterId).toBe("rina");
     expect(rina.body.engine).toBe("local-rules");
-    expect(ario.body.reply).not.toBe(rina.body.reply);
-    expect(ario.headers["cache-control"]).toBe("no-store");
+    expect(hamid.body.reply).not.toBe(rina.body.reply);
+    expect(hamid.headers["cache-control"]).toBe("no-store");
+
+    const canonicalHamid = await request(app).post("/companion/turn")
+      .send({ characterId: "hamid", message: "سلام" });
+    expect(canonicalHamid.status).toBe(200);
+    expect(canonicalHamid.body.characterId).toBe("hamid");
   });
 
   it("rejects unknown fields and malformed character identifiers", async () => {
@@ -63,8 +73,11 @@ describe("RINOVYX local companion API", () => {
       .send({ characterId: "ario", message: "سلام", userId });
     const invalidCharacter = await request(app).post("/companion/turn")
       .send({ characterId: "other", message: "سلام" });
+    const marketingCharacter = await request(app).post("/companion/turn")
+      .send({ characterId: "haniyeh", message: "سلام" });
     expect(unknown.status).toBe(400);
     expect(invalidCharacter.status).toBe(400);
+    expect(marketingCharacter.status).toBe(400);
   });
 
   it("bounds message size and rejects control characters", async () => {
@@ -72,7 +85,7 @@ describe("RINOVYX local companion API", () => {
     const tooLong = await request(app).post("/companion/turn")
       .send({ characterId: "rina", message: "ا".repeat(4001) });
     const control = await request(app).post("/companion/turn")
-      .send({ characterId: "rina", message: "سلام\u0001" });
+      .send({ characterId: "rina", message: "سلام" + String.fromCharCode(1) });
     expect(tooLong.status).toBe(400);
     expect(control.status).toBe(400);
   });

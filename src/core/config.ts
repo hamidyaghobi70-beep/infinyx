@@ -24,7 +24,12 @@ const environmentSchema = z.object({
   API_AUDIENCE: z.string().min(1).max(256).optional(),
   SESSION_ENCRYPTION_KEY_BASE64: z.string().optional(),
   TRANSACTION_ENCRYPTION_KEY_BASE64: z.string().optional(),
-  RATE_LIMIT_HASH_KEY_BASE64: z.string().optional()
+  RATE_LIMIT_HASH_KEY_BASE64: z.string().optional(),
+  RINOVYX_RINA_CONVERSATION_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
+  RINOVYX_RINA_PROVIDER_BASE_URL: z.string().min(1).max(2048).optional(),
+  RINOVYX_RINA_PROVIDER_API_KEY: z.string().min(1).max(4096).optional(),
+  RINOVYX_RINA_PROVIDER_MODEL: z.string().min(1).max(160).optional(),
+  RINOVYX_RINA_PROVIDER_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(90_000).default(60_000)
 }).superRefine((config, context) => {
   // Production remains loopback-only. Private Staging has its own explicit
   // deployment mode and does not weaken any Production validation.
@@ -75,6 +80,46 @@ const environmentSchema = z.object({
         path: ["DATABASE_SSL"],
         message: "Private Staging requires PostgreSQL TLS with an explicit CA and DNS server name."
       });
+    }
+  }
+
+  if (config.RINOVYX_RINA_CONVERSATION_ENABLED) {
+    if (!config.RINOVYX_AUTHENTICATED_API_ENABLED) {
+      context.addIssue({
+        code: "custom",
+        path: ["RINOVYX_RINA_CONVERSATION_ENABLED"],
+        message: "Rina conversations require the authenticated RINOVYX API."
+      });
+    }
+    for (const key of [
+      "RINOVYX_RINA_PROVIDER_BASE_URL",
+      "RINOVYX_RINA_PROVIDER_API_KEY",
+      "RINOVYX_RINA_PROVIDER_MODEL"
+    ] as const) {
+      const value = config[key];
+      if (typeof value !== "string" || value.trim().length === 0) {
+        context.addIssue({
+          code: "custom",
+          path: [key],
+          message: "Required when Rina conversation capability is enabled."
+        });
+      }
+    }
+    if (config.RINOVYX_RINA_PROVIDER_BASE_URL) {
+      try {
+        const endpoint = new URL(config.RINOVYX_RINA_PROVIDER_BASE_URL);
+        const loopbackHttp = endpoint.protocol === "http:" &&
+          ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname);
+        if (!loopbackHttp || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
+          throw new Error("Unsafe Rina provider endpoint.");
+        }
+      } catch {
+        context.addIssue({
+          code: "custom",
+          path: ["RINOVYX_RINA_PROVIDER_BASE_URL"],
+          message: "Rina V1 provider must use loopback-only HTTP; remote inference is disabled by the zero-AI-spend policy."
+        });
+      }
     }
   }
 

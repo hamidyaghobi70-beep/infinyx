@@ -1,16 +1,20 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
-import { RinovyxAgentOperationGateway } from "../agent/index.js";
 import { createPostgresRinovyxAgenticLedger } from "../agent/postgres-rinovyx-agentic-engine-ledger.js";
+import { createRinovyxRinaConversationUsageAdapter } from "../agent/rinovyx-rina-conversation-usage-adapter.js";
 import { markDurableAiProviderUsageDispatched, markDurableAiProviderUsageUnknown, releaseDurableAiProviderUsageBeforeDispatch, reserveDurableAiProviderUsage, settleDurableAiProviderUsage } from "../agent/postgres-ai-provider-usage-ledger.js";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal, type AuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { createRinovyxRinaToolRegistry } from "../core/rinovyx-rina-tool-registry.js";
+import { RinovyxRinaConversationCapabilityUnavailableError, type RinovyxRinaConversationCapabilityPort } from "../core/rinovyx-rina-conversation-capability.js";
+import { createPostgresRinovyxRinaConversationStore } from "../persistence/postgres-rinovyx-rina-conversation-store.js";
+import { createPostgresRinovyxRinaCatalog } from "../persistence/postgres-rinovyx-rina-catalog.js";
+import { createPostgresRinovyxRinaLeadQueue } from "../persistence/postgres-rinovyx-rina-lead-queue.js";
 import { type RinovyxMarketingChannel, type RinovyxMarketingProductContext } from "../core/rinovyx-marketing-engine.js";
 import { createRinovyxAgenticMarketingEngine } from "../core/rinovyx-agentic-marketing-engine.js";
 import type { RinovyxCharacter } from "../core/rinovyx-marketing-persona.js";
 import type { RinovyxMarketingUsageGuard } from "../core/rinovyx-marketing-language-provider.js";
-import { RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER } from "../core/rinovyx-marketing-language-model.js";
-import { RinovyxLocalAgentOrchestrator } from "../core/rinovyx-local-agent-orchestrator.js";
+import { RinovyxMarketingAgentCapabilityUnavailableError, type RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError, type TenantTransaction } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
@@ -140,50 +144,321 @@ function tenantSelector(request: Request, response: Response): string | null {
 }
 
 function fail(response: Response, error: unknown): void {
-  if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
+  if (error instanceof RinovyxMarketingAgentCapabilityUnavailableError || error instanceof RinovyxRinaConversationCapabilityUnavailableError) response.status(503).json({ error: "marketing_agent_unavailable" });
+  else if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
+  else if (error instanceof TenantPersistenceError && error.databaseCode === "23505") response.status(409).json({ error: "idempotency_conflict" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
 
 /** Tenant-protected draft endpoint. Publication is impossible; provider spend requires durable budget admission. */
-export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
+export function createRinovyxMarketingAgentRouter(
+  pool: Pool,
+  marketingCapability?: RinovyxMarketingAgentCapabilityPort,
+  rinaConversationCapability?: RinovyxRinaConversationCapabilityPort
+): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
-  const orchestrator = new RinovyxLocalAgentOrchestrator(RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER);
-  const marketingOperationGateway = new RinovyxAgentOperationGateway({
-    execute: async (agentId, operation, payload) => {
-      if (agentId !== "marketing" || operation !== "marketing.content_draft" ||
-          !payload || typeof payload !== "object" || Array.isArray(payload)) {
-        throw new TypeError("Invalid marketing agent operation.");
-      }
-      const operationPayload = payload as {
-        readonly context?: unknown;
-        readonly usageGuard?: unknown;
-        readonly sellerGoal?: unknown;
-        readonly evidenceScope?: unknown;
-      };
-      if (!operationPayload.context || typeof operationPayload.context !== "object" ||
-          !operationPayload.usageGuard || typeof operationPayload.usageGuard !== "object" ||
-          (operationPayload.sellerGoal !== undefined &&
-            (typeof operationPayload.sellerGoal !== "string" || !SELLER_GOALS.has(operationPayload.sellerGoal))) ||
-          !operationPayload.evidenceScope || typeof operationPayload.evidenceScope !== "object" ||
-          Array.isArray(operationPayload.evidenceScope)) {
-        throw new TypeError("Marketing context and durable usage guard are required.");
-      }
-      return orchestrator.run({
-        agent: "marketing",
-        context: operationPayload.context as RinovyxMarketingProductContext,
-        ...(operationPayload.sellerGoal === undefined ? {} : {
-          sellerGoal: operationPayload.sellerGoal as "awareness" | "consideration" | "purchase_intent"
-        }),
-        evidenceScope: operationPayload.evidenceScope as { readonly tenantId: string; readonly productId: string; readonly observedAt: string }
-      }, operationPayload.usageGuard as RinovyxMarketingUsageGuard);
+
+  // Read-only catalog discovery tool for Rina. The tenant boundary is enforced
+  // by the authenticated principal, membership check, transaction scope and RLS.
+  router.get("/marketing/agent/catalog-search", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+
+    const rawQuery = request.query.q;
+    if (rawQuery !== undefined && typeof rawQuery !== "string") {
+      response.status(400).json({ error: "invalid_catalog_query" });
+      return;
     }
+    const query = typeof rawQuery === "string" ? rawQuery.normalize("NFC").trim() : "";
+    if (query.length > 80 || /[\u0000-\u001f\u007f-\u009f]/u.test(query)) {
+      response.status(400).json({ error: "invalid_catalog_query" });
+      return;
+    }
+
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool,
+      principal,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "marketing.read",
+      audit: { sink: auditSink, correlationId },
+      execute: async tx => {
+        const rows = await tx.query<{
+          product_id: string;
+          name: string;
+          description: string | null;
+          category_code: string | null;
+          price_minor_units: string;
+          currency_code: string | null;
+          stock_quantity: number | null;
+          availability_status: "active" | "out_of_stock" | "inactive";
+          updated_at: string;
+        }>(
+          "SELECT p.product_id::text AS product_id, p.name, p.description, p.category_code, " +
+          "p.price_minor_units::text AS price_minor_units, t.currency_code, p.stock_quantity, " +
+          "p.availability_status, p.updated_at::text AS updated_at " +
+          "FROM products p JOIN tenants t ON t.id = p.tenant_id " +
+          "WHERE p.tenant_id = $1 AND p.archived_at IS NULL " +
+          "AND ($2 = '' OR position(lower($2) in lower(coalesce(p.name, '') || ' ' || coalesce(p.description, ''))) > 0) " +
+          "ORDER BY p.updated_at DESC, p.product_id ASC LIMIT 20",
+          [tenantId, query]
+        );
+        return rows.map(row => ({
+          productId: row.product_id,
+          name: row.name,
+          description: row.description,
+          categoryCode: row.category_code,
+          category: productCategoryLabel(row.category_code),
+          priceMinorUnits: row.price_minor_units,
+          currencyCode: row.currency_code,
+          stockQuantity: row.stock_quantity,
+          availabilityStatus: row.availability_status,
+          updatedAt: row.updated_at
+        }));
+      }
+    }).then(products => {
+      response.status(200).json({
+        tool: "catalog.search",
+        tenantScoped: true,
+        query,
+        limit: 20,
+        products
+      });
+    }).catch(error => fail(response, error));
+  });
+
+  // Read-only detail lookup; product ownership is re-checked inside the tenant transaction.
+  router.get("/marketing/agent/catalog/:productId", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    const productId = request.params.productId;
+    if (typeof productId !== "string" || !UUID.test(productId)) {
+      response.status(400).json({ error: "invalid_product_id" });
+      return;
+    }
+
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool,
+      principal,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "marketing.read",
+      audit: { sink: auditSink, correlationId },
+      execute: async tx => {
+        const rows = await tx.query<{
+          product_id: string;
+          name: string;
+          description: string | null;
+          sku: string | null;
+          category_code: string | null;
+          price_minor_units: string;
+          currency_code: string | null;
+          stock_quantity: number | null;
+          availability_status: "active" | "out_of_stock" | "inactive";
+          created_at: string;
+          updated_at: string;
+        }>(
+          "SELECT p.product_id::text AS product_id, p.name, p.description, p.sku, p.category_code, " +
+          "p.price_minor_units::text AS price_minor_units, t.currency_code, p.stock_quantity, " +
+          "p.availability_status, p.created_at::text AS created_at, p.updated_at::text AS updated_at " +
+          "FROM products p JOIN tenants t ON t.id = p.tenant_id " +
+          "WHERE p.tenant_id = $1 AND p.product_id = $2::uuid AND p.archived_at IS NULL LIMIT 1",
+          [tenantId, productId]
+        );
+        const row = rows[0];
+        if (!row) return null;
+        return {
+          productId: row.product_id,
+          name: row.name,
+          description: row.description,
+          sku: row.sku,
+          categoryCode: row.category_code,
+          category: productCategoryLabel(row.category_code),
+          priceMinorUnits: row.price_minor_units,
+          currencyCode: row.currency_code,
+          stockQuantity: row.stock_quantity,
+          availabilityStatus: row.availability_status,
+          createdAt: row.created_at,
+          updatedAt: row.updated_at
+        };
+      }
+    }).then(product => {
+      if (!product) { response.status(404).json({ error: "product_not_found" }); return; }
+      response.status(200).json({ tool: "catalog.get_product", tenantScoped: true, product });
+    }).catch(error => fail(response, error));
+  });
+
+  // Durable seller-owned lead review queue. Reviewing a lead never sends outreach.
+  router.get("/marketing/agent/leads", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    const rawLimit = request.query.limit;
+    if (rawLimit !== undefined && (typeof rawLimit !== "string" || !/^\\d{1,2}$/u.test(rawLimit))) {
+      response.status(400).json({ error: "invalid_lead_limit" });
+      return;
+    }
+    const limit = rawLimit === undefined ? 30 : Number(rawLimit);
+    if (limit < 1 || limit > 50) { response.status(400).json({ error: "invalid_lead_limit" }); return; }
+    const correlationId = randomUUID();
+    const queue = createPostgresRinovyxRinaLeadQueue({ pool, principal, auditSink, correlationId });
+    void queue.listPending({ tenantId, subjectId: principal.userId }, limit).then(leads => {
+      response.status(200).json({
+        leads,
+        policy: {
+          externalOutreachEnabled: false,
+          automaticMessagingEnabled: false,
+          automaticPublicationEnabled: false,
+          reviewApprovalMeansSellerReviewedOnly: true
+        }
+      });
+    }).catch(error => fail(response, error));
+  });
+
+  router.post("/marketing/agent/leads/:leadId/review", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    const leadId = request.params.leadId;
+    const body: unknown = request.body;
+    if (typeof leadId !== "string" || !UUID.test(leadId) ||
+        !body || typeof body !== "object" || Array.isArray(body)) {
+      response.status(400).json({ error: "invalid_lead_review_request" });
+      return;
+    }
+    const input = body as Record<string, unknown>;
+    if (Object.keys(input).length !== 1 || (input.decision !== "approved" && input.decision !== "rejected")) {
+      response.status(400).json({ error: "invalid_lead_review_decision" });
+      return;
+    }
+    const correlationId = randomUUID();
+    const queue = createPostgresRinovyxRinaLeadQueue({ pool, principal, auditSink, correlationId });
+    void queue.review({ tenantId, subjectId: principal.userId, leadId }, input.decision).then(updated => {
+      if (!updated) { response.status(409).json({ error: "lead_not_pending_or_not_found" }); return; }
+      response.status(200).json({
+        leadId,
+        reviewState: input.decision,
+        externalOutreachPerformed: false,
+        publicationPerformed: false
+      });
+    }).catch(error => fail(response, error));
+  });
+
+  router.post("/marketing/agent/conversation", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    if (!rinaConversationCapability) {
+      response.status(503).json({ error: "rina_conversation_unavailable" });
+      return;
+    }
+
+    const body: unknown = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      response.status(400).json({ error: "invalid_rina_conversation_request" });
+      return;
+    }
+    const input = body as Record<string, unknown>;
+    if (Object.keys(input).some(key => !["conversationId", "message"].includes(key)) ||
+        typeof input.conversationId !== "string" || !UUID.test(input.conversationId) ||
+        typeof input.message !== "string" || !input.message.trim() || input.message.length > 4_000 ||
+        /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u.test(input.message)) {
+      response.status(400).json({ error: "invalid_rina_conversation_fields" });
+      return;
+    }
+    const conversationId = input.conversationId;
+    const message = input.message;
+
+    const idempotencyKey = request.header("Idempotency-Key") ?? null;
+    if (idempotencyKey === null) {
+      response.status(400).json({ error: "idempotency_key_required" });
+      return;
+    }
+    if (idempotencyKey.length < 1 || idempotencyKey.length > 200 ||
+        idempotencyKey.trim() !== idempotencyKey ||
+        /[\u0000-\u001f\u007f-\u009f]/u.test(idempotencyKey)) {
+      response.status(400).json({ error: "invalid_idempotency_key" });
+      return;
+    }
+
+    const correlationId = randomUUID();
+    const conversations = createPostgresRinovyxRinaConversationStore({
+      pool,
+      principal,
+      auditSink,
+      correlationId
+    });
+    const catalog = createPostgresRinovyxRinaCatalog({
+      pool,
+      principal,
+      tenantId,
+      auditSink,
+      correlationId
+    });
+    const usage = createRinovyxRinaConversationUsageAdapter(createMarketingUsageGuard({
+      pool: tenantPool,
+      principal,
+      tenantId,
+      correlationId,
+      idempotencyKey,
+      auditSink
+    }));
+    const rinaPrincipal = {
+      tenantId,
+      subjectId: principal.userId,
+      permissions: ["marketing.read", "marketing.manage"]
+    } as const;
+
+    void rinaConversationCapability.turn({
+      principal: rinaPrincipal,
+      request: {
+        tenantId,
+        subjectId: principal.userId,
+        conversationId,
+        message
+      },
+      dependencies: {
+        conversations,
+        usage,
+        tools: createRinovyxRinaToolRegistry(catalog),
+        authorize: async candidate => {
+          if (candidate.tenantId !== tenantId || candidate.subjectId !== principal.userId) return false;
+          return runAuthorizedTenantOperation({
+            pool: tenantPool,
+            principal,
+            tenantId,
+            resourceTenantId: tenantId,
+            permission: "marketing.manage",
+            audit: { sink: auditSink, correlationId },
+            execute: async () => true
+          });
+        }
+      }
+    }).then(result => {
+      if (result.status === "completed") { response.status(200).json(result); return; }
+      if (result.status === "pending_reconciliation") { response.status(202).json(result); return; }
+      if (result.status === "unavailable") { response.status(503).json(result); return; }
+      if (result.code === "QUOTA_EXCEEDED") { response.status(429).json(result); return; }
+      if (result.code === "CONVERSATION_CONFLICT") { response.status(409).json(result); return; }
+      if (result.code === "INVALID_MESSAGE") { response.status(400).json(result); return; }
+      response.status(403).json(result);
+    }).catch(error => fail(response, error));
   });
 
   router.post("/marketing/agent/draft", (request: Request, response: Response): void => {
@@ -191,6 +466,10 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
     const tenantId = tenantSelector(request, response);
     if (!tenantId) return;
+    if (!marketingCapability) {
+      response.status(503).json({ error: "marketing_agent_unavailable" });
+      return;
+    }
 
     const body: unknown = request.body;
     if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -223,7 +502,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
 
     const productId = input.productId as string;
     const channel = input.channel as RinovyxMarketingChannel;
-    const character = (input.character ?? "hanieh") as RinovyxCharacter;
+    const character = (input.character ?? "rina") as RinovyxCharacter;
     const sellerGoal = input.sellerGoal as "awareness" | "consideration" | "purchase_intent" | undefined;
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
@@ -329,18 +608,13 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
             readonly sellerGoal: "awareness" | "consideration" | "purchase_intent" | null;
             readonly evidenceScope: { readonly tenantId: string; readonly productId: string; readonly observedAt: string };
           };
-          const operationResult = await marketingOperationGateway.run({
-            agentId: "marketing",
-            operation: "marketing.content_draft",
-            payload: {
-              context: payload.context,
-              ...(payload.sellerGoal === null ? {} : { sellerGoal: payload.sellerGoal }),
-              evidenceScope: payload.evidenceScope,
-              usageGuard
-            }
+          const output = await marketingCapability.executeDraft({
+            context: payload.context,
+            ...(payload.sellerGoal === null ? {} : { sellerGoal: payload.sellerGoal }),
+            evidenceScope: payload.evidenceScope,
+            usageGuard
           });
-          if (operationResult.status !== "completed") throw new Error("Marketing agent execution failed.");
-          return { output: operationResult.value, usage: { quantity: 1, unit: "operation" as const } };
+          return { output, usage: { quantity: 1, unit: "operation" as const } };
         }
       });
       const engineResult = await agenticEngine.run(agenticPrincipal, {

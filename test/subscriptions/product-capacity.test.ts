@@ -8,12 +8,12 @@ import {
 } from "../../src/subscriptions/product-capacity.js";
 
 describe("RINOVYX V1.0 pilot product capacity", () => {
-  it("keeps every store on the ordinary three-product limit by default", () => {
+  it("allows up to fifty active products by default", () => {
     expect(getActiveProductLimit("store-a", undefined)).toBe(DEFAULT_ACTIVE_PRODUCT_LIMIT);
     expect(getActiveProductLimit("store-a", "")).toBe(DEFAULT_ACTIVE_PRODUCT_LIMIT);
   });
 
-  it("grants twenty active products only to explicitly allowlisted pilot stores", () => {
+  it("grants up to one hundred active products only to explicitly allowlisted pilot stores", () => {
     const ids = Array.from({ length: MAX_PILOT_STORES }, (_, index) => `store-${index + 1}`);
     const config = ids.join(",");
 

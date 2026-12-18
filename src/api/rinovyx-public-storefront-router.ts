@@ -24,6 +24,7 @@ interface PublicStorefrontRow {
 type PrivateReceiptStorage = ReturnType<typeof createPrivateObjectStorage>;
 interface PublicStorefrontRouterOptions {
   readonly receiptStorage?: PrivateReceiptStorage | null;
+  readonly productImageStorage?: PrivateReceiptStorage | null;
   readonly fetcher?: typeof fetch;
 }
 
@@ -34,6 +35,29 @@ function detectReceiptContentType(bytes: Buffer): string | null {
   if (bytes.length >= 5 && bytes.toString("ascii", 0, 5) === "%PDF-") return "application/pdf";
   return null;
 }
+async function readBoundedPrivateProductImageResponse(objectResponse: Awaited<ReturnType<typeof fetch>>, expectedBytes: number): Promise<Buffer> {
+  if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 1 || expectedBytes > 5 * 1024 * 1024) throw new Error("Private product image size is outside the permitted range.");
+  const reader = objectResponse.body?.getReader();
+  if (!reader) throw new Error("Private product image response has no body.");
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const result = await reader.read();
+      if (result.done) break;
+      const chunk = Buffer.from(result.value);
+      totalBytes += chunk.length;
+      if (totalBytes > expectedBytes || totalBytes > 5 * 1024 * 1024) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error("Private product image response exceeded its declared size.");
+      }
+      chunks.push(chunk);
+    }
+  } finally { reader.releaseLock(); }
+  if (totalBytes !== expectedBytes) throw new Error("Private product image response size mismatch.");
+  return Buffer.concat(chunks, totalBytes);
+}
+
 
 /**
  * Public read-only storefront lookup. The database function returns only
@@ -52,6 +76,17 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     if (config) {
       try { receiptStorage = createPrivateObjectStorage(config); }
       catch { receiptStorage = null; }
+    }
+  }
+  let productImageStorage = options.productImageStorage;
+  if (productImageStorage === undefined) {
+    productImageStorage = null;
+    if (process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED === "true") {
+      const config = readPrivateObjectStorageConfig();
+      if (config) {
+        try { productImageStorage = createPrivateObjectStorage(config); }
+        catch { productImageStorage = null; }
+      }
     }
   }
   // Token-protected public endpoints get tighter per-IP budgets than the
@@ -78,6 +113,13 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     standardHeaders: true,
     legacyHeaders: false,
     handler: (_request, response) => response.status(429).json({ error: "order_intent_rate_limited" })
+  });
+  const publicProductImageRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 120,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_request, response) => response.status(429).json({ error: "product_image_rate_limited" })
   });
 
   const attributionProofRateLimit = rateLimit({
@@ -126,11 +168,17 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       const whole = (minor / scale).toString();
       const fraction = exponent ? "." + (minor % scale).toString().padStart(exponent, "0") : "";
       const price = escapeHtml(whole + fraction + " " + String(product.currencyCode ?? ""));
-      return `<article class="product" id="product-${escapeHtml(product.productId)}"><h2>${escapeHtml(product.name)}</h2><p>${escapeHtml(product.description)}</p><strong>${price}</strong><label class="pick"><input class="order-product" type="checkbox" value="${escapeHtml(product.productId)}"> انتخاب برای درخواست</label><label>تعداد<input class="order-quantity" type="number" min="1" max="9999" value="1" inputmode="numeric"></label></article>`;
+      const productId = typeof product.productId === "string" &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(product.productId)
+        ? product.productId : null;
+      const image = productId
+        ? `<img class="product-image" src="/api/public/storefront/products/${productId}/image" alt="${escapeHtml(product.name)}" loading="lazy" decoding="async">`
+        : "";
+      return `<article class="product" id="product-${escapeHtml(product.productId)}">${image}<h2>${escapeHtml(product.name)}</h2><p>${escapeHtml(product.description)}</p><strong>${price}</strong><label class="pick"><input class="order-product" type="checkbox" value="${escapeHtml(product.productId)}"> انتخاب برای درخواست</label><label>تعداد<input class="order-quantity" type="number" min="1" max="9999" value="1" inputmode="numeric"></label></article>`;
     }).join("");
     const description = escapeHtml(storefront.businessDescription);
     const storeName = escapeHtml(storefront.name);
-    return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><title>${storeName} | فروشگاه RINOVYX</title><style>*{box-sizing:border-box}body{margin:0;background:#f7f5fc;color:#17152b;font-family:Tahoma,Arial,sans-serif}.hero{background:#32105f;color:white;padding:38px 20px;text-align:center}.hero h1{margin:0 0 12px;font-size:30px}.hero p{margin:0;line-height:1.9;color:#eee5ff}.wrap{max-width:980px;margin:28px auto;padding:0 16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.product,.checkout{background:white;border:1px solid #e7e0f2;border-radius:16px;padding:18px;box-shadow:0 8px 26px #2410440d}.product h2{font-size:18px}.product p{min-height:42px;color:#625b70;line-height:1.7}.product strong{display:block;margin:14px 0;color:#32105f}.product button,form button{border:0;border-radius:10px;padding:12px 16px;background:#32105f;color:white;font-weight:bold;cursor:pointer}.pick{display:flex;align-items:center;gap:8px;margin-top:12px}.pick input,input[type=checkbox]{width:auto}.checkout{margin-top:24px}.checkout h2{margin-top:0}label{display:block;margin:12px 0 6px}input,textarea{width:100%;padding:12px;border:1px solid #d8cde7;border-radius:9px;font:inherit}#message{margin-top:14px;line-height:1.8}.empty{color:#777}.privacy{max-width:980px;margin:18px auto;padding:16px;border:1px solid #d8cde7;border-radius:14px;background:#fff;line-height:1.8}.privacy button{margin:8px 8px 0 0;padding:9px 14px;border:0;border-radius:8px;background:#32105f;color:#fff;cursor:pointer}.privacy button.secondary{background:#e9e3f2;color:#32105f}.privacy-settings{display:block;margin:14px auto;padding:8px 12px;border:1px solid #d8cde7;border-radius:8px;background:#fff;color:#32105f;cursor:pointer}</style><header class="hero"><h1>${storeName}</h1><p>${description}</p></header><aside class="privacy" id="privacy-consent" hidden role="dialog" aria-label="تنظیمات حریم خصوصی"><strong>تنظیمات حریم خصوصی</strong><p>برای اندازه‌گیری آمار بازدید و شناخت مسیر ورود مشتری، می‌توانیم یک شناسه مستعار روی همین مرورگر نگه داریم. بدون رضایت شما هیچ رویداد تحلیلی ثبت نمی‌شود.</p><button id="privacy-accept" type="button">موافقت با تحلیل بازدید</button><button id="privacy-reject" class="secondary" type="button">عدم موافقت</button></aside><main class="wrap"><section class="grid">${cards || '<p class="empty">فعلاً محصول فعالی در این فروشگاه ثبت نشده است.</p>'}</section><section class="checkout"><h2>ثبت درخواست خرید مستقیم از فروشنده</h2><p>این فرم فقط درخواست شما را برای فروشنده ثبت می‌کند؛ پرداختی انجام نمی‌شود و RINOVYX هیچ وجهی دریافت یا پردازش نمی‌کند. پس از بررسی درخواست، فروشنده برای هماهنگی خرید با شما ارتباط می‌گیرد. مبلغ کالا را مستقیماً به فروشنده می‌پردازید.</p><p>با انتخاب گزینه مربوط، اجازه می‌دهید فقط در صورت تأیید مسیر ارجاع متعلق به فروشنده، نام و راه ارتباطی واردشده برای پیگیری همین درخواست در اختیار فروشنده قرار گیرد. اگر مسیر ارجاع قابل تأیید نباشد، اطلاعات تماس شما برای فروشنده نمایش داده نمی‌شود؛ ثبت درخواست به‌تنهایی تضمین‌کننده تماس مستقیم فروشنده نیست. فروشنده مسئول قیمت نهایی، دریافت وجه، تأیید پرداخت، ارسال، مرجوعی و پاسخ‌گویی درباره محصول است.</p><form id="order-intent-form"><label>نام و نام خانوادگی<input name="name" autocomplete="name" maxlength="160" required></label><label>شماره تماس<input name="phone" type="tel" autocomplete="tel" maxlength="32"></label><label>ایمیل<input name="email" type="email" autocomplete="email" maxlength="254"></label><label>توضیحات اختیاری<textarea name="notes" maxlength="1000" rows="3"></textarea></label><label><input id="direct-terms" type="checkbox" required> می‌پذیرم که این فرم فقط درخواست خرید است و پرداخت مستقیماً به فروشنده انجام می‌شود.</label><label><input id="contact-share" type="checkbox" required> در صورت احراز مسیر ارجاع فروشنده، با اشتراک‌گذاری نام و راه ارتباطی من برای پیگیری این درخواست موافقم.</label><button type="submit">ارسال درخواست به فروشنده</button><p id="message" role="status" aria-live="polite"></p></form><small>برای ثبت درخواست، دست‌کم شماره تماس یا ایمیل لازم است. هیچ اطلاعات کارت، رمز یا رسید پرداختی وارد نکنید.</small></section><button id="privacy-settings" class="privacy-settings" type="button">تنظیمات حریم خصوصی</button></main><script>
+    return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><title>${storeName} | فروشگاه RINOVYX</title><style>*{box-sizing:border-box}body{margin:0;background:#f7f5fc;color:#17152b;font-family:Tahoma,Arial,sans-serif}.hero{background:#32105f;color:white;padding:38px 20px;text-align:center}.hero h1{margin:0 0 12px;font-size:30px}.hero p{margin:0;line-height:1.9;color:#eee5ff}.wrap{max-width:980px;margin:28px auto;padding:0 16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.product,.checkout{background:white;border:1px solid #e7e0f2;border-radius:16px;padding:18px;box-shadow:0 8px 26px #2410440d}.product h2{font-size:18px}.product-image{display:block;width:100%;max-height:300px;aspect-ratio:4/3;object-fit:contain;border-radius:12px;margin-bottom:12px;background:#f7f5fc}.product-image[hidden]{display:none}.product p{min-height:42px;color:#625b70;line-height:1.7}.product strong{display:block;margin:14px 0;color:#32105f}.product button,form button{border:0;border-radius:10px;padding:12px 16px;background:#32105f;color:white;font-weight:bold;cursor:pointer}.pick{display:flex;align-items:center;gap:8px;margin-top:12px}.pick input,input[type=checkbox]{width:auto}.checkout{margin-top:24px}.checkout h2{margin-top:0}label{display:block;margin:12px 0 6px}input,textarea{width:100%;padding:12px;border:1px solid #d8cde7;border-radius:9px;font:inherit}#message{margin-top:14px;line-height:1.8}.empty{color:#777}.privacy{max-width:980px;margin:18px auto;padding:16px;border:1px solid #d8cde7;border-radius:14px;background:#fff;line-height:1.8}.privacy button{margin:8px 8px 0 0;padding:9px 14px;border:0;border-radius:8px;background:#32105f;color:#fff;cursor:pointer}.privacy button.secondary{background:#e9e3f2;color:#32105f}.privacy-settings{display:block;margin:14px auto;padding:8px 12px;border:1px solid #d8cde7;border-radius:8px;background:#fff;color:#32105f;cursor:pointer}</style><header class="hero"><h1>${storeName}</h1><p>${description}</p></header><aside class="privacy" id="privacy-consent" hidden role="dialog" aria-label="تنظیمات حریم خصوصی"><strong>تنظیمات حریم خصوصی</strong><p>برای اندازه‌گیری آمار بازدید و شناخت مسیر ورود مشتری، می‌توانیم یک شناسه مستعار روی همین مرورگر نگه داریم. بدون رضایت شما هیچ رویداد تحلیلی ثبت نمی‌شود.</p><button id="privacy-accept" type="button">موافقت با تحلیل بازدید</button><button id="privacy-reject" class="secondary" type="button">عدم موافقت</button></aside><main class="wrap"><section class="grid">${cards || '<p class="empty">فعلاً محصول فعالی در این فروشگاه ثبت نشده است.</p>'}</section><section class="checkout"><h2>ثبت درخواست خرید مستقیم از فروشنده</h2><p>این فرم فقط درخواست شما را برای فروشنده ثبت می‌کند؛ پرداختی انجام نمی‌شود و RINOVYX هیچ وجهی دریافت یا پردازش نمی‌کند. پس از بررسی درخواست، فروشنده برای هماهنگی خرید با شما ارتباط می‌گیرد. مبلغ کالا را مستقیماً به فروشنده می‌پردازید.</p><p>با انتخاب گزینه مربوط، اجازه می‌دهید نام، شماره تماس و نشانی تحویل فقط برای ارسال همین سفارش در اختیار فروشنده قرار گیرد. ایمیل و یادداشت‌های خصوصی برای ارسال لازم نیستند و جداگانه محافظت می‌شوند. فروشنده مسئول قیمت نهایی، دریافت وجه، تأیید پرداخت، ارسال، مرجوعی و پاسخ‌گویی درباره محصول است.</p><form id="order-intent-form"><label>نام و نام خانوادگی<input name="name" autocomplete="name" maxlength="160" required></label><label>شماره تماس<input name="phone" type="tel" autocomplete="tel" maxlength="32" required></label><label>ایمیل<input name="email" type="email" autocomplete="email" maxlength="254"></label><label>نشانی کامل تحویل<textarea name="address" autocomplete="street-address" maxlength="1000" rows="3" required></textarea></label><label>کد پستی (اختیاری)<input name="postalCode" inputmode="numeric" autocomplete="postal-code" maxlength="10" pattern="[0-9]{10}"></label><label>توضیحات اختیاری<textarea name="notes" maxlength="1000" rows="3"></textarea></label><label><input id="direct-terms" type="checkbox" required> می‌پذیرم که این فرم فقط درخواست خرید است و پرداخت مستقیماً به فروشنده انجام می‌شود.</label><label><input id="contact-share" type="checkbox" required> با اشتراک‌گذاری نام، شماره تماس و نشانی تحویل من فقط برای ارسال همین سفارش موافقم.</label><button type="submit">ارسال درخواست به فروشنده</button><p id="message" role="status" aria-live="polite"></p></form><small>برای هماهنگی ارسال، واردکردن شماره تماس و نشانی تحویل الزامی است. هیچ اطلاعات کارت، رمز یا رسید پرداختی وارد نکنید.</small></section><button id="privacy-settings" class="privacy-settings" type="button">تنظیمات حریم خصوصی</button></main><script>
 (function(){
   var banner=document.getElementById("privacy-consent");
   var settings=document.getElementById("privacy-settings");
@@ -201,6 +249,10 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     }
   }catch(_error){attributionProofPromise=Promise.resolve(null);}
 
+  Array.prototype.forEach.call(document.querySelectorAll(".product-image"),function(image){
+    image.addEventListener("error",function(){image.hidden=true;},{once:true});
+  });
+
   var orderForm=document.getElementById("order-intent-form");
   var orderMessage=document.getElementById("message");
   var pendingIdempotencyKey=null;
@@ -217,14 +269,20 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       var formData=new FormData(orderForm);
       var email=String(formData.get("email")||"").trim();
       var phone=String(formData.get("phone")||"").trim();
+      var address=String(formData.get("address")||"").trim();
+      var postalCode=String(formData.get("postalCode")||"").trim();
       if(selected.length<1){orderMessage.textContent="حداقل یک محصول را انتخاب کنید.";return;}
-      if(!email && !phone){orderMessage.textContent="شماره تماس یا ایمیل را وارد کنید.";return;}
+      if(!phone){orderMessage.textContent="شماره تماس برای هماهنگی ارسال الزامی است.";return;}
+      if(address.length<5){orderMessage.textContent="نشانی کامل تحویل را وارد کنید.";return;}
+      if(postalCode && !/^[0-9]{10}$/.test(postalCode)){orderMessage.textContent="کد پستی باید ۱۰ رقم باشد.";return;}
       if(!document.getElementById("direct-terms").checked ||
          !document.getElementById("contact-share").checked){orderMessage.textContent="پذیرش هر دو شرط برای ثبت درخواست لازم است.";return;}
       var payload={
         name:String(formData.get("name")||"").trim(),
         email:email||null,
         phone:phone||null,
+        address:address,
+        postalCode:postalCode||null,
         notes:String(formData.get("notes")||"").trim()||null,
         items:selected,
         idempotencyKey:pendingIdempotencyKey||(pendingIdempotencyKey=crypto.randomUUID()),
@@ -298,6 +356,58 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     }).catch(() => {
       response.status(503).json({ error: "storefront_unavailable" });
     });
+  });
+
+  // Stream a seller image publicly only while its storefront and product remain published.
+  // The storage bucket remains private and its signed URL is never returned to the client.
+  router.get("/api/public/storefront/products/:productId/image", publicProductImageRateLimit, (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("Vary", "Host");
+    const slug = resolveRinovyxStorefrontSlug(request.get("host"), process.env.RINOVYX_BASE_DOMAIN);
+    const productId = request.params.productId;
+    if (!slug || typeof productId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(productId)) {
+      response.status(404).json({ error: "product_image_not_found" });
+      return;
+    }
+    const storage = productImageStorage;
+    if (!storage) { response.status(503).json({ error: "public_product_image_unavailable" }); return; }
+    void pool.query<{ object_key: string; content_type: string; byte_size: number | string; sha256: Buffer }>(
+      "SELECT object_key, content_type, byte_size, sha256 " +
+        "FROM public.rinovyx_get_public_product_image($1, $2::uuid)",
+      [slug, productId]
+    ).then(async result => {
+      const image = result.rows[0];
+      if (!image) { response.status(404).json({ error: "product_image_not_found" }); return; }
+      const expectedBytes = Number(image.byte_size);
+      if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 1 || expectedBytes > 5 * 1024 * 1024 ||
+          !["image/jpeg", "image/png", "image/webp"].includes(image.content_type) ||
+          !Buffer.isBuffer(image.sha256) || image.sha256.length !== 32) {
+        response.status(503).json({ error: "public_product_image_unavailable" }); return;
+      }
+      try {
+        const signed = storage.createDownloadUrl(image.object_key, 60);
+        const objectResponse = await fetcher(signed.url, { method: "GET", redirect: "error", signal: AbortSignal.timeout(10_000) });
+        if (!objectResponse.ok) throw new Error("Private product image read failed.");
+        const storedLength = Number(objectResponse.headers.get("content-length"));
+        const storedType = (objectResponse.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+        if (storedLength !== expectedBytes || storedType !== image.content_type) throw new Error("Private product image metadata mismatch.");
+        const bytes = await readBoundedPrivateProductImageResponse(objectResponse, expectedBytes);
+        if (!createHash("sha256").update(bytes).digest().equals(image.sha256) ||
+            detectReceiptContentType(bytes) !== image.content_type) throw new Error("Private product image integrity check failed.");
+        response.status(200);
+        response.setHeader("Content-Type", image.content_type);
+        response.setHeader("Content-Length", String(bytes.length));
+        response.setHeader("Content-Disposition", 'inline; filename="product-image"');
+        response.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+        response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+        response.send(bytes);
+      } catch {
+        response.status(503).json({ error: "public_product_image_unavailable" });
+      }
+    }).catch(() => response.status(503).json({ error: "public_product_image_unavailable" }));
   });
 
 
@@ -426,7 +536,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     }
     const value = body as Record<string, unknown>;
     const allowed = new Set([
-      "name", "email", "phone", "notes", "items", "idempotencyKey",
+      "name", "email", "phone", "address", "postalCode", "notes", "items", "idempotencyKey",
       "termsVersion", "termsAccepted", "shareContactWithSeller", "attributionProof"
     ]);
     if (Object.keys(value).some(key => !allowed.has(key)) ||
@@ -435,7 +545,11 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         (value.email !== undefined && value.email !== null && typeof value.email !== "string") ||
         (value.phone !== undefined && value.phone !== null && typeof value.phone !== "string") ||
         (value.notes !== undefined && value.notes !== null && typeof value.notes !== "string") ||
-        (value.email == null && value.phone == null) ||
+        typeof value.address !== "string" || value.address !== value.address.trim() ||
+        value.address.length < 5 || value.address.length > 1000 || /[\x00-\x1f\x7f-\x9f]/u.test(value.address) ||
+        (value.postalCode !== undefined && value.postalCode !== null &&
+          (typeof value.postalCode !== "string" || !/^[0-9]{10}$/u.test(value.postalCode))) ||
+        typeof value.phone !== "string" ||
         (typeof value.email === "string" &&
           (value.email !== value.email.trim() || value.email.length < 3 || value.email.length > 254 ||
            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value.email))) ||
@@ -475,6 +589,8 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       name: value.name,
       email: typeof value.email === "string" ? value.email : null,
       phone: typeof value.phone === "string" ? value.phone : null,
+      address: value.address,
+      postalCode: typeof value.postalCode === "string" ? value.postalCode : null,
       notes: typeof value.notes === "string" ? value.notes : null,
       items,
       termsVersion: value.termsVersion,
@@ -489,7 +605,9 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         name: normalized.name,
         email: normalized.email,
         phone: normalized.phone,
-        notes: normalized.notes
+        notes: normalized.notes,
+        address: normalized.address,
+        postalCode: normalized.postalCode
       });
     } catch {
       response.status(503).json({ error: "buyer_contact_encryption_unavailable" });
@@ -501,12 +619,13 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       : null;
     void pool.query<{ result: { orderId: string; replayed: boolean } }>(
       `SELECT public.rinovyx_submit_encrypted_direct_settlement_order_intent(
-        $1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11
+        $1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13
       ) AS result`,
       [
         slug, encryptedContact.name, encryptedContact.email, encryptedContact.phone, encryptedContact.notes,
-        JSON.stringify(items), value.idempotencyKey, requestDigest,
-        value.termsVersion, value.shareContactWithSeller, attributionProofDigest
+        encryptedContact.address, encryptedContact.postalCode, JSON.stringify(items),
+        value.idempotencyKey, requestDigest, value.termsVersion,
+        value.shareContactWithSeller, attributionProofDigest
       ]
     ).then(result => {
       const rawOutcome: unknown = result.rows[0]?.result;

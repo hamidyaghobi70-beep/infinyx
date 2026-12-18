@@ -28,6 +28,12 @@ import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-
 import type { RinovyxOrderDraftCapabilityPort } from "../core/rinovyx-order-draft-capability.js";
 import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-inventory-capability.js";
 import type { RinovyxOrderFulfillmentCapabilityPort } from "../core/rinovyx-order-fulfillment-capability.js";
+import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../core/rinovyx-order-payment-receipt-capability.js";
+import type { RinovyxOrderStateTransitionCapabilityPort } from "../core/rinovyx-order-state-transition-capability.js";
+import type { RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
+import type { RinovyxMarketingAnalyticsCapabilityPort } from "../core/rinovyx-marketing-analytics-capability.js";
+import type { RinovyxMarketingRecoveryCapabilityPort } from "../core/rinovyx-marketing-recovery-capability.js";
+import type { RinovyxRinaConversationCapabilityPort } from "../core/rinovyx-rina-conversation-capability.js";
 
 /**
  * Compose the complete manual RINOVYX MVP API under the authenticated /api
@@ -46,7 +52,13 @@ export function createRinovyxAuthenticatedApiRouter(
   orderReadCapability?: RinovyxOrderReadCapabilityPort,
   orderDraftCapability?: RinovyxOrderDraftCapabilityPort,
   orderFulfillmentCapability?: RinovyxOrderFulfillmentCapabilityPort,
-  orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort
+  orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort,
+  marketingAgentCapability?: RinovyxMarketingAgentCapabilityPort,
+  marketingAnalyticsCapability?: RinovyxMarketingAnalyticsCapabilityPort,
+  marketingRecoveryCapability?: RinovyxMarketingRecoveryCapabilityPort,
+  orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort,
+  orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort,
+  rinaConversationCapability?: RinovyxRinaConversationCapabilityPort
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -63,12 +75,15 @@ export function createRinovyxAuthenticatedApiRouter(
   router.use(createRinovyxInventoryRouter(pool));
   router.use(createRinovyxFulfillmentRouter(pool, orderReadCapability, orderFulfillmentCapability));
   router.use(createRinovyxCustomerRouter(pool));
-  router.use(createRinovyxFollowUpRouter(pool));
-  router.use(createRinovyxOrderRouter(pool, orderReadCapability, orderDraftCapability, orderInventoryCapability));
+  router.use(createRinovyxFollowUpRouter(pool, marketingRecoveryCapability));
+  router.use(createRinovyxOrderRouter(
+    pool, orderReadCapability, orderDraftCapability, orderInventoryCapability,
+    orderPaymentReceiptCapability, orderStateTransitionCapability
+  ));
   router.use(createRinovyxOrderCaseRouter(pool));
   router.use(createRinovyxMarketingRouter(pool));
-  router.use(createRinovyxMarketingAgentRouter(pool));
-  router.use(createRinovyxAnalyticsAgentRouter(pool));
+  router.use(createRinovyxMarketingAgentRouter(pool, marketingAgentCapability, rinaConversationCapability));
+  router.use(createRinovyxAnalyticsAgentRouter(pool, marketingAnalyticsCapability));
   router.use(createRinovyxSalesAssistantRouter(pool));
   router.use(createRinovyxCommissionRouter(pool));
   router.use(createRinovyxSuspensionRouter(pool));

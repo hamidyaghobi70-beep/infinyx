@@ -25,7 +25,7 @@ export interface RinovyxMarketingUsageReservation {
 
 export interface RinovyxMarketingUsageGuard {
   reserve(input: {
-    operationClass: "marketing.content_draft";
+    operationClass: "marketing.content_draft" | "marketing.agent_conversation";
     requestFingerprint: string;
   }): Promise<RinovyxMarketingUsageReservation | null>;
 }

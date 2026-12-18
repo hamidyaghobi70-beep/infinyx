@@ -3,7 +3,7 @@ import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-ag
 
 const expectedGreetings = [
   "سلام دوست عزیزم، بیا از ویژگی‌های واقعی محصولت یک معرفی جذاب و روشن بسازیم.",
-  "سلام دوست عزیزم، هانیه‌ام؛ کمک می‌کنم نکته‌های مهم محصولت درست دیده بشن.",
+  "سلام دوست عزیزم، رینا‌ام؛ کمک می‌کنم نکته‌های مهم محصولت درست دیده بشن.",
   "سلام دوست عزیزم، با هم ویژگی‌های واقعی محصولت رو به یک پیام بازاریابی دقیق و خوش‌خوان تبدیل می‌کنیم."
 ] as const;
 
@@ -459,25 +459,25 @@ describe("RINOVYX single Smart Marketing Agent", () => {
 
 
 describe("canonical RINOVYX V1 marketing persona", () => {
-  it("routes every current and legacy selector to the single Haniyeh marketing agent", () => {
+  it("routes every current and legacy selector to the single Rina marketing agent", () => {
     for (const character of ["hanieh", "hana", "hamid", "rina", "ario"] as const) {
       const draft = createRinovyxMarketingDraft({ ...base, character });
-      expect(draft.character).toBe("hanieh");
-      expect(draft.characterName).toBe("هانیه");
+      expect(draft.character).toBe("rina");
+      expect(draft.characterName).toBe("رینا");
       expect(draft.variants.every(variant => variant.startsWith("سلام دوست عزیزم"))).toBe(true);
     }
-    expect(createRinovyxMarketingDraft(base).character).toBe("hanieh");
+    expect(createRinovyxMarketingDraft(base).character).toBe("rina");
   });
 });
 
 describe("RINOVYX conversational brand voice", () => {
 
-  it("keeps Haniyeh as the sole marketing voice, deterministic and grounded for legacy selectors", () => {
+  it("keeps Rina as the sole V1 marketing voice, deterministic and grounded for legacy selectors", () => {
     const current = createRinovyxMarketingDraft({ ...base, character: "hanieh" });
     const legacyHana = createRinovyxMarketingDraft({ ...base, character: "hana" });
     const legacyHamid = createRinovyxMarketingDraft({ ...base, character: "hamid" });
-    expect(current.characterName).toBe("هانیه");
-    expect(current.character).toBe("hanieh");
+    expect(current.characterName).toBe("رینا");
+    expect(current.character).toBe("rina");
     expect(current.variants.every(variant => variant.startsWith("سلام دوست عزیزم"))).toBe(true);
     expect(current.variants.every(variant => variant.includes(base.productDescription))).toBe(true);
     expect(current.variants.join(" ")).not.toMatch(/تضمین|بهترین|پرفروش|ارسال رایگان/u);

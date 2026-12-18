@@ -3,6 +3,9 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createRinovyxMarketingAgentRouter } from "../../src/api/rinovyx-marketing-agent-router.js";
+import { CoreEngine } from "../../src/core/core-engine.js";
+import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
+import { createRinovyxMarketingAgentCapability } from "../../src/core/rinovyx-marketing-agent-capability.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
 // V1 analysis and recovery are read-only capabilities of the single Smart Marketing Agent.
@@ -91,6 +94,24 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
           rowCount: matchesTenant ? 1 : 0
         };
       }
+      if (sql.includes("FROM products p JOIN tenants t")) {
+        return {
+          rows: [{
+            product_id: productId,
+            name: "محصول آزمایشی",
+            description: productDescription,
+            sku: "RINA-001",
+            category_code: "cosmetics_personal_care",
+            price_minor_units: "1250000",
+            currency_code: "IRR",
+            stock_quantity: 4,
+            availability_status: "active",
+            created_at: "2026-12-14T00:00:00.000Z",
+            updated_at: "2026-12-15T00:00:00.000Z"
+          }],
+          rowCount: 1
+        };
+      }
       if (sql.includes("FROM tenants t JOIN products p")) {
         return {
           rows: [{
@@ -167,6 +188,19 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
 }
 
 async function createApp(pool: unknown) {
+  const core = new CoreEngine();
+  core.register({ id: "rinovyx-postgres-pool", version: "1.0.0" });
+  const readinessPool = {
+    async query() { return { rows: [{ present: true }], rowCount: 1 }; }
+  };
+  for (const module of createRinovyxBusinessReadinessModules(readinessPool as never)) {
+    core.register(module);
+  }
+  const marketingCapability = createRinovyxMarketingAgentCapability();
+  core.register(marketingCapability.module);
+  await core.initialize();
+  await core.start();
+
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
     audience: "infinyx-test",
@@ -179,11 +213,98 @@ async function createApp(pool: unknown) {
     next();
   });
   app.use(express.json());
-  app.use(createRinovyxMarketingAgentRouter(pool as never));
+  app.use(createRinovyxMarketingAgentRouter(pool as never, marketingCapability.port));
   return app;
 }
 
 describe("RINOVYX marketing agent API boundary", () => {
+  it("exposes a bounded, tenant-scoped catalog search tool for Rina", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const response = await request(app).get("/marketing/agent/catalog-search")
+      .query({ tenantId, q: "محصول" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      tool: "catalog.search",
+      tenantScoped: true,
+      query: "محصول",
+      limit: 20
+    });
+    expect(response.body.products).toHaveLength(1);
+    expect(response.body.products[0]).toMatchObject({
+      productId,
+      name: "محصول آزمایشی",
+      categoryCode: "cosmetics_personal_care",
+      category: "آرایشی و مراقبت شخصی",
+      currencyCode: "IRR",
+      availabilityStatus: "active"
+    });
+    const query = statements.find(sql => sql.includes("FROM products p JOIN tenants t")) ?? "";
+    expect(query).toContain("p.tenant_id = $1");
+    expect(query).toContain("LIMIT 20");
+    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(false);
+  });
+
+  it("reads a seller-owned product detail record for Rina without crossing tenant boundaries", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const response = await request(app).get("/marketing/agent/catalog/" + productId).query({ tenantId });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      tool: "catalog.get_product",
+      tenantScoped: true,
+      product: {
+        productId,
+        name: "محصول آزمایشی",
+        sku: "RINA-001",
+        categoryCode: "cosmetics_personal_care",
+        priceMinorUnits: "1250000",
+        currencyCode: "IRR",
+        stockQuantity: 4
+      }
+    });
+    const detailQuery = statements.find(sql =>
+      sql.includes("FROM products p JOIN tenants t") && sql.includes("p.product_id = $2::uuid")
+    ) ?? "";
+    expect(detailQuery).toContain("p.tenant_id = $1");
+    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(false);
+
+    const foreign = await request(app).get("/marketing/agent/catalog/" + productId)
+      .query({ tenantId: "00000000-0000-4000-8000-000000000099" });
+    expect(foreign.status).toBe(404);
+    expect(foreign.body).toEqual({ error: "tenant_not_found" });
+  });
+
+  it("rejects unsafe or oversized catalog search input before database access", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const tooLong = await request(app).get("/marketing/agent/catalog-search")
+      .query({ tenantId, q: "x".repeat(81) });
+    const invalidType = await request(app).get("/marketing/agent/catalog-search")
+      .query({ tenantId, q: ["one", "two"] });
+    expect(tooLong.status).toBe(400);
+    expect(invalidType.status).toBe(400);
+    expect(statements.some(sql => sql.includes("FROM products p JOIN tenants t"))).toBe(false);
+  });
+
+  it("denies catalog discovery to viewers and prevents cross-tenant catalog disclosure", async () => {
+    const viewer = await createApp(createMarketingPool("viewer").pool);
+    const readOnly = await request(viewer).get("/marketing/agent/catalog-search").query({ tenantId });
+    expect(readOnly.status).toBe(200);
+    expect(readOnly.body.tool).toBe("catalog.search");
+
+    const { pool, statements } = createMarketingPool("manager", tenantId);
+    const app = await createApp(pool);
+    const foreign = await request(app).get("/marketing/agent/catalog-search")
+      .query({ tenantId: "00000000-0000-4000-8000-000000000099", q: "محصول" });
+    expect(foreign.status).toBe(404);
+    expect(foreign.body).toEqual({ error: "tenant_not_found" });
+    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+    expect(statements.some(sql => sql.includes("FROM products p JOIN tenants t"))).toBe(false);
+  });
+
   it("rejects unauthenticated campaign performance requests", async () => {
     const app = express();
     app.use(express.json());
@@ -191,6 +312,19 @@ describe("RINOVYX marketing agent API boundary", () => {
     const response = await request(app).get("/marketing/agent/performance")
       .query({ tenantId });
     expect(response.status).toBe(401);
+  });
+
+  it("keeps Rina conversations unavailable until the provider capability is explicitly enabled", async () => {
+    const app = await createApp(unavailablePool);
+    const response = await request(app).post("/marketing/agent/conversation")
+      .query({ tenantId })
+      .set("Idempotency-Key", "rina-chat-" + randomUUID())
+      .send({
+        conversationId: "00000000-0000-4000-8000-000000000123",
+        message: "سلام"
+      });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "rina_conversation_unavailable" });
   });
 
   it("rejects unauthenticated plan requests", async () => {
@@ -258,8 +392,8 @@ describe("RINOVYX marketing agent API boundary", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.draft.agent).toBe("RINOVYX Smart Marketing Agent");
-    expect(response.body.draft.character).toBe("hanieh");
-    expect(response.body.draft.characterName).toBe("هانیه");
+    expect(response.body.draft.character).toBe("rina");
+    expect(response.body.draft.characterName).toBe("رینا");
     expect(response.body.draft.caption).toContain("سلام دوست عزیزم");
     expect(response.body.draft.mode).toBe("local_rules_no_external_ai");
     expect(response.body.draft.reviewStatus).toBe("approved");
@@ -319,7 +453,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     });
   });
 
-  it("accepts canonical Haniyeh and normalizes legacy selectors at the API boundary", async () => {
+  it("accepts historical selectors and always resolves to the canonical V1 Rina persona", async () => {
     for (const character of ["hanieh", "hana", "hamid", "rina", "ario"] as const) {
       const { pool } = createMarketingPool("manager");
       const app = await createApp(pool);
@@ -328,8 +462,8 @@ describe("RINOVYX marketing agent API boundary", () => {
         .set("Idempotency-Key", "draft-test-" + randomUUID())
         .send({ productId, channel: "instagram", character });
       expect(response.status).toBe(200);
-      expect(response.body.draft.character).toBe("hanieh");
-      expect(response.body.draft.characterName).toBe("هانیه");
+      expect(response.body.draft.character).toBe("rina");
+      expect(response.body.draft.characterName).toBe("رینا");
     }
   });
 

@@ -91,7 +91,7 @@ function validateNotes(notes: string | null): void {
 }
 
 function maximumMinorUnits(exponent: number): bigint {
-  if (!Number.isInteger(exponent) || exponent < 0 || exponent > 6) {
+  if (!Number.isInteger(exponent) || exponent < 0 || exponent > 3) {
     throw new RangeError("Store currency exponent is invalid.");
   }
   return (10n ** BigInt(MAX_MINOR_DIGITS) * (10n ** BigInt(exponent))) - 1n;

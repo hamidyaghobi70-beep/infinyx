@@ -9,6 +9,10 @@ import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js"
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
 import { createRinovyxFollowUpRouter } from "../../src/api/rinovyx-follow-up-router.js";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
+import { CoreEngine } from "../../src/core/core-engine.js";
+import { createRinovyxOrderInventoryCapability } from "../../src/core/rinovyx-order-inventory-capability.js";
+import { createRinovyxOrderStateTransitionCapability } from "../../src/core/rinovyx-order-state-transition-capability.js";
+import { createRinovyxOrderFulfillmentCapability } from "../../src/core/rinovyx-order-fulfillment-capability.js";
 import { getAuthenticatedPrincipal } from "../../src/core/authenticated-principal.js";
 import { getSessionAccessToken } from "../../src/web/oidc-bff.js";
 import { PostgresOidcLoginTransactionStore } from "../../src/web/oidc-login-transactions.js";
@@ -143,6 +147,15 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       publicOrigin: environment.publicOrigin!
     };
     const pool = new Pool({ connectionString: environment.databaseUrl, ssl: false, max: 4 });
+    const core = new CoreEngine();
+    const orderInventoryCapability = createRinovyxOrderInventoryCapability();
+    const orderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
+    const orderFulfillmentCapability = createRinovyxOrderFulfillmentCapability(orderStateTransitionCapability.port);
+    core.register({ id: "rinovyx-order-fulfillment", version: "1.0.0" });
+    core.register(orderInventoryCapability.module);
+    core.register(orderStateTransitionCapability.module);
+    core.register(orderFulfillmentCapability.module);
+    let coreStarted = false;
     const userId = randomUUID();
     let server: Server | undefined;
     const completeProviderLogin = async (url: URL) => {
@@ -168,6 +181,9 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       });
     };
     try {
+      await core.initialize();
+      await core.start();
+      coreStarted = true;
       const client = await discoverOidcClient(configuration);
       const state = oidc.randomState(), nonce = oidc.randomNonce(), verifier = oidc.randomPKCECodeVerifier();
       const challenge = await oidc.calculatePKCECodeChallenge(verifier);
@@ -201,8 +217,14 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       router.use(createRinovyxStoreRouter(pool));
       router.use(createRinovyxCustomerRouter(pool));
       router.use(createRinovyxFollowUpRouter(pool));
-      router.use(createRinovyxOrderRouter(pool));
-      router.use(createRinovyxAuthenticatedApiRouter(pool));
+      router.use(createRinovyxOrderRouter(pool, undefined, undefined, orderInventoryCapability.port, undefined, orderStateTransitionCapability.port));
+      router.use(createRinovyxAuthenticatedApiRouter(
+        pool, undefined, undefined, undefined, undefined, undefined,
+        orderFulfillmentCapability.port,
+        orderInventoryCapability.port,
+        undefined, undefined, undefined, undefined,
+        orderStateTransitionCapability.port
+      ));
         router.get("/protected-test", (request, response) => {
         const principal = getAuthenticatedPrincipal(request);
         response.status(principal ? 200 : 500).json(principal ? {
@@ -409,6 +431,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       expect(revoked.rows[0]?.revoked_at).not.toBeNull();
     } finally {
       if (server?.listening) await new Promise<void>((resolve, reject) => server!.close(error => error ? reject(error) : resolve()));
+      if (coreStarted) await core.stop();
       await pool.end();
     }
   }, 120_000);

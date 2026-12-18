@@ -9,7 +9,7 @@ const unusedPool = {
   query: async () => { throw new Error("Database must not be accessed."); }
 };
 
-async function authenticatedApp() {
+async function authenticatedApp(pool: unknown = unusedPool) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
     subject: "rinovyx-inventory-api-test",
@@ -21,7 +21,7 @@ async function authenticatedApp() {
     next();
   });
   app.use(express.json());
-  app.use(createRinovyxInventoryRouter(unusedPool as never));
+  app.use(createRinovyxInventoryRouter(pool as never));
   return app;
 }
 
@@ -78,5 +78,47 @@ describe("RINOVYX seller inventory API", () => {
       .query({ tenantId: "tenant-a" }).send({ availabilityStatus: "available" });
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: "invalid_availability_status" });
+  });
+
+  it("prevents disabling stock tracking while an active order reservation must remain restorable", async () => {
+    const statements: string[] = [];
+    const pool = {
+      query: async () => ({ rows: [], rowCount: 0 }),
+      connect: async () => ({
+        query: async (sql: string) => {
+          statements.push(sql);
+          if (sql.includes("infinyx_get_current_tenant_membership")) {
+            return { rows: [{
+              membership_id: "00000000-0000-4000-8000-000000000010",
+              role: "owner", generation: 1, version: "1"
+            }], rowCount: 1 };
+          }
+          if (sql.includes("infinyx_get_active_merchant_suspension")) {
+            return { rows: [], rowCount: 0 };
+          }
+          if (sql.includes("SELECT stock_quantity, availability_status, archived_at") && sql.includes("FOR UPDATE")) {
+            return { rows: [{
+              stock_quantity: 4, availability_status: "active", archived_at: null
+            }], rowCount: 1 };
+          }
+          if (sql.includes("SELECT EXISTS") && sql.includes("rinovyx_order_stock_reservations")) {
+            return { rows: [{ has_active_reservations: true }], rowCount: 1 };
+          }
+          return { rows: [], rowCount: 0 };
+        },
+        release: () => undefined
+      })
+    };
+    const app = await authenticatedApp(pool);
+    const response = await request(app)
+      .patch("/store/products/00000000-0000-4000-8000-000000000002/inventory")
+      .query({ tenantId: "tenant-a" }).send({ stockQuantity: null });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      error: "stock_tracking_cannot_be_disabled_with_active_reservations"
+    });
+    expect(statements.some(sql => /^UPDATE products/i.test(sql.trim()))).toBe(false);
+    expect(statements.at(-1)).toBe("COMMIT");
   });
 });

@@ -16,6 +16,7 @@ This is a zero-AI-spend constraint. It is not a claim that hosting, database, do
 - Reusable content structures and approved prompt-free copy patterns.
 - Local calculations and campaign attribution from RINOVYX's own records.
 - A model running locally only if it can be operated on already-approved existing infrastructure with no incremental compute, licensing, storage, or service charge. It must remain disabled unless its zero-incremental-cost status is demonstrated and separately approved.
+- Any enabled V1 inference endpoint must be loopback-only (`localhost`, `127.0.0.1`, or `::1`). Remote HTTPS endpoints are not considered zero-cost merely because they are private or use an OpenAI-compatible API.
 
 ## Prohibited in V0.1
 

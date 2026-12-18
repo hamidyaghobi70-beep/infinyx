@@ -7,15 +7,12 @@ import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceErro
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
-import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
-import type { RinovyxOrderFulfillmentCapabilityPort } from "../core/rinovyx-order-fulfillment-capability.js";
+import { RinovyxOrderReadCapabilityUnavailableError, type RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
+import { RinovyxOrderFulfillmentCapabilityUnavailableError, type RinovyxOrderFulfillmentCapabilityPort } from "../core/rinovyx-order-fulfillment-capability.js";
+import { RinovyxOrderStateTransitionCapabilityUnavailableError } from "../core/rinovyx-order-state-transition-capability.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
-type FulfillmentStatus = "not_started" | "preparing" | "dispatched" | "completed";
-const NEXT: Record<FulfillmentStatus, FulfillmentStatus | null> = {
-  not_started: "preparing", preparing: "dispatched", dispatched: "completed", completed: null
-};
 
 function tenantId(request: Request, response: Response): string | null {
   const value = request.query.tenantId;
@@ -25,7 +22,9 @@ function tenantId(request: Request, response: Response): string | null {
   return value;
 }
 function fail(response: Response, error: unknown): void {
-  if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
+  if (error instanceof RinovyxOrderReadCapabilityUnavailableError) response.status(503).json({ error: "order_read_capability_unavailable" });
+  else if (error instanceof RinovyxOrderFulfillmentCapabilityUnavailableError || error instanceof RinovyxOrderStateTransitionCapabilityUnavailableError) response.status(503).json({ error: "order_fulfillment_capability_unavailable" });
+  else if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
@@ -57,22 +56,8 @@ export function createRinovyxFulfillmentRouter(
       pool: tenantPool, principal, tenantId: selectedTenant, resourceTenantId: selectedTenant,
       permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async tx => {
-        if (orderReadCapability) {
-          return orderReadCapability.readFulfillment(tx, principal, orderId);
-        }
-        const rows = await tx.query<{ status: string; fulfillment_status: FulfillmentStatus }>(
-          "SELECT status, fulfillment_status FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid",
-          [selectedTenant, orderId]
-        );
-        if (!rows[0]) return null;
-        const events = await tx.query<{ previous_status: string; new_status: string; note: string | null; occurred_at: Date | string }>(
-          `SELECT previous_status, new_status, note, occurred_at
-             FROM rinovyx_order_fulfillment_events
-            WHERE tenant_id = $1 AND order_id = $2::uuid
-            ORDER BY occurred_at, event_id`,
-          [selectedTenant, orderId]
-        );
-        return { current: rows[0], events };
+        if (!orderReadCapability) throw new RinovyxOrderReadCapabilityUnavailableError();
+        return orderReadCapability.readFulfillment(tx, principal, orderId);
       }
     }).then(result => {
       if (!result) { response.status(404).json({ error: "order_not_found" }); return; }
@@ -111,46 +96,20 @@ export function createRinovyxFulfillmentRouter(
       pool: tenantPool, principal, tenantId: selectedTenant, resourceTenantId: selectedTenant,
       permission: "order.update", audit: { sink: auditSink, correlationId },
       execute: async tx => {
-        if (orderFulfillmentCapability) {
-          const result = await orderFulfillmentCapability.advanceFulfillment(tx, principal, orderId, note);
-          if (result.status === "advanced") {
-            await recordSecurityAuditEvent(auditSink, {
-              type: "privileged.action", outcome: "succeeded", correlationId,
-              actorUserId: principal.userId, tenantId: selectedTenant,
-              resourceType: "order.fulfillment", resourceId: orderId
-            }, tx);
-          }
-          return result;
+        if (!orderFulfillmentCapability) return { status: "core_unavailable" } as const;
+        const result = await orderFulfillmentCapability.advanceFulfillment(tx, principal, orderId, note);
+        if (result.status === "advanced") {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action", outcome: "succeeded", correlationId,
+            actorUserId: principal.userId, tenantId: selectedTenant,
+            resourceType: "order.fulfillment", resourceId: orderId
+          }, tx);
         }
-        const rows = await tx.query<{ status: string; fulfillment_status: FulfillmentStatus }>(
-          `SELECT status, fulfillment_status FROM orders
-            WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE`,
-          [selectedTenant, orderId]
-        );
-        const order = rows[0];
-        if (!order) return { status: "not_found" } as const;
-        if (order.status !== "confirmed" && order.status !== "fulfilled") return { status: "order_not_confirmed" } as const;
-        const next = NEXT[order.fulfillment_status];
-        if (!next) return { status: "terminal" } as const;
-        await tx.query(
-          "UPDATE orders SET fulfillment_status = $1::varchar, status = CASE WHEN $1::varchar = 'completed' AND status = 'confirmed' THEN 'fulfilled' ELSE status END, fulfilled_at = CASE WHEN $1::varchar = 'completed' AND status = 'confirmed' THEN now() ELSE fulfilled_at END, updated_at = now() WHERE tenant_id = $2 AND order_id = $3::uuid",
-          [next, selectedTenant, orderId]
-        );
-        await tx.query(
-          `INSERT INTO rinovyx_order_fulfillment_events
-             (event_id, tenant_id, order_id, actor_user_id, previous_status, new_status, note)
-           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7)`,
-          [randomUUID(), selectedTenant, orderId, principal.userId, order.fulfillment_status, next, note]
-        );
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action", outcome: "succeeded", correlationId,
-          actorUserId: principal.userId, tenantId: selectedTenant,
-          resourceType: "order.fulfillment", resourceId: orderId
-        }, tx);
-        return { status: "advanced", fulfillmentStatus: next } as const;
+        return result;
       }
     }).then(result => {
-      if (result.status === "not_found") response.status(404).json({ error: "order_not_found" });
+      if (result.status === "core_unavailable") response.status(503).json({ error: "order_fulfillment_core_unavailable" });
+      else if (result.status === "not_found") response.status(404).json({ error: "order_not_found" });
       else if (result.status === "order_not_confirmed") response.status(409).json({ error: "order_not_confirmed" });
       else if (result.status === "terminal") response.status(409).json({ error: "fulfillment_already_completed" });
       else response.status(200).json({ fulfillmentStatus: result.fulfillmentStatus });

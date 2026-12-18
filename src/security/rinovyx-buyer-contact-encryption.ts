@@ -5,7 +5,7 @@ const ENVELOPE_VERSION = "v1";
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 const KEY_BYTES = 32;
-export type BuyerContactFieldPurpose = "name" | "email" | "phone" | "notes";
+export type BuyerContactFieldPurpose = "name" | "email" | "phone" | "notes" | "address" | "postalCode";
 
 export class BuyerContactEncryptionConfigurationError extends Error {
   constructor(message = "Buyer contact encryption is not configured.") {
@@ -31,7 +31,8 @@ function loadKey(): Buffer {
 /** AES-256-GCM envelope: v1.<12-byte-IV>.<16-byte-tag>.<ciphertext>, base64url encoded. */
 export function encryptBuyerContactField(value: string | null, purpose: BuyerContactFieldPurpose): string | null {
   if (value === null) return null;
-  if (typeof value !== "string" || value.length > 1000) {
+  const maximumLength = purpose === "postalCode" ? 10 : 1000;
+  if (typeof value !== "string" || value.length > maximumLength) {
     throw new TypeError("Buyer contact field is outside the supported bounds.");
   }
   const key = loadKey();
@@ -79,6 +80,8 @@ export interface BuyerContactFields {
   readonly email: string | null;
   readonly phone: string | null;
   readonly notes: string | null;
+  readonly address?: string | null;
+  readonly postalCode?: string | null;
 }
 
 export interface EncryptedBuyerContactFields {
@@ -86,6 +89,8 @@ export interface EncryptedBuyerContactFields {
   readonly email: string | null;
   readonly phone: string | null;
   readonly notes: string | null;
+  readonly address: string | null;
+  readonly postalCode: string | null;
 }
 
 export function encryptBuyerContact(fields: BuyerContactFields): EncryptedBuyerContactFields {
@@ -93,7 +98,9 @@ export function encryptBuyerContact(fields: BuyerContactFields): EncryptedBuyerC
     name: encryptBuyerContactField(fields.name, "name")!,
     email: encryptBuyerContactField(fields.email, "email"),
     phone: encryptBuyerContactField(fields.phone, "phone"),
-    notes: encryptBuyerContactField(fields.notes, "notes")
+    notes: encryptBuyerContactField(fields.notes, "notes"),
+    address: encryptBuyerContactField(fields.address ?? null, "address"),
+    postalCode: encryptBuyerContactField(fields.postalCode ?? null, "postalCode")
   };
 }
 

@@ -116,6 +116,19 @@ export function createRinovyxInventoryRouter(pool: Pool): Router {
         );
         const before = current[0];
         if (!before) return "not_found" as const;
+        // A live order reservation must remain restorable if that order is cancelled.
+        // Disabling stock tracking while reservations exist would make the release
+        // path unable to restore the reserved quantity and permanently block cancellation.
+        if (value.stockQuantity === null) {
+          const reservations = await tx.query<{ has_active_reservations: boolean }>(
+            `SELECT EXISTS (
+               SELECT 1 FROM rinovyx_order_stock_reservations
+                WHERE tenant_id = $1 AND product_id = $2::uuid AND released_at IS NULL
+             ) AS has_active_reservations`,
+            [tenantId, productId]
+          );
+          if (reservations[0]?.has_active_reservations === true) return "active_reservations" as const;
+        }
         const stock = value.stockQuantity === undefined ? before.stock_quantity : value.stockQuantity as number | null;
         let status: Availability = requestedStatus === undefined ? before.availability_status : requestedStatus;
         if (stock === 0 && status !== "inactive") status = "out_of_stock";
@@ -152,6 +165,7 @@ export function createRinovyxInventoryRouter(pool: Pool): Router {
     }).then(result => {
       if (result === "not_found") response.status(404).json({ error: "product_not_found" });
       else if (result === "archived") response.status(409).json({ error: "archived_product_cannot_be_activated" });
+      else if (result === "active_reservations") response.status(409).json({ error: "stock_tracking_cannot_be_disabled_with_active_reservations" });
       else response.status(200).json({ inventory: {
         stockQuantity: result.inventory.stock_quantity,
         availabilityStatus: result.inventory.availability_status,

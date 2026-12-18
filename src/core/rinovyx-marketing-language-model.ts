@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { RinovyxMarketingProductContext } from "./rinovyx-marketing-engine.js";
-import { RINOVYX_HANIEH_MARKETING_AGENT } from "./rinovyx-hanieh-marketing-agent.js";
+import { RINOVYX_RINA_MARKETING_AGENT } from "./rinovyx-rina-marketing-agent.js";
 
 import type { RinovyxMarketingLanguageOutput, RinovyxMarketingUsageGuard, RinovyxMarketingUsageReservation } from "./rinovyx-marketing-language-provider.js";
 const MAX_OUTPUT_CHARS = 12_000;
@@ -39,8 +39,7 @@ function readConfig(): ProviderConfig | null {
 
   const isLocalHttp = parsed.protocol === "http:" &&
     (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1" || parsed.hostname === "[::1]");
-  if ((parsed.protocol !== "https:" && !isLocalHttp) ||
-      !parsed.hostname || parsed.username || parsed.password || parsed.search || parsed.hash) {
+  if (!isLocalHttp || !parsed.hostname || parsed.username || parsed.password || parsed.search || parsed.hash) {
     return null;
   }
 
@@ -262,7 +261,7 @@ export async function generateRinovyxMarketingLanguage(
   const config = readConfig();
   if (!config || !usageGuard) return null;
 
-  const characterAgent = RINOVYX_HANIEH_MARKETING_AGENT;
+  const characterAgent = RINOVYX_RINA_MARKETING_AGENT;
   const requestBody = JSON.stringify({
     model: config.model,
     temperature: 0.35,
@@ -299,7 +298,7 @@ export async function generateRinovyxMarketingLanguage(
           productDescription: context.productDescription,
           productCategory: context.productCategory,
           channel: context.channel,
-          character: "هانیه"
+          character: "رینا"
         })
       }
     ]

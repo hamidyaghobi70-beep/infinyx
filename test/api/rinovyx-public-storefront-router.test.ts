@@ -44,6 +44,8 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(200);
     expect(response.text).toContain("Atelier");
     expect(response.text).toContain("Handmade item");
+    expect(response.text).toContain("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image");
+    expect(response.text).toContain("product-image");
     expect(response.text).toContain("خرید مستقیم از فروشنده");
     expect(response.text).toContain("RINOVYX هیچ وجهی دریافت یا پردازش نمی‌کند");
     expect(response.text).toContain("تنظیمات حریم خصوصی");
@@ -53,15 +55,49 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("removeItem(visitorKeyName)");
     expect(response.text).not.toContain("order-form");
     expect(response.text).toContain('name="phone"');
+    expect(response.text).toContain('name="address"');
+    expect(response.text).toContain('name="postalCode"');
+    expect(response.text).toContain("نشانی تحویل فقط برای ارسال همین سفارش");
     expect(response.text).toContain("ثبت درخواست خرید");
     expect(response.text).toContain("shareContactWithSeller");
-    expect(response.text).toContain("فقط در صورت تأیید مسیر ارجاع متعلق به فروشنده");
-    expect(response.text).toContain("تضمین‌کننده تماس مستقیم فروشنده نیست");
+    expect(response.text).toContain("فقط برای ارسال همین سفارش");
+    expect(response.text).toContain("ایمیل و یادداشت‌های خصوصی برای ارسال لازم نیستند");
     expect(response.text).toContain("/api/public/storefront/attribution-proof");
     expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
     expect(response.text).toContain("storefront-direct-settlement-v1");
     expect(response.text).toContain("هیچ وجهی دریافت یا پردازش نمی‌کند");
     expect(response.text).toContain("مبلغ کالا را مستقیماً به فروشنده می‌پردازید");
+  });
+
+  it("HTML-escapes seller-controlled storefront and product content before rendering", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const storefront = {
+      slug: "atelier",
+      name: '<img src=x onerror="alert(1)">',
+      businessDescription: '<script>window.pwned=true</script>',
+      products: [{
+        productId: "00000000-0000-4000-8000-000000000002",
+        name: '<svg onload="alert(2)">',
+        description: '<iframe src="javascript:alert(3)"></iframe>',
+        priceMinorUnits: "1200000",
+        currencyCode: "IRR",
+        currencyMinorUnitExponent: 0
+      }]
+    };
+    const query = vi.fn().mockResolvedValue({ rows: [{ storefront }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app).get("/").set("Host", "atelier.rinovyx.ir");
+
+    expect(response.status).toBe(200);
+    expect(response.text).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+    expect(response.text).toContain("&lt;script&gt;window.pwned=true&lt;/script&gt;");
+    expect(response.text).toContain("&lt;svg onload=&quot;alert(2)&quot;&gt;");
+    expect(response.text).toContain("&lt;iframe src=&quot;javascript:alert(3)&quot;&gt;&lt;/iframe&gt;");
+    expect(response.text).not.toContain('<script>window.pwned=true</script>');
+    expect(response.text).not.toContain('<svg onload="alert(2)">');
   });
 
   it("serves only published storefront data resolved from the direct Host header", async () => {
@@ -168,6 +204,8 @@ describe("RINOVYX public storefront host routing", () => {
       .send({
         name: "Buyer",
         phone: "+44123456789",
+        address: "خیابان نمونه، پلاک ۱۲",
+        postalCode: "1234567890",
         email: "buyer@example.com",
         notes: "Please contact me",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
@@ -194,9 +232,12 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query.mock.calls[0]?.[1]?.[2]).toMatch(/^v1\./u);
     expect(query.mock.calls[0]?.[1]?.[3]).toMatch(/^v1\./u);
     expect(query.mock.calls[0]?.[1]?.[4]).toMatch(/^v1\./u);
-    expect(query.mock.calls[0]?.[1]?.[8]).toBe("storefront-direct-settlement-v1");
-    expect(query.mock.calls[0]?.[1]?.[9]).toBe(true);
-    expect(query.mock.calls[0]?.[1]?.[10]).toBe(
+    expect(query.mock.calls[0]?.[1]?.[5]).toMatch(/^v1\./u);
+    expect(query.mock.calls[0]?.[1]?.[6]).toMatch(/^v1\./u);
+    expect(query.mock.calls[0]?.[1]?.[7]).toContain("productId");
+    expect(query.mock.calls[0]?.[1]?.[10]).toBe("storefront-direct-settlement-v1");
+    expect(query.mock.calls[0]?.[1]?.[11]).toBe(true);
+    expect(query.mock.calls[0]?.[1]?.[12]).toBe(
       createHash("sha256").update(attributionProof, "utf8").digest("hex")
     );
   });
@@ -214,6 +255,7 @@ describe("RINOVYX public storefront host routing", () => {
       .send({
         name: "Buyer",
         phone: "+44123456789",
+        address: "خیابان نمونه، پلاک ۱۲",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
         idempotencyKey: "order-intent-key-000004",
         termsVersion: "storefront-direct-settlement-v1",
@@ -242,6 +284,30 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("requires a delivery phone and address before writing a storefront order", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const common = {
+      name: "Buyer",
+      items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
+      idempotencyKey: "order-intent-key-000007",
+      termsVersion: "storefront-direct-settlement-v1",
+      termsAccepted: true,
+      shareContactWithSeller: true
+    };
+    const missingAddress = await request(app).post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir").send({ ...common, phone: "+44123456789" });
+    const missingPhone = await request(app).post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir").send({ ...common, address: "خیابان نمونه، پلاک ۱۲" });
+
+    expect(missingAddress.status).toBe(400);
+    expect(missingPhone.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("returns the original order id for an idempotent replay", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
@@ -257,6 +323,7 @@ describe("RINOVYX public storefront host routing", () => {
       .send({
         name: "Buyer",
         phone: "+44123456789",
+        address: "خیابان نمونه، پلاک ۱۲",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
         idempotencyKey: "order-intent-key-000003",
         termsVersion: "storefront-direct-settlement-v1",
@@ -280,6 +347,7 @@ describe("RINOVYX public storefront host routing", () => {
       .send({
         name: "Buyer",
         phone: "+44123456789",
+        address: "خیابان نمونه، پلاک ۱۲",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
         idempotencyKey: "order-intent-key-000002",
         termsVersion: "storefront-direct-settlement-v1",
@@ -526,5 +594,79 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
     expect(fetcher).not.toHaveBeenCalled();
   });
+  it("serves a published product image through the private-storage proxy with integrity checks", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const imageBytes = Buffer.from([0xff, 0xd8, 0xff, 0x01, 0x02]);
+    const digest = createHash("sha256").update(imageBytes).digest();
+    const query = vi.fn().mockResolvedValue({ rows: [{
+      object_key: "product-images/private-object",
+      content_type: "image/jpeg",
+      byte_size: imageBytes.length,
+      sha256: digest
+    }] });
+    const storage = { createDownloadUrl: vi.fn(() => ({
+      url: "https://private-storage.example/signed-image",
+      expiresAt: "2026-12-18T00:00:00.000Z"
+    })) };
+    const fetcher = vi.fn(async () => new Response(imageBytes, {
+      status: 200,
+      headers: { "content-type": "image/jpeg", "content-length": String(imageBytes.length) }
+    }));
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter(
+        { query } as unknown as Pool,
+        { productImageStorage: storage as never, fetcher: fetcher as unknown as typeof fetch }
+      )
+    });
+    const productId = "00000000-0000-4000-8000-000000000002";
+    const response = await request(app)
+      .get("/api/public/storefront/products/" + productId + "/image")
+      .set("Host", "atelier.rinovyx.ir");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("image/jpeg");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(Buffer.from(response.body)).toEqual(imageBytes);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("public.rinovyx_get_public_product_image"), ["atelier", productId]);
+    expect(storage.createDownloadUrl).toHaveBeenCalledWith("product-images/private-object", 60);
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it("does not expose a product image when its storefront or product is not publicly eligible", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn().mockResolvedValue({ rows: [] });
+    const fetcher = vi.fn();
+    const storage = { createDownloadUrl: vi.fn() };
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter(
+        { query } as unknown as Pool,
+        { productImageStorage: storage as never, fetcher: fetcher as unknown as typeof fetch }
+      )
+    });
+    const response = await request(app)
+      .get("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image")
+      .set("Host", "atelier.rinovyx.ir");
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "product_image_not_found" });
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(storage.createDownloadUrl).not.toHaveBeenCalled();
+  });
+
+  it("does not expose a storage URL when private product image storage is unconfigured", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool, { productImageStorage: null })
+    });
+    const response = await request(app)
+      .get("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image")
+      .set("Host", "atelier.rinovyx.ir");
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "public_product_image_unavailable" });
+    expect(query).not.toHaveBeenCalled();
+  });
+
 
 });
