@@ -42,6 +42,10 @@ describe("RINOVYX verified reviews migrations 105-109", () => {
     expect(sql).toContain("octet_length(p_token_hash) <> 32");
     expect(sql).toContain("confirmed_at IS NULL");
     expect(sql).toContain("interval '180 days'");
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_issue_buyer_delivery_confirmation(uuid,text,bytea) TO infinyx_app");
+    expect(sql).toContain("CREATE OR REPLACE FUNCTION public.rinovyx_confirm_public_order_receipt");
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_confirm_public_order_receipt(bytea) TO PUBLIC");
+    expect(sql).toContain("buyer physical-delivery confirmation only");
   });
 
   it("requires explicit platform review-moderator authority and audits state changes", () => {
