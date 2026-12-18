@@ -368,7 +368,7 @@ describe("RINOVYX marketing language model adapter", () => {
   });
 
   it("supports a full Chat Completions endpoint without duplicating its path", async () => {
-    configureProvider("https://provider.example/v1/chat/completions/");
+    configureProvider("http://127.0.0.1:11434/v1/chat/completions/");
     const fetchMock = mockProviderOutput(validOutput);
     await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toEqual(validOutput);
     expect(fetchMock.mock.calls[0][0]).toBe("https://provider.example/v1/chat/completions");
