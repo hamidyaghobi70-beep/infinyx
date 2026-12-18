@@ -191,9 +191,9 @@ describe("RINOVYX public storefront host routing", () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
     const attributionProof = "A".repeat(43);
-    const query = vi.fn().mockResolvedValue({
-      rows: [{ result: { orderId, replayed: false } }]
-    });
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ result: { orderId, replayed: false } }] })
+      .mockResolvedValueOnce({ rows: [{ issued: true }] });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
