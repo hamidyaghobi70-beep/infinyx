@@ -72,7 +72,7 @@ describe("RINOVYX verified-purchase review API", () => {
   it("rejects bare contact domains, phone numbers, and bidi control characters", async () => {
     const query = vi.fn();
     const app = createApiApp({ publicRouter: createRinovyxPublicStoreReviewRouter({ query } as unknown as Pool) });
-    const comments = ["پیام در instagram.com", "شماره من +989120001234", "متن\\u202eوارونه"];
+    const comments = ["پیام در instagram.com", "شماره من +989120001234", "متن" + String.fromCharCode(0x202e) + "وارونه"];
     for (const comment of comments) {
       const response = await request(app)
         .post("/api/public/storefront/orders/reviews")
