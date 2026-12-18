@@ -125,6 +125,9 @@ describe("RINOVYX Store API boundary", () => {
             version: "1"
           }], rowCount: 1 };
         }
+        if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
+        }
         if (sql.includes("INSERT INTO security_audit_events")) {
           order.push("security-audit-written");
           return { rows: [{ event_id: "00000000-0000-4000-8000-000000000099" }], rowCount: 1 };
@@ -313,6 +316,9 @@ describe("RINOVYX Store API boundary", () => {
           order.push("capacity-checked");
           return { rows: [{ active_count: 0 }], rowCount: 1 };
         }
+        if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
+        }
         if (sql.includes("INSERT INTO security_audit_events")) {
           order.push("audit-written");
           return { rows: [{ event_id: "00000000-0000-4000-8000-000000000099" }], rowCount: 1 };
@@ -410,6 +416,9 @@ describe("RINOVYX Store API boundary", () => {
           order.push("product-locked");
           return { rows: [{ archived_at: null }], rowCount: 1 };
         }
+        if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
+        }
         if (sql.includes("INSERT INTO security_audit_events")) {
           order.push("audit-written");
           return { rows: [{ event_id: "00000000-0000-4000-8000-000000000099" }], rowCount: 1 };
@@ -483,6 +492,9 @@ describe("RINOVYX Store API boundary", () => {
           order.push("suspension-checked");
           return { rows: [], rowCount: 0 };
         }
+        if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
+        }
         if (sql.includes("INSERT INTO security_audit_events")) {
           order.push("audit-written");
           return { rows: [{ event_id: "00000000-0000-4000-8000-000000000099" }], rowCount: 1 };
@@ -543,6 +555,9 @@ describe("RINOVYX Store API boundary", () => {
             generation: 1,
             version: "1"
           }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
         }
         if (sql.includes("INSERT INTO security_audit_events")) {
           return { rows: [{ event_id: "00000000-0000-4000-8000-000000000099" }], rowCount: 1 };
@@ -610,7 +625,10 @@ describe("RINOVYX Store API boundary", () => {
         return {
           async query(sql: string) {
             auditStatements.push(sql);
-            if (sql.includes("INSERT INTO security_audit_events")) {
+            if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
               return { rows: [{ event_id: "00000000-0000-4000-8000-000000000099" }], rowCount: 1 };
             }
             return { rows: [], rowCount: 1 };
