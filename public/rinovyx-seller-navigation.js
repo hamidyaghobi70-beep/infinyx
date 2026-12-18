@@ -267,14 +267,31 @@
       for (const review of reviews) {
         const card = create("article", "seller-review-card");
         const top = create("div", "seller-review-top");
-        top.append(
-          create("strong", "", states[review.moderation_state] || "نظر خریدار"),
-          create("small", "", review.submitted_at ? new Date(review.submitted_at).toLocaleDateString("fa-IR") : "")
+        const state = create("span", "seller-review-state state-" + String(review.moderation_state || "pending"),
+          states[review.moderation_state] || "نظر خریدار");
+        const date = create("small", "seller-review-date",
+          review.submitted_at ? new Date(review.submitted_at).toLocaleDateString("fa-IR") : "");
+        top.append(state, date);
+        const dimensions = [
+          ["کیفیت محصول", review.product_quality],
+          ["تطابق توضیحات", review.listing_accuracy],
+          ["خوش‌قولی", review.delivery_punctuality],
+          ["پاسخ‌گویی", review.seller_communication]
+        ];
+        const average = dimensions.reduce((sum, item) => sum + Number(item[1] || 0), 0) / dimensions.length;
+        const rating = create("div", "seller-review-rating");
+        rating.append(
+          create("strong", "seller-review-average", average.toFixed(1) + " از ۵"),
+          create("span", "seller-review-stars", "★".repeat(Math.max(0, Math.min(5, Math.round(average)))) +
+            "☆".repeat(5 - Math.max(0, Math.min(5, Math.round(average)))))
         );
-        const scores = create("p", "seller-review-scores",
-          "کیفیت " + review.product_quality + "/۵ · تطابق " + review.listing_accuracy +
-          "/۵ · خوش‌قولی " + review.delivery_punctuality + "/۵ · پاسخ‌گویی " + review.seller_communication + "/۵");
-        card.append(top, scores);
+        const scoreGrid = create("div", "seller-review-score-grid");
+        for (const [label, value] of dimensions) {
+          const metric = create("div", "seller-review-metric");
+          metric.append(create("small", "", label), create("strong", "", String(value) + " از ۵"));
+          scoreGrid.append(metric);
+        }
+        card.append(top, rating, scoreGrid);
         if (review.comment) card.append(create("p", "seller-review-comment", review.comment));
         if (review.response_text) {
           const response = create("div", "seller-review-response");
