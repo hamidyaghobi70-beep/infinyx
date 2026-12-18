@@ -97,10 +97,10 @@ describe("RINOVYX VIP progression policy", () => {
     }
   });
 
-  it("does not skip levels when a seller has enough evidence for a later tier", () => {
+  it("evaluates only the immediate next level even when evidence exceeds later-tier requirements", () => {
     const result = evaluateRinovyxVipProgress({ currentLevel: "vip1", evidence, policy });
-    expect(result.status).toBe("not_eligible");
-    if (result.status === "not_eligible") expect(result.targetLevel).toBe("vip2");
+    expect(result.status).toBe("eligible_for_review");
+    if (result.status === "eligible_for_review") expect(result.targetLevel).toBe("vip2");
   });
 
   it("rejects impossible or malformed evidence", () => {
