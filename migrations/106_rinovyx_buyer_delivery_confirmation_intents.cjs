@@ -55,7 +55,61 @@ exports.up = pgm => {
     $function$;
 
     REVOKE ALL ON FUNCTION public.rinovyx_issue_buyer_delivery_confirmation(uuid,text,bytea) FROM PUBLIC;
-    GRANT EXECUTE ON FUNCTION public.rinovyx_issue_buyer_delivery_confirmation(uuid,text,bytea) TO PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_issue_buyer_delivery_confirmation(uuid,text,bytea) TO infinyx_app;
+
+    -- Migration 080 retired the legacy bearer-token route. Reintroduce this
+    -- narrowly scoped function only for the new V1 delivery-confirmation token.
+    -- It confirms physical receipt, never buyer payment or money transfer.
+    CREATE OR REPLACE FUNCTION public.rinovyx_confirm_public_order_receipt(requested_token_hash bytea)
+    RETURNS uuid
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    SET row_security = off
+    AS $confirm$
+    DECLARE
+      confirmation_row record;
+      updated_order uuid;
+    BEGIN
+      IF requested_token_hash IS NULL OR octet_length(requested_token_hash) <> 32 THEN
+        RETURN NULL;
+      END IF;
+
+      SELECT confirmation_id, tenant_id, order_id, expires_at, confirmed_at
+        INTO confirmation_row
+        FROM public.rinovyx_public_order_receipt_confirmations
+       WHERE token_hash = requested_token_hash
+       FOR UPDATE;
+      IF NOT FOUND OR confirmation_row.expires_at <= clock_timestamp() THEN
+        RETURN NULL;
+      END IF;
+      IF confirmation_row.confirmed_at IS NOT NULL THEN
+        RETURN confirmation_row.order_id;
+      END IF;
+
+      UPDATE public.orders
+         SET buyer_received_at = clock_timestamp(), updated_at = clock_timestamp()
+       WHERE tenant_id = confirmation_row.tenant_id
+         AND order_id = confirmation_row.order_id
+         AND status = 'fulfilled'
+         AND buyer_received_at IS NULL
+       RETURNING order_id INTO updated_order;
+      IF updated_order IS NULL THEN
+        RETURN NULL;
+      END IF;
+
+      UPDATE public.rinovyx_public_order_receipt_confirmations
+         SET confirmed_at = clock_timestamp()
+       WHERE confirmation_id = confirmation_row.confirmation_id;
+      RETURN updated_order;
+    END;
+    $confirm$;
+
+    REVOKE ALL ON FUNCTION public.rinovyx_confirm_public_order_receipt(bytea) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_confirm_public_order_receipt(bytea) TO PUBLIC;
+
+    COMMENT ON FUNCTION public.rinovyx_confirm_public_order_receipt(bytea)
+      IS 'V1 buyer physical-delivery confirmation only; does not confirm payment or move funds.';
   `);
 };
 
