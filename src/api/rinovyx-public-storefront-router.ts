@@ -337,6 +337,39 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
             card.appendChild(responseBox);
           }
           if(review.published_at)appendReviewText(card,"small",new Date(review.published_at).toLocaleDateString("fa-IR"),"review-meta");
+          var reportArea=document.createElement("div");
+          reportArea.className="review-report";
+          var reportReason=document.createElement("select");
+          reportReason.setAttribute("aria-label","دلیل گزارش نظر");
+          [
+            ["abuse","توهین یا محتوای نامناسب"],
+            ["personal_information","انتشار اطلاعات شخصی"],
+            ["irrelevant","نامرتبط با تجربه خرید"],
+            ["suspected_fake","احتمال نظر غیرواقعی"],
+            ["other","سایر موارد"]
+          ].forEach(function(reason){
+            var option=document.createElement("option");
+            option.value=reason[0];option.textContent=reason[1];reportReason.appendChild(option);
+          });
+          var reportButton=document.createElement("button");
+          reportButton.type="button";reportButton.textContent="گزارش این نظر";
+          var reportStatus=document.createElement("small");
+          reportStatus.setAttribute("role","status");reportStatus.setAttribute("aria-live","polite");
+          reportButton.addEventListener("click",function(){
+            reportButton.disabled=true;reportStatus.textContent="در حال ثبت گزارش...";
+            fetch("/api/public/storefront/reviews/"+encodeURIComponent(String(review.review_id))+"/reports",{
+              method:"POST",credentials:"omit",headers:{"content-type":"application/json"},
+              body:JSON.stringify({reasonCode:reportReason.value})
+            }).then(function(reportResponse){
+              if(!reportResponse.ok)throw new Error("review_report_failed");
+              reportStatus.textContent="گزارش شما ثبت شد و برای بررسی ارسال می‌شود.";
+            }).catch(function(){
+              reportButton.disabled=false;
+              reportStatus.textContent="ثبت گزارش ممکن نشد؛ کمی بعد دوباره تلاش کنید.";
+            });
+          });
+          reportArea.appendChild(reportReason);reportArea.appendChild(reportButton);reportArea.appendChild(reportStatus);
+          card.appendChild(reportArea);
           reviewList.appendChild(card);
         });
         reviewOffset+=Array.isArray(data.reviews)?data.reviews.length:0;
