@@ -198,6 +198,16 @@ describe("Private Alpha runtime configuration", () => {
     })).toMatchObject({ RINOVYX_RINA_CONVERSATION_ENABLED: true });
   });
 
+  it("rejects remote HTTPS Rina inference endpoints under the zero-AI-spend V1 policy", () => {
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_RINA_CONVERSATION_ENABLED: "true",
+      RINOVYX_RINA_PROVIDER_BASE_URL: "https://rina-inference.private.example/v1",
+      RINOVYX_RINA_PROVIDER_API_KEY: "private-test-key",
+      RINOVYX_RINA_PROVIDER_MODEL: "qwen3:4b"
+    })).toThrow();
+  });
+
   it("rejects public plain HTTP Rina inference endpoints", () => {
     expect(() => loadConfig({
       ...privateRuntimeEnvironment(),
