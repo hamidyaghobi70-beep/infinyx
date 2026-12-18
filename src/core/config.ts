@@ -110,8 +110,7 @@ const environmentSchema = z.object({
         const endpoint = new URL(config.RINOVYX_RINA_PROVIDER_BASE_URL);
         const loopbackHttp = endpoint.protocol === "http:" &&
           ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname);
-        if ((endpoint.protocol !== "https:" && !loopbackHttp) ||
-            endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
+        if (!loopbackHttp || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
           throw new Error("Unsafe Rina provider endpoint.");
         }
       } catch {
