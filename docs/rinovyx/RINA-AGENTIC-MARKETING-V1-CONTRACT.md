@@ -57,7 +57,7 @@ The Rina conversation path is implemented as an opt-in capability, but it is not
 - `src/persistence/postgres-rinovyx-rina-catalog.ts` supplies read-only seller store-profile lookup, catalog search and product lookup, bound to the authenticated tenant and `marketing.read` authorization.
 - The strict tool registry exposes `store.get_profile` alongside the two bounded catalog tools; it accepts no model-supplied tenant selector and returns only the current seller's own profile fields.
 - `src/agent/rinovyx-rina-conversation-usage-adapter.ts` reserves and settles usage through the durable AI provider ledger under the distinct `marketing.agent_conversation` operation class. It does not mislabel chat turns as `marketing.content_draft` operations.
-- The authenticated endpoint `POST /marketing/agent/conversation` is wired behind the authenticated API and requires an `Idempotency-Key`. Provider activation is disabled by default and requires explicit `RINOVYX_RINA_CONVERSATION_ENABLED=true` plus a validated HTTPS or loopback-only provider endpoint.
+- The authenticated endpoint `POST /marketing/agent/conversation` is wired behind the authenticated API and requires an `Idempotency-Key`. Provider activation is disabled by default and requires explicit `RINOVYX_RINA_CONVERSATION_ENABLED=true`; the current V1 zero-spend configuration accepts loopback-only HTTP endpoints and rejects remote providers.
 - The local GPU/Ollama smoke script checks GPU visibility, loopback binding, Persian responses and function calling. It has not yet been run against the rented GPU/model.
 - Lead qualification and multi-source discovery coordination are implemented with runtime validation, source checks, bounded adapters, timeout, canonical URL deduplication and explainable scoring.
 - Migration `102_rinovyx_rina_lead_queue.cjs` adds a tenant/user-scoped durable prospect review queue, 30-day expiry, RLS and append-only review events. `GET /marketing/agent/leads` and `POST /marketing/agent/leads/:leadId/review` expose seller review only; approval never sends outreach.
@@ -107,3 +107,10 @@ The registry is a target contract. The authenticated read-only HTTP adapters for
 ## Release gate
 
 Rina is not accepted as an intelligent marketing agent until the conversation, discovery, research, planning, and controlled-action acceptance tests pass. A green test for the existing draft endpoint alone is insufficient.
+
+
+## RM10 V1 scope lock — mandatory
+
+The implementation branch contains technical scaffolding for lead qualification, multi-source discovery coordination and a seller lead-review queue. These are **not part of the 10-store pilot's launch promise** and must remain dormant/unadvertised until a separate founder-approved scope decision. No live adapters, scheduled ingestion, prospecting workflow, lead outreach or per-lead attribution is approved for RM10 V1. Do not spend time completing this subsystem ahead of the basic seller journey.
+
+The V1 Rina priority is deliberately narrower: authenticated seller conversation, read-only understanding of that seller's own store/catalogue, product-grounded marketing guidance, and useful content drafts. Keep publication, customer messaging, paid promotion, order acceptance, financial actions and remote/metered model providers disabled. A successful CI run does not satisfy the actual-model/GPU smoke test or authorize activation.
