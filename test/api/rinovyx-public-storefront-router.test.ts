@@ -68,7 +68,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
     expect(response.text).toContain("storefront-direct-settlement-v1");
     expect(response.text).toContain("هیچ وجهی دریافت یا پردازش نمی‌کند");
-    expect(response.text).toContain("مبلغ کالا را مستقیماً به فروشنده می‌پردازید");
+    expect(response.text).toContain("مبلغ کالا را فقط هنگام تحویل فیزیکی، مستقیماً به فروشنده می‌پردازید");
   });
 
   it("HTML-escapes seller-controlled storefront and product content before rendering", async () => {
