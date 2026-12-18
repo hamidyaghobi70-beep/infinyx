@@ -9,7 +9,7 @@ import { runAuthorizedTenantOperation } from "../security/authorized-tenant-oper
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u;
 
 function tenantSelector(request: Request, response: Response): string | null {
   const value = request.query.tenantId;
@@ -70,7 +70,7 @@ export function createRinovyxSellerStoreReviewRouter(pool: Pool): Router {
     if (typeof reviewId !== "string" || !UUID.test(reviewId) || !body ||
         typeof body !== "object" || Array.isArray(body) || Object.keys(body).length !== 1 ||
         text.length < 1 || text.length > 1200 || CONTROL.test(text) ||
-        /(https?:\/\/|www\.|(?:\+?\d[\d\s().-]{7,}\d))/iu.test(text)) {
+        /(https?:\/\/|www\.|(?:[a-z0-9_-]+\.)+(?:com|ir|net|org|co|me|io|app|shop)\b|(?:\+?\d[\d\s().-]{7,}\d))/iu.test(text)) {
       response.status(400).json({ error: "invalid_seller_review_response" }); return;
     }
     const correlationId = randomUUID();
