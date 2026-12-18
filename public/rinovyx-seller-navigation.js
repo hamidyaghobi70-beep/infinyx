@@ -95,9 +95,36 @@
     nav.append(settingsLink);
   }
 
+  if (main && !document.getElementById("seller-review-management")) {
+    const section = create("section", "seller-review-management");
+    section.id = "seller-review-management";
+    section.setAttribute("aria-labelledby", "seller-review-management-title");
+    const header = create("div", "section-head");
+    const heading = create("h2", "", "نظرات و بازخورد خریداران");
+    heading.id = "seller-review-management-title";
+    header.append(heading, create("span", "", "مشاهده نظرها و پاسخ‌گویی به خریداران"));
+    const panel = create("article", "panel");
+    panel.append(create("p", "panel-sub", "فقط نظرهای مربوط به سفارش‌های فروشگاه انتخاب‌شده نمایش داده می‌شوند. پاسخ فروشنده پس از ثبت برای عموم قابل مشاهده است و امکان ویرایش یا حذف آن وجود ندارد."));
+    const status = create("p", "form-status", "برای مشاهده نظرات، یک فروشگاه انتخاب کنید.");
+    status.id = "seller-review-status";
+    status.setAttribute("role", "status");
+    const list = create("div", "seller-review-list");
+    list.id = "seller-review-list";
+    list.append(create("div", "empty", "برای مشاهده نظرات، یک فروشگاه انتخاب کنید."));
+    panel.append(status, list);
+    section.append(header, panel);
+    const settings = document.getElementById("seller-account-settings");
+    if (settings?.parentNode) settings.insertAdjacentElement("afterend", section);
+    else main.append(section);
+    const link = create("a");
+    link.href = "#seller-review-management";
+    link.append(create("span", "nav-icon", "★"), document.createTextNode("نظرات خریداران"));
+    nav.append(link);
+  }
+
   const groups = [
     { title: "نمای کلی", links: ["#overview"] },
-    { title: "مدیریت فروشگاه", links: ["#storefront-management", "#product-workflow", "#order-workflow", "#customer-workflow", "#followup-workflow"] },
+    { title: "مدیریت فروشگاه", links: ["#storefront-management", "#product-workflow", "#order-workflow", "#customer-workflow", "#followup-workflow", "#seller-review-management"] },
     { title: "رشد کسب‌وکار", links: ["#marketing-agent", "#growth-engine"] },
     { title: "مالی", links: ["#commission-workflow"] },
     { title: "حساب و دسترسی", links: ["#seller-account-settings"] }
@@ -183,6 +210,8 @@
   const profileStatus = document.getElementById("seller-profile-status");
   const membersList = document.getElementById("seller-members-list");
   const membersStatus = document.getElementById("seller-members-status");
+  const reviewList = document.getElementById("seller-review-list");
+  const reviewStatus = document.getElementById("seller-review-status");
   let activeTenantId = null;
   let settingsGeneration = 0;
   let csrfToken = null;
@@ -219,6 +248,106 @@
     if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "request_failed");
     return payload;
   }
+  async function loadSellerReviews(tenantId, generation) {
+    if (!reviewList || !reviewStatus) return;
+    reviewList.replaceChildren(create("div", "empty", "در حال دریافت نظرات…"));
+    setStatus(reviewStatus, "در حال دریافت نظرات فروشگاه…");
+    try {
+      const payload = await settingsRequest("/reviews?tenantId=" + encodeURIComponent(tenantId));
+      if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
+      const reviews = Array.isArray(payload?.reviews) ? payload.reviews : [];
+      reviewList.replaceChildren();
+      if (!reviews.length) {
+        reviewList.append(create("div", "empty", "هنوز نظری برای این فروشگاه ثبت نشده است."));
+        setStatus(reviewStatus, "هیچ نظری برای نمایش وجود ندارد.");
+        return;
+      }
+      const states = { pending: "در انتظار بررسی", published: "منتشرشده", hidden: "مخفی‌شده", rejected: "ردشده" };
+      setStatus(reviewStatus, "تعداد نظرهای ثبت‌شده: " + reviews.length);
+      for (const review of reviews) {
+        const card = create("article", "seller-review-card");
+        const top = create("div", "seller-review-top");
+        const state = create("span", "seller-review-state state-" + String(review.moderation_state || "pending"),
+          states[review.moderation_state] || "نظر خریدار");
+        const date = create("small", "seller-review-date",
+          review.submitted_at ? new Date(review.submitted_at).toLocaleDateString("fa-IR") : "");
+        top.append(state, date);
+        const dimensions = [
+          ["کیفیت محصول", review.product_quality],
+          ["تطابق توضیحات", review.listing_accuracy],
+          ["خوش‌قولی", review.delivery_punctuality],
+          ["پاسخ‌گویی", review.seller_communication]
+        ];
+        const average = dimensions.reduce((sum, item) => sum + Number(item[1] || 0), 0) / dimensions.length;
+        const rating = create("div", "seller-review-rating");
+        rating.append(
+          create("strong", "seller-review-average", average.toFixed(1) + " از ۵"),
+          create("span", "seller-review-stars", "★".repeat(Math.max(0, Math.min(5, Math.round(average)))) +
+            "☆".repeat(5 - Math.max(0, Math.min(5, Math.round(average)))))
+        );
+        const scoreGrid = create("div", "seller-review-score-grid");
+        for (const [label, value] of dimensions) {
+          const metric = create("div", "seller-review-metric");
+          metric.append(create("small", "", label), create("strong", "", String(value) + " از ۵"));
+          scoreGrid.append(metric);
+        }
+        card.append(top, rating, scoreGrid);
+        if (review.comment) card.append(create("p", "seller-review-comment", review.comment));
+        if (review.response_text) {
+          const response = create("div", "seller-review-response");
+          response.append(create("strong", "", "پاسخ ثبت‌شده فروشگاه"), create("p", "", review.response_text));
+          card.append(response);
+        } else if (review.moderation_state === "published" && hasWorkspaceCapability("canManageStoreSettings")) {
+          const form = create("form", "seller-review-response-form");
+          const label = create("label", "", "پاسخ عمومی فروشگاه");
+          const textarea = create("textarea");
+          textarea.name = "text"; textarea.maxLength = 1200; textarea.required = true;
+          textarea.rows = 3; textarea.placeholder = "پاسخ محترمانه و مرتبط با تجربه خریدار…";
+          label.append(textarea);
+          const actions = create("div", "seller-review-response-actions");
+          const button = create("button", "action-button", "ثبت پاسخ");
+          button.type = "submit";
+          const message = create("small", "form-status", "");
+          message.setAttribute("role", "status");
+          actions.append(button, message);
+          form.append(label, actions);
+          form.addEventListener("submit", async event => {
+            event.preventDefault();
+            const text = textarea.value.trim();
+            if (!text || text.length > 1200 || !activeTenantId) return;
+            button.disabled = true;
+            setStatus(message, "در حال ثبت پاسخ…");
+            try {
+              await settingsRequest(
+                "/reviews/" + encodeURIComponent(String(review.review_id)) +
+                "/response?tenantId=" + encodeURIComponent(tenantId),
+                "POST", { text }
+              );
+              if (generation === settingsGeneration && activeTenantId === tenantId) {
+                setStatus(message, "پاسخ ثبت شد.");
+                await loadSellerReviews(tenantId, generation);
+              }
+            } catch (error) {
+              const reason = error?.message;
+              setStatus(message, reason === "seller_response_already_exists"
+                ? "برای این نظر قبلاً پاسخ ثبت شده است."
+                : "ثبت پاسخ انجام نشد؛ مجوز و اتصال را بررسی کنید.", "error");
+              button.disabled = false;
+            }
+          });
+          card.append(form);
+        }
+        reviewList.append(card);
+      }
+    } catch (error) {
+      if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
+      reviewList.replaceChildren(create("div", "empty", "دریافت نظرات ممکن نشد."));
+      setStatus(reviewStatus, error?.message === "session_required"
+        ? "برای مشاهده نظرات، دوباره وارد پنل شوید."
+        : "مجوز مشاهده نظرات یا اتصال سرویس در دسترس نیست.", "error");
+    }
+  }
+
   const valueOf = (form, name) => String(new FormData(form).get(name) || "").trim();
   const selectedWorkspaceOption = () => workspaceSelect?.selectedOptions?.[0] ?? null;
   const hasWorkspaceCapability = key => selectedWorkspaceOption()?.dataset[key] === "true";
@@ -239,10 +368,13 @@
       setStatus(profileStatus, "برای مشاهده تنظیمات، ابتدا یک فروشگاه انتخاب کنید.");
       setStatus(membersStatus, "");
       membersList?.replaceChildren(create("div", "empty", "برای مشاهده اعضا، ابتدا یک فروشگاه انتخاب کنید."));
+      reviewList?.replaceChildren(create("div", "empty", "برای مشاهده نظرات، ابتدا یک فروشگاه انتخاب کنید."));
+      setStatus(reviewStatus, "برای مشاهده نظرات، یک فروشگاه انتخاب کنید.");
       return;
     }
 
     activeTenantId = tenantId;
+    void loadSellerReviews(tenantId, generation);
     const canManageSettings = hasWorkspaceCapability("canManageStoreSettings");
     const canReadMembers = hasWorkspaceCapability("canReadMembers");
     const canManageMembers = hasWorkspaceCapability("canManageMembers");

@@ -46,6 +46,11 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("Handmade item");
     expect(response.text).toContain("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image");
     expect(response.text).toContain("product-image");
+    expect(response.text).toContain("گزارش این نظر");
+    expect(response.text).toContain("review-card-stars");
+    expect(response.text).toContain("review-score-chip");
+    expect(response.text).toContain("review-summary-score");
+    expect(response.text).toContain("buyerConfirmsPaymentToSeller");
     expect(response.text).toContain("خرید مستقیم از فروشنده");
     expect(response.text).toContain("RINOVYX هیچ وجهی دریافت یا پردازش نمی‌کند");
     expect(response.text).toContain("تنظیمات حریم خصوصی");
@@ -66,7 +71,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
     expect(response.text).toContain("storefront-direct-settlement-v1");
     expect(response.text).toContain("هیچ وجهی دریافت یا پردازش نمی‌کند");
-    expect(response.text).toContain("مبلغ کالا را مستقیماً به فروشنده می‌پردازید");
+    expect(response.text).toContain("مبلغ کالا را فقط هنگام تحویل فیزیکی، مستقیماً به فروشنده می‌پردازید");
   });
 
   it("HTML-escapes seller-controlled storefront and product content before rendering", async () => {
@@ -191,9 +196,9 @@ describe("RINOVYX public storefront host routing", () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
     const attributionProof = "A".repeat(43);
-    const query = vi.fn().mockResolvedValue({
-      rows: [{ result: { orderId, replayed: false } }]
-    });
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ result: { orderId, replayed: false } }] })
+      .mockResolvedValueOnce({ rows: [{ issued: true }] });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
@@ -217,14 +222,20 @@ describe("RINOVYX public storefront host routing", () => {
       });
 
     expect(response.status).toBe(201);
-    expect(response.body).toEqual({
+    expect(response.body).toMatchObject({
       orderId,
       status: "submitted_to_seller",
       paymentRequiredThroughRinovyx: false,
       buyerPaysSellerDirectly: true,
       replayed: false
     });
-    expect(query).toHaveBeenCalledTimes(1);
+    expect(response.body.deliveryConfirmationToken).toMatch(/^[a-f0-9]{64}$/u);
+    expect(response.body.deliveryConfirmationInstruction).toContain("فیزیکی");
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[1]?.[0]).toContain("rinovyx_issue_buyer_delivery_confirmation");
+    expect(query.mock.calls[1]?.[1]?.[0]).toBe(orderId);
+    expect(query.mock.calls[1]?.[1]?.[1]).toBe("order-intent-key-000001");
+    expect(query.mock.calls[1]?.[1]?.[2]).toHaveLength(32);
     expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_encrypted_direct_settlement_order_intent");
     expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
     expect(query.mock.calls[0]?.[1]?.[1]).toMatch(/^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$/u);
@@ -311,9 +322,9 @@ describe("RINOVYX public storefront host routing", () => {
   it("returns the original order id for an idempotent replay", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
-    const query = vi.fn().mockResolvedValue({
-      rows: [{ result: { orderId, replayed: true } }]
-    });
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ result: { orderId, replayed: true } }] })
+      .mockResolvedValueOnce({ rows: [{ issued: true }] });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
@@ -333,6 +344,8 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(200);
     expect(response.body.replayed).toBe(true);
     expect(response.body.orderId).toBe(orderId);
+    expect(response.body.deliveryConfirmationToken).toMatch(/^[a-f0-9]{64}$/u);
+    expect(query).toHaveBeenCalledTimes(2);
   });
 
   it("requires explicit direct-settlement and seller contact-sharing consent", async () => {
