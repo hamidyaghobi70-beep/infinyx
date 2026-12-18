@@ -38,5 +38,5 @@ After deployment and after the Colab API is running, send a small request from a
 
 - Colab sessions are temporary and can stop. This gateway does not make Colab persistent or production-grade.
 - No Cloudflare project is created by this repository commit. The owner must create/connect the project in the Cloudflare dashboard.
-- The gateway is not yet wired into the existing Express `/api/chat` route. That route currently uses the optional Neon AI Gateway provider. A separate Qwen HTTP provider adapter and an explicit provider selection are required before the application uses this gateway.
+- The existing Express `/api/chat` route now supports an explicit `INFINYX_LLM_PROVIDER=qwen-http` selection through the Qwen HTTP provider adapter. Keep the default provider as `neon` unless the Qwen gateway and Colab bridge have both passed an end-to-end test. Configure `INFINYX_QWEN_GATEWAY_URL`, `INFINYX_QWEN_GATEWAY_TOKEN`, and `INFINYX_QWEN_MODEL_ID` in the Express server's private deployment environment. The gateway token must match the Worker's `INFINYX_GATEWAY_TOKEN` secret.
 - Never route production traffic to a sleeping/disconnected Colab session. Use a persistent inference host for production.
