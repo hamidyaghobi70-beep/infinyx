@@ -252,6 +252,7 @@ describe("Rina tenant-scoped conversation runtime", () => {
     expect(result.message.tool_calls?.[0]?.function.name).toBe("catalog_search");
     expect(result.inputTokens).toBe(12);
     expect(fetcher).toHaveBeenCalledTimes(1);
+    expect((fetcher.mock.calls[0]?.[1] as RequestInit).redirect).toBe("error");
   });
 
   it("rejects remote HTTPS inference endpoints under the zero-AI-spend V1 policy", () => {
