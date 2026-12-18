@@ -234,6 +234,55 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
 @media(max-width:720px){.hero{padding:43px 18px 40px}.wrap{margin:20px auto 36px}.reviews,.review-submit,.checkout{border-radius:17px}#reviews-list{grid-template-columns:1fr}#verified-review-form{grid-template-columns:1fr}#verified-review-form .payment-attestation,#verified-review-form button,#review-submit-message{grid-column:1}.review-card{padding:15px}}
 @media(max-width:420px){.review-score-grid{gap:6px}.review-score-chip{padding:8px;font-size:10px}.review-report{align-items:stretch}.review-report select,.review-report button{width:100%}}
 @media(prefers-reduced-motion:reduce){.review-card,.hero,.review-submit button{transition:none}.review-card:hover,.review-submit button:hover{transform:none}}
+<style>
+/* Electric neon storefront palette: ultraviolet, laser cyan and electric blue */
+.hero{
+ background:
+  radial-gradient(ellipse at 82% 18%,rgba(0,229,255,.28),transparent 34%),
+  radial-gradient(ellipse at 8% 95%,rgba(188,49,255,.3),transparent 42%),
+  radial-gradient(ellipse at 50% -35%,rgba(54,91,255,.35),transparent 55%),
+  linear-gradient(125deg,#100b2e 0%,#28105d 43%,#151b55 72%,#071c38 100%);
+ box-shadow:inset 0 -1px 0 rgba(0,229,255,.24),0 12px 42px rgba(33,14,91,.18);
+}
+.hero:before{border-color:rgba(0,229,255,.25);box-shadow:0 0 0 18px rgba(0,229,255,.045),0 0 0 42px rgba(167,70,255,.045),0 0 38px rgba(0,229,255,.14)}
+.hero:after{border-color:rgba(191,88,255,.28);box-shadow:0 0 0 15px rgba(191,88,255,.055),0 0 30px rgba(191,88,255,.12)}
+.hero h1{text-shadow:0 0 12px rgba(0,229,255,.25),0 0 28px rgba(173,78,255,.35)}
+.hero p{color:#e6e3ff}
+.reviews,.review-submit,.checkout{border-color:#d9d2fa;box-shadow:0 16px 48px rgba(45,22,110,.09),0 0 0 1px rgba(0,229,255,.035)}
+.reviews{background:radial-gradient(ellipse at 100% 0,rgba(0,229,255,.075),transparent 42%),linear-gradient(145deg,#fff 0%,#faf8ff 60%,#f4f8ff 100%)}
+.reviews:before{height:4px;background:linear-gradient(90deg,#00e5ff 0%,#356bff 35%,#9b35ff 70%,#e83eff 100%);box-shadow:0 0 16px rgba(0,229,255,.32)}
+.reviews h2,.review-submit h2,.checkout h2{color:#24104d}
+#reviews-summary{border-color:#d9d0ff;background:linear-gradient(105deg,#f3eaff 0%,#edfaff 52%,#eef2ff 100%);box-shadow:inset 0 1px 0 #fff;color:#403064}
+.review-summary-score{color:#5421a6;text-shadow:0 0 15px rgba(143,67,255,.18)}
+.review-summary-stars,.review-card-stars{color:#e5a72d;text-shadow:0 0 7px rgba(255,191,54,.4),0 0 16px rgba(255,191,54,.16)}
+.review-card{border-color:#e0d9fa;background:linear-gradient(145deg,#fff 0%,#fcfaff 68%,#f4fbff 100%);box-shadow:0 8px 24px rgba(42,19,92,.065),inset 0 1px 0 #fff}
+.review-card:hover{border-color:#8e72ed;box-shadow:0 14px 32px rgba(104,55,195,.12),0 0 18px rgba(0,205,255,.09)}
+.review-verified{background:linear-gradient(100deg,#e6fbff,#f0eaff);border:1px solid #c8eaff;color:#3f2787;box-shadow:0 0 14px rgba(0,205,255,.08)}
+.review-verified:before{background:#d7f8ff;color:#087eae;box-shadow:0 0 10px rgba(0,204,255,.25)}
+.review-card-rating strong{color:#32105f;text-shadow:0 0 14px rgba(151,75,255,.14)}
+.review-score-chip{border-color:#e2dcf7;background:linear-gradient(110deg,#f6f0ff,#effaff);color:#675780}
+.review-score-chip b{color:#4d2a92}
+.review-card-comment{background:linear-gradient(110deg,#f8f3ff,#f2fbff);border:1px solid #eee6ff;color:#403454}
+.review-response{border-color:#dcd0ff;border-right:3px solid #00a9dc;background:linear-gradient(105deg,#f4eaff 0%,#effaff 100%);box-shadow:inset 0 1px 0 #fff}
+.review-response strong{color:#6324a8}
+.review-response p{color:#4a3c62}
+.review-report{border-top-color:#e8e2f5}
+.review-report select{border-color:#d9d0ef;background:#fff;color:#504068}
+.review-report button{border-color:#cfc2f1;background:linear-gradient(100deg,#fff,#f3faff);color:#54308b}
+.review-report button:hover{border-color:#00bfe9;background:#effcff;box-shadow:0 0 14px rgba(0,195,255,.1)}
+.review-submit{background:radial-gradient(ellipse at 100% 0,rgba(0,214,255,.07),transparent 40%),linear-gradient(145deg,#fff,#f7f3ff)}
+#verified-review-form label{color:#49345f}
+#verified-review-form input,#verified-review-form select,#verified-review-form textarea{border-color:#d8ccef;background:#fff}
+#verified-review-form input:focus,#verified-review-form select:focus,#verified-review-form textarea:focus{border-color:#7650e8;box-shadow:0 0 0 3px rgba(126,79,238,.13),0 0 15px rgba(0,204,255,.08)}
+#verified-review-form .payment-attestation{border-color:#a9e8ef;background:linear-gradient(100deg,#edfbff,#f5f0ff);color:#34456d}
+#verified-review-form .payment-attestation input{accent-color:#00a9dc}
+#verified-review-form button,#order-intent-form button{background:linear-gradient(105deg,#6e27d1 0%,#3546d5 42%,#007fa9 78%,#00a8b8 100%);box-shadow:0 8px 22px rgba(75,42,183,.22),0 0 18px rgba(0,207,255,.15);border:1px solid rgba(0,198,255,.28)}
+#verified-review-form button:hover,#order-intent-form button:hover{filter:brightness(1.09);box-shadow:0 10px 26px rgba(75,42,183,.25),0 0 24px rgba(0,207,255,.22)}
+.checkout{background:radial-gradient(ellipse at 100% 0,rgba(0,204,255,.055),transparent 40%),#fff}
+.checkout>p{color:#5d506f}
+#order-intent-form label{color:#4b3b62}
+#order-intent-form input,#order-intent-form textarea{border-color:#d9d0ee}
+@media(prefers-reduced-motion:reduce){.review-card,.hero,.review-submit button{transition:none}}
 </style><header class="hero"><h1>${storeName}</h1><p>${description}</p></header><aside class="privacy" id="privacy-consent" hidden role="dialog" aria-label="تنظیمات حریم خصوصی"><strong>تنظیمات حریم خصوصی</strong><p>برای اندازه‌گیری آمار بازدید و شناخت مسیر ورود مشتری، می‌توانیم یک شناسه مستعار روی همین مرورگر نگه داریم. بدون رضایت شما هیچ رویداد تحلیلی ثبت نمی‌شود.</p><button id="privacy-accept" type="button">موافقت با تحلیل بازدید</button><button id="privacy-reject" class="secondary" type="button">عدم موافقت</button></aside><main class="wrap"><section class="grid">${cards || '<p class="empty">فعلاً محصول فعالی در این فروشگاه ثبت نشده است.</p>'}</section><section class="checkout" id="review-submit"><h2>تأیید تحویل و ثبت نظر</h2><p>پس از دریافت فیزیکی کالا و پرداخت مستقیم به فروشنده، کد محرمانه را وارد کنید و تأیید کنید که هر دو کار انجام شده‌اند. این تأیید، تأیید بانکی نیست؛ فقط اعلام خریدار درباره تحویل و پرداخت در زمان تحویل است. کد را پیش از تحویل در اختیار فروشنده قرار ندهید.</p><form id="verified-review-form"><label>کد محرمانه تأیید تحویل<input name="deliveryToken" type="password" inputmode="text" autocomplete="off" minlength="64" maxlength="64" pattern="[a-f0-9]{64}" required></label><label>کیفیت محصول<select name="productQuality" required><option value="">انتخاب امتیاز</option><option value="5">۵ - عالی</option><option value="4">۴ - خوب</option><option value="3">۳ - متوسط</option><option value="2">۲ - ضعیف</option><option value="1">۱ - بسیار ضعیف</option></select></label><label>تطابق با توضیحات و تصاویر<select name="listingAccuracy" required><option value="">انتخاب امتیاز</option><option value="5">۵ - کاملاً مطابق</option><option value="4">۴ - عمدتاً مطابق</option><option value="3">۳ - تاحدی مطابق</option><option value="2">۲ - کم‌تطابق</option><option value="1">۱ - نامطابق</option></select></label><label>خوش‌قولی و زمان تحویل<select name="deliveryPunctuality" required><option value="">انتخاب امتیاز</option><option value="5">۵ - به‌موقع</option><option value="4">۴ - کمی تأخیر</option><option value="3">۳ - تأخیر قابل‌توجه</option><option value="2">۲ - تأخیر زیاد</option><option value="1">۱ - بسیار بدقول</option></select></label><label>پاسخ‌گویی و رفتار فروشنده<select name="sellerCommunication" required><option value="">انتخاب امتیاز</option><option value="5">۵ - عالی</option><option value="4">۴ - خوب</option><option value="3">۳ - متوسط</option><option value="2">۲ - ضعیف</option><option value="1">۱ - بسیار ضعیف</option></select></label><label>توضیح تجربه خرید (اختیاری)<textarea name="comment" maxlength="2000" rows="4"></textarea></label><label class="payment-attestation"><input type="checkbox" name="buyerConfirmsPaymentToSeller" required> تأیید می‌کنم کالا را دریافت کرده‌ام و مبلغ را هنگام تحویل، مستقیم به فروشنده پرداخت کرده‌ام.</label><button type="submit">تأیید دریافت و ارسال نظر</button><p id="review-submit-message" role="status" aria-live="polite"></p></form></section><section class="reviews" id="store-reviews" aria-labelledby="reviews-title"><h2 id="reviews-title">نظر خریداران</h2><p id="reviews-summary" aria-live="polite">در حال دریافت نظرات...</p><div id="reviews-list"></div><button id="reviews-more" type="button" hidden>نمایش نظرات بیشتر</button></section><section class="checkout"><h2>ثبت درخواست خرید مستقیم از فروشنده</h2><p>این فرم فقط درخواست شما را برای فروشنده ثبت می‌کند؛ پرداختی انجام نمی‌شود و RINOVYX هیچ وجهی دریافت یا پردازش نمی‌کند. پس از بررسی درخواست، فروشنده برای هماهنگی خرید با شما ارتباط می‌گیرد. مبلغ کالا را فقط هنگام تحویل فیزیکی، مستقیماً به فروشنده می‌پردازید.</p><p>با انتخاب گزینه مربوط، اجازه می‌دهید نام، شماره تماس و نشانی تحویل فقط برای ارسال همین سفارش در اختیار فروشنده قرار گیرد. ایمیل و یادداشت‌های خصوصی برای ارسال لازم نیستند و جداگانه محافظت می‌شوند. فروشنده مسئول قیمت نهایی، دریافت وجه، تأیید پرداخت، ارسال، مرجوعی و پاسخ‌گویی درباره محصول است.</p><form id="order-intent-form"><label>نام و نام خانوادگی<input name="name" autocomplete="name" maxlength="160" required></label><label>شماره تماس<input name="phone" type="tel" autocomplete="tel" maxlength="32" required></label><label>ایمیل<input name="email" type="email" autocomplete="email" maxlength="254"></label><label>نشانی کامل تحویل<textarea name="address" autocomplete="street-address" maxlength="1000" rows="3" required></textarea></label><label>کد پستی (اختیاری)<input name="postalCode" inputmode="numeric" autocomplete="postal-code" maxlength="10" pattern="[0-9]{10}"></label><label>توضیحات اختیاری<textarea name="notes" maxlength="1000" rows="3"></textarea></label><label><input id="direct-terms" type="checkbox" required> می‌پذیرم که این فرم فقط درخواست خرید است و پرداخت مستقیماً به فروشنده انجام می‌شود.</label><label><input id="contact-share" type="checkbox" required> با اشتراک‌گذاری نام، شماره تماس و نشانی تحویل من فقط برای ارسال همین سفارش موافقم.</label><button type="submit">ارسال درخواست به فروشنده</button><p id="message" role="status" aria-live="polite"></p></form><small>برای هماهنگی ارسال، واردکردن شماره تماس و نشانی تحویل الزامی است. هیچ اطلاعات کارت، رمز یا رسید پرداختی وارد نکنید.</small></section><button id="privacy-settings" class="privacy-settings" type="button">تنظیمات حریم خصوصی</button></main><script>
 (function(){
   var banner=document.getElementById("privacy-consent");
