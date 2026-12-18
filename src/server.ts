@@ -128,7 +128,7 @@ function createRuntimeDependencies(): AppDependencies {
     QWEN_COLAB_BASE_URL,
     QWEN_COLAB_TOKEN,
   } = process.env;
-  const { INFINYX_AUTH_ISSUER, INFINYX_AUTH_AUDIENCE, INFINYX_AUTH_PUBLIC_KEY_PEM } = process.env;
+  const { NODE_ENV, INFINYX_AUTH_MODE, INFINYX_AUTH_ISSUER, INFINYX_AUTH_AUDIENCE, INFINYX_AUTH_PUBLIC_KEY_PEM } = process.env;
 
   let client: ChatProviderClient | undefined;
   let assertProviderReady: (() => Promise<void>) | undefined;
@@ -153,7 +153,11 @@ function createRuntimeDependencies(): AppDependencies {
     assertProviderReady = () => neonClient.assertModelEnabled();
   }
 
+  // The standalone JWT verifier is only an isolated development/test adapter.
+  // It does not resolve platform users or prove tenant membership, so never enable it in production.
   const verifyToken =
+    NODE_ENV !== "production" &&
+    INFINYX_AUTH_MODE === "isolated-test-jwt" &&
     INFINYX_AUTH_ISSUER && INFINYX_AUTH_AUDIENCE && INFINYX_AUTH_PUBLIC_KEY_PEM
       ? createJwtPrincipalVerifier({
           issuer: INFINYX_AUTH_ISSUER,
