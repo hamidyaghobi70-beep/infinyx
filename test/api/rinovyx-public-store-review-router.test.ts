@@ -6,6 +6,30 @@ import { createApiApp } from "../../src/api/app.js";
 import { createRinovyxPublicStoreReviewRouter } from "../../src/api/rinovyx-public-store-review-router.js";
 
 describe("RINOVYX verified-purchase review API", () => {
+  it("requires the buyer to attest direct payment at physical handoff before confirming delivery", async () => {
+    const token = "d".repeat(64);
+    const orderId = "00000000-0000-4000-8000-000000000099";
+    const query = vi.fn().mockResolvedValue({ rows: [{ order_id: orderId }] });
+    const app = createApiApp({ publicRouter: createRinovyxPublicStoreReviewRouter({ query } as unknown as Pool) });
+
+    const missingAttestation = await request(app)
+      .post("/api/public/storefront/orders/confirm-delivery")
+      .set("Authorization", `Bearer ${token}`)
+      .send({});
+    expect(missingAttestation.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+
+    const confirmed = await request(app)
+      .post("/api/public/storefront/orders/confirm-delivery")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ buyerConfirmsPaymentToSeller: true });
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.status).toBe("buyer_confirmed_physical_receipt");
+    expect(query).toHaveBeenCalledOnce();
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_confirm_public_order_receipt");
+    expect(query.mock.calls[0]?.[1]?.[0]).toEqual(createHash("sha256").update(token, "utf8").digest());
+  });
+
   it("hashes the buyer receipt token and accepts only server-derived pending reviews", async () => {
     const token = "a".repeat(64);
     const review = { reviewId: "00000000-0000-4000-8000-000000000001", state: "pending" };
