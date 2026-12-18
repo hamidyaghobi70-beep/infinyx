@@ -250,6 +250,58 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
 
   </style>
   <link rel="stylesheet" href="/rinovyx-seller-panel.css">
+
+<style id="rinovyx-electric-reference">
+:root{
+ --bg:#070611;--surface:#100d20;--surface2:#17122d;--line:rgba(151,111,255,.34);
+ --text:#f7f3ff;--muted:#b3a9cc;--cyan:#00eaff;--green:#00ffd0;
+ --amber:#ff315f;--red:#ff315f;--radius:18px;
+ --electric-purple:#a855ff;--electric-violet:#7c3cff;--electric-blue:#376bff;
+ --electric-cyan:#00eaff;--electric-red:#ff315f;--electric-magenta:#ff35c8;
+}
+html{scroll-behavior:smooth;scroll-padding-top:22px}
+body{
+ background:
+ radial-gradient(ellipse at 86% -12%,rgba(168,85,255,.28),transparent 38%),
+ radial-gradient(ellipse at 12% 24%,rgba(55,107,255,.23),transparent 34%),
+ radial-gradient(ellipse at 78% 78%,rgba(0,234,255,.12),transparent 35%),
+ radial-gradient(ellipse at 18% 88%,rgba(255,49,95,.12),transparent 32%),var(--bg)!important;
+}
+.sidebar{background:rgba(8,6,20,.96)!important;border-left-color:rgba(168,85,255,.4)!important;box-shadow:0 0 34px rgba(124,60,255,.12)}
+.nav a:hover,.nav a:focus-visible,.nav a.active{background:linear-gradient(90deg,rgba(168,85,255,.22),rgba(0,234,255,.10))!important;box-shadow:inset -3px 0 var(--electric-cyan),0 0 20px rgba(124,60,255,.12)!important}
+.nav-icon,.eyebrow,.stat-icon{color:var(--electric-cyan)!important;text-shadow:0 0 12px rgba(0,234,255,.65)}
+.stat,.panel{background:linear-gradient(145deg,rgba(24,16,47,.96),rgba(11,10,27,.97))!important;border-color:rgba(124,60,255,.38)!important;box-shadow:0 12px 34px rgba(0,0,0,.24),0 0 18px rgba(124,60,255,.08)}
+.stat-icon{background:linear-gradient(145deg,rgba(168,85,255,.24),rgba(0,234,255,.13))!important;border:1px solid rgba(0,234,255,.32)!important}
+.action-button,.auth-entry{border-color:rgba(0,234,255,.72)!important;background:linear-gradient(112deg,rgba(124,60,255,.88),rgba(55,107,255,.82),rgba(0,234,255,.35))!important;color:#fff!important;box-shadow:0 0 22px rgba(0,234,255,.16),0 0 24px rgba(168,85,255,.16)!important}
+.action-button:hover,.auth-entry:hover{filter:brightness(1.2) saturate(1.2)}
+.mvp-row,.order-count,.follow-row{background:rgba(10,8,25,.82)!important;border-color:rgba(124,60,255,.35)!important}
+.mvp-row-actions button,.retry-button{border-color:rgba(168,85,255,.48)!important;background:rgba(30,20,58,.92)!important;color:#f4edff!important}
+.mvp-row-actions button:hover,.retry-button:hover{border-color:var(--electric-cyan)!important;box-shadow:0 0 14px rgba(0,234,255,.16)}
+.workspace-control select:focus-visible,.mvp-form input:focus-visible,.mvp-form select:focus-visible,.mvp-form textarea:focus-visible{outline:2px solid var(--electric-cyan)!important;box-shadow:0 0 16px rgba(0,234,255,.2)}
+.mode{border-color:rgba(255,49,95,.62)!important;background:rgba(76,10,36,.48)!important;color:#ff7897!important;box-shadow:0 0 16px rgba(255,49,95,.12)}
+.mode i{background:var(--electric-red)!important;box-shadow:0 0 10px var(--electric-red)}
+.notice{border-color:rgba(255,49,95,.48)!important;background:linear-gradient(110deg,rgba(66,10,36,.42),rgba(28,14,54,.7))!important}
+.notice-mark{background:rgba(255,49,95,.2)!important;color:#ff7897!important}
+.notice b{color:#ff9ab0!important}.notice p{color:#e2c4d2!important}
+.side-note{background:linear-gradient(145deg,#19102f,#100d20)!important;border-color:rgba(168,85,255,.35)!important}
+.totals b{color:var(--electric-cyan)!important}
+.seller-quickstart{border-color:rgba(168,85,255,.42)!important;background:linear-gradient(115deg,rgba(53,20,85,.78),rgba(17,15,39,.96) 56%,rgba(14,29,59,.92))!important}
+.auth-entry .auth-entry-icon{color:var(--electric-cyan)!important}
+.seller-nav-group-title{color:#bda4ff!important}
+.context-help-trigger{border-color:rgba(0,234,255,.6)!important;color:var(--electric-cyan)!important}
+.seller-review-management .seller-review-list,.seller-review-management .panel{border-color:rgba(255,49,95,.28)}
+.seller-review-management .seller-review-list [data-rating],.seller-review-management .seller-review-list .review-rating{color:var(--electric-red)!important;text-shadow:0 0 10px rgba(255,49,95,.55)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--electric-cyan)!important;outline-offset:3px}
+@media(max-width:760px){
+ .sidebar{background:rgba(8,6,20,.98)!important;box-shadow:0 8px 26px rgba(0,0,0,.35)}
+ .nav.is-open{background:rgba(12,8,30,.98)!important}
+ .seller-mobile-menu{border-color:rgba(0,234,255,.55)!important;background:rgba(42,22,82,.9)!important;color:#fff!important}
+}
+@media(prefers-reduced-motion:no-preference){
+ .stat,.panel,.action-button,.nav a{transition:background .2s ease,border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+ .stat:hover,.panel:hover{border-color:rgba(0,234,255,.55)!important;box-shadow:0 14px 36px rgba(0,0,0,.28),0 0 22px rgba(0,234,255,.10)}
+}
+</style>
 </head>
 <body>
   <div class="layout">
