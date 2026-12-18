@@ -20,6 +20,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).toContain("--rvx-cyan:#12d9ff");
     expect(response.text).toContain(".seller-nav-group");
     expect(response.text).toContain(".seller-review-card");
+    expect(response.text).toContain(".seller-review-stars");
+    expect(response.text).toContain(".seller-review-score-grid");
     expect(response.text).toContain(".seller-review-response-form");
     expect(response.text).toContain("@media(max-width:820px)");
     expect(response.text).toContain("prefers-reduced-motion:reduce");
@@ -39,6 +41,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).toContain("/reviews?tenantId=");
     expect(response.text).toContain("/response?tenantId=");
     expect(response.text).toContain("ثبت پاسخ");
+    expect(response.text).toContain("seller-review-average");
     expect(response.text).toContain("aria-current");
     expect(response.text).toContain("IntersectionObserver");
     expect(response.text).not.toContain("innerHTML");
