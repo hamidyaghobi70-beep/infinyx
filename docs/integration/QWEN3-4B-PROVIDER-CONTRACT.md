@@ -1,6 +1,6 @@
 # Qwen model integration through Neon AI Gateway
 
-Status: a server-side Neon AI Gateway client and authenticated `/api/chat` route have been added on the integration branch. Live connectivity and the target model's availability have not yet been verified.
+Status: provider clients and a protected-by-configuration `/api/chat` route exist on the integration branch. Live connectivity and model availability are unverified. The current JWT verifier is an isolated integration stub, not the platform's production identity or tenant-authorization system. This branch is NOT production-ready and must not be deployed publicly until the identity integration gate in `RINOVYX-AUTH-INTEGRATION-GATE.md` is satisfied.
 
 ## Target architecture
 
@@ -44,7 +44,7 @@ The request body should contain the selected `model`, validated `messages`, and 
 4. Enforce finite timeouts, bounded retries, and exponential backoff for transient failures; respect gateway retry headers.
 5. Restrict the base URL to the configured Neon branch endpoint. Never accept a caller-supplied URL.
 6. Redact authorization headers, tokens, and sensitive prompt content from logs.
-7. Apply INFINYX tenant authentication and rate limits before forwarding requests.
+7. Apply verified platform identity, database-backed active tenant membership, role authorization, and rate limits before forwarding requests. The current JWT stub does not establish these conditions; do not treat a signed `tenant_id` claim as proof of tenant membership.
 8. Treat gateway rate limits, disabled models, credit exhaustion, and upstream errors as distinct normalized error states.
 9. Keep T4 as an explicit fallback until Qwen passes live health and functional checks. Do not silently switch models.
 
@@ -68,7 +68,7 @@ Neon AI Gateway availability depends on the Neon project's region and the accoun
 
 ## Current repository status
 
-The integration branch now includes `src/providers/neon-ai-gateway.ts`, `src/server.ts`, `/api/chat`, a health endpoint, fail-closed JWT authentication, request rate limiting, an environment template, and unit tests. The configured model must still be confirmed in the target branch's `/v1/models` catalog, and the live Neon request plus CI/build must pass before activation.
+The integration branch includes provider clients, `/api/chat`, a health endpoint, a fail-closed JWT verifier, request rate limiting, an environment template, and unit tests. The JWT verifier only validates RS256 signature and basic `iss`/`aud`/`sub`/`tenant_id`/time claims; it does not resolve an internal user, check an active membership, enforce a tenant role, or establish database RLS context. The active platform strategy document explicitly marks complete authentication, global authorization, and tenant isolation as not yet implemented. Therefore this route is suitable only for isolated integration testing with synthetic identities, not public or production use. See `RINOVYX-AUTH-INTEGRATION-GATE.md`.
 
 ## Upstream references
 
