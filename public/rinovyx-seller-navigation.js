@@ -302,7 +302,7 @@
             setStatus(message, "در حال ثبت پاسخ…");
             try {
               await settingsRequest(
-                "/store/reviews/" + encodeURIComponent(String(review.review_id)) +
+                "/reviews/" + encodeURIComponent(String(review.review_id)) +
                 "/response?tenantId=" + encodeURIComponent(tenantId),
                 "POST", { text }
               );
