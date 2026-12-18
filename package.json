@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run test",
+    "test": "vitest run test/neon-ai-gateway.test.ts test/server.test.ts",
     "test:process": "node --test test/integration/process-signals.test.mjs",
     "start": "node dist/server.js"
   },
