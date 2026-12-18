@@ -10,7 +10,8 @@ export const PLATFORM_PERMISSIONS = [
   "platform.finance.payment.verify",
   "platform.finance.payment.reject",
   "platform.access.manage",
-  "platform.security.audit.read"
+  "platform.security.audit.read",
+  "platform.rinovyx.reviews.moderate"
 ] as const;
 
 export type PlatformPermission = (typeof PLATFORM_PERMISSIONS)[number];
