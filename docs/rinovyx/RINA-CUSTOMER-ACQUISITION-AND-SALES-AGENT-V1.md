@@ -1,4 +1,6 @@
-# RINA — Customer Acquisition & Sales Agent V1
+# RINA — Customer Acquisition & Sales Agent (Deferred Scope)
+
+> **RM10 V1 scope status (2026-12-18): DEFERRED.** This document describes a possible later customer-acquisition subsystem, not a launch requirement for the 10-store pilot. Do not implement live lead discovery, scheduled prospect ingestion, prospect outreach or per-lead attribution as part of the current V1 delivery. The current branch's lead-scoring/coordinator/review-queue code is scaffolding only and must not be presented as an available seller feature. Prioritize the core seller storefront, catalogue, order/payment-evidence journey and the bounded Rina marketing assistant.
 
 ## Product objective
 
