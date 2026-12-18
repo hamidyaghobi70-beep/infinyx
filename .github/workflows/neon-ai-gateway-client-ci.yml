@@ -4,8 +4,9 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "src/providers/**"
+      - "src/**"
       - "test/**"
+      - ".env.example"
       - "tsconfig.json"
       - "package.json"
       - ".github/workflows/neon-ai-gateway-client-ci.yml"
