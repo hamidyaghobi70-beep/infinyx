@@ -59,8 +59,28 @@ export default {
 
     const contentLength = Number(request.headers.get("content-length") ?? "0");
     if (contentLength > 65_536) return json({ error: "request_too_large" }, 413);
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 65_536) return json({ error: "request_too_large" }, 413);
+    if (!request.body) return json({ error: "empty_request" }, 400);
+    const reader = request.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        totalBytes += part.value.byteLength;
+        if (totalBytes > 65_536) {
+          await reader.cancel();
+          return json({ error: "request_too_large" }, 413);
+        }
+        chunks.push(part.value);
+      }
+    } catch {
+      return json({ error: "invalid_request_body" }, 400);
+    }
+    const combined = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) { combined.set(chunk, offset); offset += chunk.byteLength; }
+    const raw = new TextDecoder().decode(combined);
 
     let body: unknown;
     try { body = JSON.parse(raw); } catch { return json({ error: "invalid_json" }, 400); }
