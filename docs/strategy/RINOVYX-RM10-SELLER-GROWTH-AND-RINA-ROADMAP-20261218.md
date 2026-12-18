@@ -272,3 +272,42 @@ The orientation should explain, in seller-centered language:
 «در RINOVYX یک صفحه اختصاصی برای معرفی فروشگاه و محصولاتت داری. می‌توانی لینک فروشگاه خودت را با مشتریانت به اشتراک بگذاری و از بازارچه‌ای استفاده کنی که فروشگاه‌های کوچک و خانگی را کنار هم قرار می‌دهد. ابزارهای بازاریابی و مسیر رشد فروشگاهت بر اساس فعالیت واقعی، کیفیت ارائه محصولات و عملکردت ارزیابی می‌شوند. شرایط همکاری، کمیسیون و مسئولیت‌ها را در این راهنما بخوان؛ بعد از تأیید آن‌ها می‌توانی وارد پنلت شوی.»
 
 This copy is a starting point for UX writing, not a substitute for the full commercial/legal terms. The exact official Instagram URL must be verified before it is displayed.
+
+
+## 15. Rina's tiered VIP capability ladder — founder direction
+
+Rina must also have a visible, progressive VIP capability ladder. This is an extension of the seller's **«مسیر رشد هوشمند فروشگاه من»**, not a second AI agent, a separate runtime, or a paywall on basic seller participation.
+
+### Tier structure
+
+- **پایه / شروع:** available to every activated pilot seller at no charge. Bounded product-grounded Q&A, basic listing improvement, product descriptions and simple captions within strict quotas.
+- **VIP 1:** earned through verified seller activity and quality. Unlock only the first additional Rina capabilities that have actually shipped and passed tests (for example, more tailored product copy and structured presentation suggestions).
+- **VIP 2:** earned through sustained quality and responsible store operations. Unlock only implemented improvements such as product-specific promotional planning and richer channel-ready draft variations.
+- **VIP 3:** later progression for consistently maintained stores. May unlock measured performance summaries and more contextual marketing recommendations once reliable data and the relevant analytics capability exist.
+- **VIP 4:** highest earned level, reserved for stores with sustained, verified quality and readiness. May unlock advanced planning/analysis only when the capability is implemented, costed, permissioned and verified.
+
+### Progression and fairness rules
+
+1. Rina's VIP level follows the seller/store's verified growth level; there must not be a conflicting, independently awarded Rina rank.
+2. Promotion is based on a balanced assessment of meaningful activity, catalogue completeness/freshness, policy compliance, order handling where orders exist, and verified results. Sales volume alone is not a gate; elapsed time alone never grants VIP.
+3. Each tier must have published, understandable eligibility criteria, a visible progress explanation and an appeal/correction path. Do not expose opaque AI-only scoring as the final decision.
+4. Do not downgrade a seller for low demand or low sales outside their control. Any restriction for policy violations must be evidence-based, proportionate, explained and reviewable.
+5. A tier unlocks only a capability that is already implemented, tested, costed and enabled for that seller. Never show fictional tools, guaranteed outcomes or future features as current benefits.
+6. Keep per-tier model usage, image generation, storage and provider spend bounded by server-side quotas and durable usage accounting. Unknown provider outcomes must not cause blind retries or double charges.
+7. The base tier remains useful and free. VIP progression is earned through store quality and responsible participation, not purchased rank.
+8. If a future optional paid professional add-on is considered, it must be separate from earned VIP status, clearly priced, opt-in, and limited to real incremental costs/capabilities. Payment must never replace the quality/eligibility rules for earned VIP levels.
+9. Do not set public quotas, subscription prices, fixed promotion dates or numerical score thresholds until pilot usage, provider prices and operating costs have been measured and approved.
+10. In the RM10 pilot, implement the level model and truthful entitlement display first; keep higher-tier capabilities disabled until each has its own acceptance tests and cost approval.
+
+### Acceptance criteria
+
+- One authoritative seller/store growth-level record determines both the seller's displayed VIP level and Rina's entitlement tier.
+- Backend authorization enforces entitlements; hiding controls in the UI is not sufficient.
+- Every Rina request checks tenant, current store level, capability entitlement, quota and usage reservation before provider dispatch.
+- Cross-tenant tests prove that one seller cannot inspect or consume another seller's Rina tier, quota, history or outputs.
+- Level changes and entitlement decisions are auditable, explainable and idempotent.
+- Downgrade, suspension, appeal and recovery behavior are tested.
+- The seller panel clearly distinguishes **available now**, **earned but not yet released**, and **not yet eligible** capabilities.
+- No automatic publication, unsolicited messaging, ad spend, price/stock changes, refunds or money movement are introduced by VIP status.
+
+**Decision status:** tiered Rina VIP direction accepted for RM10 design and implementation. Exact thresholds, quotas, benefits per level and any optional paid add-on remain unfinalized pending pilot evidence and cost validation.
