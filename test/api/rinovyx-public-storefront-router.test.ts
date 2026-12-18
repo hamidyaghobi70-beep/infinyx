@@ -311,9 +311,9 @@ describe("RINOVYX public storefront host routing", () => {
   it("returns the original order id for an idempotent replay", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
-    const query = vi.fn().mockResolvedValue({
-      rows: [{ result: { orderId, replayed: true } }]
-    });
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ result: { orderId, replayed: true } }] })
+      .mockResolvedValueOnce({ rows: [{ issued: true }] });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
