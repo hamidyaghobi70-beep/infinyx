@@ -24,7 +24,7 @@ const validOutput = {
   variantAngles: ["مشخصه مستند", "کمک به انتخاب", "شفافیت پیش از خرید"]
 };
 
-function configureProvider(baseUrl = "https://provider.example/v1"): void {
+function configureProvider(baseUrl = "http://127.0.0.1:11434/v1"): void {
   vi.stubEnv("RINOVYX_MARKETING_LLM_ENABLED", "true");
   vi.stubEnv("RINOVYX_MARKETING_LLM_BASE_URL", baseUrl);
   vi.stubEnv("RINOVYX_MARKETING_LLM_API_KEY", "test-secret");
