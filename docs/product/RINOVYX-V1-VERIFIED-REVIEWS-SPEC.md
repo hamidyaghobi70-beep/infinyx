@@ -7,7 +7,7 @@ Base: `work/rinovyx-v1-scope-hardening-20261219`
 
 ## Product decisions
 
-RINOVYX V1 will use order-backed reviews, not open public comments. A review is allowed only after the buyer has confirmed physical receipt through the existing one-time order confirmation credential. Seller fulfilment alone is insufficient.
+RINOVYX V1 will use order-backed, buyer-confirmed-delivery reviews, not open public comments. A review is allowed only after the buyer has confirmed physical receipt and attested that direct payment was made to the seller at handoff. This payment attestation is a buyer assertion, not independent bank verification. Seller fulfilment alone is insufficient.
 
 One eligible storefront order permits one review. V1 uses four separate dimensions, each scored from 1 to 5:
 
@@ -28,7 +28,7 @@ No attachments, external links, HTML, Markdown, phone numbers, addresses, or sen
 
 Display a privacy-safe reviewer label (prefer a generic label unless a lawful, clearly disclosed display-name basis exists). Never expose buyer email, phone, shipping address, raw order token, tenant ID, or internal customer identifiers.
 
-A buyer who did not receive the goods or disputes delivery/payment must use the existing order-case workflow; such an order must not become eligible for a verified-purchase review.
+A buyer who did not receive the goods or disputes delivery/payment must use the existing order-case workflow; such an order must not become eligible for a verified-delivery review.
 
 ## Seller experience
 
@@ -47,10 +47,10 @@ Seller must not be able to delete, hide, rewrite, or suppress a review. Seller r
 
 ## Data and authorization contract
 
-Use the buyer delivery-confirmation credential issued when the public storefront order intent is created:
-- The server binds issuance to the exact order and its high-entropy idempotency key; the raw token is returned only to the buyer in the no-store order response. Public client sends the raw token only in an Authorization header over HTTPS.
+Use the deterministic buyer delivery-confirmation credential derived from the server-held buyer-contact encryption key, exact order ID, and high-entropy idempotency key:
+- The server derives a stable 256-bit HMAC token with HKDF domain separation, bound to the exact order and idempotency key; the same retry reproduces the same token without rotating credentials. The raw token is returned only to the buyer in the no-store order response. Public client sends the raw token only in an Authorization header over HTTPS.
 - API hashes it with SHA-256; database stores and matches only the 32-byte hash. The raw token must never be logged, placed in a URL, or persisted in browser storage.
-- The database function must lock the confirmation/order rows and enforce storefront origin, expiry, buyer receipt confirmation, seller/tenant relation, and one-review-per-order atomically.
+- The database function must lock the confirmation/order rows and enforce storefront origin, expiry, buyer receipt confirmation, buyer-reported direct payment at handoff, seller/tenant relation, and one-review-per-order atomically. The buyer-payment timestamp is explicitly labelled as self-reported and is not a bank verification.
 - Enforce uniqueness in PostgreSQL to make concurrent duplicate submissions impossible.
 - RLS must be enabled and forced for tenant-owned data. Public SECURITY DEFINER functions must have a fixed safe search_path, strict argument validation, minimum return fields, revoked default privileges, and narrowly granted execution.
 - Seller read/respond endpoints use the authenticated principal, tenant transaction and existing permission/audit framework.
