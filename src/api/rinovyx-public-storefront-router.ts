@@ -667,6 +667,8 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       response.status(503).json({ error: "buyer_contact_encryption_unavailable" });
       return;
     }
+    const deliveryConfirmationToken = randomBytes(32).toString("hex");
+    const deliveryConfirmationTokenHash = createHash("sha256").update(deliveryConfirmationToken, "utf8").digest();
     const attributionProofDigest = typeof value.attributionProof === "string" &&
       /^[A-Za-z0-9_-]{43}$/u.test(value.attributionProof)
       ? createHash("sha256").update(value.attributionProof, "utf8").digest("hex")
@@ -681,7 +683,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         value.idempotencyKey, requestDigest, value.termsVersion,
         value.shareContactWithSeller, attributionProofDigest
       ]
-    ).then(result => {
+    ).then(async result => {
       const rawOutcome: unknown = result.rows[0]?.result;
       let outcome: unknown = rawOutcome;
       if (typeof rawOutcome === "string") {
@@ -698,11 +700,21 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         response.status(503).json({ error: "order_intent_unavailable" }); return;
       }
       const orderOutcome = outcome as { orderId: string; replayed: boolean };
+      const credential = await pool.query<{ issued: boolean }>(
+        "SELECT public.rinovyx_issue_buyer_delivery_confirmation($1::uuid,$2::text,$3::bytea) AS issued",
+        [orderOutcome.orderId, value.idempotencyKey, deliveryConfirmationTokenHash]
+      );
+      if (credential.rows[0]?.issued !== true) {
+        response.status(409).json({ error: "delivery_confirmation_credential_unavailable" });
+        return;
+      }
       response.status(orderOutcome.replayed ? 200 : 201).json({
         orderId: orderOutcome.orderId,
         status: "submitted_to_seller",
         paymentRequiredThroughRinovyx: false,
         buyerPaysSellerDirectly: true,
+        deliveryConfirmationToken,
+        deliveryConfirmationInstruction: "این کد را محرمانه نگه دارید و فقط پس از دریافت فیزیکی کالا برای تأیید تحویل استفاده کنید.",
         replayed: orderOutcome.replayed
       });
     }).catch(error => {
