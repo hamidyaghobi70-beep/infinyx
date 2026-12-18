@@ -4260,7 +4260,7 @@ const fixtureClient = await adminPool.connect();
   });
 
 
-  it("enforces the 20-product pilot cap under concurrent PostgreSQL writes and blocks over-cap restores", async () => {
+  it("enforces the 50-product default cap under concurrent PostgreSQL writes and blocks over-cap restores", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
@@ -4280,8 +4280,9 @@ const fixtureClient = await adminPool.connect();
       [tenantA]
     );
     const activeBefore = Number(before.rows[0]?.active_count ?? 0);
-    expect(activeBefore).toBeLessThan(20);
-    const availableSlots = 20 - activeBefore;
+    expect(activeBefore).toBeLessThan(50);
+    const activeProductLimit = 50;
+    const availableSlots = activeProductLimit - activeBefore;
 
     const attempts = await Promise.all(
       Array.from({ length: availableSlots + 6 }, (_, index) =>
@@ -4302,7 +4303,7 @@ const fixtureClient = await adminPool.connect();
     expect(rejected).toHaveLength(6);
     expect(rejected.every(result =>
       result.body.error === "active_product_limit_reached" &&
-      result.body.activeProductLimit === 20
+      result.body.activeProductLimit === activeProductLimit
     )).toBe(true);
 
     const archivedProductId = created[0]?.body.productId as string | undefined;
@@ -4331,14 +4332,14 @@ const fixtureClient = await adminPool.connect();
     expect(restored.status).toBe(409);
     expect(restored.body).toEqual({
       error: "active_product_limit_reached",
-      activeProductLimit: 20
+      activeProductLimit
     });
 
     const after = await adminPool.query<{ active_count: number | string }>(
       "SELECT count(*)::int AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
       [tenantA]
     );
-    expect(Number(after.rows[0]?.active_count)).toBe(20);
+    expect(Number(after.rows[0]?.active_count)).toBe(activeProductLimit);
   });
 
 });
