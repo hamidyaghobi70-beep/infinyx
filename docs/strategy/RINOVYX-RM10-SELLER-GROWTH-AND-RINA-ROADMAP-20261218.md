@@ -10,6 +10,10 @@
 
 ---
 
+## Governing strategic compass
+
+This roadmap is subordinate to the active [RINOVYX Strategic Compass](RINOVYX-STRATEGIC-COMPASS-AND-DECISION-GATES.md). Use the compass for priority order, V1 scope boundaries, evidence standards and decision gates. Where this roadmap conflicts with a later founder-approved decision or a binding finance, security, privacy or seller contract, the higher-order source defined in the compass prevails.
+
 ## 1. Purpose and operating principle
 
 RINOVYX is an online marketplace for small and home-based businesses. V1 is a deliberately lean pilot whose first objective is to onboard 10 suitable sellers, validate the complete order-to-payment-evidence cycle, and learn from real usage without upfront advertising spend.
