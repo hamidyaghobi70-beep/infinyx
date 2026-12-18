@@ -17,7 +17,7 @@ function sqlFor(migration: { up: (pgm: { sql: (value: string) => void }) => void
   return statements.join("\n");
 }
 
-describe("RINOVYX verified reviews migrations 105-109", () => {
+describe("RINOVYX verified reviews migrations 105-110", () => {
   it("creates order-bound reviews with four constrained ratings, one-review uniqueness and forced RLS", () => {
     const sql = sqlFor(migrations[0]!);
     expect(sql).toContain("UNIQUE (tenant_id, order_id)");
