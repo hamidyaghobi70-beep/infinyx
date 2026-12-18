@@ -1,71 +1,78 @@
-# Qwen3-4B hosted provider integration contract
+# Qwen model integration through Neon AI Gateway
 
-Status: implementation contract only. This document does not claim that a runtime adapter or a live model connection exists.
+Status: integration contract only. This document does not claim that INFINYX has a working runtime adapter or that a live model request has succeeded.
 
-## Target
+## Target architecture
 
-- Primary model identifier: `Qwen/Qwen3-4B` (or the provider's documented alias for the same model).
-- Serving mode: hosted endpoint reachable by the INFINYX server.
-- API shape: OpenAI-compatible Chat Completions, unless the selected provider documents a different API.
-- Existing T4 connection: preserve as a fallback until Qwen3-4B passes an end-to-end smoke test.
+- Gateway: Neon AI Gateway, scoped to the Neon branch used by the INFINYX environment.
+- API: OpenAI-compatible Chat Completions.
+- Preferred model: the exact Qwen3-4B model ID, but only if it appears as enabled in this branch's `GET /v1/models` response.
+- Fallback: retain the currently configured T4 provider until a Qwen request passes the smoke test. Neon AI Gateway does not provide an automatic model fallback; application-level fallback must be explicit.
 
-The official Qwen model card documents serving through vLLM or SGLang with OpenAI-compatible APIs. Provider-specific endpoint and request behavior must be confirmed against the actual hosting service.
+Neon AI Gateway serves models from its catalog through a branch-specific endpoint. The catalog is the source of truth: do not assume that a model name or provider alias is available merely because it exists elsewhere.
 
 ## Required server-side configuration
 
-Use deployment environment variables; never commit credentials:
+Use deployment secrets / environment variables. Never commit actual values:
 
 | Variable | Purpose |
 | --- | --- |
-| `INFINYX_LLM_PROVIDER` | Provider adapter identifier, e.g. `openai-compatible` |
-| `INFINYX_LLM_BASE_URL` | Trusted HTTPS base URL for the hosted inference service |
-| `INFINYX_LLM_MODEL` | Provider model identifier / alias |
-| `INFINYX_LLM_API_KEY` | Secret credential, stored only in deployment secrets |
-| `INFINYX_LLM_TIMEOUT_MS` | Request timeout, bounded by server policy |
+| `NEON_AI_GATEWAY_BASE_URL` | Branch-specific Neon AI Gateway base URL |
+| `NEON_AI_GATEWAY_TOKEN` | Secret credential with permission to invoke the gateway |
+| `INFINYX_LLM_MODEL` | Exact enabled model ID returned by the gateway catalog |
+| `INFINYX_LLM_TIMEOUT_MS` | Finite request timeout bounded by server policy |
+| `INFINYX_LLM_PROVIDER` | Set to `neon-ai-gateway` when this adapter is active |
 
-Do not place real values or credentials in this file, source control, issue comments, client-side bundles, or logs.
+Do not confuse `NEON_MIGRATION_TEST_DATABASE_URL` with the AI Gateway token or endpoint. The repository's existing Neon migration workflow uses a database connection string only for schema migration validation; it does not call language models.
 
-## Request contract
+## Catalog discovery and request contract
 
-The adapter should send a server-side request to:
+Before enabling a model, the server-side integration should:
 
-`POST {INFINYX_LLM_BASE_URL}/chat/completions`
+1. Request `GET {NEON_AI_GATEWAY_BASE_URL}/v1/models` with `Authorization: Bearer {NEON_AI_GATEWAY_TOKEN}`.
+2. Select only a catalog entry whose `id` exactly matches the configured model and whose `enabled` value is true.
+3. If Qwen3-4B is absent or disabled, fail closed with a clear configuration status. Do not silently substitute another model.
+4. Send requests to `POST {NEON_AI_GATEWAY_BASE_URL}/v1/chat/completions` using the same bearer token.
 
-with a bearer token from `INFINYX_LLM_API_KEY` and a JSON body containing:
-
-- `model`: configured `INFINYX_LLM_MODEL`
-- `messages`: validated system/user/assistant messages
-- `stream`: explicitly selected by the caller; default false until streaming is implemented and tested
-- bounded `max_tokens` and other sampling parameters
-
-Only send provider-specific options (including Qwen thinking-mode controls) when the selected provider explicitly documents support. Do not assume every OpenAI-compatible host implements the same extensions.
+The request body should contain the selected `model`, validated `messages`, and explicitly bounded generation parameters. Keep streaming disabled until the application's streaming path is implemented and tested. Send Qwen-specific options only if the gateway documents support for them.
 
 ## Required safeguards
 
-1. Validate message roles, content types, message count, and request size before calling the provider.
-2. Enforce a finite timeout and bounded retry policy; do not retry non-idempotent operations blindly.
-3. Restrict the configured base URL to an operator-approved HTTPS host. Do not accept arbitrary user-supplied URLs.
-4. Never log authorization headers, API keys, or full sensitive prompts.
-5. Return normalized errors without exposing provider credentials, internal URLs, or raw stack traces.
-6. Apply tenant authentication and rate limits before forwarding requests.
-7. Keep T4 available as fallback until Qwen has passed health and functional checks.
-8. Do not silently route requests to a different provider or model.
+1. Keep the token exclusively on the server; never expose it to browser or mobile clients.
+2. Never commit credentials, endpoint tokens, or real environment values.
+3. Validate message roles, content types, message count, and request size before forwarding.
+4. Enforce finite timeouts, bounded retries, and exponential backoff for transient failures; respect gateway retry headers.
+5. Restrict the base URL to the configured Neon branch endpoint. Never accept a caller-supplied URL.
+6. Redact authorization headers, tokens, and sensitive prompt content from logs.
+7. Apply INFINYX tenant authentication and rate limits before forwarding requests.
+8. Treat gateway rate limits, disabled models, credit exhaustion, and upstream errors as distinct normalized error states.
+9. Keep T4 as an explicit fallback until Qwen passes live health and functional checks. Do not silently switch models.
+
+## Neon environment and validation
+
+The repository already contains `.github/workflows/rinovyx-neon-migration-validation.yml`. It is a manually dispatched, guarded workflow for validating database migrations against a disposable Neon validation database. It is not an LLM inference test and its database secret must not be reused as an AI Gateway credential.
+
+Use a separate non-production Neon branch for application/model integration tests. Keep production credentials and data isolated. Verify the gateway model catalog and make one minimal non-sensitive smoke request before running application tests.
+
+Neon AI Gateway availability depends on the Neon project's region and the account's AI Gateway credit/model access. Confirm the branch's endpoint and model's `enabled` status rather than assuming access.
 
 ## Activation checklist
 
-- [ ] Confirm the actual hosted provider and its documented API base URL.
-- [ ] Store the provider credential in the deployment secret manager.
-- [ ] Implement the provider adapter in the real application runtime (the current repository inspection did not establish the server entry point).
-- [ ] Add mocked unit tests for request mapping, timeout, invalid configuration, and secret redaction.
-- [ ] Add a protected health/smoke check that verifies the configured model identifier.
-- [ ] Run typecheck, unit tests, and deployment smoke test.
+- [ ] Confirm the INFINYX test environment is linked to the intended Neon branch.
+- [ ] Confirm the branch-specific `NEON_AI_GATEWAY_BASE_URL` and `NEON_AI_GATEWAY_TOKEN` exist in deployment secrets; do not paste the token into GitHub issues or source files.
+- [ ] Query `/v1/models` and confirm the exact Qwen3-4B ID is enabled. If it is not present, stop and choose an explicitly available model only after reviewing the catalog.
+- [ ] Implement the adapter in the actual application runtime.
+- [ ] Add mocked tests for catalog selection, request mapping, timeout, disabled model, gateway errors, and secret redaction.
+- [ ] Run typecheck, unit tests, and a non-production Neon smoke test.
 - [ ] Switch the primary model only after a successful live response; retain T4 fallback during rollout.
 
 ## Current repository status
 
-At the time this contract was added, repository searches did not identify an existing Qwen, Ollama, or OpenAI-compatible LLM adapter. The package metadata declares a Node.js/TypeScript service, but the inspected paths did not establish the actual application entry point. Therefore this document is a safe integration specification, not a claim of completed model connectivity.
+At the time of this document revision, repository search identified the Neon migration-validation workflow but did not identify an existing LLM adapter or a confirmed application entry point. This file is an implementation contract, not a claim that the model is already connected to INFINYX.
 
 ## Upstream references
 
+- Neon AI Gateway overview: https://neon.com/docs/ai-gateway
+- Neon AI Gateway model catalog and `/v1/models`: https://neon.com/docs/ai-gateway/models
+- Neon AI Gateway quickstart: https://neon.com/docs/ai-gateway/get-started
 - Qwen3-4B model card: https://huggingface.co/Qwen/Qwen3-4B
-- Qwen3 model documentation: https://qwen.readthedocs.io/
