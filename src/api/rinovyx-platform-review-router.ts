@@ -50,18 +50,11 @@ export function createRinovyxPlatformReviewRouter(pool: Pool): Router {
 
   router.get("/reviews", (request: Request, response: Response): void => {
     void platformTransaction(pool, request, response, async client => {
-      const result = await client.query(
-        `SELECT review.review_id::text AS review_id, review.tenant_id,
-                review.order_id::text AS order_id, review.product_quality,
-                review.listing_accuracy, review.delivery_punctuality,
-                review.seller_communication, review.comment, review.submitted_at
-           FROM public.rinovyx_store_reviews review
-          WHERE review.moderation_state = 'pending'
-          ORDER BY review.submitted_at ASC, review.review_id ASC
-          LIMIT 100`
+      const result = await client.query<{ result: unknown }>(
+        "SELECT public.rinovyx_list_store_review_moderation_queue($1::uuid) AS result",
+        [getAuthenticatedPrincipal(request)!.userId]
       );
-      return result.rows;
-    }).then(reviews => { if (reviews !== null) response.status(200).json({ reviews }); });
+      return result.rows[0]?.result ?? [];    }).then(reviews => { if (reviews !== null) response.status(200).json({ reviews }); });
   });
 
   router.post("/reviews/:reviewId/moderate", (request: Request, response: Response): void => {
