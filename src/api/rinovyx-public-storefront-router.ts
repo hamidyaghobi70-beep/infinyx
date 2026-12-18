@@ -375,17 +375,8 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     const storage = productImageStorage;
     if (!storage) { response.status(503).json({ error: "public_product_image_unavailable" }); return; }
     void pool.query<{ object_key: string; content_type: string; byte_size: number | string; sha256: Buffer }>(
-      `SELECT image.object_key, image.content_type, image.byte_size, image.sha256
-         FROM tenants store
-         JOIN products product ON product.tenant_id = store.id
-         JOIN rinovyx_private_product_images image
-           ON image.tenant_id = product.tenant_id AND image.product_id = product.product_id
-        WHERE store.storefront_slug = $1
-          AND store.storefront_status = 'published'
-          AND product.product_id = $2::uuid
-          AND product.archived_at IS NULL
-          AND product.availability_status IN ('active', 'out_of_stock')
-        LIMIT 1`,
+      "SELECT object_key, content_type, byte_size, sha256 " +
+        "FROM public.rinovyx_get_public_product_image($1, $2::uuid)",
       [slug, productId]
     ).then(async result => {
       const image = result.rows[0];
