@@ -8,12 +8,21 @@ import {
 } from "./core/authenticated-principal.js";
 import {
   NeonAiGatewayClient,
-  NeonAiGatewayError,
+  type NeonChatCompletion,
   type NeonChatMessage,
 } from "./providers/neon-ai-gateway.js";
+import { QwenColabClient } from "./providers/qwen-colab.js";
+
+interface ChatProviderClient {
+  chatCompletions(
+    messages: readonly NeonChatMessage[],
+    options?: { readonly maxTokens?: number; readonly temperature?: number },
+  ): Promise<NeonChatCompletion>;
+}
 
 interface AppDependencies {
-  readonly client?: NeonAiGatewayClient;
+  readonly client?: ChatProviderClient;
+  readonly assertProviderReady?: () => Promise<void>;
   readonly verifyToken?: (token: string) => AuthenticatedPrincipal;
 }
 
@@ -26,6 +35,11 @@ function isChatMessage(value: unknown): value is NeonChatMessage {
     message.content.trim().length > 0 &&
     message.content.length <= 8_000
   );
+}
+
+function upstreamStatus(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null || !("status" in error)) return undefined;
+  return typeof error.status === "number" ? error.status : undefined;
 }
 
 export function createApp(dependencies: AppDependencies = {}): Express {
@@ -76,7 +90,7 @@ export function createApp(dependencies: AppDependencies = {}): Express {
 
     try {
       const completion = await dependencies.client.chatCompletions(body.messages, {
-        maxTokens: 1024,
+        maxTokens: 512,
       });
       const content: unknown = completion.choices[0]?.message.content;
       if (typeof content !== "string") {
@@ -88,7 +102,7 @@ export function createApp(dependencies: AppDependencies = {}): Express {
         message: content,
       });
     } catch (error) {
-      const status = error instanceof NeonAiGatewayError ? error.status : undefined;
+      const status = upstreamStatus(error);
       if (status === 429) {
         response.status(429).json({ error: "llm_rate_limited" });
         return;
@@ -105,18 +119,39 @@ export function createApp(dependencies: AppDependencies = {}): Express {
 }
 
 function createRuntimeDependencies(): AppDependencies {
-  const { NEON_AI_GATEWAY_BASE_URL, NEON_AI_GATEWAY_TOKEN, INFINYX_LLM_MODEL } = process.env;
+  const {
+    INFINYX_LLM_PROVIDER,
+    INFINYX_LLM_MODEL,
+    INFINYX_LLM_TIMEOUT_MS,
+    NEON_AI_GATEWAY_BASE_URL,
+    NEON_AI_GATEWAY_TOKEN,
+    QWEN_COLAB_BASE_URL,
+    QWEN_COLAB_TOKEN,
+  } = process.env;
   const { INFINYX_AUTH_ISSUER, INFINYX_AUTH_AUDIENCE, INFINYX_AUTH_PUBLIC_KEY_PEM } = process.env;
 
-  const client =
-    NEON_AI_GATEWAY_BASE_URL && NEON_AI_GATEWAY_TOKEN && INFINYX_LLM_MODEL
-      ? new NeonAiGatewayClient({
-          baseUrl: NEON_AI_GATEWAY_BASE_URL,
-          token: NEON_AI_GATEWAY_TOKEN,
-          model: INFINYX_LLM_MODEL,
-          timeoutMs: Number(process.env.INFINYX_LLM_TIMEOUT_MS ?? 30_000),
-        })
-      : undefined;
+  let client: ChatProviderClient | undefined;
+  let assertProviderReady: (() => Promise<void>) | undefined;
+
+  if (INFINYX_LLM_PROVIDER === "qwen-colab") {
+    if (QWEN_COLAB_BASE_URL && QWEN_COLAB_TOKEN && INFINYX_LLM_MODEL) {
+      client = new QwenColabClient({
+        baseUrl: QWEN_COLAB_BASE_URL,
+        token: QWEN_COLAB_TOKEN,
+        model: INFINYX_LLM_MODEL,
+        timeoutMs: Number(INFINYX_LLM_TIMEOUT_MS ?? 60_000),
+      });
+    }
+  } else if (NEON_AI_GATEWAY_BASE_URL && NEON_AI_GATEWAY_TOKEN && INFINYX_LLM_MODEL) {
+    const neonClient = new NeonAiGatewayClient({
+      baseUrl: NEON_AI_GATEWAY_BASE_URL,
+      token: NEON_AI_GATEWAY_TOKEN,
+      model: INFINYX_LLM_MODEL,
+      timeoutMs: Number(INFINYX_LLM_TIMEOUT_MS ?? 30_000),
+    });
+    client = neonClient;
+    assertProviderReady = () => neonClient.assertModelEnabled();
+  }
 
   const verifyToken =
     INFINYX_AUTH_ISSUER && INFINYX_AUTH_AUDIENCE && INFINYX_AUTH_PUBLIC_KEY_PEM
@@ -127,14 +162,12 @@ function createRuntimeDependencies(): AppDependencies {
         })
       : undefined;
 
-  return { client, verifyToken };
+  return { client, assertProviderReady, verifyToken };
 }
 
 async function main(): Promise<void> {
   const dependencies = createRuntimeDependencies();
-  if (dependencies.client) {
-    await dependencies.client.assertModelEnabled();
-  }
+  await dependencies.assertProviderReady?.();
   const app = createApp(dependencies);
   const port = Number(process.env.PORT ?? 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65_535) {
