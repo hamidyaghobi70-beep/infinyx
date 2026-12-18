@@ -74,11 +74,19 @@ describe("RINOVYX marketing language model adapter", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("does not call an external provider unless the explicit enable flag is true", async () => {
+  it("does not call the local model unless the explicit enable flag is true", async () => {
     vi.stubEnv("RINOVYX_MARKETING_LLM_ENABLED", "false");
     vi.stubEnv("RINOVYX_MARKETING_LLM_BASE_URL", "http://127.0.0.1:11434/v1");
     vi.stubEnv("RINOVYX_MARKETING_LLM_API_KEY", "test-secret");
     vi.stubEnv("RINOVYX_MARKETING_LLM_MODEL", "test-model");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects remote HTTPS inference endpoints even when explicitly enabled", async () => {
+    configureProvider("https://remote-inference.example/v1");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toBeNull();
