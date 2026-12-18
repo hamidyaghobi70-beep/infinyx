@@ -1,17 +1,16 @@
 {
-  "name": "infinyx",
+  "name": "rinovyx-qwen3-integration",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "INFINYX Modular Autonomous Intelligence Platform",
+  "description": "Rinovyx Qwen3-4B provider integration workspace",
   "engines": {
     "node": ">=22.12.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run",
-    "test:process": "node --test test/integration/process-signals.test.mjs",
+    "test": "vitest run test/neon-ai-gateway.test.ts test/qwen-colab.test.ts test/server.test.ts",
     "start": "node dist/server.js"
   },
   "dependencies": {
