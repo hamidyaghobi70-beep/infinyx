@@ -312,3 +312,19 @@ td{color:#fff!important;border-bottom-color:#252b30!important}
     max-width:100%;
   }
 }
+
+
+/* Buyer review inbox and seller response */
+.seller-review-list{display:grid;gap:14px;margin-top:16px}
+.seller-review-card{padding:18px;border:1px solid var(--rvx-line);border-radius:15px;background:var(--rvx-panel-raised);display:grid;gap:12px}
+.seller-review-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.seller-review-top small{color:var(--rvx-muted);font-size:11px}
+.seller-review-scores{margin:0;color:var(--rvx-cyan);font-size:12px;line-height:1.9}
+.seller-review-comment{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9}
+.seller-review-response{padding:12px 14px;border-right:3px solid var(--rvx-cyan);background:rgba(18,217,255,.055);border-radius:10px}
+.seller-review-response p{margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9}
+.seller-review-response-form{display:grid;gap:10px}
+.seller-review-response-form label{display:grid;gap:7px;color:var(--rvx-muted);font-size:12px}
+.seller-review-response-form textarea{width:100%;min-height:84px;resize:vertical;padding:11px;border:1px solid var(--rvx-line);border-radius:10px;background:#080d13;color:var(--rvx-white);font:inherit;line-height:1.8}
+.seller-review-response-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+@media(max-width:640px){.seller-review-card{padding:14px}.seller-review-response-actions{align-items:stretch;flex-direction:column}}
