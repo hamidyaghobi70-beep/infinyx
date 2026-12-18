@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import express, { Router, type Request, type Response as ExpressResponse, type RequestHandler, type ErrorRequestHandler } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { recordRinovyxSellerActivity } from "../core/rinovyx-seller-activity-evidence.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import {
   MerchantSuspendedError,
@@ -528,6 +529,7 @@ export function createRinovyxStoreRouter(
           updated = rows.length === 1;
         }
         if (!updated) return false;
+        await recordRinovyxSellerActivity(transaction, principal, "store.profile.updated");
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
@@ -706,6 +708,7 @@ export function createRinovyxStoreRouter(
             );
           }
         }
+        await recordRinovyxSellerActivity(transaction, principal, "catalogue.product.created");
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
@@ -857,6 +860,7 @@ export function createRinovyxStoreRouter(
           updated = rows.length === 1;
         }
         if (!updated) return "not_found" as const;
+        await recordRinovyxSellerActivity(transaction, principal, "catalogue.product.updated");
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
@@ -965,6 +969,7 @@ export function createRinovyxStoreRouter(
           updated = rows.length === 1;
         }
         if (!updated) return "not_found" as const;
+        await recordRinovyxSellerActivity(transaction, principal, archived ? "catalogue.product.archived" : "catalogue.product.restored");
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
