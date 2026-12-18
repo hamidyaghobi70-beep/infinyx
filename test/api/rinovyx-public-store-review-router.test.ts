@@ -62,10 +62,27 @@ describe("RINOVYX verified-purchase review API", () => {
       .set("Authorization", `Bearer ${"b".repeat(64)}`)
       .send({
         productQuality: 5, listingAccuracy: 5, deliveryPunctuality: 5,
-        sellerCommunication: 5, verifiedPurchase: true,
+        sellerCommunication: 5,
         comment: "تماس با من https://example.com"
       });
     expect(response.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("rejects bare contact domains, phone numbers, and bidi control characters", async () => {
+    const query = vi.fn();
+    const app = createApiApp({ publicRouter: createRinovyxPublicStoreReviewRouter({ query } as unknown as Pool) });
+    const comments = ["پیام در instagram.com", "شماره من +989120001234", "متن\\u202eوارونه"];
+    for (const comment of comments) {
+      const response = await request(app)
+        .post("/api/public/storefront/orders/reviews")
+        .set("Authorization", `Bearer ${"e".repeat(64)}`)
+        .send({
+          productQuality: 5, listingAccuracy: 5, deliveryPunctuality: 5,
+          sellerCommunication: 5, comment
+        });
+      expect(response.status).toBe(400);
+    }
     expect(query).not.toHaveBeenCalled();
   });
 
