@@ -108,7 +108,7 @@ describe("RINOVYX marketing language model adapter", () => {
     const fetchMock = mockProviderOutput(validOutput);
     await expect(generateRinovyxMarketingLanguage(context, testUsageGuard())).resolves.toEqual(validOutput);
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(fetchMock.mock.calls[0][0]).toBe("https://provider.example/v1/chat/completions");
+    expect(fetchMock.mock.calls[0][0]).toBe("http://127.0.0.1:11434/v1/chat/completions");
     const requestOptions = fetchMock.mock.calls[0][1] as RequestInit;
     expect(requestOptions.redirect).toBe("error");
     expect(String(requestOptions.body)).not.toContain("shop.rinovyx.ir");
