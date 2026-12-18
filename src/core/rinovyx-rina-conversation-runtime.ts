@@ -326,7 +326,7 @@ export function createRinovyxOpenAiCompatibleRinaProvider(config: {
   const base = new URL(config.baseUrl);
   const localHttp = base.protocol === "http:" &&
     (base.hostname === "localhost" || base.hostname === "127.0.0.1" || base.hostname === "[::1]");
-  if ((!localHttp && base.protocol !== "https:") || !base.hostname || base.username || base.password ||
+  if (!localHttp || !base.hostname || base.username || base.password ||
       base.search || base.hash || !config.apiKey.trim() || !config.model.trim()) {
     throw new TypeError("A secure OpenAI-compatible endpoint, API key and model are required.");
   }
