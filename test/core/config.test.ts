@@ -192,7 +192,7 @@ describe("Private Alpha runtime configuration", () => {
     expect(loadConfig({
       ...privateRuntimeEnvironment(),
       RINOVYX_RINA_CONVERSATION_ENABLED: "true",
-      RINOVYX_RINA_PROVIDER_BASE_URL: "https://rina-inference.private.example/v1",
+      RINOVYX_RINA_PROVIDER_BASE_URL: "http://127.0.0.1:11434/v1",
       RINOVYX_RINA_PROVIDER_API_KEY: "private-test-key",
       RINOVYX_RINA_PROVIDER_MODEL: "qwen3:4b"
     })).toMatchObject({ RINOVYX_RINA_CONVERSATION_ENABLED: true });
