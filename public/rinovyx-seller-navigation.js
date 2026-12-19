@@ -200,8 +200,30 @@
   };
   menu.addEventListener("click", () => setMenuOpen(menu.getAttribute("aria-expanded") !== "true"));
 
+  // Single-page workspace mode: show only the section selected in the sidebar.
+  const singleViewStyle = document.createElement("style");
+  singleViewStyle.textContent = [
+    "main.rinovyx-single-view > :not(.topbar):not([data-rinovyx-active-view='true']){display:none!important}",
+    "main.rinovyx-single-view > [data-rinovyx-active-view='true']{display:block!important}",
+    "main.rinovyx-single-view > .topbar{display:flex!important}"
+  ].join("\\n");
+  document.head.append(singleViewStyle);
+  const showOnlyView = link => {
+    if (!main || !link) return;
+    const target = document.getElementById(link.getAttribute("href").slice(1));
+    if (!target || !main.contains(target)) return;
+    main.classList.add("rinovyx-single-view");
+    for (const child of main.children) {
+      const keep = child === target || child.classList.contains("topbar");
+      child.toggleAttribute("data-rinovyx-active-view", child === target);
+      child.setAttribute("aria-hidden", keep ? "false" : "true");
+    }
+    target.scrollIntoView({ block: "start", behavior: "auto" });
+  };
+
   const activate = link => {
     if (!link) return;
+    showOnlyView(link);
     nav.querySelectorAll("a").forEach(item => {
       const active = item === link;
       item.classList.toggle("active", active);
@@ -216,7 +238,11 @@
 
   nav.addEventListener("click", event => {
     const link = event.target.closest("a[href^='#']");
-    if (!link) return;
+    if (!link || !existing.has(link.getAttribute("href"))) return;
+    event.preventDefault();
+    if (window.location.hash !== link.getAttribute("href")) {
+      window.history.pushState(null, "", link.getAttribute("href"));
+    }
     activate(link);
     setMenuOpen(false);
   });
@@ -240,6 +266,7 @@
   const initial = existing.get(window.location.hash) || existing.get("#overview");
   activate(initial);
   window.addEventListener("hashchange", () => activate(existing.get(window.location.hash)));
+  window.addEventListener("popstate", () => activate(existing.get(window.location.hash) || existing.get("#overview")));
 
   const workspaceSelect = document.getElementById("workspace-select");
   const profileForm = document.getElementById("seller-profile-form");
