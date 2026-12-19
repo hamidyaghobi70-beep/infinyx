@@ -106,3 +106,22 @@ These items are **not deleted**. Keep code, schema, migrations, docs and histori
 ## Non-destructive guarantee
 
 This audit changes no runtime feature and deletes no code, migration, database object, seller/customer/product/order/financial record or historical policy. Deferred features remain in the repository for future versions. Any later retirement requires a separate reviewed forward-only migration and backup/recovery plan.
+
+
+## 7. Implementation verification addendum — 2026-12-19
+
+A follow-up source review confirmed the following details beyond the initial scope inventory:
+
+- **Product capacity is already implemented correctly at the API boundary** in `src/subscriptions/product-capacity.ts`: 50 active products by default and 100 only for tenant IDs in the server-side pilot allowlist, capped at ten stores. Product creation and restoration both enforce the same limit while locking the tenant row. Do not add a second capacity system. The remaining work is seller-facing explanation and an approved review process for raising capacity.
+- **Per-store public storefront is already implemented** in `src/api/rinovyx-public-storefront-router.ts`. It resolves a published storefront from the trusted Host header, returns published product snapshots, serves product images only while publication remains valid, and supports direct-settlement order intents with contact-sharing consent. Reuse this implementation; do not create another store page or order-intent API.
+- **Legacy buyer receipt submission and buyer receipt-confirmation routes are already rejected** by the public storefront router under the direct-settlement V1 boundary. Keep their code and historical contracts; the V1 routes fail closed without deleting them.
+- **Inventory reservation and release already use tenant-scoped transactions and row locks**, record inventory events, and restore reserved quantities on eligible cancellation. This is a substantial existing foundation, not a reason to create parallel inventory tables. Still verify the complete seller manual-adjustment history and the exact lifecycle event that qualifies as a completed sale.
+- **The marketplace home remains a static shell**. It is not yet wired to a public cross-store catalogue API. The existing public API resolves one storefront by its own domain/slug; it is not a general marketplace discovery feed. The homepage demo cards remain explicitly labelled as design samples.
+- **The official logo asset is not present at the inspected public paths**. Do not substitute the demo icon or fabricate a new logo. Keep the logo asset integration open until the approved source image can be added to the repository.
+
+### Immediate implementation status
+
+- Completed in this pass: corrected the public Rina copy so V1 promises only product title/description and share-ready marketing text; advanced photo editing is clearly deferred. Added an API-page regression assertion for this V1 boundary.
+- Verified existing: 50/100 capacity guard, published per-store rendering, product image delivery safeguards, direct-settlement order-intent flow, inventory reservation/release, and legacy receipt-flow rejection.
+- Still required before V1 acceptance: general marketplace catalogue discovery and filtering, stable product detail routes, official logo asset integration, seller sale-reporting and buyer corroboration aligned to the direct-settlement model, commission receivable/24-hour obligation UI, and suspension/dispute acceptance tests.
+- No database migration was run. No existing feature, migration, table, or record was deleted or disabled. No merge or deployment was performed.
