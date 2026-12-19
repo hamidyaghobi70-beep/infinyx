@@ -386,36 +386,20 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
           sendLoginFailure(response, 422, "verified_profile_required");
           return;
         }
-        let client: Awaited<ReturnType<Pool["connect"]>> | undefined;
         try {
-          client = await dependencies.database.connect();
-          await client.query("BEGIN");
-          const created = await client.query<{ id: string }>(
-            "INSERT INTO users DEFAULT VALUES RETURNING id::text AS id"
+          const created = await dependencies.database.query<{ user_id: string }>(
+            "SELECT public.rinovyx_register_account($1, $2, $3, $4, $5)::text AS user_id",
+            [claims.iss, claims.sub, displayName, email, pending.registrationRole]
           );
-          userId = created.rows[0]?.id;
+          userId = created.rows[0]?.user_id;
           if (!userId) throw new Error("Account creation failed.");
-          await client.query(
-            "INSERT INTO user_external_identities (user_id, issuer, subject) VALUES ($1::uuid, $2, $3)",
-            [userId, claims.iss, claims.sub]
-          );
-          await client.query(
-            `INSERT INTO user_onboarding_profiles (user_id, account_type, display_name, email, status)
-             VALUES ($1::uuid, $2, $3, $4, $5)`,
-            [userId, pending.registrationRole, displayName, email,
-             pending.registrationRole === "seller" ? "pending_review" : "active"]
-          );
-          await client.query("COMMIT");
           postLoginLocation = "/account?created=1";
         } catch (error) {
-          try { await client?.query("ROLLBACK"); } catch { /* transaction cleanup is best effort */ }
           const code = error && typeof error === "object" && "code" in error
             ? (error as { code?: unknown }).code : undefined;
           sendLoginFailure(response, code === "23505" ? 409 : 503,
             code === "23505" ? "account_already_registered" : "registration_unavailable");
           return;
-        } finally {
-          client?.release();
         }
       } else try {
         const identity = await dependencies.database.query<{ user_id: string }>(
