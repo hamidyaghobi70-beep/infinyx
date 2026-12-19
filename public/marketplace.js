@@ -8,7 +8,7 @@
   var categories=document.getElementById("marketplace-categories");
   var pagination=document.getElementById("marketplace-pagination");
   if(!form||!input||!products||!shops||!status||!categories||!pagination)return;
-  var timer=null,requestNumber=0,offset=0,limit=24,selectedCategory="";
+  var timer=null,requestNumber=0,offset=0,limit=12,selectedCategory="",loading=false;
   var total=0;
   var categoryLabels={
     jewelry_accessories:"زیورآلات و اکسسوری",
@@ -56,18 +56,19 @@
   }
   function renderPagination(){
     pagination.replaceChildren();
-    var previous=node("button","page-button","قبلی");
-    previous.type="button";previous.disabled=offset<=0;
-    previous.addEventListener("click",function(){offset=Math.max(0,offset-limit);load();});
-    var next=node("button","page-button","بعدی");
-    next.type="button";next.disabled=offset+limit>=total;
-    next.addEventListener("click",function(){if(offset+limit<total){offset+=limit;load();}});
-    var label=node("span","page-label",total?("نمایش "+(offset+1)+" تا "+Math.min(offset+limit,total)+" از "+total):"");
-    pagination.appendChild(previous);pagination.appendChild(label);pagination.appendChild(next);
-    pagination.hidden=total<=limit;
+    if(offset+limit>=total){pagination.hidden=true;return;}
+    var next=node("button","page-button","دیدن محصولات بعدی");
+    next.type="button";
+    next.addEventListener("click",function(){
+      if(loading||offset+limit>=total)return;
+      offset+=limit;
+      load(true);
+    });
+    pagination.appendChild(next);
+    pagination.hidden=false;
   }
-  function render(data){
-    products.replaceChildren();
+  function render(data,append){
+    if(!append)products.replaceChildren();
     shops.replaceChildren();
     total=Number.isSafeInteger(data.total)&&data.total>=0?data.total:0;
     renderCategories(data.categories);
@@ -106,7 +107,7 @@
       card.appendChild(photo);card.appendChild(body);products.appendChild(card);
       if(item.storeSlug&&!stores.has(item.storeSlug))stores.set(item.storeSlug,item.storeName||"فروشگاه");
     });
-    if(!data.items||data.items.length===0)products.appendChild(node("p","store","هنوز محصولی برای نمایش پیدا نکردیم. بعداً دوباره سر بزن."));
+    if(!append&&(!data.items||data.items.length===0))products.appendChild(node("p","store","هنوز محصولی برای نمایش پیدا نکردیم. بعداً دوباره سر بزن."));
     stores.forEach(function(name,slug){
       var card=node("a","shop");
       card.href="https://"+encodeURIComponent(slug)+".rinovyx.ir";
@@ -118,28 +119,30 @@
       card.appendChild(label);shops.appendChild(card);
     });
     if(stores.size===0)shops.appendChild(node("p","store","فروشگاه‌های منتشرشده به‌زودی اینجا دیده می‌شن."));
-    status.textContent=total?"نمایش "+(data.items||[]).length+" محصول از "+total+" محصول منتشرشده":"";
+    status.textContent=total?"تا اینجا "+Math.min(offset+limit,total)+" محصول از "+total+" محصول منتشرشده رو دیدی":"";
     renderPagination();
   }
-  function load(){
+  function load(append){
+    if(loading)return;
+    loading=true;
     var current=++requestNumber;
     var params=new URLSearchParams();
     var q=input.value.trim();
     if(q)params.set("q",q);
     if(selectedCategory)params.set("category",selectedCategory);
     params.set("limit",String(limit));params.set("offset",String(offset));
-    products.replaceChildren(node("p","store","داریم محصولات واقعی رو پیدا می‌کنیم…"));
+    if(!append)products.replaceChildren(node("p","store","داریم محصولات واقعی رو پیدا می‌کنیم…"));
     status.textContent="";
     fetch("/api/public/marketplace/catalogue?"+params.toString(),{headers:{accept:"application/json"},credentials:"omit"})
       .then(function(response){if(!response.ok)throw new Error("catalogue unavailable");return response.json();})
-      .then(function(data){if(current===requestNumber)render(data);})
+      .then(function(data){if(current===requestNumber)render(data,!!append);})
       .catch(function(){
         if(current===requestNumber){
-          products.replaceChildren(node("p","store","فعلاً نتونستیم محصولات رو بارگذاری کنیم. چند لحظه دیگه دوباره امتحان کن."));
+          if(!append)products.replaceChildren(node("p","store","فعلاً نتونستیم محصولات رو بارگذاری کنیم. چند لحظه دیگه دوباره امتحان کن."));
           shops.replaceChildren(node("p","store","اطلاعات فروشگاه‌ها در دسترس نیست."));
           categories.replaceChildren();pagination.hidden=true;status.textContent="";
         }
-      });
+      }).finally(function(){loading=false;});
   }
   form.addEventListener("submit",function(event){event.preventDefault();if(timer)clearTimeout(timer);offset=0;load();document.getElementById("discover").scrollIntoView({behavior:"smooth"});});
   input.addEventListener("input",function(){if(timer)clearTimeout(timer);timer=setTimeout(function(){offset=0;load();},300);});
