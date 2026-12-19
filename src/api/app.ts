@@ -115,6 +115,10 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   }
   application.get("/login", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
+    if (options.securityBff) {
+      res.redirect(302, "/auth/login");
+      return;
+    }
     if (!expectedPassword || !sessionSecret || sessionSecret.length < 32) {
       res.status(503).send("Private demo access is not configured");
       return;
@@ -253,6 +257,12 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.sendFile("public/register/index.html", { root: process.cwd() });
+  });
+
+  application.get("/register/complete", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.sendFile("public/register/complete.html", { root: process.cwd() });
   });
 
   application.get("/seller/invite", (_req, res) => {
