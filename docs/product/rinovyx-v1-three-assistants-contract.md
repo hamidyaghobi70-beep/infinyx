@@ -47,6 +47,14 @@ Each area has a dedicated assistant experience. This is three product roles, not
 - A deterministic sales-reply suggestion exists, but it is a seller-reviewed local draft, not a buyer-facing conversational assistant and it never sends messages.
 - A public storefront and public order-case APIs exist, but a buyer-facing AI conversation endpoint and buyer assistant UI were not found in the inspected V1 implementation.
 
+## Implementation progress
+
+- The shared Rina conversation runtime now accepts a server-selected assistant persona while retaining the same provider adapter, conversation store, usage reservation, timeout and output limits.
+- The seller panel now has a separate seller-assistant conversation entry point. The API chooses the seller persona server-side; the browser cannot supply custom instructions.
+- The seller assistant receives a reduced read-only tool allowlist: own store profile, own catalogue search and own product details. Marketing-plan and marketing-draft tools are removed and rejected in seller mode.
+- Rina retains the marketing persona and marketing tools. Both experiences remain behind the authenticated seller API and the existing tenant authorization, CSRF and usage controls.
+- The buyer assistant is not implemented yet. It needs a separate public-catalogue-only toolset and a safe public conversation/rate-limit design; do not reuse the authenticated seller tenant context or expose seller-only tools.
+
 ## Shared architecture
 
 - One provider adapter and one server-side AI gateway; never expose provider credentials to browsers or mobile clients.
