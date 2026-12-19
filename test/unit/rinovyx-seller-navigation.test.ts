@@ -28,7 +28,7 @@ describe("RINOVYX seller navigation", () => {
   it("uses accessible decorative icons and replaces the menu with grouped navigation", () => {
     expect(navigation).toContain('icon.setAttribute("aria-hidden", "true")');
     expect(navigation).toContain('nav.replaceChildren(...navGroups)');
-    expect(navigation).toContain('section.className = "seller-nav-group"');
+    expect(navigation).toContain('create("div", "seller-nav-group")');
   });
 
   it("keeps the expanded navigation scrollable on desktop and mobile", () => {
