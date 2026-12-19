@@ -1,4 +1,4 @@
-# Rina Local Model: Zero-Incremental-Cost Readiness Runbook
+# Rina Provider Readiness Runbook — Local and Hooshvana
 
 Status: prepared for a future local smoke test; no model provider is approved or activated.
 
@@ -85,3 +85,27 @@ If an approved smoke test is eventually run, record the machine, runtime version
 - Do not connect a Google Cloud-hosted model to the RINOVYX V1 provider.
 - Do not enable conversation, provider credentials, or a provider budget without separate Founder approval.
 - A passing smoke test does not make Rina production-ready. Provider-budget configuration, full CI, security review and authenticated end-to-end tests remain separate acceptance gates.
+
+
+## Hooshvana provider preparation (2026-12-19)
+
+The selected gateway for the first paid pilot is Hooshvana, using its OpenAI-compatible endpoint:
+
+- Base URL: `https://hooshvana.ir/api/v1`
+- Candidate model for cost-controlled tool-use evaluation: `openai/gpt-oss-120b`
+- Authentication: server-side Bearer API key only; never expose it to browser code, commit it, or paste it into chat.
+- Billing: pay-as-you-go wallet; no monthly subscription is required according to the provider's current pricing page.
+- Current listed candidate price: 30,524 toman / 1M input tokens and 122,094 toman / 1M output tokens, excluding tax. Prices can change; re-check before purchase and before writing the versioned budget policy.
+
+The repository now permits this exact HTTPS host and path only when the deployment mode is explicitly `private-staging`. The conversation feature still defaults to disabled. Local development remains loopback-only. Arbitrary remote hosts remain rejected.
+
+Do not enable the provider yet. Before activation, the following are still required:
+
+1. Founder purchases a small initial wallet balance and supplies the API key only through the Render private environment/secret store.
+2. Confirm actual Hooshvana response headers and usage fields against a non-sensitive test prompt, including tool-call round trips and model identifier acceptance.
+3. Confirm the ledger's currency/minor-unit convention and convert the provider's Toman price into the ledger's exact stored unit. Do not assume Toman equals the database minor unit.
+4. Configure the durable AI budget policy with a verified price version, per-request token ceilings, per-store active reservation limit, and daily/monthly hard caps. The migration intentionally seeds this policy disabled.
+5. Test insufficient balance, provider timeout/UNKNOWN_OUTCOME, duplicate idempotency key, budget exhaustion, tenant isolation and tool-call validation.
+6. Keep `RINOVYX_RINA_CONVERSATION_ENABLED=false` until all gates pass and the founder explicitly approves activation.
+
+The candidate model is not yet certified for Persian quality or reliable function calling in Rina. A successful HTTP response alone is not acceptance.
