@@ -88,13 +88,14 @@ describe("HTTP foundation", () => {
     expect(response.headers["x-frame-options"]).toBe("DENY");
     expect(response.headers["content-security-policy"]).toContain("default-src 'self'");
     expect(response.text).toContain('<html lang="fa" dir="rtl">');
-    expect(response.text).toContain("بیا یه دور تو");
+    expect(response.text).toContain("بازارچه <em>دوست‌داشتنی</em> رینوویکس");
     expect(response.text).toContain("بازارچه");
     expect(response.text).toContain("بازارچه آنلاین برای کسب‌وکارهای کوچک و خانگی");
+    expect(response.text).toContain("از سازنده‌ها و فروشنده‌های مستقل حمایت کن.");
     expect(response.text).toContain("/assets/rinovyx-official-logo.webp");
     expect(response.text).toContain("مربا و خوراکی خونگی");
     expect(response.text).toContain("شیرینی و نون خونگی");
-    expect(response.text).toContain("منم می‌خوام یه غرفه داشته باشم");
+    expect(response.text).toContain("منم غرفه دارم");
     expect(response.text).toContain("یه عنوان و متن خوشگل‌تر");
     expect(response.text).toContain("متن رو خودت می‌بینی و هر وقت خواستی");
     expect(response.text).not.toContain("عکس محصولتو مرتب و خوش‌رنگ می‌کنه");
@@ -129,7 +130,7 @@ describe("HTTP foundation", () => {
     expect(seller.text).toContain("داشبورد فروشگاه");
     expect(seller.text).toContain('id="auth-entry"');
     expect(marketplace.status).toBe(200);
-    expect(marketplace.text).toContain("بیا یه دور تو");
+    expect(marketplace.text).toContain("بازارچه <em>دوست‌داشتنی</em> رینوویکس");
   });
 
 
