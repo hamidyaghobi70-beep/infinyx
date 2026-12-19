@@ -31,6 +31,7 @@ export const TENANT_PERMISSIONS = [
   "product.delete",
   "order.read",
   "order.buyer_contact.read",
+  "order.shipping_details.read",
   "order.create",
   "order.update",
   "order.cancel",
@@ -85,6 +86,7 @@ const MANAGER_PERMISSIONS: readonly TenantPermission[] = [
   "order.update",
   "order.cancel",
   "order.buyer_contact.read",
+  "order.shipping_details.read",
   "marketing.manage",
   "sales.reply.suggest",
   "commission.read",
@@ -130,6 +132,7 @@ export interface TenantUiCapabilities {
   readonly canUpdateOrders: boolean;
   readonly canCancelOrders: boolean;
   readonly canReadBuyerContact: boolean;
+  readonly canReadBuyerShippingDetails: boolean;
   readonly canManageFollowUps: boolean;
   readonly canReadMarketing: boolean;
   readonly canManageMarketing: boolean;
@@ -161,6 +164,7 @@ export function getTenantUiCapabilities(role: TenantRole): Readonly<TenantUiCapa
     canUpdateOrders: allows("order.update"),
     canCancelOrders: allows("order.cancel"),
     canReadBuyerContact: allows("order.buyer_contact.read"),
+    canReadBuyerShippingDetails: allows("order.shipping_details.read"),
     canManageFollowUps: allows("customer.followup.manage"),
     canReadMarketing: allows("marketing.read"),
     canManageMarketing: allows("marketing.manage"),
