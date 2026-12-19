@@ -66,7 +66,7 @@ RINOVYX provides marketplace discovery, storefront and product presentation, mar
 
 Buyer and seller agree directly on the delivery method, delivery cost, collection option, product payment method and payment timing. Lawful arrangements may include postal/courier delivery, in-person collection, online payment, bank transfer, cash or payment at handover; no single method is mandatory in the product policy. The seller must disclose final price, availability, delivery/collection terms and cancellation/return conditions before the buyer commits. RINOVYX does not receive, process, hold or refund buyer purchase funds and does not book carriers or coordinate handover.
 
-The current public order-intent form is a delivery-address flow and its payment-on-handover copy must not be mistaken for the universal V1 payment policy. Before V1 acceptance, either align the form and API with the seller's selected lawful arrangements or explicitly limit that particular form to delivery requests while keeping any pickup/payment alternatives clearly documented. An order intent or chat is not proof of a completed sale.
+The current public order-intent form is a specific delivery-request flow: it requires a delivery address, discloses buyer-paid delivery, and currently asks the buyer to pay the seller at handover. This is one supported arrangement, not a universal V1 rule. If a seller offers in-person collection or another lawful payment arrangement, it must be agreed directly between the parties outside this form; the platform must not imply that the form supports those alternatives. An order intent or chat is not proof of a completed sale.
 
 ## V1 sale reporting and buyer corroboration
 
