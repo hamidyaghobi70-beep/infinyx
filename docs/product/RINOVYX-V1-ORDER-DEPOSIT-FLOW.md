@@ -13,6 +13,8 @@
 - The deposit amount is calculated from the selected product price and its applicable agreed rate: `deposit = product price × agreed rate`.
 - The deposit is received by RINOVYX and represents the platform's agreed share under the separate commercial agreement with the seller. The seller does not separately remit that same commission after the sale.
 - The seller receives the remaining product price directly from the buyer when the product is delivered.
+- The seller's accepted order must reach the buyer within a maximum of 72 hours from seller acceptance. Faster same-day delivery is encouraged; 72 hours is the ceiling, not a target waiting period.
+- Delivery method and any delivery charge are arranged directly between buyer and seller. The buyer bears delivery cost; RINOVYX does not collect, calculate, or administer it.
 - Buyer-facing wording should call the amount **«بیعانه ثبت سفارش»**. Do not expose the internal seller commission calculation or commercial agreement to buyers as a routine part of the checkout. Buyer-facing information must still accurately show the deposit amount, the payment recipient, and applicable refund/cancellation terms; do not misrepresent the nature or conditions of the payment.
 - Product rates and seller terms must be versioned. Rate changes apply prospectively after notice and acceptance of the updated agreement, not retroactively.
 
@@ -28,13 +30,13 @@
 
 ## 3. Buyer purchase flow
 
-1. Buyer browses the store/product. Seller's phone number is hidden before a successfully paid and recorded order.
+1. Buyer browses the store/product. Seller's phone number and address are hidden before the seller accepts the paid order.
 2. Buyer presses the explicit **«خرید»** action. No order is created merely by viewing a product.
-3. System calculates and displays the deposit for the selected product before payment.
+3. System calculates and displays the deposit for the selected product before payment. Directly below the amount, show this exact buyer-facing reassurance: **«مبلغ بیعانه نزد RINOVYX محفوظ است. در صورت لغو معامله و انجام‌نشدن خرید، مبلغ بیعانه به خریدار مسترد می‌شود.»** The displayed amount must be the actual calculated deposit, not a placeholder.
 4. Buyer transfers the deposit to the designated RINOVYX Bank Melli account/card and submits the transfer reference/evidence.
 5. The payment is reconciled/verified. Until then, the purchase intent is not a confirmed paid order.
 6. Once payment is verified, create the order, record the buyer/store/product/time/payment event, and notify the seller.
-7. After verified payment and order creation, reveal the seller's contact number to that buyer within that order only. Do not expose it to other visitors or unrelated users. Enforce this access rule at API/database authorization level, not only in the UI.
+7. After verified payment and order creation, notify the seller. Reveal the seller's contact number and address to that buyer within that order only after the seller explicitly accepts the order and starts preparation. Do not expose them to other visitors or unrelated users. Enforce this access rule at API/database authorization level, not only in the UI.
 8. Seller receives the remaining product price directly from the buyer upon delivery.
 
 ## 4. Seller notifications and acknowledgement
