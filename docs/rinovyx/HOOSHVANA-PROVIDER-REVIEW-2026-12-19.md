@@ -8,15 +8,18 @@ Status: research snapshot only. No provider is activated, no key is stored, and 
 - API model catalogue and pricing units: https://hooshvana.ir/docs/api/models
 - Chat completions and tool-call response contract: https://hooshvana.ir/docs/api/chat-completions
 
-## Current pricing observations
-The live pricing page currently lists:
-- `openai/gpt-6-luna`: 33,915 toman input / 169,575 toman output per 1M tokens.
-- `openai/gpt-6.2-sol`: 678,300 toman input / 3,391,500 toman output per 1M tokens.
-- `openai/gpt-6.2-astra`: 2,713,200 toman input / 13,566,000 toman output per 1M tokens.
-- `deepseek/deepseek-v4-flash`: 30,524 toman input / 61,047 toman output per 1M tokens.
-Prices are a dated observation, exclude VAT according to the pricing page, and can change with the provider's exchange-rate basis. Do not treat these values as permanent configuration.
+## Final V1 model selection for first staging purchase
 
-The earlier `openai/gpt-oss-120b` candidate and its previously observed rate must not be treated as the current default without checking the live catalogue again. No final model is approved by this note.
+Selected model: `deepseek/deepseek-v4.1-flash` (DeepSeek V4.1 Flash).
+
+The current Hooshvana model catalogue describes this model as a fast, low-cost model with approximately one-million-token context, image input, tool calling, JSON output and reasoning. Hooshvana currently rates its Persian quality 4/5. This combination is the strongest cost/feature fit found for Rina's V1 workflow: Persian seller conversation, reading the seller's catalog through constrained tools, marketing planning and draft generation.
+
+Catalogue snapshot observed 2026-12-19:
+- Input: approximately 16,868 toman per 1M tokens.
+- Output: approximately 161,935 toman per 1M tokens.
+- Prices exclude VAT and can change. Re-check the live model catalogue immediately before wallet top-up and budget configuration.
+
+The earlier `openai/gpt-oss-120b` candidate is superseded. Do not purchase a different model for Rina V1 unless the selected model is unavailable or fails the bounded staging acceptance test. This selection is a procurement recommendation; Persian quality and tool calling must still pass the actual Rina integration test before activation.
 
 ## Currency and integer accounting
 The application cost calculator stores integer currency minor units per million tokens. Hooshvana's model catalogue distinguishes:
@@ -24,7 +27,7 @@ The application cost calculator stores integer currency minor units per million 
 - `pricing.toman.input_per_million` / `pricing.toman.output_per_million`: toman per million tokens.
 - `x-hooshvana-cost-rial`: provider-reported cost in rial.
 
-For an IRR ledger snapshot, persist the rial values (integer IRR) as the integer minor-unit values; do not copy the toman display values into an IRR column. If a reviewed provider response supplies only toman, convert toman to rial by multiplying by 10 using integer arithmetic before persistence. Keep source values, source timestamp, provider/model, pricing version, and evidence together. Never use floating-point arithmetic for monetary conversion.
+Hooshvana documents `pricing.input_per_million` and `pricing.output_per_million` as IRR per million tokens, and `pricing.toman.*` as toman values actually deducted from the wallet. It also documents `x-hooshvana-cost-rial` as the provider-reported cost header. The current RINOVYX cost ledger uses integer minor units with an ISO currency code: for an IRR ledger snapshot, store the documented IRR amount as integer IRR; if the provider response supplies only the toman wallet amount, multiply by 10 using integer arithmetic before storing as IRR. Preserve the original toman value, converted IRR value, source timestamp, provider/model, pricing version, and evidence together. Never use floating-point arithmetic for monetary conversion.
 
 ## Activation gates
 1. Keep Rina disabled by default.
@@ -36,4 +39,4 @@ For an IRR ledger snapshot, persist the rial values (integer IRR) as the integer
 7. Do not enable production or customer-facing paid AI until tests and budget controls pass and the founder separately approves activation.
 
 ## Decision
-Hooshvana remains the selected integration target, not an activated service. The current model choice remains open pending tool-call and Persian-quality verification. This document does not authorize purchase, secret insertion, provider dispatch, budget enablement, deployment, merge, or release.
+Hooshvana remains the selected integration target, not an activated service. The selected V1 model for first staging purchase is `deepseek/deepseek-v4.1-flash`; production activation remains blocked pending live Persian-quality, tool-call, budget and reconciliation tests. This document does not authorize purchase, secret insertion, provider dispatch, budget enablement, deployment, merge, or release.
