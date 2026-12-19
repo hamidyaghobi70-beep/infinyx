@@ -74,7 +74,7 @@ exports.down = (pgm) => {
          OR normalized_name IS NULL OR char_length(normalized_name) NOT BETWEEN 1 AND 160
          OR normalized_name ~ '[[:cntrl:]]'
          OR normalized_email IS NULL OR char_length(normalized_email) NOT BETWEEN 5 AND 320
-         OR normalized_email !~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+  `);
+         OR normalized_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+  `);
 };
 
 exports.down = (pgm) => {
