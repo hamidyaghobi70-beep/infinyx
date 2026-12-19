@@ -68,6 +68,8 @@ Buyer and seller agree directly on the delivery method, delivery cost, collectio
 
 The current public order-intent form is a specific delivery-request flow: it requires a delivery address, discloses buyer-paid delivery, and currently asks the buyer to pay the seller at handover. This is one supported arrangement, not a universal V1 rule. If a seller offers in-person collection or another lawful payment arrangement, it must be agreed directly between the parties outside this form; the platform must not imply that the form supports those alternatives. An order intent or chat is not proof of a completed sale.
 
+Direct seller order requests are available only when the buyer enters through that store's active, single-use `seller_social` tracked link. The public storefront remains browseable from marketplace discovery or its plain URL, but the direct order form stays hidden and the API rejects submission without valid proof. The proof is short-lived, tenant-bound, single-use and consumed atomically with order creation. Invalid, expired, disabled, replayed or non-`seller_social` proofs fail closed. Buyers who arrive from marketplace discovery or an unknown source must ask the seller for the store's tracked social link; RINOVYX does not disclose their contact details to the seller through this flow.
+
 ## V1 sale reporting and buyer corroboration
 
 The seller's completed-sale report and the buyer's optional purchase confirmation are separate, timestamped events. A report should identify the seller/store, product, quantity, gross amount, sale time and relevant order/reference where available. A buyer confirmation must not decrement stock again. A mismatch is preserved and flagged; neither event is silently overwritten to force a match.
