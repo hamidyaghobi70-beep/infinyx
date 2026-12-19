@@ -65,7 +65,8 @@ try {
           baseUrl: requiredRuntimeValue(config.RINOVYX_RINA_PROVIDER_BASE_URL, "RINOVYX_RINA_PROVIDER_BASE_URL"),
           apiKey: requiredRuntimeValue(config.RINOVYX_RINA_PROVIDER_API_KEY, "RINOVYX_RINA_PROVIDER_API_KEY"),
           model: requiredRuntimeValue(config.RINOVYX_RINA_PROVIDER_MODEL, "RINOVYX_RINA_PROVIDER_MODEL"),
-          timeoutMs: config.RINOVYX_RINA_PROVIDER_TIMEOUT_MS
+          timeoutMs: config.RINOVYX_RINA_PROVIDER_TIMEOUT_MS,
+          allowHooshvanaHttps: config.RINOVYX_DEPLOYMENT_ENV === "private-staging"
         }))
       : undefined;
     apiApp = await createRinovyxAuthenticatedApiApp({
