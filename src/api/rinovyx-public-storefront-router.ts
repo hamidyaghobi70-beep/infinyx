@@ -880,5 +880,36 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     }).catch(() => response.status(409).json({ error: "receipt_confirmation_not_ready" }));
   });
 
+  // Cross-store public catalogue. This endpoint exposes only fields returned by the
+  // narrowly-scoped database function; it never accepts a tenant identifier.
+  router.get("/api/public/marketplace/catalogue", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=60");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    if (!isRinovyxBaseHost(request, process.env.RINOVYX_BASE_DOMAIN)) {
+      response.status(404).json({ error: "marketplace_catalogue_not_found" });
+      return;
+    }
+    const rawSearch = request.query.q;
+    const rawCategory = request.query.category;
+    const rawLimit = request.query.limit;
+    const rawOffset = request.query.offset;
+    const search = typeof rawSearch === "string" ? rawSearch.trim() : "";
+    const category = typeof rawCategory === "string" ? rawCategory.trim() : "";
+    const limit = typeof rawLimit === "string" && /^[0-9]{1,3}$/u.test(rawLimit) ? Number(rawLimit) : 24;
+    const offset = typeof rawOffset === "string" && /^[0-9]{1,7}$/u.test(rawOffset) ? Number(rawOffset) : 0;
+    if (search.length > 100 || category.length > 64 ||
+        !Number.isInteger(limit) || limit < 1 || limit > 48 ||
+        !Number.isSafeInteger(offset) || offset < 0 || offset > 1000000) {
+      response.status(400).json({ error: "invalid_marketplace_catalogue_query" });
+      return;
+    }
+    void pool.query<{ catalogue: Record<string, unknown> | null }>(
+      "SELECT public.rinovyx_get_public_marketplace_catalogue($1, $2, $3, $4) AS catalogue",
+      [search || null, category || null, limit, offset]
+    ).then(result => {
+      response.status(200).json(result.rows[0]?.catalogue ?? { items: [], total: 0, limit, offset });
+    }).catch(() => response.status(503).json({ error: "marketplace_catalogue_unavailable" }));
+  });
+
   return router;
 }
