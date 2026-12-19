@@ -77,36 +77,34 @@ describe("HTTP foundation", () => {
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
   });
 
-  it("serves the RINOVYX private alpha dashboard at the root path", async () => {
+  it("serves the public Persian marketplace at the root path with browser security headers", async () => {
     const response = await request(app).get("/");
 
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toContain("text/html");
-    expect(response.text).toContain("RINOVYX");
-    expect(response.text).toContain("--rinovyx-cyan:#12d9ff");
-    expect(response.text).toContain("--rinovyx-purple:#6b4eff");
-    expect(response.text).toContain(".brand strong{color:#fff!important");
-    expect(response.text).toContain(".action-button{");
-    expect(response.text).toContain("color:#050607!important;font-weight:800!important");
-    expect(response.text).toContain(".seller-help-panel{background:#000!important;color:#fff!important}");
-    expect(response.text).toContain(".section-head h2");
-    expect(response.text).toContain("prefers-reduced-motion:reduce");
-    expect(response.text).toContain(".nav-label");
-    expect(response.text).toContain(".notice b");
-    expect(response.text).toContain(".stat-label");
-    expect(response.text).toContain(".mvp-row-actions button");
-    expect(response.text).toContain("--rinovyx-black:#050607");
-    expect(response.text).toContain("داشبورد فروشگاه");
-    expect(response.text).toContain('id="auth-entry"');
-    expect(response.text).toContain('href="/auth/login"');
-    expect(response.text).toContain('id="seller-quickstart"');
-    expect(response.text).toContain('id="workspace-onboarding"');
-    expect(response.text).toContain('id="product-workflow"');
-    expect(response.text).toContain('id="seller-help-panel"');
-    expect(response.text).toContain('id="seller-help-open"');
-    expect(response.text).toContain("راهنمای پنل");
-    expect(response.text).toContain("بارگذاری تصویر محصول از مسیر امن API فعال نشده");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(response.headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+    expect(response.headers["x-frame-options"]).toBe("DENY");
+    expect(response.headers["content-security-policy"]).toContain("default-src 'self'");
+    expect(response.text).toContain('<html lang="fa" dir="rtl">');
+    expect(response.text).toContain("بیا یه دور تو");
+    expect(response.text).toContain("بازارچه");
+    expect(response.text).toContain('href="/seller"');
+    expect(response.text).not.toContain("قیمت ساختگی");
     expect(response.headers["x-powered-by"]).toBeUndefined();
+  });
+
+  it("serves the seller dashboard separately and provides an explicit marketplace route", async () => {
+    const [seller, marketplace] = await Promise.all([
+      request(app).get("/seller"),
+      request(app).get("/marketplace")
+    ]);
+    expect(seller.status).toBe(200);
+    expect(seller.text).toContain("داشبورد فروشگاه");
+    expect(seller.text).toContain('id="auth-entry"');
+    expect(marketplace.status).toBe(200);
+    expect(marketplace.text).toContain("بیا یه دور تو");
   });
 
 
