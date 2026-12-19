@@ -271,17 +271,13 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     expect(storedContact.rows[0]!.buyer_name_ciphertext).not.toContain("Synthetic Buyer");
     expect(storedContact.rows[0]!.buyer_phone_ciphertext).toMatch(/^v1[.]/u);
 
-    const sellerContact = await request(app)
+    const sellerContactBeforeConfirmation = await request(app)
       .get(`/store/orders/${orderId}/buyer-contact`)
       .query({ tenantId });
-    // A valid, single-use seller-social proof establishes the acquisition evidence
-    // required before the seller can receive the buyer's explicitly shared contact.
-    expect(sellerContact.status, JSON.stringify(sellerContact.body)).toBe(200);
-    expect(sellerContact.body.buyerContact).toMatchObject({
-      name: "Synthetic Buyer",
-      phone: "+989120000001"
-    });
-    expect(sellerContact.headers["cache-control"]).toBe("no-store");
+    // Even valid seller-social provenance and buyer consent do not disclose
+    // private contact while the order remains a draft.
+    expect(sellerContactBeforeConfirmation.status).toBe(404);
+    expect(sellerContactBeforeConfirmation.body).toEqual({ error: "buyer_contact_not_available" });
 
     // A genuine seller-owned referral proof is issued by the server and must
     // be consumed before the immutable order snapshot is written.
@@ -340,14 +336,11 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     expect(consumedProof.rows[0]!.consumed_at).not.toBeNull();
     expect(consumedProof.rows[0]!.consumed_order_id).toBe(referredOrderId);
 
-    const referredContact = await request(app)
+    const referredContactBeforeConfirmation = await request(app)
       .get(`/store/orders/${referredOrderId}/buyer-contact`)
       .query({ tenantId });
-    expect(referredContact.status).toBe(200);
-    expect(referredContact.body.buyerContact).toMatchObject({
-      name: "Verified Referral Buyer",
-      phone: "+989120000002"
-    });
+    expect(referredContactBeforeConfirmation.status).toBe(404);
+    expect(referredContactBeforeConfirmation.body).toEqual({ error: "buyer_contact_not_available" });
 
     const replayedProofIntent = await request(app)
       .post("/api/public/storefront/orders")
@@ -403,6 +396,16 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       .send({ confirmSubtotalOnly: true });
     expect(confirm.status).toBe(200);
     expect(confirm.body.status).toBe("confirmed");
+
+    const sellerContactAfterConfirmation = await request(app)
+      .get(`/store/orders/${orderId}/buyer-contact`)
+      .query({ tenantId });
+    expect(sellerContactAfterConfirmation.status, JSON.stringify(sellerContactAfterConfirmation.body)).toBe(200);
+    expect(sellerContactAfterConfirmation.body.buyerContact).toMatchObject({
+      name: "Synthetic Buyer",
+      phone: "+989120000001"
+    });
+    expect(sellerContactAfterConfirmation.headers["cache-control"]).toBe("no-store");
 
     const preparation = await request(app)
       .post(`/store/orders/${orderId}/fulfillment/advance`)
