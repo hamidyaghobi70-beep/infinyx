@@ -50,8 +50,8 @@ body:has(.layout){
 /* Public marketplace — colourful neighbourhood bazaar, not a software dashboard. */
 body.marketplace-page{
   background:
-    radial-gradient(circle at 8% 12%,rgba(255,211,78,.30),transparent 24%),
-    radial-gradient(circle at 95% 18%,rgba(233,76,168,.18),transparent 24%),
+    radial-gradient(circle at 8% 12%,rgba(255,211,78,.42),transparent 24%),
+    radial-gradient(circle at 95% 18%,rgba(233,76,168,.30),transparent 24%),
     linear-gradient(180deg,#fff9ed,#fffdf8 48%,#fff5e8)!important;
   color:#30213b!important;
 }
@@ -61,7 +61,7 @@ body.marketplace-page .brand b{color:#42245f!important}
 body.marketplace-page .brand small{color:#9a668e!important}
 body.marketplace-page .seller,
 body.marketplace-page .primary,
-body.marketplace-page .category-chipegory-chip.selected{
+body.marketplace-page .category-chip.selected{
   background:linear-gradient(110deg,#7438d5,#e94ca8)!important;
   border-color:rgba(255,255,255,.7)!important;color:#fff!important;
   box-shadow:0 6px 16px rgba(179,76,174,.22)!important;
