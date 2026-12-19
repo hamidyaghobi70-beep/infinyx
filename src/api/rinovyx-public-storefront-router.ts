@@ -396,7 +396,10 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         response.status(404).json({ error: "storefront_not_found" });
         return;
       }
-      const { publicBusinessEmail: _email, publicBusinessPhone: _phone, websiteUrl: _website, ...publicStorefront } = storefront;
+      const publicStorefront = { ...storefront };
+      delete publicStorefront.publicBusinessEmail;
+      delete publicStorefront.publicBusinessPhone;
+      delete publicStorefront.websiteUrl;
       response.status(200).json({ storefront: publicStorefront });
     }).catch(() => {
       response.status(503).json({ error: "storefront_unavailable" });
