@@ -221,3 +221,17 @@ The seller panel now exposes the existing immutable direct-payment attestation A
 
 Buyer purchase confirmation is not implemented in the direct-settlement order-intent flow. Migration 079 explicitly does not issue buyer receipt/access tokens. Recommendation: do not build an insecure order-ID-only endpoint; defer tokenized buyer confirmation from the 10-store pilot unless the founder decides it is a launch requirement. If required, design token issuance, secure delivery, revocation, buyer authorization and append-only confirmation as a separate reviewed slice.
 
+
+
+### Trusted referral link and buyer-contact gate — 2026-12-19
+
+The seller panel already supports creation of a trusted `store` growth link on the `seller_social` channel. The seller onboarding copy and checklist now direct sellers to share this tracked link, while labeling the plain storefront address separately. The tracked URL carries `rvx_ref`; the storefront obtains a short-lived single-use proof independently of analytics consent, and migration 084 consumes it atomically with order creation.
+
+A critical end-to-end boundary remains: migration 083 permits seller access to buyer contact details only when the immutable order provenance proves seller-owned acquisition. Orders from a plain storefront URL, marketplace discovery, unknown source, or absent/invalid referral proof remain mediated and do not expose buyer contact. The public order form is currently visible regardless of proof and asks for contact-sharing consent, so an untracked/marketplace-origin request can be recorded without giving the seller the contact needed to fulfill it.
+
+Do not bypass migration 083 or broaden contact disclosure silently. Before public pilot acceptance, choose and implement one of these product paths:
+1. Restrict the direct seller-contact order-intent form to valid seller-owned tracked referrals, with clear buyer-facing messaging and server-side enforcement; or
+2. Build a separate RINOVYX-mediated communication/order-update path for platform, AI-agent and unknown provenance, without disclosing buyer private contact to the seller.
+
+This is a privacy and transaction-flow blocker, not merely a copy issue. The current panel's tracked-link guidance is a mitigation, not proof that the buyer-contact flow is complete.
+
