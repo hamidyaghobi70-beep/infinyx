@@ -2,9 +2,9 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const migration = require("../../migrations/101_rinovyx_require_seller_social_referral_for_direct_orders.cjs");
+const migration = require("../../migrations/106_rinovyx_require_seller_social_referral_for_direct_orders.cjs");
 
-describe("RINOVYX seller-social direct-order gate migration 101", () => {
+describe("RINOVYX seller-social direct-order gate migration 106", () => {
   function sqlText(): string {
     const statements: string[] = [];
     migration.up({ sql: (statement: string) => statements.push(statement) });
