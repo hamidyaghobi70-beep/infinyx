@@ -363,20 +363,12 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
         shareContactWithSeller: true,
         attributionProof: issuedProof.body.proof
       });
-    expect(replayedProofIntent.status).toBe(201);
-    const replayedOrderId = String(replayedProofIntent.body.orderId);
-    const replayedSnapshot = await admin.query(
-      `SELECT acquisition_class_snapshot
-         FROM orders
-        WHERE tenant_id = $1 AND order_id = $2::uuid`,
-      [tenantId, replayedOrderId]
-    );
-    expect(replayedSnapshot.rows).toEqual([{ acquisition_class_snapshot: "unknown" }]);
-    const replayedContact = await request(app)
-      .get(`/store/orders/${replayedOrderId}/buyer-contact`)
-      .query({ tenantId });
-    expect(replayedContact.status).toBe(404);
-    expect(replayedContact.body).toEqual({ error: "buyer_contact_not_available" });
+    // A consumed proof must fail closed: replay cannot create an order or
+    // silently downgrade the order's acquisition provenance to unknown.
+    expect(replayedProofIntent.status).toBe(403);
+    expect(replayedProofIntent.body).toEqual({
+      error: "seller_social_referral_invalid_or_expired"
+    });
 
     const legacyReceipt = await request(app)
       .post("/api/public/storefront/orders/receipt-evidence")
