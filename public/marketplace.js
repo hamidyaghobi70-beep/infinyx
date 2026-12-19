@@ -205,7 +205,7 @@
             image.src="/api/public/marketplace/stores/"+encodeURIComponent(item.storeSlug)+"/products/"+encodeURIComponent(item.productId)+"/image";
             image.alt=String(item.name||"تصویر محصول");
             image.loading="lazy";image.decoding="async";
-            image.addEventListener("error",function(){image.remove();photo.appendChild(node("span","photo-fallback","🛍️"));},{once:true});
+            image.addEventListener("error",function(){image.remove();photo.appendChild(node("span","photo-fallback",fallbackEmoji(item.categoryCode)));},{once:true});
             photo.appendChild(image);
             card.appendChild(photo);
             var body=node("div","buyer-chat-product-body");
