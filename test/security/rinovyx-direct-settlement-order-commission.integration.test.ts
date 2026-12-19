@@ -279,6 +279,12 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     expect(sellerContactBeforeConfirmation.status).toBe(404);
     expect(sellerContactBeforeConfirmation.body).toEqual({ error: "buyer_contact_not_available" });
 
+    const shippingBeforeConfirmation = await request(app)
+      .get(`/store/orders/${orderId}/shipping-details`)
+      .query({ tenantId });
+    expect(shippingBeforeConfirmation.status).toBe(404);
+    expect(shippingBeforeConfirmation.body).toEqual({ error: "buyer_shipping_details_not_available" });
+
     // A genuine seller-owned referral proof is issued by the server and must
     // be consumed before the immutable order snapshot is written.
     const growthLinkId = randomUUID();
@@ -406,6 +412,17 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       phone: "+989120000001"
     });
     expect(sellerContactAfterConfirmation.headers["cache-control"]).toBe("no-store");
+
+    const shippingAfterConfirmation = await request(app)
+      .get(`/store/orders/${orderId}/shipping-details`)
+      .query({ tenantId });
+    expect(shippingAfterConfirmation.status, JSON.stringify(shippingAfterConfirmation.body)).toBe(200);
+    expect(shippingAfterConfirmation.body.shippingDetails).toMatchObject({
+      name: "Synthetic Buyer",
+      phone: "+989120000001",
+      address: "خیابان نمونه، پلاک ۱۲"
+    });
+    expect(shippingAfterConfirmation.headers["cache-control"]).toBe("no-store");
 
     const preparation = await request(app)
       .post(`/store/orders/${orderId}/fulfillment/advance`)
