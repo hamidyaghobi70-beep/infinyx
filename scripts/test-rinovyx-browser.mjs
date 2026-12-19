@@ -531,6 +531,7 @@ try {
     await page.locator("#product-form [name=categoryCode]").selectOption("apparel");
     await page.locator("#product-form button[type=submit]").click();
     await page.getByText("با موفقیت ثبت شد.").first().waitFor();
+    await page.locator("#seller-primary-nav a[href=\"#product-workflow\"]").click();
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
     assert.equal(test.apiState.products.length, 1);
 
@@ -704,12 +705,14 @@ try {
     ];
     await page.goto(origin);
     await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await page.locator("#seller-primary-nav a[href=\"#product-workflow\"]").click();
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
 
     await page.locator("#product-list").getByRole("button", { name: "بایگانی" }).click();
     await page.locator("#product-list").getByText("محصولی ثبت نشده است").waitFor();
     assert.equal(apiState.products.length, 0);
 
+    await page.locator("#seller-primary-nav a[href=\"#customer-workflow\"]").click();
     await page.locator("#customer-list").getByRole("button", { name: "تبدیل به مشتری" }).click();
     await page.locator("#customer-list").getByText("سرنخ آزمایشی").waitFor();
     assert.equal(apiState.customers[0].recordType, "customer");
@@ -717,6 +720,7 @@ try {
     await page.locator("#customer-list").getByText("فرصت خرید و فروش یا مشتری ثبت نشده است").waitFor();
     assert.equal(apiState.customers.length, 0);
 
+    await page.locator("#seller-primary-nav a[href=\"#followup-workflow\"]").click();
     await page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).first().click();
     await page.locator("#followup-list").getByText("پیگیری تکمیل").waitFor({ state: "detached" });
     await page.locator("#followup-list").getByText("پیگیری لغو").waitFor();
@@ -725,6 +729,7 @@ try {
     await page.getByText("پیگیری بازی وجود ندارد").waitFor();
     assert.equal(apiState.followUps[1].status, "cancelled");
 
+    await page.locator("#seller-primary-nav a[href=\"#order-workflow\"]").click();
     await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).first().click();
     await page.locator("#order-list").getByRole("button", { name: "شروع آماده‌سازی" }).waitFor();
     assert.equal(apiState.orders[0].status, "confirmed");
@@ -783,12 +788,14 @@ try {
     ];
     await page.goto(origin);
     await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await page.locator("#seller-primary-nav a[href=\"#product-workflow\"]").click();
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
 
     await page.locator("#product-list").getByRole("button", { name: "بایگانی" }).click();
     await page.getByText("محصولی ثبت نشده است").waitFor();
     assert.equal(apiState.products.length, 0);
 
+    await page.locator("#seller-primary-nav a[href=\"#customer-workflow\"]").click();
     await page.locator("#customer-list").getByRole("button", { name: "تبدیل به مشتری" }).click();
     await page.locator("#customer-list").getByText("سرنخ آزمایشی").waitFor();
     assert.equal(apiState.customers[0].recordType, "customer");
@@ -796,6 +803,7 @@ try {
     await page.getByText("فرصت خرید و فروش یا مشتری ثبت نشده است").waitFor();
     assert.equal(apiState.customers.length, 0);
 
+    await page.locator("#seller-primary-nav a[href=\"#followup-workflow\"]").click();
     await page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).first().click();
     await page.locator("#followup-list").getByText("پیگیری تکمیل").waitFor({ state: "detached" });
     await page.locator("#followup-list").getByText("پیگیری لغو").waitFor();
@@ -804,6 +812,7 @@ try {
     await page.getByText("پیگیری بازی وجود ندارد").waitFor();
     assert.equal(apiState.followUps[1].status, "cancelled");
 
+    await page.locator("#seller-primary-nav a[href=\"#order-workflow\"]").click();
     await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).first().click();
     await page.locator("#order-list").getByRole("button", { name: "شروع آماده‌سازی" }).waitFor();
     assert.equal(apiState.orders[0].status, "confirmed");
@@ -833,6 +842,7 @@ try {
     const test = await newPage({ status: 200, body: { workspaces: [] } });
     await test.page.goto(origin);
     await test.page.getByText("فروشگاه فعالی برای این حساب پیدا نشد").waitFor();
+    await test.page.locator("#seller-primary-nav a[href=\"#workspace-onboarding\"]").click();
     assert.equal(await test.page.locator("#workspace-onboarding").isVisible(), true);
     assert.equal(await test.page.locator("#seller-quickstart").isVisible(), true);
     assert.equal(await test.page.locator("#seller-quickstart-action").getAttribute("href"), "#workspace-onboarding");
