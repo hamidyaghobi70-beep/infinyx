@@ -4,6 +4,8 @@ import type { AuthenticatedApiAppOptions } from "./authenticated-app.js";
 import { createAuthenticatedApiApp } from "./authenticated-app.js";
 import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-router.js";
 import { createRinovyxPublicStorefrontRouter } from "./rinovyx-public-storefront-router.js";
+import { createRinovyxBuyerAssistantRouter } from "./rinovyx-buyer-assistant-router.js";
+import type { RinovyxRinaLanguageProvider } from "../core/rinovyx-rina-conversation-runtime.js";
 import { createRinovyxBuyerOrderCaseRouter } from "./rinovyx-buyer-order-case-router.js";
 import { createRinovyxPublicAgenticApi } from "./rinovyx-public-agentic-api-router.js";
 import { createRinovyxAgenticApiKeyManagementRouter } from "./rinovyx-agentic-api-key-management-router.js";
@@ -44,6 +46,8 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
   readonly marketingRecoveryCapability?: RinovyxMarketingRecoveryCapabilityPort;
   /** Core-lifecycle-owned Rina multi-turn conversation capability. */
   readonly rinaConversationCapability?: RinovyxRinaConversationCapabilityPort;
+  /** Optional local-only provider shared by the anonymous public buyer assistant. */
+  readonly buyerAssistantProvider?: RinovyxRinaLanguageProvider;
 };
 
 /**
@@ -77,6 +81,7 @@ export async function createRinovyxAuthenticatedApiApp(
   router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();
   publicRouter.use(createRinovyxPublicStorefrontRouter(options.pool));
+  publicRouter.use(createRinovyxBuyerAssistantRouter(options.pool, options.buyerAssistantProvider));
   publicRouter.use(createRinovyxBuyerOrderCaseRouter(options.pool));
   const agenticPublicApi = options.publicAgenticApiEnabled === true
     ? createRinovyxPublicAgenticApi(options.pool, options.rateLimitHashKey)
