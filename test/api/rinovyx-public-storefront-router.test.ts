@@ -97,6 +97,11 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(200);
     expect(response.text).toContain("Atelier");
     expect(response.text).toContain("Handmade item");
+    expect(response.text).toContain("شاید چیزی که دنبالش بودی، توی یه فروشگاه دیگه منتظرته!");
+    expect(response.text).toContain("کشف فروشگاه‌های بازارچه");
+    expect(response.text).toContain('class="marketplace-art"');
+    expect(response.text).toContain('href="https://rinovyx.ir/marketplace"');
+    expect(response.text).toContain("هر ویترین، یه کشف تازه");
     expect(response.text).toContain("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image");
     expect(response.text).toContain("product-image");
     expect(response.text).toContain("خرید مستقیم از فروشنده");
