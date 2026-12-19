@@ -36,7 +36,11 @@
     if(value!==undefined)item.textContent=value;
     return item;
   }
-  function fallbackEmoji(category){\n    var icons={food_home_made:"🍯",decor_handicrafts_art:"🕯️",apparel_bags_shoes:"👜",jewelry_accessories:"💍",cosmetics_personal_care:"🧼",home_kitchen:"🍽️",toys_children:"🧸",books_stationery_cultural:"📚",tools_equipment_parts:"🧰",mobile_computer_electronics:"🎧"};\n    return icons[category]||"🎁";\n  }\n  function price(item){
+  function fallbackEmoji(category){
+    var icons={food_home_made:"🍯",decor_handicrafts_art:"🕯️",apparel_bags_shoes:"👜",jewelry_accessories:"💍",cosmetics_personal_care:"🧼",home_kitchen:"🍽️",toys_children:"🧸",books_stationery_cultural:"📚",tools_equipment_parts:"🧰",mobile_computer_electronics:"🎧"};
+    return icons[category]||"🎁";
+  }
+  function price(item){
     try{
       var minor=BigInt(item.priceMinorUnits||"0");
       var exponent=Number(item.currencyMinorUnitExponent||0);
@@ -84,7 +88,7 @@
         image.addEventListener("error",function(){image.remove();photo.appendChild(node("span","photo-fallback",fallbackEmoji(item.categoryCode)));},{once:true});
         photo.appendChild(image);
       }else{
-        photo.appendChild(node("span","photo-fallback","🛍️"));
+        photo.appendChild(node("span","photo-fallback",fallbackEmoji(item.categoryCode)));
       }
       photo.appendChild(node("span","tag",categoryLabels[item.categoryCode]||"محصول"));
       var body=node("div","pbody");
