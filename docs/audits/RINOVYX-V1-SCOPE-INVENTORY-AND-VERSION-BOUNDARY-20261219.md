@@ -125,3 +125,17 @@ A follow-up source review confirmed the following details beyond the initial sco
 - Verified existing: 50/100 capacity guard, published per-store rendering, product image delivery safeguards, direct-settlement order-intent flow, inventory reservation/release, and legacy receipt-flow rejection.
 - Still required before V1 acceptance: general marketplace catalogue discovery and filtering, stable product detail routes, official logo asset integration, seller sale-reporting and buyer corroboration aligned to the direct-settlement model, commission receivable/24-hour obligation UI, and suspension/dispute acceptance tests.
 - No database migration was run. No existing feature, migration, table, or record was deleted or disabled. No merge or deployment was performed.
+
+
+### CI finding and correction — 2026-12-19
+
+The first CI run on the prior head exposed three stale seller-panel asset tests that still requested the seller dashboard at `/`. Since the intentional V1 routing change moved the public marketplace to `/` and preserved the seller dashboard at `/seller`, those tests were asserting the pre-marketplace route contract. Updated all three dashboard-specific test requests to `/seller`; marketplace root coverage remains in `test/api/app.test.ts`. This is a test-contract correction, not a product behavior rollback.
+
+The prior CI run also reported:
+- PostgreSQL RLS integration: passed.
+- Historical migration upgrade: passed.
+- Dependency security audit: passed.
+- Ubuntu Node 22 full unit/API suite: failed only in the three stale seller-panel route assertions identified above (182 test files passed, 1 failed; 1,557 tests passed, 3 failed).
+- Other platform jobs were still in progress or had skipped downstream steps due to the Ubuntu failure.
+
+A fresh CI result for the corrected commit has not yet been observed. Do not mark the PR green until CI runs against the latest head and completes.
