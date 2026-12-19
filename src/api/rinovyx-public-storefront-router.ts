@@ -636,6 +636,11 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       items.push({ productId: item.productId, quantity: item.quantity });
     }
 
+    if (typeof value.attributionProof !== "string" || !/^[A-Za-z0-9_-]{43}$/u.test(value.attributionProof)) {
+      response.status(403).json({ error: "seller_social_referral_required" });
+      return;
+    }
+
     const normalized = {
       name: value.name,
       email: typeof value.email === "string" ? value.email : null,
@@ -664,10 +669,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       response.status(503).json({ error: "buyer_contact_encryption_unavailable" });
       return;
     }
-    const attributionProofDigest = typeof value.attributionProof === "string" &&
-      /^[A-Za-z0-9_-]{43}$/u.test(value.attributionProof)
-      ? createHash("sha256").update(value.attributionProof, "utf8").digest("hex")
-      : null;
+    const attributionProofDigest = createHash("sha256").update(value.attributionProof as string, "utf8").digest("hex");
     void pool.query<{ result: { orderId: string; replayed: boolean } }>(
       `SELECT public.rinovyx_submit_encrypted_direct_settlement_order_intent(
         $1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13
@@ -716,6 +718,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       if (code === "22023") response.status(400).json({ error: "invalid_order_intent" });
       else if (code === "23505") response.status(409).json({ error: "order_intent_idempotency_conflict" });
       else if (code === "23514") response.status(409).json({ error: "seller_direct_settlement_terms_not_accepted" });
+      else if (code === "42501") response.status(403).json({ error: "seller_social_referral_invalid_or_expired" });
       else if (code === "P0002") response.status(404).json({ error: "store_or_product_unavailable" });
       else if (code === "22003") response.status(422).json({ error: "order_intent_amount_out_of_range" });
       else response.status(503).json({ error: "order_intent_unavailable" });
