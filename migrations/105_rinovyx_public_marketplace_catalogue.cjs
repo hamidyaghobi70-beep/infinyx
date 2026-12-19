@@ -35,7 +35,7 @@ exports.up = pgm => {
         RAISE EXCEPTION 'Marketplace pagination is outside the permitted range' USING ERRCODE = '22023';
       END IF;
 
-      WITH visible_products AS (
+      WITH eligible_products AS (
         SELECT
           p.product_id,
           p.name AS product_name,
@@ -54,12 +54,16 @@ exports.up = pgm => {
           AND p.archived_at IS NULL
           AND p.availability_status = 'active'
           AND (p.stock_quantity IS NULL OR p.stock_quantity > 0)
-          AND (requested_category IS NULL OR p.category_code = requested_category)
+      ),
+      visible_products AS (
+        SELECT *
+        FROM eligible_products
+        WHERE (requested_category IS NULL OR category_code = requested_category)
           AND (
             requested_search IS NULL OR btrim(requested_search) = ''
-            OR p.name ILIKE '%' || btrim(requested_search) || '%'
-            OR COALESCE(p.description, '') ILIKE '%' || btrim(requested_search) || '%'
-            OR t.name ILIKE '%' || btrim(requested_search) || '%'
+            OR product_name ILIKE '%' || btrim(requested_search) || '%'
+            OR COALESCE(product_description, '') ILIKE '%' || btrim(requested_search) || '%'
+            OR store_name ILIKE '%' || btrim(requested_search) || '%'
           )
       ),
       page AS (
@@ -85,7 +89,7 @@ exports.up = pgm => {
         'total', (SELECT count(*) FROM visible_products),
         'categories', COALESCE((
           SELECT jsonb_agg(category_code ORDER BY category_code)
-          FROM (SELECT DISTINCT category_code FROM visible_products WHERE category_code IS NOT NULL) AS category_list
+          FROM (SELECT DISTINCT category_code FROM eligible_products WHERE category_code IS NOT NULL) AS category_list
         ), '[]'::jsonb),
         'limit', requested_limit,
         'offset', requested_offset
