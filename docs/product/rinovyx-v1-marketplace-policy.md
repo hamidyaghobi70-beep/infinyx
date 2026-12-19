@@ -8,6 +8,12 @@ RINOVYX V1 is a free-to-join, commission-based marketplace for small and home-ba
 
 Seller storefront creation and the core seller panel are free in V1. Optional paid plans, premium tools, promoted placements, advanced analytics, and expanded AI services are future-version opportunities, not launch prerequisites.
 
+## Seller storefront link distribution requirement
+
+Each seller receives a unique public storefront link. Seller onboarding and the private panel must explain how to copy and share it. Sellers are expected to place the link in their Instagram bio and other relevant social profiles or business channels, and to promote it in stories, posts, reels, or equivalent formats.
+
+RINOVYX provides the storefront, product display, shareable URL, marketplace discovery, and Rina's ready-to-share marketing text. Sellers are expected to use these tools to direct their existing audience to their own RINOVYX storefront. The platform must not promise guaranteed traffic or sales, and it must not publish social content automatically in V1.
+
 ## 2. Marketplace sale and commission rule
 
 A sale is commissionable when it results from the seller's product/store presence and discovery through RINOVYX. The buyer's original acquisition channel does not change commission eligibility: Instagram, WhatsApp, Telegram, search engines, direct links, and other sources are treated equally.
