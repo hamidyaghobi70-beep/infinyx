@@ -62,6 +62,7 @@ export async function createRinovyxAuthenticatedApiApp(
   options: RinovyxAuthenticatedApiAppOptions
 ): Promise<Express> {
   const companionRateLimitStore = new PostgresRateLimitStore(options.pool, options.rateLimitHashKey, "rinovyx-companion");
+  const buyerAssistantRateLimitStore = new PostgresRateLimitStore(options.pool, options.rateLimitHashKey, "rinovyx-buyer-assistant");
   const router = createRinovyxAuthenticatedApiRouter(
     options.pool,
     options.oidc.platformFinanceMfaPolicy,
@@ -81,7 +82,7 @@ export async function createRinovyxAuthenticatedApiApp(
   router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();
   publicRouter.use(createRinovyxPublicStorefrontRouter(options.pool));
-  publicRouter.use(createRinovyxBuyerAssistantRouter(options.pool, options.buyerAssistantProvider));
+  publicRouter.use(createRinovyxBuyerAssistantRouter(options.pool, options.buyerAssistantProvider, buyerAssistantRateLimitStore));
   publicRouter.use(createRinovyxBuyerOrderCaseRouter(options.pool));
   const agenticPublicApi = options.publicAgenticApiEnabled === true
     ? createRinovyxPublicAgenticApi(options.pool, options.rateLimitHashKey)
