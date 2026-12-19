@@ -227,6 +227,13 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   }
   application.use(express.json({ limit: "100kb" }));
 
+  if (!options.securityBff) {
+    application.get("/auth/login", (_req, res) => {
+      res.setHeader("Cache-Control", "no-store");
+      res.status(503).json({ error: "identity_provider_not_configured" });
+    });
+  }
+
   application.get("/", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
