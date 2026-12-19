@@ -316,7 +316,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           <div class="wide"><button class="action-button" type="submit" id="storefront-save">ذخیره نشانی</button><p class="form-status" id="storefront-status" role="status"></p></div>
         </form>
         <div class="mvp-row"><div class="mvp-row-main"><b id="storefront-current">هنوز لینک فروشگاهت آماده نشده</b><a id="storefront-url" class="growth-url" dir="ltr" hidden></a><span id="storefront-url-empty">فروشگاهتو منتشر کن تا لینکش همین‌جا بیاد.</span></div><div class="mvp-row-actions"><button type="button" id="storefront-copy-link" disabled>کپی لینک فروشگاهم</button><button type="button" id="storefront-share-link" disabled>اشتراک لینک</button><button type="button" id="storefront-publish">انتشار فروشگاهم</button><button type="button" id="storefront-unpublish">مخفی‌کردن ویترین</button></div></div><div class="mvp-hint"><b>بعد از انتشار، این کارها رو انجام بده:</b><ol><li>لینک فروشگاهت رو در بیوی اینستاگرام و پروفایل شبکه‌های اجتماعی قرار بده.</li><li>لینک رو در استوری، پست و ریلز معرفی کن.</li><li>از متن‌های آماده رینا برای معرفی محصولات و ویترینت کمک بگیر.</li></ol> RINOVYX ابزار معرفی و ویترین رو فراهم می‌کنه؛ آوردن مخاطب‌های شبکه‌های اجتماعی به فروشگاهت بخشی از همکاری ماست. فروش یا بازدید تضمین‌شده نیست.</div>
-        <p class="mvp-hint">ثبت سفارش عمومی فعلاً غیرفعال است. تا زمانی که مسیر امن خرید میانجی، حفاظت از اطلاعات خریدار، رسید خصوصی و راستی‌آزمایی مستقل پرداخت تکمیل نشده، این صفحه فقط برای نمایش فروشگاه استفاده می‌شود.</p>
+        <p class="mvp-hint">خریدار می‌تواند از ویترین عمومی درخواست خرید بفرستد. این درخواست به‌معنی فروش قطعی یا پرداخت نیست؛ جزئیات را بررسی کن و فقط پس از توافق با خریدار، سفارش را تأیید و پیگیری کن. پرداخت مستقیم بین تو و خریدار انجام می‌شود و رینوویکس وجهی دریافت نمی‌کند.</p>
       </section>
       <section id="customers" aria-labelledby="stats-title">
         <div class="section-head"><h2 id="stats-title">شاخص‌های اصلی</h2><span>مقادیر پس از اتصال داده نمایش داده می‌شوند</span></div>
@@ -1126,13 +1126,22 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/fulfillment/advance?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","تغییر مرحله آماده‌سازی یا ارسال انجام نشد.","error");}
       }});
+      if(hasSelectedCapability("canRecordOrderPaymentReceipt") && item.orderOrigin==="storefront" && item.status==="fulfilled" && item.paymentReceiptRecorded!==true)actions.push({label:"ثبت گزارش دریافت وجه",run:async()=>{
+        const confirmed=window.confirm("آیا مبلغ این سفارش را طبق توافق مستقیم از خریدار دریافت کرده‌ای؟ این ثبت فقط اعلام خودته و رینوویکس پرداخت بانکی رو مستقلاً راستی‌آزمایی نمی‌کنه. این گزارش مالی قابل حذف یا ویرایش نیست.");
+        if(!confirmed)return;
+        try{
+          await api("/store/orders/"+encodeURIComponent(item.orderId)+"/payment-receipt?tenantId="+encodeURIComponent(selectedTenantId),"POST",{idempotencyKey:"rinovyx-seller-receipt-"+item.orderId});
+          await loadDashboard(selectedTenantId);
+          setFormStatus("order-status","گزارش دریافت وجه فروشنده ثبت شد؛ این گزارش تأیید مستقل بانکی نیست.","success");
+        }catch{setFormStatus("order-status","ثبت گزارش دریافت وجه انجام نشد. وضعیت سفارش و مجوز را بررسی کن.","error");}
+      }});
       if(canReadOrders && item.orderOrigin==="storefront")actions.push({label:"پرونده‌های خریدار",run:async()=>{await loadOrderCases(item.orderId);}});
       if(hasSelectedCapability("canReadBuyerContact") && item.orderOrigin==="storefront")actions.push({label:"اطلاعات ارسال",run:async()=>{await loadOrderShippingDetails(item.orderId);}});
       if(canCancelOrders && (item.status==="draft"||item.status==="confirmed"))actions.push({label:"لغو سفارش",run:async()=>{
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/cancel?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","لغو سفارش انجام نشد.","error");}
       }});
-      makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+" · مرحله ارسال: "+({not_started:"شروع نشده",preparing:"در حال آماده‌سازی",dispatched:"ارسال شده",completed:"تحویل تکمیل شده"}[fulfillment]||fulfillment)+(item.orderOrigin==="storefront"?" · درخواست از فروشگاه عمومی · "+(item.buyerReceivedAt?"دریافت خریدار تأیید شد":"منتظر تأیید دریافت خریدار"):""),actions);
+      makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+" · مرحله ارسال: "+({not_started:"شروع نشده",preparing:"در حال آماده‌سازی",dispatched:"ارسال شده",completed:"تحویل تکمیل شده"}[fulfillment]||fulfillment)+(item.orderOrigin==="storefront"?" · درخواست از ویترین عمومی · "+(item.paymentReceiptRecorded?"گزارش دریافت وجه فروشنده ثبت شده":"گزارش دریافت وجه فروشنده ثبت نشده"):""),actions);
     });
     const policyRates=$("commission-policy-rates");policyRates.textContent="";
     const categoryNames={home_kitchen:"خانه و آشپزخانه",bags_shoes:"کیف و کفش",apparel:"شلوار، پیراهن و پوشاک",cosmetics_personal_care:"لوازم پوستی و زیبایی"};
@@ -2163,7 +2172,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const guides = {
       overview: ["نمای کلی فروشگاه", "این صفحه خلاصه وضعیت فروشگاه را نشان می‌دهد. ابتدا اتصال امن حساب را کامل و از فهرست بالا فروشگاه موردنظر را انتخاب کنید؛ اعداد فقط پس از دریافت داده واقعی نمایش داده می‌شوند.", ["وضعیت اتصال و پیام‌های بالای صفحه را بررسی کنید.", "برای کارهای پرتکرار از میان‌برهای همین صفحه استفاده کنید.", "برای راهنمای دقیق‌تر، علامت ؟ کنار عنوان هر بخش را بزنید."]],
       "workspace-onboarding": ["ساخت پنل فروشگاهت", "پنل فروشگاهت همان محیط مدیریتی فروشگاه شماست. نام فروشگاه، منطقه زمانی و کد ارز را با دقت وارد کنید؛ انتخاب ارز ممکن است بعد از ثبت داده‌های مالی قابل تغییر نباشد.", ["نام قابل‌شناسایی برای فروشگاه وارد کنید.", "منطقه زمانی محل فعالیت را انتخاب کنید.", "کد سه‌حرفی ارز معتبر ISO 4217 را وارد و سپس ایجاد فروشگاه را انتخاب کنید."]],
-      "storefront-management": ["تنظیم و انتشار فروشگاهم", "ابتدا یک نشانی کوتاه و انگلیسی برای فروشگاه انتخاب کنید. انتشار فقط وقتی فعال می‌شود که پیش‌نیازهای نمایش فروشگاه تکمیل شده باشند. سفارش عمومی در نسخه فعلی غیرفعال است.", ["نامک را با حروف کوچک لاتین، عدد و خط تیره بنویسید.", "شرایط کمیسیون و تنظیمات لازم را تکمیل کنید.", "قبل از انتشار، محصولات فعال و دسته‌بندی آن‌ها را بازبینی کنید."]],
+      "storefront-management": ["تنظیم و انتشار فروشگاهم", "ابتدا یک نشانی کوتاه و انگلیسی برای فروشگاه انتخاب کنید. انتشار فقط وقتی فعال می‌شود که پیش‌نیازهای نمایش فروشگاه تکمیل شده باشند. درخواست خرید عمومی فعال است؛ درخواست به‌تنهایی فروش یا پرداخت قطعی نیست.", ["نامک را با حروف کوچک لاتین، عدد و خط تیره بنویسید.", "شرایط کمیسیون و تنظیمات لازم را تکمیل کنید.", "قبل از انتشار، محصولات فعال و دسته‌بندی آن‌ها را بازبینی کنید."]],
       customers: ["شاخص‌های اصلی", "این کارت‌ها تعداد فرصت‌های فروش، مشتریان، محصولات و پیگیری‌ها را از داده‌های واقعی پنل فروشگاهت خلاصه می‌کنند. خط تیره یعنی داده هنوز بارگذاری نشده است."],
       "acquisition-performance": ["عملکرد جذب و تبدیل", "این بخش نشان می‌دهد فرصت‌های ثبت‌شده چگونه به مشتری تبدیل شده‌اند. منبع جذب به‌تنهایی اثبات انتساب نیست؛ برای انتساب معتبر باید کد کمپین معتبر وجود داشته باشد."],
       orders: ["وضعیت سفارش‌ها", "وضعیت‌ها تعداد سفارش‌ها را بر اساس مرحله ثبت‌شده نشان می‌دهند. مبلغ ثبت‌شده به‌تنهایی به معنی پرداخت قطعی یا درآمد دریافت‌شده نیست."],
