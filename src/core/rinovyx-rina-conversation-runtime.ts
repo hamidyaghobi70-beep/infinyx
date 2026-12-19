@@ -322,13 +322,17 @@ export function createRinovyxOpenAiCompatibleRinaProvider(config: {
   readonly model: string;
   readonly timeoutMs?: number;
   readonly fetcher?: typeof fetch;
+  readonly allowHooshvanaHttps?: boolean;
 }): RinovyxRinaLanguageProvider {
   const base = new URL(config.baseUrl);
   const localHttp = base.protocol === "http:" &&
     (base.hostname === "localhost" || base.hostname === "127.0.0.1" || base.hostname === "[::1]");
-  if (!localHttp || !base.hostname || base.username || base.password ||
+  const approvedHooshvanaHttps = config.allowHooshvanaHttps === true &&
+    base.protocol === "https:" && base.hostname === "hooshvana.ir" &&
+    base.port === "" && base.pathname === "/api/v1";
+  if ((!localHttp && !approvedHooshvanaHttps) || !base.hostname || base.username || base.password ||
       base.search || base.hash || !config.apiKey.trim() || !config.model.trim()) {
-    throw new TypeError("A secure OpenAI-compatible endpoint, API key and model are required.");
+    throw new TypeError("A secure, approved OpenAI-compatible endpoint, API key and model are required.");
   }
   const path = base.pathname.replace(/\/+$/u, "");
   const endpoint = path.endsWith("/chat/completions")
