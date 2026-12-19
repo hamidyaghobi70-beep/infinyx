@@ -86,3 +86,12 @@ This is a seller attestation only. It is not independent bank verification, and 
 
 Buyer purchase confirmation remains a separate optional corroboration event and is not implemented in the current direct-settlement order-intent flow: migration 079 intentionally does not issue buyer receipt/access tokens. If buyer confirmation is retained as a pilot requirement, a secure token-issuance, delivery, revocation and buyer-authorized confirmation flow must be designed and tested before implementation. Do not add an unauthenticated order-ID-only confirmation endpoint.
 
+
+
+## Seller-social referral requirement for direct order requests — 2026-12-19
+
+For the 10-store pilot, the public storefront remains browseable from any source, but its direct seller order form is shown only after the buyer opens the store through an active tracked `seller_social` link and the server issues a short-lived proof. The raw proof is kept in page memory only. The API rejects missing or malformed proof before encrypting or writing buyer data; PostgreSQL migration 101 further restricts proof issuance to the seller-social channel and atomically validates and consumes it in the order trigger. Missing, expired, disabled, wrong-channel, replayed or concurrently consumed proof aborts the order transaction.
+
+The buyer-facing gate asks visitors arriving through marketplace discovery or a plain storefront address to request the seller's tracked social link. No buyer contact is disclosed for those visits through the direct order flow. The existing independent shipping-details consent and the immutable seller-owned acquisition gate for buyer contact remain in force.
+
+Release acceptance must cover: (1) plain URL and marketplace-origin visit can browse but cannot see or submit the order form; (2) active seller-social tracked link reveals the form after proof issuance; (3) missing/malformed/expired/disabled/reused proof is denied at the API/database boundary; (4) valid proof is consumed once with the order and produces seller-owned acquisition evidence; (5) buyer contact remains unavailable for unknown provenance; (6) shipping address disclosure still requires its separate explicit consent. CI and a real PostgreSQL migration/integration run are required; migration 101 must not be run in production as part of this code-only change.
