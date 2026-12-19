@@ -143,7 +143,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
            currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
            order_origin, buyer_terms_version, buyer_terms_accepted_at, buyer_contact_shared_at)
          VALUES ($1::uuid, $2, $3::uuid, 'draft', 'IRR', 0, 0, 0,
-                 'storefront', 'storefront-direct-settlement-v1', clock_timestamp(), clock_timestamp())`,
+                 'merchant_panel', 'storefront-direct-settlement-v1', clock_timestamp(), clock_timestamp())`,
         [orderId, tenantId, customerId]
       );
 
@@ -207,7 +207,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
              currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
              order_origin, buyer_terms_version, buyer_terms_accepted_at, buyer_contact_shared_at)
            VALUES ($1::uuid, $2, $3::uuid, 'draft', 'IRR', 0, 0, 0,
-                   'storefront', 'storefront-direct-settlement-v1', clock_timestamp(), clock_timestamp())`,
+                   'merchant_panel', 'storefront-direct-settlement-v1', clock_timestamp(), clock_timestamp())`,
           [orderId, tenantId, customerId]
         );
         await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
@@ -277,7 +277,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     `);
     expect(result.rows).toEqual([{ rls_enabled: true, rls_forced: true, can_select: false, can_insert: false, can_update: false }]);
   });
-  it("removes storefront buyer notes on insert and blocks note/source restoration on update", async () => {
+  it("rejects storefront buyer notes without a valid seller-social referral proof", async () => {
     const tenantId = `buyer-order-notes-${randomUUID()}`;
     const customerId = randomUUID();
     const orderId = randomUUID();
@@ -289,7 +289,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
          VALUES ($1::uuid, $2, 'customer', 'Test buyer', 'manual')`,
         [customerId, tenantId]
       );
-      await adminPool.query(
+      await expect(adminPool.query(
         `INSERT INTO public.orders
           (order_id, tenant_id, customer_id, status, currency_code,
            currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
@@ -297,7 +297,12 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
          VALUES ($1::uuid, $2, $3::uuid, 'draft', 'IRR', 0, 0, 0,
                  'storefront', 'private delivery instruction')`,
         [orderId, tenantId, customerId]
+      )).rejects.toMatchObject({ code: "42501" });
+      const rejected = await adminPool.query(
+        "SELECT order_id FROM public.orders WHERE tenant_id = $1 AND order_id = $2::uuid",
+        [tenantId, orderId]
       );
+      expect(rejected.rows).toHaveLength(0);
       const inserted = await adminPool.query(
         `SELECT order_origin, notes FROM public.orders
           WHERE tenant_id = $1 AND order_id = $2::uuid`,
