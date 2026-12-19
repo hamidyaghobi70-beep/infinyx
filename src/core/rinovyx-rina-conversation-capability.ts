@@ -15,6 +15,7 @@ export interface RinovyxRinaConversationTurnDependencies {
   readonly usage: RinovyxRinaConversationUsageGuard;
   readonly tools: ReturnType<typeof createRinovyxRinaToolRegistry>;
   readonly authorize: (principal: RinovyxRinaConversationPrincipal) => Promise<boolean>;
+  readonly systemPrompt?: string;
 }
 
 export interface RinovyxRinaConversationCapabilityPort {
@@ -45,7 +46,8 @@ export function createRinovyxRinaConversationCapability(
         conversations: input.dependencies.conversations,
         usage: input.dependencies.usage,
         tools: input.dependencies.tools,
-        authorize: input.dependencies.authorize
+        authorize: input.dependencies.authorize,
+        ...(input.dependencies.systemPrompt ? { systemPrompt: input.dependencies.systemPrompt } : {})
       });
       return runtime.turn(input.principal, input.request);
     }
