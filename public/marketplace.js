@@ -5,8 +5,11 @@
   var products=document.getElementById("marketplace-products");
   var shops=document.getElementById("marketplace-shops");
   var status=document.getElementById("marketplace-status");
-  if(!form||!input||!products||!shops||!status)return;
-  var timer=null,requestNumber=0;
+  var categories=document.getElementById("marketplace-categories");
+  var pagination=document.getElementById("marketplace-pagination");
+  if(!form||!input||!products||!shops||!status||!categories||!pagination)return;
+  var timer=null,requestNumber=0,offset=0,limit=24,selectedCategory="";
+  var total=0;
   function node(tag,cls,value){
     var item=document.createElement(tag);
     if(cls)item.className=cls;
@@ -17,15 +20,44 @@
     try{
       var minor=BigInt(item.priceMinorUnits||"0");
       var exponent=Number(item.currencyMinorUnitExponent||0);
+      if(!Number.isInteger(exponent)||exponent<0||exponent>3)throw new Error("invalid currency exponent");
       var scale=10n**BigInt(exponent);
       var whole=(minor/scale).toString();
       var fraction=exponent?(minor%scale).toString().padStart(exponent,"0"):"";
       return whole+(fraction?"."+fraction:"")+" "+String(item.currencyCode||"");
     }catch(_error){return "قیمت را از فروشنده بپرس";}
   }
+  function renderCategories(items){
+    categories.replaceChildren();
+    var all=node("button","category-chip"+(!selectedCategory?" selected":""),"همه محصولات");
+    all.type="button";
+    all.addEventListener("click",function(){selectedCategory="";offset=0;load();});
+    categories.appendChild(all);
+    (Array.isArray(items)?items:[]).forEach(function(code){
+      if(typeof code!=="string"||!code||code.length>64)return;
+      var button=node("button","category-chip"+(selectedCategory===code?" selected":""),code);
+      button.type="button";
+      button.addEventListener("click",function(){selectedCategory=code;offset=0;load();});
+      categories.appendChild(button);
+    });
+  }
+  function renderPagination(){
+    pagination.replaceChildren();
+    var previous=node("button","page-button","قبلی");
+    previous.type="button";previous.disabled=offset<=0;
+    previous.addEventListener("click",function(){offset=Math.max(0,offset-limit);load();});
+    var next=node("button","page-button","بعدی");
+    next.type="button";next.disabled=offset+limit>=total;
+    next.addEventListener("click",function(){if(offset+limit<total){offset+=limit;load();}});
+    var label=node("span","page-label",total?("نمایش "+(offset+1)+" تا "+Math.min(offset+limit,total)+" از "+total):"");
+    pagination.appendChild(previous);pagination.appendChild(label);pagination.appendChild(next);
+    pagination.hidden=total<=limit;
+  }
   function render(data){
     products.replaceChildren();
     shops.replaceChildren();
+    total=Number.isSafeInteger(data.total)&&data.total>=0?data.total:0;
+    renderCategories(data.categories);
     var stores=new Map();
     (Array.isArray(data.items)?data.items:[]).forEach(function(item){
       var card=node("article","product");
@@ -45,9 +77,7 @@
         link.rel="noopener";
         body.appendChild(link);
       }
-      card.appendChild(photo);
-      card.appendChild(body);
-      products.appendChild(card);
+      card.appendChild(photo);card.appendChild(body);products.appendChild(card);
       if(item.storeSlug&&!stores.has(item.storeSlug))stores.set(item.storeSlug,item.storeName||"فروشگاه");
     });
     if(!data.items||data.items.length===0)products.appendChild(node("p","store","هنوز محصولی برای نمایش پیدا نکردیم. بعداً دوباره سر بزن."));
@@ -57,18 +87,19 @@
       var label=node("span","");
       label.appendChild(node("b","",name));
       label.appendChild(node("small","","فروشگاه فعال در بازارچه"));
-      card.appendChild(label);
-      shops.appendChild(card);
+      card.appendChild(label);shops.appendChild(card);
     });
     if(stores.size===0)shops.appendChild(node("p","store","فروشگاه‌های منتشرشده به‌زودی اینجا دیده می‌شن."));
-    status.textContent=data.total?"نمایش "+data.items.length+" محصول از "+data.total+" محصول منتشرشده":"";
+    status.textContent=total?"نمایش "+(data.items||[]).length+" محصول از "+total+" محصول منتشرشده":"";
+    renderPagination();
   }
   function load(){
     var current=++requestNumber;
     var params=new URLSearchParams();
     var q=input.value.trim();
     if(q)params.set("q",q);
-    params.set("limit","24");
+    if(selectedCategory)params.set("category",selectedCategory);
+    params.set("limit",String(limit));params.set("offset",String(offset));
     products.replaceChildren(node("p","store","داریم محصولات واقعی رو پیدا می‌کنیم…"));
     status.textContent="";
     fetch("/api/public/marketplace/catalogue?"+params.toString(),{headers:{accept:"application/json"},credentials:"omit"})
@@ -78,19 +109,11 @@
         if(current===requestNumber){
           products.replaceChildren(node("p","store","فعلاً نتونستیم محصولات رو بارگذاری کنیم. چند لحظه دیگه دوباره امتحان کن."));
           shops.replaceChildren(node("p","store","اطلاعات فروشگاه‌ها در دسترس نیست."));
-          status.textContent="";
+          categories.replaceChildren();pagination.hidden=true;status.textContent="";
         }
       });
   }
-  form.addEventListener("submit",function(event){
-    event.preventDefault();
-    if(timer)clearTimeout(timer);
-    load();
-    document.getElementById("discover").scrollIntoView({behavior:"smooth"});
-  });
-  input.addEventListener("input",function(){
-    if(timer)clearTimeout(timer);
-    timer=setTimeout(load,300);
-  });
+  form.addEventListener("submit",function(event){event.preventDefault();if(timer)clearTimeout(timer);offset=0;load();document.getElementById("discover").scrollIntoView({behavior:"smooth"});});
+  input.addEventListener("input",function(){if(timer)clearTimeout(timer);timer=setTimeout(function(){offset=0;load();},300);});
   load();
 })();
