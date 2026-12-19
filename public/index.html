@@ -2003,7 +2003,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   });
   $("seller-assistant-form").addEventListener("submit", async event => {
     event.preventDefault();
-    if (sellerAssistantSending || !selectedTenantId || !hasSelectedCapability("canManageMarketing")) return;
+    if (sellerAssistantSending || !selectedTenantId || !hasSelectedCapability("canReadMarketing")) return;
     const input = $("seller-assistant-input");
     const message = input.value.trim();
     if (!message || message.length > 4000) return;
@@ -2042,7 +2042,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       sellerAssistantAppend("assistant", messageFa);
     } finally {
       sellerAssistantSending = false;
-      send.disabled = !selectedTenantId || !hasSelectedCapability("canManageMarketing");
+      send.disabled = !selectedTenantId || !hasSelectedCapability("canReadMarketing");
       input.disabled = false;
       input.focus();
     }
