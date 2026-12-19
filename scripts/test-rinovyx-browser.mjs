@@ -852,6 +852,7 @@ try {
     await test.page.locator("#workspace-create-form [name=timezone]").selectOption("Asia/Tehran");
     await test.page.locator("#workspace-create-form [name=currencyCode]").fill("IRR");
     await test.page.locator("#workspace-create-form button[type=submit]").click();
+    await test.page.locator("#seller-primary-nav a[href=\"#overview\"]").click();
     await test.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.equal(await test.page.locator("#workspace-select").inputValue(), "tenant-created");
     assert.equal(await test.page.locator("#workspace-onboarding").isHidden(), true);
