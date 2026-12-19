@@ -116,3 +116,16 @@ RINOVYX provides marketplace discovery, storefront and product presentation, mar
 ## 12. Future monetization
 
 Later versions may add optional paid seller plans, premium AI/marketing capabilities, promoted placements, advanced analytics, and other value-added services. These must provide clear incremental value and must not be prerequisites for a small seller to join V1.
+
+## 13. V1 AI architecture and strict scope
+
+- Use one AI provider integration, one API credential, and one initially selected text model for all V1 AI experiences. Do not build or purchase three independent AI services or introduce a multi-agent orchestration framework in V1.
+- Route requests through one server-side AI gateway with three explicit modes/personas: buyer support, seller-panel assistance, and Rina product-marketing copy. Each mode receives only the context and tools required for its task.
+- Buyer support may read published product/store information and current inventory through controlled server-side functions. It may explain products, answer questions, and guide purchase-intent capture. It must not claim that payment or delivery occurred based only on chat.
+- Seller assistance may answer operational questions and help prepare product information. Any consequential mutation (including price, stock, publication state, or seller settings) must use authorized application functions and require explicit seller confirmation where appropriate.
+- Rina V1 is limited to text generation for product titles, descriptions, and ready-to-share marketing copy based on seller-provided facts. Advanced image editing, autonomous social posting, campaign automation, and broad marketing planning remain out of scope.
+- AI does not directly write to the database. The application validates identity, tenant/store ownership, permissions, arguments, business rules, and confirmation before executing any tool/function call. Inventory, purchase records, commission, and reconciliation remain deterministic application logic, not model judgments.
+- Keep provider credentials server-side; never expose API keys in browser/mobile code. Add per-user/store usage limits, request/output token limits, timeouts, rate limits, usage logging, and a configurable monthly spending cap. Use a provider/model adapter so the provider can be changed later without rewriting product workflows.
+- If the provider is unavailable, the AI response is uncertain, or the requested action is unsupported, fail safely and offer a simple non-AI path or a clear retry message. Do not invent product facts, stock, prices, payment status, or seller commitments.
+- V1 acceptance target: one API integration serving all three limited modes, with basic automated tests for role separation, authorization, hallucination-sensitive product facts, usage limits, and safe failure. Do not expand into autonomous agents or advanced workflows before V1 is stable.
+
