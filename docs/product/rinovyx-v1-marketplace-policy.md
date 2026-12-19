@@ -79,7 +79,20 @@ RINOVYX provides marketplace discovery, storefront and product presentation, mar
 - RINOVYX provides the communication channel only. It is not a party to the transaction, does not guarantee message delivery or agreement, and does not mediate disputes about product payment, delivery, refunds or quality.
 - Message retention, deletion/export rights, abuse handling, privacy notice and any staff access must be explicitly defined before production launch.
 
-## 9. Product principles
+
+## 9. Buyer purchase confirmation and inventory reconciliation
+
+- After the buyer and seller have actually completed the transaction under their direct agreement (the buyer has received/collected the product and paid as agreed), the buyer may select **"خریدم انجام شد"** and submit the purchased product, quantity, and amount.
+- The seller records the completed sale in the seller panel. The sale-linked inventory reduction is recorded against the same product and sale record. The system must not decrement stock a second time when the buyer later confirms the purchase.
+- The buyer confirmation and the seller's sale/inventory record are separate, timestamped events. RINOVYX presents them together in one reconciliation view, matched by product, seller/store, quantity, and the relevant sale reference/time where available.
+- A matching example is: buyer reports 2 units purchased; seller's sale-linked inventory record shows 2 units deducted for that product. Show both records and their match status side by side in the seller/admin reporting view.
+- Reconciliation statuses should remain simple: **matched**, **waiting for buyer confirmation**, **waiting for seller sale/inventory record**, or **quantity/details mismatch**. A mismatch must be visible for review; do not silently alter either party's record to force a match.
+- A manual stock adjustment, stock loss, damaged item, offline sale, or unrelated inventory correction must remain distinguishable from a sale-linked deduction. A generic decrease in stock must never be automatically treated as proof of a RINOVYX-attributed sale.
+- If the buyer reports a different quantity or amount from the seller's sale record, retain both submissions and flag the difference. Do not automatically calculate final commission from a buyer-only confirmation or an unexplained inventory delta.
+- The buyer confirmation is a purchase-reporting event, not an invoice, receipt, payment, or guarantee issued by RINOVYX. RINOVYX does not verify the external payment or delivery and does not become a party to the transaction.
+- Preserve an auditable history of who submitted each event, when it was submitted, the product, quantity, reported amount, and any later correction or review. Corrections must append history rather than overwrite the original event.
+
+## 10. Product principles
 
 - Keep seller onboarding and buyer discovery simple.
 - Make commission rules and seller balances transparent.
@@ -88,6 +101,6 @@ RINOVYX provides marketplace discovery, storefront and product presentation, mar
 - Preserve seller data and audit history through suspension.
 - Prioritize marketplace adoption and trust over premature monetization complexity.
 
-## 10. Future monetization
+## 11. Future monetization
 
 Later versions may add optional paid seller plans, premium AI/marketing capabilities, promoted placements, advanced analytics, and other value-added services. These must provide clear incremental value and must not be prerequisites for a small seller to join V1.
