@@ -40,7 +40,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).toContain("نظرهای خریدارها");
     expect(response.text).toContain("/reviews?tenantId=");
     expect(response.text).toContain("/response?tenantId=");
-    expect(response.text).toContain("ثبت پاسخ");
+    expect(response.text).toContain("جواب رو ثبت کن");
     expect(response.text).toContain("seller-review-average");
     expect(response.text).toContain("aria-current");
     expect(response.text).toContain("IntersectionObserver");
