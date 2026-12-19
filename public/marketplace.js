@@ -90,6 +90,7 @@
       photo.appendChild(node("span","tag",categoryLabels[item.categoryCode]||"محصول"));
       var body=node("div","pbody");
       body.appendChild(node("h3","",item.name||"محصول"));
+      if(typeof item.description==="string"&&item.description.trim())body.appendChild(node("p","product-description",item.description));
       body.appendChild(node("span","store","از فروشگاه "+(item.storeName||"فروشنده")));
       var line=node("div","price");
       line.appendChild(node("b","",price(item)));
@@ -99,6 +100,7 @@
         var link=node("a","more","دیدن محصول در فروشگاه ←");
         link.href="https://"+item.storeSlug+".rinovyx.ir/#product-"+item.productId;
         link.rel="noopener";
+        link.setAttribute("aria-label","دیدن "+(item.name||"محصول")+" در فروشگاه "+(item.storeName||"فروشنده"));
         body.appendChild(link);
       }
       card.appendChild(photo);card.appendChild(body);products.appendChild(card);
