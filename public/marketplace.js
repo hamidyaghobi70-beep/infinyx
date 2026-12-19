@@ -38,6 +38,13 @@
       line.appendChild(node("b","",price(item)));
       line.appendChild(node("small","","هماهنگی مستقیم با فروشنده"));
       body.appendChild(line);
+      if(typeof item.storeSlug==="string" && /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/.test(item.storeSlug) &&
+         typeof item.productId==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.productId)){
+        var link=node("a","more","دیدن محصول در فروشگاه ←");
+        link.href="https://"+item.storeSlug+".rinovyx.ir/#product-"+item.productId;
+        link.rel="noopener";
+        body.appendChild(link);
+      }
       card.appendChild(photo);
       card.appendChild(body);
       products.appendChild(card);
