@@ -612,6 +612,22 @@ try {
     assert.equal(test.apiState.mutationHeaders.length, 6);
     assert.ok(test.apiState.mutationHeaders.every(value => value === "browser-test-csrf"));
 
+    // The public storefront profile is editable from the seller workspace and saved through the authenticated API.
+    assert.equal(await page.locator("#store-profile-form [name=name]").inputValue(), "فروشگاه آزمایشی");
+    assert.equal(await page.locator("#store-profile-form [name=businessDescription]").inputValue(), "توضیح آزمایشی");
+    await page.locator("#store-profile-form [name=name]").fill("فروشگاه هنری آزمایشی");
+    await page.locator("#store-profile-form [name=businessDescription]").fill("محصولات دست‌ساز و خانگی");
+    await page.locator("#store-profile-form [name=publicBusinessEmail]").fill("shop@example.com");
+    await page.locator("#store-profile-form [name=publicBusinessPhone]").fill("+989121234567");
+    await page.locator("#store-profile-form [name=websiteUrl]").fill("https://shop.example.com");
+    await page.locator("#store-profile-form button[type=submit]").click();
+    await page.getByText("مشخصات فروشگاه ذخیره شد و در ویترینت نمایش داده می‌شه.", { exact: true }).waitFor();
+    assert.deepEqual(test.apiState.storeProfileUpdates.at(-1), {
+      name: "فروشگاه هنری آزمایشی", businessDescription: "محصولات دست‌ساز و خانگی",
+      publicBusinessEmail: "shop@example.com", publicBusinessPhone: "+989121234567",
+      websiteUrl: "https://shop.example.com"
+    });
+    assert.equal(test.apiState.mutationHeaders.length, 7);
 
     // A failed workspace switch clears the previous Store's sensitive dashboard values.
     test.setDashboardFailure("tenant-a");
