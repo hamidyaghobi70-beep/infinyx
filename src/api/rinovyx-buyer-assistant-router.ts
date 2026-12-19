@@ -80,11 +80,9 @@ export function createRinovyxBuyerAssistantRouter(
       ...(input.history === undefined ? {} : { history: input.history as RinovyxBuyerAssistantHistoryMessage[] })
     }).then(result => {
       response.status(200).json(result);
-    }).catch(error => {
-      if (error instanceof TypeError || error instanceof RangeError) {
-        response.status(400).json({ error: "invalid_buyer_assistant_context" });
-        return;
-      }
+    }).catch(() => {
+      // Request shape was validated above; provider, database and bounded
+      // context failures are service failures, not client validation errors.
       response.status(503).json({ error: "buyer_assistant_temporarily_unavailable" });
     });
   });
