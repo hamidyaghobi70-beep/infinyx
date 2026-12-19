@@ -24,6 +24,9 @@ describe("RINOVYX public storefront host routing", () => {
       slug: "atelier",
       name: "Atelier",
       businessDescription: "Handmade products",
+      publicBusinessEmail: "hello@example.com",
+      publicBusinessPhone: "+989121234567",
+      websiteUrl: "https://atelier.example.com",
       currencyCode: "IRR",
       currencyMinorUnitExponent: 0,
       products: [
@@ -47,6 +50,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('src="/assets/rinovyx-official-logo.webp"');
     expect(response.text).toContain('id="store-product-search"');
     expect(response.text).toContain('id="store-product-grid"');
+    expect(response.text).toContain('href="tel:+989121234567"');
+    expect(response.text).toContain('href="mailto:hello@example.com"');
+    expect(response.text).toContain('href="https://atelier.example.com"');
     expect(response.text).toContain("Handmade item");
     expect(response.text).toContain("Local craft");
     expect(response.text).toContain('class="detail-nav"');
