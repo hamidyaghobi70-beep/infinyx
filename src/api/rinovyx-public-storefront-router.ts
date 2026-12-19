@@ -177,7 +177,8 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       const image = productId
         ? `<img class="product-image" src="/api/public/storefront/products/${productId}/image" alt="${escapeHtml(product.name)}" loading="lazy" decoding="async">`
         : "";
-      const productLink = productId && !selectedProductId ? `<a class="product-open" href="/products/${productId}">دیدن جزئیات محصول</a>` : "";\n      return `<article class="product" id="product-${escapeHtml(product.productId)}" data-search="${escapeHtml(String(product.name ?? "") + " " + String(product.description ?? ""))}">${image}<h2>${escapeHtml(product.name)}</h2><p>${escapeHtml(product.description)}</p><strong>${price}</strong>${productLink}<label class="pick"><input class="order-product" type="checkbox" value="${escapeHtml(product.productId)}"> انتخاب برای درخواست</label><label>تعداد<input class="order-quantity" type="number" min="1" max="9999" value="1" inputmode="numeric"></label></article>`;
+      const productLink = productId && !selectedProductId ? `<a class="product-open" href="/products/${productId}">دیدن جزئیات محصول</a>` : "";
+      return `<article class="product" id="product-${escapeHtml(product.productId)}" data-search="${escapeHtml(String(product.name ?? "") + " " + String(product.description ?? ""))}">${image}<h2>${escapeHtml(product.name)}</h2><p>${escapeHtml(product.description)}</p><strong>${price}</strong>${productLink}<label class="pick"><input class="order-product" type="checkbox" value="${escapeHtml(product.productId)}"> انتخاب برای درخواست</label><label>تعداد<input class="order-quantity" type="number" min="1" max="9999" value="1" inputmode="numeric"></label></article>`;
     }).join("");
     const description = escapeHtml(storefront.businessDescription);
     const storeName = escapeHtml(storefront.name);
@@ -262,7 +263,10 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     return proof;
   });
 
-  var productSearch=document.getElementById("store-product-search");\n  if(productSearch){productSearch.addEventListener("input",function(){var query=productSearch.value.trim().toLocaleLowerCase();Array.prototype.forEach.call(document.querySelectorAll("#store-product-grid .product"),function(card){var haystack=(card.getAttribute("data-search")||"").toLocaleLowerCase();card.hidden=!!query&&!haystack.includes(query);});});}\n\n  Array.prototype.forEach.call(document.querySelectorAll(".product-image"),function(image){
+  var productSearch=document.getElementById("store-product-search");
+  if(productSearch){productSearch.addEventListener("input",function(){var query=productSearch.value.trim().toLocaleLowerCase();Array.prototype.forEach.call(document.querySelectorAll("#store-product-grid .product"),function(card){var haystack=(card.getAttribute("data-search")||"").toLocaleLowerCase();card.hidden=!!query&&!haystack.includes(query);});});}
+
+  Array.prototype.forEach.call(document.querySelectorAll(".product-image"),function(image){
     image.addEventListener("error",function(){image.hidden=true;},{once:true});
   });
 
