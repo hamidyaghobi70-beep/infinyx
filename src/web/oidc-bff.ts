@@ -406,9 +406,7 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
              pending.registrationRole === "seller" ? "pending_review" : "active"]
           );
           await client.query("COMMIT");
-          postLoginLocation = pending.registrationRole === "seller"
-            ? "/register/complete?role=seller"
-            : "/register/complete?role=buyer";
+          postLoginLocation = "/account?created=1";
         } catch (error) {
           try { await client?.query("ROLLBACK"); } catch { /* transaction cleanup is best effort */ }
           const code = error && typeof error === "object" && "code" in error
