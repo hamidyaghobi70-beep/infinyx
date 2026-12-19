@@ -635,7 +635,7 @@ try {
     // Retry reloads the workspace list; the selected Store must be chosen again.
     test.setDashboardFailure(null);
     await page.locator("#retry-load").click();
-    await page.getByText("یک فروشگاه را انتخاب کنید").waitFor();
+    await page.getByText("یک فروشگاهت رو انتخاب کن").waitFor();
     await page.locator("#workspace-select").selectOption("tenant-a");
     await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     await page.setViewportSize({ width: 375, height: 812 });
