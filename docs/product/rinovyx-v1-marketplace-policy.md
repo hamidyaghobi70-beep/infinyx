@@ -50,20 +50,37 @@ Anti-evasion controls should be proportionate. Do not hide contact details or ad
 
 The V1 policy direction is that commission on a recorded, commissionable sale becomes payable within 24 hours of the sale being recorded in the platform's authoritative ledger. The exact timestamp, timezone, payment confirmation source, and handling of payment-provider outages must be specified in implementation and seller terms.
 
-If the amount remains unpaid after the deadline:
-- automatically suspend the public storefront for at least 24 hours;
-- keep the seller's private panel available to view the balance, pay, and submit a dispute;
-- keep product, inventory, sales, and financial records intact;
-- continue suspension beyond the minimum period until the outstanding amount is settled or a documented review resolves the balance;
-- restore public visibility only after payment/review is verified.
+The commission payment deadline is 24 hours from the authoritative database-recorded seller receipt/report event defined in the versioned seller terms. The exact event, timezone, amount basis, payment confirmation evidence, and outage handling must be explicit and immutable for each assessed sale.
 
-Suspension removes active marketplace visibility; it does not delete the seller account or business data. Show the seller the exact sale records, commission calculation, due time, and dispute path. Good-faith disputes over a specific record should be reviewable without erasing the audit trail. Repeated deliberate non-reporting may trigger stronger restrictions under published terms.
+For V0.1/V1 pilot, **automatic storefront suspension is not enabled**. An overdue balance is recorded and surfaced with the underlying sale, rate/version, amount, deadline and payment status. Any manual restriction requires an authorized owner/admin decision, a recorded notice and reason, and a review path. The seller's private panel and access to balances, evidence and disputes remain available. Product, inventory, sales and financial records are never deleted or silently rewritten. A good-faith dispute must be reviewable without erasing the audit trail.
 
 ## 6. Seller responsibility and transaction boundary
 
 In V1, buyer and seller complete payment, delivery, fulfillment, and any refund directly with each other. The seller remains responsible for product accuracy, price, stock accuracy, fulfillment, and transaction obligations.
 
 RINOVYX provides marketplace discovery, storefront and product presentation, marketing tools, source analytics, seller reporting, and platform-rule enforcement. It does not act as payment processor, wallet, escrow, delivery operator, or settlement intermediary in this V1 model.
+
+
+
+## V1 delivery, collection and payment arrangements
+
+Buyer and seller agree directly on the delivery method, delivery cost, collection option, product payment method and payment timing. Lawful arrangements may include postal/courier delivery, in-person collection, online payment, bank transfer, cash or payment at handover; no single method is mandatory in the product policy. The seller must disclose final price, availability, delivery/collection terms and cancellation/return conditions before the buyer commits. RINOVYX does not receive, process, hold or refund buyer purchase funds and does not book carriers or coordinate handover.
+
+The current public order-intent form is a delivery-address flow and its payment-on-handover copy must not be mistaken for the universal V1 payment policy. Before V1 acceptance, either align the form and API with the seller's selected lawful arrangements or explicitly limit that particular form to delivery requests while keeping any pickup/payment alternatives clearly documented. An order intent or chat is not proof of a completed sale.
+
+## V1 sale reporting and buyer corroboration
+
+The seller's completed-sale report and the buyer's optional purchase confirmation are separate, timestamped events. A report should identify the seller/store, product, quantity, gross amount, sale time and relevant order/reference where available. A buyer confirmation must not decrement stock again. A mismatch is preserved and flagged; neither event is silently overwritten to force a match.
+
+Inventory movements remain operational evidence, not proof of sale. Manual adjustment, damage, loss, offline sale, correction, cancellation and return must remain distinguishable from sale-linked stock reduction. Clicks, views, referrals, order intents and AI purchase intent never establish a completed sale or commission by themselves. Commission assessment must fail closed when the required sale facts, approved rate/version or financial basis are missing or disputed.
+
+## V1 purchase-report dispute and review boundary
+
+When buyer and seller records conflict, preserve both original submissions and create a review record. Distinguish verified facts, statements, missing evidence and reviewer conclusions. Give the relevant parties a reasonable response path. An inconclusive case is not proof of seller misconduct. Automated checks may flag discrepancies and assemble evidence, but consequential findings or permanent account actions must not rely solely on an unreviewed model inference. The process must remain operationally lightweight and must not imply that RINOVYX can inspect external bank, courier, phone or social-media records.
+
+## V1 AI and buyer-support boundary
+
+The buyer assistant may use only the public marketplace catalogue and authorized public product/store facts. The seller assistant is read-only for V1 and may access only the authenticated seller's own store/catalogue context. Rina creates product titles, descriptions and share-ready text from seller-provided facts; it does not publish automatically. All three experiences share one server-side provider integration and explicit persona/tool allowlists. The model does not directly write to the database or decide prices, stock, sales, payment, refunds or commission. Provider credentials remain server-side; usage limits, timeouts, rate limits, usage accounting and a kill switch are required. External inference remains disabled until a provider and spend are separately approved.
 
 ## 7. Product principles
 
