@@ -96,8 +96,8 @@ export function createRinovyxBuyerAssistant(
     }): Promise<RinovyxBuyerAssistantReply> {
       const message = typeof input.message === "string" ? input.message.normalize("NFC").trim() : "";
       if (!message || !validText(message, 1_200)) throw new TypeError("Buyer message is invalid.");
-      const history = Array.isArray(input.history) ? input.history.slice(-8) : [];
-      if (history.length > 8 || history.some(item =>
+      const history = input.history ?? [];
+      if (!Array.isArray(history) || history.length > 8 || history.some(item =>
         !item || (item.role !== "user" && item.role !== "assistant") || !validText(item.content, 1_200)
       )) throw new TypeError("Buyer conversation history is invalid.");
 
