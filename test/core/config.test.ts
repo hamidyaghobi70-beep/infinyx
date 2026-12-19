@@ -198,13 +198,33 @@ describe("Private Alpha runtime configuration", () => {
     })).toMatchObject({ RINOVYX_RINA_CONVERSATION_ENABLED: true });
   });
 
-  it("rejects remote HTTPS Rina inference endpoints under the zero-AI-spend V1 policy", () => {
+  it("rejects remote HTTPS Rina inference endpoints outside private staging", () => {
     expect(() => loadConfig({
       ...privateRuntimeEnvironment(),
       RINOVYX_RINA_CONVERSATION_ENABLED: "true",
-      RINOVYX_RINA_PROVIDER_BASE_URL: "https://rina-inference.private.example/v1",
+      RINOVYX_RINA_PROVIDER_BASE_URL: "https://hooshvana.ir/api/v1",
       RINOVYX_RINA_PROVIDER_API_KEY: "private-test-key",
-      RINOVYX_RINA_PROVIDER_MODEL: "qwen3:4b"
+      RINOVYX_RINA_PROVIDER_MODEL: "openai/gpt-oss-120b"
+    })).toThrow();
+  });
+
+  it("allows only the exact Hooshvana HTTPS endpoint in private staging when explicitly enabled", () => {
+    expect(loadConfig({
+      ...privateStagingEnvironment(),
+      RINOVYX_RINA_CONVERSATION_ENABLED: "true",
+      RINOVYX_RINA_PROVIDER_BASE_URL: "https://hooshvana.ir/api/v1",
+      RINOVYX_RINA_PROVIDER_API_KEY: "private-test-key",
+      RINOVYX_RINA_PROVIDER_MODEL: "openai/gpt-oss-120b"
+    })).toMatchObject({
+      RINOVYX_DEPLOYMENT_ENV: "private-staging",
+      RINOVYX_RINA_CONVERSATION_ENABLED: true
+    });
+    expect(() => loadConfig({
+      ...privateStagingEnvironment(),
+      RINOVYX_RINA_CONVERSATION_ENABLED: "true",
+      RINOVYX_RINA_PROVIDER_BASE_URL: "https://evil.example/api/v1",
+      RINOVYX_RINA_PROVIDER_API_KEY: "private-test-key",
+      RINOVYX_RINA_PROVIDER_MODEL: "openai/gpt-oss-120b"
     })).toThrow();
   });
 
