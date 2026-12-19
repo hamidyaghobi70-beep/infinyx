@@ -206,11 +206,16 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
       try { loginUrl = new URL(_request.url ?? "/", dependencies.configuration.publicOrigin); }
       catch { sendLoginFailure(response, 400, "invalid_login_request"); return; }
       const stepUpValues = loginUrl.searchParams.getAll("step_up");
-      if (stepUpValues.length > 1 || (stepUpValues.length === 1 && stepUpValues[0] !== "platform-finance")) {
+      const registrationValues = loginUrl.searchParams.getAll("register");
+      if (stepUpValues.length > 1 || (stepUpValues.length === 1 && stepUpValues[0] !== "platform-finance") ||
+          registrationValues.length > 1 ||
+          (registrationValues.length === 1 && registrationValues[0] !== "buyer" && registrationValues[0] !== "seller") ||
+          (stepUpValues.length === 1 && registrationValues.length > 0)) {
         sendLoginFailure(response, 400, "invalid_login_request");
         return;
       }
       const platformFinanceStepUp = stepUpValues[0] === "platform-finance";
+      const registrationRole = registrationValues[0] as "buyer" | "seller" | undefined;
       const mfaPolicy = dependencies.configuration.platformFinanceMfaPolicy;
       if (platformFinanceStepUp && !mfaPolicy) {
         sendLoginFailure(response, 503, "mfa_step_up_unavailable");
@@ -264,7 +269,8 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
             stepUpUserId: stepUpBinding.userId,
             stepUpIssuer: stepUpBinding.issuer,
             stepUpSubject: stepUpBinding.subject
-          } : {})
+          } : {}),
+          ...(registrationRole ? { registrationRole } : {})
         },
         expiresAt
       );
@@ -272,7 +278,7 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
       const authorizationUrl = clientApi.buildAuthorizationUrl(dependencies.client, {
         redirect_uri: dependencies.configuration.redirectUri,
         response_type: "code",
-        scope: "openid",
+        scope: "openid email profile",
         code_challenge: codeChallenge,
         code_challenge_method: "S256",
         state,
@@ -366,7 +372,54 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
       }
 
       let userId: string | undefined;
-      try {
+      let postLoginLocation = "/";
+      if (pending.registrationRole !== undefined) {
+        const emailClaim = claims.email;
+        const emailVerified = claims.email_verified;
+        const nameClaim = claims.name;
+        const email = typeof emailClaim === "string" ? emailClaim.trim().toLowerCase() : "";
+        const displayName = typeof nameClaim === "string" ? nameClaim.trim() : "";
+        if (emailVerified !== true || email.length < 5 || email.length > 320 ||
+            !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/u.test(email) ||
+            displayName.length < 1 || displayName.length > 160 ||
+            /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(displayName)) {
+          sendLoginFailure(response, 422, "verified_profile_required");
+          return;
+        }
+        let client;
+        try {
+          client = await dependencies.database.connect();
+          await client.query("BEGIN");
+          const created = await client.query<{ id: string }>(
+            "INSERT INTO users DEFAULT VALUES RETURNING id::text AS id"
+          );
+          userId = created.rows[0]?.id;
+          if (!userId) throw new Error("Account creation failed.");
+          await client.query(
+            "INSERT INTO user_external_identities (user_id, issuer, subject) VALUES ($1::uuid, $2, $3)",
+            [userId, claims.iss, claims.sub]
+          );
+          await client.query(
+            `INSERT INTO user_onboarding_profiles (user_id, account_type, display_name, email, status)
+             VALUES ($1::uuid, $2, $3, $4, $5)`,
+            [userId, pending.registrationRole, displayName, email,
+             pending.registrationRole === "seller" ? "pending_review" : "active"]
+          );
+          await client.query("COMMIT");
+          postLoginLocation = pending.registrationRole === "seller"
+            ? "/register/complete?role=seller"
+            : "/register/complete?role=buyer";
+        } catch (error) {
+          try { await client?.query("ROLLBACK"); } catch { /* transaction cleanup is best effort */ }
+          const code = error && typeof error === "object" && "code" in error
+            ? (error as { code?: unknown }).code : undefined;
+          sendLoginFailure(response, code === "23505" ? 409 : 503,
+            code === "23505" ? "account_already_registered" : "registration_unavailable");
+          return;
+        } finally {
+          client?.release();
+        }
+      } else try {
         const identity = await dependencies.database.query<{ user_id: string }>(
           `SELECT identity.user_id::text AS user_id
              FROM user_external_identities AS identity
@@ -480,7 +533,7 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
         createSessionCookie(sessionId, { secure: true, maxAgeSeconds: 8 * 60 * 60 }),
         createExpiredLoginTransactionCookie()
       ]);
-      response.setHeader("Location", "/");
+      response.setHeader("Location", postLoginLocation);
       response.end();
     },
 
