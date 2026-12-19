@@ -648,6 +648,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   let followUps = [];
   let orders = [];
   let storefront = null;
+  let storeProfile = null;
   let commissionPolicy = null;
   let currentMarketingPlan = null;
   let pendingMarketingRequest = null;
@@ -714,20 +715,22 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         api("/store/follow-ups"+query+"&status=open"),api("/store/orders"+query)
       ]);
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      const [storefrontResponse,policyResponse]=await Promise.all([
+      const [storefrontResponse,profileResponse,policyResponse]=await Promise.all([
         api("/store/storefront"+query).catch(()=>({storefront:null})),
+        api("/store/profile"+query).catch(()=>({store:null})),
         api("/commission/policy"+query).catch(()=>({policy:null}))
       ]);
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
       products=Array.isArray(p.products)?p.products:[];customers=Array.isArray(c.customers)?c.customers:[];
       followUps=Array.isArray(f.followUps)?f.followUps:[];orders=Array.isArray(o.orders)?o.orders:[];
       storefront=storefrontResponse.storefront??null;
+      storeProfile=profileResponse.store??null;
       commissionPolicy=policyResponse.policy??null;
       renderMvpData();
       void loadCommissionStatements(tenantId,generation);
     } catch {
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      products=[];customers=[];followUps=[];orders=[];storefront=null;commissionPolicy=null;renderMvpData();
+      products=[];customers=[];followUps=[];orders=[];storefront=null;storeProfile=null;commissionPolicy=null;renderMvpData();
       ["product-status","customer-status","followup-status","order-status"].forEach(id=>setFormStatus(id,"بارگذاری داده‌های عملیاتی انجام نشد؛ دسترسی و اتصال را بررسی کنید.","error"));
     }
   }
@@ -1168,6 +1171,13 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       $("commission-policy-confirm").checked=false;
       $("commission-policy-accept").disabled=true;
     }
+    const profileForm=$("store-profile-form");
+    profileForm.elements.name.value=storeProfile?.name??"";
+    profileForm.elements.businessDescription.value=storeProfile?.businessDescription??"";
+    profileForm.elements.publicBusinessEmail.value=storeProfile?.publicBusinessEmail??"";
+    profileForm.elements.publicBusinessPhone.value=storeProfile?.publicBusinessPhone??"";
+    profileForm.elements.websiteUrl.value=storeProfile?.websiteUrl??"";
+    $("store-profile-save").disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings");
     const storefrontSlugInput=$("storefront-form").elements.slug;
     storefrontSlugInput.value=storefront?.slug??"";
     $("storefront-current").textContent=storefront?.status==="published"?"فروشگاه منتشر شده":storefront?.status==="suspended"?"فروشگاه تعلیق شده":storefront?.slug?"نشانی ذخیره شده؛ فروشگاه هنوز عمومی نیست":"هنوز لینک فروشگاهت آماده نشده";
@@ -1223,6 +1233,31 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       setFormStatus("commission-policy-status","پذیرش شرایط کمیسیون با موفقیت ثبت شد.","success");
     }catch{setFormStatus("commission-policy-status","پذیرش ثبت نشد؛ شرایط و دسترسی را بررسی کنید.","error");}
     finally{button.disabled=!selectedTenantId||!commissionPolicy||!hasSelectedCapability("canManageStoreSettings")||Boolean(commissionPolicy?.acceptedAt);}
+  });
+  $("store-profile-form").addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!selectedTenantId||!hasSelectedCapability("canManageStoreSettings"))return;
+    const button=$("store-profile-save");button.disabled=true;
+    const data=new FormData(event.currentTarget);
+    const optional=value=>{const normalized=String(value??"").trim();return normalized.length?normalized:null;};
+    const body={
+      name:String(data.get("name")||"").trim(),
+      businessDescription:optional(data.get("businessDescription")),
+      publicBusinessEmail:optional(data.get("publicBusinessEmail")),
+      publicBusinessPhone:optional(data.get("publicBusinessPhone")),
+      websiteUrl:optional(data.get("websiteUrl"))
+    };
+    try{
+      await api("/store/profile?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",body);
+      const response=await api("/store/profile?tenantId="+encodeURIComponent(selectedTenantId));
+      storeProfile=response.store??null;
+      renderMvpData();
+      setFormStatus("store-profile-status","مشخصات فروشگاه ذخیره شد و در ویترینت نمایش داده می‌شه.","success");
+    }catch(error){
+      const reason=error instanceof Error?error.message:"";
+      const messages={invalid_store_name:"اسم فروشگاه رو بررسی کن.",invalid_business_description:"معرفی فروشگاه بیشتر از ۵۰۰ نویسه نباشه.",invalid_public_business_email:"ایمیل واردشده معتبر نیست.",invalid_public_business_phone:"شماره تماس رو بررسی کن.",invalid_website_url:"نشانی وب‌سایت باید با http:// یا https:// شروع بشه."};
+      setFormStatus("store-profile-status",messages[reason]||"ذخیره مشخصات انجام نشد؛ اتصال و دسترسی رو بررسی کن.","error");
+    }finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings");}
   });
   $("storefront-form").addEventListener("submit",async event=>{
     event.preventDefault();if(!selectedTenantId||!hasSelectedCapability("canManageStoreSettings"))return;
