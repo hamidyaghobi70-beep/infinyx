@@ -236,6 +236,40 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       .catch(error => fail(response, error));
   });
 
+  // Read-only per-sale commission receivables. The 24-hour deadline is
+  // derived from the immutable database timestamp of the seller's payment
+  // attestation. Passing the deadline is a review/collection trigger only:
+  // it does not prove non-payment and never causes automatic suspension.
+  router.get("/commission/receivables", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantIdFrom(request, response);
+    if (!tenantId) return;
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "commission.read", audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: tx => tx.query(
+        `SELECT assessment.assessment_id::text AS assessment_id,
+                assessment.order_id::text AS order_id,
+                assessment.commission_minor_units::text AS commission_minor_units,
+                assessment.currency_code,
+                assessment.currency_minor_unit_exponent,
+                assessment.rate_bps,
+                assessment.state,
+                receipt.received_at AS seller_receipt_recorded_at,
+                receipt.received_at + interval '24 hours' AS due_at
+           FROM rinovyx_commission_assessments assessment
+           JOIN rinovyx_order_payment_receipts receipt
+             ON receipt.tenant_id = assessment.tenant_id
+            AND receipt.order_id = assessment.order_id
+          WHERE assessment.tenant_id = $1
+          ORDER BY due_at DESC, assessment.assessment_id DESC
+          LIMIT 100`, [tenantId]
+      )
+    }).then(receivables => response.status(200).json({ receivables }))
+      .catch(error => fail(response, error));
+  });
+
   router.post("/commission/orders/:orderId/assess", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
