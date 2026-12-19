@@ -221,7 +221,20 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   }
   application.use(express.json({ limit: "100kb" }));
 
-  application.get("/", (_req, res) => {
+  // Public marketplace is the default entry point. The seller workspace
+  // remains available at /seller and keeps its existing client-side auth flow.
+  const sendMarketplace = (_req: express.Request, res: express.Response) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+    res.sendFile("public/marketplace.html", { root: process.cwd() });
+  };
+  application.get("/", sendMarketplace);
+  application.get("/marketplace", sendMarketplace);
+  application.get("/seller", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     res.sendFile("public/index.html", { root: process.cwd() });
   });
 
