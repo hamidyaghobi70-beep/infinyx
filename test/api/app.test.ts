@@ -90,6 +90,9 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain('<html lang="fa" dir="rtl">');
     expect(response.text).toContain("بیا یه دور تو");
     expect(response.text).toContain("بازارچه");
+    expect(response.text).toContain("عنوان و توضیحات جذاب‌تر");
+    expect(response.text).toContain("امکانات پیشرفته و ویرایش هوشمند عکس برای نسخه‌های بعدی");
+    expect(response.text).not.toContain("عکس محصولتو مرتب و خوش‌رنگ می‌کنه");
     expect(response.text).toContain('href="/seller"');
     expect(response.text).not.toContain("قیمت ساختگی");
     expect(response.headers["x-powered-by"]).toBeUndefined();
