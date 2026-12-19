@@ -1086,13 +1086,13 @@ try {
     await page.getByText("یک فروشگاهت رو انتخاب کن").waitFor();
     await page.locator("#seller-primary-nav a[href=\"#seller-account-settings\"]").click();
     await page.locator("#workspace-select").selectOption("tenant-a");
-    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاهت بارگذاری شد").waitFor();
     apiState.holdNextProfilePatch = true;
     await page.locator("#seller-profile-form [name=name]").fill("تغییر فروشگاه الف");
     await page.locator("#seller-profile-form button[type=submit]").click();
     await apiState.profilePatchStarted;
     await page.locator("#workspace-select").selectOption("tenant-b");
-    await page.locator("#seller-profile-status").getByText("فقط برای مشاهده").waitFor();
+    await page.locator("#seller-profile-status").getByText("فعلاً فقط می‌تونی اطلاعات فروشگاه رو ببینی").waitFor();
     assert.equal(await page.locator("#seller-profile-form button[type=submit]").isDisabled(), true);
     apiState.releaseProfilePatch();
     await page.waitForTimeout(100);
