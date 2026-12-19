@@ -87,8 +87,9 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain("RINOVYX");
     expect(response.text).toContain('href="/login"');
     expect(response.text).toContain('href="/register"');
-    for (const room of ["seller", "buyer", "marketing", "admin", "guide", "finance", "support", "settings"]) {
-      expect(response.text).toContain(`data-room="${room}"`);
+    expect((response.text.match(/class="room /g) ?? []).length).toBe(8);
+    for (const room of ["seller-room.html", "room.html?room=buyers", "room.html?room=marketing", "room.html?room=admin", "room.html?room=guide", "room.html?room=finance", "room.html?room=support", "room.html?room=settings"]) {
+      expect(response.text).toContain(`href="/${room}"`);
     }
     expect(response.text).not.toContain('id="growth-engine"');
     expect(response.headers["x-powered-by"]).toBeUndefined();
