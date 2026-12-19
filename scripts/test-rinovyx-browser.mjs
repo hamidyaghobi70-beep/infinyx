@@ -623,6 +623,7 @@ try {
     assert.ok(test.apiState.mutationHeaders.every(value => value === "browser-test-csrf"));
 
 
+    await page.locator("#seller-primary-nav a[href=\"#overview\"]").click();
     // A failed workspace switch clears the previous Store's sensitive dashboard values.
     test.setDashboardFailure("tenant-a");
     await page.locator("#workspace-select").selectOption("tenant-a");
