@@ -266,7 +266,8 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         <a href="#customer-workflow"><span class="nav-icon">♙</span>فرصت‌های خرید و فروش</a>
         <a href="#product-workflow"><span class="nav-icon">◇</span>محصولات</a>
         <a href="#followup-workflow"><span class="nav-icon">◷</span>پیگیری‌ها</a>
-        <a href="#marketing-agent"><span class="nav-icon">✦</span>عامل بازاریابی هوشمند</a>
+        <a href="#seller-assistant"><span class="nav-icon">✧</span>دستیار فروشنده</a>
+        <a href="#marketing-agent"><span class="nav-icon">✦</span>رینا؛ بازاریابی</a>
         <a href="#growth-engine"><span class="nav-icon">↗</span>رشد و معرفی فروشگاه</a>
         <a href="#commission-workflow"><span class="nav-icon">٪</span>صورتحساب پورسانت</a>
       </nav>
@@ -452,6 +453,22 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             </form>
           </div>
           <p class="mvp-hint">این فرم فقط درخواست بررسی واریز را ثبت می‌کند. انتقال بانکی باید خارج از RINOVYX انجام شده باشد؛ تأیید نهایی فقط با مسئول مالی مستقل RINOVYX است.</p>
+        </article>
+      </section>
+      <section id="seller-assistant" aria-labelledby="seller-assistant-title">
+        <div class="section-head"><h2 id="seller-assistant-title">دستیار هوشمند فروشنده</h2><span>راهنمای پنل و مدیریت فروشگاه</span></div>
+        <article class="panel rina-chat-panel" aria-label="گفت‌وگو با دستیار فروشنده">
+          <div class="section-head"><h3>از دستیار فروشگاهت سؤال بپرس</h3><button class="retry-button" id="seller-assistant-new" type="button">گفت‌وگوی تازه</button></div>
+          <p class="panel-sub">برای کار با پنل، محصولات، موجودی، سفارش‌ها و گزارش‌های فروشگاه راهنمایی بگیر. دستیار فقط اطلاعات همین فروشگاه را می‌بیند.</p>
+          <div class="rina-chat-messages" id="seller-assistant-messages" role="log" aria-live="polite" aria-relevant="additions">
+            <div class="rina-chat-message rina-chat-message-agent"><strong>دستیار فروشنده</strong><p>سلام! برای کار با فروشگاهت چه کمکی از دستم برمیاد؟</p></div>
+          </div>
+          <form class="rina-chat-form" id="seller-assistant-form">
+            <label class="wide" for="seller-assistant-input">پیامت به دستیار فروشنده</label>
+            <textarea id="seller-assistant-input" name="message" rows="3" maxlength="4000" required placeholder="مثلاً چطور محصول جدید اضافه کنم یا موجودی رو اصلاح کنم؟"></textarea>
+            <div class="rina-chat-actions"><span class="form-status" id="seller-assistant-status" role="status"></span><button class="action-button" id="seller-assistant-send" type="submit">ارسال پیام</button></div>
+          </form>
+          <p class="mvp-hint">در نسخه اول، دستیار راهنمایی می‌کند و اطلاعات فروشگاه را می‌خواند؛ تغییر قیمت، موجودی، انتشار، سفارش یا اطلاعات مالی فقط از مسیرهای اصلی پنل و با تأیید خودت انجام می‌شود.</p>
         </article>
       </section>
       <section id="marketing-agent" aria-labelledby="marketing-agent-title">
@@ -1921,6 +1938,91 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         :"ساخت لینک انجام نشد؛ مجوز بازاریابی و تنظیمات دامنه را بررسی کنید.";
       setFormStatus("growth-link-status",message,"error");
     }finally{button.disabled=!hasSelectedCapability("canManageMarketing");}
+  });
+  let sellerAssistantConversationId = null;
+  let sellerAssistantConversationTenantId = null;
+  let sellerAssistantSending = false;
+  function sellerAssistantAppend(role, content) {
+    const list = $("seller-assistant-messages");
+    const item = document.createElement("div");
+    item.className = "rina-chat-message " + (role === "assistant" ? "rina-chat-message-agent" : "rina-chat-message-seller");
+    const heading = document.createElement("strong");
+    heading.textContent = role === "assistant" ? "دستیار فروشنده" : "شما";
+    const paragraph = document.createElement("p");
+    paragraph.textContent = content;
+    item.append(heading, paragraph);
+    list.append(item);
+    list.scrollTop = list.scrollHeight;
+    return item;
+  }
+  function sellerAssistantConversationForTenant(tenantId) {
+    if (sellerAssistantConversationTenantId === tenantId && sellerAssistantConversationId) return sellerAssistantConversationId;
+    sellerAssistantConversationTenantId = tenantId;
+    const key = "rinovyx:seller-assistant:conversation:" + tenantId;
+    try {
+      const saved = sessionStorage.getItem(key);
+      sellerAssistantConversationId = saved && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(saved)
+        ? saved : globalThis.crypto.randomUUID();
+      sessionStorage.setItem(key, sellerAssistantConversationId);
+    } catch {
+      sellerAssistantConversationId = globalThis.crypto.randomUUID();
+    }
+    return sellerAssistantConversationId;
+  }
+  $("seller-assistant-new").addEventListener("click", () => {
+    if (!selectedTenantId || sellerAssistantSending) return;
+    sellerAssistantConversationTenantId = selectedTenantId;
+    sellerAssistantConversationId = globalThis.crypto.randomUUID();
+    try { sessionStorage.setItem("rinovyx:seller-assistant:conversation:" + selectedTenantId, sellerAssistantConversationId); } catch {}
+    $("seller-assistant-messages").textContent = "";
+    sellerAssistantAppend("assistant", "گفت‌وگوی تازه شروع شد. درباره کدام بخش فروشگاه سؤال داری؟");
+    setFormStatus("seller-assistant-status", "");
+  });
+  $("seller-assistant-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (sellerAssistantSending || !selectedTenantId || !hasSelectedCapability("canManageMarketing")) return;
+    const input = $("seller-assistant-input");
+    const message = input.value.trim();
+    if (!message || message.length > 4000) return;
+    const tenantId = selectedTenantId;
+    const conversationId = sellerAssistantConversationForTenant(tenantId);
+    const send = $("seller-assistant-send");
+    sellerAssistantSending = true;
+    send.disabled = true;
+    input.disabled = true;
+    sellerAssistantAppend("user", message);
+    input.value = "";
+    const pending = sellerAssistantAppend("assistant", "دستیار فروشنده در حال بررسی درخواستته…");
+    setFormStatus("seller-assistant-status", "");
+    try {
+      if (typeof globalThis.crypto?.randomUUID !== "function") throw new Error("secure_idempotency_unavailable");
+      const result = await api("/marketing/agent/conversation?tenantId=" + encodeURIComponent(tenantId), "POST", {
+        conversationId, message, assistantRole: "seller"
+      }, globalThis.crypto.randomUUID());
+      pending.remove();
+      if (result.status === "completed" && typeof result.reply === "string") {
+        sellerAssistantAppend("assistant", result.reply);
+      } else if (result.status === "pending_reconciliation") {
+        sellerAssistantAppend("assistant", "نتیجه درخواست هنوز قطعی نیست. برای جلوگیری از اجرای تکراری، کمی بعد دوباره وضعیت را بررسی کن.");
+      } else {
+        sellerAssistantAppend("assistant", "فعلاً نتونستم پاسخ رو کامل کنم. لطفاً بعداً دوباره تلاش کن.");
+      }
+    } catch (error) {
+      pending.remove();
+      const reason = error instanceof Error ? error.message : "";
+      const messageFa = reason === "rina_conversation_unavailable" || reason === "marketing_agent_unavailable"
+        ? "دستیار هوشمند هنوز روی این محیط فعال نشده؛ فعلاً می‌تونی از راهنمای بخش‌های پنل استفاده کنی."
+        : reason === "QUOTA_EXCEEDED" ? "سهمیه امن استفاده از دستیار فعلاً تمام شده."
+        : reason === "CONVERSATION_CONFLICT" ? "این گفت‌وگو هم‌زمان تغییر کرده؛ یک گفت‌وگوی تازه شروع کن."
+        : reason === "session_required" ? "نشستت منقضی شده؛ دوباره وارد پنل شو."
+        : "ارتباط با دستیار برقرار نشد. کمی بعد دوباره تلاش کن.";
+      sellerAssistantAppend("assistant", messageFa);
+    } finally {
+      sellerAssistantSending = false;
+      send.disabled = !selectedTenantId || !hasSelectedCapability("canManageMarketing");
+      input.disabled = false;
+      input.focus();
+    }
   });
   let rinaConversationId = null;
   let rinaConversationTenantId = null;
