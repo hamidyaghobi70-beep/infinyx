@@ -43,6 +43,10 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(200);
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.text).toContain("<title>Handmade item | Atelier</title>");
+    expect(response.text).toContain('class="store-topbar"');
+    expect(response.text).toContain('src="/assets/rinovyx-official-logo.webp"');
+    expect(response.text).toContain('id="store-product-search"');
+    expect(response.text).toContain('id="store-product-grid"');
     expect(response.text).toContain("Handmade item");
     expect(response.text).toContain("Local craft");
     expect(response.text).toContain('class="detail-nav"');
