@@ -33,38 +33,10 @@ jobs:
       - name: Validate migration sources
         run: npm run db:migrate:check
 
-      - name: Verify exact Neon staging target and TLS
-        shell: bash
-        env:
-          DATABASE_URL: ${{ secrets.RINOVYX_STAGING_DATABASE_URL }}
+      - name: Confirm validation-only mode
         run: |
-          set -euo pipefail
-          node --input-type=module <<'NODE'
-          const raw = process.env.DATABASE_URL;
-          if (!raw) throw new Error('Missing repository secret RINOVYX_STAGING_DATABASE_URL.');
-          let url;
-          try {
-            url = new URL(raw);
-          } catch {
-            throw new Error('The staging database secret is not a valid PostgreSQL URL.');
-          }
-          const allowedHost = 'ep-dry-haze-bgwj6u74.c-9.eu-central-1.aws.neon.tech';
-          const database = decodeURIComponent(url.pathname.slice(1));
-          const sslmode = url.searchParams.get('sslmode');
-          if (!['postgres:', 'postgresql:'].includes(url.protocol)) {
-            throw new Error('Only PostgreSQL connection URLs are accepted.');
-          }
-          if (url.hostname !== allowedHost) {
-            throw new Error('Database host mismatch: refusing to connect outside the approved Neon staging branch.');
-          }
-          if (database !== 'rinovyx_test') {
-            throw new Error('Database name mismatch: expected rinovyx_test.');
-          }
-          if (!['require', 'verify-full'].includes(sslmode ?? '')) {
-            throw new Error('TLS is required: set sslmode=require or sslmode=verify-full.');
-          }
-          console.log('Verified exact staging branch host, database name, and TLS mode.');
-          NODE
-
-      - name: Validation-only confirmation
-        run: echo 'Validation completed. Database migrations are intentionally disabled in this workflow.'
+          if grep -Eq 'db:migrate:up|node-pg-migrate up' .github/workflows/rinovyx-staging-migrations.yml; then
+            echo "Unsafe migration execution command found in validation workflow."
+            exit 1
+          fi
+          echo "Migration sources validated. No database connection or schema changes were attempted."
