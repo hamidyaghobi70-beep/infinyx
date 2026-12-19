@@ -143,5 +143,53 @@
   }
   form.addEventListener("submit",function(event){event.preventDefault();if(timer)clearTimeout(timer);offset=0;load();document.getElementById("discover").scrollIntoView({behavior:"smooth"});});
   input.addEventListener("input",function(){if(timer)clearTimeout(timer);timer=setTimeout(function(){offset=0;load();},300);});
+  var buyerForm=document.getElementById("buyer-chat-form");
+  var buyerInput=document.getElementById("buyer-chat-input");
+  var buyerLog=document.getElementById("buyer-chat-log");
+  var buyerSend=document.getElementById("buyer-chat-send");
+  var buyerStatus=document.getElementById("buyer-chat-status");
+  var buyerHistory=[];
+  function appendBuyerMessage(role,content){
+    var message=node("div","buyer-chat-message "+role,content);
+    buyerLog.appendChild(message);
+    buyerLog.scrollTop=buyerLog.scrollHeight;
+  }
+  if(buyerForm&&buyerInput&&buyerLog&&buyerSend&&buyerStatus){
+    buyerForm.addEventListener("submit",function(event){
+      event.preventDefault();
+      var message=buyerInput.value.trim();
+      if(!message||message.length>1200||buyerSend.disabled)return;
+      buyerSend.disabled=true;
+      buyerInput.disabled=true;
+      buyerStatus.textContent="دستیار داره محصولات بازارچه رو بررسی می‌کنه…";
+      fetch("/api/public/marketplace/assistant",{
+        method:"POST",
+        headers:{"content-type":"application/json",accept:"application/json"},
+        credentials:"omit",
+        body:JSON.stringify({message:message,history:buyerHistory.slice(-8)})
+      }).then(function(response){
+        if(!response.ok)throw new Error(response.status===429?"rate_limited":"assistant_unavailable");
+        return response.json();
+      }).then(function(data){
+        if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("invalid_reply");
+        appendBuyerMessage("user",message);
+        appendBuyerMessage("assistant",data.reply);
+        buyerHistory.push({role:"user",content:message},{role:"assistant",content:data.reply});
+        buyerHistory=buyerHistory.slice(-8);
+        buyerInput.value="";
+        buyerStatus.textContent=data.catalogueSearched
+          ?"بر اساس "+String(data.productsConsidered||0)+" محصول منتشرشدهٔ بازارچه پاسخ داده شد."
+          :"برای دقیق‌ترشدن پیشنهاد، می‌تونی جزئیات بیشتری بگی.";
+      }).catch(function(error){
+        buyerStatus.textContent=error&&error.message==="rate_limited"
+          ?"تعداد درخواست‌ها در این بازه زیاد شده؛ کمی بعد دوباره امتحان کن."
+          :"دستیار خرید فعلاً در دسترس نیست. می‌تونی از جست‌وجوی بازارچه استفاده کنی.";
+      }).finally(function(){
+        buyerSend.disabled=false;
+        buyerInput.disabled=false;
+        buyerInput.focus();
+      });
+    });
+  }
   load();
 })();
