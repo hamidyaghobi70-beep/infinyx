@@ -105,7 +105,7 @@
       if(item.storeSlug&&!stores.has(item.storeSlug))stores.set(item.storeSlug,item.storeName||"فروشگاه");
     });
     if(!data.items||data.items.length===0)products.appendChild(node("p","store","هنوز محصولی برای نمایش پیدا نکردیم. بعداً دوباره سر بزن."));
-    stores.forEach(function(name){
+    stores.forEach(function(name,slug){
       var card=node("a","shop");
       card.href="https://"+encodeURIComponent(slug)+".rinovyx.ir";
       card.setAttribute("aria-label","رفتن به فروشگاه "+name);
