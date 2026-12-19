@@ -5,7 +5,7 @@ import { app } from "../../src/api/app.js";
 
 describe("RINOVYX seller panel presentation assets", () => {
   it("loads the isolated seller design system from the dashboard", async () => {
-    const page = await request(app).get("/seller-room.html";
+    const page = await request(app).get("/seller-room.html");
     expect(page.status).toBe(200);
     expect(page.text).toContain('href="/rinovyx-seller-panel.css"');
     expect(page.text).toContain('src="/rinovyx-seller-navigation.js"');
