@@ -162,7 +162,7 @@ A fresh CI result for the corrected commit has not yet been observed. Do not mar
 - Complete browser-level acceptance on mobile and desktop for the marketplace, large-product feed, buyer assistant, seller assistant, seller storefront, and error/empty states.
 - Verify the configured base domain, wildcard DNS, TLS certificates, and published seller subdomain URLs in the actual deployment environment.
 - Complete seller sale reporting and buyer corroboration/mismatch handling under direct settlement; do not infer completed sales from clicks, order intents, or inventory changes.
-- Complete the seller-facing commission receivable ledger, immutable due-time semantics, payment evidence, dispute path, and 24-hour notice/suspension acceptance tests. The commercial percentage schedule remains a separate founder decision.
+- Complete the seller-facing commission receivable ledger, immutable due-time semantics, payment evidence, dispute path, and 24-hour notice/suspension acceptance tests. The category commission schedule is already founder-approved in immutable policy V3 (`pilot-2026-12-v3`) and migration 077 carries it forward. Remaining work is end-to-end seller sale-reporting, reconciliation and acceptance testing—not inventing new rates.
 - Verify seller manual stock-adjustment history and sale-linked inventory changes, including concurrency, correction, cancellation, and return cases.
 - Verify the seller-assistant access policy for sellers who may have store-management permissions but lack marketing-management permissions. Current UI and conversation usage authorization reuse `canManageMarketing` / `marketing.manage`; this is a product-permission decision to resolve before broad seller rollout.
 - The seller assistant currently has read-only store/catalogue tools and gives guidance; it does not yet execute seller changes through confirmation-gated write commands. Do not describe those write actions as implemented.
@@ -198,8 +198,18 @@ This addendum supersedes earlier status statements above where implementation ha
 
 1. Reconcile both branches without losing either the live marketplace catalogue and storefront improvements or the buyer-assistant UI, request-cancellation behaviour, seller assistant and official brand assets.
 2. Obtain a clean CI run on the final integrated head.
-3. Complete seller sale reporting, buyer corroboration, mismatch handling, immutable commission receivables, payment evidence, dispute and 24-hour notice/suspension flows.
+3. Complete the explicit seller sale-reporting UX and buyer-corroboration decision, mismatch handling, and end-to-end commission receivable/payment/dispute acceptance. V3 category rates and gross-before-discount basis are already versioned; the 24-hour finance deadline is a manual review trigger in V0.1/V1, not automatic storefront suspension.
 4. Reconcile the final storefront order form and policy so the accepted delivery/payment arrangements are consistent across all buyer and seller screens.
 5. Complete browser acceptance on mobile and desktop, domain/wildcard DNS/TLS checks, security/privacy review and operational cost checks.
 6. Keep external AI inference opt-in and zero-spend until a provider is separately selected and approved.
+
+
+
+### Commission policy correction — 2026-12-19
+
+The earlier statement that the commission percentage schedule remained a founder decision is stale. The repository contains the reviewed 13-category schedule and founder-approved immutable policy V3 in `docs/RINOVYX-COMMISSION-RATE-REVIEW-2026-12-12.md` and migration 077 (`pilot-2026-12-v3`). V3 carries the reviewed category rates forward, uses the gross-before-store-discount basis, and excludes separately charged shipping and tax. Historical V1/V2 acceptances and assessments remain unchanged.
+
+The 24-hour finance deadline is not an automatic suspension trigger in the V1 pilot. V0.1/V1 uses a manual, read-only review trigger; automatic storefront suspension is not enabled. The current storefront form's payment-on-handover language still needs reconciliation with the broader direct-settlement policy, which allows buyer and seller to agree on lawful payment and delivery arrangements.
+
+The current order and commission APIs provide important foundations: storefront order intent, seller confirmation/fulfilment, immutable financial snapshots and category/rate evidence, seller-reported direct-payment attestation, and commission assessment. A separate, explicit seller sale-reporting and buyer-corroboration experience is not yet proven end-to-end; do not equate order intent, fulfilment, inventory reduction or a seller payment attestation with independent verification of buyer payment.
 
