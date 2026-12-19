@@ -893,10 +893,19 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     const rawCategory = request.query.category;
     const rawLimit = request.query.limit;
     const rawOffset = request.query.offset;
-    const search = typeof rawSearch === "string" ? rawSearch.trim() : "";
-    const category = typeof rawCategory === "string" ? rawCategory.trim() : "";
-    const limit = typeof rawLimit === "string" && /^[0-9]{1,3}$/u.test(rawLimit) ? Number(rawLimit) : 24;
-    const offset = typeof rawOffset === "string" && /^[0-9]{1,7}$/u.test(rawOffset) ? Number(rawOffset) : 0;
+    const validScalarQuery = (value: unknown): value is string | undefined =>
+      value === undefined || typeof value === "string";
+    if (!validScalarQuery(rawSearch) || !validScalarQuery(rawCategory) ||
+        !validScalarQuery(rawLimit) || !validScalarQuery(rawOffset)) {
+      response.status(400).json({ error: "invalid_marketplace_catalogue_query" });
+      return;
+    }
+    const search = rawSearch?.trim() ?? "";
+    const category = rawCategory?.trim() ?? "";
+    const limit = rawLimit === undefined ? 24 :
+      (/^[0-9]{1,3}$/u.test(rawLimit) ? Number(rawLimit) : Number.NaN);
+    const offset = rawOffset === undefined ? 0 :
+      (/^[0-9]{1,7}$/u.test(rawOffset) ? Number(rawOffset) : Number.NaN);
     if (search.length > 100 || category.length > 64 ||
         !Number.isInteger(limit) || limit < 1 || limit > 48 ||
         !Number.isSafeInteger(offset) || offset < 0 || offset > 1000000) {
