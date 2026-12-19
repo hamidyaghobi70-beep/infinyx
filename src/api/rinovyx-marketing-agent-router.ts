@@ -370,7 +370,7 @@ export function createRinovyxMarketingAgentRouter(
     const rinaPrincipal = {
       tenantId,
       subjectId: principal.userId,
-      permissions: ["marketing.read", "marketing.manage"]
+      permissions: [accessPermission]
     } as const;
 
     void rinaConversationCapability.turn({
