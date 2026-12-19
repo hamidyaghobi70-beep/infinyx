@@ -1782,7 +1782,22 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       const publicApp = express();
       publicApp.use(express.json());
       publicApp.use(createRinovyxPublicStorefrontRouter(appPool));
-      const submitIntent = (suffix: string) => request(publicApp)
+      const referralCode = randomUUID().replaceAll("-", "").slice(0, 20).toUpperCase();
+      await adminPool.query(
+        `INSERT INTO public.rinovyx_growth_links
+           (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id)
+         VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid)`,
+        [randomUUID(), tenantA, referralCode, adminUserId]
+      );
+      const issueProof = async () => {
+        const issued = await request(publicApp)
+          .post("/api/public/storefront/attribution-proof")
+          .set("Host", `${slug}.rinovyx.test`)
+          .send({ referralCode });
+        expect(issued.status, JSON.stringify(issued.body)).toBe(201);
+        return issued.body.proof as string;
+      };
+      const submitIntent = (suffix: string, attributionProof: string) => request(publicApp)
         .post("/api/public/storefront/orders")
         .set("Host", `${slug}.rinovyx.test`)
         .send({
