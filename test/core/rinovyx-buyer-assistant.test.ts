@@ -49,7 +49,8 @@ describe("RINOVYX public buyer assistant", () => {
     expect(result).toEqual({
       reply: "چه رنگ و بودجه‌ای مدنظرت است؟",
       productsConsidered: 0,
-      catalogueSearched: false
+      catalogueSearched: false,
+      products: []
     });
     expect(search).not.toHaveBeenCalled();
   });
@@ -61,7 +62,10 @@ describe("RINOVYX public buyer assistant", () => {
         .mockResolvedValueOnce(completion({ content: "دو محصول مناسب پیدا کردم." }))
     };
     const search = vi.fn<RinovyxBuyerCatalogueSearch>().mockResolvedValue({
-      items: [{ productId: "public-1" }, { productId: "public-2" }],
+      items: [
+        { productId: "11111111-1111-4111-8111-111111111111", name: "کیف چرمی", description: "چرم طبیعی", categoryCode: "bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم" },
+        { productId: "22222222-2222-4222-8222-222222222222", name: "کیف دستی", description: null, categoryCode: "bags_shoes", priceMinorUnits: "950000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "bag-house", storeName: "خانه کیف" }
+      ],
       total: 2
     });
     const assistant = createRinovyxBuyerAssistant(provider, search);
@@ -72,7 +76,11 @@ describe("RINOVYX public buyer assistant", () => {
     expect(result).toEqual({
       reply: "دو محصول مناسب پیدا کردم.",
       productsConsidered: 2,
-      catalogueSearched: true
+      catalogueSearched: true,
+      products: [
+        { productId: "11111111-1111-4111-8111-111111111111", name: "کیف چرمی", description: "چرم طبیعی", categoryCode: "bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم" },
+        { productId: "22222222-2222-4222-8222-222222222222", name: "کیف دستی", description: null, categoryCode: "bags_shoes", priceMinorUnits: "950000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "bag-house", storeName: "خانه کیف" }
+      ]
     });
     expect(provider.complete).toHaveBeenCalledTimes(2);
     expect(provider.complete.mock.calls[1]?.[0].tools).toEqual([]);
