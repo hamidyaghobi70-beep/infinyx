@@ -360,14 +360,13 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
 
   // Stream a seller image publicly only while its storefront and product remain published.
   // The storage bucket remains private and its signed URL is never returned to the client.
-  router.get("/api/public/storefront/products/:productId/image", publicProductImageRateLimit, (request: Request, response: Response): void => {
+  const streamPublicProductImage = (request: Request, response: Response, slug: string): void => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Referrer-Policy", "no-referrer");
     response.setHeader("X-Content-Type-Options", "nosniff");
     response.setHeader("Vary", "Host");
-    const slug = resolveRinovyxStorefrontSlug(request.get("host"), process.env.RINOVYX_BASE_DOMAIN);
     const productId = request.params.productId;
-    if (!slug || typeof productId !== "string" ||
+    if (!PUBLIC_STORE_SLUG.test(slug) || typeof productId !== "string" ||
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(productId)) {
       response.status(404).json({ error: "product_image_not_found" });
       return;
@@ -408,8 +407,29 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         response.status(503).json({ error: "public_product_image_unavailable" });
       }
     }).catch(() => response.status(503).json({ error: "public_product_image_unavailable" }));
+  };
+
+  // Store subdomains and the marketplace base host share one guarded image
+  // streaming implementation; object keys and signed storage URLs stay private.
+  router.get("/api/public/storefront/products/:productId/image", publicProductImageRateLimit, (request: Request, response: Response): void => {
+    const slug = resolveRinovyxStorefrontSlug(request.get("host"), process.env.RINOVYX_BASE_DOMAIN);
+    if (!slug) { response.status(404).json({ error: "product_image_not_found" }); return; }
+    streamPublicProductImage(request, response, slug);
   });
 
+  router.get("/api/public/marketplace/stores/:storeSlug/products/:productId/image", publicProductImageRateLimit, (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    if (!isRinovyxBaseHost(request, process.env.RINOVYX_BASE_DOMAIN)) {
+      response.status(404).json({ error: "product_image_not_found" });
+      return;
+    }
+    const slug = request.params.storeSlug;
+    if (typeof slug !== "string" || !PUBLIC_STORE_SLUG.test(slug)) {
+      response.status(404).json({ error: "product_image_not_found" });
+      return;
+    }
+    streamPublicProductImage(request, response, slug);
+  });
 
 
   router.get("/seller/invite", (request: Request, response: Response): void => {
