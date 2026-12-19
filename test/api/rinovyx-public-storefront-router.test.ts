@@ -676,7 +676,7 @@ describe("RINOVYX public storefront host routing", () => {
         productId: "00000000-0000-4000-8000-000000000002",
         name: "شمع دست‌ساز",
         description: "شمع معطر",
-        categoryCode: "handmade",
+        categoryCode: "decor_handicrafts_art",
         priceMinorUnits: "1200000",
         currencyCode: "IRR",
         currencyMinorUnitExponent: 0,
@@ -685,7 +685,8 @@ describe("RINOVYX public storefront host routing", () => {
       }],
       total: 1,
       limit: 12,
-      offset: 0
+      offset: 0,
+      categories: ["decor_handicrafts_art"]
     };
     const query = vi.fn().mockResolvedValue({ rows: [{ catalogue }] });
     const app = createApiApp({
@@ -693,7 +694,7 @@ describe("RINOVYX public storefront host routing", () => {
     });
 
     const response = await request(app)
-      .get("/api/public/marketplace/catalogue?q=شمع&category=handmade&limit=12&offset=0")
+      .get("/api/public/marketplace/catalogue?q=شمع&category=decor_handicrafts_art&limit=12&offset=0")
       .set("Host", "rinovyx.ir");
 
     expect(response.status).toBe(200);
@@ -701,7 +702,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
     expect(query).toHaveBeenCalledWith(
       "SELECT public.rinovyx_get_public_marketplace_catalogue($1, $2, $3, $4) AS catalogue",
-      ["شمع", "handmade", 12, 0]
+      ["شمع", "decor_handicrafts_art", 12, 0]
     );
   });
 
@@ -728,13 +729,17 @@ describe("RINOVYX public storefront host routing", () => {
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
 
-    const [largePage, longSearch] = await Promise.all([
+    const [largePage, longSearch, malformedLimit, repeatedCategory] = await Promise.all([
       request(app).get("/api/public/marketplace/catalogue?limit=500").set("Host", "rinovyx.ir"),
-      request(app).get("/api/public/marketplace/catalogue?q=" + "x".repeat(101)).set("Host", "rinovyx.ir")
+      request(app).get("/api/public/marketplace/catalogue?q=" + "x".repeat(101)).set("Host", "rinovyx.ir"),
+      request(app).get("/api/public/marketplace/catalogue?limit=abc").set("Host", "rinovyx.ir"),
+      request(app).get("/api/public/marketplace/catalogue?category=food_home_made&category=home_kitchen").set("Host", "rinovyx.ir")
     ]);
 
     expect(largePage.status).toBe(400);
     expect(longSearch.status).toBe(400);
+    expect(malformedLimit.status).toBe(400);
+    expect(repeatedCategory.status).toBe(400);
     expect(query).not.toHaveBeenCalled();
   });
 
