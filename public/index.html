@@ -372,6 +372,95 @@ button:focus-visible,a:focus-visible{outline-color:var(--rinovyx-violet)}
 @media(max-width:760px){.topbar{padding:10px 11px}.brand strong{letter-spacing:2px}}
 </style>
 
+
+<style id="rinovyx-ux-engineering-refinement">
+/* Consolidated final UI layer: consistent hierarchy, readable contrast and accessible controls. */
+:root{
+ --bg:#080615;--surface:#120e25;--surface2:#19132f;
+ --line:rgba(155,77,255,.34);--text:#f7f3ff;--muted:#c2b8d7;
+ --cyan:#00eaff;--electric-purple:#a855ff;--electric-blue:#377bff;
+ --electric-violet:#d13cff;--electric-red:#ff315f;
+ --radius:16px;
+}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{
+ color:var(--text);
+ font-family:Vazirmatn,IRANSansX,system-ui,-apple-system,"Segoe UI",sans-serif;
+ background:
+  radial-gradient(ellipse at 86% -12%,rgba(168,85,255,.20),transparent 38%),
+  radial-gradient(ellipse at 8% 28%,rgba(55,107,255,.16),transparent 36%),
+  radial-gradient(ellipse at 78% 84%,rgba(209,60,255,.09),transparent 38%),
+  #080615;
+}
+.sidebar{background:rgba(9,7,23,.97);border-left-color:rgba(155,77,255,.35)}
+.brand strong{color:#fff!important;letter-spacing:2.2px}
+.brand small,.crumb,.profile,.nav a,.heading p,.section-head span,
+.stat-label,.stat-foot,.panel-sub,.mvp-form label,.mvp-hint,.form-status,
+.empty,.footnote,.seller-quickstart p{color:var(--muted)!important}
+.nav{gap:7px}
+.nav a{min-height:44px;border:1px solid transparent;border-radius:11px;line-height:1.7}
+.nav a.active{background:linear-gradient(100deg,rgba(155,77,255,.20),rgba(55,123,255,.12),rgba(255,49,95,.07));border-color:rgba(155,77,255,.28);box-shadow:inset -3px 0 var(--electric-red)}
+.nav-label,.seller-nav-group-title{color:#c7a9ff!important}
+.heading h1,.section-head h2,.panel h2,.panel h3,.table-title h3{color:#fff!important;text-shadow:0 0 14px rgba(55,123,255,.12)}
+.eyebrow,.nav-icon,.stat-icon{color:var(--electric-violet)!important}
+.panel,.stat,.seller-quickstart{
+ background:linear-gradient(145deg,rgba(25,18,48,.96),rgba(13,13,34,.97))!important;
+ border:1px solid rgba(155,77,255,.30)!important;
+ box-shadow:0 12px 30px rgba(0,0,0,.22);
+}
+.panel{border-radius:17px}
+.stat{border-radius:15px}
+.notice{background:linear-gradient(105deg,rgba(58,13,43,.42),rgba(27,15,55,.65))!important;border-color:rgba(255,49,95,.38)!important}
+.notice b{color:#ffd1df!important}.notice p{color:#e1c9d5!important}
+.mvp-row,.order-count,.follow-row,.seller-quickstart-actions a{
+ background:rgba(10,8,25,.82)!important;border-color:rgba(155,77,255,.26)!important
+}
+.mvp-form input,.mvp-form select,.mvp-form textarea,.workspace-control select{
+ min-height:44px;background:#0b091a!important;color:var(--text)!important;
+ border:1px solid rgba(155,77,255,.38)!important;border-radius:10px;
+}
+.mvp-form textarea{min-height:100px}
+.mvp-form input::placeholder,.mvp-form textarea::placeholder{color:#a99dbf!important}
+.action-button,.auth-entry,.seller-quickstart-actions .seller-quickstart-primary{
+ min-height:44px;border:1px solid rgba(0,234,255,.58)!important;
+ background:linear-gradient(110deg,#7b3cff,#377bff 58%,#a52cff)!important;
+ color:#fff!important;border-radius:11px;font-weight:700;
+ box-shadow:0 5px 18px rgba(55,123,255,.16)!important;
+}
+.action-button:hover:not(:disabled),.auth-entry:hover{filter:brightness(1.13)}
+.action-button:disabled{opacity:.5;filter:saturate(.5)}
+.retry-button,.mvp-row-actions button,.seller-mobile-menu{
+ min-height:40px;border:1px solid rgba(155,77,255,.4)!important;
+ background:#19132f!important;color:#f7f3ff!important;border-radius:10px;
+}
+.workspace-control{color:var(--muted)}
+.side-note{background:linear-gradient(145deg,#1a1233,#100d22)!important;border-color:rgba(155,77,255,.32)!important}
+.side-note p{color:var(--muted)!important}
+.side-guide-links{display:grid;gap:7px;margin-top:12px}
+.side-guide-links a{display:block;padding:9px 10px;border:1px solid rgba(0,234,255,.28);border-radius:9px;color:#dffaff!important;background:rgba(55,123,255,.09);font-size:11px}
+.side-guide-links a:hover{border-color:var(--cyan);background:rgba(0,234,255,.10)}
+.seller-help-fab{background:linear-gradient(110deg,#251449,#111b3b)!important;border-color:rgba(0,234,255,.48)!important;color:#fff!important}
+.seller-help-panel{background:#100d20!important;border-color:rgba(155,77,255,.45)!important}
+.seller-help-panel .seller-help-copy,.seller-help-panel .seller-help-copy p,.seller-help-panel .seller-help-copy li{color:var(--muted)!important}
+.seller-help-panel .seller-help-head h2{color:#fff!important}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+ outline:2px solid var(--cyan)!important;outline-offset:3px;
+}
+button,a{touch-action:manipulation}
+.table-wrap{max-width:100%;overflow-x:auto}
+@media(max-width:760px){
+ .layout{display:block}
+ .sidebar{position:sticky;top:0;z-index:50;height:auto;padding:10px 12px}
+ .nav{max-height:min(62vh,520px);overflow:auto}
+ main{padding:18px 14px 32px}
+ .side-note{display:none}
+ .seller-help-fab{inset:auto 14px 14px auto}
+ .seller-help-panel{inset:auto 14px 70px 14px;width:auto}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+</style>
 </head>
 <body>
   <div class="layout">
@@ -392,7 +481,7 @@ button:focus-visible,a:focus-visible{outline-color:var(--rinovyx-violet)}
         <a href="#growth-engine"><span class="nav-icon">↗</span>رشد و معرفی فروشگاه</a>
         <a href="#commission-workflow"><span class="nav-icon">٪</span>صورتحساب پورسانت</a>
       </nav>
-      <div class="side-note"><b>فروشگاهت</b><p>وقتی وارد شدی و فروشگاهت رو انتخاب کردی، اطلاعات واقعی همین‌جا نشون داده می‌شه.</p></div>
+      <div class="side-note"><b>راهنمای RINOVYX</b><p>هرجا به کمک نیاز داشتی، راهنمای مناسب خودت رو باز کن.</p><nav class="side-guide-links" aria-label="راهنماهای RINOVYX"><a href="/seller-guide.html">راهنمای فروشنده‌ها</a><a href="/buyer-guide.html">راهنمای خریدارها</a></nav></div>
     </aside>
     <main>
       <header class="topbar">
