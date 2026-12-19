@@ -110,14 +110,18 @@ const environmentSchema = z.object({
         const endpoint = new URL(config.RINOVYX_RINA_PROVIDER_BASE_URL);
         const loopbackHttp = endpoint.protocol === "http:" &&
           ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname);
-        if (!loopbackHttp || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
+        const approvedHooshvanaStaging = config.RINOVYX_DEPLOYMENT_ENV === "private-staging" &&
+          endpoint.protocol === "https:" && endpoint.hostname === "hooshvana.ir" &&
+          endpoint.port === "" && endpoint.pathname === "/api/v1";
+        if ((!loopbackHttp && !approvedHooshvanaStaging) ||
+            endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
           throw new Error("Unsafe Rina provider endpoint.");
         }
       } catch {
         context.addIssue({
           code: "custom",
           path: ["RINOVYX_RINA_PROVIDER_BASE_URL"],
-          message: "Rina V1 provider must use loopback-only HTTP; remote inference is disabled by the zero-AI-spend policy."
+          message: "Rina provider must use loopback HTTP or the exact Hooshvana HTTPS endpoint in private staging."
         });
       }
     }
