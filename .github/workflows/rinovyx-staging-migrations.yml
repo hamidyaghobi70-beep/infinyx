@@ -2,6 +2,12 @@ name: RINOVYX staging database migrations
 
 on:
   workflow_dispatch:
+    inputs:
+      check_only:
+        description: 'Run validation only; do not apply migrations'
+        required: true
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -67,6 +73,7 @@ jobs:
           NODE
 
       - name: Apply migrations to the approved staging database
+        if: inputs.check_only == false
         env:
           DATABASE_URL: ${{ secrets.RINOVYX_STAGING_DATABASE_URL }}
         run: npm run db:migrate:up
