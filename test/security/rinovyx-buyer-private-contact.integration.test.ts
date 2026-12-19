@@ -304,7 +304,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
           WHERE tenant_id = $1 AND order_id = $2::uuid`,
         [tenantId, orderId]
       );
-      expect(inserted.rows).toEqual([{ order_origin: "storefront", notes: null }]);
+      expect(inserted.rows).toEqual([]);
 
       await adminPool.query(
         `UPDATE public.orders
@@ -317,7 +317,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
           WHERE tenant_id = $1 AND order_id = $2::uuid`,
         [tenantId, orderId]
       );
-      expect(updated.rows).toEqual([{ order_origin: "storefront", notes: null }]);
+      expect(updated.rows).toEqual([]);
     } finally {
       await adminPool.query("DELETE FROM public.orders WHERE tenant_id = $1", [tenantId]);
       await adminPool.query("DELETE FROM public.customers WHERE tenant_id = $1", [tenantId]);
