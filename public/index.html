@@ -310,12 +310,12 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       </section>
       <section id="storefront-management" class="panel" aria-labelledby="storefront-management-title">
         <h2 id="storefront-management-title">فروشگاه اینترنتی مستقل</h2>
-        <p class="panel-sub">نشانی هر فروشگاه به شکل نامک.rinovyx.ir است. ابتدا نشانی را ذخیره کنید؛ انتشار فقط پس از تکمیل ارز، پذیرش کمیسیون و دسته‌بندی همه محصولات فعال ممکن است.</p>
+        <p class="panel-sub">نشانی اختصاصی فروشگاهت به شکل نامک.rinovyx.ir است. بعد از انتشار، لینکت را کپی کن و در بیوی اینستاگرام و شبکه‌های اجتماعی‌ات بگذار؛ استوری، پست و ریلز هم برای معرفی ویترینت استفاده کن. RINOVYX ویترین، لینک اختصاصی و ابزارهای بازاریابی را در اختیارت می‌گذارد تا مخاطب‌های خودت را به فروشگاهت بیاوری.</p>
         <form class="mvp-form" id="storefront-form">
           <label>نشانی اختصاصی فروشگاه<input name="slug" maxlength="40" minlength="2" pattern="[a-z0-9][a-z0-9-]{0,38}[a-z0-9]" placeholder="my-store" required autocapitalize="off" spellcheck="false"></label>
           <div class="wide"><button class="action-button" type="submit" id="storefront-save">ذخیره نشانی</button><p class="form-status" id="storefront-status" role="status"></p></div>
         </form>
-        <div class="mvp-row"><div class="mvp-row-main"><b id="storefront-current">هنوز نشانی ثبت نشده است</b><span id="storefront-url">پس از ذخیره، پیوند فروشگاه اینجا نمایش داده می‌شود.</span></div><div class="mvp-row-actions"><button type="button" id="storefront-publish">انتشار فروشگاه</button><button type="button" id="storefront-unpublish">مخفی‌کردن فروشگاه</button></div></div>
+        <div class="mvp-row"><div class="mvp-row-main"><b id="storefront-current">هنوز نشانی ثبت نشده است</b><a id="storefront-url" class="growth-url" dir="ltr" hidden></a><span id="storefront-url-empty">بعد از ذخیره و انتشار، لینک اختصاصی اینجا نمایش داده می‌شود.</span></div><div class="mvp-row-actions"><button type="button" id="storefront-copy-link" disabled>کپی لینک فروشگاه</button><button type="button" id="storefront-share-link" disabled>اشتراک‌گذاری لینک</button><button type="button" id="storefront-publish">انتشار فروشگاه</button><button type="button" id="storefront-unpublish">مخفی‌کردن فروشگاه</button></div></div><div class="mvp-hint"><b>بعد از انتشار، این کارها رو انجام بده:</b><ol><li>لینک فروشگاهت رو در بیوی اینستاگرام و پروفایل شبکه‌های اجتماعی قرار بده.</li><li>لینک رو در استوری، پست و ریلز معرفی کن.</li><li>از متن‌های آماده رینا برای معرفی محصولات و ویترینت کمک بگیر.</li></ol> RINOVYX ابزار معرفی و ویترین رو فراهم می‌کنه؛ آوردن مخاطب‌های شبکه‌های اجتماعی به فروشگاهت بخشی از همکاری ماست. فروش یا بازدید تضمین‌شده نیست.</div>
         <p class="mvp-hint">ثبت سفارش عمومی فعلاً غیرفعال است. تا زمانی که مسیر امن خرید میانجی، حفاظت از اطلاعات خریدار، رسید خصوصی و راستی‌آزمایی مستقل پرداخت تکمیل نشده، این صفحه فقط برای نمایش فروشگاه استفاده می‌شود.</p>
       </section>
       <section id="customers" aria-labelledby="stats-title">
@@ -1152,7 +1152,14 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const storefrontSlugInput=$("storefront-form").elements.slug;
     storefrontSlugInput.value=storefront?.slug??"";
     $("storefront-current").textContent=storefront?.status==="published"?"فروشگاه منتشر شده":storefront?.status==="suspended"?"فروشگاه تعلیق شده":storefront?.slug?"نشانی ذخیره شده؛ فروشگاه هنوز عمومی نیست":"هنوز نشانی ثبت نشده است";
-    $("storefront-url").textContent=storefront?.url??"پس از ذخیره نشانی، پیوند اینجا نمایش داده می‌شود.";
+    const storefrontUrl = storefront?.status === "published" && typeof storefront?.url === "string" ? storefront.url : "";
+    const storefrontUrlNode = $("storefront-url");
+    storefrontUrlNode.hidden = !storefrontUrl;
+    storefrontUrlNode.textContent = storefrontUrl || "";
+    if (storefrontUrl) storefrontUrlNode.href = storefrontUrl;
+    $("storefront-url-empty").hidden = Boolean(storefrontUrl);
+    $("storefront-copy-link").disabled = !storefrontUrl;
+    $("storefront-share-link").disabled = !storefrontUrl;
     $("storefront-save").disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||storefront?.status==="published";
     $("storefront-publish").disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||!storefront?.slug||storefront?.status!=="draft";
     $("storefront-unpublish").disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||storefront?.status!=="published";
@@ -1213,6 +1220,22 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         :"ذخیره نشانی انجام نشد؛ اتصال و دسترسی را بررسی کنید.";
       setFormStatus("storefront-status",message,"error");
     }finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||storefront?.status==="published";}
+  });
+  $("storefront-copy-link").addEventListener("click", async () => {
+    const url = storefront?.status === "published" ? storefront.url : null;
+    if (typeof url !== "string" || !url) return;
+    const button = $("storefront-copy-link"); button.disabled = true;
+    try { await copyGrowthLink(url); setFormStatus("storefront-status", "لینک فروشگاه کپی شد؛ حالا می‌تونی در بیو یا شبکه‌های اجتماعیت قرارش بدی.", "success"); }
+    catch { setFormStatus("storefront-status", "کپی خودکار انجام نشد؛ لینک نمایش‌داده‌شده رو انتخاب و کپی کن.", "error"); }
+    finally { button.disabled = !(storefront?.status === "published" && storefront?.url); }
+  });
+  $("storefront-share-link").addEventListener("click", async () => {
+    const url = storefront?.status === "published" ? storefront.url : null;
+    if (typeof url !== "string" || !url) return;
+    try {
+      if (navigator.share) await navigator.share({ title: storefront?.name || "فروشگاه من در RINOVYX", url });
+      else { await copyGrowthLink(url); setFormStatus("storefront-status", "لینک فروشگاه کپی شد و آماده اشتراک‌گذاریه.", "success"); }
+    } catch (error) { if (error?.name !== "AbortError") setFormStatus("storefront-status", "اشتراک‌گذاری انجام نشد؛ لینک رو کپی کن.", "error"); }
   });
   $("storefront-publish").addEventListener("click",async()=>{
     if(!selectedTenantId||!hasSelectedCapability("canManageStoreSettings"))return;const button=$("storefront-publish");button.disabled=true;
