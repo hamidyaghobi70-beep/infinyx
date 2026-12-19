@@ -49,7 +49,7 @@ jobs:
             throw new Error('The staging database secret is not a valid PostgreSQL URL.');
           }
           const allowedHost = 'ep-dry-haze-bgwj6u74.c-9.eu-central-1.aws.neon.tech';
-          const database = decodeURIComponent(url.pathname.replace(/^\\//, ''));
+          const database = decodeURIComponent(url.pathname.slice(1));
           const sslmode = url.searchParams.get('sslmode');
           if (!['postgres:', 'postgresql:'].includes(url.protocol)) {
             throw new Error('Only PostgreSQL connection URLs are accepted.');
