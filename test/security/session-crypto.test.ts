@@ -29,6 +29,17 @@ describe("OIDC login transaction encryption", () => {
     expect(decryptOidcLoginPayload(encryptOidcLoginPayload(stepUpPayload, key), key)).toEqual(stepUpPayload);
   });
 
+  it("round-trips a buyer or seller registration role inside the encrypted login transaction", () => {
+    for (const registrationRole of ["buyer", "seller"] as const) {
+      const payload = {
+        codeVerifier: createOpaqueSessionId(),
+        nonce: createOpaqueSessionId(),
+        registrationRole
+      };
+      expect(decryptOidcLoginPayload(encryptOidcLoginPayload(payload, key), key)).toEqual(payload);
+    }
+  });
+
   it("rejects tampered encrypted login transactions", () => {
     const encrypted = encryptOidcLoginPayload({
       codeVerifier: createOpaqueSessionId(),
