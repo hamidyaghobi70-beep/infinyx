@@ -240,10 +240,12 @@
     }
   };
 
+  window.__rinovyxNavigationLinkCount = existing.size;
   for (const link of existing.values()) {
     link.addEventListener("click", event => {
       event.preventDefault();
       const href = link.getAttribute("href");
+      window.__rinovyxLastNavigation = href;
       if (window.location.hash !== href) window.history.pushState(null, "", href);
       activate(link);
       setMenuOpen(false);
