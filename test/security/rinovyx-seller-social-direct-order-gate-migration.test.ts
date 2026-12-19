@@ -22,6 +22,8 @@ describe("RINOVYX seller-social direct-order gate migration 101", () => {
   it("aborts every direct storefront order without a valid, unexpired, unused seller-social proof", () => {
     const sql = sqlText();
     expect(sql).toContain("A valid seller-social storefront referral is required");
+    expect(sql).toContain("A storefront order must be bound to a customer and seller-social referral");
+    expect(sql).toContain("IF NEW.customer_id IS NULL THEN");
     expect(sql).toContain("Seller-social storefront referral is invalid, expired or already used");
     expect(sql).toContain("USING ERRCODE = '42501'");
     expect(sql).toContain("proof.consumed_at IS NULL");
