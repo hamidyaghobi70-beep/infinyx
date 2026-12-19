@@ -338,11 +338,13 @@ describe("RINOVYX marketing agent API boundary", () => {
   });
 
   it("allows a viewer to use the read-only seller assistant but denies the marketing assistant", async () => {
+    const seenPermissions: string[][] = [];
     const conversationCapability = {
       turn: async (input: {
-        principal: { tenantId: string; subjectId: string };
+        principal: { tenantId: string; subjectId: string; permissions: readonly string[] };
         dependencies: { authorize: (principal: never) => Promise<boolean> };
       }) => {
+        seenPermissions.push([...input.principal.permissions]);
         const allowed = await input.dependencies.authorize(input.principal as never);
         return allowed
           ? { status: "completed", reply: "راهنمای افزودن محصول" }
@@ -362,6 +364,7 @@ describe("RINOVYX marketing agent API boundary", () => {
       });
     expect(seller.status).toBe(200);
     expect(seller.body).toMatchObject({ status: "completed" });
+    expect(seenPermissions).toEqual([["marketing.read"]]);
 
     const marketing = await request(app).post("/marketing/agent/conversation")
       .query({ tenantId })
