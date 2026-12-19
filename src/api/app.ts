@@ -222,7 +222,15 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   application.use(express.json({ limit: "100kb" }));
 
   application.get("/", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
     res.sendFile("public/index.html", { root: process.cwd() });
+  });
+
+  application.get(["/seller", "/seller-room.html"], demoSession, (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.sendFile("public/seller-room.html", { root: process.cwd() });
   });
 
   application.get("/rinovyx-seller-panel.css", (_req, res) => {
@@ -244,9 +252,9 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/seller-invite.html", { root: process.cwd() });
   });
 
-  application.get("/seller/growth", (_req, res) => {
+  application.get("/seller/growth", demoSession, (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    res.sendFile("public/index.html", { root: process.cwd() });
+    res.sendFile("public/seller-room.html", { root: process.cwd() });
   });
 
   application.get("/order-support", (_req, res) => {
