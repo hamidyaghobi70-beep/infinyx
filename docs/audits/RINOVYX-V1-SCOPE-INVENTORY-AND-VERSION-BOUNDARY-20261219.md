@@ -213,3 +213,11 @@ The 24-hour finance deadline is not an automatic suspension trigger in the V1 pi
 
 The current order and commission APIs provide important foundations: storefront order intent, seller confirmation/fulfilment, immutable financial snapshots and category/rate evidence, seller-reported direct-payment attestation, and commission assessment. A separate, explicit seller sale-reporting and buyer-corroboration experience is not yet proven end-to-end; do not equate order intent, fulfilment, inventory reduction or a seller payment attestation with independent verification of buyer payment.
 
+
+
+### Seller payment-report workflow — 2026-12-19
+
+The seller panel now exposes the existing immutable direct-payment attestation API for fulfilled storefront orders. It is permission-gated, requires explicit confirmation, uses a stable idempotency key, and reads back an order-scoped boolean so the action is not offered again after a receipt has been recorded. The UI explicitly says this is the seller's own report and not independent bank verification. The API, read model, seller panel and regression tests were updated together; the current head's CI run must pass before this is accepted.
+
+Buyer purchase confirmation is not implemented in the direct-settlement order-intent flow. Migration 079 explicitly does not issue buyer receipt/access tokens. Recommendation: do not build an insecure order-ID-only endpoint; defer tokenized buyer confirmation from the 10-store pilot unless the founder decides it is a launch requirement. If required, design token issuance, secure delivery, revocation, buyer authorization and append-only confirmation as a separate reviewed slice.
+
