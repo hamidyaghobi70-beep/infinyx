@@ -7,6 +7,7 @@ import { CoreEngine } from "../../src/core/core-engine.js";
 import { createRinovyxBusinessReadinessModules } from "../../src/core/rinovyx-business-readiness-modules.js";
 import { createRinovyxMarketingAgentCapability } from "../../src/core/rinovyx-marketing-agent-capability.js";
 import { createTestPrincipal } from "../security/test-principal.js";
+import type { RinovyxRinaConversationCapabilityPort } from "../../src/core/rinovyx-rina-conversation-capability.js";
 
 // V1 analysis and recovery are read-only capabilities of the single Smart Marketing Agent.
 
@@ -187,7 +188,7 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
   };
 }
 
-async function createApp(pool: unknown) {
+async function createApp(pool: unknown, conversationCapability?: RinovyxRinaConversationCapabilityPort) {
   const core = new CoreEngine();
   core.register({ id: "rinovyx-postgres-pool", version: "1.0.0" });
   const readinessPool = {
@@ -213,7 +214,7 @@ async function createApp(pool: unknown) {
     next();
   });
   app.use(express.json());
-  app.use(createRinovyxMarketingAgentRouter(pool as never, marketingCapability.port));
+  app.use(createRinovyxMarketingAgentRouter(pool as never, marketingCapability.port, conversationCapability));
   return app;
 }
 
@@ -334,6 +335,44 @@ describe("RINOVYX marketing agent API boundary", () => {
       });
     expect(response.status).toBe(503);
     expect(response.body).toEqual({ error: "rina_conversation_unavailable" });
+  });
+
+  it("allows a viewer to use the read-only seller assistant but denies the marketing assistant", async () => {
+    const conversationCapability = {
+      turn: async (input: {
+        principal: { tenantId: string; subjectId: string };
+        dependencies: { authorize: (principal: never) => Promise<boolean> };
+      }) => {
+        const allowed = await input.dependencies.authorize(input.principal as never);
+        return allowed
+          ? { status: "completed", reply: "راهنمای افزودن محصول" }
+          : { status: "forbidden", code: "FORBIDDEN" };
+      }
+    } as unknown as RinovyxRinaConversationCapabilityPort;
+    const { pool } = createMarketingPool("viewer");
+    const app = await createApp(pool, conversationCapability);
+
+    const seller = await request(app).post("/marketing/agent/conversation")
+      .query({ tenantId })
+      .set("Idempotency-Key", "seller-read-" + randomUUID())
+      .send({
+        conversationId: randomUUID(),
+        message: "چطور محصول اضافه کنم؟",
+        assistantRole: "seller"
+      });
+    expect(seller.status).toBe(200);
+    expect(seller.body).toMatchObject({ status: "completed" });
+
+    const marketing = await request(app).post("/marketing/agent/conversation")
+      .query({ tenantId })
+      .set("Idempotency-Key", "marketing-write-" + randomUUID())
+      .send({
+        conversationId: randomUUID(),
+        message: "برای محصولم متن تبلیغاتی بساز",
+        assistantRole: "marketing"
+      });
+    expect(marketing.status).toBe(404);
+    expect(marketing.body).toEqual({ error: "tenant_not_found" });
   });
 
   it("rejects unauthenticated plan requests", async () => {
