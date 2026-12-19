@@ -1130,6 +1130,7 @@ try {
     manager.apiState.orders = [{ orderId: "manager-order", status: "draft", currencyCode: "USD", total: "10.00" }];
     await manager.page.goto(origin);
     await manager.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await manager.page.locator("#seller-primary-nav a[href=\"#order-workflow\"]").click();
     assert.equal(await manager.page.locator("#followup-list").getByRole("button").count(), 0);
     assert.equal(await manager.page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).count(), 1);
     assert.equal(await manager.page.locator("#sales-suggest-button").isDisabled(), false);
@@ -1144,6 +1145,7 @@ try {
     editor.apiState.orders = [{ orderId: "editor-order", status: "draft", currencyCode: "USD", total: "10.00" }];
     await editor.page.goto(origin);
     await editor.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await editor.page.locator("#seller-primary-nav a[href=\"#followup-workflow\"]").click();
     assert.equal(await editor.page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).count(), 1);
     assert.equal(await editor.page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).count(), 0);
     assert.equal(await editor.page.locator("#sales-suggest-button").isDisabled(), true);
