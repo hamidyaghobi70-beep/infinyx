@@ -1,0 +1,108 @@
+# RINOVYX V1 — Scope Inventory and Version Boundary
+
+- Repository: `hamidyaghobi70-beep/infinyx`
+- Audited branch: `work/rinovyx-marketplace-v1-20261219`
+- Audit date: 2026-12-19
+- Related public-marketplace PR: #333
+- Status: scope audit and implementation guidance; not a production or release approval.
+
+## Executive decision
+
+Keep V1 focused on a Persian, RTL, mobile-first marketplace for small and home-based businesses. V1 is free to join and commission-based. Buyers discover products in RINOVYX and contact the seller; buyer and seller complete product payment and fulfilment directly. RINOVYX records sale reports and calculates its own commission receivable. RINOVYX is not the buyer's payment processor, wallet, escrow, delivery operator, refund payer, or seller-proceeds custodian.
+
+This audit does not delete, drop, archive, or disable repository capabilities. Anything outside V1 is marked **deferred / retain** so it remains available for a later version. Existing migrations and historical records must remain intact.
+
+## Status meanings
+
+- **Existing foundation**: code, API, schema, migration, or UI exists in the audited branch; this alone does not prove production readiness.
+- **Designed, incomplete / verify**: a contract or partial implementation exists; finish acceptance work before calling it ready.
+- **Add for V1**: required by current product decisions and must be implemented or wired into existing foundations.
+- **V1 excluded — retain for later**: do not expose as a V1 launch promise or activate in this release; keep source, migrations, contracts and data.
+- **Remove from V1 experience only**: hide or omit from V1 navigation/flows without deleting code, schema, migrations or records.
+
+## 1. Designed or already present
+
+| Capability | Repository evidence | Audit result |
+|---|---|---|
+| Seller authentication, tenant isolation, permissions | Existing identity/security boundaries and tenant authorization; seller panel capability map | Existing foundation; preserve and test every marketplace operation against tenant ownership. |
+| Seller panel and navigation | `public/index.html`, `public/rinovyx-seller-panel.css`, `public/rinovyx-seller-navigation.js`; seller panel UX map | Existing foundation. Keep its layout and visual language; add only V1 actions. |
+| Store profile and product CRUD | Migration 023 and seller APIs/panel | Existing foundation; public marketplace must consume real published data rather than demo cards. |
+| Inventory and availability | Migration 061; seller panel map says product inventory update is available | Existing foundation. Verify stock history, atomic decrements, manual adjustment reasons, zero-stock visibility, concurrency and cancellation/return restoration. Never infer a sale or commission from stock changes alone. |
+| Orders and fulfilment | Migrations 026, 047–049, 062, 064–065, 079; existing order/fulfilment APIs | Existing foundation, but old checkout/payment journeys must not be confused with current direct settlement. Reuse safe order-intent capability. |
+| Category commission and seller terms | Migrations 034, 050, 053, 056–057, 060, 077; commission policy/assessment contracts | Existing foundation. Final category percentages remain a separate commercial decision; do not invent or hard-code rates in this scope pass. |
+| Commission statements, evidence and dispute foundations | Migrations 030–037, 041–046, 074; seller panel map | Existing foundation / verify. Reconcile balances and records with direct seller-to-buyer settlement and RINOVYX's separate commission receivable. |
+| Suspension and audit trail | Migrations 035, 040, 042–046; suspension contracts and worker designs | Designed and partly implemented. Verify trigger, timing, appeal and restore path before calling automatic suspension launch-ready. Preserve private-panel access and all records. |
+| Acquisition provenance | Migrations 055, 059, 076, 084; trusted storefront attribution spec | Existing foundation / verify. Capture known sources for analytics only. Unknown stays unknown/direct; source must not alter commission eligibility or rate. |
+| Smart Marketing Agent / Rina foundations | Existing marketing-agent workstream, API and product contracts | Existing foundation, but V1 exposes only agreed lightweight, low-cost product marketing assistance. Do not fork its logic in marketplace UI. |
+| Public marketplace shell | `public/marketplace.html`, routes in `src/api/app.ts`, tests in `test/api/app.test.ts`; PR #333 | Implemented as a static shell only. Product/store examples are placeholders; this is not a live catalogue. |
+| Direct-settlement order intent | Migration 079 | Existing foundation. Captures seller-directed order request with explicit direct-settlement and contact-sharing consent; does not collect buyer payment. |
+| Persian RTL / responsive visual direction | `public/marketplace.html` and seller panel assets | Partially represented. Keep all V1 screens Persian-only, RTL, responsive, colourful and approachable. |
+
+## 2. Add or finish for V1
+
+1. **Real marketplace data wiring**: replace demo product/store/category cards with published, approved seller/product data. Hide empty sections cleanly. Never show demo content as real stock, price, rating or seller.
+2. **Public store and product pages**: stable shareable URLs, seller profile, product details, clear price/unit, availability, images and direct seller contact or seller-directed order intent. No misleading platform-checkout language.
+3. **Search and category filtering**: simple in-marketplace search and category browsing only. No public-web search engine or advanced ranking.
+4. **Seller onboarding and publishing gates**: free seller entry; verify real owner/business identity and acceptance of current terms before public publishing. Do not require a physical shop or physical-store licence by default for home businesses; apply category-specific legal checks where relevant.
+5. **Product catalogue guardrails**: current product decision is 50 products as standard initial capacity, with reviewed path up to 100; larger catalogues require separate approval. Earlier 3-product and 20-product limits are stale for this decision and must not silently override it. Keep image-count, per-file size, compression, storage and bandwidth limits separate.
+6. **Inventory correctness**: finish verification of stock history with actor/time/reason, atomic order-intent handling and safe behaviour under simultaneous requests. Zero quantity makes the public product unavailable.
+7. **Sale reporting and buyer confirmation**: seller reports product, quantity, gross sale amount and sale time; buyer can optionally confirm. Match records and route discrepancies for review. Clicks, views, inventory reductions and unconfirmed order intents are not proof of a completed sale.
+8. **Commission ledger view**: show exact sale record, commission basis/rate/version, amount due, deadline and dispute path. Keep RINOVYX commission receivable distinct from buyer-to-seller purchase amount.
+9. **24-hour commission obligation and suspension**: calculate deadline from authoritative immutable platform sale-record timestamp defined in seller terms. Confirm payment to RINOVYX separately. If overdue, apply approved public-storefront suspension only after deadline and required notice/record checks; preserve private-panel access and all data. Provide documented good-faith dispute review.
+10. **Seller contact and privacy controls**: show only contact details seller elects to publish/share. If buyer shares private contact in an order intent, obtain clear consent, encrypt and scope access. Never expose another buyer's information.
+11. **Rina V1 boundary**: verified-data product copy, title/description suggestions and share-ready text/link. No invented claims, stock, discounts or product attributes. Image enhancement remains deferred unless already safe, reliable and affordable.
+12. **Official logo wiring**: audited repository tree contains official logo standard document but no matching approved logo image asset; `public/demo-icon.svg` is a demo asset and must not be substituted. Keep logo slot neutral until approved asset is added through agreed process.
+13. **Persian UI acceptance**: remove English language switching and English fallback from V1 screens. Preserve RTL, mobile-first layout, approved fonts, balanced colours and friendly microcopy. Technical additions must not turn seller panel into a dense admin console.
+14. **Legal, consent and policy clarity**: state seller responsibility for price, product accuracy, availability, quality, payment collection, delivery, cancellation and refunds. Explain RINOVYX's marketplace role and commission terms without implying platform handles buyer funds or guarantees transactions.
+15. **Tests and release evidence**: unit/API/database tests for tenant isolation, product visibility, stock concurrency, order-intent idempotency, consent/privacy, commission calculations, sale discrepancy handling, suspension and recovery. CI must pass on final PR head. This audit does not authorize production migrations, merge or deployment.
+
+## 3. V1 exclusions — retain for future versions
+
+These items are **not deleted**. Keep code, schema, migrations, docs and historical records unless a separately approved technical migration is later required. Do not expose them as active V1 promises.
+
+| Capability | V1 treatment | Future home |
+|---|---|---|
+| Platform-mediated checkout, payment collection, wallet, escrow, holding buyer funds or paying sellers | Remove from V1 customer journey; retain historical implementation and contracts | Later version after legal, provider, security and reconciliation approval |
+| Automated buyer payment verification, receipt adjudication, refunds or chargebacks handled by RINOVYX | Not active under direct settlement; retain evidence/audit foundations | Later version if business model changes |
+| Delivery/shipping orchestration and platform-managed fulfilment | Seller remains responsible; retain lifecycle foundations | Later logistics integration |
+| Full referral rewards, customer/seller reward ledger and automated payouts | Not V1; retain referral/conversion foundations | Later growth release |
+| Advanced fraud detection and automated fraud adjudication | Keep basic abuse/security controls; no full automated decisioning | Later risk platform |
+| Automated Instagram/social publishing and outbound promotional messages | Not V1; retain marketing integrations/contracts | Later marketing release |
+| Paid AI APIs, advanced image editing/enhancement, multiple AI agents | Not V1; retain provider abstraction and agent foundations | Later Rina/AI tiers |
+| Full SEO engine, public-web indexing, advanced search ranking and large public directory | Not V1; keep basic marketplace search/categories | Later discovery release |
+| Multi-language UI and language switcher | Persian only in V1; do not delete translation foundations | Reintroduce after platform stability |
+| Paid subscriptions, premium seller plans, paid placement and advanced analytics | No paid plan prerequisite for V1; retain entitlement/billing code and policies | Later monetization release |
+| Multi-currency and international settlement | Iran-only, IRR V1; retain safe currency abstraction | V3 or later, subject to new approval |
+| Seller team invitations and advanced team governance | Do not surface incomplete seller workflows | Later team release |
+| Advanced CRM, lead automation and extensive follow-up workflows | Keep only pilot essentials; retain existing CRM modules | Later seller productivity release |
+| Full customer-to-sale attribution from a view/click | Never claim click proves sale; retain analytics/provenance foundations | Improve evidence-based attribution later |
+
+## 4. Remove from V1 interface only — do not delete
+
+- English language switcher and English fallback controls.
+- Any payment, wallet, escrow, checkout, seller payout or refund wording implying RINOVYX handles buyer funds.
+- Demo product/store cards after real catalogue wiring is ready; demo assets/fixtures remain for development and must be labelled.
+- Incomplete subscription, team-invitation, advanced CRM, automated publishing and advanced AI actions.
+- Seller navigation items without a working V1 action.
+
+## 5. Conflicts to resolve before V1 acceptance
+
+1. Older scope docs describe 3 active products and a 20-product private-pilot allowance. Newer decision is 50 standard / up to 100 after review. Update or explicitly supersede stale references before launch.
+2. Older V1 contracts describe mediated checkout, buyer receipt upload, independent payment review and seller settlement. Current decision is direct buyer-to-seller payment and seller fulfilment. Treat migration 079 and direct-settlement policy as current boundary; do not accidentally re-enable retired buyer-payment review flows.
+3. The 24-hour obligation is a payment owed by seller to RINOVYX, not buyer purchase settlement and not seller payout. UI, ledger names, due-time calculation and suspension must reflect this.
+4. A sale intent/order request is not automatically a completed sale. Define seller sale-reporting event and evidence before commission assessment. Buyer confirmation is corroborating evidence, not an automatic substitute for seller report or documented review.
+5. PR #333 currently contains a static visual shell and demo placeholders, not a live catalogue or end-to-end marketplace. Keep draft until real data, approved logo asset, acceptance tests and integration boundaries are ready.
+
+## 6. Safe implementation sequence
+
+1. Reconcile stale V1 contracts and establish current direct-settlement / free-and-commission-only product boundary.
+2. Map existing routes, services, migrations and tests to acceptance list; reuse foundations and do not create parallel order, inventory, attribution or commission tables.
+3. Wire real approved products and stores into public marketplace and add store/product detail pages.
+4. Finish inventory and sale-reporting correctness with audit history and buyer confirmation.
+5. Finish commission statement, payment-to-platform evidence, dispute and suspension flows with explicit 24-hour semantics.
+6. Complete Persian-only visual/accessibility checks, official logo wiring, privacy review and end-to-end tests.
+7. Request human review. Merge and deploy only after separate explicit authorization.
+
+## Non-destructive guarantee
+
+This audit changes no runtime feature and deletes no code, migration, database object, seller/customer/product/order/financial record or historical policy. Deferred features remain in the repository for future versions. Any later retirement requires a separate reviewed forward-only migration and backup/recovery plan.
