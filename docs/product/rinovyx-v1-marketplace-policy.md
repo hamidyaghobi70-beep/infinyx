@@ -59,17 +59,27 @@ In V1, buyer and seller complete payment, delivery, fulfillment, and any refund 
 
 RINOVYX provides marketplace discovery, storefront and product presentation, marketing tools, source analytics, seller reporting, and platform-rule enforcement. It does not act as payment processor, wallet, escrow, delivery operator, or settlement intermediary in this V1 model.
 
-## 7. Delivery cost, collection and payment timing
+## 7. Delivery, collection and payment arrangements
 
-- The buyer is responsible for the delivery/shipping charge. The seller must disclose the delivery fee and delivery method to the buyer and obtain the buyer's explicit agreement before dispatch.
-- The buyer may instead collect the product in person from the seller at an agreed time and place. Any pickup conditions must be agreed directly between buyer and seller.
-- The buyer pays the product price to the seller when the product is delivered/handed over. The buyer also pays the disclosed delivery charge to the delivery provider or seller at delivery, according to the arrangement disclosed before dispatch. RINOVYX does not collect either amount.
-- The seller must not dispatch merely because an order request was submitted. The seller should confirm product availability, total amount, delivery fee, delivery method, expected delivery window and payment-on-delivery terms with the buyer, and record the buyer's explicit confirmation.
-- If the buyer does not respond, cancels before dispatch, or does not accept delivery, the seller should not dispatch (or should follow the carrier's return procedure). Responsibility for any failed-delivery, return or wasted-shipping charge must be stated clearly in the buyer-facing terms before the order is confirmed.
-- A buyer's order request or confirmation is not proof that a sale was completed. A sale is recorded only after the seller confirms that the product was handed over and payment was received, with buyer confirmation available as corroborating evidence.
-- RINOVYX does not guarantee buyer payment, delivery acceptance, or recovery of shipping costs, and does not mediate collection or refunds. The seller and buyer agree and perform these arrangements directly.
+- Buyer and seller agree directly on the delivery method, delivery cost, collection/pickup option, timing, product payment method and payment timing.
+- Possible arrangements may include postal or courier delivery, in-person collection, online payment, bank transfer, cash, or payment at handover, where lawful and mutually accepted. No single method is mandatory in V1.
+- The seller must clearly communicate product availability, final product price, any delivery charge, delivery/collection method, expected timing and relevant cancellation/return conditions before the buyer commits to the transaction.
+- RINOVYX does not set, collect, process, hold, transfer, guarantee or refund the product price or delivery charge. It does not book carriers, coordinate handover, resolve payment disagreements or mediate fulfilment.
+- An order request or chat message is not proof of a completed sale. Sale reporting and commission rules remain separate and must be based on the defined sale-recording process.
+- Buyer and seller remain responsible for their agreement and performance, subject to applicable law and the platform's published rules. RINOVYX may act only on violations of its own platform rules, not as a transaction intermediary.
 
-## 8. Product principles
+## 8. Buyer–seller text messaging
+
+- V1 provides authenticated, text-only messaging between a buyer and a seller inside their respective RINOVYX panels.
+- A buyer can start a conversation from a published product or storefront; the conversation is associated with the relevant seller and, where applicable, product or order-intent reference.
+- Messages are for direct discussion of product details, availability, price, delivery/collection and payment arrangements. Buyer and seller make and perform their agreement themselves.
+- V1 messaging is text-only: no voice/video calls, file or image attachments, payment processing, carrier booking, or platform-mediated negotiation.
+- Messages and conversation metadata are private to their participants and authorized platform security/support processes. Enforce authentication, participant/tenant authorization, rate limits, input validation, safe output encoding, abuse reporting/blocking and an auditable moderation path.
+- Do not expose a participant's private contact details to the other party unless that participant deliberately shares them. Do not expose conversations to other sellers or buyers.
+- RINOVYX provides the communication channel only. It is not a party to the transaction, does not guarantee message delivery or agreement, and does not mediate disputes about product payment, delivery, refunds or quality.
+- Message retention, deletion/export rights, abuse handling, privacy notice and any staff access must be explicitly defined before production launch.
+
+## 9. Product principles
 
 - Keep seller onboarding and buyer discovery simple.
 - Make commission rules and seller balances transparent.
@@ -78,6 +88,6 @@ RINOVYX provides marketplace discovery, storefront and product presentation, mar
 - Preserve seller data and audit history through suspension.
 - Prioritize marketplace adoption and trust over premature monetization complexity.
 
-## 9. Future monetization
+## 10. Future monetization
 
 Later versions may add optional paid seller plans, premium AI/marketing capabilities, promoted placements, advanced analytics, and other value-added services. These must provide clear incremental value and must not be prerequisites for a small seller to join V1.
