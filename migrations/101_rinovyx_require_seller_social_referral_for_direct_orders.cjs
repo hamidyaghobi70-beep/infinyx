@@ -70,8 +70,13 @@ exports.up = pgm => {
       requested_digest text;
       proof_row record;
     BEGIN
-      IF NEW.order_origin IS DISTINCT FROM 'storefront' OR NEW.customer_id IS NULL THEN
+      IF NEW.order_origin IS DISTINCT FROM 'storefront' THEN
         RETURN NEW;
+      END IF;
+
+      IF NEW.customer_id IS NULL THEN
+        RAISE EXCEPTION 'A storefront order must be bound to a customer and seller-social referral'
+          USING ERRCODE = '42501';
       END IF;
 
       requested_digest := NULLIF(current_setting('app.rinovyx_attribution_proof_digest', true), '');
