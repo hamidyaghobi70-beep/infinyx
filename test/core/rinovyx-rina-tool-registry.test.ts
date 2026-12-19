@@ -44,6 +44,21 @@ describe("Rina strict catalog tool registry", () => {
     expect(port.search).toHaveBeenCalledWith({ query: "", limit: 20 });
   });
 
+  it("limits the seller assistant to read-only store and catalogue tools", async () => {
+    const { port } = fixture();
+    const registry = createRinovyxRinaToolRegistry(port, { mode: "seller" });
+    const names = registry.definitions.map(item => item.function.name);
+    expect(names).toEqual(["store_get_profile", "catalog_search", "catalog_get_product"]);
+    const denied = await registry.executeTurn([
+      { name: "marketing_build_plan", arguments: { goal: "awareness" } },
+      { name: "marketing_create_draft", arguments: { productId, channel: "instagram" } }
+    ]);
+    expect(denied.every(item => !item.ok)).toBe(true);
+    expect(port.getStoreProfile).not.toHaveBeenCalled();
+    expect(port.search).not.toHaveBeenCalled();
+    expect(port.getProduct).not.toHaveBeenCalled();
+  });
+
   it("creates a seller-reviewed channel draft only from verified catalog fields", async () => {
     const { registry } = fixture();
     const results = await registry.executeTurn([{ name: "marketing_create_draft", arguments: { productId, channel: "instagram" } }]);
