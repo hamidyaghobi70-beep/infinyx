@@ -45,6 +45,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("<title>Handmade item | Atelier</title>");
     expect(response.text).toContain("Handmade item");
     expect(response.text).toContain("Local craft");
+    expect(response.text).toContain('class="detail-nav"');
     expect(response.text).toContain('href="/">← برگشت به فروشگاه</a>');
     expect(response.text).not.toContain("Second item");
     expect(query).toHaveBeenCalledWith(
@@ -99,7 +100,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('name="phone"');
     expect(response.text).toContain('name="address"');
     expect(response.text).toContain('name="postalCode"');
-    expect(response.text).toContain("نشانی تحویل فقط برای ارسال همین سفارش");
+    expect(response.text).toContain("نشانی تحویل فقط برای هماهنگی همین سفارش");
     expect(response.text).toContain("ثبت درخواست خرید");
     expect(response.text).toContain("shareContactWithSeller");
     expect(response.text).toContain("فقط برای ارسال همین سفارش");
