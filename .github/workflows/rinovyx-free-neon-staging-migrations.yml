@@ -1,4 +1,4 @@
-name: RINOVYX Free Neon Staging Migrations
+name: RINOVYX Legacy Neon Migration Workflow (Disabled)
 
 on:
   workflow_dispatch:
@@ -6,115 +6,14 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: rinovyx-free-neon-staging-migrations
-  cancel-in-progress: false
-
 jobs:
-  migrate:
-    name: Apply and verify staging migrations
-    if: github.ref == 'refs/heads/integration/rinovyx-v1-staging-complete-20261214'
+  disabled:
+    name: Legacy migration workflow disabled
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      DATABASE_URL: ${{ secrets.RINOVYX_STAGING_DATABASE_URL }}
-      DATABASE_SSL: require
-      NODE_ENV: staging
     steps:
-      - name: Require isolated staging database secret
-        shell: bash
+      - name: Explain current safe migration path
         run: |
-          if [ -z "${DATABASE_URL}" ]; then
-            echo "::error::Repository secret RINOVYX_STAGING_DATABASE_URL is not configured."
-            exit 1
-          fi
-          case "${DATABASE_URL}" in
-            *neon.tech*) ;;
-            *) echo "::error::The staging database URL must point to the dedicated Neon staging branch."; exit 1 ;;
-          esac
-          case "${DATABASE_URL}" in
-            *sslmode=require*|*sslmode=verify-full*) ;;
-            *) echo "::error::The Neon connection URL must enforce TLS."; exit 1 ;;
-          esac
-
-      - name: Checkout staging branch
-        uses: actions/checkout@v4
-        with:
-          ref: integration/rinovyx-v1-staging-complete-20261214
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install locked dependencies
-        run: npm ci
-
-      - name: Provision least-privilege application role
-        run: |
-          node --input-type=module <<'NODE'
-          import { Pool } from 'pg';
-          const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
-          try {
-            await pool.query(`
-              DO $provision$
-              BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app') THEN
-                  CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
-                END IF;
-              END
-              $provision$;
-            `);
-            const result = await pool.query(
-              "SELECT rolname, rolsuper, rolbypassrls, rolcanlogin FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app'"
-            );
-            const role = result.rows[0];
-            if (!role || role.rolsuper || role.rolbypassrls || role.rolcanlogin) {
-              throw new Error('infinyx_app role does not satisfy the required least-privilege attributes.');
-            }
-            console.log('Verified least-privilege infinyx_app role.');
-          } finally {
-            await pool.end();
-          }
-          NODE
-
-      - name: Validate migration sources
-        run: npm run db:migrate:check
-
-      - name: Verify migration inventory before applying
-        shell: bash
-        run: |
-          count=$(find migrations -maxdepth 1 -type f -name '*.cjs' | wc -l | tr -d ' ')
-          echo "Found $count migration source files."
-          test "$count" = "95"
-
-      - name: Apply migrations to the dedicated Neon staging branch
-        run: npm run db:migrate:up
-
-      - name: Verify complete ordered migration ledger
-        run: |
-          node --input-type=module <<'NODE'
-          import { readdirSync } from 'node:fs';
-          import { Pool } from 'pg';
-
-          const expected = readdirSync('migrations')
-            .filter((name) => /^\d+.*\.cjs$/.test(name))
-            .map((name) => name.replace(/\.cjs$/, ''))
-            .sort();
-          const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
-          try {
-            const result = await pool.query('SELECT name FROM public.pgmigrations ORDER BY id');
-            const actual = result.rows.map((row) => row.name);
-            if (expected.length !== 95 || actual.length !== expected.length) {
-              throw new Error(`Migration ledger count mismatch: expected ${expected.length}, found ${actual.length}`);
-            }
-            const mismatch = expected.find((name, index) => actual[index] !== name);
-            if (mismatch) {
-              throw new Error(`Migration ledger mismatch at ${mismatch}: found ${actual[expected.indexOf(mismatch)]}`);
-            }
-            console.log(`Verified all ${actual.length} staging migrations in order.`);
-          } finally {
-            await pool.end();
-          }
-          NODE
+          echo "This legacy workflow is intentionally disabled."
+          echo "It targets an obsolete integration branch and an outdated migration inventory."
+          echo "Use rinovyx-staging-migrations.yml for source validation only."
+          echo "No database connection or migration execution is permitted from this workflow."
