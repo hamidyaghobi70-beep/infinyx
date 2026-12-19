@@ -241,15 +241,16 @@
   };
 
   nav.addEventListener("click", event => {
-    const link = event.target.closest("a[href^='#']");
-    if (!link || !existing.has(link.getAttribute("href"))) return;
+    const origin = event.target instanceof Element ? event.target : null;
+    const link = origin?.closest("a[href^='#']");
+    if (!link || existing.get(link.getAttribute("href")) !== link) return;
     event.preventDefault();
     if (window.location.hash !== link.getAttribute("href")) {
       window.history.pushState(null, "", link.getAttribute("href"));
     }
     activate(link);
     setMenuOpen(false);
-  });
+  }, true);
 
   const observed = [];
   for (const link of existing.values()) {
