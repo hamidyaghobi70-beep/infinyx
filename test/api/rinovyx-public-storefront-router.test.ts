@@ -669,4 +669,73 @@ describe("RINOVYX public storefront host routing", () => {
   });
 
 
+  it("returns a bounded cross-store public catalogue from the marketplace host", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const catalogue = {
+      items: [{
+        productId: "00000000-0000-4000-8000-000000000002",
+        name: "شمع دست‌ساز",
+        description: "شمع معطر",
+        categoryCode: "handmade",
+        priceMinorUnits: "1200000",
+        currencyCode: "IRR",
+        currencyMinorUnitExponent: 0,
+        storeSlug: "atelier",
+        storeName: "کارگاه آتلیه"
+      }],
+      total: 1,
+      limit: 12,
+      offset: 0
+    };
+    const query = vi.fn().mockResolvedValue({ rows: [{ catalogue }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .get("/api/public/marketplace/catalogue?q=شمع&category=handmade&limit=12&offset=0")
+      .set("Host", "rinovyx.ir");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(catalogue);
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_get_public_marketplace_catalogue($1, $2, $3, $4) AS catalogue",
+      ["شمع", "handmade", 12, 0]
+    );
+  });
+
+  it("does not expose the cross-store catalogue on an untrusted host", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .get("/api/public/marketplace/catalogue")
+      .set("Host", "attacker.example")
+      .set("X-Forwarded-Host", "rinovyx.ir");
+
+    expect(response.status).toBe(404);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid cross-store catalogue pagination and oversized filters", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const [largePage, longSearch] = await Promise.all([
+      request(app).get("/api/public/marketplace/catalogue?limit=500").set("Host", "rinovyx.ir"),
+      request(app).get("/api/public/marketplace/catalogue?q=" + "x".repeat(101)).set("Host", "rinovyx.ir")
+    ]);
+
+    expect(largePage.status).toBe(400);
+    expect(longSearch.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+  });
+
 });
