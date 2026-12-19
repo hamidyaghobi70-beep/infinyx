@@ -59,7 +59,17 @@ In V1, buyer and seller complete payment, delivery, fulfillment, and any refund 
 
 RINOVYX provides marketplace discovery, storefront and product presentation, marketing tools, source analytics, seller reporting, and platform-rule enforcement. It does not act as payment processor, wallet, escrow, delivery operator, or settlement intermediary in this V1 model.
 
-## 7. Product principles
+## 7. Delivery cost, collection and payment timing
+
+- The buyer is responsible for the delivery/shipping charge. The seller must disclose the delivery fee and delivery method to the buyer and obtain the buyer's explicit agreement before dispatch.
+- The buyer may instead collect the product in person from the seller at an agreed time and place. Any pickup conditions must be agreed directly between buyer and seller.
+- The buyer pays the product price to the seller when the product is delivered/handed over. The buyer also pays the disclosed delivery charge to the delivery provider or seller at delivery, according to the arrangement disclosed before dispatch. RINOVYX does not collect either amount.
+- The seller must not dispatch merely because an order request was submitted. The seller should confirm product availability, total amount, delivery fee, delivery method, expected delivery window and payment-on-delivery terms with the buyer, and record the buyer's explicit confirmation.
+- If the buyer does not respond, cancels before dispatch, or does not accept delivery, the seller should not dispatch (or should follow the carrier's return procedure). Responsibility for any failed-delivery, return or wasted-shipping charge must be stated clearly in the buyer-facing terms before the order is confirmed.
+- A buyer's order request or confirmation is not proof that a sale was completed. A sale is recorded only after the seller confirms that the product was handed over and payment was received, with buyer confirmation available as corroborating evidence.
+- RINOVYX does not guarantee buyer payment, delivery acceptance, or recovery of shipping costs, and does not mediate collection or refunds. The seller and buyer agree and perform these arrangements directly.
+
+## 8. Product principles
 
 - Keep seller onboarding and buyer discovery simple.
 - Make commission rules and seller balances transparent.
@@ -68,6 +78,6 @@ RINOVYX provides marketplace discovery, storefront and product presentation, mar
 - Preserve seller data and audit history through suspension.
 - Prioritize marketplace adoption and trust over premature monetization complexity.
 
-## 8. Future monetization
+## 9. Future monetization
 
 Later versions may add optional paid seller plans, premium AI/marketing capabilities, promoted placements, advanced analytics, and other value-added services. These must provide clear incremental value and must not be prerequisites for a small seller to join V1.
