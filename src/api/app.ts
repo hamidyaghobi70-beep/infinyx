@@ -233,6 +233,14 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   };
   application.get("/", sendMarketplace);
   application.get("/marketplace", sendMarketplace);
+  application.get("/marketplace.js", (_req, res) => {
+    res.type("application/javascript");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'");
+    res.sendFile("public/marketplace.js", { root: process.cwd() });
+  });
+
   application.get("/seller", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.sendFile("public/index.html", { root: process.cwd() });
