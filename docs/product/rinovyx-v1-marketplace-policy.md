@@ -68,18 +68,17 @@ RINOVYX provides marketplace discovery, storefront and product presentation, mar
 - An order request or chat message is not proof of a completed sale. Sale reporting and commission rules remain separate and must be based on the defined sale-recording process.
 - Buyer and seller remain responsible for their agreement and performance, subject to applicable law and the platform's published rules. RINOVYX may act only on violations of its own platform rules, not as a transaction intermediary.
 
-## 8. Buyer–seller text messaging
+## 8. AI-mediated buyer support and seller assistant
 
-- V1 provides authenticated, text-only messaging between a buyer and a seller inside their respective RINOVYX panels.
-- A buyer can start a conversation from a published product or storefront; the conversation is associated with the relevant seller and, where applicable, product or order-intent reference.
-- Messages are for direct discussion of product details, availability, price, delivery/collection and payment arrangements. Buyer and seller make and perform their agreement themselves.
-- V1 messaging is text-only: no voice/video calls, file or image attachments, payment processing, carrier booking, or platform-mediated negotiation.
-- Messages and conversation metadata are private to their participants and authorized platform security/support processes. Enforce authentication, participant/tenant authorization, rate limits, input validation, safe output encoding, abuse reporting/blocking and an auditable moderation path.
-- Do not expose a participant's private contact details to the other party unless that participant deliberately shares them. Do not expose conversations to other sellers or buyers.
-- RINOVYX provides the communication channel only. It is not a party to the transaction, does not guarantee message delivery or agreement, and does not mediate disputes about product payment, delivery, refunds or quality.
-- Message retention, deletion/export rights, abuse handling, privacy notice and any staff access must be explicitly defined before production launch.
-
-
+- V1 buyer conversations are handled by the RINOVYX buyer-facing AI agent. The default experience is not a direct buyer-to-seller chat.
+- The buyer-facing agent answers product and store questions using only the published product catalogue, seller-provided policies, current stock data, and other authorized platform records. It may guide the buyer through product selection and capture purchase intent.
+- The agent must not invent availability, prices, delivery promises, payment status, product attributes, or seller commitments. If required information is missing, stale, ambiguous, or contradictory, it must say so and request clarification or route the question to the seller through an internal workflow rather than guessing.
+- A separate seller-facing AI assistant is available inside the seller panel to help the seller manage store/product information and prepare or handle routine text responses and marketing content. It must respect seller permissions and must not silently change prices, stock, policies, or publish commitments without the seller's authorization.
+- AI conversations, buyer intent, and product references may be linked to the purchase-reporting workflow. A conversation or an AI-captured intention is not proof of a completed sale, payment, or delivery.
+- V1 remains text-first. Voice/video calls, file attachments, payment processing, carrier booking, and platform-mediated fulfilment are out of scope.
+- Conversation data must be private, access-controlled, rate-limited, safely rendered, and retained under a clear privacy policy. Provide a way to report incorrect or abusive AI responses and preserve the relevant audit context.
+- The seller remains responsible for the accuracy of product details, prices, stock, delivery terms, and transaction fulfilment. RINOVYX provides the AI communication layer and marketplace tools; it does not become a party to the buyer-seller transaction.
+- If seller phone contact is enabled, it is shown only according to the seller's explicit, revocable display preference and verified contact settings. Showing a phone number does not turn the AI conversation into direct messaging.
 ## 9. Buyer purchase confirmation and inventory reconciliation
 
 - After the buyer and seller have actually completed the transaction under their direct agreement (the buyer has received/collected the product and paid as agreed), the buyer may select **"خریدم انجام شد"** and submit the purchased product, quantity, and amount.
