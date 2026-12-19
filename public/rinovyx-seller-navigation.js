@@ -258,6 +258,8 @@
   }
   if (!main?.classList.contains("rinovyx-single-view") && "IntersectionObserver" in window && observed.length) {
     const observer = new IntersectionObserver(entries => {
+      // Ignore queued observer callbacks after the workspace switches to explicit single-view navigation.
+      if (main?.classList.contains("rinovyx-single-view")) return;
       const visible = entries.filter(entry => entry.isIntersecting)
         .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
       if (!visible) return;
