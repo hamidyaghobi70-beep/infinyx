@@ -1247,7 +1247,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       setFormStatus("store-profile-status","مشخصات فروشگاه ذخیره شد و در ویترینت نمایش داده می‌شه.","success");
     }catch(error){
       const reason=error instanceof Error?error.message:"";
-      const messages={invalid_store_name:"اسم فروشگاه رو بررسی کن.",invalid_business_description:"معرفی فروشگاه بیشتر از ۵۰۰ نویسه نباشه.",invalid_public_business_email:"ایمیل واردشده معتبر نیست.",invalid_public_business_phone:"شماره تماس رو بررسی کن.",invalid_website_url:"نشانی وب‌سایت باید با http:// یا https:// شروع بشه."};
+      const messages={invalid_store_name:"اسم فروشگاه رو بررسی کن.",invalid_business_description:"معرفی فروشگاه بیشتر از ۵۰۰ نویسه نباشه."};
       setFormStatus("store-profile-status",messages[reason]||"ذخیره مشخصات انجام نشد؛ اتصال و دسترسی رو بررسی کن.","error");
     }finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings");}
   });
