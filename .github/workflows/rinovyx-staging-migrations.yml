@@ -2,12 +2,6 @@ name: RINOVYX staging database migrations
 
 on:
   workflow_dispatch:
-    inputs:
-      check_only:
-        description: 'Run validation only; do not apply migrations'
-        required: true
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -72,8 +66,5 @@ jobs:
           console.log('Verified exact staging branch host, database name, and TLS mode.');
           NODE
 
-      - name: Apply migrations to the approved staging database
-        if: inputs.check_only == false
-        env:
-          DATABASE_URL: ${{ secrets.RINOVYX_STAGING_DATABASE_URL }}
-        run: npm run db:migrate:up
+      - name: Validation-only confirmation
+        run: echo 'Validation completed. Database migrations are intentionally disabled in this workflow.'
