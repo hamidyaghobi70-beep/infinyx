@@ -197,6 +197,19 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     `);
     console.log("RINOVYX order trigger diagnostics", orderTriggers.rows);
 
+    const referralCode = randomUUID().replaceAll("-", "").slice(0, 20).toUpperCase();
+    await admin.query(
+      `INSERT INTO public.rinovyx_growth_links
+         (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id)
+       VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid)`,
+      [randomUUID(), tenantId, referralCode, userId]
+    );
+    const proofResponse = await request(app)
+      .post("/api/public/storefront/attribution-proof")
+      .set("Host", `${slug}.rinovyx.ir`)
+      .send({ referralCode });
+    expect(proofResponse.status, JSON.stringify(proofResponse.body)).toBe(201);
+
     const intent = await request(app)
       .post("/api/public/storefront/orders")
       .set("Host", `${slug}.rinovyx.ir`)
