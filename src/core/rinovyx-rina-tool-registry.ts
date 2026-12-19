@@ -93,7 +93,7 @@ function parseProductArguments(value: unknown): { productId: string } | null {
  */
 export function createRinovyxRinaToolRegistry(
   port: RinovyxRinaCatalogPort,
-  options: { readonly timeoutMs?: number } = {}
+  options: { readonly timeoutMs?: number; readonly mode?: "marketing" | "seller" } = {}
 ) {
   const configuredTimeout = options.timeoutMs ?? RINOVYX_RINA_TOOL_TIMEOUT_MS;
   const timeoutMs = Number.isSafeInteger(configuredTimeout)
@@ -144,13 +144,17 @@ export function createRinovyxRinaToolRegistry(
           })
         })
       })
-    ]),
+    ].filter(definition => options.mode !== "seller" || !["marketing_build_plan", "marketing_create_draft"].includes(definition.function.name))),
     async executeTurn(calls: readonly RinovyxRinaToolCall[]): Promise<readonly RinovyxRinaToolResult[]> {
       if (!Array.isArray(calls) || calls.length > RINOVYX_RINA_TOOL_MAX_CALLS_PER_TURN) {
         return Object.freeze([{ name: "catalog.search", ok: false, error: "invalid_arguments" }]);
       }
       const results: RinovyxRinaToolResult[] = [];
       for (const call of calls) {
+        if (options.mode === "seller" && (call?.name === "marketing_build_plan" || call?.name === "marketing_create_draft")) {
+          results.push({ name: call.name === "marketing_build_plan" ? "marketing.build_plan" : "marketing.create_draft", ok: false, error: "invalid_arguments" });
+          continue;
+        }
         if (!call || typeof call.name !== "string" ||
             boundedJson(call.arguments, RINOVYX_RINA_TOOL_MAX_ARGUMENT_BYTES) === null) {
           results.push({ name: "catalog.search", ok: false, error: "invalid_arguments" });
