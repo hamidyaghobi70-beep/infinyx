@@ -146,11 +146,8 @@ function setup() {
     })
   } as unknown as PostgresWebSessionStore;
 
-  const registrationQuery = vi.fn(async (_sql: string, _values?: readonly unknown[]) => ({ rows: [{ id: userId }], rowCount: 1 }));
-  const registrationRelease = vi.fn();
   const database = {
-    query: vi.fn(async () => ({ rows: [{ user_id: userId }], rowCount: 1 })),
-    connect: vi.fn(async () => ({ query: registrationQuery, release: registrationRelease }))
+    query: vi.fn(async () => ({ rows: [{ user_id: userId }], rowCount: 1 }))
   } as unknown as Pool;
 
   const configuration: OidcBffConfiguration = {
@@ -179,7 +176,7 @@ function setup() {
   return {
     handlers, dependencies, state, nonce, verifier, csrfToken, tokenResponse,
     authorizationCodeGrant, oidcClient, pendingTransactions, sessions,
-    database, storedSession, registrationQuery, registrationRelease,
+    database, storedSession,
     get createdSession() { return createdSession; },
     get authorizationParams() { return authorizationParams; }
   };
@@ -364,21 +361,12 @@ describe("OIDC-backed Node BFF handlers", () => {
     );
     expect(callback.status).toBe(303);
     expect(callback.headers.get("location")).toBe(
-      role === "seller" ? "/register/complete?role=seller" : "/register/complete?role=buyer"
+      "/account?created=1"
     );
-    expect(f.database.connect).toHaveBeenCalledOnce();
-    expect(f.database.query).not.toHaveBeenCalled();
-    expect(f.registrationQuery.mock.calls.map(call => call[0])).toEqual([
-      "BEGIN",
-      "INSERT INTO users DEFAULT VALUES RETURNING id::text AS id",
-      "INSERT INTO user_external_identities (user_id, issuer, subject) VALUES ($1::uuid, $2, $3)",
-      expect.stringContaining("INSERT INTO user_onboarding_profiles"),
-      "COMMIT"
-    ]);
-    expect(f.registrationQuery.mock.calls[3]?.[1]).toEqual([
-      userId, role, "New User", "new.user@example.test", role === "seller" ? "pending_review" : "active"
-    ]);
-    expect(f.registrationRelease).toHaveBeenCalledOnce();
+    expect(f.database.query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_register_account($1, $2, $3, $4, $5)::text AS user_id",
+      [issuer, "new-subject-456", "New User", "new.user@example.test", role]
+    );
     expect(f.sessions.create).toHaveBeenCalledOnce();
   });
 
