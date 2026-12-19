@@ -1268,7 +1268,8 @@ try {
     assert.equal(await page.locator("#marketplace-products .product").count(), 6,
       "marketplace should show a varied bazaar catalogue");
     await page.evaluate(() => { document.documentElement.style.scrollBehavior = "auto"; window.scrollTo({ top: 0, left: 0, behavior: "auto" }); });
-    await page.waitForFunction(() => window.scrollY === 0);
+    await page.waitForFunction(() => window.scrollY === 0 && [...document.images].every(image => image.complete));
+    assert.ok(await page.locator(".brand img").evaluate(image => image.naturalWidth > 0), "official RINOVYX logo should load in the marketplace header");
     await page.screenshot({ path: "artifacts/rinovyx-marketplace-mobile-top.png" });
     await page.locator("#discover").scrollIntoViewIfNeeded();
     await page.screenshot({ path: "artifacts/rinovyx-marketplace-mobile-products.png" });
