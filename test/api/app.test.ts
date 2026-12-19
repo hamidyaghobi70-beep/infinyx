@@ -85,7 +85,7 @@ describe("HTTP foundation", () => {
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
     expect(response.text).toContain("<title>RINOVYX | اتاق‌های کاری</title>");
     expect(response.text).toContain("RINOVYX");
-    expect(response.text).toContain('href="/login"');
+    expect(response.text).toContain('href="https://rinovyx-backend-preview.onrender.com/login"');
     expect(response.text).toContain('href="/register"');
     expect((response.text.match(/class="room /g) ?? []).length).toBe(8);
     for (const room of ["seller-room.html", "room.html?room=buyers", "room.html?room=marketing", "room.html?room=admin", "room.html?room=guide", "room.html?room=finance", "room.html?room=support", "room.html?room=settings"]) {
