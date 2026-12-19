@@ -42,6 +42,7 @@ interface OrderRow {
   readonly confirmed_at: Date | string | null;
   readonly fulfilled_at: Date | string | null;
   readonly buyer_received_at?: Date | string | null;
+  readonly payment_receipt_recorded?: boolean;
   readonly cancelled_at: Date | string | null;
   readonly created_at: Date | string;
   readonly updated_at: Date | string;
@@ -100,7 +101,7 @@ function serialize(row: OrderRow) {
     subtotal: formatMinor(row.subtotal_minor_units, row.currency_minor_unit_exponent),
     total: formatMinor(row.payable_total_minor_units ?? row.subtotal_minor_units, row.currency_minor_unit_exponent),
     notes: row.notes, confirmedAt: iso(row.confirmed_at),
-    fulfilledAt: iso(row.fulfilled_at), buyerReceivedAt: iso(row.buyer_received_at ?? null), cancelledAt: iso(row.cancelled_at),
+    fulfilledAt: iso(row.fulfilled_at), buyerReceivedAt: iso(row.buyer_received_at ?? null), paymentReceiptRecorded: row.payment_receipt_recorded === true, cancelledAt: iso(row.cancelled_at),
     createdAt: iso(row.created_at), updatedAt: iso(row.updated_at)
   };
 }
