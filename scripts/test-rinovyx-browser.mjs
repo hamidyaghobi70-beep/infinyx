@@ -14,6 +14,7 @@ const companionJs = await readFile(new URL("../public/companion.js", import.meta
 const sellerPanelCss = await readFile(new URL("../public/rinovyx-seller-panel.css", import.meta.url), "utf8");
 const sellerNavigationJs = await readFile(new URL("../public/rinovyx-seller-navigation.js", import.meta.url), "utf8");
 const marketplaceHtml = await readFile(new URL("../public/marketplace.html", import.meta.url), "utf8");
+const marketplaceLogo = await readFile(new URL("../public/assets/rinovyx-official-logo.webp", import.meta.url));
 const marketplaceJs = await readFile(new URL("../public/marketplace.js", import.meta.url), "utf8");
 const server = createServer((request, response) => {
   const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
@@ -25,6 +26,11 @@ const server = createServer((request, response) => {
   if (pathname === "/rinovyx-seller-panel.css") {
     response.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
     response.end(sellerPanelCss);
+    return;
+  }
+  if (pathname === "/assets/rinovyx-official-logo.webp") {
+    response.writeHead(200, { "content-type": "image/webp", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(marketplaceLogo);
     return;
   }
   if (pathname === "/marketplace.js") {
@@ -1261,7 +1267,8 @@ try {
       "marketplace must not overflow a narrow mobile viewport");
     assert.equal(await page.locator("#marketplace-products .product").count(), 6,
       "marketplace should show a varied bazaar catalogue");
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(() => { document.documentElement.style.scrollBehavior = "auto"; window.scrollTo({ top: 0, left: 0, behavior: "auto" }); });
+    await page.waitForFunction(() => window.scrollY === 0);
     await page.screenshot({ path: "artifacts/rinovyx-marketplace-mobile-top.png" });
     await page.locator("#discover").scrollIntoViewIfNeeded();
     await page.screenshot({ path: "artifacts/rinovyx-marketplace-mobile-products.png" });
