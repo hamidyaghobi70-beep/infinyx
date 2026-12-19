@@ -17,6 +17,48 @@ describe("RINOVYX public storefront host routing", () => {
     vi.restoreAllMocks();
   });
 
+  it("renders a canonical product detail page only for a product in a published storefront", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const productId = "00000000-0000-4000-8000-000000000002";
+    const storefront = {
+      slug: "atelier",
+      name: "Atelier",
+      businessDescription: "Handmade products",
+      currencyCode: "IRR",
+      currencyMinorUnitExponent: 0,
+      products: [
+        { productId, name: "Handmade item", description: "Local craft", priceMinorUnits: "1200000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+        { productId: "00000000-0000-4000-8000-000000000003", name: "Second item", description: "Another craft", priceMinorUnits: "900000", currencyCode: "IRR", currencyMinorUnitExponent: 0 }
+      ]
+    };
+    const query = vi.fn().mockResolvedValue({ rows: [{ storefront }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .get("/products/" + productId)
+      .set("Host", "atelier.rinovyx.ir");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.text).toContain("<title>Handmade item | Atelier</title>");
+    expect(response.text).toContain("Handmade item");
+    expect(response.text).toContain("Local craft");
+    expect(response.text).toContain('class="detail-nav"');
+    expect(response.text).not.toContain("Second item");
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_get_public_storefront($1) AS storefront",
+      ["atelier"]
+    );
+
+    const missing = await request(app)
+      .get("/products/00000000-0000-4000-8000-000000000004")
+      .set("Host", "atelier.rinovyx.ir");
+    expect(missing.status).toBe(404);
+    expect(missing.text).toContain("در حال حاضر منتشر نشده");
+  });
+
   it("renders products with explicit direct buyer-to-seller payment disclosure", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const storefront = {
@@ -57,7 +99,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('name="phone"');
     expect(response.text).toContain('name="address"');
     expect(response.text).toContain('name="postalCode"');
-    expect(response.text).toContain("نشانی تحویل فقط برای ارسال همین سفارش");
+    expect(response.text).toContain("نشانی تحویل فقط برای هماهنگی همین سفارش");
     expect(response.text).toContain("ثبت درخواست خرید");
     expect(response.text).toContain("shareContactWithSeller");
     expect(response.text).toContain("فقط برای ارسال همین سفارش");
@@ -66,7 +108,11 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
     expect(response.text).toContain("storefront-direct-settlement-v1");
     expect(response.text).toContain("هیچ وجهی دریافت یا پردازش نمی‌کند");
-    expect(response.text).toContain("مبلغ کالا را مستقیماً به فروشنده می‌پردازید");
+    expect(response.text).toContain("هزینه ارسال با خریدار است");
+    expect(response.text).toContain("مبلغ کالا را هنگام تحویل گرفتن محصول، مستقیم به فروشنده می‌پردازید");
+    expect(response.text).toContain("اگر فروشنده تحویل حضوری داشته باشد");
+    expect(response.text).toContain("شرایط تحویل را پیش از ارسال");
+    expect(response.text).toContain("پرداخت فقط هنگام تحویل و مستقیم به فروشنده انجام می‌شود");
   });
 
   it("HTML-escapes seller-controlled storefront and product content before rendering", async () => {
