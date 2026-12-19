@@ -218,7 +218,11 @@
       child.toggleAttribute("data-rinovyx-active-view", child === target);
       child.setAttribute("aria-hidden", keep ? "false" : "true");
     }
-    target.scrollIntoView({ block: "start", behavior: "auto" });
+    // Keep the workspace viewport stationary when switching sections.
+    // Reset scroll offsets instantly instead of scrolling to each section's former document position.
+    main.scrollTop = 0;
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
   };
 
   const activate = link => {
