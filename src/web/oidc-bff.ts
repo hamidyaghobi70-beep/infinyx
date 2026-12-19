@@ -380,13 +380,13 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
         const email = typeof emailClaim === "string" ? emailClaim.trim().toLowerCase() : "";
         const displayName = typeof nameClaim === "string" ? nameClaim.trim() : "";
         if (emailVerified !== true || email.length < 5 || email.length > 320 ||
-            !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/u.test(email) ||
+            !/^[^\s@]+@[^\s@]+\\.[^\s@]+$/u.test(email) ||
             displayName.length < 1 || displayName.length > 160 ||
-            /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(displayName)) {
+            /[\u0000-\u001f\u007f-\u009f]/u.test(displayName)) {
           sendLoginFailure(response, 422, "verified_profile_required");
           return;
         }
-        let client;
+        let client: Awaited<ReturnType<Pool["connect"]>> | undefined;
         try {
           client = await dependencies.database.connect();
           await client.query("BEGIN");
