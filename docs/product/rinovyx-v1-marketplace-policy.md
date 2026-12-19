@@ -92,7 +92,20 @@ RINOVYX provides marketplace discovery, storefront and product presentation, mar
 - The buyer confirmation is a purchase-reporting event, not an invoice, receipt, payment, or guarantee issued by RINOVYX. RINOVYX does not verify the external payment or delivery and does not become a party to the transaction.
 - Preserve an auditable history of who submitted each event, when it was submitted, the product, quantity, reported amount, and any later correction or review. Corrections must append history rather than overwrite the original event.
 
-## 10. Product principles
+
+## 10. Purchase-report disputes, evidence review and seller enforcement
+
+- A buyer's "خریدم انجام شد" action is an allegation/confirmation submitted by the buyer, not conclusive proof of payment, delivery, or a completed sale. An inventory decrease is also not conclusive proof: it may be a manual adjustment, offline sale, damage, loss, or correction.
+- When buyer and seller records conflict, create a review case and preserve both parties' original, timestamped submissions. Do not automatically decide against either party, assess final commission, or punish a seller based only on a buyer click or stock delta.
+- Review available, lawfully collected evidence proportionately: buyer and seller statements; the matched product, quantity, amount and timestamps; sale-linked inventory movements and their recorded reasons; relevant RINOVYX in-platform messages; and voluntarily submitted, appropriately redacted payment or delivery evidence. Do not claim access to external bank, courier, phone, or social-media records that RINOVYX does not actually have.
+- Give both parties a reasonable opportunity to respond and submit relevant evidence. Clearly distinguish verified facts, conflicting statements, missing evidence, and reviewer conclusions. Keep an auditable record of the evidence considered, decision, reviewer/system actor, timestamp, and appeal/correction.
+- Possible review outcomes: buyer report confirmed; seller report confirmed; accidental/unsupported buyer report; seller record/inventory mismatch; or inconclusive due to insufficient evidence. An inconclusive case must not be represented as proven seller misconduct.
+- If reliable evidence establishes deliberate seller misconduct or deliberate concealment of a commissionable sale, apply proportionate, published enforcement: documented warning for a first/minor violation; temporary restriction or storefront suspension for serious or repeated violations; and account termination only for substantiated serious/repeated misconduct, with notice and an appeal path where appropriate.
+- If the buyer's report is shown to be mistaken or unsupported, mark it as such, do not count it as a confirmed sale or commission basis, and do not penalize the seller. Preserve the audit history without treating an honest mistake as intentional abuse.
+- Enforcement must target platform access and seller privileges. RINOVYX must not threaten, intimidate, publicly shame, or claim powers it does not have. Use clear contractual notices explaining the observed conduct, evidence summary, applicable rule, consequence, and appeal route.
+- V1 review must be operationally lightweight. Automated checks may flag mismatches and assemble evidence, but consequential findings and permanent account deletion must not be made solely by an unreviewed automated inference.
+
+## 11. Product principles
 
 - Keep seller onboarding and buyer discovery simple.
 - Make commission rules and seller balances transparent.
@@ -101,6 +114,6 @@ RINOVYX provides marketplace discovery, storefront and product presentation, mar
 - Preserve seller data and audit history through suspension.
 - Prioritize marketplace adoption and trust over premature monetization complexity.
 
-## 11. Future monetization
+## 12. Future monetization
 
 Later versions may add optional paid seller plans, premium AI/marketing capabilities, promoted placements, advanced analytics, and other value-added services. These must provide clear incremental value and must not be prerequisites for a small seller to join V1.
