@@ -470,7 +470,7 @@ try {
     ] } });
     const { page } = test;
     await page.goto(origin);
-    await page.getByText("یک فروشگاه را انتخاب کنید").waitFor();
+    await page.getByText("یک فروشگاهت رو انتخاب کن").waitFor();
     assert.equal(await page.locator("#workspace-select").isEnabled(), true);
     assert.equal(test.getDashboardRequests(), 0);
     await page.locator("#workspace-select").selectOption("tenant-b");
