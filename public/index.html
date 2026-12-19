@@ -471,15 +471,15 @@ button,a{touch-action:manipulation}
       </a>
       <div class="nav-label">فضای کاری</div>
       <nav class="nav">
-        <a class="active" href="#overview"><span class="nav-icon">⌂</span>داشبورد</a>
-        <a href="#order-workflow"><span class="nav-icon">▤</span>سفارش‌ها</a>
-         <a href="#storefront-management"><span class="nav-icon">↗</span>فروشگاه مستقل</a>
-        <a href="#customer-workflow"><span class="nav-icon">♙</span>فرصت‌های خرید و فروش</a>
-        <a href="#product-workflow"><span class="nav-icon">◇</span>محصولات</a>
-        <a href="#followup-workflow"><span class="nav-icon">◷</span>پیگیری‌ها</a>
-        <a href="#marketing-agent"><span class="nav-icon">✦</span>دستیار بازاریابی هوشمند</a>
-        <a href="#growth-engine"><span class="nav-icon">↗</span>رشد و معرفی فروشگاه</a>
-        <a href="#commission-workflow"><span class="nav-icon">٪</span>صورتحساب پورسانت</a>
+        <a class="active" href="#overview"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span>داشبورد</a>
+        <a href="#order-workflow"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>سفارش‌ها</a>
+         <a href="#storefront-management"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg></span>فروشگاه مستقل</a>
+        <a href="#customer-workflow"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>فرصت‌های خرید و فروش</a>
+        <a href="#product-workflow"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 10-9 10L3 12z"/><path d="m8 12 2.5 2.5L16 9"/></svg></span>محصولات</a>
+        <a href="#followup-workflow"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>پیگیری‌ها</a>
+        <a href="#marketing-agent"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg></span>دستیار بازاریابی هوشمند</a>
+        <a href="#growth-engine"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg></span>رشد و معرفی فروشگاه</a>
+        <a href="#commission-workflow"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg></span>صورتحساب پورسانت</a>
       </nav>
       <div class="side-note"><b>راهنمای RINOVYX</b><p>هرجا به کمک نیاز داشتی، راهنمای مناسب خودت رو باز کن.</p><nav class="side-guide-links" aria-label="راهنماهای RINOVYX"><a href="/seller-guide.html">راهنمای فروشنده‌ها</a><a href="/buyer-guide.html">راهنمای خریدارها</a></nav></div>
     </aside>
@@ -2199,3 +2199,46 @@ button,a{touch-action:manipulation}
   <script src="/rinovyx-seller-navigation.js" defer></script>
 </body>
 </html>
+
+<style id="rinovyx-layout-and-icon-system-v2">
+/* App layout refinement: consistent navigation, icon geometry and useful content density. */
+:root{--app-sidebar:276px}
+.layout{grid-template-columns:var(--app-sidebar) minmax(0,1fr);align-items:stretch;min-height:100dvh}
+.sidebar{position:sticky;top:0;height:100dvh;min-height:620px;padding:24px 15px 18px;overflow:hidden}
+.brand{min-height:68px;padding:4px 10px 22px}
+.nav{gap:6px;max-height:calc(100dvh - 225px);overflow-y:auto;padding:3px 2px 8px;scrollbar-width:thin}
+.nav a{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;gap:11px;min-height:47px;padding:10px 12px;border-radius:12px;font-size:12px;font-weight:600;line-height:1.55}
+.nav-icon{display:grid;place-items:center;width:24px;height:24px;font-size:0!important;color:var(--rinovyx-violet)!important}
+.nav-icon svg,.stat-icon svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav a.active .nav-icon{color:#fff!important}
+.nav a.active{border-color:rgba(255,255,255,.08)}
+main{width:100%;max-width:none;min-width:0;margin:0;padding:24px clamp(20px,2.5vw,42px) 48px}
+.topbar{min-height:64px;margin-bottom:24px;flex-wrap:wrap}
+.top-actions{min-width:0;justify-content:flex-end}
+#overview{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+#overview .heading{margin-bottom:18px}
+#overview .notice{margin-bottom:18px}
+#overview .seller-quickstart{margin-bottom:0}
+.stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.stat{min-height:142px;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.stat-value{margin:10px 0 4px;font-variant-numeric:tabular-nums}
+.columns{grid-template-columns:minmax(0,1.45fr) minmax(300px,.85fr);gap:18px;align-items:start}
+.panel{min-width:0}
+.section-head{margin:26px 0 14px}
+.table-panel{max-width:100%}
+.mvp-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px}
+.mvp-grid>.panel{height:100%}
+.seller-settings-grid{align-items:start}
+@media(min-width:1500px){:root{--app-sidebar:292px}main{padding-inline:44px}.stats{gap:18px}.panel{padding:24px}}
+@media(max-width:1120px){:root{--app-sidebar:236px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.columns{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){
+ .layout{display:block}.sidebar{position:sticky;top:0;z-index:50;height:auto;min-height:0;padding:9px 14px;overflow:visible}
+ .brand{min-height:0;padding:2px 4px 9px}.nav{max-height:min(68dvh,560px);gap:5px;padding:8px 2px;overflow:auto}
+ .nav a{grid-template-columns:22px minmax(0,1fr);min-height:43px;padding:9px 11px}
+ main{padding:17px 15px 38px}.topbar{align-items:flex-start;margin-bottom:20px}
+ .top-actions{width:100%;justify-content:flex-start}.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .columns,.mvp-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:420px){.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stat{min-height:126px;padding:13px}.stat-label{line-height:1.6}.stat-value{font-size:23px}.nav a{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.nav a,.panel,.stat{transition:none!important}}
+</style>
