@@ -156,7 +156,7 @@ export function createRinovyxRinaConversationRuntime(deps: {
   if (!deps?.provider || !deps.conversations || !deps.usage || !deps.tools || typeof deps.authorize !== "function") {
     throw new TypeError("Rina conversation dependencies are required.");
   }
-  const systemPrompt = typeof deps.systemPrompt === "string" && deps.systemPrompt.trim().length > 0\n    ? deps.systemPrompt.trim().slice(0, 8_000)\n    : SYSTEM_PROMPT;\n  const systemPrompt = typeof deps.systemPrompt === "string" && deps.systemPrompt.trim().length > 0
+  const systemPrompt = typeof deps.systemPrompt === "string" && deps.systemPrompt.trim().length > 0
     ? deps.systemPrompt.trim().slice(0, 8_000)
     : SYSTEM_PROMPT;
   const configuredTimeout = deps.timeoutMs ?? 60_000;
@@ -210,7 +210,7 @@ export function createRinovyxRinaConversationRuntime(deps: {
       }
       const requestFingerprint = fingerprint({
         tenantId: request.tenantId, subjectId: request.subjectId, conversationId: request.conversationId,
-        revision: record.revision, message
+        revision: record.revision, message, systemPrompt
       });
 
       let reservation: RinovyxRinaConversationReservation | null;
