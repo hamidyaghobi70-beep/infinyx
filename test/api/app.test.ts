@@ -154,7 +154,8 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain(String.raw`Safari باز کنید.\n۲)`);
     expect(response.text).toContain("navigator.standalone===true");
     expect(response.text).toContain("افزودن به صفحه اصلی");
-    expect(response.text).toContain('value="ar"');
+    expect(response.text).toContain('<html lang="fa" dir="rtl">');
+    expect(response.text).not.toContain('id="language"');
     expect(response.text).toContain("هیچ اطلاعاتی به سرور ارسال نمی‌شود");
     expect(response.text).toContain("productNames");
     expect(response.text).toContain("product-remove");
