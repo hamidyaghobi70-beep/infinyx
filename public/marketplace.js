@@ -97,7 +97,7 @@
       body.appendChild(line);
       if(validStore && validProduct){
         var link=node("a","more","دیدن محصول در فروشگاه ←");
-        link.href="https://"+item.storeSlug+".rinovyx.ir/#product-"+item.productId;
+        link.href="https://"+item.storeSlug+".rinovyx.ir/products/"+encodeURIComponent(item.productId);
         link.rel="noopener";
         link.setAttribute("aria-label","دیدن "+(item.name||"محصول")+" در فروشگاه "+(item.storeName||"فروشنده"));
         body.appendChild(link);
@@ -211,7 +211,7 @@
             if(typeof item.categoryCode==="string"&&item.categoryCode)body.appendChild(node("small","","دسته‌بندی: "+(categoryLabels[item.categoryCode]||"سایر دسته‌ها")));
             body.appendChild(node("strong","",price(item)));
             var link=node("a","more","دیدن محصول در فروشگاه ←");
-            link.href="https://"+item.storeSlug+".rinovyx.ir/#product-"+encodeURIComponent(item.productId);
+            link.href="https://"+item.storeSlug+".rinovyx.ir/products/"+encodeURIComponent(item.productId);
             link.rel="noopener";
             body.appendChild(link);
             card.appendChild(body);
