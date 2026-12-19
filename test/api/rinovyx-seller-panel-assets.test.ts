@@ -5,7 +5,7 @@ import { app } from "../../src/api/app.js";
 
 describe("RINOVYX seller panel presentation assets", () => {
   it("loads the isolated seller design system from the dashboard", async () => {
-    const page = await request(app).get("/");
+    const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
     expect(page.text).toContain('href="/rinovyx-seller-panel.css"');
     expect(page.text).toContain('src="/rinovyx-seller-navigation.js"');
@@ -38,7 +38,7 @@ describe("RINOVYX seller panel presentation assets", () => {
   });
 
   it("renders a consent-gated shipping-details action for seller-managed storefront orders", async () => {
-    const page = await request(app).get("/");
+    const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
     expect(page.text).toContain('id="order-shipping-panel"');
     expect(page.text).toContain("اطلاعات ارسال");
@@ -51,7 +51,7 @@ describe("RINOVYX seller panel presentation assets", () => {
   });
 
   it("exposes Rina as the V1 marketing assistant and submits drafts with a seller goal and an idempotency key", async () => {
-    const page = await request(app).get("/");
+    const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
     expect(page.text).toContain("رینا؛ عامل بازاریابی هوشمند RINOVYX");
     expect(page.text).toContain('name="sellerGoal"');
