@@ -1,0 +1,116 @@
+# RINOVYX V1 — Order, Deposit, Seller Agreement & Notifications
+
+**Status:** Product decision record / V1 design baseline  
+**Date:** 2026-12-20  
+**Repository:** `hamidyaghobi70-beep/infinyx`  
+**Scope:** V1 only. This document records the decisions discussed with the founder; it does not mean the flow is implemented, legally approved, or activated in production.
+
+## 1. Commercial model
+
+- The seller panel is free in V1; no mandatory seller subscription.
+- Before a seller can receive orders, the seller must complete identity verification and accept the current seller agreement.
+- RINOVYX and each seller agree on the applicable rate for each product/category. The agreed rate is the basis for calculating the buyer's order-registration deposit.
+- The deposit amount is calculated from the selected product price and its applicable agreed rate: `deposit = product price × agreed rate`.
+- The deposit is received by RINOVYX and represents the platform's agreed share under the separate commercial agreement with the seller. The seller does not separately remit that same commission after the sale.
+- The seller receives the remaining product price directly from the buyer when the product is delivered.
+- Buyer-facing wording should call the amount **«بیعانه ثبت سفارش»**. Do not expose the internal seller commission calculation or commercial agreement to buyers as a routine part of the checkout. Buyer-facing information must still accurately show the deposit amount, the payment recipient, and applicable refund/cancellation terms; do not misrepresent the nature or conditions of the payment.
+- Product rates and seller terms must be versioned. Rate changes apply prospectively after notice and acceptance of the updated agreement, not retroactively.
+
+## 2. V1 payment rail and dedicated account
+
+- V1 is a lightweight website/social-commerce launch driven primarily by Instagram and seller-owned social channels. It is not dependent on publishing a native app in Iranian app stores.
+- V1 does not require an online payment gateway. The intended initial method is bank-card transfer or IBAN/Sheba transfer.
+- The founder intends to dedicate one Bank Melli account/card in the founder's own name exclusively to RINOVYX receipts and related refunds. Personal day-to-day accounts remain separate.
+- Record every transfer against a unique order reference, expected amount, payer details available lawfully, timestamps, and reconciliation status.
+- A screenshot/receipt upload or buyer statement alone is not proof of settled funds. Until the transfer is verified through a reliable bank/account reconciliation process, the order remains **payment reported / awaiting verification** and must not trigger a confirmed-order notification.
+- Gateway integration is deferred to a later version.
+- Before accepting real customer funds, verify that the account's intended commercial use and the refund process comply with applicable bank, tax, payment, and legal requirements. A dedicated account improves traceability but does not itself settle those compliance questions.
+
+## 3. Buyer purchase flow
+
+1. Buyer browses the store/product. Seller's phone number is hidden before a successfully paid and recorded order.
+2. Buyer presses the explicit **«خرید»** action. No order is created merely by viewing a product.
+3. System calculates and displays the deposit for the selected product before payment.
+4. Buyer transfers the deposit to the designated RINOVYX Bank Melli account/card and submits the transfer reference/evidence.
+5. The payment is reconciled/verified. Until then, the purchase intent is not a confirmed paid order.
+6. Once payment is verified, create the order, record the buyer/store/product/time/payment event, and notify the seller.
+7. After verified payment and order creation, reveal the seller's contact number to that buyer within that order only. Do not expose it to other visitors or unrelated users. Enforce this access rule at API/database authorization level, not only in the UI.
+8. Seller receives the remaining product price directly from the buyer upon delivery.
+
+## 4. Seller notifications and acknowledgement
+
+- Seller notification is automatic when a verified paid order is created. RINOVYX does not manually call/message the seller for every normal order.
+- Show an immediate in-panel notification and play the distinct **«دینگ‌دینگ»** sound for a new order, subject to device/browser audio permissions.
+- Seller panel provides an explicit **«تأیید سفارش»** action (and a reject/unavailable path).
+- Buyer receives notifications for order registration, seller acceptance/rejection, preparation/delivery progress, delays, cancellation, and refund status.
+- Seller receives notifications/reminders for new orders, pending acknowledgement, buyer payment verification, cancellation/return, and relevant order status changes.
+- Notifications must be server-generated, durable, deduplicated, and retained in notification history; they must not depend on the user keeping a page open. Browser/mobile push is used only where supported and permitted by the user's device/browser.
+- Do not claim a notification, SMS, or call was delivered unless the provider confirms the send/delivery state.
+
+## 5. Seller response window and escalation
+
+Proposed V1 operating schedule, to be validated during the 10-store pilot:
+
+- Immediately after verified order creation: new-order notification with sound.
+- If not acknowledged: reminder at 30 minutes.
+- Further reminders at 1 hour and 2 hours.
+- If still not acknowledged after the reminder sequence, RINOVYX enters the exception/escalation path and attempts seller contact (message/call, using connected services where available). Log each attempt and outcome.
+- Target maximum initial acknowledgement/decision window: 24 hours, adjusted for the seller's declared operating hours. The order must not remain indefinitely pending.
+- If seller accepts, the order does not auto-expire merely because time passes. It remains active until delivery, cancellation, return, or other recorded resolution.
+- Seller preparation/delivery ETA is product-specific and must be declared by the seller. Track deadline, reminders, delays, and buyer notifications separately from the acknowledgement SLA.
+- If seller repeatedly ignores orders, record the performance history and apply a defined restriction/review policy rather than silently leaving customers waiting.
+
+## 6. Seller unavailable / alternative product / refund
+
+- If seller rejects the order, cannot supply the product, or remains unreachable after escalation, offer the buyer a suitable alternative from the marketplace.
+- Never substitute a different product or seller without the buyer's explicit consent. Show the alternative's identity, specifications, price, and any deposit difference before confirmation.
+- If the buyer declines the alternative or no suitable alternative is available, initiate return of the deposit to the buyer using the recorded payment details and track the refund to completion.
+- A seller's inability to supply must not be treated as a completed sale or retained platform share.
+- Cancellation, buyer withdrawal, returns, defective goods, seller non-performance, and statutory consumer rights need distinct, clearly disclosed rules. Do not assume the deposit is automatically non-refundable in every circumstance.
+
+## 7. Seller agreement and onboarding
+
+Seller onboarding is gated:
+
+1. Verify the seller's identity and relevant seller/account details.
+2. Present the complete seller agreement and the seller's applicable rate table.
+3. Explain that the seller panel is free in V1.
+4. Explain the deposit model: the buyer pays an order-registration deposit to RINOVYX; under the separate seller agreement, that deposit represents the agreed RINOVYX share; the seller receives the remaining product price directly from the buyer upon delivery.
+5. Explain order acknowledgement, preparation/delivery obligations, contact/escalation, substitution consent, cancellations, returns, refunds, and seller responsibility for product accuracy/quality/fulfilment.
+6. Require affirmative acceptance before enabling the seller's storefront/order intake.
+7. Preserve an immutable acceptance record: seller identity, verified phone, agreement version, rate-table version, exact agreement snapshot or content hash, timestamp, acceptance event, and OTP/verification evidence.
+8. Material changes to commercial rates/terms require notice and renewed acceptance before they apply.
+
+The agreement must also address prohibited bypass of RINOVYX for orders originating through RINOVYX, while avoiding overbroad or unenforceable restrictions.
+
+## 8. Order and payment states (suggested domain model)
+
+Keep order, payment, fulfilment, and deposit/refund state distinct. Suggested states include:
+
+- Order: `purchase_intent`, `awaiting_deposit_verification`, `confirmed`, `seller_accepted`, `seller_rejected`, `preparing`, `delayed`, `ready_for_delivery`, `delivered`, `cancelled`, `returned`, `closed`.
+- Payment/deposit: `deposit_due`, `payment_reported`, `deposit_verified`, `refund_pending`, `refund_in_progress`, `refunded`, `reconciliation_exception`.
+- Seller acknowledgement: `pending`, `accepted`, `rejected`, `escalation_required`.
+- Alternative: `alternative_offered`, `alternative_accepted`, `alternative_declined`.
+- Every transition must have actor, timestamp, reason, and correlation/order ID. Enforce legal transitions server-side and make retries idempotent.
+
+## 9. Pilot measurement
+
+During the first 10-store pilot, measure:
+- seller acknowledgement time and response rate;
+- percentage of orders accepted, rejected, and unanswered;
+- deposit verification and refund completion times;
+- alternative-offer acceptance rate;
+- preparation/delivery on-time rate;
+- cancellations, returns, complaints, and payment reconciliation exceptions.
+
+Use observed pilot data to tune reminder intervals and the 24-hour decision window. The proposed 30-minute / 1-hour / 2-hour reminders and 24-hour maximum are initial operating parameters, not universal standards.
+
+## 10. Explicit exclusions / gates
+
+- No V1 online gateway requirement; gateway integration is deferred.
+- No automatic product substitution without buyer consent.
+- No order marked paid solely from a receipt image or buyer assertion.
+- No seller contact number exposed before verified deposit and order creation.
+- No automatic expiry of an accepted order solely due to elapsed time.
+- No claim that legal/bank/tax approval exists until verified.
+- This document is a product/engineering decision record, not a legal opinion or a signed seller contract. Have the final seller agreement, consumer-facing deposit terms, account arrangement, and refund process reviewed for applicable Iranian law and banking/payment rules before real-money launch.
