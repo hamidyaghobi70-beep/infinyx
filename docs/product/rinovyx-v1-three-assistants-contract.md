@@ -39,11 +39,19 @@ Each area has a dedicated assistant experience. This is three product roles, not
 - Does not publish automatically, send promotional messages, buy ads, edit images professionally, or run autonomous campaigns in V1.
 - Uses the existing Rina conversation and marketing capabilities where they pass tenant-isolation, provider, quota, and security checks.
 
+## Existing foundations verified at the implementation baseline
+
+- Rina already has a multi-turn conversation runtime, a tenant-scoped tool registry, PostgreSQL conversation persistence, usage reservations/settlement, and a seller-facing API route.
+- The Rina provider adapter and server lifecycle wiring already exist. It is explicitly opt-in and currently restricted to loopback HTTP; remote inference is disabled by the zero-AI-spend policy. Enabling it requires the local provider configuration and explicit runtime flag.
+- The current Rina toolset covers store profile, catalogue search/product lookup, marketing planning, and marketing draft creation. It is not yet a complete seller-panel operations assistant.
+- A deterministic sales-reply suggestion exists, but it is a seller-reviewed local draft, not a buyer-facing conversational assistant and it never sends messages.
+- A public storefront and public order-case APIs exist, but a buyer-facing AI conversation endpoint and buyer assistant UI were not found in the inspected V1 implementation.
+
 ## Shared architecture
 
 - One provider adapter and one server-side AI gateway; never expose provider credentials to browsers or mobile clients.
 - Three explicit roles: `buyer`, `seller`, and `marketing`. Each role has a distinct system instruction, context builder, tool allowlist, and authorization policy.
-- Provider/model selection remains configurable through server-side environment/configuration. No credential or paid provider is enabled by this contract.
+- Provider/model selection remains configurable through server-side environment/configuration. The existing Rina adapter is local/loopback-only by default; any remote provider requires a separate security, privacy, cost, and founder approval gate.
 - Provider-neutral interfaces must permit replacing the provider without changing product workflows.
 - All database access occurs through application-owned, tenant-aware and permission-checked tools. The model never receives raw database credentials or unrestricted SQL.
 - Enforce request and response size limits, timeouts, rate limits, per-user/store quotas, monthly global spend caps, usage ledger reconciliation, and a kill switch.
