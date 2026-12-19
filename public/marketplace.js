@@ -8,7 +8,7 @@
   var categories=document.getElementById("marketplace-categories");
   var pagination=document.getElementById("marketplace-pagination");
   if(!form||!input||!products||!shops||!status||!categories||!pagination)return;
-  var timer=null,requestNumber=0,offset=0,limit=12,selectedCategory="",loading=false;
+  var timer=null,requestNumber=0,offset=0,limit=12,selectedCategory="",loading=false,activeController=null;
   var total=0;
   var feedObserver=typeof IntersectionObserver==="function"?new IntersectionObserver(function(entries){
     if(entries.some(function(entry){return entry.isIntersecting;})&&!loading&&offset+limit<total){offset+=limit;load(true);}
@@ -117,13 +117,21 @@
       card.appendChild(label);shops.appendChild(card);
     });
     if(stores.size===0)shops.appendChild(node("p","store","فروشگاه‌های منتشرشده به‌زودی اینجا دیده می‌شن."));
-    status.textContent=total?"تا اینجا "+Math.min(offset+limit,total)+" محصول از "+total+" محصول منتشرشده رو دیدی":"";
+    var received=Array.isArray(data.items)?data.items.length:0;
+    status.textContent=total?"تا اینجا "+Math.min(offset+received,total)+" محصول از "+total+" محصول منتشرشده رو دیدی":"";
     renderPagination();
   }
   function load(append){
-    if(loading)return;
+    if(loading){
+      if(append)return;
+      requestNumber++;
+      if(activeController)activeController.abort();
+      loading=false;
+    }
     loading=true;
     var current=++requestNumber;
+    var controller=new AbortController();
+    activeController=controller;
     var params=new URLSearchParams();
     var q=input.value.trim();
     if(q)params.set("q",q);
@@ -131,18 +139,21 @@
     params.set("limit",String(limit));params.set("offset",String(offset));
     if(!append)products.replaceChildren(node("p","store","داریم محصولات واقعی رو پیدا می‌کنیم…"));
     status.textContent="";
-    fetch("/api/public/marketplace/catalogue?"+params.toString(),{headers:{accept:"application/json"},credentials:"omit"})
+    fetch("/api/public/marketplace/catalogue?"+params.toString(),{headers:{accept:"application/json"},credentials:"omit",signal:controller.signal})
       .then(function(response){if(!response.ok)throw new Error("catalogue unavailable");return response.json();})
       .then(function(data){if(current===requestNumber)render(data,!!append);})
-      .catch(function(){
-        if(current===requestNumber){
+      .catch(function(error){
+        if(current===requestNumber&&!(error&&error.name==="AbortError")){
           if(!append)products.replaceChildren(node("p","store","فعلاً نتونستیم محصولات رو بارگذاری کنیم. چند لحظه دیگه دوباره امتحان کن."));
           shops.replaceChildren(node("p","store","اطلاعات فروشگاه‌ها در دسترس نیست."));
           categories.replaceChildren();pagination.hidden=true;status.textContent="";
         }
       }).finally(function(){
-        loading=false;
-        if(feedObserver&&!pagination.hidden){feedObserver.unobserve(pagination);feedObserver.observe(pagination);}
+        if(current===requestNumber){
+          loading=false;
+          activeController=null;
+          if(feedObserver&&!pagination.hidden){feedObserver.unobserve(pagination);feedObserver.observe(pagination);}
+        }
       });
   }
   form.addEventListener("submit",function(event){event.preventDefault();if(timer)clearTimeout(timer);offset=0;load();document.getElementById("discover").scrollIntoView({behavior:"smooth"});});
@@ -184,12 +195,26 @@
           (Array.isArray(data.products)?data.products:[]).forEach(function(item){
             if(!item||typeof item.productId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.productId)||
               typeof item.storeSlug!=="string"||!/^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/.test(item.storeSlug))return;
-            var card=node("a","buyer-chat-product");
-            card.href="https://"+encodeURIComponent(item.storeSlug)+".rinovyx.ir/#product-"+encodeURIComponent(item.productId);
-            card.appendChild(node("b","",String(item.name||"محصول")));
-            card.appendChild(node("small","","از فروشگاه "+String(item.storeName||"فروشنده")));
-            card.appendChild(node("small","",price(item)));
-            card.appendChild(node("small","","دیدن محصول ←"));
+            var card=node("article","buyer-chat-product");
+            var photo=node("div","buyer-chat-product-photo");
+            var image=node("img","buyer-chat-product-image");
+            image.src="/api/public/marketplace/stores/"+encodeURIComponent(item.storeSlug)+"/products/"+encodeURIComponent(item.productId)+"/image";
+            image.alt=String(item.name||"تصویر محصول");
+            image.loading="lazy";image.decoding="async";
+            image.addEventListener("error",function(){image.remove();photo.appendChild(node("span","photo-fallback","🛍️"));},{once:true});
+            photo.appendChild(image);
+            card.appendChild(photo);
+            var body=node("div","buyer-chat-product-body");
+            body.appendChild(node("b","",String(item.name||"محصول")));
+            if(typeof item.description==="string"&&item.description.trim())body.appendChild(node("p","product-description",item.description));
+            body.appendChild(node("small","","از فروشگاه "+String(item.storeName||"فروشنده")));
+            if(typeof item.categoryCode==="string"&&item.categoryCode)body.appendChild(node("small","","دسته‌بندی: "+(categoryLabels[item.categoryCode]||"سایر دسته‌ها")));
+            body.appendChild(node("strong","",price(item)));
+            var link=node("a","more","دیدن محصول در فروشگاه ←");
+            link.href="https://"+item.storeSlug+".rinovyx.ir/#product-"+encodeURIComponent(item.productId);
+            link.rel="noopener";
+            body.appendChild(link);
+            card.appendChild(body);
             buyerProducts.appendChild(card);
           });
         }
