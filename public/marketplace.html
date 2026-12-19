@@ -10,35 +10,32 @@
 @media(max-width:900px){.nav{display:none}.hero{grid-template-columns:1fr;padding-top:35px}.market-art{min-height:250px}.orb{width:240px}.orb .basket{font-size:90px}.category-filter{gap:7px}.products{grid-template-columns:repeat(2,1fr)}.shops{grid-template-columns:1fr 1fr}}
 @media(max-width:540px){.wrap{width:min(100% - 24px,1200px)}.bar{height:66px;gap:10px}.brand img{width:39px;height:39px}.brand b{font-size:15px}.brand small{font-size:7px}.search input{padding:11px 37px 11px 8px;font-size:11px}.search span{right:12px;top:9px;font-size:17px}.seller{padding:10px;font-size:10px}.hero{gap:4px}.hero h1{font-size:34px}.hero p{font-size:13px}.market-art{min-height:220px}.orb{width:205px}.orb .basket{font-size:78px}.float{font-size:10px;padding:9px 11px}.categories{gap:8px}.cat{min-height:105px;padding:10px 5px}.cat .emoji{font-size:28px}.cat b{font-size:10px}.section h2{font-size:18px}.products{gap:9px}.photo{height:130px;font-size:55px}.pbody{padding:10px}.pbody h3{font-size:11px}.price b{font-size:12px}.shops{grid-template-columns:1fr}.strips{grid-template-columns:1fr}.strip{padding:17px}.strip .big{font-size:42px}.rina{padding:18px;gap:12px}.rina .face{font-size:48px}.rina h2{font-size:18px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
-.buyer-assistant{margin:20px 0 28px;padding:22px;border:1px solid #a58cff77;border-radius:24px;background:linear-gradient(110deg,#4a22a866,#b33d9c33,#13bad322)}.buyer-assistant h2{margin:0 0 8px;font-size:20px}.buyer-assistant>p{color:#e0d5f2;font-size:12px;line-height:1.9}.buyer-chat-log{display:flex;flex-direction:column;gap:9px;max-height:260px;overflow:auto;margin:14px 0}.buyer-chat-message{max-width:88%;padding:11px 14px;border-radius:14px;background:#ffffff16;font-size:12px;line-height:1.9;white-space:pre-wrap}.buyer-chat-message.user{align-self:flex-start;background:#ffffff25}.buyer-chat-message.assistant{align-self:flex-end;border:1px solid #16dcf566}.buyer-chat-form{display:flex;gap:10px;align-items:end}.buyer-chat-form textarea{flex:1;min-width:0;resize:vertical;min-height:48px;max-height:120px;padding:12px;border:1px solid #ffffff44;border-radius:12px;background:#10082caa;color:white;font:inherit}.buyer-chat-form button{border:0;border-radius:12px;padding:13px 18px;background:linear-gradient(110deg,#ff4fae,#874cff);color:white;font-weight:bold;cursor:pointer}.buyer-chat-form button:disabled{opacity:.5;cursor:wait}.buyer-chat-products{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:9px;margin:12px 0}.buyer-chat-product{display:block;padding:12px;border:1px solid #ffffff35;border-radius:13px;background:#ffffff10}.buyer-chat-product b{display:block;font-size:12px;margin-bottom:5px}.buyer-chat-product small{display:block;color:#d8cce9;font-size:10px;line-height:1.8}.buyer-chat-status{min-height:20px;font-size:11px;color:#ffe58a}@media(max-width:540px){.buyer-assistant{padding:16px}.buyer-chat-form{flex-direction:column;align-items:stretch}.buyer-chat-form button{width:100%}}/* Single-product discovery feed: one immersive product per vertical stop. */
+.buyer-assistant{margin:20px 0 28px;padding:22px;border:1px solid #a58cff77;border-radius:24px;background:linear-gradient(110deg,#4a22a866,#b33d9c33,#13bad322)}.buyer-assistant h2{margin:0 0 8px;font-size:20px}.buyer-assistant>p{color:#e0d5f2;font-size:12px;line-height:1.9}.buyer-chat-log{display:flex;flex-direction:column;gap:9px;max-height:260px;overflow:auto;margin:14px 0}.buyer-chat-message{max-width:88%;padding:11px 14px;border-radius:14px;background:#ffffff16;font-size:12px;line-height:1.9;white-space:pre-wrap}.buyer-chat-message.user{align-self:flex-start;background:#ffffff25}.buyer-chat-message.assistant{align-self:flex-end;border:1px solid #16dcf566}.buyer-chat-form{display:flex;gap:10px;align-items:end}.buyer-chat-form textarea{flex:1;min-width:0;resize:vertical;min-height:48px;max-height:120px;padding:12px;border:1px solid #ffffff44;border-radius:12px;background:#10082caa;color:white;font:inherit}.buyer-chat-form button{border:0;border-radius:12px;padding:13px 18px;background:linear-gradient(110deg,#ff4fae,#874cff);color:white;font-weight:bold;cursor:pointer}.buyer-chat-form button:disabled{opacity:.5;cursor:wait}.buyer-chat-products{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:9px;margin:12px 0}.buyer-chat-product{display:block;padding:12px;border:1px solid #ffffff35;border-radius:13px;background:#ffffff10}.buyer-chat-product b{display:block;font-size:12px;margin-bottom:5px}.buyer-chat-product small{display:block;color:#d8cce9;font-size:10px;line-height:1.8}.buyer-chat-status{min-height:20px;font-size:11px;color:#ffe58a}@media(max-width:540px){.buyer-assistant{padding:16px}.buyer-chat-form{flex-direction:column;align-items:stretch}.buyer-chat-form button{width:100%}}/* ویترین عمودی: هر بار فقط یک محصول، بزرگ و در مرکز صفحه. */
 html{scroll-snap-type:y proximity}
-.products{display:flex;flex-direction:column;gap:28px;max-width:920px;margin:0 auto}
-.product{display:flex;flex-direction:column;overflow:hidden;border:1px solid #ffffff38;border-radius:26px;background:linear-gradient(155deg,#ffffff17,#ffffff08);min-height:min(82svh,900px);scroll-margin-top:92px;scroll-snap-align:start}
-.photo{height:clamp(360px,62svh,680px);min-height:360px;flex:0 0 auto;display:grid;place-items:center;position:relative;overflow:hidden;font-size:100px;background:radial-gradient(circle at 50% 40%,#ffffff3a,transparent 60%),linear-gradient(135deg,#ff77b655,#7655ef66)}
-.product-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#10082c}
-.photo-fallback{font-size:clamp(90px,16vw,180px)}
-.pbody{padding:clamp(20px,4vw,34px);display:flex;flex-direction:column;gap:10px;flex:1}
-.pbody h3{font-size:clamp(21px,3vw,30px);line-height:1.6;margin:0}
-.product-description{font-size:14px;line-height:2.1;color:#eee5f8;margin:0;display:block;overflow:visible}
-.pbody .store{font-size:13px;color:#d9c9ee}
-.price{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:auto;padding-top:14px}
-.price b{color:#ffe58a;font-size:clamp(19px,3vw,26px)}
-.price small{color:#d2c5e4;font-size:12px}
-.product-open{display:inline-flex;align-items:center;justify-content:center;align-self:flex-start;margin-top:10px;padding:13px 20px;border-radius:14px;background:linear-gradient(110deg,#ff4fae,#874cff 65%,#3d9cff);font-size:13px;font-weight:bold}
+.products{display:flex;flex-direction:column;gap:34px;max-width:1040px;margin:0 auto}
+.product{display:flex;flex-direction:column;overflow:hidden;border:1px solid #ffffff42;border-radius:28px;background:linear-gradient(155deg,#ffffff19,#ffffff09);min-height:0;scroll-margin-top:92px;scroll-snap-align:start}
+.photo{width:100%;height:clamp(420px,54svh,720px);min-height:420px;flex:0 0 auto;display:grid;place-items:center;position:relative;overflow:hidden;padding:18px;background:radial-gradient(ellipse at center,#ffffff24 0,transparent 68%),linear-gradient(135deg,#39205f,#17103b 55%,#12334b)}
+.product-photo{position:absolute;inset:0;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center;background:transparent;padding:12px}
+.photo-fallback{font-size:clamp(130px,22vw,240px)}
+.pbody{padding:clamp(22px,4vw,38px);display:flex;flex-direction:column;gap:12px}
+.pbody h3{font-size:clamp(23px,3vw,32px);line-height:1.6;margin:0}
+.product-description{font-size:15px;line-height:2.15;color:#f0e8fa;margin:0;display:block;overflow:visible;white-space:pre-wrap}
+.pbody .store{font-size:14px;color:#e1d5f2}
+.price{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px;padding-top:16px;border-top:1px solid #ffffff24}
+.price b{color:#ffe58a;font-size:clamp(21px,3vw,28px)}
+.price small{color:#e0d5f2;font-size:13px}
 .products-feed-hint{text-align:center;color:#d8cce9;font-size:12px;margin:18px 0 8px}
-#marketplace-pagination{display:flex;justify-content:center;margin:22px auto}
-#marketplace-pagination .page-button{padding:13px 24px;background:linear-gradient(110deg,#ff4fae,#874cff);border:0;font-weight:bold}
-#marketplace-pagination .page-label{display:none}
+#marketplace-pagination{height:2px;width:100%;margin:22px auto;pointer-events:none}
 @media(max-width:540px){
- .products{gap:18px}
- .product{min-height:calc(100svh - 82px);border-radius:20px}
- .photo{height:58svh;min-height:300px;max-height:560px}
- .pbody{padding:17px}
- .pbody h3{font-size:20px}
- .product-description{font-size:12px;line-height:2}
- .price b{font-size:20px}
- .product-open{width:100%}
-}
+ .products{gap:22px}
+ .product{border-radius:22px}
+ .photo{height:52svh;min-height:340px;max-height:620px;padding:12px}
+ .product-photo{padding:6px}
+ .pbody{padding:19px}
+ .pbody h3{font-size:22px}
+ .product-description{font-size:14px;line-height:2.1}
+ .price b{font-size:22px}
+ }
 </style>
 </head>
 <body>
@@ -66,7 +63,7 @@ html{scroll-snap-type:y proximity}
 <div class="category-filter" id="marketplace-categories" aria-label="دسته‌بندی محصولات"><span class="store">دسته‌بندی‌ها پس از بارگذاری محصولات نمایش داده می‌شن.</span></div></section>
 <div class="strips"><article class="strip"><div><h3>قشنگای تازه‌رسیده!</h3><p>تازه به بازارچه اضافه شدن؛ قبل از همه یه سر بهشون بزن.</p></div><span class="big">🌷</span></article><article class="strip"><div><h3>از کوچیک‌ها خرید کنیم 💛</h3><p>هر انتخابت می‌تونه به رشد یه کسب‌وکار کوچیک کمک کنه.</p></div><span class="big">🧡</span></article></div>
 <section class="section" id="discover"><div class="section-head"><div><h2>ببین چی برات پیدا کردیم! 💫</h2><p>محصولات منتشرشدهٔ فروشگاه‌ها رو ببین و مستقیم با فروشنده هماهنگ کن.</p></div><span class="more">ویترین بازارچه</span></div>
-<div class="products" id="marketplace-products" aria-live="polite"><p class="store">داریم ویترین‌های واقعی بازارچه رو بارگذاری می‌کنیم…</p></div><div class="products-feed-hint">برای دیدن محصول بعدی، صفحه رو به پایین بکش.</div><div id="marketplace-pagination" class="pagination" hidden></div><p id="marketplace-status" style="font-size:10px;color:#cbbde0;margin-top:12px" role="status" aria-live="polite"></p></section>
+<div class="products" id="marketplace-products" aria-live="polite"><p class="store">داریم ویترین‌های واقعی بازارچه رو بارگذاری می‌کنیم…</p></div><div id="marketplace-pagination" aria-hidden="true"></div><p id="marketplace-status" style="font-size:10px;color:#cbbde0;margin-top:12px" role="status" aria-live="polite"></p></section>
 <section class="section" id="shops"><div class="section-head"><div><h2>یه سلام به فروشگاه‌هامون! 💜</h2><p>پشت هر ویترین، یه آدم با سلیقه و یه کسب‌وکار کوچیکه.</p></div></div><div class="shops" id="marketplace-shops" aria-live="polite"><p class="store">فروشگاه‌های فعال اینجا نمایش داده می‌شن.</p></div></section>
 <section class="rina" id="rina"><span class="face" aria-hidden="true">✨</span><div><h2>رینا کمک می‌کنه محصولت بهتر معرفی بشه! ✨</h2><p>برای محصولت عنوان و توضیحات جذاب‌تر می‌سازه و یه متن آماده بهت می‌ده تا راحت‌تر توی شبکه‌های اجتماعیت معرفیش کنی. همه‌چیز بر پایه اطلاعاتی که خودت ثبت کردی؛ بدون ادعای ساختگی یا تغییر واقعیت محصول.</p><small style="display:block;margin-top:10px;color:#d8cce9">امکانات پیشرفته و ویرایش هوشمند عکس برای نسخه‌های بعدی برنامه‌ریزی می‌شن.</small></div></section>
 </main>
