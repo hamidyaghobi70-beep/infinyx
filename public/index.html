@@ -1177,9 +1177,27 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         if(!confirmed)return;
         try{
           await api("/store/orders/"+encodeURIComponent(item.orderId)+"/payment-receipt?tenantId="+encodeURIComponent(selectedTenantId),"POST",{idempotencyKey:"rinovyx-seller-receipt-"+item.orderId});
+          if(hasSelectedCapability("canManageCommissions")){
+            try {
+              await api("/commission/orders/"+encodeURIComponent(item.orderId)+"/assess?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});
+              setFormStatus("order-status","گزارش دریافت وجه و محاسبه پورسانت ثبت شد. گزارش فروشنده تأیید مستقل بانکی نیست.","success");
+            } catch {
+              setFormStatus("order-status","گزارش دریافت وجه ثبت شد؛ محاسبه پورسانت هنوز کامل نشده و می‌توانی از گزینهٔ محاسبه دوباره استفاده کنی.","error");
+            }
+          } else {
+            setFormStatus("order-status","گزارش دریافت وجه فروشنده ثبت شد؛ محاسبه پورسانت در انتظار دسترسی مجاز است.","success");
+          }
           await loadDashboard(selectedTenantId);
-          setFormStatus("order-status","گزارش دریافت وجه فروشنده ثبت شد؛ این گزارش تأیید مستقل بانکی نیست.","success");
         }catch{setFormStatus("order-status","ثبت گزارش دریافت وجه انجام نشد. وضعیت سفارش و مجوز را بررسی کن.","error");}
+      }});
+      if(hasSelectedCapability("canManageCommissions") && item.orderOrigin==="storefront" && item.status==="fulfilled" && item.paymentReceiptRecorded===true)actions.push({label:"محاسبه پورسانت این فروش",run:async()=>{
+        try{
+          await api("/commission/orders/"+encodeURIComponent(item.orderId)+"/assess?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});
+          await loadDashboard(selectedTenantId);
+          await loadCommissionStatements(selectedTenantId,requestGeneration);
+          await loadCommissionReceivables(selectedTenantId,requestGeneration);
+          setFormStatus("order-status","محاسبه پورسانت ثبت شد یا قبلاً به‌صورت امن ثبت شده بود.","success");
+        }catch{setFormStatus("order-status","محاسبه پورسانت انجام نشد؛ شرایط کمیسیون، گزارش دریافت وجه و وضعیت سفارش را بررسی کن.","error");}
       }});
       if(canReadOrders && item.orderOrigin==="storefront")actions.push({label:"پرونده‌های خریدار",run:async()=>{await loadOrderCases(item.orderId);}});
       if(hasSelectedCapability("canReadBuyerContact") && item.orderOrigin==="storefront")actions.push({label:"اطلاعات ارسال",run:async()=>{await loadOrderShippingDetails(item.orderId);}});
