@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { rateLimit } from "express-rate-limit";
+import { rateLimit, type Store } from "express-rate-limit";
 import type { Pool } from "pg";
 import {
   createRinovyxBuyerAssistant,
@@ -32,7 +32,8 @@ function validHistory(value: unknown): value is RinovyxBuyerAssistantHistoryMess
  */
 export function createRinovyxBuyerAssistantRouter(
   pool: Pool,
-  provider?: RinovyxRinaLanguageProvider
+  provider?: RinovyxRinaLanguageProvider,
+  sharedRateLimitStore?: Store
 ): Router {
   if (!pool || typeof pool.query !== "function") throw new TypeError("A PostgreSQL pool is required.");
   const router = Router();
@@ -41,6 +42,7 @@ export function createRinovyxBuyerAssistantRouter(
     limit: 12,
     standardHeaders: true,
     legacyHeaders: false,
+    ...(sharedRateLimitStore ? { store: sharedRateLimitStore } : {}),
     handler: (_request, response) => response.status(429).json({ error: "buyer_assistant_rate_limited" })
   });
   const assistant = provider ? createRinovyxBuyerAssistant(provider, async input => {
