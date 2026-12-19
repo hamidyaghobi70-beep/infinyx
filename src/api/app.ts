@@ -259,6 +259,13 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/register/index.html", { root: process.cwd() });
   });
 
+  application.get("/account", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "same-origin");
+    res.sendFile("public/account.html", { root: process.cwd() });
+  });
+
   application.get("/register/complete", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
