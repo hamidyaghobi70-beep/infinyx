@@ -50,9 +50,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('src="/assets/rinovyx-official-logo.webp"');
     expect(response.text).toContain('id="store-product-search"');
     expect(response.text).toContain('id="store-product-grid"');
-    expect(response.text).toContain('href="tel:+989121234567"');
-    expect(response.text).toContain('href="mailto:hello@example.com"');
-    expect(response.text).toContain('href="https://atelier.example.com"');
+    expect(response.text).not.toContain('href="tel:+989121234567"');
+    expect(response.text).not.toContain('href="mailto:hello@example.com"');
+    expect(response.text).not.toContain('href="https://atelier.example.com"');
     expect(response.text).toContain("Handmade item");
     expect(response.text).toContain("Local craft");
     expect(response.text).toContain('class="detail-nav"');
