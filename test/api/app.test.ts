@@ -110,6 +110,14 @@ describe("HTTP foundation", () => {
   });
 
 
+  it("does not rate-limit platform health probes", async () => {
+    const healthApp = createApiApp();
+    const responses = await Promise.all(
+      Array.from({ length: 110 }, () => request(healthApp).get("/health"))
+    );
+    expect(responses.every((response) => response.status === 200)).toBe(true);
+  });
+
   it("trusts exactly one reverse-proxy hop for Render request IP handling", () => {
     expect(demoApp.get("trust proxy")).toBe(1);
   });
