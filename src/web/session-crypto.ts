@@ -153,6 +153,7 @@ export interface OidcLoginPayload {
   readonly stepUpUserId?: string;
   readonly stepUpIssuer?: string;
   readonly stepUpSubject?: string;
+  readonly registrationRole?: "buyer" | "seller";
 }
 
 export function encryptOidcLoginPayload(payload: OidcLoginPayload, key: Buffer): Buffer {
@@ -195,7 +196,8 @@ export function decryptOidcLoginPayload(encrypted: Buffer, key: Buffer): OidcLog
       ...(parsed.stepUpSessionId === undefined ? {} : { stepUpSessionId: parsed.stepUpSessionId }),
       ...(parsed.stepUpUserId === undefined ? {} : { stepUpUserId: parsed.stepUpUserId }),
       ...(parsed.stepUpIssuer === undefined ? {} : { stepUpIssuer: parsed.stepUpIssuer }),
-      ...(parsed.stepUpSubject === undefined ? {} : { stepUpSubject: parsed.stepUpSubject })
+      ...(parsed.stepUpSubject === undefined ? {} : { stepUpSubject: parsed.stepUpSubject }),
+      ...(parsed.registrationRole === undefined ? {} : { registrationRole: parsed.registrationRole })
     });
   } catch {
     throw new SessionCryptoError();
@@ -218,7 +220,9 @@ function isValidOidcLoginPayload(value: unknown): value is OidcLoginPayload {
         !/[\u0000-\u001f\u007f-\u009f]/u.test(item.stepUpIssuer) &&
         !/[\u0000-\u001f\u007f-\u009f]/u.test(item.stepUpSubject)
       : item.stepUpSessionId === undefined && item.stepUpUserId === undefined &&
-        item.stepUpIssuer === undefined && item.stepUpSubject === undefined);
+        item.stepUpIssuer === undefined && item.stepUpSubject === undefined) &&
+    (item.registrationRole === undefined || item.registrationRole === "buyer" || item.registrationRole === "seller") &&
+    !(item.stepUp === true && item.registrationRole !== undefined);
 }
 
 
