@@ -98,7 +98,7 @@
       body.appendChild(line);
       if(validStore && validProduct){
         var link=node("a","more","دیدن محصول در فروشگاه ←");
-        link.href="https://"+item.storeSlug+".rinovyx.ir/#product-"+item.productId;
+        link.href="https://"+item.storeSlug+".rinovyx.ir/products/"+item.productId;
         link.rel="noopener";
         link.setAttribute("aria-label","دیدن "+(item.name||"محصول")+" در فروشگاه "+(item.storeName||"فروشنده"));
         body.appendChild(link);
