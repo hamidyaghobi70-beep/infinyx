@@ -259,6 +259,8 @@ describe("RINOVYX public storefront host routing", () => {
         termsVersion: "storefront-direct-settlement-v1",
         termsAccepted: true,
         shareContactWithSeller: true,
+      attributionProof: "A".repeat(43),
+        attributionProof: "A".repeat(43),
         attributionProof
       });
 
@@ -306,10 +308,39 @@ describe("RINOVYX public storefront host routing", () => {
         idempotencyKey: "order-intent-key-000004",
         termsVersion: "storefront-direct-settlement-v1",
         termsAccepted: true,
-        shareContactWithSeller: true
+        shareContactWithSeller: true,
+      attributionProof: "A".repeat(43)
       });
     expect(response.status).toBe(503);
     expect(response.body).toEqual({ error: "buyer_contact_encryption_unavailable" });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("rejects direct order requests without a seller-social referral proof before encryption or database access", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const common = {
+      name: "Buyer",
+      phone: "+44123456789",
+      address: "خیابان نمونه، پلاک ۱۲",
+      items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
+      idempotencyKey: "order-intent-key-000010",
+      termsVersion: "storefront-direct-settlement-v1",
+      termsAccepted: true,
+      shareContactWithSeller: true
+    };
+    const [missing, malformed] = await Promise.all([
+      request(app).post("/api/public/storefront/orders").set("Host", "atelier.rinovyx.ir").send(common),
+      request(app).post("/api/public/storefront/orders").set("Host", "atelier.rinovyx.ir")
+        .send({ ...common, attributionProof: "not-a-proof" })
+    ]);
+    expect(missing.status).toBe(403);
+    expect(malformed.status).toBe(403);
+    expect(missing.body).toEqual({ error: "seller_social_referral_required" });
+    expect(malformed.body).toEqual({ error: "seller_social_referral_required" });
     expect(query).not.toHaveBeenCalled();
   });
 
@@ -342,7 +373,8 @@ describe("RINOVYX public storefront host routing", () => {
       idempotencyKey: "order-intent-key-000007",
       termsVersion: "storefront-direct-settlement-v1",
       termsAccepted: true,
-      shareContactWithSeller: true
+      shareContactWithSeller: true,
+      attributionProof: "A".repeat(43)
     };
     const missingAddress = await request(app).post("/api/public/storefront/orders")
       .set("Host", "atelier.rinovyx.ir").send({ ...common, phone: "+44123456789" });
@@ -374,7 +406,8 @@ describe("RINOVYX public storefront host routing", () => {
         idempotencyKey: "order-intent-key-000003",
         termsVersion: "storefront-direct-settlement-v1",
         termsAccepted: true,
-        shareContactWithSeller: true
+        shareContactWithSeller: true,
+      attributionProof: "A".repeat(43)
       });
     expect(response.status).toBe(200);
     expect(response.body.replayed).toBe(true);
@@ -398,7 +431,8 @@ describe("RINOVYX public storefront host routing", () => {
         idempotencyKey: "order-intent-key-000002",
         termsVersion: "storefront-direct-settlement-v1",
         termsAccepted: true,
-        shareContactWithSeller: false
+        shareContactWithSeller: false,
+        attributionProof: "A".repeat(43)
       });
     expect(response.status).toBe(400);
     expect(query).not.toHaveBeenCalled();
