@@ -1172,9 +1172,6 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const profileForm=$("store-profile-form");
     profileForm.elements.name.value=storeProfile?.name??"";
     profileForm.elements.businessDescription.value=storeProfile?.businessDescription??"";
-    profileForm.elements.publicBusinessEmail.value=storeProfile?.publicBusinessEmail??"";
-    profileForm.elements.publicBusinessPhone.value=storeProfile?.publicBusinessPhone??"";
-    profileForm.elements.websiteUrl.value=storeProfile?.websiteUrl??"";
     const canManageStoreProfile=Boolean(selectedTenantId&&hasSelectedCapability("canManageStoreSettings"));
     Array.from(profileForm.elements).forEach(field=>{field.disabled=!canManageStoreProfile;});
     $("store-profile-save").disabled=!canManageStoreProfile;
