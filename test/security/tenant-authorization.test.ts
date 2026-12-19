@@ -10,6 +10,7 @@ describe("central tenant permission policy", () => {
     expect(owner.canManageCommissions).toBe(true);
     expect(owner.canRecordOrderPaymentReceipt).toBe(true);
     expect(owner.canReadBuyerContact).toBe(true);
+    expect(owner.canReadBuyerShippingDetails).toBe(true);
 
     const admin = getTenantUiCapabilities("admin");
     expect(admin.canManageStoreSettings).toBe(true);
@@ -17,6 +18,7 @@ describe("central tenant permission policy", () => {
     expect(admin.canManageCommissions).toBe(false);
     expect(admin.canRecordOrderPaymentReceipt).toBe(false);
     expect(admin.canReadBuyerContact).toBe(true);
+    expect(admin.canReadBuyerShippingDetails).toBe(true);
 
     const manager = getTenantUiCapabilities("manager");
     expect(manager.canManageStoreSettings).toBe(false);
@@ -25,6 +27,7 @@ describe("central tenant permission policy", () => {
     expect(manager.canSuggestSalesReplies).toBe(true);
     expect(manager.canManageFollowUps).toBe(false);
     expect(manager.canReadBuyerContact).toBe(true);
+    expect(manager.canReadBuyerShippingDetails).toBe(true);
 
     const editor = getTenantUiCapabilities("editor");
     expect(editor.canManageStoreSettings).toBe(false);
@@ -35,6 +38,7 @@ describe("central tenant permission policy", () => {
     expect(editor.canSuggestSalesReplies).toBe(false);
     expect(editor.canManageFollowUps).toBe(true);
     expect(editor.canReadBuyerContact).toBe(false);
+    expect(editor.canReadBuyerShippingDetails).toBe(false);
 
     const viewer = getTenantUiCapabilities("viewer");
     expect(viewer.canReadCustomers).toBe(true);
@@ -44,6 +48,7 @@ describe("central tenant permission policy", () => {
     expect(viewer.canUpdateOrders).toBe(false);
     expect(viewer.canManageMarketing).toBe(false);
     expect(viewer.canReadBuyerContact).toBe(false);
+    expect(viewer.canReadBuyerShippingDetails).toBe(false);
   });
 
   it("grants owner the declared tenant permission set", () => {
@@ -76,11 +81,14 @@ describe("central tenant permission policy", () => {
 
   it("limits buyer PII access to owner, admin and manager roles", () => {
     expect(TENANT_PERMISSIONS).toContain("order.buyer_contact.read");
+    expect(TENANT_PERMISSIONS).toContain("order.shipping_details.read");
     for (const role of ["owner", "admin", "manager"] as const) {
       expect(evaluateTenantPermission(role, "order.buyer_contact.read")).toBe(true);
+      expect(evaluateTenantPermission(role, "order.shipping_details.read")).toBe(true);
     }
     for (const role of ["editor", "viewer"] as const) {
       expect(evaluateTenantPermission(role, "order.buyer_contact.read")).toBe(false);
+      expect(evaluateTenantPermission(role, "order.shipping_details.read")).toBe(false);
     }
     expect(evaluateTenantPermission("viewer", "order.read")).toBe(true);
   });
