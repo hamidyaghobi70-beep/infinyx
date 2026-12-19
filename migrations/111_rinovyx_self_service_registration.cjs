@@ -18,7 +18,7 @@ exports.up = (pgm) => {
       CONSTRAINT user_onboarding_profiles_name_check
         CHECK (char_length(display_name) BETWEEN 1 AND 160),
       CONSTRAINT user_onboarding_profiles_email_check
-        CHECK (email = lower(btrim(email)) AND email ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'),
+        CHECK (email = lower(btrim(email)) AND email ~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'),
       CONSTRAINT user_onboarding_profiles_seller_review_check
         CHECK ((account_type = 'seller' AND status IN ('pending_review', 'suspended'))
             OR (account_type = 'buyer' AND status IN ('active', 'suspended')))
@@ -50,23 +50,7 @@ exports.up = (pgm) => {
     BEGIN
       normalized_email := lower(btrim(p_email));
       normalized_name := btrim(p_display_name);
-      IF p_issuer IS NULL OR p_issuer !~ '^https://[^[:space:]]+  `);
-};
-
-exports.down = (pgm) => {
-  pgm.sql(`
-    DO $$
-    BEGIN
-      IF EXISTS (SELECT 1 FROM user_onboarding_profiles) THEN
-        RAISE EXCEPTION 'Refusing to remove registered account profiles';
-      END IF;
-    END $$;
-    REVOKE ALL ON FUNCTION public.rinovyx_register_account(text, text, text, text, text) FROM infinyx_app;
-    DROP FUNCTION public.rinovyx_register_account(text, text, text, text, text);
-    DROP TABLE user_onboarding_profiles;
-  `);
-};
-
+      IF p_issuer IS NULL OR p_issuer !~ '^https://[^[:space:]]+$'
          OR char_length(p_issuer) > 2048
          OR p_subject IS NULL OR char_length(p_subject) NOT BETWEEN 1 AND 512
          OR p_subject ~ '[[:cntrl:]]'
@@ -74,21 +58,7 @@ exports.down = (pgm) => {
          OR normalized_name IS NULL OR char_length(normalized_name) NOT BETWEEN 1 AND 160
          OR normalized_name ~ '[[:cntrl:]]'
          OR normalized_email IS NULL OR char_length(normalized_email) NOT BETWEEN 5 AND 320
-         OR normalized_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+  `);
-};
-
-exports.down = (pgm) => {
-  pgm.sql(`
-    DO $$
-    BEGIN
-      IF EXISTS (SELECT 1 FROM user_onboarding_profiles) THEN
-        RAISE EXCEPTION 'Refusing to remove registered account profiles';
-      END IF;
-    END $$;
-    DROP TABLE user_onboarding_profiles;
-  `);
-};
- THEN
+         OR normalized_email !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$' THEN
         RAISE EXCEPTION 'Invalid self-service account registration'
           USING ERRCODE = '22023';
       END IF;
@@ -118,6 +88,8 @@ exports.down = (pgm) => {
         RAISE EXCEPTION 'Refusing to remove registered account profiles';
       END IF;
     END $$;
+    REVOKE ALL ON FUNCTION public.rinovyx_register_account(text, text, text, text, text) FROM infinyx_app;
+    DROP FUNCTION public.rinovyx_register_account(text, text, text, text, text);
     DROP TABLE user_onboarding_profiles;
   `);
 };
