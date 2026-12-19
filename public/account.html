@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#10091f"><title>حساب کاربری | RINOVYX</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:24px;background:radial-gradient(circle at 82% 0,#713ac044,transparent 42%),#10091f;color:#fbf8ff;font-family:Tahoma,Arial,sans-serif}.wrap{width:min(100%,700px);margin:6vh auto}.card{padding:clamp(22px,5vw,34px);border:1px solid #8a42ff66;border-radius:22px;background:linear-gradient(145deg,#24143d,#171027 70%,#10152b);box-shadow:0 0 34px #713ac033}.brand{font-weight:800;letter-spacing:2px}.brand small{display:block;color:#bcaad0;font-size:11px;letter-spacing:0;margin-top:5px}h1{font-size:25px;margin:25px 0 8px}p{line-height:2;color:#c9bbd8;font-size:13px}.row{display:flex;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid #ffffff18;font-size:13px}.row span:first-child{color:#bbaaca}.row span:last-child{overflow-wrap:anywhere}.status{margin-top:18px;padding:14px;border:1px solid #65d9d566;border-radius:13px;background:#00bccc10;color:#c7f5f4;line-height:1.9;font-size:13px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}a,button{display:inline-block;padding:12px 16px;border:1px solid #a879ff77;border-radius:11px;background:#ffffff08;color:#fff;text-decoration:none;font-size:12px;cursor:pointer}.error{color:#ffb0c0}
+</style></head><body><main class="wrap"><section class="card"><div class="brand">RINOVYX<small>آینده همینجاست</small></div><h1>حساب کاربریت</h1><p id="intro">داریم اطلاعات حسابت رو دریافت می‌کنیم…</p><div id="profile"></div><div id="status" class="status" hidden></div><div class="actions"><a href="/">صفحهٔ اصلی</a><button id="logout" type="button">خروج از حساب</button></div></section></main>
+<script>
+const profile=document.getElementById("profile"),statusBox=document.getElementById("status");
+const labels={buyer:"خریدار",seller:"فروشنده",active:"فعال",pending_review:"در انتظار بررسی",suspended:"تعلیق‌شده"};
+async function load(){
+ try{
+  const response=await fetch("/api/account/profile",{credentials:"same-origin",headers:{"accept":"application/json"}});
+  if(!response.ok)throw new Error(response.status===401?"برای دیدن حساب، دوباره وارد شو.":"اطلاعات حساب فعلاً در دسترس نیست.");
+  const data=await response.json(),a=data.account;
+  document.getElementById("intro").textContent="حساب RINOVYX با موفقیت به هویت امن تو متصل شده.";
+  for(const [label,value] of [["نام",a.displayName],["ایمیل تأییدشده",a.email],["نوع حساب",labels[a.type]||a.type],["وضعیت",labels[a.status]||a.status]]){
+   const row=document.createElement("div");row.className="row";
+   const k=document.createElement("span");k.textContent=label;
+   const v=document.createElement("span");v.textContent=value;
+   row.append(k,v);profile.append(row);
+  }
+  statusBox.hidden=false;
+  statusBox.textContent=a.type==="seller"&&a.status==="pending_review"
+   ?"حساب فروشنده ساخته شده؛ فعال‌شدن امکانات فروشندگی به بررسی و تأیید اطلاعات کسب‌وکار و حساب تسویه بستگی داره."
+   :"حساب خریدار فعاله. بخش تاریخچه سفارش‌ها و امکانات کامل پنل خریدار هنوز در حال توسعه است.";
+ }catch(error){document.getElementById("intro").textContent=error.message;document.getElementById("intro").className="error";}
+}
+document.getElementById("logout").addEventListener("click",async()=>{
+ try{const session=await fetch("/auth/session",{credentials:"same-origin"});const data=await session.json();if(!data.csrfToken)throw new Error();await fetch("/auth/logout",{method:"POST",credentials:"same-origin",headers:{"x-infinyx-csrf":data.csrfToken}});location.href="/";}
+ catch{document.getElementById("intro").textContent="خروج انجام نشد؛ دوباره تلاش کن.";}
+});
+load();
+</script></body></html>
