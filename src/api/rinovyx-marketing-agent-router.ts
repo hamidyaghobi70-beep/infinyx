@@ -6,6 +6,7 @@ import { markDurableAiProviderUsageDispatched, markDurableAiProviderUsageUnknown
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal, type AuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { createRinovyxRinaToolRegistry } from "../core/rinovyx-rina-tool-registry.js";
+import { RINOVYX_SELLER_ASSISTANT_SYSTEM_PROMPT } from "../core/rinovyx-rina-conversation-runtime.js";
 import { RinovyxRinaConversationCapabilityUnavailableError, type RinovyxRinaConversationCapabilityPort } from "../core/rinovyx-rina-conversation-capability.js";
 import { createPostgresRinovyxRinaConversationStore } from "../persistence/postgres-rinovyx-rina-conversation-store.js";
 import { createPostgresRinovyxRinaCatalog } from "../persistence/postgres-rinovyx-rina-catalog.js";
@@ -316,15 +317,18 @@ export function createRinovyxMarketingAgentRouter(
       return;
     }
     const input = body as Record<string, unknown>;
-    if (Object.keys(input).some(key => !["conversationId", "message"].includes(key)) ||
+    if (Object.keys(input).some(key => !["conversationId", "message", "assistantRole"].includes(key)) ||
         typeof input.conversationId !== "string" || !UUID.test(input.conversationId) ||
         typeof input.message !== "string" || !input.message.trim() || input.message.length > 4_000 ||
+        (input.assistantRole !== undefined && input.assistantRole !== "marketing" && input.assistantRole !== "seller") ||
         /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u.test(input.message)) {
       response.status(400).json({ error: "invalid_rina_conversation_fields" });
       return;
     }
     const conversationId = input.conversationId;
     const message = input.message;
+    const assistantRole = input.assistantRole === "seller" ? "seller" : "marketing";
+    const systemPrompt = assistantRole === "seller" ? RINOVYX_SELLER_ASSISTANT_SYSTEM_PROMPT : undefined;
 
     const idempotencyKey = request.header("Idempotency-Key") ?? null;
     if (idempotencyKey === null) {
@@ -377,7 +381,8 @@ export function createRinovyxMarketingAgentRouter(
       dependencies: {
         conversations,
         usage,
-        tools: createRinovyxRinaToolRegistry(catalog),
+        tools: createRinovyxRinaToolRegistry(catalog, { mode: assistantRole }),
+        ...(systemPrompt ? { systemPrompt } : {}),
         authorize: async candidate => {
           if (candidate.tenantId !== tenantId || candidate.subjectId !== principal.userId) return false;
           return runAuthorizedTenantOperation({
