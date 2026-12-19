@@ -1,0 +1,72 @@
+name: RINOVYX staging database migrations
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rinovyx-staging-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate-staging:
+    if: github.ref == 'refs/heads/preview/rinovyx-full-platform-20261219'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the approved preview branch
+        uses: actions/checkout@v4
+        with:
+          ref: preview/rinovyx-full-platform-20261219
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Validate migration sources
+        run: npm run db:migrate:check
+
+      - name: Verify exact Neon staging target and TLS
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.RINOVYX_STAGING_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const raw = process.env.DATABASE_URL;
+          if (!raw) throw new Error('Missing repository secret RINOVYX_STAGING_DATABASE_URL.');
+          let url;
+          try {
+            url = new URL(raw);
+          } catch {
+            throw new Error('The staging database secret is not a valid PostgreSQL URL.');
+          }
+          const allowedHost = 'ep-dry-haze-bgwj6u74.c-9.eu-central-1.aws.neon.tech';
+          const database = decodeURIComponent(url.pathname.slice(1));
+          const sslmode = url.searchParams.get('sslmode');
+          if (!['postgres:', 'postgresql:'].includes(url.protocol)) {
+            throw new Error('Only PostgreSQL connection URLs are accepted.');
+          }
+          if (url.hostname !== allowedHost) {
+            throw new Error('Database host mismatch: refusing to connect outside the approved Neon staging branch.');
+          }
+          if (database !== 'rinovyx_test') {
+            throw new Error('Database name mismatch: expected rinovyx_test.');
+          }
+          if (!['require', 'verify-full'].includes(sslmode ?? '')) {
+            throw new Error('TLS is required: set sslmode=require or sslmode=verify-full.');
+          }
+          console.log('Verified exact staging branch host, database name, and TLS mode.');
+          NODE
+
+      - name: Apply migrations to the approved staging database
+        env:
+          DATABASE_URL: ${{ secrets.RINOVYX_STAGING_DATABASE_URL }}
+        run: npm run db:migrate:up
