@@ -1236,7 +1236,7 @@ try {
     });
     await page.route("**/api/public/marketplace/stores/**/image", route => route.fulfill({ status: 404, body: "" }));
     await page.goto(origin + "/marketplace");
-    await page.getByRole("heading", { name: "دستیار خرید RINOVYX" }).waitFor();
+    await page.getByRole("heading", { name: "بگو چی می‌خوای، با هم پیداش می‌کنیم!" }).waitFor();
     await page.getByRole("heading", { name: "شمع دست‌ساز" }).waitFor();
     assert.equal(catalogueRequests.length, 1);
     assert.equal(new URL(catalogueRequests[0].url).searchParams.get("limit"), "12");
