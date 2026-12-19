@@ -293,6 +293,31 @@ describe("RINOVYX public storefront host routing", () => {
     );
   });
 
+  it("maps an invalid, expired or already-consumed seller referral proof to a safe denial", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const databaseError = Object.assign(new Error("seller referral proof rejected"), { code: "42501" });
+    const query = vi.fn().mockRejectedValue(databaseError);
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({
+        name: "Buyer",
+        phone: "+44123456789",
+        address: "خیابان نمونه، پلاک ۱۲",
+        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
+        idempotencyKey: "order-intent-key-000011",
+        termsVersion: "storefront-direct-settlement-v1",
+        termsAccepted: true,
+        shareContactWithSeller: true,
+        attributionProof: "A".repeat(43)
+      });
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({ error: "seller_social_referral_invalid_or_expired" });
+  });
+
   it("fails closed when buyer contact encryption is not configured", async () => {
     delete process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
