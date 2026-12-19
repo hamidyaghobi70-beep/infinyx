@@ -286,17 +286,17 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     // A genuine seller-owned referral proof is issued by the server and must
     // be consumed before the immutable order snapshot is written.
     const growthLinkId = randomUUID();
-    const referralCode = randomBytes(8).toString("hex").toUpperCase();
+    const referredReferralCode = randomBytes(8).toString("hex").toUpperCase();
     await admin.query(
       `INSERT INTO rinovyx_growth_links
         (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id)
        VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid)`,
-      [growthLinkId, tenantId, referralCode, userId]
+      [growthLinkId, tenantId, referredReferralCode, userId]
     );
     const issuedProof = await request(app)
       .post("/api/public/storefront/attribution-proof")
       .set("Host", `${slug}.rinovyx.ir`)
-      .send({ referralCode });
+      .send({ referralCode: referredReferralCode });
     expect(issuedProof.status).toBe(201);
     expect(issuedProof.body.proof).toMatch(/^[A-Za-z0-9_-]{43}$/u);
 
