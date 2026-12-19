@@ -1,6 +1,6 @@
 # Rina Provider Readiness Runbook — Local and Hooshvana
 
-Status: prepared for a future local smoke test; no model provider is approved or activated.
+Status: Hooshvana is the selected V1 provider gateway and DeepSeek V4.1 Flash is the selected model to purchase for the first bounded staging evaluation. Provider is not activated.
 
 ## Objective
 
@@ -21,7 +21,7 @@ This is not authorization to rent a GPU, start a paid cloud instance, consume tr
 
 ## Candidate model
 
-- Candidate for evaluation: `qwen3:4b`; verify the exact model tag and license before any commercial use.
+- Local fallback candidate only: `qwen3:4b`; verify the exact model tag and license before any commercial use.
 - Runtime candidate: Ollama with its OpenAI-compatible API.
 - Model size, quantization, latency, memory use and tool-call quality must be measured on the already-approved machine. Do not automatically upgrade to a larger model or provision additional compute.
 
@@ -92,10 +92,10 @@ If an approved smoke test is eventually run, record the machine, runtime version
 The selected gateway for the first paid pilot is Hooshvana, using its OpenAI-compatible endpoint:
 
 - Base URL: `https://hooshvana.ir/api/v1`
-- Candidate model for cost-controlled tool-use evaluation: `openai/gpt-oss-120b`
+- Selected V1 model to purchase for the first bounded staging evaluation: `deepseek/deepseek-v4.1-flash`
 - Authentication: server-side Bearer API key only; never expose it to browser code, commit it, or paste it into chat.
 - Billing: pay-as-you-go wallet; no monthly subscription is required according to the provider's current pricing page.
-- Current listed candidate price: 30,524 toman / 1M input tokens and 122,094 toman / 1M output tokens, excluding tax. Prices can change; re-check before purchase and before writing the versioned budget policy.
+- Current catalogue snapshot (19 Dec 2026): approximately 16,868 toman / 1M input tokens and 161,935 toman / 1M output tokens, excluding VAT. The provider rates the model 4/5 for Persian and lists tool calling, JSON output and reasoning. Prices can change; re-check the live catalogue before purchase and before writing the versioned budget policy.
 
 The repository now permits this exact HTTPS host and path only when the deployment mode is explicitly `private-staging`. The conversation feature still defaults to disabled. Local development remains loopback-only. Arbitrary remote hosts remain rejected.
 
@@ -108,4 +108,4 @@ Do not enable the provider yet. Before activation, the following are still requi
 5. Test insufficient balance, provider timeout/UNKNOWN_OUTCOME, duplicate idempotency key, budget exhaustion, tenant isolation and tool-call validation.
 6. Keep `RINOVYX_RINA_CONVERSATION_ENABLED=false` until all gates pass and the founder explicitly approves activation.
 
-The candidate model is not yet certified for Persian quality or reliable function calling in Rina. A successful HTTP response alone is not acceptance.
+Model decision: purchase `deepseek/deepseek-v4.1-flash` for the first bounded staging evaluation. It is the best cost/feature balance found in the current Hooshvana catalogue for Rina's Persian marketing-agent workload. This is a procurement recommendation, not a claim that the model has passed Rina's live integration tests. A successful HTTP response alone is not acceptance.
