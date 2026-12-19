@@ -10,6 +10,7 @@ const { chromium } = require(playwrightModule);
 const html = await readFile(new URL("../public/seller-room.html", import.meta.url), "utf8");
 const financeHtml = await readFile(new URL("../public/platform-finance.html", import.meta.url), "utf8");
 const companionHtml = await readFile(new URL("../public/companion.html", import.meta.url), "utf8");
+const demoHtml = await readFile(new URL("../public/demo.html", import.meta.url), "utf8");
 const companionJs = await readFile(new URL("../public/companion.js", import.meta.url), "utf8");
 const sellerPanelCss = await readFile(new URL("../public/rinovyx-seller-panel.css", import.meta.url), "utf8");
 const sellerNavigationJs = await readFile(new URL("../public/rinovyx-seller-navigation.js", import.meta.url), "utf8");
@@ -30,7 +31,7 @@ const server = createServer((request, response) => {
     response.end(sellerNavigationJs);
     return;
   }
-  const content = pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : html;
+  const content = pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : pathname === "/demo" ? demoHtml : html;
   const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" };
   if (pathname === "/companion") {
     headers["referrer-policy"] = "no-referrer";
@@ -1223,6 +1224,27 @@ try {
     await page.getByText("پاسخ پس از تلاش دوباره", { exact: true }).waitFor();
     assert.equal(attempts, 2);
     assert.equal(await page.locator("#messageInput").inputValue(), "");
+    await context.close();
+  }
+
+  // V1 demo remains Persian-only and cannot switch direction when navigating sections.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    await page.goto(origin + "/demo");
+    assert.equal(await page.locator("html").getAttribute("lang"), "fa");
+    assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
+    assert.equal(await page.locator("#language").count(), 0,
+      "V1 must not expose an English or Arabic language selector");
+    await page.locator('[data-target="catalog"]').click();
+    assert.equal(await page.locator("html").getAttribute("lang"), "fa");
+    assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
+    await page.locator('[data-target="orders"]').click();
+    assert.equal(await page.locator("html").getAttribute("lang"), "fa");
+    assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
+    assert.deepEqual(pageErrors, [], "Persian-only navigation must not cause browser errors");
     await context.close();
   }
 
