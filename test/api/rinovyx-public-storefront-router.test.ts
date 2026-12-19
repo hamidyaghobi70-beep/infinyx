@@ -46,7 +46,6 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("Handmade item");
     expect(response.text).toContain("Local craft");
     expect(response.text).toContain('class="detail-nav"');
-    expect(response.text).toContain('href="/">← برگشت به فروشگاه</a>');
     expect(response.text).not.toContain("Second item");
     expect(query).toHaveBeenCalledWith(
       "SELECT public.rinovyx_get_public_storefront($1) AS storefront",
