@@ -42,6 +42,7 @@ function database() {
     confirmed_at: new Date("2026-12-16T08:00:00.000Z"),
     fulfilled_at: null,
     buyer_received_at: null,
+    payment_receipt_recorded: false,
     cancelled_at: null,
     created_at: new Date("2026-12-16T07:00:00.000Z"),
     updated_at: new Date("2026-12-16T08:00:00.000Z")
@@ -131,12 +132,13 @@ describe("RINOVYX Core order-read capability", () => {
       capability.port.readOrder(tx, principal, orderId)
     );
 
-    expect(detail?.order).toMatchObject({ order_id: orderId, status: "confirmed", subtotal_minor_units: "125000" });
+    expect(detail?.order).toMatchObject({ order_id: orderId, status: "confirmed", subtotal_minor_units: "125000", payment_receipt_recorded: false });
     expect(detail?.items).toHaveLength(1);
     expect(detail?.items[0]).toMatchObject({ product_name_snapshot: "Handmade item", quantity: 1 });
     const orderQuery = db.calls.find(call => call.sql.includes("FROM orders"));
     const itemQuery = db.calls.find(call => call.sql.includes("FROM order_items"));
     expect(orderQuery?.values).toEqual(["tenant-a", orderId]);
+    expect(orderQuery?.sql).toContain("rinovyx_order_payment_receipts");
     expect(itemQuery?.values).toEqual(["tenant-a", orderId]);
     expect(db.calls.some(call => /buyer_contact|ciphertext/i.test(call.sql))).toBe(false);
     expect(db.releaseCount).toBe(2);
@@ -160,6 +162,7 @@ describe("RINOVYX Core order-read capability", () => {
     );
 
     expect(rows).toHaveLength(1);
+    expect(rows[0]?.payment_receipt_recorded).toBe(false);
     const query = db.calls.find(call => call.sql.includes("FROM orders"));
     expect(query?.values).toEqual(["tenant-a", "confirmed"]);
     expect(query?.sql).toContain("ORDER BY orders.created_at DESC, orders.order_id DESC");
