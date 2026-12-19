@@ -1273,7 +1273,8 @@ try {
     await page.locator("#discover").scrollIntoViewIfNeeded();
     await page.screenshot({ path: "artifacts/rinovyx-marketplace-mobile-products.png" });
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(() => { document.documentElement.style.scrollBehavior = "auto"; window.scrollTo({ top: 0, left: 0, behavior: "auto" }); });
+    await page.waitForFunction(() => window.scrollY === 0);
     await page.screenshot({ path: "artifacts/rinovyx-marketplace-desktop-top.png" });
     await page.locator("#discover").scrollIntoViewIfNeeded();
     await page.screenshot({ path: "artifacts/rinovyx-marketplace-desktop-products.png" });
