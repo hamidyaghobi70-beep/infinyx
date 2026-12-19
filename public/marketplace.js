@@ -12,6 +12,8 @@
   var total=0;
   var categoryLabels={
     jewelry_accessories:"زیورآلات و اکسسوری",
+    apparel:"پوشاک",
+    bags_shoes:"کیف و کفش",
     apparel_bags_shoes:"پوشاک، کیف و کفش",
     decor_handicrafts_art:"دکور، صنایع‌دستی و هنر",
     cosmetics_personal_care:"زیبایی و مراقبت شخصی",
