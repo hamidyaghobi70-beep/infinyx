@@ -106,7 +106,9 @@
     });
     if(!data.items||data.items.length===0)products.appendChild(node("p","store","هنوز محصولی برای نمایش پیدا نکردیم. بعداً دوباره سر بزن."));
     stores.forEach(function(name){
-      var card=node("div","shop");
+      var card=node("a","shop");
+      card.href="https://"+encodeURIComponent(slug)+".rinovyx.ir";
+      card.setAttribute("aria-label","رفتن به فروشگاه "+name);
       card.appendChild(node("span","avatar","🏪"));
       var label=node("span","");
       label.appendChild(node("b","",name));
