@@ -44,6 +44,8 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     limit: 100,
     standardHeaders: true,
     legacyHeaders: false,
+    // Platform health probes must not consume user request budget.
+    skip: (req) => req.path === "/health",
     ...(options.rateLimitStore ? { store: options.rateLimitStore } : {})
   }));
 
