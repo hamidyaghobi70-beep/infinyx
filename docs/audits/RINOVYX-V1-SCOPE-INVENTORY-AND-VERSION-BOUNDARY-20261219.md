@@ -171,3 +171,35 @@ A fresh CI result for the corrected commit has not yet been observed. Do not mar
 ### Safety boundary
 
 No PR was merged, no production deployment or database migration was run, no external AI provider was activated, and no existing feature, migration, table, or user/business record was deleted.
+
+
+## Reconciliation update — 2026-12-19
+
+This addendum supersedes earlier status statements above where implementation has since advanced. Historical notes are retained for traceability.
+
+### Verified changes in the current assistant branch
+
+- The approved official RINOVYX logo asset is now committed at `public/assets/rinovyx-official-logo.webp` and referenced by both the seller entry page and public marketplace header. This supersedes the earlier statement that the approved image was absent.
+- The public marketplace catalogue is no longer a static placeholder: migration 105, a bounded public catalogue read function, API routing, published-product image proxy, category filtering and pagination are present in the current branch. SQL boundary, runtime grant and invalid-page-size checks are included in CI.
+- Canonical product detail routing is now present on seller storefront subdomains. The detail route returns only the selected published product and has regression coverage.
+- The seller assistant conversation path now selects `marketing.read` for seller guidance; marketing content-management operations remain separately guarded by `marketing.manage`. Seller-mode tools are read-only. This supersedes the earlier statement that the seller assistant still reused `marketing.manage` for all access. Additional role-escalation and regression tests remain required.
+- The approved marketplace descriptor is now used in the marketplace metadata and footer: «بازارچه آنلاین برای کسب‌وکارهای کوچک و خانگی».
+- The storefront order-intent disclosure has been expanded to state buyer-paid delivery, payment directly to the seller at handover, optional in-person collection where offered, pre-dispatch agreement on terms, and the possibility of return-delivery costs where disclosed and accepted. RINOVYX does not receive buyer funds.
+
+### Integration and CI status
+
+- PR #333 and PR #334 remain separate draft pull requests against the same scope-hardening base. They are still divergent; do not merge either independently. The marketplace branch has 14 commits not in the assistant branch, while the assistant branch has 49 commits not in the marketplace branch at the time of comparison.
+- The assistant branch's CI run for commit `dbea56ee5d0acadf7b031a6e87afbb957c613591` completed successfully. Subsequent commits that brought over the canonical storefront detail route, current storefront tests and approved marketplace descriptor require a fresh CI result before acceptance.
+- The marketplace branch's earlier CI run failed two storefront assertions that no longer matched the current detail-page markup and order-disclosure copy. Those assertions were updated on the branch; a fresh CI result for the updated head is still required.
+- A Cloudflare preview build reported failure for the earlier assistant-branch commit and explicitly reported no deployment. This is not evidence of a production deployment.
+- No production merge, deployment, production migration, external AI provider activation or paid inference has been performed.
+
+### Remaining V1 acceptance blockers
+
+1. Reconcile both branches without losing either the live marketplace catalogue and storefront improvements or the buyer-assistant UI, request-cancellation behaviour, seller assistant and official brand assets.
+2. Obtain a clean CI run on the final integrated head.
+3. Complete seller sale reporting, buyer corroboration, mismatch handling, immutable commission receivables, payment evidence, dispute and 24-hour notice/suspension flows.
+4. Reconcile the final storefront order form and policy so the accepted delivery/payment arrangements are consistent across all buyer and seller screens.
+5. Complete browser acceptance on mobile and desktop, domain/wildcard DNS/TLS checks, security/privacy review and operational cost checks.
+6. Keep external AI inference opt-in and zero-spend until a provider is separately selected and approved.
+
