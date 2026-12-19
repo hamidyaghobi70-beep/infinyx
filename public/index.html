@@ -1175,7 +1175,9 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     profileForm.elements.publicBusinessEmail.value=storeProfile?.publicBusinessEmail??"";
     profileForm.elements.publicBusinessPhone.value=storeProfile?.publicBusinessPhone??"";
     profileForm.elements.websiteUrl.value=storeProfile?.websiteUrl??"";
-    $("store-profile-save").disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings");
+    const canManageStoreProfile=Boolean(selectedTenantId&&hasSelectedCapability("canManageStoreSettings"));
+    Array.from(profileForm.elements).forEach(field=>{field.disabled=!canManageStoreProfile;});
+    $("store-profile-save").disabled=!canManageStoreProfile;
     const storefrontSlugInput=$("storefront-form").elements.slug;
     storefrontSlugInput.value=storefront?.slug??"";
     $("storefront-current").textContent=storefront?.status==="published"?"فروشگاه منتشر شده":storefront?.status==="suspended"?"فروشگاه تعلیق شده":storefront?.slug?"نشانی ذخیره شده؛ فروشگاه هنوز عمومی نیست":"هنوز لینک فروشگاهت آماده نشده";
