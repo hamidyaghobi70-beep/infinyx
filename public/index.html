@@ -1581,7 +1581,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     if (quickstart) quickstart.hidden = name === "متصل";
   };
   const clearDashboard = () => {
-    products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; commissionPolicy=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceCapabilities=null;
+    products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; storeProfile=null; commissionPolicy=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceCapabilities=null;
     ["leads","customers","products","followups"].forEach(id => $("metric-"+id).textContent = "—");
     ["draft","confirmed","fulfilled","cancelled"].forEach(id => $("order-"+id).textContent = "—");
     ["open","overdue","due","completed"].forEach(id => $("follow-"+id).textContent = "—");
