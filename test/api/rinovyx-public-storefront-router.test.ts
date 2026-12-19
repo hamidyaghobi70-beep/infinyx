@@ -633,6 +633,47 @@ describe("RINOVYX public storefront host routing", () => {
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
+  it("serves a verified product image through the marketplace base host without exposing storage URLs", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const imageBytes = Buffer.from([0xff, 0xd8, 0xff, 0x03, 0x04]);
+    const digest = createHash("sha256").update(imageBytes).digest();
+    const query = vi.fn().mockResolvedValue({ rows: [{
+      object_key: "product-images/marketplace-private-object",
+      content_type: "image/jpeg",
+      byte_size: imageBytes.length,
+      sha256: digest
+    }] });
+    const storage = { createDownloadUrl: vi.fn(() => ({
+      url: "https://private-storage.example/marketplace-signed-image",
+      expiresAt: "2026-12-19T00:00:00.000Z"
+    })) };
+    const fetcher = vi.fn(async () => new Response(imageBytes, {
+      status: 200,
+      headers: { "content-type": "image/jpeg", "content-length": String(imageBytes.length) }
+    }));
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter(
+        { query } as unknown as Pool,
+        { productImageStorage: storage as never, fetcher: fetcher as unknown as typeof fetch }
+      )
+    });
+    const productId = "00000000-0000-4000-8000-000000000002";
+    const response = await request(app)
+      .get("/api/public/marketplace/stores/atelier/products/" + productId + "/image")
+      .set("Host", "rinovyx.ir");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("image/jpeg");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(Buffer.from(response.body)).toEqual(imageBytes);
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining("public.rinovyx_get_public_product_image"),
+      ["atelier", productId]
+    );
+    expect(storage.createDownloadUrl).toHaveBeenCalledWith("product-images/marketplace-private-object", 60);
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
   it("does not expose a product image when its storefront or product is not publicly eligible", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const query = vi.fn().mockResolvedValue({ rows: [] });
