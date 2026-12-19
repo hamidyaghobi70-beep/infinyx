@@ -1249,8 +1249,13 @@ try {
     });
     await page.route("**/api/public/marketplace/stores/**/image", route => route.fulfill({ status: 404, body: "" }));
     await page.goto(origin + "/marketplace");
+    await page.getByRole("heading", { name: "بازارچه دوست‌داشتنی رینوویکس" }).waitFor();
+    await page.getByText("اینجا ویترین کسب‌وکارهای کوچک و خانگی کنار هم دیده می‌شن؛ هر غرفه با سلیقه و داستان خودش. با گشت‌وگذار توی این بازارچه، از سازنده‌ها و فروشنده‌های مستقل حمایت کن.", { exact: true }).waitFor();
     await page.getByRole("heading", { name: "بگو چی می‌خوای، با هم پیداش می‌کنیم!" }).waitFor();
     await page.getByRole("heading", { name: "شمع دست‌ساز" }).waitFor();
+    assert.equal(await page.locator("#marketplace-products .product").count(), 6);
+    assert.equal(await page.locator("#marketplace-products").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length), 1,
+      "mobile marketplace must keep one product per feed row");
     assert.equal(catalogueRequests.length, 1);
     assert.equal(new URL(catalogueRequests[0].url).searchParams.get("limit"), "12");
     assert.equal(await page.locator("html").getAttribute("lang"), "fa");
@@ -1274,6 +1279,10 @@ try {
     await page.locator("#discover").scrollIntoViewIfNeeded();
     await page.screenshot({ path: "artifacts/rinovyx-marketplace-mobile-products.png" });
     await page.setViewportSize({ width: 1440, height: 1000 });
+    assert.equal(await page.locator("#marketplace-products").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length), 1,
+      "desktop marketplace must keep one product per feed row");
+    assert.equal(await page.locator("#marketplace-products .product").first().evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length), 2,
+      "desktop product cards must pair large product photography with full details");
     await page.evaluate(() => { document.documentElement.style.scrollBehavior = "auto"; window.scrollTo({ top: 0, left: 0, behavior: "auto" }); });
     await page.waitForFunction(() => window.scrollY === 0);
     await page.screenshot({ path: "artifacts/rinovyx-marketplace-desktop-top.png" });
