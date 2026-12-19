@@ -47,48 +47,46 @@ body:has(.layout){
   outline-color:var(--rvx-electric-turquoise)!important;
   box-shadow:0 0 0 3px rgba(32,229,223,.16),0 0 16px var(--rvx-neon-blue)!important;
 }
-/* Public marketplace */
+/* Public marketplace — colourful neighbourhood bazaar, not a software dashboard. */
 body:not(:has(.layout)){
   background:
-    radial-gradient(ellipse at 92% 0%,var(--rvx-neon-purple),transparent 36%),
-    radial-gradient(ellipse at 6% 24%,var(--rvx-neon-blue),transparent 30%),
-    radial-gradient(ellipse at 78% 86%,var(--rvx-neon-magenta),transparent 34%),
-    radial-gradient(ellipse at 18% 100%,var(--rvx-neon-turquoise),transparent 28%),
-    linear-gradient(145deg,#10082c,#180d3d 52%,#071a3c)!important;
+    radial-gradient(circle at 8% 12%,rgba(255,211,78,.30),transparent 24%),
+    radial-gradient(circle at 95% 18%,rgba(233,76,168,.18),transparent 24%),
+    linear-gradient(180deg,#fff9ed,#fffdf8 48%,#fff5e8)!important;
+  color:#30213b!important;
 }
-body:not(:has(.layout)) .top{
-  border-bottom-color:rgba(145,76,255,.36)!important;
-  box-shadow:0 4px 24px rgba(52,120,255,.10);
-}
-body:not(:has(.layout)) .brand img{box-shadow:0 0 18px var(--rvx-neon-purple),0 0 22px var(--rvx-neon-blue)!important}
+body:not(:has(.layout)) .top{background:rgba(255,250,240,.93)!important;border-bottom:2px solid #f1dfc8!important;box-shadow:0 5px 20px rgba(89,58,27,.08)!important}
+body:not(:has(.layout)) .brand img{box-shadow:0 4px 12px rgba(116,56,213,.20)!important}
+body:not(:has(.layout)) .brand b{color:#42245f!important}
+body:not(:has(.layout)) .brand small{color:#9a668e!important}
 body:not(:has(.layout)) .seller,
 body:not(:has(.layout)) .primary,
 body:not(:has(.layout)) .category-chip.selected{
-  background:linear-gradient(110deg,var(--rvx-electric-purple),var(--rvx-electric-magenta) 48%,var(--rvx-electric-blue) 78%,var(--rvx-electric-turquoise))!important;
-  border-color:rgba(255,255,255,.34)!important;
-  box-shadow:0 0 18px var(--rvx-neon-purple),0 0 22px rgba(52,120,255,.18)!important;
+  background:linear-gradient(110deg,#7438d5,#e94ca8)!important;
+  border-color:rgba(255,255,255,.7)!important;color:#fff!important;
+  box-shadow:0 6px 16px rgba(179,76,174,.22)!important;
 }
-body:not(:has(.layout)) .hero h1 em{color:var(--rvx-electric-turquoise)!important;text-shadow:0 0 12px var(--rvx-neon-turquoise),0 0 26px var(--rvx-neon-blue)!important}
-body:not(:has(.layout)) .search input:focus{border-color:var(--rvx-electric-turquoise)!important;box-shadow:0 0 0 3px rgba(32,229,223,.15),0 0 18px var(--rvx-neon-blue)!important}
+body:not(:has(.layout)) .hero h1 em{color:#e34c68!important;text-shadow:2px 3px 0 rgba(255,211,78,.4)!important}
+body:not(:has(.layout)) .search input:focus{border-color:#16bfc5!important;box-shadow:0 0 0 3px rgba(22,191,197,.16)!important}
 body:not(:has(.layout)) .cat,
 body:not(:has(.layout)) .product,
 body:not(:has(.layout)) .shop,
 body:not(:has(.layout)) .strip,
 body:not(:has(.layout)) .rina,
 body:not(:has(.layout)) .buyer-assistant{
-  border-color:rgba(145,76,255,.30)!important;
-  box-shadow:0 8px 26px rgba(4,0,28,.20),0 0 16px rgba(52,120,255,.07);
+  border-color:rgba(116,56,213,.16)!important;
+  box-shadow:0 8px 26px rgba(89,58,27,.10)!important;
 }
-body:not(:has(.layout)) .cat:nth-child(5n+1){border-top-color:var(--rvx-electric-purple)!important}
-body:not(:has(.layout)) .cat:nth-child(5n+2){border-top-color:var(--rvx-electric-red)!important}
-body:not(:has(.layout)) .cat:nth-child(5n+3){border-top-color:var(--rvx-electric-magenta)!important}
-body:not(:has(.layout)) .cat:nth-child(5n+4){border-top-color:var(--rvx-electric-blue)!important}
-body:not(:has(.layout)) .cat:nth-child(5n){border-top-color:var(--rvx-electric-turquoise)!important}
+body:not(:has(.layout)) .cat:nth-child(5n+1){border-top:4px solid #7438d5!important}
+body:not(:has(.layout)) .cat:nth-child(5n+2){border-top:4px solid #ef4c4c!important}
+body:not(:has(.layout)) .cat:nth-child(5n+3){border-top:4px solid #e94ca8!important}
+body:not(:has(.layout)) .cat:nth-child(5n+4){border-top:4px solid #347de5!important}
+body:not(:has(.layout)) .cat:nth-child(5n){border-top:4px solid #16bfc5!important}
 body:not(:has(.layout)) .more,
-body:not(:has(.layout)) .nav a:hover{color:var(--rvx-electric-turquoise)!important}
-body:not(:has(.layout)) .price b{color:#b9caff!important;text-shadow:0 0 12px var(--rvx-neon-blue)}
+body:not(:has(.layout)) .nav a:hover{color:#347de5!important}
+body:not(:has(.layout)) .price b{color:#d8465f!important;text-shadow:none!important}
 @media(prefers-reduced-motion:no-preference){
   body:not(:has(.layout)) .product:hover,
   body:not(:has(.layout)) .cat:hover,
-  body:not(:has(.layout)) .shop:hover{box-shadow:0 12px 30px rgba(4,0,28,.28),0 0 20px var(--rvx-neon-blue)}
+  body:not(:has(.layout)) .shop:hover{box-shadow:0 12px 30px rgba(89,58,27,.15)!important}
 }
