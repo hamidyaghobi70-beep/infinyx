@@ -60,8 +60,18 @@ jobs:
       - name: Install Chromium and system dependencies
         run: |
           "$RUNNER_TEMP/rinovyx-browser-deps/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Prepare visual review output
+        run: mkdir -p artifacts
       - name: Run RINOVYX RTL browser E2E
         run: |
           export PLAYWRIGHT_MODULE_PATH="$RUNNER_TEMP/rinovyx-browser-deps/node_modules/playwright"
           node scripts/test-rinovyx-browser.mjs
-\n      - name: Upload real marketplace browser screenshots\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: rinovyx-marketplace-browser-preview\n          path: artifacts/rinovyx-marketplace-*.png\n          if-no-files-found: warn\n          retention-days: 7\n
+
+      - name: Upload real marketplace browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rinovyx-marketplace-browser-preview
+          path: artifacts/rinovyx-marketplace-*.png
+          if-no-files-found: warn
+          retention-days: 7
