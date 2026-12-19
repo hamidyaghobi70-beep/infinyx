@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 describe("RINOVYX private product image seller UI", () => {
   it("offers a bounded same-origin upload and authenticated private preview", async () => {
-    const html = await readFile(new URL("../../public/seller-room.html", import.meta.url), "utf8";
+    const html = await readFile(new URL("../../public/seller-room.html", import.meta.url), "utf8");
 
     expect(html).toContain('imageInput.accept="image/jpeg,image/png,image/webp"');
     expect(html).toContain('file.size>5*1024*1024');
