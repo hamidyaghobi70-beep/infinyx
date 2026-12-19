@@ -63,6 +63,7 @@ Each area has a dedicated assistant experience. This is three product roles, not
 - The seller assistant receives a reduced read-only tool allowlist: own store profile, own catalogue search and own product details. Marketing-plan and marketing-draft tools are removed and rejected in seller mode.
 - Rina retains the marketing persona and marketing tools. Both experiences remain behind the authenticated seller API and the existing tenant authorization, CSRF and usage controls.
 - The buyer assistant is not implemented yet. It needs a separate public-catalogue-only toolset and a safe public conversation/rate-limit design; do not reuse the authenticated seller tenant context or expose seller-only tools.
+- Seller onboarding now explicitly requires promotion of the seller's unique storefront URL in Instagram bio and relevant social profiles, plus stories/posts/reels. The seller panel includes copy/share actions and a practical promotion checklist; Rina remains the place for ready-to-share promotional copy.
 
 ## Shared architecture
 
