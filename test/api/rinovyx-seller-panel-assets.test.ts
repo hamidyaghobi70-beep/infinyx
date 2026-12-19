@@ -50,6 +50,20 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain('$("order-shipping-list").textContent');
   });
 
+  it("shows the seller an explicit, unverified direct-payment attestation action for fulfilled storefront orders", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('hasSelectedCapability("canRecordOrderPaymentReceipt")');
+    expect(page.text).toContain('item.status==="fulfilled"');
+    expect(page.text).toContain('item.paymentReceiptRecorded!==true');
+    expect(page.text).toContain('"/payment-receipt?tenantId="');
+    expect(page.text).toContain('idempotencyKey:"rinovyx-seller-receipt-"+item.orderId');
+    expect(page.text).toContain("این ثبت فقط اعلام خودته و رینوویکس پرداخت بانکی رو مستقلاً راستی‌آزمایی نمی‌کنه.");
+    expect(page.text).toContain("گزارش دریافت وجه فروشنده ثبت شده");
+    expect(page.text).not.toContain("منتظر تأیید دریافت خریدار");
+    expect(page.text).not.toContain("ثبت سفارش عمومی فعلاً غیرفعال است");
+  });
+
   it("exposes Rina as the V1 marketing assistant and submits drafts with a seller goal and an idempotency key", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
