@@ -13,6 +13,8 @@ const companionHtml = await readFile(new URL("../public/companion.html", import.
 const companionJs = await readFile(new URL("../public/companion.js", import.meta.url), "utf8");
 const sellerPanelCss = await readFile(new URL("../public/rinovyx-seller-panel.css", import.meta.url), "utf8");
 const sellerNavigationJs = await readFile(new URL("../public/rinovyx-seller-navigation.js", import.meta.url), "utf8");
+const marketplaceHtml = await readFile(new URL("../public/marketplace.html", import.meta.url), "utf8");
+const marketplaceJs = await readFile(new URL("../public/marketplace.js", import.meta.url), "utf8");
 const server = createServer((request, response) => {
   const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
   if (pathname === "/companion.js") {
@@ -25,12 +27,17 @@ const server = createServer((request, response) => {
     response.end(sellerPanelCss);
     return;
   }
+  if (pathname === "/marketplace.js") {
+    response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(marketplaceJs);
+    return;
+  }
   if (pathname === "/rinovyx-seller-navigation.js") {
     response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
     response.end(sellerNavigationJs);
     return;
   }
-  const content = pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : html;
+  const content = pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : pathname === "/marketplace" ? marketplaceHtml : html;
   const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" };
   if (pathname === "/companion") {
     headers["referrer-policy"] = "no-referrer";
@@ -1189,7 +1196,89 @@ try {
     await context.close();
   }
 
-  console.log("RINOVYX browser E2E passed: companion Ario/Rina chat, CSRF, safe text rendering, mobile layout, seller workspace, Rina marketing draft generation, sales assistant, commission workflow, isolated platform finance queue, verify/reject UI, CSRF, MFA step-up, permission-denied and responsive RTL states.");
+
+  // Public marketplace catalogue and buyer assistant: public-only data, Persian RTL and mobile layout.
+  {
+    const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
+    const page = await context.newPage();
+    const catalogueRequests = [];
+    const buyerRequests = [];
+    const productId = "00000000-0000-4000-8000-000000000002";
+    await page.route("**/api/public/marketplace/catalogue**", async route => {
+      catalogueRequests.push({ url: route.request().url(), headers: route.request().headers() });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        items: [{ productId, storeSlug: "atelier", storeName: "کارگاه آتلیه", name: "شمع دست‌ساز", description: "شمع معطر", categoryCode: "decor_handicrafts_art", priceMinorUnits: "1200000", currencyCode: "IRR", currencyMinorUnitExponent: 0 }],
+        total: 1, limit: 12, offset: 0, categories: ["decor_handicrafts_art"]
+      }) });
+    });
+    await page.route("**/api/public/marketplace/assistant", async route => {
+      const request = route.request();
+      buyerRequests.push({ method: request.method(), body: request.postDataJSON(), headers: request.headers() });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        reply: "یک شمع دست‌ساز از فروشگاه آتلیه پیدا کردم.",
+        catalogueSearched: true,
+        productsConsidered: 1,
+        products: [{ productId, storeSlug: "atelier", storeName: "کارگاه آتلیه", name: "شمع دست‌ساز", description: "شمع معطر", categoryCode: "decor_handicrafts_art", priceMinorUnits: "1200000", currencyCode: "IRR", currencyMinorUnitExponent: 0 }]
+      }) });
+    });
+    await page.route("**/api/public/marketplace/stores/**/image", route => route.fulfill({ status: 404, body: "" }));
+    await page.goto(origin + "/marketplace");
+    await page.getByRole("heading", { name: "دستیار خرید RINOVYX" }).waitFor();
+    await page.getByRole("heading", { name: "شمع دست‌ساز" }).waitFor();
+    assert.equal(catalogueRequests.length, 1);
+    assert.equal(new URL(catalogueRequests[0].url).searchParams.get("limit"), "12");
+    assert.equal(await page.locator("html").getAttribute("lang"), "fa");
+    assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
+    await page.locator("#buyer-chat-input").fill("یک شمع معطر می‌خوام");
+    await page.locator("#buyer-chat-send").click();
+    await page.getByText("یک شمع دست‌ساز از فروشگاه آتلیه پیدا کردم.", { exact: true }).waitFor();
+    assert.equal(buyerRequests.length, 1);
+    assert.equal(buyerRequests[0].method, "POST");
+    assert.equal(buyerRequests[0].body.message, "یک شمع معطر می‌خوام");
+    assert.equal(Object.hasOwn(buyerRequests[0].body, "tenantId"), false,
+      "buyer assistant requests must not accept or send a tenant selector");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      "marketplace must not overflow a narrow mobile viewport");
+    await context.close();
+  }
+
+  // Seller assistant is read-only; Rina conversation produces a draft-only response.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-rinovyx-e2e", name: "فروشگاه آزمایشی", role: "owner" }
+    ] } });
+    const { page } = test;
+    const conversations = [];
+    await page.route("**/api/marketing/agent/conversation**", async route => {
+      const request = route.request();
+      const body = request.postDataJSON();
+      conversations.push({ url: request.url(), method: request.method(), body, headers: request.headers() });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        status: "completed",
+        reply: body.assistantRole === "seller"
+          ? "فقط پروفایل و کاتالوگ همین فروشگاه را می‌خوانم؛ برای تغییرات از پنل اقدام کن."
+          : "پیشنهاد بازاریابی آماده شد؛ این متن فقط پیش‌نویس است و چیزی منتشر نشده."
+      }) });
+    });
+    await page.goto(origin);
+    await page.locator("#workspace-select").selectOption("tenant-rinovyx-e2e");
+    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator("#seller-assistant-input").fill("چه محصولاتی در فروشگاهم ثبت شده؟");
+    await page.locator("#seller-assistant-form button[type=submit]").click();
+    await page.getByText("فقط پروفایل و کاتالوگ همین فروشگاه را می‌خوانم؛ برای تغییرات از پنل اقدام کن.", { exact: true }).waitFor();
+    await page.locator("#rina-chat-input").fill("برای معرفی محصولم یک متن پیشنهاد بده");
+    await page.locator("#rina-chat-form button[type=submit]").click();
+    await page.getByText("پیشنهاد بازاریابی آماده شد؛ این متن فقط پیش‌نویس است و چیزی منتشر نشده.", { exact: true }).waitFor();
+    assert.equal(conversations.length, 2);
+    assert.equal(conversations[0].body.assistantRole, "seller");
+    assert.equal(conversations[1].body.assistantRole, undefined);
+    assert.ok(conversations.every(item => item.method === "POST" && item.headers["idempotency-key"]),
+      "assistant conversations must use POST and an idempotency key");
+    assert.ok(conversations.every(item => new URL(item.url).searchParams.get("tenantId") === "tenant-rinovyx-e2e"));
+    await test.context.close();
+  }
+
+  console.log("RINOVYX browser E2E passed: marketplace catalogue, buyer assistant, seller read-only assistant, Rina draft-only conversation, companion chat, CSRF, safe text rendering, mobile layout, seller workspace, commission workflow, platform finance controls, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
