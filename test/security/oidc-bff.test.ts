@@ -384,7 +384,7 @@ describe("OIDC-backed Node BFF handlers", () => {
       { redirect: "manual", headers: { cookie: bindingCookie } }
     );
     expect(callback.status).toBe(422);
-    expect(f.database.connect).not.toHaveBeenCalled();
+    expect(f.database.query).not.toHaveBeenCalled();
     expect(f.sessions.create).not.toHaveBeenCalled();
   });
 
