@@ -472,7 +472,7 @@ try {
     await page.goto(origin);
     await page.waitForFunction(() => {
       const select = document.querySelector("#workspace-select");
-      return select instanceof HTMLSelectElement && !select.disabled && select.options.length === 3;
+      return select instanceof HTMLSelectElement && !select.disabled && select.options.length === 2;
     });
     assert.equal(await page.locator("#connection-state").textContent(), "انتخاب فروشگاه");
     assert.equal(test.getDashboardRequests(), 0);
