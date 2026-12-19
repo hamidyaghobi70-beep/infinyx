@@ -629,6 +629,8 @@ try {
     await page.locator("#workspace-select").selectOption("tenant-a");
     await page.getByText("دریافت داشبورد انجام نشد").waitFor();
     assert.equal(await page.locator("#metric-customers").textContent(), "—");
+    assert.equal(await page.locator("#store-profile-form [name=name]").inputValue(), "");
+    assert.equal(await page.locator("#store-profile-form [name=businessDescription]").inputValue(), "");
     assert.doesNotMatch(await page.locator("#upcoming-followups").textContent(), /مشتری فروشگاه ب/u);
     assert.equal(await page.locator("#recent-orders").locator("tr").count(), 1);
 
