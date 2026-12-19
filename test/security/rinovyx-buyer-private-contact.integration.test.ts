@@ -404,6 +404,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(result.rows[0]!.attributed_order_wrapper_runtime_execute).toBe(true);
     expect(result.rows[0]!.legacy_direct_runtime_execute).toBe(false);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/buyer_contact_shared_at IS NOT NULL/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/orders\.status\s+IN\s*\('confirmed',\s*'fulfilled'\)/iu);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/acquisition_class_snapshot = 'seller_owned_channel'/iu);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/acquisition_actor_snapshot = 'seller'/iu);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/acquisition_evidence_id_snapshot IS NOT NULL/iu);
@@ -412,6 +413,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(result.rows[0]!.buyer_contact_read_public_execute).toBe(false);
     expect(result.rows[0]!.buyer_contact_read_runtime_execute).toBe(true);
     expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/buyer_shipping_details_shared_at IS NOT NULL/iu);
+    expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/orders\.status\s+IN\s*\('confirmed',\s*'fulfilled'\)/iu);
     expect(result.rows[0]!.buyer_shipping_read_public_execute).toBe(false);
     expect(result.rows[0]!.buyer_shipping_read_runtime_execute).toBe(true);
   });
