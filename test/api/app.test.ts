@@ -98,6 +98,21 @@ describe("HTTP foundation", () => {
     expect(response.headers["x-powered-by"]).toBeUndefined();
   });
 
+  it("serves the live marketplace client as an external CSP-approved script", async () => {
+    const [page, script] = await Promise.all([
+      request(app).get("/"),
+      request(app).get("/marketplace.js")
+    ]);
+    expect(page.text).toContain('<script src="/marketplace.js" defer></script>');
+    expect(page.text).not.toContain("<script>\n(function()");
+    expect(script.status).toBe(200);
+    expect(script.headers["content-type"]).toContain("javascript");
+    expect(script.headers["cache-control"]).toBe("no-store");
+    expect(script.headers["x-content-type-options"]).toBe("nosniff");
+    expect(() => new Script(script.text)).not.toThrow();
+    expect(script.text).toContain("/api/public/marketplace/catalogue");
+  });
+
   it("serves the seller dashboard separately and provides an explicit marketplace route", async () => {
     const [seller, marketplace] = await Promise.all([
       request(app).get("/seller"),
