@@ -49,11 +49,11 @@ This audit does not delete, drop, archive, or disable repository capabilities. A
 7. **Sale reporting and buyer confirmation**: seller reports product, quantity, gross sale amount and sale time; buyer can optionally confirm. Match records and route discrepancies for review. Clicks, views, inventory reductions and unconfirmed order intents are not proof of a completed sale.
 8. **Commission ledger view**: show exact sale record, commission basis/rate/version, amount due, deadline and dispute path. Keep RINOVYX commission receivable distinct from buyer-to-seller purchase amount.
 9. **24-hour commission obligation and suspension**: calculate deadline from authoritative immutable platform sale-record timestamp defined in seller terms. Confirm payment to RINOVYX separately. If overdue, apply approved public-storefront suspension only after deadline and required notice/record checks; preserve private-panel access and all data. Provide documented good-faith dispute review.
-10. **Seller contact and privacy controls**: show only contact details seller elects to publish/share. If buyer shares private contact in an order intent, obtain clear consent, encrypt and scope access. Never expose another buyer's information.
+10. **Buyer–seller messaging**: add authenticated, text-only conversations inside buyer and seller panels. Start from a published product/storefront and associate the conversation with the seller and relevant product/order intent. Enforce participant and tenant isolation, rate limits, input validation, safe rendering, abuse reporting/blocking and auditable moderation. No attachments, voice/video, payment handling or delivery coordination in V1. Do not reveal private contact details without deliberate sharing. Define retention, deletion/export, privacy notice and staff-access rules before production.
 11. **Rina V1 boundary**: verified-data product copy, title/description suggestions and share-ready text/link. No invented claims, stock, discounts or product attributes. Image enhancement remains deferred unless already safe, reliable and affordable.
 12. **Official logo wiring**: audited repository tree contains official logo standard document but no matching approved logo image asset; `public/demo-icon.svg` is a demo asset and must not be substituted. Keep logo slot neutral until approved asset is added through agreed process.
 13. **Persian UI acceptance**: remove English language switching and English fallback from V1 screens. Preserve RTL, mobile-first layout, approved fonts, balanced colours and friendly microcopy. Technical additions must not turn seller panel into a dense admin console.
-14. **Legal, consent and policy clarity**: state seller responsibility for price, product accuracy, availability, quality, payment collection, delivery, cancellation and refunds. Explain RINOVYX's marketplace role and commission terms without implying platform handles buyer funds or guarantees transactions. Buyer pays the disclosed delivery charge; alternatively, buyer may collect in person. Product payment is due at handover/delivery, directly to seller. Seller must disclose delivery fee/method and obtain buyer's explicit confirmation of total, delivery and payment-on-delivery terms before dispatch. A mere order request is not a completed sale. Define failed-delivery/return shipping-cost responsibility before confirmation; do not promise sellers that RINOVYX will recover those costs.
+14. **Legal, consent and policy clarity**: state seller responsibility for price, product accuracy, availability, quality, payment collection, delivery, cancellation and refunds. Explain RINOVYX's marketplace role and commission terms without implying platform handles buyer funds or guarantees transactions. Buyer and seller directly agree on delivery cost/method, collection, payment method/timing and cancellation/return terms; no single arrangement is mandatory. RINOVYX does not collect funds, book delivery, coordinate handover or mediate transaction disputes. A mere order request or chat message is not a completed sale.
 15. **Tests and release evidence**: unit/API/database tests for tenant isolation, product visibility, stock concurrency, order-intent idempotency, consent/privacy, commission calculations, sale discrepancy handling, suspension and recovery. CI must pass on final PR head. This audit does not authorize production migrations, merge or deployment.
 
 ## 3. V1 exclusions — retain for future versions
@@ -91,7 +91,7 @@ These items are **not deleted**. Keep code, schema, migrations, docs and histori
 2. Older V1 contracts describe mediated checkout, buyer receipt upload, independent payment review and seller settlement. Current decision is direct buyer-to-seller payment and seller fulfilment. Treat migration 079 and direct-settlement policy as current boundary; do not accidentally re-enable retired buyer-payment review flows.
 3. The 24-hour obligation is a payment owed by seller to RINOVYX, not buyer purchase settlement and not seller payout. UI, ledger names, due-time calculation and suspension must reflect this.
 4. A sale intent/order request is not automatically a completed sale. Define seller sale-reporting event and evidence before commission assessment. Buyer confirmation is corroborating evidence, not an automatic substitute for seller report or documented review.
-5. PR #333 currently contains a static visual shell and demo placeholders, not a live catalogue or end-to-end marketplace. Keep draft until real data, approved logo asset, acceptance tests and integration boundaries are ready.
+5. PR #333 currently contains a static visual shell and demo placeholders, not a live catalogue or end-to-end marketplace. Keep draft until real data, approved logo asset, acceptance tests and integration boundaries are ready.\n6. The previous delivery addendum imposed buyer-paid shipping and payment-on-delivery. This is superseded: buyer and seller freely agree on delivery/collection and payment arrangements. The previous policy's fixed payment-at-handover and buyer-paid shipping rules must not be treated as V1 requirements.
 
 ## 6. Safe implementation sequence
 
@@ -141,14 +141,18 @@ The prior CI run also reported:
 A fresh CI result for the corrected commit has not yet been observed. Do not mark the PR green until CI runs against the latest head and completes.
 
 
-## 8. Delivery and collection policy addendum — 2026-12-19
+## 8. Delivery, collection and messaging policy addendum — 2026-12-19
 
-V1 transaction terms now explicitly require:
-- Delivery/shipping cost is borne by the buyer and must be disclosed before the buyer confirms.
-- Buyer may choose agreed in-person collection instead of delivery.
-- Product payment is made directly to the seller at delivery/handover; the disclosed delivery fee is paid by the buyer at delivery under the seller/carrier arrangement. RINOVYX never collects these funds.
-- Seller confirms availability, total amount, delivery fee/method, expected delivery window and payment-on-delivery terms with the buyer before dispatch. No dispatch based solely on an unconfirmed order request.
-- Seller records the completed handover and receipt of payment; buyer confirmation may corroborate the report.
-- Failed delivery, refusal, non-response and return-shipping costs must be allocated transparently in terms accepted before dispatch. RINOVYX does not guarantee recovery of shipping charges.
+V1 transaction terms are now:
+- Buyer and seller directly agree on shipping or in-person collection, delivery cost, payment method/timing, delivery timing and cancellation/return conditions.
+- No fixed rule requires buyer-paid shipping or payment on delivery.
+- RINOVYX does not collect or process money, book carriers, coordinate delivery/collection, guarantee payment or mediate transaction disputes.
+- A message or order request is not a completed sale; sale reporting and commission evidence remain separate.
 
-**Risk note:** payment on delivery does not eliminate seller exposure. If a buyer refuses or cannot be reached after dispatch, the seller may still incur outbound or return-carrier charges. The seller-facing workflow and buyer terms must surface this risk before dispatch; do not imply that buyer responsibility alone guarantees collection of those costs.
+V1 messaging direction:
+- Provide authenticated, text-only buyer–seller conversations inside the buyer and seller panels.
+- Let the buyer initiate a conversation from a published product/storefront; associate it with the relevant seller and product/order intent where applicable.
+- Keep messages private to participants; enforce tenant/participant authorization, rate limits, validation, safe rendering, abuse reporting/blocking and auditable moderation.
+- No attachments, calls, payment features or logistics coordination in V1. Define retention, deletion/export, privacy notice and staff access before production.
+
+**Implementation status:** these are product requirements, not evidence that the messaging service or UI already exists. Inspect and reuse existing identity, authorization, notification and messaging foundations before designing new schema or routes.
