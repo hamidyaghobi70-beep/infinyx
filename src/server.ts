@@ -60,13 +60,16 @@ try {
     );
     const marketingAnalyticsCapability = createRinovyxMarketingAnalyticsCapability();
     const marketingRecoveryCapability = createRinovyxMarketingRecoveryCapability();
-    const rinaConversationCapability = config.RINOVYX_RINA_CONVERSATION_ENABLED
-      ? createRinovyxRinaConversationCapability(createRinovyxOpenAiCompatibleRinaProvider({
+    const rinaProvider = config.RINOVYX_RINA_CONVERSATION_ENABLED
+      ? createRinovyxOpenAiCompatibleRinaProvider({
           baseUrl: requiredRuntimeValue(config.RINOVYX_RINA_PROVIDER_BASE_URL, "RINOVYX_RINA_PROVIDER_BASE_URL"),
           apiKey: requiredRuntimeValue(config.RINOVYX_RINA_PROVIDER_API_KEY, "RINOVYX_RINA_PROVIDER_API_KEY"),
           model: requiredRuntimeValue(config.RINOVYX_RINA_PROVIDER_MODEL, "RINOVYX_RINA_PROVIDER_MODEL"),
           timeoutMs: config.RINOVYX_RINA_PROVIDER_TIMEOUT_MS
-        }))
+        })
+      : undefined;
+    const rinaConversationCapability = rinaProvider
+      ? createRinovyxRinaConversationCapability(rinaProvider)
       : undefined;
     apiApp = await createRinovyxAuthenticatedApiApp({
       pool,
@@ -105,7 +108,8 @@ try {
       marketingAgentCapability: marketingAgentCapability.port,
       marketingAnalyticsCapability: marketingAnalyticsCapability.port,
       marketingRecoveryCapability: marketingRecoveryCapability.port,
-      ...(rinaConversationCapability ? { rinaConversationCapability: rinaConversationCapability.port } : {})
+      ...(rinaConversationCapability ? { rinaConversationCapability: rinaConversationCapability.port } : {}),
+      ...(rinaProvider ? { buyerAssistantProvider: rinaProvider } : {})
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the
