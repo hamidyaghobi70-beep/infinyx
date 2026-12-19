@@ -47,7 +47,10 @@ describe("RINOVYX public buyer assistant route", () => {
       query: vi.fn().mockResolvedValue({
         rows: [{
           catalogue: {
-            items: [{ productId: "public-1" }, { productId: "public-2" }],
+            items: [
+        { productId: "11111111-1111-4111-8111-111111111111", name: "کیف چرمی", description: "چرم طبیعی", categoryCode: "bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم" },
+        { productId: "22222222-2222-4222-8222-222222222222", name: "کیف دستی", description: null, categoryCode: "bags_shoes", priceMinorUnits: "950000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "bag-house", storeName: "خانه کیف" }
+      ],
             total: 2,
             categories: ["bags_shoes"],
             limit: 8,
@@ -70,7 +73,11 @@ describe("RINOVYX public buyer assistant route", () => {
     expect(response.body).toEqual({
       reply: "دو محصول منتشرشده پیدا شد.",
       productsConsidered: 2,
-      catalogueSearched: true
+      catalogueSearched: true,
+      products: [
+        { productId: "11111111-1111-4111-8111-111111111111", name: "کیف چرمی", description: "چرم طبیعی", categoryCode: "bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم" },
+        { productId: "22222222-2222-4222-8222-222222222222", name: "کیف دستی", description: null, categoryCode: "bags_shoes", priceMinorUnits: "950000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "bag-house", storeName: "خانه کیف" }
+      ]
     });
     expect(pool.query).toHaveBeenCalledWith(
       "SELECT public.rinovyx_get_public_marketplace_catalogue($1, $2, $3, $4) AS catalogue",
