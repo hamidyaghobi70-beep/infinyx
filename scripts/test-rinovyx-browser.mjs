@@ -761,7 +761,8 @@ try {
     ] } });
     await test.page.goto(origin);
     await test.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
-    await test.page.locator("#product-list").waitFor();
+    await test.page.locator("#seller-primary-nav a[href=\"#product-workflow\"]").click();
+    await test.page.locator("#product-list").waitFor({ state: "visible" });
     assert.equal(await test.page.locator("#product-submit").isDisabled(), true);
     assert.equal(await test.page.locator("#customer-form button[type=submit]").isDisabled(), true);
     assert.equal(await test.page.locator("#followup-form button[type=submit]").isDisabled(), true);
