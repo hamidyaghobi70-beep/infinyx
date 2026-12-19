@@ -92,8 +92,11 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain("بازارچه");
     expect(response.text).toContain("بازارچه آنلاین برای کسب‌وکارهای کوچک و خانگی");
     expect(response.text).toContain("/assets/rinovyx-official-logo.webp");
-    expect(response.text).toContain("عنوان و توضیحات جذاب‌تر");
-    expect(response.text).toContain("امکانات پیشرفته و ویرایش هوشمند عکس برای نسخه‌های بعدی");
+    expect(response.text).toContain("مربا و خوراکی خونگی");
+    expect(response.text).toContain("شیرینی و نون خونگی");
+    expect(response.text).toContain("منم می‌خوام یه غرفه داشته باشم");
+    expect(response.text).toContain("یه عنوان و متن خوشگل‌تر");
+    expect(response.text).toContain("متن رو خودت می‌بینی و هر وقت خواستی");
     expect(response.text).not.toContain("عکس محصولتو مرتب و خوش‌رنگ می‌کنه");
     expect(response.text).toContain('href="/seller"');
     expect(response.text).not.toContain("قیمت ساختگی");
