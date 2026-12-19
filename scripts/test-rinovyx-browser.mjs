@@ -489,7 +489,7 @@ try {
     assert.equal(await page.locator("#recorded-totals").textContent(), "USD 1234.56");
     assert.match(await page.locator("#recent-orders").textContent(), /39\.90/u);
     assert.match(await page.locator("#upcoming-followups").textContent(), /مشتری فروشگاه ب/u);
-    await page.locator("#commission-statement-list").getByText("در انتظار تسویه").waitFor();
+    await page.locator("#commission-statement-list .mvp-row").filter({ hasText: "بسته‌شده و در انتظار تسویه" }).waitFor({ state: "visible" });
     assert.match(await page.locator("#commission-statement-list").textContent(), /125000 IRR/u);
     await page.locator("#commission-statement-list").getByRole("button", { name: "ثبت درخواست بررسی واریز" }).click();
     await page.locator("#commission-payment-form-container").getByText(/مبلغ دقیق قابل پرداخت/u).waitFor();
