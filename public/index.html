@@ -1593,7 +1593,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     cell.colSpan = 4; cell.className = "empty";
     cell.textContent = "برای نمایش سفارش‌ها، داده معتبر داشبورد لازم است.";
     row.append(cell); $("recent-orders").append(row);
-    ["product-status","customer-status","followup-status","order-status","order-case-status"].forEach(id => setFormStatus(id, ""));
+    ["product-status","customer-status","followup-status","order-status","order-case-status","store-profile-status"].forEach(id => setFormStatus(id, ""));
     if($("order-case-panel"))$("order-case-panel").hidden=true;
     renderMvpData();
     currentMarketingPlan=null;
