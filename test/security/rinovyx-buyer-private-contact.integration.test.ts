@@ -173,7 +173,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     }
   });
 
-  it("withholds storefront buyer contact when acquisition provenance is unknown", async () => {
+  it("withholds buyer contact when acquisition provenance is unknown", async () => {
     const tenantId = `buyer-contact-provenance-${randomUUID()}`;
     const customerId = randomUUID();
     const orderId = randomUUID();
@@ -220,12 +220,8 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
           "SELECT public.rinovyx_get_storefront_buyer_shipping_details_ciphertext($1, $2::uuid) AS shipping",
           [tenantId, orderId]
         );
-        expect(shipping.rows[0]!.shipping).toMatchObject({
-          name: expect.stringMatching(/^v1\./u),
-          phone: expect.stringMatching(/^v1\./u),
-          address: expect.stringMatching(/^v1\./u),
-          postalCode: expect.stringMatching(/^v1\./u)
-        });
+        // Unknown-provenance orders cannot expose either buyer contact or shipping details.
+        expect(shipping.rows[0]!.shipping).toBeNull();
         await client.query("COMMIT");
       } catch (error) {
         await client.query("ROLLBACK");
