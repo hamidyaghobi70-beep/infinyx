@@ -24,6 +24,7 @@ export interface RinovyxOrderRecord {
   readonly confirmed_at: Date | string | null;
   readonly fulfilled_at: Date | string | null;
   readonly buyer_received_at?: Date | string | null;
+  readonly payment_receipt_recorded?: boolean;
   readonly cancelled_at: Date | string | null;
   readonly created_at: Date | string;
   readonly updated_at: Date | string;
@@ -123,6 +124,9 @@ export function createRinovyxOrderReadCapability(): {
                 orders.currency_minor_unit_exponent, orders.subtotal_minor_units::text,
                 financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
                 orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.buyer_received_at,
+                EXISTS (SELECT 1 FROM public.rinovyx_order_payment_receipts payment_receipt
+                         WHERE payment_receipt.tenant_id = orders.tenant_id
+                           AND payment_receipt.order_id = orders.order_id) AS payment_receipt_recorded,
                 orders.cancelled_at, orders.created_at, orders.updated_at
            FROM orders
            LEFT JOIN rinovyx_order_financial_snapshots AS financial_snapshot
