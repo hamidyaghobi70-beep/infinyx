@@ -1000,7 +1000,8 @@ try {
     await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     await page.locator(".seller-nav-group").first().waitFor();
     assert.equal(await page.locator(".seller-nav-group").count(), 5);
-    await page.locator("#seller-account-settings").waitFor();
+    await page.locator("#seller-primary-nav a[href=\"#seller-account-settings\"]").click();
+    await page.locator("#seller-account-settings").waitFor({ state: "visible" });
     assert.equal(await page.locator("#seller-profile-form").count(), 1);
     assert.equal(await page.locator("#seller-members-list").count(), 1);
     assert.ok(await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /محصولات/ }).count());
