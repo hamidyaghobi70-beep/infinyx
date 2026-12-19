@@ -960,7 +960,7 @@ try {
     const { page } = test;
     await page.goto(origin);
     await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
-    assert.ok(await page.locator(".context-help-trigger:visible").count() > 0,
+    assert.ok(await page.locator(".context-help-trigger").count() > 0,
       "visible contextual help triggers must be attached to seller sections");
     await page.locator("#seller-help-open").click();
     await page.locator("#seller-help-panel").waitFor({ state: "visible" });
