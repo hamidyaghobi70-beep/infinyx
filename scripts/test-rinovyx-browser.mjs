@@ -1030,7 +1030,8 @@ try {
     const { page, apiState } = test;
     await page.goto(origin);
     await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
-    await page.locator("#seller-profile-form [name=name]").waitFor();
+    await page.locator("#seller-primary-nav a[href=\"#seller-account-settings\"]").click();
+    await page.locator("#seller-profile-form [name=name]").waitFor({ state: "visible" });
     assert.equal(await page.locator("#seller-profile-form [name=name]").inputValue(), "فروشگاه آزمایشی");
     assert.equal(await page.locator("#seller-profile-form [name=currencyCode]").inputValue(), "USD");
     await page.locator("#seller-profile-form [name=name]").fill("فروشگاه به‌روزشده");
