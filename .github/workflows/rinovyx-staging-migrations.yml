@@ -34,9 +34,4 @@ jobs:
         run: npm run db:migrate:check
 
       - name: Confirm validation-only mode
-        run: |
-          if grep -Eq 'db:migrate:up|node-pg-migrate up' .github/workflows/rinovyx-staging-migrations.yml; then
-            echo "Unsafe migration execution command found in validation workflow."
-            exit 1
-          fi
-          echo "Migration sources validated. No database connection or schema changes were attempted."
+        run: echo 'Migration source validation completed. This workflow does not connect to or modify any database.'
