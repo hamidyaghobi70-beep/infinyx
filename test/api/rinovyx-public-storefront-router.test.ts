@@ -17,6 +17,48 @@ describe("RINOVYX public storefront host routing", () => {
     vi.restoreAllMocks();
   });
 
+  it("renders a canonical product detail page only for a product in a published storefront", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const productId = "00000000-0000-4000-8000-000000000002";
+    const storefront = {
+      slug: "atelier",
+      name: "Atelier",
+      businessDescription: "Handmade products",
+      currencyCode: "IRR",
+      currencyMinorUnitExponent: 0,
+      products: [
+        { productId, name: "Handmade item", description: "Local craft", priceMinorUnits: "1200000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+        { productId: "00000000-0000-4000-8000-000000000003", name: "Second item", description: "Another craft", priceMinorUnits: "900000", currencyCode: "IRR", currencyMinorUnitExponent: 0 }
+      ]
+    };
+    const query = vi.fn().mockResolvedValue({ rows: [{ storefront }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .get("/products/" + productId)
+      .set("Host", "atelier.rinovyx.ir");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.text).toContain("<title>Handmade item | Atelier</title>");
+    expect(response.text).toContain("Handmade item");
+    expect(response.text).toContain("Local craft");
+    expect(response.text).toContain('href="/">← برگشت به فروشگاه</a>');
+    expect(response.text).not.toContain("Second item");
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_get_public_storefront($1) AS storefront",
+      ["atelier"]
+    );
+
+    const missing = await request(app)
+      .get("/products/00000000-0000-4000-8000-000000000004")
+      .set("Host", "atelier.rinovyx.ir");
+    expect(missing.status).toBe(404);
+    expect(missing.text).toContain("در حال حاضر منتشر نشده");
+  });
+
   it("renders products with explicit direct buyer-to-seller payment disclosure", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const storefront = {
