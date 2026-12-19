@@ -30,7 +30,7 @@ describe("RINOVYX public storefront host routing", () => {
       currencyCode: "IRR",
       currencyMinorUnitExponent: 0,
       products: [
-        { productId, name: "Handmade item", description: "Local craft", priceMinorUnits: "1200000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+        { productId, name: "Handmade item", description: "Local craft", categoryCode: "home_kitchen", priceMinorUnits: "1200000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
         { productId: "00000000-0000-4000-8000-000000000003", name: "Second item", description: "Another craft", priceMinorUnits: "900000", currencyCode: "IRR", currencyMinorUnitExponent: 0 }
       ]
     };
@@ -55,6 +55,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).not.toContain('href="https://atelier.example.com"');
     expect(response.text).toContain("Handmade item");
     expect(response.text).toContain("Local craft");
+    expect(response.text).toContain("خانه و آشپزخانه");
     expect(response.text).toContain('class="detail-nav"');
     expect(response.text).not.toContain("Second item");
     expect(query).toHaveBeenCalledWith(
