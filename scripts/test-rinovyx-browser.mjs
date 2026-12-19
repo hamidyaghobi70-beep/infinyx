@@ -470,8 +470,11 @@ try {
     ] } });
     const { page } = test;
     await page.goto(origin);
-    await page.getByText("یک فروشگاهت رو انتخاب کن").waitFor();
-    assert.equal(await page.locator("#workspace-select").isEnabled(), true);
+    await page.waitForFunction(() => {
+      const select = document.querySelector("#workspace-select");
+      return select instanceof HTMLSelectElement && !select.disabled && select.options.length === 3;
+    });
+    assert.equal(await page.locator("#connection-state").textContent(), "انتخاب فروشگاه");
     assert.equal(test.getDashboardRequests(), 0);
     await page.locator("#workspace-select").selectOption("tenant-b");
     await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
