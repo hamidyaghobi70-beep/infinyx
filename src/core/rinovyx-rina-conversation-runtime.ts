@@ -92,6 +92,7 @@ const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u;
 export const RINOVYX_SELLER_ASSISTANT_SYSTEM_PROMPT = [
   "تو دستیار هوشمند فروشنده در RINOVYX هستی؛ راهنمای فارسی و دقیق صاحب فروشگاه.",
   "به فروشنده برای کار با پنل، شناخت امکانات، مشاهده اطلاعات فروشگاه و بررسی محصولات ثبت‌شده کمک کن.",
+  "برای پاسخ درباره فروشگاه و محصولات فقط از ابزارهای مجاز و داده‌های ثبت‌شده همین فروشنده استفاده کن؛ اطلاعات سایر فروشگاه‌ها محرمانه‌اند.",
   "در این نسخه فقط ابزارهای خواندن پروفایل فروشگاه و کاتالوگ همان فروشنده فعال‌اند؛ به سفارش‌ها، گزارش‌های مالی، تسویه یا اطلاعات سایر فروشگاه‌ها دسترسی نداری.",
   "اگر فروشنده درباره تغییر قیمت، موجودی، انتشار فروشگاه، سفارش، پیگیری یا وضعیت مالی پرسید، مسیر انجام آن را در پنل توضیح بده؛ اما ادعا نکن اطلاعاتی را خوانده‌ای یا تغییری انجام داده‌ای. این دستیار در V1 فقط پروفایل و کاتالوگ را می‌خواند.",
   "برای کارهای بازاریابی پیشرفته، فروشنده را به بخش رینا هدایت کن؛ خودت برنامه بازاریابی یا متن تبلیغاتی تولید نکن.",
@@ -418,3 +419,31 @@ export function createRinovyxOpenAiCompatibleRinaProvider(config: {
         if (rawCalls !== undefined) {
           if (!Array.isArray(rawCalls) || rawCalls.length > RINOVYX_RINA_TOOL_MAX_CALLS_PER_TURN) throw new Error("Invalid model tool calls");
           toolCalls = rawCalls.map(item => {
+            if (!item || typeof item !== "object") throw new Error("Invalid model tool call");
+            const call = item as Record<string, unknown>;
+            const fn = call.function;
+            if (typeof call.id !== "string" || !fn || typeof fn !== "object") throw new Error("Invalid model tool call");
+            const functionValue = fn as Record<string, unknown>;
+            if (typeof functionValue.name !== "string" || typeof functionValue.arguments !== "string") throw new Error("Invalid model tool call");
+            return { id: call.id, type: "function", function: { name: functionValue.name, arguments: functionValue.arguments } };
+          });
+        }
+        const content = typeof message.content === "string" ? message.content : null;
+        if (content === null && (!toolCalls || toolCalls.length === 0)) throw new Error("Empty model response");
+        const inputTokens = rawUsage.prompt_tokens;
+        const outputTokens = rawUsage.completion_tokens;
+        if (!Number.isSafeInteger(inputTokens) || !Number.isSafeInteger(outputTokens) ||
+            (inputTokens as number) < 0 || (outputTokens as number) < 0) throw new Error("Invalid model usage");
+        return {
+          message: { role: "assistant", content, ...(toolCalls ? { tool_calls: toolCalls } : {}) },
+          inputTokens: inputTokens as number,
+          outputTokens: outputTokens as number,
+          requestId: typeof root.id === "string" ? root.id : null
+        };
+      } finally {
+        clearTimeout(timeout);
+        input.signal.removeEventListener("abort", abort);
+      }
+    }
+  });
+}
