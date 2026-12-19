@@ -450,6 +450,9 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             <p class="form-status" id="commission-policy-status" role="status"></p>
             <button class="action-button" type="button" id="commission-policy-accept" disabled>پذیرش شرایط کمیسیون</button>
           </article>
+          <h3>سررسید کمیسیون هر فروش</h3>
+          <p class="panel-sub">مهلت پرداخت کمیسیون به رینوویکس از زمان ثبت گزارش دریافت وجه فروشنده، ۲۴ ساعت است. رسیدن سررسید به‌تنهایی اثبات عدم پرداخت نیست و باعث تعلیق خودکار فروشگاه نمی‌شود؛ بررسی و پیگیری طبق روال مالی انجام می‌شود.</p>
+          <div class="mvp-list" id="commission-receivable-list"><div class="empty"><strong>در انتظار دریافت اطلاعات</strong><span>سررسید هر فروش پس از ثبت گزارش فروشنده نمایش داده می‌شود.</span></div></div>
           <div class="mvp-list" id="commission-statement-list"><div class="empty"><strong>در انتظار انتخاب فروشگاه</strong><span>پس از دریافت اطلاعات معتبر، صورتحساب‌ها نمایش داده می‌شوند.</span></div></div>
           <p class="form-status" id="commission-statement-status" role="status"></p>
           <div id="commission-payment-form-container" hidden>
@@ -727,6 +730,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       commissionPolicy=policyResponse.policy??null;
       renderMvpData();
       void loadCommissionStatements(tenantId,generation);
+      void loadCommissionReceivables(tenantId,generation);
     } catch {
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
       products=[];customers=[];followUps=[];orders=[];storefront=null;storeProfile=null;commissionPolicy=null;renderMvpData();
@@ -783,6 +787,36 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       setFormStatus("commission-statement-status","بارگذاری صورتحساب انجام نشد؛ پس از تکمیل زیرساخت پایگاه داده دوباره بررسی می‌شود.","error");
     }
   }
+  async function loadCommissionReceivables(tenantId,generation) {
+    const list=$("commission-receivable-list");
+    try {
+      const result=await api("/commission/receivables?tenantId="+encodeURIComponent(tenantId));
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
+      const receivables=Array.isArray(result.receivables)?result.receivables:[];
+      list.textContent="";
+      if(!receivables.length)showEmpty(list,"تعهد کمیسیونی ثبت نشده است","پس از ثبت گزارش دریافت وجه فروشنده و محاسبه کمیسیون، سررسید هر فروش اینجا نمایش داده می‌شود.");
+      const dateText=value=>{
+        const timestamp=Date.parse(String(value??""));
+        return Number.isFinite(timestamp)
+          ?new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date(timestamp))
+          :"—";
+      };
+      receivables.forEach(item=>{
+        const amount=formatCommissionMinorUnits(item.commission_minor_units,item.currency_minor_unit_exponent);
+        const currency=String(item.currency_code||"");
+        const order=String(item.order_id||"");
+        makeRow(list,"پورسانت ثبت‌شده",
+          "سفارش "+(order?order.slice(0,8):"—")+" · مبلغ کمیسیون "+amount+" "+currency+
+          " · ثبت گزارش فروشنده: "+dateText(item.seller_receipt_recorded_at)+
+          " · سررسید ۲۴ ساعته: "+dateText(item.due_at),[]);
+      });
+    } catch {
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
+      list.textContent="";
+      showEmpty(list,"سررسید کمیسیون در دسترس نیست","اطلاعات سررسید از سرویس امن مالی دریافت نشد؛ بعداً دوباره بررسی کن.");
+    }
+  }
+
   $("commission-payment-cancel").addEventListener("click",()=>{
     activeCommissionSubmission=null;
     $("commission-payment-form-container").hidden=true;
