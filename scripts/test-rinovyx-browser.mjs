@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 const playwrightModule = process.env.PLAYWRIGHT_MODULE_PATH ?? "playwright";
 const { chromium } = require(playwrightModule);
 
-const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const html = await readFile(new URL("../public/seller-room.html", import.meta.url), "utf8");
 const financeHtml = await readFile(new URL("../public/platform-finance.html", import.meta.url), "utf8");
 const companionHtml = await readFile(new URL("../public/companion.html", import.meta.url), "utf8");
 const companionJs = await readFile(new URL("../public/companion.js", import.meta.url), "utf8");
