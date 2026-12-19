@@ -36,7 +36,7 @@
     if(value!==undefined)item.textContent=value;
     return item;
   }
-  function price(item){
+  function fallbackEmoji(category){\n    var icons={food_home_made:"🍯",decor_handicrafts_art:"🕯️",apparel_bags_shoes:"👜",jewelry_accessories:"💍",cosmetics_personal_care:"🧼",home_kitchen:"🍽️",toys_children:"🧸",books_stationery_cultural:"📚",tools_equipment_parts:"🧰",mobile_computer_electronics:"🎧"};\n    return icons[category]||"🎁";\n  }\n  function price(item){
     try{
       var minor=BigInt(item.priceMinorUnits||"0");
       var exponent=Number(item.currencyMinorUnitExponent||0);
@@ -81,7 +81,7 @@
         image.src="/api/public/marketplace/stores/"+encodeURIComponent(item.storeSlug)+"/products/"+encodeURIComponent(item.productId)+"/image";
         image.alt=item.name||"تصویر محصول";
         image.loading="lazy";image.decoding="async";
-        image.addEventListener("error",function(){image.remove();photo.appendChild(node("span","photo-fallback","🛍️"));},{once:true});
+        image.addEventListener("error",function(){image.remove();photo.appendChild(node("span","photo-fallback",fallbackEmoji(item.categoryCode)));},{once:true});
         photo.appendChild(image);
       }else{
         photo.appendChild(node("span","photo-fallback","🛍️"));
@@ -90,7 +90,7 @@
       var body=node("div","pbody");
       body.appendChild(node("h3","",item.name||"محصول"));
       if(typeof item.description==="string"&&item.description.trim())body.appendChild(node("p","product-description",item.description));
-      body.appendChild(node("span","store","از فروشگاه "+(item.storeName||"فروشنده")));
+      body.appendChild(node("span","store","از غرفهٔ "+(item.storeName||"فروشنده")));
       var line=node("div","price");
       line.appendChild(node("b","",price(item)));
       line.appendChild(node("small","","جزئیات و خرید"));
@@ -207,7 +207,7 @@
             var body=node("div","buyer-chat-product-body");
             body.appendChild(node("b","",String(item.name||"محصول")));
             if(typeof item.description==="string"&&item.description.trim())body.appendChild(node("p","product-description",item.description));
-            body.appendChild(node("small","","از فروشگاه "+String(item.storeName||"فروشنده")));
+            body.appendChild(node("small","","از غرفهٔ "+String(item.storeName||"فروشنده")));
             if(typeof item.categoryCode==="string"&&item.categoryCode)body.appendChild(node("small","","دسته‌بندی: "+(categoryLabels[item.categoryCode]||"سایر دسته‌ها")));
             body.appendChild(node("strong","",price(item)));
             var link=node("a","more","بزن بریم ببینیم ←");
@@ -222,8 +222,8 @@
         buyerHistory=buyerHistory.slice(-8);
         buyerInput.value="";
         buyerStatus.textContent=data.catalogueSearched
-          ?"بر اساس "+String(data.productsConsidered||0)+" محصول منتشرشدهٔ بازارچه پاسخ داده شد."
-          :"برای دقیق‌ترشدن پیشنهاد، می‌تونی جزئیات بیشتری بگی.";
+          ?"بر اساس "+String(data.productsConsidered||0)+" تا محصول رو گشتم و این پیشنهادها رو پیدا کردم."
+          :"اگه رنگ یا قیمت خاصی مدنظرته، بگو تا بهتر بگردم.";
       }).catch(function(error){
         buyerStatus.textContent=error&&error.message==="rate_limited"
           ?"یه کم تندتند پرسیدی! چند لحظه صبر کن و دوباره بپرس."
