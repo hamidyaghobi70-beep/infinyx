@@ -11,6 +11,15 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain('src="/rinovyx-seller-navigation.js"');
   });
 
+  it("serves the official RINOVYX logo as a same-origin WebP asset", async () => {
+    const response = await request(app).get("/assets/rinovyx-official-logo.webp");
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("image/webp");
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(Buffer.isBuffer(response.body)).toBe(true);
+    expect(response.body.byteLength).toBeGreaterThan(100);
+  });
+
   it("serves the premium RTL design stylesheet with safe response headers", async () => {
     const response = await request(app).get("/rinovyx-seller-panel.css");
     expect(response.status).toBe(200);
