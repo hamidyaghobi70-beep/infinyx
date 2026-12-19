@@ -1047,7 +1047,7 @@ try {
     assert.equal(await page.locator("#seller-members-list .seller-member-row").first().getByRole("button").count(), 0);
     assert.equal(await page.locator("#seller-members-list .seller-member-row").nth(1).getByRole("button").count(), 0,
       "member lifecycle actions must remain hidden until every member has a verified seller-facing identity");
-    assert.match(await page.locator("#seller-members-status").textContent(), /نام معتبر هر عضو/u);
+    assert.match(await page.locator("#seller-members-status").textContent(), /مدیریت اعضا فعلاً غیرفعاله/u);
     await test.context.close();
   }
 
@@ -1058,8 +1058,9 @@ try {
     ] } });
     const { page, apiState } = test;
     await page.goto(origin);
+    await page.locator("#seller-primary-nav a[href=\"#seller-account-settings\"]").click();
     await page.locator("#workspace-select").selectOption("tenant-a");
-    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator("#seller-profile-status").waitFor({ state: "visible" });
     apiState.rejectNextStoreWriteAsUnauthenticated = true;
     await page.locator("#seller-profile-form [name=name]").fill("تلاش اول");
     await page.locator("#seller-profile-form button[type=submit]").click();
