@@ -10,7 +10,7 @@ Seller storefront creation and the core seller panel are free in V1. Optional pa
 
 ## Seller storefront link distribution requirement
 
-Each seller receives a unique public storefront link. Seller onboarding and the private panel must explain how to copy and share it. Sellers are expected to place the link in their Instagram bio and other relevant social profiles or business channels, and to promote it in stories, posts, reels, or equivalent formats.
+Each seller should create and use a trackable store growth link with the `seller_social` channel for their Instagram bio and other relevant social profiles or business channels, and promote that same tracked link in stories, posts, reels, or equivalent formats. The plain storefront URL remains available for direct navigation, but it does not by itself establish trusted seller-owned referral provenance. Seller onboarding and the private panel must distinguish the two links and explain which one to share.
 
 RINOVYX provides the storefront, product display, shareable URL, marketplace discovery, and Rina's ready-to-share marketing text. Sellers are expected to use these tools to direct their existing audience to their own RINOVYX storefront. The platform must not promise guaranteed traffic or sales, and it must not publish social content automatically in V1.
 
