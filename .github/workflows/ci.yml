@@ -199,6 +199,49 @@ jobs:
           NODE
       - name: Apply PostgreSQL security migrations
         run: npm run db:migrate:up
+      - name: Verify public marketplace catalogue SQL boundary
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+          const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+          try {
+            const result = await pool.query(
+              'SELECT public.rinovyx_get_public_marketplace_catalogue($1, $2, $3, $4) AS catalogue',
+              [null, null, 24, 0]
+            );
+            const catalogue = result.rows[0]?.catalogue;
+            if (!catalogue || !Array.isArray(catalogue.items) ||
+                !Array.isArray(catalogue.categories) ||
+                !Number.isInteger(catalogue.total) ||
+                catalogue.limit !== 24 || catalogue.offset !== 0) {
+              throw new Error('Public marketplace catalogue returned an invalid projection.');
+            }
+            const grants = await pool.query(`
+              SELECT
+                has_function_privilege(
+                  'infinyx_app',
+                  'public.rinovyx_get_public_marketplace_catalogue(text, text, integer, integer)',
+                  'EXECUTE'
+                ) AS app_can_read_catalogue
+            `);
+            if (grants.rows[0]?.app_can_read_catalogue !== true) {
+              throw new Error('Runtime role cannot execute the public marketplace catalogue function.');
+            }
+            let rejectedBounds = false;
+            try {
+              await pool.query(
+                'SELECT public.rinovyx_get_public_marketplace_catalogue($1, $2, $3, $4)',
+                [null, null, 0, 0]
+              );
+            } catch (error) {
+              rejectedBounds = error.code === '22023';
+            }
+            if (!rejectedBounds) throw new Error('Catalogue SQL did not reject an invalid page size.');
+            console.log('Public marketplace catalogue SQL, projection, runtime grant and bounds verified.');
+          } finally {
+            await pool.end();
+          }
+          NODE
       - name: Verify migration-time runtime helper grants
         run: |
           node --input-type=module <<'NODE'
