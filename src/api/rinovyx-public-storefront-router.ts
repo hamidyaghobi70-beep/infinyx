@@ -179,7 +179,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         ? `<img class="product-image" src="/api/public/storefront/products/${productId}/image" alt="${escapeHtml(product.name)}" loading="lazy" decoding="async">`
         : "";
       const productLink = productId && !selectedProductId ? `<a class="product-open" href="/products/${productId}">دیدن جزئیات محصول</a>` : "";
-      const category = typeof product.categoryCode === "string" ? categoryLabels[product.categoryCode] : null;
+      const category = typeof product.categoryCode === "string" && Object.hasOwn(categoryLabels, product.categoryCode) ? categoryLabels[product.categoryCode] : null;
       return `<article class="product" id="product-${escapeHtml(product.productId)}" data-search="${escapeHtml(String(product.name ?? "") + " " + String(product.description ?? "") + " " + String(category ?? ""))}">${image}${category ? `<span class="product-category">${escapeHtml(category)}</span>` : ""}<h2>${escapeHtml(product.name)}</h2><p>${escapeHtml(product.description)}</p><strong>${price}</strong>${productLink}<label class="pick"><input class="order-product" type="checkbox" value="${escapeHtml(product.productId)}"> انتخاب برای درخواست</label><label>تعداد<input class="order-quantity" type="number" min="1" max="9999" value="1" inputmode="numeric"></label></article>`;
     }).join("");
     const description = escapeHtml(storefront.businessDescription);
