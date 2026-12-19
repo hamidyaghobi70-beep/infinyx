@@ -10,6 +10,10 @@
   if(!form||!input||!products||!shops||!status||!categories||!pagination)return;
   var timer=null,requestNumber=0,offset=0,limit=12,selectedCategory="",loading=false;
   var total=0;
+  var feedObserver=typeof IntersectionObserver==="function"?new IntersectionObserver(function(entries){
+    if(entries.some(function(entry){return entry.isIntersecting;})&&!loading&&offset+limit<total){offset+=limit;load(true);}
+  },{rootMargin:"650px 0px"}):null;
+  if(feedObserver)feedObserver.observe(pagination);
   var categoryLabels={
     jewelry_accessories:"زیورآلات و اکسسوری",
     apparel_bags_shoes:"پوشاک، کیف و کفش",
@@ -57,8 +61,9 @@
   function renderPagination(){
     pagination.replaceChildren();
     if(offset+limit>=total){pagination.hidden=true;return;}
-    var next=node("button","page-button","دیدن محصولات بعدی");
+    var next=node("button","page-button","بارگذاری محصولات بیشتر");
     next.type="button";
+    next.hidden=!!feedObserver;
     next.addEventListener("click",function(){
       if(loading||offset+limit>=total)return;
       offset+=limit;
@@ -142,7 +147,10 @@
           shops.replaceChildren(node("p","store","اطلاعات فروشگاه‌ها در دسترس نیست."));
           categories.replaceChildren();pagination.hidden=true;status.textContent="";
         }
-      }).finally(function(){loading=false;});
+      }).finally(function(){
+        loading=false;
+        if(feedObserver&&!pagination.hidden){feedObserver.unobserve(pagination);feedObserver.observe(pagination);}
+      });
   }
   form.addEventListener("submit",function(event){event.preventDefault();if(timer)clearTimeout(timer);offset=0;load();document.getElementById("discover").scrollIntoView({behavior:"smooth"});});
   input.addEventListener("input",function(){if(timer)clearTimeout(timer);timer=setTimeout(function(){offset=0;load();},300);});
