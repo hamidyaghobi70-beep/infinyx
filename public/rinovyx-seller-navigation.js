@@ -205,7 +205,9 @@
   singleViewStyle.textContent = [
     "main.rinovyx-single-view > :not(.topbar):not([data-rinovyx-active-view]){display:none!important}",
     "main.rinovyx-single-view > [data-rinovyx-active-view]{display:block!important}",
-    "main.rinovyx-single-view > .topbar{display:flex!important}"
+    "main.rinovyx-single-view > .topbar{display:flex!important}",
+    "main.rinovyx-single-view .rinovyx-subview-container > :not([data-rinovyx-active-branch]){display:none!important}",
+    "main.rinovyx-single-view .rinovyx-subview-container > [data-rinovyx-active-branch]{display:block!important}"
   ].join("\\n");
   document.head.append(singleViewStyle);
   const showOnlyView = link => {
@@ -213,9 +215,27 @@
     const target = document.getElementById(link.getAttribute("href").slice(1));
     if (!target || !main.contains(target)) return;
     main.classList.add("rinovyx-single-view");
+
+    // Clear the previous nested path before selecting the next workspace view.
+    main.querySelectorAll(".rinovyx-subview-container").forEach(node => node.classList.remove("rinovyx-subview-container"));
+    main.querySelectorAll("[data-rinovyx-active-branch]").forEach(node => node.removeAttribute("data-rinovyx-active-branch"));
+
+    // The selected section may be nested inside a larger section; reveal its full ancestor path.
+    let rootView = target;
+    while (rootView.parentElement && rootView.parentElement !== main) rootView = rootView.parentElement;
+    let branch = target;
+    let parent = target.parentElement;
+    while (parent && parent !== main) {
+      parent.classList.add("rinovyx-subview-container");
+      branch.setAttribute("data-rinovyx-active-branch", "");
+      for (const child of parent.children) child.setAttribute("aria-hidden", child === branch ? "false" : "true");
+      branch = parent;
+      parent = parent.parentElement;
+    }
+
     for (const child of main.children) {
-      const keep = child === target || child.classList.contains("topbar");
-      child.toggleAttribute("data-rinovyx-active-view", child === target);
+      const keep = child === rootView || child.classList.contains("topbar");
+      child.toggleAttribute("data-rinovyx-active-view", child === rootView);
       child.setAttribute("aria-hidden", keep ? "false" : "true");
     }
     // Keep the workspace viewport stationary when switching sections.
