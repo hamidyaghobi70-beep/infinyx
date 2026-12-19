@@ -492,7 +492,7 @@ try {
     await page.locator("#seller-primary-nav a[href=\"#commission-workflow\"]").click();
     await page.locator("#commission-statement-list .mvp-row").filter({ hasText: "بسته‌شده و در انتظار تسویه" }).waitFor({ state: "visible" });
     assert.match(await page.locator("#commission-statement-list").textContent(), /125000 IRR/u);
-    await page.locator("#commission-statement-list").getByRole("button", { name: "ثبت درخواست بررسی واریز" }).click();
+    await page.locator("#commission-statement-list").getByRole("button", { name: "درخواست بررسی واریز" }).click();
     await page.locator("#commission-payment-form-container").getByText(/مبلغ دقیق قابل پرداخت/u).waitFor();
     await page.locator("#commission-payment-form [name=paymentReference]").fill("BANK-REF-TEST");
     await page.locator("#commission-payment-form [name=evidenceNote]").fill("واریز از حساب فروشگاه");
