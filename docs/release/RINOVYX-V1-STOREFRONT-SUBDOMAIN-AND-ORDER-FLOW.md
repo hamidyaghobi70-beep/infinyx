@@ -76,3 +76,13 @@ This decision supersedes older mediated-checkout and verified-seller-bank-instru
 The public `POST /api/public/storefront/orders` endpoint now records a non-payment seller-directed order intent. It requires the buyer to accept direct seller settlement and separately consent to sharing the submitted name/contact details with that seller. The server validates selected active products, quantities, stock, the seller's accepted V3 terms and a request idempotency key. The database creates a draft storefront order and immutable product/category/commission-policy snapshots.
 
 This endpoint does not initiate payment, receive buyer funds, create buyer receipt evidence, issue a buyer receipt token, or trigger a platform financial review. The buyer pays the seller directly outside RINOVYX. Seller confirmation, fulfilment and seller-reported payment attestation remain distinct subsequent actions. The current rate limiter is process-local and is not suitable for multi-instance public production; a shared limiter is still a release requirement.
+
+
+## Seller-reported payment evidence UI — 2026-12-19
+
+The seller panel now exposes an explicit action for a fulfilled storefront order to record the seller's assertion that the buyer paid directly under their agreement. The action is gated by `order.payment.receipt.record`, requires an explicit confirmation, uses a stable order-scoped idempotency key, and is hidden after the immutable receipt event exists. Order reads expose only a boolean receipt-recorded indicator; they do not expose payment evidence to public users.
+
+This is a seller attestation only. It is not independent bank verification, and the interface states that distinction. The event is append-only and must not be represented as a verified payment guarantee by RINOVYX.
+
+Buyer purchase confirmation remains a separate optional corroboration event and is not implemented in the current direct-settlement order-intent flow: migration 079 intentionally does not issue buyer receipt/access tokens. If buyer confirmation is retained as a pilot requirement, a secure token-issuance, delivery, revocation and buyer-authorized confirmation flow must be designed and tested before implementation. Do not add an unauthenticated order-ID-only confirmation endpoint.
+
