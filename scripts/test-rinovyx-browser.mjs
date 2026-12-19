@@ -1064,11 +1064,11 @@ try {
     apiState.rejectNextStoreWriteAsUnauthenticated = true;
     await page.locator("#seller-profile-form [name=name]").fill("تلاش اول");
     await page.locator("#seller-profile-form button[type=submit]").click();
-    await page.locator("#seller-profile-status").getByText("ذخیره انجام نشد", { exact: false }).waitFor();
+    await page.locator("#seller-profile-status").getByText("تغییرات ذخیره نشد", { exact: false }).waitFor();
     assert.equal(apiState.sessionRequests, 1);
     await page.locator("#seller-profile-form [name=name]").fill("تلاش دوم");
     await page.locator("#seller-profile-form button[type=submit]").click();
-    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه با موفقیت ذخیره شد.").waitFor();
+    await page.locator("#seller-profile-status").getByText("تغییرات فروشگاهت ذخیره شد.").waitFor();
     assert.equal(apiState.sessionRequests, 2,
       "the next write must fetch a fresh CSRF token after a 401 response");
     assert.equal(apiState.storeProfileUpdates.length, 1);
