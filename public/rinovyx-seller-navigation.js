@@ -203,8 +203,8 @@
   // Single-page workspace mode: show only the section selected in the sidebar.
   const singleViewStyle = document.createElement("style");
   singleViewStyle.textContent = [
-    "main.rinovyx-single-view > :not(.topbar):not([data-rinovyx-active-view='true']){display:none!important}",
-    "main.rinovyx-single-view > [data-rinovyx-active-view='true']{display:block!important}",
+    "main.rinovyx-single-view > :not(.topbar):not([data-rinovyx-active-view]){display:none!important}",
+    "main.rinovyx-single-view > [data-rinovyx-active-view]{display:block!important}",
     "main.rinovyx-single-view > .topbar{display:flex!important}"
   ].join("\\n");
   document.head.append(singleViewStyle);
@@ -240,12 +240,10 @@
     }
   };
 
-  window.__rinovyxNavigationLinkCount = existing.size;
   for (const link of existing.values()) {
     link.addEventListener("click", event => {
       event.preventDefault();
       const href = link.getAttribute("href");
-      window.__rinovyxLastNavigation = href;
       if (window.location.hash !== href) window.history.pushState(null, "", href);
       activate(link);
       setMenuOpen(false);
