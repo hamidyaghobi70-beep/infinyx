@@ -146,6 +146,7 @@
   var buyerForm=document.getElementById("buyer-chat-form");
   var buyerInput=document.getElementById("buyer-chat-input");
   var buyerLog=document.getElementById("buyer-chat-log");
+  var buyerProducts=document.getElementById("buyer-chat-products");
   var buyerSend=document.getElementById("buyer-chat-send");
   var buyerStatus=document.getElementById("buyer-chat-status");
   var buyerHistory=[];
@@ -174,6 +175,20 @@
         if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("invalid_reply");
         appendBuyerMessage("user",message);
         appendBuyerMessage("assistant",data.reply);
+        if(buyerProducts){
+          buyerProducts.replaceChildren();
+          (Array.isArray(data.products)?data.products:[]).forEach(function(item){
+            if(!item||typeof item.productId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.productId)||
+              typeof item.storeSlug!=="string"||!/^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/.test(item.storeSlug))return;
+            var card=node("a","buyer-chat-product");
+            card.href="https://"+encodeURIComponent(item.storeSlug)+".rinovyx.ir/#product-"+encodeURIComponent(item.productId);
+            card.appendChild(node("b","",String(item.name||"محصول")));
+            card.appendChild(node("small","","از فروشگاه "+String(item.storeName||"فروشنده")));
+            card.appendChild(node("small","",price(item)));
+            card.appendChild(node("small","","دیدن محصول ←"));
+            buyerProducts.appendChild(card);
+          });
+        }
         buyerHistory.push({role:"user",content:message},{role:"assistant",content:data.reply});
         buyerHistory=buyerHistory.slice(-8);
         buyerInput.value="";
