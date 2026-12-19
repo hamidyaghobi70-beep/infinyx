@@ -146,7 +146,7 @@ function setup() {
     })
   } as unknown as PostgresWebSessionStore;
 
-  const registrationQuery = vi.fn(async () => ({ rows: [{ id: userId }], rowCount: 1 }));
+  const registrationQuery = vi.fn(async (_sql: string, _values?: readonly unknown[]) => ({ rows: [{ id: userId }], rowCount: 1 }));
   const registrationRelease = vi.fn();
   const database = {
     query: vi.fn(async () => ({ rows: [{ user_id: userId }], rowCount: 1 })),
