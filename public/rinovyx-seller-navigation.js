@@ -122,27 +122,62 @@
     nav.append(link);
   }
 
-  const groups = [
-    { title: "نمای کلی", links: ["#overview", "#seller-quickstart"] },
-    { title: "مدیریت فروشگاه", links: ["#workspace-onboarding", "#storefront-management", "#product-workflow", "#order-workflow", "#seller-review-management"] },
-    { title: "مشتریان و عملیات", links: ["#customers", "#customer-workflow", "#orders", "#followups", "#followup-workflow", "#sales-assistant"] },
-    { title: "رشد و تحلیل", links: ["#acquisition-performance", "#marketing-agent", "#growth-engine"] },
-    { title: "مالی", links: ["#commission-workflow"] },
-    { title: "حساب و دسترسی", links: ["#seller-account-settings"] }
+  const navigationGroups = [
+    { title: "نمای کلی", links: [
+      ["#overview", "داشبورد", "⌂"],
+      ["#seller-quickstart", "شروع سریع", "✦"],
+      ["#workspace-onboarding", "ساخت فروشگاه", "＋"]
+    ]},
+    { title: "مدیریت فروشگاه", links: [
+      ["#storefront-management", "فروشگاه مستقل", "▣"],
+      ["#product-workflow", "محصولات و موجودی", "◇"],
+      ["#orders", "وضعیت سفارش‌ها", "▤"],
+      ["#order-workflow", "ثبت سفارش دستی", "＋"],
+      ["#seller-review-management", "نظرات خریداران", "★"]
+    ]},
+    { title: "مشتریان و عملیات", links: [
+      ["#customers", "شاخص‌های مشتریان", "♙"],
+      ["#customer-workflow", "مشتریان و فرصت‌ها", "♧"],
+      ["#followups", "پیگیری‌های مشتریان", "◷"],
+      ["#followup-workflow", "ثبت پیگیری", "＋"]
+    ]},
+    { title: "رشد و بازاریابی", links: [
+      ["#acquisition-performance", "عملکرد جذب و تبدیل", "↗"],
+      ["#marketing-agent", "عامل بازاریابی هوشمند", "✧"],
+      ["#sales-assistant", "دستیار پاسخ‌گویی", "✉"],
+      ["#growth-engine", "رشد و معرفی فروشگاه", "⌁"]
+    ]},
+    { title: "مالی و حساب", links: [
+      ["#commission-workflow", "صورتحساب پورسانت", "٪"],
+      ["#seller-account-settings", "تنظیمات حساب و دسترسی", "⚙"]
+    ]}
   ];
-  const existing = new Map(Array.from(nav.querySelectorAll("a[href^='#']")).map(link => [link.getAttribute("href"), link]));
-  for (const link of existing.values()) link.remove();
-  for (const group of groups) {
-    const links = group.links.map(href => existing.get(href)).filter(Boolean);
+  const existing = new Map();
+  const previousLinks = new Map(
+    Array.from(nav.querySelectorAll("a[href^='#']")).map(link => [link.getAttribute("href"), link])
+  );
+  const navGroups = [];
+  for (const group of navigationGroups) {
+    const links = [];
+    for (const [href, label, glyph] of group.links) {
+      const target = document.getElementById(href.slice(1));
+      if (!target) continue;
+      const link = previousLinks.get(href) || create("a");
+      link.href = href;
+      link.replaceChildren();
+      const icon = create("span", "nav-icon", glyph);
+      icon.setAttribute("aria-hidden", "true");
+      link.append(icon, document.createTextNode(label));
+      existing.set(href, link);
+      links.push(link);
+    }
     if (!links.length) continue;
-    const section = document.createElement("div");
-    section.className = "seller-nav-group";
-    const heading = document.createElement("div");
-    heading.className = "seller-nav-group-title";
-    heading.textContent = group.title;
+    const section = create("div", "seller-nav-group");
+    const heading = create("div", "seller-nav-group-title", group.title);
     section.append(heading, ...links);
-    nav.append(section);
+    navGroups.push(section);
   }
+  nav.replaceChildren(...navGroups);
 
   const menu = document.createElement("button");
   menu.type = "button";
