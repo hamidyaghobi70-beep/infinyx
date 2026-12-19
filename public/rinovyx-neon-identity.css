@@ -48,45 +48,55 @@ body:has(.layout){
   box-shadow:0 0 0 3px rgba(32,229,223,.16),0 0 16px var(--rvx-neon-blue)!important;
 }
 /* Public marketplace — colourful neighbourhood bazaar, not a software dashboard. */
-body:not(:has(.layout)){
+body.marketplace-page{
   background:
     radial-gradient(circle at 8% 12%,rgba(255,211,78,.30),transparent 24%),
     radial-gradient(circle at 95% 18%,rgba(233,76,168,.18),transparent 24%),
     linear-gradient(180deg,#fff9ed,#fffdf8 48%,#fff5e8)!important;
   color:#30213b!important;
 }
-body:not(:has(.layout)) .top{background:rgba(255,250,240,.93)!important;border-bottom:2px solid #f1dfc8!important;box-shadow:0 5px 20px rgba(89,58,27,.08)!important}
-body:not(:has(.layout)) .brand img{box-shadow:0 4px 12px rgba(116,56,213,.20)!important}
-body:not(:has(.layout)) .brand b{color:#42245f!important}
-body:not(:has(.layout)) .brand small{color:#9a668e!important}
-body:not(:has(.layout)) .seller,
-body:not(:has(.layout)) .primary,
-body:not(:has(.layout)) .category-chip.selected{
+body.marketplace-page .top{background:rgba(255,250,240,.93)!important;border-bottom:2px solid #f1dfc8!important;box-shadow:0 5px 20px rgba(89,58,27,.08)!important}
+body.marketplace-page .brand img{box-shadow:0 4px 12px rgba(116,56,213,.20)!important}
+body.marketplace-page .brand b{color:#42245f!important}
+body.marketplace-page .brand small{color:#9a668e!important}
+body.marketplace-page .seller,
+body.marketplace-page .primary,
+body.marketplace-page .category-chipegory-chip.selected{
   background:linear-gradient(110deg,#7438d5,#e94ca8)!important;
   border-color:rgba(255,255,255,.7)!important;color:#fff!important;
   box-shadow:0 6px 16px rgba(179,76,174,.22)!important;
 }
-body:not(:has(.layout)) .hero h1 em{color:#e34c68!important;text-shadow:2px 3px 0 rgba(255,211,78,.4)!important}
-body:not(:has(.layout)) .search input:focus{border-color:#16bfc5!important;box-shadow:0 0 0 3px rgba(22,191,197,.16)!important}
-body:not(:has(.layout)) .cat,
-body:not(:has(.layout)) .product,
-body:not(:has(.layout)) .shop,
-body:not(:has(.layout)) .strip,
-body:not(:has(.layout)) .rina,
-body:not(:has(.layout)) .buyer-assistant{
+body.marketplace-page .hero h1 em{color:#e34c68!important;text-shadow:2px 3px 0 rgba(255,211,78,.4)!important}
+body.marketplace-page .search input:focus{border-color:#16bfc5!important;box-shadow:0 0 0 3px rgba(22,191,197,.16)!important}
+body.marketplace-page .category-chip,
+body.marketplace-page .product,
+body.marketplace-page .shop,
+body.marketplace-page .strip,
+body.marketplace-page .rina,
+body.marketplace-page .buyer-assistant{
   border-color:rgba(116,56,213,.16)!important;
   box-shadow:0 8px 26px rgba(89,58,27,.10)!important;
 }
-body:not(:has(.layout)) .cat:nth-child(5n+1){border-top:4px solid #7438d5!important}
-body:not(:has(.layout)) .cat:nth-child(5n+2){border-top:4px solid #ef4c4c!important}
-body:not(:has(.layout)) .cat:nth-child(5n+3){border-top:4px solid #e94ca8!important}
-body:not(:has(.layout)) .cat:nth-child(5n+4){border-top:4px solid #347de5!important}
-body:not(:has(.layout)) .cat:nth-child(5n){border-top:4px solid #16bfc5!important}
-body:not(:has(.layout)) .more,
-body:not(:has(.layout)) .nav a:hover{color:#347de5!important}
-body:not(:has(.layout)) .price b{color:#d8465f!important;text-shadow:none!important}
+body.marketplace-page .category-chip:nth-child(5n+1){border-top:4px solid #7438d5!important}
+body.marketplace-page .category-chip:nth-child(5n+2){border-top:4px solid #ef4c4c!important}
+body.marketplace-page .category-chip:nth-child(5n+3){border-top:4px solid #e94ca8!important}
+body.marketplace-page .category-chip:nth-child(5n+4){border-top:4px solid #347de5!important}
+body.marketplace-page .category-chip:nth-child(5n){border-top:4px solid #16bfc5!important}
+body.marketplace-page .more,
+body.marketplace-page .nav a:hover{color:#347de5!important}
+body.marketplace-page .price b{color:#d8465f!important;text-shadow:none!important}
 @media(prefers-reduced-motion:no-preference){
-  body:not(:has(.layout)) .product:hover,
-  body:not(:has(.layout)) .cat:hover,
-  body:not(:has(.layout)) .shop:hover{box-shadow:0 12px 30px rgba(89,58,27,.15)!important}
+  body.marketplace-page .product:hover,
+  body.marketplace-page .category-chip:hover,
+  body.marketplace-page .shop:hover{box-shadow:0 12px 30px rgba(89,58,27,.15)!important}
 }
+
+body.marketplace-page .category-chip{transition:transform .16s,box-shadow .16s;border-width:1px 1px 3px!important}
+body.marketplace-page .category-chip:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(80,48,98,.12)!important}
+body.marketplace-page .category-chip.selected{border-bottom-color:#ffd34e!important}
+body.marketplace-page .products .product:nth-child(4n+1){border-bottom:4px solid #ef4c4c!important}
+body.marketplace-page .products .product:nth-child(4n+2){border-bottom:4px solid #347de5!important}
+body.marketplace-page .products .product:nth-child(4n+3){border-bottom:4px solid #7438d5!important}
+body.marketplace-page .products .product:nth-child(4n){border-bottom:4px solid #62b96c!important}
+body.marketplace-page .buyer-chat-status{color:#715f72!important}
+body.marketplace-page #marketplace-status{color:#715f72!important}
