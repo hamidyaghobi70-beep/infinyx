@@ -35,6 +35,21 @@ describe("RINOVYX commission API boundary", () => {
     expect(response.status).toBe(401);
   });
 
+  it("rejects unauthenticated per-sale commission receivable reads", async () => {
+    const app = express();
+    app.use(express.json());
+    app.use(createRinovyxCommissionRouter(unavailablePool as never));
+    const response = await request(app).get("/commission/receivables").query({ tenantId: "tenant-a" });
+    expect(response.status).toBe(401);
+  });
+
+  it("keeps per-sale commission receivable reads behind the tenant authorization boundary", async () => {
+    const app = await authenticatedApp();
+    const response = await request(app).get("/commission/receivables").query({ tenantId: "tenant-a" });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "tenant_service_unavailable" });
+  });
+
   it("keeps merchant self-service commission rate changes unavailable", async () => {
     const app = await authenticatedApp();
     const response = await request(app).post("/commission/rates")
