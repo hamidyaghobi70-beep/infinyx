@@ -70,7 +70,7 @@ exports.down = (pgm) => {
          OR char_length(p_issuer) > 2048
          OR p_subject IS NULL OR char_length(p_subject) NOT BETWEEN 1 AND 512
          OR p_subject ~ '[[:cntrl:]]'
-         OR p_account_type NOT IN ('buyer', 'seller')
+         OR p_account_type IS NULL OR p_account_type NOT IN ('buyer', 'seller')
          OR normalized_name IS NULL OR char_length(normalized_name) NOT BETWEEN 1 AND 160
          OR normalized_name ~ '[[:cntrl:]]'
          OR normalized_email IS NULL OR char_length(normalized_email) NOT BETWEEN 5 AND 320
