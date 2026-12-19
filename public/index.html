@@ -456,6 +456,19 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       </section>
       <section id="marketing-agent" aria-labelledby="marketing-agent-title">
         <div class="section-head"><h2 id="marketing-agent-title">رینا؛ عامل بازاریابی هوشمند RINOVYX</h2><span>برنامه‌ریزی محلی، بدون انتشار خودکار</span></div>
+        <article class="panel rina-chat-panel" aria-label="گفت‌وگو با رینا">
+          <div class="section-head"><h3>گفت‌وگوی مستقیم با رینا</h3><button class="retry-button" id="rina-new-conversation" type="button">گفت‌وگوی تازه</button></div>
+          <p class="panel-sub">درباره فروشگاه و محصولت سؤال بپرس؛ رینا با اطلاعات همین فروشگاه راهنمایی می‌کند و برایت برنامه و پیش‌نویس بازاریابی می‌سازد.</p>
+          <div class="rina-chat-messages" id="rina-chat-messages" role="log" aria-live="polite" aria-relevant="additions">
+            <div class="rina-chat-message rina-chat-message-agent"><strong>رینا</strong><p>سلام! من رینا هستم. بگو روی کدام محصول یا بخش بازاریابی فروشگاهت کار کنیم.</p></div>
+          </div>
+          <form class="rina-chat-form" id="rina-chat-form">
+            <label class="wide" for="rina-chat-input">پیامت به رینا</label>
+            <textarea id="rina-chat-input" name="message" rows="3" maxlength="4000" required placeholder="مثلاً برای معرفی این محصول در اینستاگرام چه پیشنهادی داری؟"></textarea>
+            <div class="rina-chat-actions"><span class="form-status" id="rina-chat-status" role="status"></span><button class="action-button" id="rina-chat-send" type="submit">ارسال به رینا</button></div>
+          </form>
+          <p class="mvp-hint">رینا فقط پیشنهاد و پیش‌نویس آماده می‌کند؛ انتشار، ارسال پیام، تبلیغ پولی و تغییر قیمت یا موجودی خودکار انجام نمی‌شود. اگر موتور هوش مصنوعی امن و بدون هزینه فعال نباشد، رینا صادقانه اعلام می‌کند که فعلاً در دسترس نیست.</p>
+        </article>
         <div class="mvp-grid">
           <article class="panel">
             <h3>ساخت برنامه بازاریابی محصول</h3>
@@ -1908,6 +1921,92 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         :"ساخت لینک انجام نشد؛ مجوز بازاریابی و تنظیمات دامنه را بررسی کنید.";
       setFormStatus("growth-link-status",message,"error");
     }finally{button.disabled=!hasSelectedCapability("canManageMarketing");}
+  });
+  let rinaConversationId = null;
+  let rinaConversationTenantId = null;
+  let rinaSending = false;
+  function rinaAppendMessage(role, content) {
+    const list = $("rina-chat-messages");
+    const item = document.createElement("div");
+    item.className = "rina-chat-message " + (role === "assistant" ? "rina-chat-message-agent" : "rina-chat-message-seller");
+    const heading = document.createElement("strong");
+    heading.textContent = role === "assistant" ? "رینا" : "شما";
+    const paragraph = document.createElement("p");
+    paragraph.textContent = content;
+    item.append(heading, paragraph);
+    list.append(item);
+    list.scrollTop = list.scrollHeight;
+    return item;
+  }
+  function rinaConversationForTenant(tenantId) {
+    if (rinaConversationTenantId === tenantId && rinaConversationId) return rinaConversationId;
+    rinaConversationTenantId = tenantId;
+    const key = "rinovyx:rina:conversation:" + tenantId;
+    try {
+      const saved = sessionStorage.getItem(key);
+      rinaConversationId = saved && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(saved)
+        ? saved : globalThis.crypto.randomUUID();
+      sessionStorage.setItem(key, rinaConversationId);
+    } catch {
+      rinaConversationId = globalThis.crypto.randomUUID();
+    }
+    return rinaConversationId;
+  }
+  $("rina-new-conversation").addEventListener("click", () => {
+    if (!selectedTenantId || rinaSending) return;
+    rinaConversationTenantId = selectedTenantId;
+    rinaConversationId = globalThis.crypto.randomUUID();
+    try { sessionStorage.setItem("rinovyx:rina:conversation:" + selectedTenantId, rinaConversationId); } catch {}
+    $("rina-chat-messages").textContent = "";
+    rinaAppendMessage("assistant", "گفت‌وگوی تازه شروع شد. دوست داری روی کدام محصول یا هدف بازاریابی کار کنیم؟");
+    setFormStatus("rina-chat-status", "");
+  });
+  $("rina-chat-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (rinaSending || !selectedTenantId || !hasSelectedCapability("canManageMarketing")) return;
+    const input = $("rina-chat-input");
+    const message = input.value.trim();
+    if (!message || message.length > 4000) return;
+    const tenantId = selectedTenantId;
+    const conversationId = rinaConversationForTenant(tenantId);
+    const send = $("rina-chat-send");
+    rinaSending = true;
+    send.disabled = true;
+    input.disabled = true;
+    rinaAppendMessage("user", message);
+    input.value = "";
+    const pending = rinaAppendMessage("assistant", "رینا در حال بررسی درخواستته…");
+    setFormStatus("rina-chat-status", "");
+    try {
+      if (typeof globalThis.crypto?.randomUUID !== "function") throw new Error("secure_idempotency_unavailable");
+      const result = await api("/marketing/agent/conversation?tenantId=" + encodeURIComponent(tenantId), "POST", {
+        conversationId,
+        message
+      }, globalThis.crypto.randomUUID());
+      pending.remove();
+      if (result.status === "completed" && typeof result.reply === "string") {
+        rinaAppendMessage("assistant", result.reply);
+      } else if (result.status === "pending_reconciliation") {
+        rinaAppendMessage("assistant", "درخواستت ثبت شده، اما نتیجه نهایی هنوز مشخص نیست. برای جلوگیری از اجرای تکراری، کمی بعد وضعیت سرویس را دوباره بررسی کن.");
+      } else {
+        rinaAppendMessage("assistant", "رینا فعلاً نتونست پاسخ رو کامل کنه. لطفاً بعداً دوباره تلاش کن.");
+      }
+    } catch (error) {
+      pending.remove();
+      const reason = error instanceof Error ? error.message : "";
+      const messageFa = reason === "rina_conversation_unavailable" || reason === "marketing_agent_unavailable"
+        ? "موتور هوش مصنوعی رینا هنوز روی این محیط فعال نشده؛ تا آماده‌شدن اتصال امن و بدون هزینه، امکان گفت‌وگوی هوشمند وجود نداره."
+        : reason === "QUOTA_EXCEEDED" ? "سهمیه امن استفاده از رینا فعلاً تمام شده."
+        : reason === "CONVERSATION_CONFLICT" ? "این گفت‌وگو هم‌زمان از جای دیگری تغییر کرده؛ یک گفت‌وگوی تازه شروع کن."
+        : reason === "session_required" ? "نشستت منقضی شده؛ دوباره وارد پنل شو."
+        : "ارتباط با رینا برقرار نشد. اطلاعاتت حفظ شده؛ کمی بعد دوباره تلاش کن.";
+      rinaAppendMessage("assistant", messageFa);
+    } finally {
+      rinaSending = false;
+      send.disabled = !selectedTenantId || !hasSelectedCapability("canManageMarketing");
+      input.disabled = false;
+      input.focus();
+    }
   });
   $("retry-load").addEventListener("click", () => loadWorkspaces());
   select.addEventListener("change", () => {

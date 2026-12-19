@@ -218,6 +218,15 @@ async function createApp(pool: unknown) {
 }
 
 describe("RINOVYX marketing agent API boundary", () => {
+  it("keeps deferred lead-discovery and lead-review routes out of the V1 API", async () => {
+    const app = await createApp(unavailablePool);
+    const list = await request(app).get("/marketing/agent/leads").query({ tenantId });
+    const review = await request(app).post("/marketing/agent/leads/" + randomUUID() + "/review")
+      .query({ tenantId }).send({ decision: "approved" });
+    expect(list.status).toBe(404);
+    expect(review.status).toBe(404);
+  });
+
   it("exposes a bounded, tenant-scoped catalog search tool for Rina", async () => {
     const { pool, statements } = createMarketingPool("manager");
     const app = await createApp(pool);
