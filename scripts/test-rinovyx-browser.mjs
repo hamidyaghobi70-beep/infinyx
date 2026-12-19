@@ -505,6 +505,8 @@ try {
     assert.equal(test.apiState.commissionSubmissions[0].body.evidenceNote, "واریز از حساب فروشگاه");
     assert.ok(test.apiState.commissionSubmissions[0].body.idempotencyKey);
 
+    await page.locator("#seller-primary-nav a[href=\"#product-workflow\"]").click();
+    await page.locator("#product-form").waitFor({ state: "visible" });
     // Dashboard loading and the permission-derived button state are asynchronous.
     await page.waitForFunction(() => {
       const button = document.querySelector("#product-submit");
@@ -532,6 +534,8 @@ try {
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
     assert.equal(test.apiState.products.length, 1);
 
+    await page.locator("#seller-primary-nav a[href=\"#marketing-agent\"]").click();
+    await page.locator("#marketing-agent-form").waitFor({ state: "visible" });
     await page.waitForFunction(() => {
       const button = document.querySelector("#marketing-generate");
       return button instanceof HTMLButtonElement && !button.disabled;
@@ -552,6 +556,8 @@ try {
     assert.match(await page.locator("#marketing-plan-output").textContent(), /اطلاعات ابعاد محصول/u);
     assert.match(await page.locator("#marketing-plan-output").textContent(), /قیمت و موجودی را پیش از انتشار بررسی کنید/u);
 
+    await page.locator("#seller-primary-nav a[href=\"#sales-assistant\"]").click();
+    await page.locator("#sales-assistant-form").waitFor({ state: "visible" });
     await page.locator("#sales-assistant-form [name=productId]").selectOption(test.apiState.products[0].productId);
     await page.locator("#sales-assistant-form [name=customerMessage]").fill("سلام، درباره محصول توضیح می‌خواهم.");
     await page.locator("#sales-assistant-form [name=tone]").selectOption("friendly");
@@ -562,6 +568,8 @@ try {
     assert.equal(test.apiState.salesSuggestions[0].productId, test.apiState.products[0].productId);
     assert.deepEqual(test.apiState.salesSuggestionHeaders, ["browser-test-csrf"]);
 
+    await page.locator("#seller-primary-nav a[href=\"#customer-workflow\"]").click();
+    await page.locator("#customer-form").waitFor({ state: "visible" });
     await page.locator("#customer-form [name=recordType]").selectOption("lead");
     await page.locator("#customer-form [name=name]").fill("سرنخ آزمایشی");
     await page.locator("#customer-form [name=source]").selectOption("instagram");
@@ -569,6 +577,8 @@ try {
     await page.locator("#customer-list").getByText("سرنخ آزمایشی").waitFor();
     assert.equal(test.apiState.customers.length, 1);
 
+    await page.locator("#seller-primary-nav a[href=\"#followup-workflow\"]").click();
+    await page.locator("#followup-form").waitFor({ state: "visible" });
     await page.locator("#followup-form [name=customerId]").selectOption(test.apiState.customers[0].customerId);
     await page.locator("#followup-form [name=title]").fill("تماس فردا");
     await page.locator("#followup-form [name=dueAt]").fill("2026-12-07T10:30:00+03:30");
@@ -576,6 +586,8 @@ try {
     await page.locator("#followup-list").getByText("تماس فردا").waitFor();
     assert.equal(test.apiState.followUps.length, 1);
 
+    await page.locator("#seller-primary-nav a[href=\"#order-workflow\"]").click();
+    await page.locator("#order-form").waitFor({ state: "visible" });
     await page.locator("#order-form [name=customerId]").selectOption(test.apiState.customers[0].customerId);
     await page.locator("#order-form [name=productId]").selectOption(test.apiState.products[0].productId);
     await page.locator("#order-form [name=quantity]").fill("2");
@@ -595,6 +607,7 @@ try {
     assert.equal(await page.locator("html").getAttribute("lang"), "fa");
     assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0]);
 
+    await page.locator("#seller-primary-nav a[href=\"#product-workflow\"]").click();
     await page.locator("#product-list").getByText("ویرایش مشخصات محصول").click();
     await page.locator("#product-list [name=name]").fill("محصول ویرایش‌شده");
     await page.locator("#product-list [name=sku]").fill("SKU-EDITED");
