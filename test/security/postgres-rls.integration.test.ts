@@ -1808,10 +1808,15 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
           idempotencyKey: `public-intent-race-${suffix}-000001`,
           termsVersion: "storefront-direct-settlement-v1",
           termsAccepted: true,
-          shareContactWithSeller: true
+          shareContactWithSeller: true,
+          attributionProof
         });
 
-      const intents = await Promise.all([submitIntent("1"), submitIntent("2")]);
+      const proofs = await Promise.all([issueProof(), issueProof()]);
+      const intents = await Promise.all([
+        submitIntent("1", proofs[0]!),
+        submitIntent("2", proofs[1]!)
+      ]);
       expect(intents.map(result => result.status)).toEqual([201, 201]);
       const orderIds = intents.map(result => result.body.orderId as string);
       expect(orderIds.every(orderId => typeof orderId === "string")).toBe(true);
