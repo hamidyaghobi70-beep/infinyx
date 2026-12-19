@@ -179,7 +179,7 @@ function setup() {
   return {
     handlers, dependencies, state, nonce, verifier, csrfToken, tokenResponse,
     authorizationCodeGrant, oidcClient, pendingTransactions, sessions,
-    database, storedSession,
+    database, storedSession, registrationQuery, registrationRelease,
     get createdSession() { return createdSession; },
     get authorizationParams() { return authorizationParams; }
   };
@@ -368,8 +368,17 @@ describe("OIDC-backed Node BFF handlers", () => {
     );
     expect(f.database.connect).toHaveBeenCalledOnce();
     expect(f.database.query).not.toHaveBeenCalled();
-    const sql = vi.mocked(f.database.connect).mock.results[0]!.value;
-    expect(sql).toBeDefined();
+    expect(f.registrationQuery.mock.calls.map(call => call[0])).toEqual([
+      "BEGIN",
+      "INSERT INTO users DEFAULT VALUES RETURNING id::text AS id",
+      "INSERT INTO user_external_identities (user_id, issuer, subject) VALUES ($1::uuid, $2, $3)",
+      expect.stringContaining("INSERT INTO user_onboarding_profiles"),
+      "COMMIT"
+    ]);
+    expect(f.registrationQuery.mock.calls[3]?.[1]).toEqual([
+      userId, role, "New User", "new.user@example.test", role === "seller" ? "pending_review" : "active"
+    ]);
+    expect(f.registrationRelease).toHaveBeenCalledOnce();
     expect(f.sessions.create).toHaveBeenCalledOnce();
   });
 
