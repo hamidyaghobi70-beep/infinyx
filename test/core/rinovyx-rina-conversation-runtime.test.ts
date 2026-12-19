@@ -111,6 +111,39 @@ describe("Rina tenant-scoped conversation runtime", () => {
     )).toBe(true);
   });
 
+  it("uses the server-selected seller assistant persona without changing the shared provider runtime", async () => {
+    const f = fixture();
+    const provider = {
+      complete: vi.fn(async (input: { messages: readonly RinovyxRinaChatMessage[] }) => {
+        expect(input.messages[0]?.role).toBe("system");
+        expect(input.messages[0]?.content).toContain("دستیار هوشمند فروشنده");
+        expect(input.messages[0]?.content).not.toContain("عامل هوشمند بازاریابی");
+        return {
+          message: { role: "assistant" as const, content: "برای افزودن محصول، وارد بخش محصولات شو." },
+          inputTokens: 25,
+          outputTokens: 12,
+          requestId: "seller-assistant"
+        };
+      })
+    };
+    const runtime = createRinovyxRinaConversationRuntime({
+      provider,
+      conversations: f.conversations,
+      usage: f.usage,
+      tools: createRinovyxRinaToolRegistry(f.catalog, { mode: "seller" }),
+      systemPrompt: [
+        "تو دستیار هوشمند فروشنده در RINOVYX هستی.",
+        "فقط راهنمایی و خواندن اطلاعات مجاز است."
+      ].join("\\n"),
+      authorize: async () => true
+    });
+    const result = await runtime.turn(principal, {
+      tenantId, subjectId, conversationId, message: "چطور محصول اضافه کنم؟"
+    });
+    expect(result.status).toBe("completed");
+    expect(provider.complete).toHaveBeenCalledTimes(1);
+  });
+
   it("bounds oversized stored context before reserving or dispatching inference", async () => {
     const f = fixture();
     f.stored.messages = Array.from({ length: 12 }, (_, index) => ({
