@@ -77,36 +77,35 @@ describe("HTTP foundation", () => {
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
   });
 
-  it("serves the RINOVYX private alpha dashboard at the root path", async () => {
+  it("serves the public eight-room RINOVYX directory at the root path", async () => {
     const response = await request(app).get("/");
-
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toContain("text/html");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(response.text).toContain("<title>RINOVYX | اتاق‌های کاری</title>");
     expect(response.text).toContain("RINOVYX");
-    expect(response.text).toContain("--rinovyx-cyan:#12d9ff");
-    expect(response.text).toContain("--rinovyx-purple:#6b4eff");
-    expect(response.text).toContain(".brand strong{color:#fff!important");
-    expect(response.text).toContain(".action-button{");
-    expect(response.text).toContain("color:#050607!important;font-weight:800!important");
-    expect(response.text).toContain(".seller-help-panel{background:#000!important;color:#fff!important}");
-    expect(response.text).toContain(".section-head h2");
-    expect(response.text).toContain("prefers-reduced-motion:reduce");
-    expect(response.text).toContain(".nav-label");
-    expect(response.text).toContain(".notice b");
-    expect(response.text).toContain(".stat-label");
-    expect(response.text).toContain(".mvp-row-actions button");
-    expect(response.text).toContain("--rinovyx-black:#050607");
-    expect(response.text).toContain("داشبورد فروشگاه");
-    expect(response.text).toContain('id="auth-entry"');
-    expect(response.text).toContain('href="/auth/login"');
-    expect(response.text).toContain('id="seller-quickstart"');
-    expect(response.text).toContain('id="workspace-onboarding"');
-    expect(response.text).toContain('id="product-workflow"');
-    expect(response.text).toContain('id="seller-help-panel"');
-    expect(response.text).toContain('id="seller-help-open"');
-    expect(response.text).toContain("راهنمای پنل");
-    expect(response.text).toContain("بارگذاری تصویر محصول از مسیر امن API فعال نشده");
+    expect(response.text).toContain('href="/login"');
+    expect(response.text).toContain('href="/register"');
+    for (const room of ["seller", "buyer", "marketing", "admin", "guide", "finance", "support", "settings"]) {
+      expect(response.text).toContain(`data-room="${room}"`);
+    }
+    expect(response.text).not.toContain('id="growth-engine"');
     expect(response.headers["x-powered-by"]).toBeUndefined();
+  });
+
+  it("serves the seller workspace from its dedicated route", async () => {
+    const [seller, growth] = await Promise.all([
+      request(app).get("/seller-room.html"),
+      request(app).get("/seller/growth")
+    ]);
+    for (const response of [seller, growth]) {
+      expect(response.status).toBe(200);
+      expect(response.headers["content-type"]).toContain("text/html");
+      expect(response.headers["cache-control"]).toBe("no-store");
+      expect(response.text).toContain('id="growth-engine"');
+      expect(response.text).toContain('id="product-workflow"');
+    }
   });
 
 
