@@ -311,6 +311,16 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       <section id="storefront-management" class="panel" aria-labelledby="storefront-management-title">
         <h2 id="storefront-management-title">فروشگاه اینترنتی مستقل</h2>
         <p class="panel-sub">نشانی ساده ویترینت به شکل نامک.rinovyx.ir است. برای معرفی در اینستاگرام و شبکه‌های اجتماعی، از بخش «رشد و معرفی فروشگاه» یک «لینک اصلی فروشگاه» با کانال «شبکه‌های اجتماعی فروشنده» بساز و همان لینک رهگیری‌شده را در بیو، استوری، پست و ریلز بگذار. این لینک کمک می‌کند منبع ورود مشتری درست ثبت شود.</p>
+        <div class="panel-sub">اول ظاهر و مشخصات فروشگاهت رو کامل کن؛ این اطلاعات در ویترین عمومی نمایش داده می‌شن.</div>
+        <form class="mvp-form" id="store-profile-form">
+          <label>اسم فروشگاه<input name="name" maxlength="160" required autocomplete="organization"></label>
+          <label class="wide">معرفی فروشگاه<textarea name="businessDescription" maxlength="500" rows="3" placeholder="چه محصولاتی ارائه می‌کنی؟"></textarea></label>
+          <label>ایمیل عمومی فروشگاه<input name="publicBusinessEmail" type="email" maxlength="254" autocomplete="email" placeholder="اختیاری"></label>
+          <label>شماره تماس عمومی<input name="publicBusinessPhone" type="tel" maxlength="32" autocomplete="tel" placeholder="اختیاری"></label>
+          <label class="wide">وب‌سایت یا صفحهٔ معرفی<input name="websiteUrl" type="url" maxlength="2048" placeholder="https://example.com"></label>
+          <div class="wide"><button class="action-button" type="submit" id="store-profile-save">ذخیره مشخصات فروشگاه</button><p class="form-status" id="store-profile-status" role="status"></p></div>
+        </form>
+        <div class="divider-line" aria-hidden="true"></div>
         <form class="mvp-form" id="storefront-form">
           <label>نشانی اختصاصی فروشگاه<input name="slug" maxlength="40" minlength="2" pattern="[a-z0-9][a-z0-9-]{0,38}[a-z0-9]" placeholder="my-store" required autocapitalize="off" spellcheck="false"></label>
           <div class="wide"><button class="action-button" type="submit" id="storefront-save">ذخیره نشانی</button><p class="form-status" id="storefront-status" role="status"></p></div>
