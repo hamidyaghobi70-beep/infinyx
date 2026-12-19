@@ -221,7 +221,8 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
         idempotencyKey: `direct-e2e-${randomUUID()}`,
         termsVersion: "storefront-direct-settlement-v1",
         termsAccepted: true,
-        shareContactWithSeller: true
+        shareContactWithSeller: true,
+        attributionProof: proofResponse.body.proof
       });
 
     expect(intent.status, JSON.stringify(intent.body)).toBe(201);
