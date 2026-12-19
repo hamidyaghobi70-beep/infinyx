@@ -1261,9 +1261,15 @@ try {
       "marketplace must not overflow a narrow mobile viewport");
     assert.equal(await page.locator("#marketplace-products .product").count(), 6,
       "marketplace should show a varied bazaar catalogue");
-    await page.screenshot({ path: "artifacts/rinovyx-marketplace-mobile.png", fullPage: true });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: "artifacts/rinovyx-marketplace-mobile-top.png" });
+    await page.locator("#discover").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: "artifacts/rinovyx-marketplace-mobile-products.png" });
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.screenshot({ path: "artifacts/rinovyx-marketplace-desktop.png", fullPage: true });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: "artifacts/rinovyx-marketplace-desktop-top.png" });
+    await page.locator("#discover").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: "artifacts/rinovyx-marketplace-desktop-products.png" });
     await context.close();
   }
 
