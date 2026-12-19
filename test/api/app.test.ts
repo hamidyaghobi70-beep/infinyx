@@ -270,7 +270,7 @@ describe("HTTP foundation", () => {
     expect(response.headers["content-type"]).toContain("text/html");
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.text).toContain("امور مالی مستقل پلتفرم");
-    expect(response.text).toContain("PLATFORM FINANCE");
+    expect(response.text).toContain("بررسی درخواست‌های واریز");
     expect(response.headers["x-powered-by"]).toBeUndefined();
   });
 
