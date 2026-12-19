@@ -34,7 +34,7 @@ Unknown permission strings are denied. There are no wildcard grants.
 |---|---|
 | owner | All declared permissions, including security audit access |
 | admin | Tenant and operational administration, except security audit access, all financial mutations and integration management; commission read-only |
-| manager | Operational customer, product, order and marketing permissions, including buyer-contact PII access; reporting and commission read-only; no membership or tenant administration |
+| manager | Operational customer, product, order and marketing permissions, including separately authorized buyer-contact and shipping-details access; reporting and commission read-only; no membership or tenant administration |
 | editor | Customer/product editing, order create/update, marketing management, customer Follow-up management and non-PII read access; commission read-only; no buyer-contact PII access, tenant administration or order cancellation |
 | viewer | Read-only tenant, membership, customer, product, order metadata, marketing, commission and report access; no buyer-contact PII access |
 
