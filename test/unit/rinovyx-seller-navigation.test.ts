@@ -6,6 +6,7 @@ const navigation = readFileSync(
   new URL("../../public/rinovyx-seller-navigation.js", import.meta.url),
   "utf8"
 );
+const panelCss = readFileSync(new URL("../../public/rinovyx-seller-panel.css", import.meta.url), "utf8");
 
 const sectionIds = [...html.matchAll(/<section\b[^>]*\bid=["']([^"']+)["']/g)]
   .map((match) => match[1]);
@@ -28,6 +29,12 @@ describe("RINOVYX seller navigation", () => {
     expect(navigation).toContain('icon.setAttribute("aria-hidden", "true")');
     expect(navigation).toContain('nav.replaceChildren(...navGroups)');
     expect(navigation).toContain('section.className = "seller-nav-group"');
+  });
+
+  it("keeps the expanded navigation scrollable on desktop and mobile", () => {
+    expect(panelCss).toContain("max-height:calc(100vh - 180px)");
+    expect(panelCss).toContain("max-height:calc(100dvh - 105px)");
+    expect(panelCss).toContain("overflow-y:auto");
   });
 
   it("is valid JavaScript", () => {
