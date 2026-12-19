@@ -255,12 +255,40 @@ describe("Rina tenant-scoped conversation runtime", () => {
     expect((fetcher.mock.calls[0]?.[1] as RequestInit).redirect).toBe("error");
   });
 
-  it("rejects remote HTTPS inference endpoints under the zero-AI-spend V1 policy", () => {
+  it("rejects remote HTTPS inference endpoints unless Hooshvana is explicitly approved", () => {
     expect(() => createRinovyxOpenAiCompatibleRinaProvider({
       baseUrl: "https://inference.example/v1",
       apiKey: "test",
-      model: "qwen3:4b"
+      model: "openai/gpt-oss-120b"
     })).toThrow();
+    expect(() => createRinovyxOpenAiCompatibleRinaProvider({
+      baseUrl: "https://hooshvana.ir/api/v1",
+      apiKey: "test",
+      model: "openai/gpt-oss-120b"
+    })).toThrow();
+  });
+
+  it("accepts the exact Hooshvana endpoint only when explicitly approved", async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({
+      id: "hooshvana-test",
+      choices: [{ message: { role: "assistant", content: "سلام، من رینا هستم." } }],
+      usage: { prompt_tokens: 8, completion_tokens: 6 }
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const provider = createRinovyxOpenAiCompatibleRinaProvider({
+      baseUrl: "https://hooshvana.ir/api/v1",
+      apiKey: "test",
+      model: "openai/gpt-oss-120b",
+      allowHooshvanaHttps: true,
+      fetcher: fetcher as unknown as typeof fetch
+    });
+    const result = await provider.complete({
+      messages: [{ role: "user", content: "سلام" }],
+      tools: [],
+      signal: new AbortController().signal
+    });
+    expect(result.inputTokens).toBe(8);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0]?.[0]).toBe("https://hooshvana.ir/api/v1/chat/completions");
   });
 
   it("rejects public plain-HTTP inference endpoints", () => {
