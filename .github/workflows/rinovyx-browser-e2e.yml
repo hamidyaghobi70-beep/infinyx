@@ -64,3 +64,4 @@ jobs:
         run: |
           export PLAYWRIGHT_MODULE_PATH="$RUNNER_TEMP/rinovyx-browser-deps/node_modules/playwright"
           node scripts/test-rinovyx-browser.mjs
+\n      - name: Upload real marketplace browser screenshots\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: rinovyx-marketplace-browser-preview\n          path: artifacts/rinovyx-marketplace-*.png\n          if-no-files-found: warn\n          retention-days: 7\n
