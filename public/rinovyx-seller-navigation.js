@@ -131,8 +131,8 @@
     { title: "مدیریت فروشگاه", links: [
       ["#storefront-management", "فروشگاه مستقل", "▣"],
       ["#product-workflow", "محصولات و موجودی", "◇"],
-      ["#orders", "وضعیت سفارش‌ها", "▤"],
-      ["#order-workflow", "ثبت سفارش دستی", "＋"],
+      ["#orders", "نمای کلی سفارش", "▤"],
+      ["#order-workflow", "سفارش‌ها", "＋"],
       ["#seller-review-management", "نظرات خریداران", "★"]
     ]},
     { title: "مشتریان و عملیات", links: [
