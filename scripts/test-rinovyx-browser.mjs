@@ -496,6 +496,10 @@ try {
       display: getComputedStyle(node).display,
       parentDisplay: getComputedStyle(node.parentElement).display,
       mainClasses: node.closest("main")?.className,
+      locationHash: window.location.hash,
+      navLinkHref: document.querySelector("#seller-primary-nav a[href='#commission-workflow']")?.getAttribute("href"),
+      navLinkCount: window.__rinovyxNavigationLinkCount,
+      lastNavigation: window.__rinovyxLastNavigation,
       rowCount: node.querySelectorAll("#commission-statement-list .mvp-row").length,
       rowDisplay: node.querySelector("#commission-statement-list .mvp-row") ? getComputedStyle(node.querySelector("#commission-statement-list .mvp-row")).display : null
     }));
