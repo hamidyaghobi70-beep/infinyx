@@ -38,8 +38,7 @@ Before enabling the authenticated registration path on the preview backend, conf
 - OIDC_REDIRECT_URI=https://rinovyx-backend-preview.onrender.com/auth/callback
 - PUBLIC_ORIGIN=https://rinovyx-backend-preview.onrender.com
 - API_AUDIENCE
-- OIDC_MFA_REQUIRED_ACR
-- OIDC_MFA_REQUIRED_AMR
+- OIDC_MFA_REQUIRED_ACR and OIDC_MFA_REQUIRED_AMR — optional as a pair for the separate finance step-up flow; they are not required for basic buyer/seller registration.
 - SESSION_ENCRYPTION_KEY_BASE64 — base64 of 32 cryptographically random bytes.
 - TRANSACTION_ENCRYPTION_KEY_BASE64 — a separate base64 value of 32 cryptographically random bytes.
 - RATE_LIMIT_HASH_KEY_BASE64 — a separate base64 value of 32 cryptographically random bytes.
