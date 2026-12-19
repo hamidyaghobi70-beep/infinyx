@@ -240,17 +240,15 @@
     }
   };
 
-  nav.addEventListener("click", event => {
-    const origin = event.target instanceof Element ? event.target : null;
-    const link = origin?.closest("a[href^='#']");
-    if (!link || existing.get(link.getAttribute("href")) !== link) return;
-    event.preventDefault();
-    if (window.location.hash !== link.getAttribute("href")) {
-      window.history.pushState(null, "", link.getAttribute("href"));
-    }
-    activate(link);
-    setMenuOpen(false);
-  }, true);
+  for (const link of existing.values()) {
+    link.addEventListener("click", event => {
+      event.preventDefault();
+      const href = link.getAttribute("href");
+      if (window.location.hash !== href) window.history.pushState(null, "", href);
+      activate(link);
+      setMenuOpen(false);
+    });
+  }
 
   const observed = [];
   for (const link of existing.values()) {
