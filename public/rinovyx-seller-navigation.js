@@ -256,7 +256,7 @@
     const section = document.querySelector(link.getAttribute("href"));
     if (section) observed.push({ link, section });
   }
-  if ("IntersectionObserver" in window && observed.length) {
+  if (!main?.classList.contains("rinovyx-single-view") && "IntersectionObserver" in window && observed.length) {
     const observer = new IntersectionObserver(entries => {
       const visible = entries.filter(entry => entry.isIntersecting)
         .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
