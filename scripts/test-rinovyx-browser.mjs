@@ -1220,7 +1220,14 @@ try {
     await page.route("**/api/public/marketplace/catalogue**", async route => {
       catalogueRequests.push({ url: route.request().url(), headers: route.request().headers() });
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
-        items: [{ productId, storeSlug: "atelier", storeName: "کارگاه آتلیه", name: "شمع دست‌ساز", description: "شمع معطر", categoryCode: "decor_handicrafts_art", priceMinorUnits: "1200000", currencyCode: "IRR", currencyMinorUnitExponent: 0 }],
+        items: [
+          { productId, storeSlug: "atelier", storeName: "کارگاه آتلیه", name: "شمع دست‌ساز", description: "شمع معطر دست‌ساز", categoryCode: "decor_handicrafts_art", priceMinorUnits: "1200000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+          { productId: "00000000-0000-4000-8000-000000000003", storeSlug: "atelier", storeName: "مزه‌های خونه", name: "مربای بهارنارنج خونگی", description: "مربای خونگی با عطر بهارنارنج", categoryCode: "food_home_made", priceMinorUnits: "280000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+          { productId: "00000000-0000-4000-8000-000000000004", storeSlug: "atelier", storeName: "دست‌دوزک", name: "کیف پارچه‌ای دست‌دوز", description: "کیف سبک و رنگی، دوخته‌شده با دست", categoryCode: "apparel_bags_shoes", priceMinorUnits: "850000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+          { productId: "00000000-0000-4000-8000-000000000005", storeSlug: "atelier", storeName: "رنگین‌کمان", name: "گوشواره رنگی", description: "یه جفت گوشواره سبک و خوش‌رنگ", categoryCode: "jewelry_accessories", priceMinorUnits: "390000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+          { productId: "00000000-0000-4000-8000-000000000006", storeSlug: "atelier", storeName: "صابونک", name: "صابون دست‌ساز", description: "صابون دست‌ساز با رایحه ملایم", categoryCode: "cosmetics_personal_care", priceMinorUnits: "190000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+          { productId: "00000000-0000-4000-8000-000000000007", storeSlug: "atelier", storeName: "خونه‌پز", name: "کوکی خونگی", description: "کوکی تازه و خونگی", categoryCode: "food_home_made", priceMinorUnits: "220000", currencyCode: "IRR", currencyMinorUnitExponent: 0 }
+        ],
         total: 1, limit: 12, offset: 0, categories: ["decor_handicrafts_art"]
       }) });
     });
@@ -1252,6 +1259,11 @@ try {
       "buyer assistant requests must not accept or send a tenant selector");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       "marketplace must not overflow a narrow mobile viewport");
+    assert.equal(await page.locator("#marketplace-products .product").count(), 6,
+      "marketplace should show a varied bazaar catalogue");
+    await page.screenshot({ path: "artifacts/rinovyx-marketplace-mobile.png", fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.screenshot({ path: "artifacts/rinovyx-marketplace-desktop.png", fullPage: true });
     await context.close();
   }
 
