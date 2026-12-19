@@ -223,6 +223,61 @@ jobs:
             await admin.end();
           }
           NODE
+      - name: Verify self-service account provisioning boundary
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+          const admin = new Pool({ connectionString: process.env.DATABASE_URL });
+          try {
+            const grants = await admin.query(`
+              SELECT
+                has_function_privilege('infinyx_app', 'public.rinovyx_register_account(text, text, text, text, text)', 'EXECUTE') AS can_register,
+                has_table_privilege('infinyx_app', 'public.user_onboarding_profiles', 'SELECT') AS can_read_profiles,
+                has_table_privilege('infinyx_app', 'public.user_onboarding_profiles', 'INSERT') AS can_insert_profiles
+            `);
+            const access = grants.rows[0];
+            if (access?.can_register !== true || access?.can_read_profiles !== true || access?.can_insert_profiles !== false) {
+              throw new Error(`Unexpected account provisioning grants: ${JSON.stringify(access)}`);
+            }
+            const buyer = await admin.query(
+              'SELECT public.rinovyx_register_account($1, $2, $3, $4, $5)::text AS user_id',
+              ['https://issuer.infinyx.test', 'ci-buyer-subject', 'CI Buyer', 'ci-buyer@example.test', 'buyer']
+            );
+            const seller = await admin.query(
+              'SELECT public.rinovyx_register_account($1, $2, $3, $4, $5)::text AS user_id',
+              ['https://issuer.infinyx.test', 'ci-seller-subject', 'CI Seller', 'ci-seller@example.test', 'seller']
+            );
+            const expected = [
+              { user_id: buyer.rows[0]?.user_id, account_type: 'buyer', status: 'active' },
+              { user_id: seller.rows[0]?.user_id, account_type: 'seller', status: 'pending_review' }
+            ];
+            for (const item of expected) {
+              const profile = await admin.query(
+                'SELECT account_type, status FROM public.user_onboarding_profiles WHERE user_id = $1::uuid',
+                [item.user_id]
+              );
+              if (profile.rows[0]?.account_type !== item.account_type || profile.rows[0]?.status !== item.status) {
+                throw new Error(`Unexpected ${item.account_type} onboarding profile: ${JSON.stringify(profile.rows[0])}`);
+              }
+            }
+            await admin.query('SET ROLE infinyx_app');
+            try {
+              const ownProfile = await admin.query(
+                'SELECT account_type, status FROM public.user_onboarding_profiles WHERE user_id = $1::uuid',
+                [buyer.rows[0].user_id]
+              );
+              if (ownProfile.rows[0]?.account_type !== 'buyer') {
+                throw new Error('The application role cannot read an onboarding profile.');
+              }
+            } finally {
+              await admin.query('RESET ROLE');
+            }
+            console.log('Buyer/seller provisioning, status defaults, and least-privilege grants verified.');
+          } finally {
+            await admin.end();
+          }
+          NODE
+
       - name: Provision isolated least-privilege session test role
         run: |
           node --input-type=module <<'NODE'
