@@ -8,10 +8,23 @@ export interface RinovyxBuyerAssistantHistoryMessage {
   readonly content: string;
 }
 
+export interface RinovyxBuyerAssistantProduct {
+  readonly productId: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly categoryCode: string | null;
+  readonly priceMinorUnits: string;
+  readonly currencyCode: string;
+  readonly currencyMinorUnitExponent: number;
+  readonly storeSlug: string;
+  readonly storeName: string;
+}
+
 export interface RinovyxBuyerAssistantReply {
   readonly reply: string;
   readonly productsConsidered: number;
   readonly catalogueSearched: boolean;
+  readonly products: readonly RinovyxBuyerAssistantProduct[];
 }
 
 export type RinovyxBuyerCatalogueSearch = (input: {
@@ -70,10 +83,35 @@ function parseSearchArguments(raw: string): { query: string; category: string | 
   }
 }
 
-function catalogueCount(value: unknown): number {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return 0;
+function catalogueProducts(value: unknown): RinovyxBuyerAssistantProduct[] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
   const items = (value as Record<string, unknown>).items;
-  return Array.isArray(items) ? Math.min(items.length, 8) : 0;
+  if (!Array.isArray(items)) return [];
+  const productIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+  const slugPattern = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/u;
+  return items.slice(0, 8).flatMap(item => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    const row = item as Record<string, unknown>;
+    if (typeof row.productId !== "string" || !productIdPattern.test(row.productId) ||
+        typeof row.name !== "string" || !row.name.trim() || row.name.length > 160 ||
+        typeof row.storeSlug !== "string" || !slugPattern.test(row.storeSlug) ||
+        typeof row.storeName !== "string" || row.storeName.length > 160 ||
+        typeof row.priceMinorUnits !== "string" || !/^[0-9]{1,24}$/u.test(row.priceMinorUnits) ||
+        typeof row.currencyCode !== "string" || !/^[A-Z]{3}$/u.test(row.currencyCode) ||
+        !Number.isSafeInteger(row.currencyMinorUnitExponent) ||
+        Number(row.currencyMinorUnitExponent) < 0 || Number(row.currencyMinorUnitExponent) > 3) return [];
+    return [{
+      productId: row.productId,
+      name: row.name.normalize("NFC").trim(),
+      description: typeof row.description === "string" ? row.description.normalize("NFC").trim().slice(0, 600) : null,
+      categoryCode: typeof row.categoryCode === "string" ? row.categoryCode.slice(0, 64) : null,
+      priceMinorUnits: row.priceMinorUnits,
+      currencyCode: row.currencyCode,
+      currencyMinorUnitExponent: Number(row.currencyMinorUnitExponent),
+      storeSlug: row.storeSlug,
+      storeName: row.storeName.normalize("NFC").trim()
+    }];
+  });
 }
 
 /**
@@ -115,7 +153,7 @@ export function createRinovyxBuyerAssistant(
       if (calls.length === 0) {
         const reply = typeof first.message.content === "string" ? first.message.content.normalize("NFC").trim() : "";
         if (!reply || reply.length > 3_000) throw new Error("Buyer assistant returned an invalid reply.");
-        return { reply, productsConsidered: 0, catalogueSearched: false };
+        return { reply, productsConsidered: 0, catalogueSearched: false, products: [] };
       }
       if (calls.length !== 1 || calls[0]?.type !== "function" ||
           calls[0].function.name !== "marketplace_search_products") {
@@ -124,7 +162,8 @@ export function createRinovyxBuyerAssistant(
       const args = parseSearchArguments(calls[0].function.arguments);
       if (!args) throw new Error("Buyer assistant search arguments are invalid.");
       const catalogue = await searchCatalogue(args);
-      const productsConsidered = catalogueCount(catalogue);
+      const products = catalogueProducts(catalogue);
+      const productsConsidered = products.length;
       const followUp: RinovyxRinaChatMessage[] = [
         ...messages,
         first.message,
@@ -147,7 +186,7 @@ export function createRinovyxBuyerAssistant(
       if (!reply || reply.length > 3_000 || (second.message.tool_calls?.length ?? 0) > 0) {
         throw new Error("Buyer assistant returned an invalid final reply.");
       }
-      return { reply, productsConsidered, catalogueSearched: true };
+      return { reply, productsConsidered, catalogueSearched: true, products };
     }
   });
 }
