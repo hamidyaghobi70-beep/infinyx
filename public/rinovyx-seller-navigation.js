@@ -21,13 +21,13 @@
     section.id = "seller-account-settings";
     section.setAttribute("aria-labelledby", "seller-account-settings-title");
     const header = create("div", "section-head");
-    const heading = create("h2", "", "تنظیمات حساب و دسترسی");
+    const heading = create("h2", "", "تنظیمات حساب و اعضا");
     heading.id = "seller-account-settings-title";
-    header.append(heading, create("span", "", "اطلاعات فروشگاه و اعضای مجاز"));
+    header.append(heading, create("span", "", "اطلاعات فروشگاه و اعضای تیم"));
     const grid = create("div", "seller-settings-grid");
     const profilePanel = create("article", "panel");
-    profilePanel.append(create("h3", "", "اطلاعات عمومی فروشگاه"));
-    profilePanel.append(create("p", "panel-sub", "اطلاعات تماس عمومی فقط برای نمایش تجاری فروشگاه است. اطلاعات محرمانه خریداران در این بخش قرار نمی‌گیرد."));
+    profilePanel.append(create("h3", "", "اطلاعات فروشگاه"));
+    profilePanel.append(create("p", "panel-sub", "اطلاعات تماس این بخش برای نمایش عمومی فروشگاهته. اطلاعات محرمانه خریدارها اینجا نمایش داده نمی‌شه."));
     const profileForm = create("form", "mvp-form");
     profileForm.id = "seller-profile-form";
     const field = (labelText, name, type, maxLength, placeholder) => {
@@ -44,12 +44,12 @@
       return label;
     };
     profileForm.append(
-      field("نام فروشگاه", "name", "text", 160),
-      field("معرفی کوتاه کسب‌وکار", "businessDescription", "textarea", 500),
+      field("اسم فروشگاه", "name", "text", 160),
+      field("درباره کسب‌وکارت", "businessDescription", "textarea", 500),
       field("ایمیل عمومی", "publicBusinessEmail", "email", 254),
       field("تلفن عمومی", "publicBusinessPhone", "tel", 32),
       field("وب‌سایت", "websiteUrl", "url", 2048, "https://example.com"),
-      field("کد ارز فروشگاه (ثابت)", "currencyCode", "text", 3, "IRR")
+      field("ارز فروشگاه (ثابت)", "currencyCode", "text", 3, "IRR")
     );
     profileForm.elements.namedItem("currencyCode").readOnly = true;
     const timezoneLabel = create("label", "", "منطقه زمانی");
@@ -63,22 +63,22 @@
     timezoneLabel.append(timezone);
     profileForm.append(timezoneLabel);
     const profileActions = create("div", "wide");
-    const save = create("button", "action-button", "ذخیره اطلاعات فروشگاه");
+    const save = create("button", "action-button", "ذخیره تغییرات");
     save.type = "submit";
     const profileStatus = create("p", "form-status", "برای بارگذاری اطلاعات، یک فروشگاه انتخاب کنید.");
     profileStatus.id = "seller-profile-status";
     profileStatus.setAttribute("role", "status");
     profileActions.append(save, profileStatus);
     profileForm.append(profileActions);
-    profilePanel.append(create("p", "mvp-hint", "کد ارز پس از ثبت کالا یا رویداد مالی ممکن است قفل شود؛ برای جلوگیری از تغییر ناخواسته، این مقدار فقط‌خواندنی است."));
+    profilePanel.append(create("p", "mvp-hint", "بعد از ثبت محصول یا رویداد مالی، ممکنه ارز فروشگاه قفل بشه؛ برای همین این گزینه فقط قابل مشاهده‌ست."));
     profilePanel.append(profileForm);
 
     const membersPanel = create("article", "panel");
-    membersPanel.append(create("h3", "", "اعضای فضای کاری"));
-    membersPanel.append(create("p", "panel-sub", "نقش و وضعیت اعضا نمایش داده می‌شود. مدیریت فردی پس از فراهم‌شدن نام معتبر و قابل‌تشخیص هر عضو فعال خواهد شد."));
+    membersPanel.append(create("h3", "", "اعضای تیم"));
+    membersPanel.append(create("p", "panel-sub", "اینجا می‌تونی نقش و وضعیت اعضای تیمت رو ببینی. مدیریت جداگانه اعضا بعداً فعال می‌شه."));
     const membersList = create("div", "seller-members-list");
     membersList.id = "seller-members-list";
-    membersList.append(create("div", "empty", "برای مشاهده اعضا، یک فروشگاه انتخاب کنید."));
+    membersList.append(create("div", "empty", "برای دیدن اعضا، اول فروشگاهت رو انتخاب کن."));
     const membersStatus = create("p", "form-status");
     membersStatus.id = "seller-members-status";
     membersStatus.setAttribute("role", "status");
@@ -100,17 +100,17 @@
     section.id = "seller-review-management";
     section.setAttribute("aria-labelledby", "seller-review-management-title");
     const header = create("div", "section-head");
-    const heading = create("h2", "", "نظرات و بازخورد خریداران");
+    const heading = create("h2", "", "نظرهای خریدارها");
     heading.id = "seller-review-management-title";
-    header.append(heading, create("span", "", "مشاهده نظرها و پاسخ‌گویی به خریداران"));
+    header.append(heading, create("span", "", "نظرهای خریدارها رو ببین و جواب بده"));
     const panel = create("article", "panel");
-    panel.append(create("p", "panel-sub", "فقط نظرهای مربوط به سفارش‌های فروشگاه انتخاب‌شده نمایش داده می‌شوند. پاسخ فروشنده پس از ثبت برای عموم قابل مشاهده است و امکان ویرایش یا حذف آن وجود ندارد."));
-    const status = create("p", "form-status", "برای مشاهده نظرات، یک فروشگاه انتخاب کنید.");
+    panel.append(create("p", "panel-sub", "فقط نظرهای مربوط به سفارش‌های همین فروشگاه نمایش داده می‌شن. جوابت بعد از ثبت برای همه قابل دیدنه و دیگه نمی‌تونی ویرایشش کنی یا پاکش کنی."));
+    const status = create("p", "form-status", "برای دیدن نظرها، اول فروشگاهت رو انتخاب کن.");
     status.id = "seller-review-status";
     status.setAttribute("role", "status");
     const list = create("div", "seller-review-list");
     list.id = "seller-review-list";
-    list.append(create("div", "empty", "برای مشاهده نظرات، یک فروشگاه انتخاب کنید."));
+    list.append(create("div", "empty", "برای دیدن نظرها، اول فروشگاهت رو انتخاب کن."));
     panel.append(status, list);
     section.append(header, panel);
     const settings = document.getElementById("seller-account-settings");
@@ -118,7 +118,7 @@
     else main.append(section);
     const link = create("a");
     link.href = "#seller-review-management";
-    link.append(create("span", "nav-icon", "★"), document.createTextNode("نظرات خریداران"));
+    link.append(create("span", "nav-icon", "★"), document.createTextNode("نظرهای خریدارها"));
     nav.append(link);
   }
 
@@ -133,7 +133,7 @@
       ["#product-workflow", "محصولات و موجودی", "◇"],
       ["#orders", "نمای کلی سفارش", "▤"],
       ["#order-workflow", "سفارش‌ها", "＋"],
-      ["#seller-review-management", "نظرات خریداران", "★"]
+      ["#seller-review-management", "نظرهای خریدارها", "★"]
     ]},
     { title: "مشتریان و عملیات", links: [
       ["#customers", "شاخص‌های مشتریان", "♙"],
@@ -149,7 +149,7 @@
     ]},
     { title: "مالی و حساب", links: [
       ["#commission-workflow", "صورتحساب پورسانت", "٪"],
-      ["#seller-account-settings", "تنظیمات حساب و دسترسی", "⚙"]
+      ["#seller-account-settings", "تنظیمات حساب و اعضا", "⚙"]
     ]}
   ];
   const existing = new Map();
@@ -317,16 +317,16 @@
   }
   async function loadSellerReviews(tenantId, generation) {
     if (!reviewList || !reviewStatus) return;
-    reviewList.replaceChildren(create("div", "empty", "در حال دریافت نظرات…"));
-    setStatus(reviewStatus, "در حال دریافت نظرات فروشگاه…");
+    reviewList.replaceChildren(create("div", "empty", "داریم نظرها رو میاریم…"));
+    setStatus(reviewStatus, "داریم نظرهای فروشگاهت رو میاریم…");
     try {
       const payload = await settingsRequest("/reviews?tenantId=" + encodeURIComponent(tenantId));
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
       const reviews = Array.isArray(payload?.reviews) ? payload.reviews : [];
       reviewList.replaceChildren();
       if (!reviews.length) {
-        reviewList.append(create("div", "empty", "هنوز نظری برای این فروشگاه ثبت نشده است."));
-        setStatus(reviewStatus, "هیچ نظری برای نمایش وجود ندارد.");
+        reviewList.append(create("div", "empty", "هنوز نظری برای این فروشگاه ثبت نشده."));
+        setStatus(reviewStatus, "فعلاً نظری برای نمایش نیست.");
         return;
       }
       const states = { pending: "در انتظار بررسی", published: "منتشرشده", hidden: "مخفی‌شده", rejected: "ردشده" };
@@ -366,13 +366,13 @@
           card.append(response);
         } else if (review.moderation_state === "published" && hasWorkspaceCapability("canManageStoreSettings")) {
           const form = create("form", "seller-review-response-form");
-          const label = create("label", "", "پاسخ عمومی فروشگاه");
+          const label = create("label", "", "جواب فروشگاه");
           const textarea = create("textarea");
           textarea.name = "text"; textarea.maxLength = 1200; textarea.required = true;
-          textarea.rows = 3; textarea.placeholder = "پاسخ محترمانه و مرتبط با تجربه خریدار…";
+          textarea.rows = 3; textarea.placeholder = "جوابت رو درباره تجربه خریدار بنویس…";
           label.append(textarea);
           const actions = create("div", "seller-review-response-actions");
-          const button = create("button", "action-button", "ثبت پاسخ");
+          const button = create("button", "action-button", "جواب رو ثبت کن");
           button.type = "submit";
           const message = create("small", "form-status", "");
           message.setAttribute("role", "status");
@@ -383,7 +383,7 @@
             const text = textarea.value.trim();
             if (!text || text.length > 1200 || !activeTenantId) return;
             button.disabled = true;
-            setStatus(message, "در حال ثبت پاسخ…");
+            setStatus(message, "در حال جواب رو ثبت کن…");
             try {
               await settingsRequest(
                 "/reviews/" + encodeURIComponent(String(review.review_id)) +
@@ -391,14 +391,14 @@
                 "POST", { text }
               );
               if (generation === settingsGeneration && activeTenantId === tenantId) {
-                setStatus(message, "پاسخ ثبت شد.");
+                setStatus(message, "جوابت ثبت شد.");
                 await loadSellerReviews(tenantId, generation);
               }
             } catch (error) {
               const reason = error?.message;
               setStatus(message, reason === "seller_response_already_exists"
-                ? "برای این نظر قبلاً پاسخ ثبت شده است."
-                : "ثبت پاسخ انجام نشد؛ مجوز و اتصال را بررسی کنید.", "error");
+                ? "قبلاً به این نظر جواب دادی."
+                : "جواب رو ثبت کن انجام نشد؛ مجوز و اتصال را بررسی کنید.", "error");
               button.disabled = false;
             }
           });
@@ -408,10 +408,10 @@
       }
     } catch (error) {
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
-      reviewList.replaceChildren(create("div", "empty", "دریافت نظرات ممکن نشد."));
+      reviewList.replaceChildren(create("div", "empty", "نتونستیم نظرها رو بارگذاری کنیم."));
       setStatus(reviewStatus, error?.message === "session_required"
-        ? "برای مشاهده نظرات، دوباره وارد پنل شوید."
-        : "مجوز مشاهده نظرات یا اتصال سرویس در دسترس نیست.", "error");
+        ? "برای دیدن نظرها، دوباره وارد پنلت شو."
+        : "دسترسی یا اتصال سرویس نظرها فعلاً در دسترس نیست.", "error");
     }
   }
 
@@ -432,11 +432,11 @@
     if (!tenantId || !profileForm) {
       activeTenantId = null;
       clearProfileFields();
-      setStatus(profileStatus, "برای مشاهده تنظیمات، ابتدا یک فروشگاه انتخاب کنید.");
+      setStatus(profileStatus, "برای دیدن تنظیمات، اول فروشگاهت رو انتخاب کن.");
       setStatus(membersStatus, "");
       membersList?.replaceChildren(create("div", "empty", "برای مشاهده اعضا، ابتدا یک فروشگاه انتخاب کنید."));
       reviewList?.replaceChildren(create("div", "empty", "برای مشاهده نظرات، ابتدا یک فروشگاه انتخاب کنید."));
-      setStatus(reviewStatus, "برای مشاهده نظرات، یک فروشگاه انتخاب کنید.");
+      setStatus(reviewStatus, "برای دیدن نظرها، اول فروشگاهت رو انتخاب کن.");
       return;
     }
 
@@ -446,7 +446,7 @@
     const canReadMembers = hasWorkspaceCapability("canReadMembers");
     const canManageMembers = hasWorkspaceCapability("canManageMembers");
     clearProfileFields();
-    setStatus(profileStatus, "در حال دریافت اطلاعات فروشگاه…");
+    setStatus(profileStatus, "داریم اطلاعات فروشگاهت رو میاریم…");
     setStatus(membersStatus, "");
     membersList.replaceChildren(create("div", "empty", "در حال دریافت فهرست اعضا…"));
 
@@ -489,37 +489,37 @@
       const save = profileForm.querySelector('button[type="submit"]');
       if (save) save.disabled = !canManageSettings;
       setStatus(profileStatus, canManageSettings
-        ? "اطلاعات فروشگاه بارگذاری شد."
-        : "اطلاعات فروشگاه فقط برای مشاهده در دسترس است؛ تغییرات نیازمند مجوز مدیر یا مالک است.");
+        ? "اطلاعات فروشگاهت بارگذاری شد."
+        : "فعلاً فقط می‌تونی اطلاعات فروشگاه رو ببینی؛ برای تغییرش باید دسترسی مدیر یا مالک رو داشته باشی.");
     } else {
       clearProfileFields();
       const error = profileResult.status === "rejected" ? profileResult.reason : null;
       setStatus(profileStatus, error?.message === "request_failed"
         ? "دریافت اطلاعات ممکن نشد؛ اتصال را بررسی کنید."
-        : "برای مشاهده اطلاعات فروشگاه، عضویت فعال و مجوز خواندن لازم است.", "error");
+        : "برای دیدن اطلاعات فروشگاه، باید عضویت فعال و دسترسی مشاهده داشته باشی.", "error");
     }
 
     if (!canReadMembers) {
-      membersList.replaceChildren(create("div", "empty", "فهرست اعضا برای نقش فعلی قابل مشاهده نیست."));
-      setStatus(membersStatus, "مجوز مشاهده اعضای فضای کاری در دسترس نیست.");
+      membersList.replaceChildren(create("div", "empty", "با دسترسی فعلی نمی‌تونی فهرست اعضا رو ببینی."));
+      setStatus(membersStatus, "مجوز مشاهده اعضای تیم در دسترس نیست.");
     } else if (memberResult.status === "fulfilled" && Array.isArray(memberResult.value?.members)) {
       renderMembers(memberResult.value.members);
       setStatus(membersStatus, canManageMembers
-        ? "برای جلوگیری از انتخاب اشتباه، مدیریت اعضا تا فراهم‌شدن نام معتبر هر عضو غیرفعال است."
+        ? "برای اینکه کسی اشتباهی انتخاب نشه، مدیریت اعضا فعلاً غیرفعاله."
         : "فهرست اعضا فقط برای مشاهده در دسترس است.");
     } else {
-      membersList.replaceChildren(create("div", "empty", "فهرست اعضا دریافت نشد."));
+      membersList.replaceChildren(create("div", "empty", "نتونستیم فهرست اعضا رو بگیریم."));
       const error = memberResult.status === "rejected" ? memberResult.reason : null;
       setStatus(membersStatus, error?.message === "request_failed"
         ? "دریافت اعضا انجام نشد."
-        : "مجوز مشاهده اعضای فضای کاری در دسترس نیست.", "error");
+        : "مجوز مشاهده اعضای تیم در دسترس نیست.", "error");
     }
   }
 
   function renderMembers(members) {
     membersList.replaceChildren();
     if (!members.length) {
-      membersList.append(create("div", "empty", "عضوی برای نمایش وجود ندارد."));
+      membersList.append(create("div", "empty", "هنوز عضوی برای نمایش نیست."));
       return;
     }
     const roles = { owner: "مالک", admin: "مدیر", manager: "مدیر اجرایی", editor: "ویرایشگر", viewer: "مشاهده‌گر" };
@@ -553,13 +553,13 @@
     };
     try {
       await settingsRequest("/store/profile?tenantId=" + encodeURIComponent(tenantId), "PATCH", body);
-      if (generation === settingsGeneration && activeTenantId === tenantId) setStatus(profileStatus, "اطلاعات فروشگاه با موفقیت ذخیره شد.", "success");
+      if (generation === settingsGeneration && activeTenantId === tenantId) setStatus(profileStatus, "تغییرات فروشگاهت ذخیره شد.", "success");
     } catch (error) {
       const message = error?.message === "invalid_store_currency" ? "کد ارز معتبر نیست."
         : error?.message === "invalid_website_url" ? "نشانی وب‌سایت باید با http یا https و بدون اطلاعات ورود باشد."
         : error?.message === "invalid_store_timezone" ? "منطقه زمانی معتبر انتخاب کنید."
         : error?.message === "tenant_settings_manage_denied" ? "نقش شما اجازه تغییر تنظیمات فروشگاه را ندارد."
-        : "ذخیره انجام نشد؛ ممکن است تغییر ارز پس از ثبت مالی قفل شده باشد.";
+        : "تغییرات ذخیره نشد؛ شاید بعد از ثبت اطلاعات مالی، ارز فروشگاه قفل شده باشه.";
       if (generation === settingsGeneration && activeTenantId === tenantId) setStatus(profileStatus, message, "error");
     } finally {
       if (generation === settingsGeneration && activeTenantId === tenantId) {
