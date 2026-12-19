@@ -53,7 +53,7 @@ This audit does not delete, drop, archive, or disable repository capabilities. A
 11. **Rina V1 boundary**: verified-data product copy, title/description suggestions and share-ready text/link. No invented claims, stock, discounts or product attributes. Image enhancement remains deferred unless already safe, reliable and affordable.
 12. **Official logo wiring**: audited repository tree contains official logo standard document but no matching approved logo image asset; `public/demo-icon.svg` is a demo asset and must not be substituted. Keep logo slot neutral until approved asset is added through agreed process.
 13. **Persian UI acceptance**: remove English language switching and English fallback from V1 screens. Preserve RTL, mobile-first layout, approved fonts, balanced colours and friendly microcopy. Technical additions must not turn seller panel into a dense admin console.
-14. **Legal, consent and policy clarity**: state seller responsibility for price, product accuracy, availability, quality, payment collection, delivery, cancellation and refunds. Explain RINOVYX's marketplace role and commission terms without implying platform handles buyer funds or guarantees transactions.
+14. **Legal, consent and policy clarity**: state seller responsibility for price, product accuracy, availability, quality, payment collection, delivery, cancellation and refunds. Explain RINOVYX's marketplace role and commission terms without implying platform handles buyer funds or guarantees transactions. Buyer pays the disclosed delivery charge; alternatively, buyer may collect in person. Product payment is due at handover/delivery, directly to seller. Seller must disclose delivery fee/method and obtain buyer's explicit confirmation of total, delivery and payment-on-delivery terms before dispatch. A mere order request is not a completed sale. Define failed-delivery/return shipping-cost responsibility before confirmation; do not promise sellers that RINOVYX will recover those costs.
 15. **Tests and release evidence**: unit/API/database tests for tenant isolation, product visibility, stock concurrency, order-intent idempotency, consent/privacy, commission calculations, sale discrepancy handling, suspension and recovery. CI must pass on final PR head. This audit does not authorize production migrations, merge or deployment.
 
 ## 3. V1 exclusions — retain for future versions
@@ -139,3 +139,16 @@ The prior CI run also reported:
 - Other platform jobs were still in progress or had skipped downstream steps due to the Ubuntu failure.
 
 A fresh CI result for the corrected commit has not yet been observed. Do not mark the PR green until CI runs against the latest head and completes.
+
+
+## 8. Delivery and collection policy addendum — 2026-12-19
+
+V1 transaction terms now explicitly require:
+- Delivery/shipping cost is borne by the buyer and must be disclosed before the buyer confirms.
+- Buyer may choose agreed in-person collection instead of delivery.
+- Product payment is made directly to the seller at delivery/handover; the disclosed delivery fee is paid by the buyer at delivery under the seller/carrier arrangement. RINOVYX never collects these funds.
+- Seller confirms availability, total amount, delivery fee/method, expected delivery window and payment-on-delivery terms with the buyer before dispatch. No dispatch based solely on an unconfirmed order request.
+- Seller records the completed handover and receipt of payment; buyer confirmation may corroborate the report.
+- Failed delivery, refusal, non-response and return-shipping costs must be allocated transparently in terms accepted before dispatch. RINOVYX does not guarantee recovery of shipping charges.
+
+**Risk note:** payment on delivery does not eliminate seller exposure. If a buyer refuses or cannot be reached after dispatch, the seller may still incur outbound or return-carrier charges. The seller-facing workflow and buyer terms must surface this risk before dispatch; do not imply that buyer responsibility alone guarantees collection of those costs.
