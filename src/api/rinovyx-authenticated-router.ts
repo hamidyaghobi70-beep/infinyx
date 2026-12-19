@@ -2,6 +2,7 @@ import { Router } from "express";
 import type { Store } from "express-rate-limit";
 import type { Pool } from "pg";
 import { createRinovyxCustomerRouter } from "./rinovyx-customer-router.js";
+import { createRinovyxAccountRouter } from "./rinovyx-account-router.js";
 import { createRinovyxCompanionRouter } from "./rinovyx-companion-router.js";
 import { createRinovyxGrowthRouter } from "./rinovyx-growth-router.js";
 import { createRinovyxDashboardRouter } from "./rinovyx-dashboard-router.js";
@@ -66,6 +67,7 @@ export function createRinovyxAuthenticatedApiRouter(
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
+  router.use(createRinovyxAccountRouter(pool));
   router.use("/platform", createPlatformFinanceRouter(pool, mfaPolicy));
   router.use("/platform", createRinovyxPlatformReviewRouter(pool));
   // Companion turns are authenticated and CSRF-protected by the parent /api boundary.
