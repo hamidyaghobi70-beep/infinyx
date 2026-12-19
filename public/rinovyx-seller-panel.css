@@ -312,3 +312,31 @@ td{color:#fff!important;border-bottom-color:#252b30!important}
     max-width:100%;
   }
 }
+
+/* RINOVYX V1 — approved electric marketplace identity */
+:root{--rvx-bg:#10082c;--rvx-panel:#1b1040;--rvx-panel-raised:#251452;--rvx-line:rgba(202,174,255,.24);--rvx-white:#fffaff;--rvx-muted:#d8cce9;--rvx-purple:#874cff;--rvx-cyan:#16dcf5;--rvx-blue:#397cff;--rvx-pink:#ff4fb8;--rvx-red:#ff526f;--rvx-focus:rgba(22,220,245,.3)}
+html,body{background-color:#10082c}
+body{background:radial-gradient(ellipse at 92% -10%,rgba(135,76,255,.34),transparent 38%),radial-gradient(ellipse at 8% 20%,rgba(22,220,245,.16),transparent 32%),radial-gradient(ellipse at 82% 88%,rgba(255,79,184,.13),transparent 36%),linear-gradient(145deg,#10082c,#180d3d 52%,#091a38);color:#fffaff}
+.sidebar{background:linear-gradient(180deg,rgba(24,12,58,.98),rgba(9,15,43,.98));border-left-color:rgba(180,145,255,.3);box-shadow:8px 0 36px rgba(4,0,24,.24)}
+.brand .logo{background:transparent!important;border:0!important;box-shadow:none!important;padding:0;overflow:visible}
+.brand .logo img{display:block;width:48px;height:48px;object-fit:contain;border-radius:14px;filter:drop-shadow(0 0 13px rgba(130,84,255,.55))}
+.brand strong{color:#fff!important;text-shadow:0 0 18px rgba(135,76,255,.24)!important}.brand small{color:#d9caff!important;opacity:.92}
+.nav-label,.seller-nav-group-title{color:#59eaff!important}.seller-nav-group a{border-radius:13px}
+.seller-nav-group a:hover,.seller-nav-group a:focus-visible{background:linear-gradient(100deg,rgba(135,76,255,.22),rgba(22,220,245,.08));border-color:rgba(22,220,245,.35)}
+.seller-nav-group a.active{background:linear-gradient(105deg,rgba(135,76,255,.34),rgba(255,79,184,.13));border-color:rgba(190,155,255,.5);box-shadow:inset -3px 0 #ff4fb8,0 7px 24px rgba(100,47,210,.14);color:#fff!important}
+.seller-nav-group a .nav-icon{color:#55eaff!important}main{background:transparent}
+.topbar{background:rgba(16,8,44,.82);border-bottom-color:rgba(202,174,255,.18)}.crumb{color:#e9ddff!important}
+.mode,.workspace-control,.profile,.date-chip{border-color:rgba(202,174,255,.26)!important;background:rgba(38,20,82,.74)!important;color:#f6edff!important}
+.auth-entry{background:linear-gradient(110deg,#7438dc,#bd369f)!important;border:1px solid rgba(255,255,255,.24)!important;box-shadow:0 8px 24px rgba(170,50,185,.2)}.auth-entry .auth-entry-icon{color:#fff!important}
+.heading h1,.section-head h2,.panel>h2,.panel h3,.table-title h3{color:#fff!important;text-shadow:0 0 20px rgba(135,76,255,.22)!important}.eyebrow{color:#56eaff!important}
+.notice{background:linear-gradient(110deg,rgba(102,47,181,.28),rgba(30,20,69,.8))!important;border-color:rgba(255,211,90,.38)!important;box-shadow:0 10px 30px rgba(5,0,30,.15)}.notice b,.notice-mark{color:#ffdc78!important}.notice-mark{background:rgba(255,212,90,.14)!important}
+.seller-quickstart{background:linear-gradient(112deg,rgba(111,48,195,.38),rgba(36,23,85,.82) 58%,rgba(9,48,76,.72))!important;border-color:rgba(185,151,255,.36)!important;box-shadow:0 16px 42px rgba(5,0,30,.26)!important}.seller-quickstart h2{color:#fff!important}
+.seller-quickstart-actions a{background:rgba(17,10,48,.78)!important;border-color:rgba(202,174,255,.24)!important}.seller-quickstart-actions a span{color:#5beaff!important}.seller-quickstart-actions a:hover{border-color:#16dcf5!important;background:rgba(70,35,132,.6)!important}
+.stat,.panel{background:linear-gradient(145deg,rgba(39,22,83,.94),rgba(16,16,53,.94))!important;border-color:rgba(190,155,255,.22)!important;box-shadow:0 12px 32px rgba(4,0,28,.25),inset 0 1px rgba(255,255,255,.035)!important}
+.stat-icon{background:linear-gradient(145deg,rgba(135,76,255,.28),rgba(22,220,245,.12))!important;border-color:rgba(22,220,245,.28)!important;color:#5beaff!important}.stat-value{color:#fff!important}
+.stat-label,.stat-foot,.heading p,.section-head span,.panel-sub,.mvp-hint{color:#e2d7f5!important;opacity:.88}
+.order-count,.follow-row,.mvp-row,.table-panel{background:rgba(13,9,43,.62)!important;border-color:rgba(190,155,255,.18)!important}.order-count b,.totals b{color:#5beaff!important}.totals{border-color:rgba(190,155,255,.3)!important}
+.action-button,.seller-product-save{background:linear-gradient(110deg,#7b3ce1,#c43caa 62%,#287fe8)!important;border:1px solid rgba(255,255,255,.22)!important;color:#fff!important;box-shadow:0 7px 22px rgba(112,54,190,.22)}.action-button:hover,.seller-product-save:hover{filter:brightness(1.12)}
+input:focus,select:focus,textarea:focus{border-color:#16dcf5!important;box-shadow:0 0 0 3px rgba(22,220,245,.13)!important}
+.form-status[data-kind="success"]{color:#75efbd!important}.form-status[data-kind="error"]{color:#ff8e9c!important}
+@media(max-width:760px){.sidebar{background:linear-gradient(100deg,rgba(24,12,58,.98),rgba(9,22,55,.98));box-shadow:0 8px 26px rgba(4,0,24,.22)}.brand .logo img{width:40px;height:40px}.seller-nav-group a.active{box-shadow:inset 0 -2px #ff4fb8}}

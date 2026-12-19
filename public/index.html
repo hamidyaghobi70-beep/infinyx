@@ -255,10 +255,10 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   <div class="layout">
     <aside class="sidebar" aria-label="ناوبری اصلی">
       <a class="brand" href="#overview" aria-label="RINOVYX، صفحه اصلی">
-        <span class="logo" aria-hidden="true"><img src="/demo-icon.svg" alt="" width="43" height="43"></span>
-        <span><strong>RINOVYX</strong><small>مدیریت هوشمند فروشگاه</small></span>
+        <span class="logo" aria-hidden="true"><img src="/assets/rinovyx-official-logo.webp" alt="" width="43" height="43"></span>
+        <span><strong>RINOVYX</strong><small>همه‌چیز فروشگاهت، یک‌جا</small></span>
       </a>
-      <div class="nav-label">فضای کاری</div>
+      <div class="nav-label">پنل فروشگاهت</div>
       <nav class="nav">
         <a class="active" href="#overview"><span class="nav-icon">⌂</span>داشبورد</a>
         <a href="#order-workflow"><span class="nav-icon">▤</span>سفارش‌ها</a>
@@ -271,13 +271,13 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         <a href="#growth-engine"><span class="nav-icon">↗</span>رشد و معرفی فروشگاه</a>
         <a href="#commission-workflow"><span class="nav-icon">٪</span>صورتحساب پورسانت</a>
       </nav>
-      <div class="side-note"><b>فضای کاری فروشگاه</b><p>پس از اتصال امن حساب و انتخاب فروشگاه، اطلاعات واقعی همین‌جا نمایش داده می‌شود.</p></div>
+      <div class="side-note"><b>پنل فروشگاهت فروشگاه</b><p>پس از اتصال امن حساب و انتخاب فروشگاه، اطلاعات واقعی همین‌جا نمایش داده می‌شود.</p></div>
     </aside>
     <main>
       <header class="topbar">
-        <div class="crumb">RINOVYX <span aria-hidden="true">/</span> فضای کاری <span aria-hidden="true">/</span> داشبورد</div>
+        <div class="crumb">RINOVYX <span aria-hidden="true">/</span> پنل فروشگاهت <span aria-hidden="true">/</span> داشبورد</div>
         <div class="top-actions">
-          <a class="auth-entry" id="auth-entry" href="/auth/login"><span class="auth-entry-icon" aria-hidden="true">↗</span><span>ورود امن / شروع فروشندگی</span></a>
+          <a class="auth-entry" id="auth-entry" href="/auth/login"><span class="auth-entry-icon" aria-hidden="true">↗</span><span>بیا فروشگاهتو بساز</span></a>
           <span class="mode" id="connection-state" role="status"><i aria-hidden="true"></i>در حال بررسی نشست امن</span><label class="workspace-control" for="workspace-select">فروشگاه <select id="workspace-select" disabled><option value="">در حال بارگذاری…</option></select></label><button class="retry-button" id="retry-load" type="button">تلاش دوباره</button>
           <div class="profile"><span class="avatar" aria-hidden="true">R</span><span>حساب فروشگاه</span></div>
         </div>
@@ -315,7 +315,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           <label>نشانی اختصاصی فروشگاه<input name="slug" maxlength="40" minlength="2" pattern="[a-z0-9][a-z0-9-]{0,38}[a-z0-9]" placeholder="my-store" required autocapitalize="off" spellcheck="false"></label>
           <div class="wide"><button class="action-button" type="submit" id="storefront-save">ذخیره نشانی</button><p class="form-status" id="storefront-status" role="status"></p></div>
         </form>
-        <div class="mvp-row"><div class="mvp-row-main"><b id="storefront-current">هنوز نشانی ثبت نشده است</b><a id="storefront-url" class="growth-url" dir="ltr" hidden></a><span id="storefront-url-empty">بعد از ذخیره و انتشار، لینک اختصاصی اینجا نمایش داده می‌شود.</span></div><div class="mvp-row-actions"><button type="button" id="storefront-copy-link" disabled>کپی لینک فروشگاه</button><button type="button" id="storefront-share-link" disabled>اشتراک‌گذاری لینک</button><button type="button" id="storefront-publish">انتشار فروشگاه</button><button type="button" id="storefront-unpublish">مخفی‌کردن فروشگاه</button></div></div><div class="mvp-hint"><b>بعد از انتشار، این کارها رو انجام بده:</b><ol><li>لینک فروشگاهت رو در بیوی اینستاگرام و پروفایل شبکه‌های اجتماعی قرار بده.</li><li>لینک رو در استوری، پست و ریلز معرفی کن.</li><li>از متن‌های آماده رینا برای معرفی محصولات و ویترینت کمک بگیر.</li></ol> RINOVYX ابزار معرفی و ویترین رو فراهم می‌کنه؛ آوردن مخاطب‌های شبکه‌های اجتماعی به فروشگاهت بخشی از همکاری ماست. فروش یا بازدید تضمین‌شده نیست.</div>
+        <div class="mvp-row"><div class="mvp-row-main"><b id="storefront-current">هنوز لینک فروشگاهت آماده نشده</b><a id="storefront-url" class="growth-url" dir="ltr" hidden></a><span id="storefront-url-empty">فروشگاهتو منتشر کن تا لینکش همین‌جا بیاد.</span></div><div class="mvp-row-actions"><button type="button" id="storefront-copy-link" disabled>کپی لینک فروشگاهم</button><button type="button" id="storefront-share-link" disabled>اشتراک لینک</button><button type="button" id="storefront-publish">انتشار فروشگاهم</button><button type="button" id="storefront-unpublish">مخفی‌کردن ویترین</button></div></div><div class="mvp-hint"><b>بعد از انتشار، این کارها رو انجام بده:</b><ol><li>لینک فروشگاهت رو در بیوی اینستاگرام و پروفایل شبکه‌های اجتماعی قرار بده.</li><li>لینک رو در استوری، پست و ریلز معرفی کن.</li><li>از متن‌های آماده رینا برای معرفی محصولات و ویترینت کمک بگیر.</li></ol> RINOVYX ابزار معرفی و ویترین رو فراهم می‌کنه؛ آوردن مخاطب‌های شبکه‌های اجتماعی به فروشگاهت بخشی از همکاری ماست. فروش یا بازدید تضمین‌شده نیست.</div>
         <p class="mvp-hint">ثبت سفارش عمومی فعلاً غیرفعال است. تا زمانی که مسیر امن خرید میانجی، حفاظت از اطلاعات خریدار، رسید خصوصی و راستی‌آزمایی مستقل پرداخت تکمیل نشده، این صفحه فقط برای نمایش فروشگاه استفاده می‌شود.</p>
       </section>
       <section id="customers" aria-labelledby="stats-title">
@@ -458,15 +458,15 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       <section id="seller-assistant" aria-labelledby="seller-assistant-title">
         <div class="section-head"><h2 id="seller-assistant-title">دستیار هوشمند فروشنده</h2><span>راهنمای پنل و مدیریت فروشگاه</span></div>
         <article class="panel rina-chat-panel" aria-label="گفت‌وگو با دستیار فروشنده">
-          <div class="section-head"><h3>از دستیار فروشگاهت سؤال بپرس</h3><button class="retry-button" id="seller-assistant-new" type="button">گفت‌وگوی تازه</button></div>
+          <div class="section-head"><h3>هر سؤالی درباره فروشگاهت داری، بپرس</h3><button class="retry-button" id="seller-assistant-new" type="button">گفت‌وگوی جدید</button></div>
           <p class="panel-sub">برای کار با پنل، محصولات، موجودی، سفارش‌ها و گزارش‌های فروشگاه راهنمایی بگیر. دستیار فقط اطلاعات همین فروشگاه را می‌بیند.</p>
           <div class="rina-chat-messages" id="seller-assistant-messages" role="log" aria-live="polite" aria-relevant="additions">
             <div class="rina-chat-message rina-chat-message-agent"><strong>دستیار فروشنده</strong><p>سلام! برای کار با فروشگاهت چه کمکی از دستم برمیاد؟</p></div>
           </div>
           <form class="rina-chat-form" id="seller-assistant-form">
-            <label class="wide" for="seller-assistant-input">پیامت به دستیار فروشنده</label>
+            <label class="wide" for="seller-assistant-input">سؤالت رو اینجا بنویس</label>
             <textarea id="seller-assistant-input" name="message" rows="3" maxlength="4000" required placeholder="مثلاً چطور محصول جدید اضافه کنم یا موجودی رو اصلاح کنم؟"></textarea>
-            <div class="rina-chat-actions"><span class="form-status" id="seller-assistant-status" role="status"></span><button class="action-button" id="seller-assistant-send" type="submit">ارسال پیام</button></div>
+            <div class="rina-chat-actions"><span class="form-status" id="seller-assistant-status" role="status"></span><button class="action-button" id="seller-assistant-send" type="submit">بفرست</button></div>
           </form>
           <p class="mvp-hint">در نسخه اول، دستیار راهنمایی می‌کند و اطلاعات فروشگاه را می‌خواند؛ تغییر قیمت، موجودی، انتشار، سفارش یا اطلاعات مالی فقط از مسیرهای اصلی پنل و با تأیید خودت انجام می‌شود.</p>
         </article>
@@ -474,7 +474,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       <section id="marketing-agent" aria-labelledby="marketing-agent-title">
         <div class="section-head"><h2 id="marketing-agent-title">رینا؛ عامل بازاریابی هوشمند RINOVYX</h2><span>برنامه‌ریزی محلی، بدون انتشار خودکار</span></div>
         <article class="panel rina-chat-panel" aria-label="گفت‌وگو با رینا">
-          <div class="section-head"><h3>گفت‌وگوی مستقیم با رینا</h3><button class="retry-button" id="rina-new-conversation" type="button">گفت‌وگوی تازه</button></div>
+          <div class="section-head"><h3>گفت‌وگوی مستقیم با رینا</h3><button class="retry-button" id="rina-new-conversation" type="button">گفت‌وگوی جدید</button></div>
           <p class="panel-sub">درباره فروشگاه و محصولت سؤال بپرس؛ رینا با اطلاعات همین فروشگاه راهنمایی می‌کند و برایت برنامه و پیش‌نویس بازاریابی می‌سازد.</p>
           <div class="rina-chat-messages" id="rina-chat-messages" role="log" aria-live="polite" aria-relevant="additions">
             <div class="rina-chat-message rina-chat-message-agent"><strong>رینا</strong><p>سلام! من رینا هستم. بگو روی کدام محصول یا بخش بازاریابی فروشگاهت کار کنیم.</p></div>
@@ -484,7 +484,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             <textarea id="rina-chat-input" name="message" rows="3" maxlength="4000" required placeholder="مثلاً برای معرفی این محصول در اینستاگرام چه پیشنهادی داری؟"></textarea>
             <div class="rina-chat-actions"><span class="form-status" id="rina-chat-status" role="status"></span><button class="action-button" id="rina-chat-send" type="submit">ارسال به رینا</button></div>
           </form>
-          <p class="mvp-hint">رینا فقط پیشنهاد و پیش‌نویس آماده می‌کند؛ انتشار، ارسال پیام، تبلیغ پولی و تغییر قیمت یا موجودی خودکار انجام نمی‌شود. اگر موتور هوش مصنوعی امن و بدون هزینه فعال نباشد، رینا صادقانه اعلام می‌کند که فعلاً در دسترس نیست.</p>
+          <p class="mvp-hint">رینا فقط پیشنهاد و پیش‌نویس آماده می‌کند؛ انتشار، بفرست، تبلیغ پولی و تغییر قیمت یا موجودی خودکار انجام نمی‌شود. اگر موتور هوش مصنوعی امن و بدون هزینه فعال نباشد، رینا صادقانه اعلام می‌کند که فعلاً در دسترس نیست.</p>
         </article>
         <div class="mvp-grid">
           <article class="panel">
@@ -504,7 +504,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             <p class="form-status" id="marketing-save-status" role="status"></p>
           </article>
         </div>
-        <div class="footnote">ذخیره کمپین فقط یک پیش‌نویس با کد منبع قابل رهگیری ایجاد می‌کند. انتشار محتوا، ارسال پیام و هزینه تبلیغات از این بخش انجام نمی‌شود.</div>
+        <div class="footnote">ذخیره کمپین فقط یک پیش‌نویس با کد منبع قابل رهگیری ایجاد می‌کند. انتشار محتوا، بفرست و هزینه تبلیغات از این بخش انجام نمی‌شود.</div>
         <article class="panel" style="margin-top:14px">
           <div class="section-head"><h3>عملکرد کمپین‌ها</h3><button class="retry-button" id="marketing-performance-refresh" type="button" disabled>به‌روزرسانی گزارش</button></div>
           <div class="panel-sub">فرصت‌های خرید و فروش، مشتریان و سفارش‌های منتسب از طریق کد کمپین</div>
@@ -522,7 +522,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           </article>
           <article class="panel">
             <h3>پیشنهاد بازیابی فرصت خرید و فروش</h3>
-            <div class="panel-sub">پیشنهاد پیگیری برای یک رکورد؛ بدون ساخت وظیفه یا ارسال پیام</div>
+            <div class="panel-sub">پیشنهاد پیگیری برای یک رکورد؛ بدون ساخت وظیفه یا بفرست</div>
             <form class="mvp-form" id="agent-recovery-form">
               <label class="wide">مشتری یا فرصت خرید و فروش<select name="customerId" id="agent-recovery-customer" required><option value="">ابتدا رکورد ثبت کنید</option></select></label>
               <div class="wide"><button class="action-button" id="agent-recovery-submit" type="submit" disabled>دریافت پیشنهاد پیگیری</button><p class="form-status" id="agent-recovery-status" role="status"></p></div>
@@ -1151,7 +1151,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     }
     const storefrontSlugInput=$("storefront-form").elements.slug;
     storefrontSlugInput.value=storefront?.slug??"";
-    $("storefront-current").textContent=storefront?.status==="published"?"فروشگاه منتشر شده":storefront?.status==="suspended"?"فروشگاه تعلیق شده":storefront?.slug?"نشانی ذخیره شده؛ فروشگاه هنوز عمومی نیست":"هنوز نشانی ثبت نشده است";
+    $("storefront-current").textContent=storefront?.status==="published"?"فروشگاه منتشر شده":storefront?.status==="suspended"?"فروشگاه تعلیق شده":storefront?.slug?"نشانی ذخیره شده؛ فروشگاه هنوز عمومی نیست":"هنوز لینک فروشگاهت آماده نشده";
     const storefrontUrl = storefront?.status === "published" && typeof storefront?.url === "string" ? storefront.url : "";
     const storefrontUrlNode = $("storefront-url");
     storefrontUrlNode.hidden = !storefrontUrl;
@@ -1243,13 +1243,13 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     catch(error){
       const reason=error instanceof Error?error.message:"";
       const messages={store_currency_required:"ابتدا ارز فروشگاه را تعیین کنید.",commission_policy_acceptance_required:"ابتدا شرایط کمیسیون را مشاهده و بپذیرید.",active_products_required:"حداقل یک محصول فعال لازم است.",product_categories_required:"دسته‌بندی همه محصولات فعال را مشخص کنید.",storefront_slug_required:"ابتدا نشانی فروشگاه را ذخیره کنید."};
-      setFormStatus("storefront-status",messages[reason]||"انتشار فروشگاه انجام نشد؛ پیش‌نیازها و دسترسی را بررسی کنید.","error");
+      setFormStatus("storefront-status",messages[reason]||"انتشار فروشگاهم انجام نشد؛ پیش‌نیازها و دسترسی را بررسی کنید.","error");
     }finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||!storefront?.slug||storefront?.status!=="draft";}
   });
   $("storefront-unpublish").addEventListener("click",async()=>{
     if(!selectedTenantId||!hasSelectedCapability("canManageStoreSettings"))return;const button=$("storefront-unpublish");button.disabled=true;
     try{await api("/store/storefront/unpublish?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);setFormStatus("storefront-status","فروشگاه از دسترس عمومی خارج شد.","success");}
-    catch{setFormStatus("storefront-status","مخفی‌کردن فروشگاه انجام نشد.","error");}
+    catch{setFormStatus("storefront-status","مخفی‌کردن ویترین انجام نشد.","error");}
     finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||storefront?.status!=="published";}
   });
   void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||""),categoryCode:String(d.get("categoryCode")||""),stockQuantity:String(d.get("stockQuantity")||"").trim()===""?null:Number(d.get("stockQuantity"))}));
@@ -1911,7 +1911,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         ...(readSellerReferralCookie() ? { referralCode: readSellerReferralCookie() } : {})
       });
       clearSellerReferralCookie();
-      setFormStatus("workspace-create-status", "فروشگاه ایجاد شد؛ در حال بارگذاری فضای کاری…", "success");
+      setFormStatus("workspace-create-status", "فروشگاه ایجاد شد؛ در حال بارگذاری پنل فروشگاهت…", "success");
       await loadWorkspaces();
     } catch (error) {
       const reason = error instanceof Error ? error.message : "";
@@ -1998,7 +1998,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     sellerAssistantConversationId = globalThis.crypto.randomUUID();
     try { sessionStorage.setItem("rinovyx:seller-assistant:conversation:" + selectedTenantId, sellerAssistantConversationId); } catch {}
     $("seller-assistant-messages").textContent = "";
-    sellerAssistantAppend("assistant", "گفت‌وگوی تازه شروع شد. درباره کدام بخش فروشگاه سؤال داری؟");
+    sellerAssistantAppend("assistant", "گفت‌وگوی جدید شروع شد. درباره کدام بخش فروشگاه سؤال داری؟");
     setFormStatus("seller-assistant-status", "");
   });
   $("seller-assistant-form").addEventListener("submit", async event => {
@@ -2036,7 +2036,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       const messageFa = reason === "rina_conversation_unavailable" || reason === "marketing_agent_unavailable"
         ? "دستیار هوشمند هنوز روی این محیط فعال نشده؛ فعلاً می‌تونی از راهنمای بخش‌های پنل استفاده کنی."
         : reason === "QUOTA_EXCEEDED" ? "سهمیه امن استفاده از دستیار فعلاً تمام شده."
-        : reason === "CONVERSATION_CONFLICT" ? "این گفت‌وگو هم‌زمان تغییر کرده؛ یک گفت‌وگوی تازه شروع کن."
+        : reason === "CONVERSATION_CONFLICT" ? "این گفت‌وگو هم‌زمان تغییر کرده؛ یک گفت‌وگوی جدید شروع کن."
         : reason === "session_required" ? "نشستت منقضی شده؛ دوباره وارد پنل شو."
         : "ارتباط با دستیار برقرار نشد. کمی بعد دوباره تلاش کن.";
       sellerAssistantAppend("assistant", messageFa);
@@ -2083,7 +2083,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     rinaConversationId = globalThis.crypto.randomUUID();
     try { sessionStorage.setItem("rinovyx:rina:conversation:" + selectedTenantId, rinaConversationId); } catch {}
     $("rina-chat-messages").textContent = "";
-    rinaAppendMessage("assistant", "گفت‌وگوی تازه شروع شد. دوست داری روی کدام محصول یا هدف بازاریابی کار کنیم؟");
+    rinaAppendMessage("assistant", "گفت‌وگوی جدید شروع شد. دوست داری روی کدام محصول یا هدف بازاریابی کار کنیم؟");
     setFormStatus("rina-chat-status", "");
   });
   $("rina-chat-form").addEventListener("submit", async event => {
@@ -2122,7 +2122,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       const messageFa = reason === "rina_conversation_unavailable" || reason === "marketing_agent_unavailable"
         ? "موتور هوش مصنوعی رینا هنوز روی این محیط فعال نشده؛ تا آماده‌شدن اتصال امن و بدون هزینه، امکان گفت‌وگوی هوشمند وجود نداره."
         : reason === "QUOTA_EXCEEDED" ? "سهمیه امن استفاده از رینا فعلاً تمام شده."
-        : reason === "CONVERSATION_CONFLICT" ? "این گفت‌وگو هم‌زمان از جای دیگری تغییر کرده؛ یک گفت‌وگوی تازه شروع کن."
+        : reason === "CONVERSATION_CONFLICT" ? "این گفت‌وگو هم‌زمان از جای دیگری تغییر کرده؛ یک گفت‌وگوی جدید شروع کن."
         : reason === "session_required" ? "نشستت منقضی شده؛ دوباره وارد پنل شو."
         : "ارتباط با رینا برقرار نشد. اطلاعاتت حفظ شده؛ کمی بعد دوباره تلاش کن.";
       rinaAppendMessage("assistant", messageFa);
@@ -2162,12 +2162,12 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   (() => {
     const guides = {
       overview: ["نمای کلی فروشگاه", "این صفحه خلاصه وضعیت فروشگاه را نشان می‌دهد. ابتدا اتصال امن حساب را کامل و از فهرست بالا فروشگاه موردنظر را انتخاب کنید؛ اعداد فقط پس از دریافت داده واقعی نمایش داده می‌شوند.", ["وضعیت اتصال و پیام‌های بالای صفحه را بررسی کنید.", "برای کارهای پرتکرار از میان‌برهای همین صفحه استفاده کنید.", "برای راهنمای دقیق‌تر، علامت ؟ کنار عنوان هر بخش را بزنید."]],
-      "workspace-onboarding": ["ساخت فضای کاری", "فضای کاری همان محیط مدیریتی فروشگاه شماست. نام فروشگاه، منطقه زمانی و کد ارز را با دقت وارد کنید؛ انتخاب ارز ممکن است بعد از ثبت داده‌های مالی قابل تغییر نباشد.", ["نام قابل‌شناسایی برای فروشگاه وارد کنید.", "منطقه زمانی محل فعالیت را انتخاب کنید.", "کد سه‌حرفی ارز معتبر ISO 4217 را وارد و سپس ایجاد فروشگاه را انتخاب کنید."]],
-      "storefront-management": ["تنظیم و انتشار فروشگاه", "ابتدا یک نشانی کوتاه و انگلیسی برای فروشگاه انتخاب کنید. انتشار فقط وقتی فعال می‌شود که پیش‌نیازهای نمایش فروشگاه تکمیل شده باشند. سفارش عمومی در نسخه فعلی غیرفعال است.", ["نامک را با حروف کوچک لاتین، عدد و خط تیره بنویسید.", "شرایط کمیسیون و تنظیمات لازم را تکمیل کنید.", "قبل از انتشار، محصولات فعال و دسته‌بندی آن‌ها را بازبینی کنید."]],
-      customers: ["شاخص‌های اصلی", "این کارت‌ها تعداد فرصت‌های فروش، مشتریان، محصولات و پیگیری‌ها را از داده‌های واقعی فضای کاری خلاصه می‌کنند. خط تیره یعنی داده هنوز بارگذاری نشده است."],
+      "workspace-onboarding": ["ساخت پنل فروشگاهت", "پنل فروشگاهت همان محیط مدیریتی فروشگاه شماست. نام فروشگاه، منطقه زمانی و کد ارز را با دقت وارد کنید؛ انتخاب ارز ممکن است بعد از ثبت داده‌های مالی قابل تغییر نباشد.", ["نام قابل‌شناسایی برای فروشگاه وارد کنید.", "منطقه زمانی محل فعالیت را انتخاب کنید.", "کد سه‌حرفی ارز معتبر ISO 4217 را وارد و سپس ایجاد فروشگاه را انتخاب کنید."]],
+      "storefront-management": ["تنظیم و انتشار فروشگاهم", "ابتدا یک نشانی کوتاه و انگلیسی برای فروشگاه انتخاب کنید. انتشار فقط وقتی فعال می‌شود که پیش‌نیازهای نمایش فروشگاه تکمیل شده باشند. سفارش عمومی در نسخه فعلی غیرفعال است.", ["نامک را با حروف کوچک لاتین، عدد و خط تیره بنویسید.", "شرایط کمیسیون و تنظیمات لازم را تکمیل کنید.", "قبل از انتشار، محصولات فعال و دسته‌بندی آن‌ها را بازبینی کنید."]],
+      customers: ["شاخص‌های اصلی", "این کارت‌ها تعداد فرصت‌های فروش، مشتریان، محصولات و پیگیری‌ها را از داده‌های واقعی پنل فروشگاهت خلاصه می‌کنند. خط تیره یعنی داده هنوز بارگذاری نشده است."],
       "acquisition-performance": ["عملکرد جذب و تبدیل", "این بخش نشان می‌دهد فرصت‌های ثبت‌شده چگونه به مشتری تبدیل شده‌اند. منبع جذب به‌تنهایی اثبات انتساب نیست؛ برای انتساب معتبر باید کد کمپین معتبر وجود داشته باشد."],
       orders: ["وضعیت سفارش‌ها", "وضعیت‌ها تعداد سفارش‌ها را بر اساس مرحله ثبت‌شده نشان می‌دهند. مبلغ ثبت‌شده به‌تنهایی به معنی پرداخت قطعی یا درآمد دریافت‌شده نیست."],
-      followups: ["پیگیری‌های مشتریان", "این قسمت کارهای نزدیک و سررسیدگذشته را برای برنامه‌ریزی روزانه نمایش می‌دهد. ثبت پیگیری به معنی ارسال پیام خودکار نیست."],
+      followups: ["پیگیری‌های مشتریان", "این قسمت کارهای نزدیک و سررسیدگذشته را برای برنامه‌ریزی روزانه نمایش می‌دهد. ثبت پیگیری به معنی بفرست خودکار نیست."],
       "product-workflow": ["مدیریت محصولات", "برای افزودن کالا، نام، قیمت و دسته‌بندی را وارد کنید. شناسه کالا و موجودی در صورت نیاز قابل ثبت‌اند. در حال حاضر بارگذاری تصویر محصول از مسیر امن API فعال نشده؛ بنابراین این پنل نباید کنترل بارگذاری غیرعملیاتی نمایش دهد.", ["نام محصول را واضح و قابل جست‌وجو بنویسید.", "قیمت را با ارز انتخاب‌شده فروشگاه وارد کنید.", "دسته‌بندی درست را انتخاب کنید و موجودی را فقط در صورت کنترل تعداد ثبت کنید.", "پس از ثبت، محصول را در فهرست محصولات بازبینی کنید."]],
       "customer-workflow": ["مشتریان و فرصت‌های فروش", "اطلاعات مشتری را فقط در صورت داشتن مجوز و مبنای مناسب ثبت کنید. منبع جذب و کد کمپین را دقیق وارد کنید؛ اطلاعات تماس محافظت‌شده ممکن است برای برخی رکوردها قابل نمایش نباشد."],
       "followup-workflow": ["ثبت پیگیری", "یک مشتری یا فرصت فروش را انتخاب کنید، عنوان و زمان پیگیری را با منطقه زمانی مشخص وارد کنید و یادداشت داخلی را در حد نیاز بنویسید. این ابزار یادآور داخلی است."],
@@ -2175,7 +2175,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       "commission-workflow": ["صورتحساب پورسانت", "نرخ‌ها و شرایط کمیسیون را کامل بخوانید. مبالغ و درخواست بررسی واریز، تأیید پرداخت محسوب نمی‌شوند؛ تأیید نهایی باید توسط مسئول مالی مجاز انجام شود."],
       "marketing-agent": ["عامل بازاریابی هوشمند", "برای دریافت پیشنهاد، یک محصول واقعی و کانال بازاریابی را انتخاب کنید. متن‌ها پیش‌نویس هستند؛ قبل از استفاده، ادعاها، قیمت و موجودی را بررسی کنید. انتشار خودکار انجام نمی‌شود."],
       "sales-assistant": ["پیشنهاد پاسخ به مشتری", "محصول و لحن پاسخ را انتخاب کنید. اگر پیام مشتری را وارد می‌کنید، فقط اطلاعات لازم را بنویسید. خروجی پیش‌نویس است و باید پیش از ارسال بازبینی شود."],
-      "growth-engine": ["رشد و معرفی فروشگاه", "لینک‌های قابل رهگیری را برای محصول یا کمپین بسازید. مقصد باید با سیاست دامنه مجاز سازگار باشد. ساخت لینک به معنی انتشار تبلیغ یا ارسال پیام نیست."]
+      "growth-engine": ["رشد و معرفی فروشگاه", "لینک‌های قابل رهگیری را برای محصول یا کمپین بسازید. مقصد باید با سیاست دامنه مجاز سازگار باشد. ساخت لینک به معنی انتشار تبلیغ یا بفرست نیست."]
     };
     const panel=document.getElementById("seller-help-panel"),title=document.getElementById("seller-help-title"),copy=document.getElementById("seller-help-copy"),close=document.getElementById("seller-help-close"),open=document.getElementById("seller-help-open");
     if(!panel||!title||!copy||!close||!open)return;
