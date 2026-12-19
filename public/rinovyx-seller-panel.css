@@ -25,6 +25,7 @@ body{background:radial-gradient(ellipse at 86% -18%,rgba(18,217,255,.075),transp
 .brand small{color:#fff!important;opacity:.76;font-size:10px}
 .nav-label{color:var(--rvx-cyan)!important;padding:0 10px 9px;font-size:10px;letter-spacing:.7px}
 .nav{display:grid;gap:13px}
+.nav{min-height:0;max-height:calc(100vh - 180px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable}
 .seller-nav-group{display:grid;gap:4px}
 .seller-nav-group-title{padding:5px 11px 4px;color:#12d9ff;font-size:10px;font-weight:700;letter-spacing:.25px}
 .seller-nav-group a{
@@ -170,6 +171,7 @@ td{color:#fff!important;border-bottom-color:#252b30!important}
   }
   .seller-mobile-menu span{color:var(--rvx-cyan);font-size:16px}
   .nav{display:none;grid-column:1/-1;width:100%;padding:12px 0 5px;gap:12px}
+  .nav{max-height:calc(100dvh - 105px);overflow-y:auto;overscroll-behavior:contain}
   .nav.is-open{display:grid}
   .seller-nav-group{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
   .seller-nav-group-title{grid-column:1/-1}
