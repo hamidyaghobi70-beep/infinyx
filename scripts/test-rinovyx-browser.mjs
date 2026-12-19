@@ -1084,7 +1084,7 @@ try {
     const { page, apiState } = test;
     await page.goto(origin);
     await page.getByText("یک فروشگاهت رو انتخاب کن").waitFor();
-    await page.locator("#seller-primary-nav a[href=\\\"#seller-account-settings\\\"]").click();
+    await page.locator("#seller-primary-nav a[href=\"#seller-account-settings\"]").click();
     await page.locator("#workspace-select").selectOption("tenant-a");
     await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
     apiState.holdNextProfilePatch = true;
