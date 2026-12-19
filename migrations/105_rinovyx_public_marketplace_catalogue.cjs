@@ -83,6 +83,10 @@ exports.up = pgm => {
           FROM page
         ), '[]'::jsonb),
         'total', (SELECT count(*) FROM visible_products),
+        'categories', COALESCE((
+          SELECT jsonb_agg(category_code ORDER BY category_code)
+          FROM (SELECT DISTINCT category_code FROM visible_products WHERE category_code IS NOT NULL) AS category_list
+        ), '[]'::jsonb),
         'limit', requested_limit,
         'offset', requested_offset
       ) INTO result;
