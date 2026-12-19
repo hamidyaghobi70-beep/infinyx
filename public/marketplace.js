@@ -10,6 +10,19 @@
   if(!form||!input||!products||!shops||!status||!categories||!pagination)return;
   var timer=null,requestNumber=0,offset=0,limit=24,selectedCategory="";
   var total=0;
+  var categoryLabels={
+    jewelry_accessories:"زیورآلات و اکسسوری",
+    apparel_bags_shoes:"پوشاک، کیف و کفش",
+    decor_handicrafts_art:"دکور، صنایع‌دستی و هنر",
+    cosmetics_personal_care:"زیبایی و مراقبت شخصی",
+    home_kitchen:"خانه و آشپزخانه",
+    furniture_large_appliances:"مبلمان و لوازم بزرگ",
+    toys_children:"اسباب‌بازی و کودک",
+    books_stationery_cultural:"کتاب و لوازم‌التحریر",
+    food_home_made:"خوراکی‌های خانگی",
+    tools_equipment_parts:"ابزار و قطعات",
+    mobile_computer_electronics:"موبایل و کالای دیجیتال"
+  };
   function node(tag,cls,value){
     var item=document.createElement(tag);
     if(cls)item.className=cls;
@@ -35,7 +48,7 @@
     categories.appendChild(all);
     (Array.isArray(items)?items:[]).forEach(function(code){
       if(typeof code!=="string"||!code||code.length>64)return;
-      var button=node("button","category-chip"+(selectedCategory===code?" selected":""),code);
+      var button=node("button","category-chip"+(selectedCategory===code?" selected":""),categoryLabels[code]||"سایر دسته‌ها");
       button.type="button";
       button.addEventListener("click",function(){selectedCategory=code;offset=0;load();});
       categories.appendChild(button);
