@@ -106,9 +106,9 @@ function setup() {
   } as unknown as OidcBffClient;
 
   let transactionConsumed = false;
-  let createdLoginPayload: { stepUp?: boolean } = {};
+  let createdLoginPayload: { stepUp?: boolean; registrationRole?: "buyer" | "seller" } = {};
   const pendingTransactions = {
-    create: vi.fn(async (_state: string, _binding: string, payload: { stepUp?: boolean }) => {
+    create: vi.fn(async (_state: string, _binding: string, payload: { stepUp?: boolean; registrationRole?: "buyer" | "seller" }) => {
       createdLoginPayload = payload;
     }),
     consume: vi.fn(async () => {
@@ -146,8 +146,11 @@ function setup() {
     })
   } as unknown as PostgresWebSessionStore;
 
+  const registrationQuery = vi.fn(async () => ({ rows: [{ id: userId }], rowCount: 1 }));
+  const registrationRelease = vi.fn();
   const database = {
-    query: vi.fn(async () => ({ rows: [{ user_id: userId }], rowCount: 1 }))
+    query: vi.fn(async () => ({ rows: [{ user_id: userId }], rowCount: 1 })),
+    connect: vi.fn(async () => ({ query: registrationQuery, release: registrationRelease }))
   } as unknown as Pool;
 
   const configuration: OidcBffConfiguration = {
@@ -337,6 +340,55 @@ describe("OIDC-backed Node BFF handlers", () => {
     expect(callback.status).toBe(401);
     expect(f.sessions.create).not.toHaveBeenCalled();
     expect(f.sessions.revoke).not.toHaveBeenCalled();
+  });
+
+  it.each(["buyer", "seller"] as const)("creates a verified %s account and stores its onboarding role atomically", async role => {
+    const f = setup();
+    f.tokenResponse.claims = () => ({
+      iss: issuer, sub: "new-subject-456", aud: "infinyx-web",
+      email: "New.User@example.test", email_verified: true, name: "New User"
+    });
+    const base = await openServer(f.handlers);
+    const login = await fetch(`${base}/auth/login?register=${role}`, { redirect: "manual" });
+    expect(login.status).toBe(302);
+    expect(f.authorizationParams?.scope).toBe("openid email profile");
+    expect(f.pendingTransactions.create).toHaveBeenCalledWith(
+      f.state, expect.any(String),
+      { codeVerifier: f.verifier, nonce: f.nonce, registrationRole: role },
+      expect.any(Date)
+    );
+    const bindingCookie = getCookies(login)[0]!.split(";")[0]!;
+    const callback = await fetch(
+      `${base}/auth/callback?state=${f.state}&code=synthetic-code`,
+      { redirect: "manual", headers: { cookie: bindingCookie } }
+    );
+    expect(callback.status).toBe(303);
+    expect(callback.headers.get("location")).toBe(
+      role === "seller" ? "/register/complete?role=seller" : "/register/complete?role=buyer"
+    );
+    expect(f.database.connect).toHaveBeenCalledOnce();
+    expect(f.database.query).not.toHaveBeenCalled();
+    const sql = vi.mocked(f.database.connect).mock.results[0]!.value;
+    expect(sql).toBeDefined();
+    expect(f.sessions.create).toHaveBeenCalledOnce();
+  });
+
+  it("rejects self-service registration when the identity provider has not verified the email", async () => {
+    const f = setup();
+    f.tokenResponse.claims = () => ({
+      iss: issuer, sub: "unverified-subject", aud: "infinyx-web",
+      email: "new.user@example.test", email_verified: false, name: "New User"
+    });
+    const base = await openServer(f.handlers);
+    const login = await fetch(`${base}/auth/login?register=buyer`, { redirect: "manual" });
+    const bindingCookie = getCookies(login)[0]!.split(";")[0]!;
+    const callback = await fetch(
+      `${base}/auth/callback?state=${f.state}&code=synthetic-code`,
+      { redirect: "manual", headers: { cookie: bindingCookie } }
+    );
+    expect(callback.status).toBe(422);
+    expect(f.database.connect).not.toHaveBeenCalled();
+    expect(f.sessions.create).not.toHaveBeenCalled();
   });
 
   it("starts an authorization-code login with PKCE, state, nonce, and browser binding", async () => {
