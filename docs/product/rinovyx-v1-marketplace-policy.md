@@ -74,6 +74,11 @@ RINOVYX provides marketplace discovery, storefront and product presentation, mar
 - Preserve seller data and audit history through suspension.
 - Prioritize marketplace adoption and trust over premature monetization complexity.
 
+
+## Approved marketplace brand descriptor
+
+Use the approved descriptive line «بازارچه آنلاین برای کسب‌وکارهای کوچک و خانگی» in the public marketplace metadata and brand description. This is the marketplace descriptor, not a replacement for the primary brand slogan «آینده همینجاست» or the supporting brand line `INNOVATE • AUTOMATE • GROW`. Keep these three elements in their distinct roles and do not invent alternate logo/tagline variants for V1.
+
 ## 8. Future monetization
 
 Later versions may add optional paid seller plans, premium AI/marketing capabilities, promoted placements, advanced analytics, and other value-added services. These must provide clear incremental value and must not be prerequisites for a small seller to join V1.
