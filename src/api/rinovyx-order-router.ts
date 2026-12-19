@@ -279,7 +279,7 @@ export function createRinovyxOrderRouter(
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
-      permission: "order.buyer_contact.read", audit: { sink: auditSink, correlationId },
+      permission: "order.shipping_details.read", audit: { sink: auditSink, correlationId },
       execute: async tx => {
         if (!orderReadCapability) throw new RinovyxOrderReadCapabilityUnavailableError();
         const contact = await orderReadCapability.readBuyerShippingDetails(tx, principal, orderId);
