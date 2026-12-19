@@ -19,9 +19,6 @@ exports.up = (pgm) => {
         CHECK (char_length(display_name) BETWEEN 1 AND 160),
       CONSTRAINT user_onboarding_profiles_email_check
         CHECK (email = lower(btrim(email)) AND email ~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'),
-      CONSTRAINT user_onboarding_profiles_seller_review_check
-        CHECK ((account_type = 'seller' AND status IN ('pending_review', 'suspended'))
-            OR (account_type = 'buyer' AND status IN ('active', 'suspended')))
     );
 
     CREATE UNIQUE INDEX user_onboarding_profiles_email_unique
