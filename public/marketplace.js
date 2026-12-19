@@ -93,10 +93,10 @@
       body.appendChild(node("span","store","از فروشگاه "+(item.storeName||"فروشنده")));
       var line=node("div","price");
       line.appendChild(node("b","",price(item)));
-      line.appendChild(node("small","","هماهنگی مستقیم با فروشنده"));
+      line.appendChild(node("small","","جزئیات و خرید"));
       body.appendChild(line);
       if(validStore && validProduct){
-        var link=node("a","more","دیدن محصول در فروشگاه ←");
+        var link=node("a","more","بزن بریم ببینیم ←");
         link.href="https://"+item.storeSlug+".rinovyx.ir/products/"+encodeURIComponent(item.productId);
         link.rel="noopener";
         link.setAttribute("aria-label","دیدن "+(item.name||"محصول")+" در فروشگاه "+(item.storeName||"فروشنده"));
@@ -105,7 +105,7 @@
       card.appendChild(photo);card.appendChild(body);products.appendChild(card);
       if(item.storeSlug&&!stores.has(item.storeSlug))stores.set(item.storeSlug,item.storeName||"فروشگاه");
     });
-    if(!append&&(!data.items||data.items.length===0))products.appendChild(node("p","store","هنوز محصولی برای نمایش پیدا نکردیم. بعداً دوباره سر بزن."));
+    if(!append&&(!data.items||data.items.length===0))products.appendChild(node("p","store","هنوز جنسی برای نمایش نداریم؛ یه وقت دیگه هم سر بزن!"));
     stores.forEach(function(name,slug){
       var card=node("a","shop");
       card.href="https://"+encodeURIComponent(slug)+".rinovyx.ir";
@@ -113,12 +113,12 @@
       card.appendChild(node("span","avatar","🏪"));
       var label=node("span","");
       label.appendChild(node("b","",name));
-      label.appendChild(node("small","","فروشگاه فعال در بازارچه"));
+      label.appendChild(node("small","","یه فروشگاه از بازارچه"));
       card.appendChild(label);shops.appendChild(card);
     });
-    if(stores.size===0)shops.appendChild(node("p","store","فروشگاه‌های منتشرشده به‌زودی اینجا دیده می‌شن."));
+    if(stores.size===0)shops.appendChild(node("p","store","به‌زودی فروشگاه‌های بیشتری اینجا می‌بینی."));
     var received=Array.isArray(data.items)?data.items.length:0;
-    status.textContent=total?"تا اینجا "+Math.min(offset+received,total)+" محصول از "+total+" محصول منتشرشده رو دیدی":"";
+    status.textContent=total?"تا الان "+Math.min(offset+received,total)+" تا از "+total+" محصول بازارچه رو دیدی":"";
     renderPagination();
   }
   function load(append){
@@ -137,15 +137,15 @@
     if(q)params.set("q",q);
     if(selectedCategory)params.set("category",selectedCategory);
     params.set("limit",String(limit));params.set("offset",String(offset));
-    if(!append)products.replaceChildren(node("p","store","داریم محصولات واقعی رو پیدا می‌کنیم…"));
+    if(!append)products.replaceChildren(node("p","store","داریم جنسای بازارچه رو می‌چینیم…"));
     status.textContent="";
     fetch("/api/public/marketplace/catalogue?"+params.toString(),{headers:{accept:"application/json"},credentials:"omit",signal:controller.signal})
       .then(function(response){if(!response.ok)throw new Error("catalogue unavailable");return response.json();})
       .then(function(data){if(current===requestNumber)render(data,!!append);})
       .catch(function(error){
         if(current===requestNumber&&!(error&&error.name==="AbortError")){
-          if(!append)products.replaceChildren(node("p","store","فعلاً نتونستیم محصولات رو بارگذاری کنیم. چند لحظه دیگه دوباره امتحان کن."));
-          shops.replaceChildren(node("p","store","اطلاعات فروشگاه‌ها در دسترس نیست."));
+          if(!append)products.replaceChildren(node("p","store","الان بازارچه لود نشد؛ یه کم دیگه دوباره امتحان کن."));
+          shops.replaceChildren(node("p","store","فعلاً فروشگاه‌ها باز نمی‌شن؛ بعداً دوباره سر بزن."));
           categories.replaceChildren();pagination.hidden=true;status.textContent="";
         }
       }).finally(function(){
@@ -177,7 +177,7 @@
       if(!message||message.length>1200||buyerSend.disabled)return;
       buyerSend.disabled=true;
       buyerInput.disabled=true;
-      buyerStatus.textContent="دستیار داره محصولات بازارچه رو بررسی می‌کنه…";
+      buyerStatus.textContent="دارم بین جنسای بازارچه می‌گردم…";
       fetch("/api/public/marketplace/assistant",{
         method:"POST",
         headers:{"content-type":"application/json",accept:"application/json"},
@@ -210,7 +210,7 @@
             body.appendChild(node("small","","از فروشگاه "+String(item.storeName||"فروشنده")));
             if(typeof item.categoryCode==="string"&&item.categoryCode)body.appendChild(node("small","","دسته‌بندی: "+(categoryLabels[item.categoryCode]||"سایر دسته‌ها")));
             body.appendChild(node("strong","",price(item)));
-            var link=node("a","more","دیدن محصول در فروشگاه ←");
+            var link=node("a","more","بزن بریم ببینیم ←");
             link.href="https://"+item.storeSlug+".rinovyx.ir/products/"+encodeURIComponent(item.productId);
             link.rel="noopener";
             body.appendChild(link);
@@ -226,8 +226,8 @@
           :"برای دقیق‌ترشدن پیشنهاد، می‌تونی جزئیات بیشتری بگی.";
       }).catch(function(error){
         buyerStatus.textContent=error&&error.message==="rate_limited"
-          ?"تعداد درخواست‌ها در این بازه زیاد شده؛ کمی بعد دوباره امتحان کن."
-          :"دستیار خرید فعلاً در دسترس نیست. می‌تونی از جست‌وجوی بازارچه استفاده کنی.";
+          ?"یه کم تندتند پرسیدی! چند لحظه صبر کن و دوباره بپرس."
+          :"فعلاً نمی‌تونم بگردم؛ از جست‌وجوی بالای صفحه هم می‌تونی کمک بگیری.";
       }).finally(function(){
         buyerSend.disabled=false;
         buyerInput.disabled=false;
