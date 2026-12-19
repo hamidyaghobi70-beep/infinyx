@@ -65,6 +65,7 @@ function createMarketingUsageGuard(input: {
   readonly correlationId: string;
   readonly idempotencyKey: string | null;
   readonly auditSink: PostgresSecurityAuditSink;
+  readonly accessPermission?: "marketing.manage" | "marketing.read";
 }): RinovyxMarketingUsageGuard {
   const authorized = <Result>(
     execute: (transaction: TenantTransaction) => Promise<Result>,
@@ -88,7 +89,7 @@ function createMarketingUsageGuard(input: {
         idempotencyKey: input.idempotencyKey!,
         requestFingerprint: request.requestFingerprint,
         reservationId: randomUUID()
-      }), "marketing.manage");
+      }), input.accessPermission ?? "marketing.manage");
       if (!reservation) return null;
       return {
         state: reservation.state,
@@ -98,7 +99,7 @@ function createMarketingUsageGuard(input: {
         maximumOutputTokens: reservation.maximumOutputTokens,
         markDispatched: async () => authorized(transaction =>
           markDurableAiProviderUsageDispatched(transaction, input.tenantId, reservation.reservationId),
-          "marketing.manage"
+          input.accessPermission ?? "marketing.manage"
         ),
         // Accounting transitions must remain possible if the merchant is
         // suspended after dispatch. Read permission preserves tenant membership
@@ -328,6 +329,7 @@ export function createRinovyxMarketingAgentRouter(
     const conversationId = input.conversationId;
     const message = input.message;
     const assistantRole = input.assistantRole === "seller" ? "seller" : "marketing";
+    const accessPermission = assistantRole === "seller" ? "marketing.read" : "marketing.manage";
     const systemPrompt = assistantRole === "seller" ? RINOVYX_SELLER_ASSISTANT_SYSTEM_PROMPT : undefined;
 
     const idempotencyKey = request.header("Idempotency-Key") ?? null;
@@ -362,7 +364,8 @@ export function createRinovyxMarketingAgentRouter(
       tenantId,
       correlationId,
       idempotencyKey,
-      auditSink
+      auditSink,
+      accessPermission
     }));
     const rinaPrincipal = {
       tenantId,
@@ -390,7 +393,7 @@ export function createRinovyxMarketingAgentRouter(
             principal,
             tenantId,
             resourceTenantId: tenantId,
-            permission: "marketing.manage",
+            permission: accessPermission,
             audit: { sink: auditSink, correlationId },
             execute: async () => true
           });
