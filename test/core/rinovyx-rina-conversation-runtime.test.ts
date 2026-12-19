@@ -116,8 +116,8 @@ describe("Rina tenant-scoped conversation runtime", () => {
     const provider = {
       complete: vi.fn(async (input: { messages: readonly RinovyxRinaChatMessage[] }) => {
         expect(input.messages[0]?.role).toBe("system");
-        expect(input.messages[0]?.content).toContain("دستیار هوشمند فروشنده");
-        expect(input.messages[0]?.content).not.toContain("عامل هوشمند بازاریابی");
+        expect(String(input.messages[0]?.content)).toContain("دستیار هوشمند فروشنده");
+        expect(String(input.messages[0]?.content)).not.toContain("عامل هوشمند بازاریابی");
         return {
           message: { role: "assistant" as const, content: "برای افزودن محصول، وارد بخش محصولات شو." },
           inputTokens: 25,
