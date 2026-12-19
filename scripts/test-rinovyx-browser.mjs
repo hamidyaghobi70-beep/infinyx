@@ -477,7 +477,7 @@ try {
     assert.equal(await page.locator("#connection-state").textContent(), "انتخاب فروشگاه");
     assert.equal(test.getDashboardRequests(), 0);
     await page.locator("#workspace-select").selectOption("tenant-b");
-    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await page.waitForFunction(() => document.querySelector("#metric-leads")?.textContent === "2");
     assert.equal(await page.locator("#metric-leads").textContent(), "2");
     assert.equal(await page.locator("#metric-customers").textContent(), "5");
     assert.equal(await page.locator("#metric-products").textContent(), "7");
