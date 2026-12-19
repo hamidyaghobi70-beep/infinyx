@@ -274,10 +274,13 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     const sellerContact = await request(app)
       .get(`/store/orders/${orderId}/buyer-contact`)
       .query({ tenantId });
-    // Storefront transport and buyer consent do not prove seller-owned acquisition.
-    // This direct-settlement order has unknown provenance and must remain mediated.
-    expect(sellerContact.status, JSON.stringify(sellerContact.body)).toBe(404);
-    expect(sellerContact.body).toEqual({ error: "buyer_contact_not_available" });
+    // A valid, single-use seller-social proof establishes the acquisition evidence
+    // required before the seller can receive the buyer's explicitly shared contact.
+    expect(sellerContact.status, JSON.stringify(sellerContact.body)).toBe(200);
+    expect(sellerContact.body.buyerContact).toMatchObject({
+      name: "Synthetic Buyer",
+      phone: "+989120000001"
+    });
     expect(sellerContact.headers["cache-control"]).toBe("no-store");
 
     // A genuine seller-owned referral proof is issued by the server and must
