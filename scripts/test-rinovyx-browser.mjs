@@ -1037,7 +1037,7 @@ try {
     await page.locator("#seller-profile-form [name=name]").fill("فروشگاه به‌روزشده");
     await page.locator("#seller-profile-form [name=businessDescription]").fill("معرفی جدید");
     await page.locator("#seller-profile-form button[type=submit]").click();
-    await page.getByText("اطلاعات فروشگاه با موفقیت ذخیره شد.").waitFor();
+    await page.getByText("تغییرات فروشگاهت ذخیره شد.").waitFor();
     assert.equal(apiState.storeProfileUpdates.length, 1);
     assert.equal(apiState.storeProfileUpdates[0].name, "فروشگاه به‌روزشده");
     assert.equal(apiState.storeProfileUpdates[0].businessDescription, "معرفی جدید");
