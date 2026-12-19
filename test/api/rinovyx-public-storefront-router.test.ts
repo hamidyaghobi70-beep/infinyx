@@ -105,6 +105,11 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("فقط برای ارسال همین سفارش");
     expect(response.text).toContain("ایمیل و یادداشت‌های خصوصی برای ارسال لازم نیستند");
     expect(response.text).toContain("/api/public/storefront/attribution-proof");
+    expect(response.text).toContain('id="checkout-section" hidden');
+    expect(response.text).toContain('id="order-attribution-required"');
+    expect(response.text).toContain("seller_social_referral_required");
+    expect(response.text).toContain("checkout.hidden=!proof");
+    expect(response.text).toContain("required.hidden=!!proof");
     expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
     expect(response.text).toContain("storefront-direct-settlement-v1");
     expect(response.text).toContain("هیچ وجهی دریافت یا پردازش نمی‌کند");
