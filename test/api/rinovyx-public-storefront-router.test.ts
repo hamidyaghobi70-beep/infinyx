@@ -264,8 +264,6 @@ describe("RINOVYX public storefront host routing", () => {
         termsVersion: "storefront-direct-settlement-v1",
         termsAccepted: true,
         shareContactWithSeller: true,
-      attributionProof: "A".repeat(43),
-        attributionProof: "A".repeat(43),
         attributionProof
       });
 
