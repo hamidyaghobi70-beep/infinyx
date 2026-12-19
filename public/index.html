@@ -1249,9 +1249,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     };
     try{
       await api("/store/profile?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",body);
-      const response=await api("/store/profile?tenantId="+encodeURIComponent(selectedTenantId));
-      storeProfile=response.store??null;
-      renderMvpData();
+      await loadDashboard(selectedTenantId);
       setFormStatus("store-profile-status","مشخصات فروشگاه ذخیره شد و در ویترینت نمایش داده می‌شه.","success");
     }catch(error){
       const reason=error instanceof Error?error.message:"";
