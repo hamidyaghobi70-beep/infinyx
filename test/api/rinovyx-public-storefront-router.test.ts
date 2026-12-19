@@ -168,6 +168,9 @@ describe("RINOVYX public storefront host routing", () => {
     const storefront = {
       slug: "atelier",
       name: "Atelier",
+      publicBusinessEmail: "hello@example.com",
+      publicBusinessPhone: "+989121234567",
+      websiteUrl: "https://atelier.example.com",
       currencyCode: "IRR",
       currencyMinorUnitExponent: 0,
       products: [{ productId: "product-1", name: "Handmade item", priceMinorUnits: "1200000" }]
@@ -182,7 +185,13 @@ describe("RINOVYX public storefront host routing", () => {
       .set("X-Forwarded-Host", "attacker.rinovyx.ir");
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ storefront });
+    expect(response.body).toEqual({ storefront: {
+      slug: "atelier", name: "Atelier", currencyCode: "IRR", currencyMinorUnitExponent: 0,
+      products: [{ productId: "product-1", name: "Handmade item", priceMinorUnits: "1200000" }]
+    } });
+    expect(response.body.storefront).not.toHaveProperty("publicBusinessEmail");
+    expect(response.body.storefront).not.toHaveProperty("publicBusinessPhone");
+    expect(response.body.storefront).not.toHaveProperty("websiteUrl");
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(query).toHaveBeenCalledWith(
       "SELECT public.rinovyx_get_public_storefront($1) AS storefront",
