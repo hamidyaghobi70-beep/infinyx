@@ -969,6 +969,7 @@ try {
     await page.locator("#seller-help-panel").waitFor({ state: "hidden" });
     assert.equal(await page.evaluate(() => document.activeElement?.id), "seller-help-open",
       "Escape must close the help panel and restore focus");
+    await page.locator("#seller-primary-nav a[href=\"#product-workflow\"]").click();
     const contextualTrigger = page.locator(".context-help-trigger:visible").first();
     await contextualTrigger.click();
     await page.locator("#seller-help-panel").waitFor({ state: "visible" });
