@@ -883,7 +883,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
   // Cross-store public catalogue. This endpoint exposes only fields returned by the
   // narrowly-scoped database function; it never accepts a tenant identifier.
   router.get("/api/public/marketplace/catalogue", (request: Request, response: Response): void => {
-    response.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=60");
+    response.setHeader("Cache-Control", "no-store");
     response.setHeader("X-Content-Type-Options", "nosniff");
     if (!isRinovyxBaseHost(request, process.env.RINOVYX_BASE_DOMAIN)) {
       response.status(404).json({ error: "marketplace_catalogue_not_found" });
