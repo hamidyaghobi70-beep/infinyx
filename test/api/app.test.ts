@@ -90,6 +90,8 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain('<html lang="fa" dir="rtl">');
     expect(response.text).toContain("بیا یه دور تو");
     expect(response.text).toContain("بازارچه");
+    expect(response.text).toContain("بازارچه آنلاین برای کسب‌وکارهای کوچک و خانگی");
+    expect(response.text).toContain("/assets/rinovyx-official-logo.webp");
     expect(response.text).toContain("عنوان و توضیحات جذاب‌تر");
     expect(response.text).toContain("امکانات پیشرفته و ویرایش هوشمند عکس برای نسخه‌های بعدی");
     expect(response.text).not.toContain("عکس محصولتو مرتب و خوش‌رنگ می‌کنه");
@@ -111,6 +113,8 @@ describe("HTTP foundation", () => {
     expect(script.headers["x-content-type-options"]).toBe("nosniff");
     expect(() => new Script(script.text)).not.toThrow();
     expect(script.text).toContain("/api/public/marketplace/catalogue");
+    expect(script.text).toContain(".rinovyx.ir/products/");
+    expect(script.text).not.toContain("#product-");
   });
 
   it("serves the seller dashboard separately and provides an explicit marketplace route", async () => {
