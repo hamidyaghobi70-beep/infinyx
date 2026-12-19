@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const html = readFileSync(new URL("../../public/seller-room.html", import.meta.url), "utf8";
+const html = readFileSync(new URL("../../public/seller-room.html", import.meta.url), "utf8");
 const navigation = readFileSync(
   new URL("../../public/rinovyx-seller-navigation.js", import.meta.url),
   "utf8"
