@@ -241,6 +241,13 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/marketplace.js", { root: process.cwd() });
   });
 
+  application.get("/assets/rinovyx-official-logo.webp", (_req, res) => {
+    res.type("image/webp");
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.sendFile("public/assets/rinovyx-official-logo.webp", { root: process.cwd() });
+  });
+
   application.get("/seller", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.sendFile("public/index.html", { root: process.cwd() });
