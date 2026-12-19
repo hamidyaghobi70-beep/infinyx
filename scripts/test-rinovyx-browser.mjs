@@ -490,6 +490,16 @@ try {
     assert.match(await page.locator("#recent-orders").textContent(), /39\.90/u);
     assert.match(await page.locator("#upcoming-followups").textContent(), /مشتری فروشگاه ب/u);
     await page.locator("#seller-primary-nav a[href=\"#commission-workflow\"]").click();
+    const commissionViewState = await page.locator("#commission-workflow").evaluate(node => ({
+      active: node.getAttribute("data-rinovyx-active-view"),
+      hidden: node.hidden,
+      display: getComputedStyle(node).display,
+      parentDisplay: getComputedStyle(node.parentElement).display,
+      mainClasses: node.closest("main")?.className,
+      rowCount: node.querySelectorAll("#commission-statement-list .mvp-row").length,
+      rowDisplay: node.querySelector("#commission-statement-list .mvp-row") ? getComputedStyle(node.querySelector("#commission-statement-list .mvp-row")).display : null
+    }));
+    console.log("COMMISSION_VIEW_DIAGNOSTIC:", JSON.stringify(commissionViewState));
     await page.locator("#commission-statement-list .mvp-row").filter({ hasText: "بسته‌شده و در انتظار تسویه" }).waitFor({ state: "visible" });
     assert.match(await page.locator("#commission-statement-list").textContent(), /125000 IRR/u);
     await page.locator("#commission-statement-list").getByRole("button", { name: "ثبت درخواست بررسی واریز" }).click();
