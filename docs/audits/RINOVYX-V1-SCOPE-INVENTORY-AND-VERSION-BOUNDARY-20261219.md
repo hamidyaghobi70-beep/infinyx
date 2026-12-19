@@ -139,3 +139,35 @@ The prior CI run also reported:
 - Other platform jobs were still in progress or had skipped downstream steps due to the Ubuntu failure.
 
 A fresh CI result for the corrected commit has not yet been observed. Do not mark the PR green until CI runs against the latest head and completes.
+
+
+## 8. Engineering reconciliation pass — 2026-12-19
+
+### Verified and corrected in the current feature branch
+
+- Buyer-assistant product results now use the same large, centered, vertical product presentation as the main marketplace feed. The result card includes the available product image, name, full available description, store, category, price, and a link to the seller storefront. Image failures degrade to a visible fallback.
+- Marketplace catalogue searches now abort an older in-flight request when a newer search/filter request begins. This prevents a slow response for an earlier query from replacing results for the shopper's latest query. The visible result count now uses the number of items actually returned in the current page.
+- The assistant contract was corrected so it no longer says the buyer assistant is unimplemented. The implementation exists, while browser-level acceptance and provider-enabled runtime verification remain outstanding.
+- The storefront URL pattern in the UI uses seller subdomains. The host resolver explicitly supports a single validated store label under the configured base domain; production DNS, TLS, and configured-domain acceptance still need deployment verification.
+
+### Integration and CI status
+
+- PR #333 and PR #334 are both open draft pull requests against the same scope-hardening base. Their branches have diverged; comparing PR #333's head with PR #334's head reports 42 commits ahead and 14 behind. Do not merge both independently or assume one is a clean fast-forward of the other. Select and reconcile a single integration path after reviewing the full diff and commit lineage.
+- PR #333's inspected head had a failed CI run in the Node 22 Ubuntu and Windows full unit/API jobs. PostgreSQL RLS integration, historical migration upgrade, dependency audit, Keycloak interoperability, and the Node 24 verification jobs passed on that run. The failure is recorded separately from PR #334's result.
+- PR #334's commit `24c1911` had a successful CI run. Subsequent marketplace UI and documentation corrections created a new head `ed0a44a`; CI run 50524183112 was queued at the time of this audit update. Do not mark the latest head green until that run completes successfully.
+
+### Still open before V1 acceptance
+
+- Add the exact approved official RINOVYX logo image to the public site and seller panel. The approved source image is not present among the inspected repository assets; do not substitute the demo icon or invent a replacement.
+- Complete browser-level acceptance on mobile and desktop for the marketplace, large-product feed, buyer assistant, seller assistant, seller storefront, and error/empty states.
+- Verify the configured base domain, wildcard DNS, TLS certificates, and published seller subdomain URLs in the actual deployment environment.
+- Complete seller sale reporting and buyer corroboration/mismatch handling under direct settlement; do not infer completed sales from clicks, order intents, or inventory changes.
+- Complete the seller-facing commission receivable ledger, immutable due-time semantics, payment evidence, dispute path, and 24-hour notice/suspension acceptance tests. The commercial percentage schedule remains a separate founder decision.
+- Verify seller manual stock-adjustment history and sale-linked inventory changes, including concurrency, correction, cancellation, and return cases.
+- Verify the seller-assistant access policy for sellers who may have store-management permissions but lack marketing-management permissions. Current UI and conversation usage authorization reuse `canManageMarketing` / `marketing.manage`; this is a product-permission decision to resolve before broad seller rollout.
+- The seller assistant currently has read-only store/catalogue tools and gives guidance; it does not yet execute seller changes through confirmation-gated write commands. Do not describe those write actions as implemented.
+- The AI provider remains loopback-only and opt-in under the zero-AI-spend policy. No external provider, API key, paid inference, or production AI activation has been enabled.
+
+### Safety boundary
+
+No PR was merged, no production deployment or database migration was run, no external AI provider was activated, and no existing feature, migration, table, or user/business record was deleted.
