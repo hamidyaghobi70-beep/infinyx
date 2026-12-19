@@ -1,0 +1,49 @@
+name: RINOVYX staging database migrations
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rinovyx-staging-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate-staging:
+    if: github.ref == 'refs/heads/preview/rinovyx-full-platform-20261219'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Verify target branch and required secret
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.RINOVYX_STAGING_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/preview/rinovyx-full-platform-20261219"
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "::error::Add the RINOVYX_STAGING_DATABASE_URL repository secret before running migrations."
+            exit 1
+          fi
+
+      - name: Check out preview branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate migration files
+        run: npm run db:migrate:check
+
+      - name: Apply migrations to approved staging database
+        env:
+          DATABASE_URL: ${{ secrets.RINOVYX_STAGING_DATABASE_URL }}
+        run: npm run db:migrate:up
