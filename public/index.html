@@ -1240,10 +1240,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const optional=value=>{const normalized=String(value??"").trim();return normalized.length?normalized:null;};
     const body={
       name:String(data.get("name")||"").trim(),
-      businessDescription:optional(data.get("businessDescription")),
-      publicBusinessEmail:optional(data.get("publicBusinessEmail")),
-      publicBusinessPhone:optional(data.get("publicBusinessPhone")),
-      websiteUrl:optional(data.get("websiteUrl"))
+      businessDescription:optional(data.get("businessDescription"))
     };
     try{
       await api("/store/profile?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",body);
