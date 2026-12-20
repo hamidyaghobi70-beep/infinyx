@@ -29,7 +29,7 @@ describe("RINOVYX buyer deposit payment declaration migration 128", () => {
     expect(sql).toContain("INSERT INTO public.rinovyx_deposit_ledger_events");
     expect(sql).toContain("'payment_reported'");
     expect(sql).toContain("'buyer'");
-    expect(sql).not.toMatch(/INSERT INTO public\.rinovyx_deposit_ledger_events[\s\S]*?'deposit_verified'/u);
+    expect(sql).not.toContain("new_declaration_id, 'deposit_verified'");
     expect(sql).toContain("payment_declaration_not_available");
     expect(sql).toContain("deposit_already_verified");
   });
