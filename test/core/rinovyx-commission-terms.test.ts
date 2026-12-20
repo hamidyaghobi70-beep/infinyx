@@ -64,7 +64,7 @@ describe("RINOVYX V1 eight-category buyer deposit policy", () => {
       createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V6_TERMS, "utf8").digest("hex")
     );
     expect(RINOVYX_COMMISSION_POLICY_V6_TERMS_DIGEST).toBe(
-      "04a190e74c3faa4204def0c3f1e4dd7f888a8873470020d69a181047de257ec7"
+      "5c6746121268a226fb34890be0fdf511fc96f367b9b184abb049c976f084b299"
     );
   });
 
@@ -74,6 +74,8 @@ describe("RINOVYX V1 eight-category buyer deposit policy", () => {
     expect(RINOVYX_COMMISSION_POLICY_V6_TERMS).toContain("بیعانه بدهی قابل‌استرداد RINOVYX به خریدار");
     expect(RINOVYX_COMMISSION_POLICY_V6_TERMS).toContain("خریدار باقی ۹۳٪ مبلغ کالا را مستقیماً با فروشنده تسویه می‌کند");
     expect(RINOVYX_COMMISSION_POLICY_V6_TERMS).toContain("فروشنده به‌تنهایی نمی‌تواند تحویل موفق را تأیید کند");
+    expect(RINOVYX_COMMISSION_POLICY_V6_TERMS).toContain("۲ ساعت فرصت دارد دریافت کالا را تأیید کند یا اعتراض خود را ثبت کند");
+    expect(RINOVYX_COMMISSION_POLICY_V6_TERMS).toContain("هیچ حق قانونی انصراف، مرجوعی، ضمانت یا حمایت مصرف‌کننده را حذف یا محدود نمی‌کند");
     for (const label of [
       "پوشاک، کیف و کفش", "زیورآلات و اکسسوری", "خانه، آشپزخانه و دکوراسیون",
       "صنایع‌دستی و محصولات هنری", "زیبایی و مراقبت شخصی", "خوراکی و محصولات غذایی",
