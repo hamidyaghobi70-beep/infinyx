@@ -386,7 +386,7 @@ exports.up = pgm => {
     END;
     $function$;
     REVOKE ALL ON FUNCTION public.rinovyx_submit_direct_settlement_order_intent(
-      text, text, text, text, text, text, text, jsonb, text, text, text, boolean, text
+      text, text, text, text, text, jsonb, text, text, text, boolean
     ) FROM PUBLIC, infinyx_app;
 
 
