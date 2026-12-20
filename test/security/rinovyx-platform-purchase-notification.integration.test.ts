@@ -46,13 +46,13 @@ postgresDescribe("RINOVYX platform purchase notification PostgreSQL boundary", (
     }>(
       `SELECT c.relrowsecurity AS rls_enabled,
               c.relforcerowsecurity AS rls_forced,
-              has_table_privilege('infinyx_app', c.oid, 'SELECT') AS app_select,
-              has_table_privilege('infinyx_app', c.oid, 'INSERT') AS app_insert,
-              has_table_privilege('infinyx_app', c.oid, 'UPDATE') AS app_update,
-              has_table_privilege('infinyx_platform_notification_reader', c.oid, 'SELECT') AS reader_select,
-              has_table_privilege('infinyx_platform_notification_reader', c.oid, 'UPDATE') AS reader_update,
-              has_table_privilege('infinyx_platform_notification_writer', c.oid, 'INSERT') AS writer_insert,
-              has_table_privilege('infinyx_platform_notification_writer', c.oid, 'UPDATE') AS writer_update,
+              has_any_column_privilege('infinyx_app', c.oid, 'SELECT') AS app_select,
+              has_any_column_privilege('infinyx_app', c.oid, 'INSERT') AS app_insert,
+              has_any_column_privilege('infinyx_app', c.oid, 'UPDATE') AS app_update,
+              has_any_column_privilege('infinyx_platform_notification_reader', c.oid, 'SELECT') AS reader_select,
+              has_any_column_privilege('infinyx_platform_notification_reader', c.oid, 'UPDATE') AS reader_update,
+              has_any_column_privilege('infinyx_platform_notification_writer', c.oid, 'INSERT') AS writer_insert,
+              has_any_column_privilege('infinyx_platform_notification_writer', c.oid, 'UPDATE') AS writer_update,
               pg_has_role('infinyx_app', 'infinyx_platform_notification_reader', 'MEMBER') AS app_reader_member,
               pg_has_role('infinyx_app', 'infinyx_platform_notification_writer', 'MEMBER') AS app_writer_member
          FROM pg_catalog.pg_class c
@@ -138,7 +138,6 @@ postgresDescribe("RINOVYX platform purchase notification PostgreSQL boundary", (
   });
 
   it("does not grant the application role direct notification-table access", async () => {
-    const actor = randomUUID();
     const client = await admin.connect();
     try {
       await client.query("BEGIN");
@@ -150,8 +149,6 @@ postgresDescribe("RINOVYX platform purchase notification PostgreSQL boundary", (
     } finally {
       client.release();
     }
-    expect(actor).toMatch(UUID_PATTERN);
   });
 });
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
