@@ -127,6 +127,7 @@ Use observed pilot data to tune reminder intervals and the 24-hour decision wind
 - No automatic expiry of an accepted order solely due to elapsed time.
 - No claim that legal/bank/tax approval exists until verified.
 - This document is a product/engineering decision record, not a legal opinion or a signed seller contract. Have the final seller agreement, consumer-facing deposit terms, account arrangement, and refund process reviewed for applicable Iranian law and banking/payment rules before real-money launch.
+- Internal legal-review drafts: `docs/legal/RINOVYX-V1-SELLER-DEPOSIT-TERMS-DRAFT.md` and `docs/legal/RINOVYX-V1-BUYER-DEPOSIT-TERMS-DRAFT.md`. Neither draft is approved for publication or electronic acceptance.
 
 
 ## 11. Engineering implementation status
