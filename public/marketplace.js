@@ -9,7 +9,7 @@
   var pagination=document.getElementById("marketplace-pagination");
   if(!form||!input||!products||!shops||!status||!categories||!pagination)return;
   var timer=null,requestNumber=0,offset=0,limit=12,selectedCategory="",loading=false,activeController=null;
-  var total=0,renderedStores=new Set(),paginationRetryRequired=false;
+  var total=0,renderedStores=new Set(),paginationRetryRequired=false,marketplaceBaseDomain=null;
   var feedObserver=typeof IntersectionObserver==="function"?new IntersectionObserver(function(entries){
     if(entries.some(function(entry){return entry.isIntersecting;})&&!loading&&!paginationRetryRequired&&offset+limit<total){offset+=limit;load(true);}
   },{rootMargin:"900px 0px"}):null;
@@ -27,6 +27,10 @@
     toys_children:"کودک، اسباب‌بازی و سرگرمی",
     books_stationery:"کتاب، نوشت‌افزار و لوازم تحریر"
   };
+  function storefrontOrigin(slug){
+    if(!marketplaceBaseDomain||typeof slug!=="string"||!/^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/.test(slug))return null;
+    return "https://"+slug+"."+marketplaceBaseDomain;
+  }
   function node(tag,cls,value){
     var item=document.createElement(tag);
     if(cls)item.className=cls;
@@ -100,9 +104,10 @@
       line.appendChild(node("b","",price(item)));
       line.appendChild(node("small","","جزئیات و خرید"));
       body.appendChild(line);
-      if(validStore && validProduct){
+      var storeOrigin=storefrontOrigin(item.storeSlug);
+      if(validStore && validProduct && storeOrigin){
         var link=node("a","more","بزن بریم ببینیم ←");
-        link.href="https://"+item.storeSlug+".rinovyx.ir/products/"+encodeURIComponent(item.productId);
+        link.href=storeOrigin+"/products/"+encodeURIComponent(item.productId);
         link.rel="noopener";
         link.setAttribute("aria-label","دیدن "+(item.name||"محصول")+" در فروشگاه "+(item.storeName||"فروشنده"));
         body.appendChild(link);
@@ -115,8 +120,10 @@
     });
     if(!append&&(!data.items||data.items.length===0))products.appendChild(node("p","store","هنوز جنسی برای نمایش نداریم؛ یه وقت دیگه هم سر بزن!"));
     stores.forEach(function(name,slug){
+      var storeOrigin=storefrontOrigin(slug);
+      if(!storeOrigin)return;
       var card=node("a","shop");
-      card.href="https://"+encodeURIComponent(slug)+".rinovyx.ir";
+      card.href=storeOrigin;
       card.setAttribute("aria-label","رفتن به فروشگاه "+name);
       card.appendChild(node("span","avatar","🏪"));
       var label=node("span","");
@@ -248,8 +255,10 @@
             body.appendChild(node("small","","از غرفهٔ "+String(item.storeName||"فروشنده")));
             if(typeof item.categoryCode==="string"&&item.categoryCode)body.appendChild(node("small","","دسته‌بندی: "+(categoryLabels[item.categoryCode]||"سایر دسته‌ها")));
             body.appendChild(node("strong","",price(item)));
+            var storeOrigin=storefrontOrigin(item.storeSlug);
+            if(!storeOrigin)return;
             var link=node("a","more","بزن بریم ببینیم ←");
-            link.href="https://"+item.storeSlug+".rinovyx.ir/products/"+encodeURIComponent(item.productId);
+            link.href=storeOrigin+"/products/"+encodeURIComponent(item.productId);
             link.rel="noopener";
             body.appendChild(link);
             card.appendChild(body);
@@ -273,5 +282,14 @@
       });
     });
   }
-  load();
+  fetch("/api/public/marketplace/config",{headers:{accept:"application/json"},credentials:"omit"})
+    .then(function(response){if(!response.ok)throw new Error("marketplace config unavailable");return response.json();})
+    .then(function(config){
+      if(!config||typeof config.baseDomain!=="string"||config.baseDomain.length>253||
+         !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(config.baseDomain))
+        throw new Error("invalid marketplace base domain");
+      marketplaceBaseDomain=config.baseDomain.toLowerCase();
+      load();
+    })
+    .catch(function(){status.textContent="فعلاً امکان اتصال به بازارچه فراهم نیست؛ کمی بعد دوباره تلاش کن.";});
 })();
