@@ -2,7 +2,7 @@
 
 - Revision: R0.1
 - Governing commercial policy: `docs/product/RINOVYX-BUYER-DEPOSIT-AND-SELLER-DIRECT-BALANCE-POLICY-R0.6.md`
-- Status: DESIGN APPROVED FOR PRIVATE IMPLEMENTATION PLANNING; NO FINANCIAL RUNTIME ACTIVATION
+- Status: PRIVATE IMPLEMENTATION FOUNDATION COMMITTED; API / CHECKOUT RUNTIME NOT ENABLED
 - Production financial execution: DISABLED
 - Merge, live migration, real-money use and deployment: NOT AUTHORIZED
 
@@ -31,11 +31,17 @@ The current private order MVP is not a payment checkout:
 - migration 030 and the legacy commission/settlement router use commission assessments and daily seller statements/payment submissions, with campaign-linked assessment assumptions. That model is not the R0.6 deposit assignment model;
 - tenant-facing legacy payment verification/rejection routes are disabled. Do not bypass those guards or reuse seller settlement verification as buyer deposit verification.
 
-Therefore the R0.6 model is documented, not implemented in the current order/payment runtime. No production checkout or financial path may be represented as ready.
+The R0.6 model is not implemented in the current order/payment runtime. A deterministic calculation module and an isolated forward-only persistence foundation have now been added:
+- `src/domain/rinovyx-deposit-allocation.ts` calculates category commission in integer minor units with deterministic half-up rounding, validates required category/authorization/policy/terms versions, and produces an explicit buyer-safe allow-listed DTO;
+- `test/domain/rinovyx-deposit-allocation.test.ts` covers arithmetic, rounding, fail-closed inputs and buyer DTO confidentiality;
+- `migrations/041_rinovyx_order_deposit_commission_assignment.cjs` adds immutable order finance snapshots, immutable deposit submission evidence, append-only finance events, exact amount/currency checks, RLS and direct app-role denial;
+- `package.json` includes the new migration in the syntax-check script.
+
+These components are not wired into the order router or a public checkout, and migration 041 has not been applied to any database. They do not establish bank verification, legal authority, a signed category schedule or real-money readiness. No production checkout or financial path may be represented as ready.
 
 ## 3. Target order snapshot
 
-Add a forward-only, reviewed schema extension (do not edit historical migration 026) with immutable confirmed-order snapshot fields:
+Migration 041 now provides a forward-only schema extension (historical migration 026 remains unchanged) with immutable confirmed-order snapshot fields:
 - `gross_total_minor_units`;
 - `deposit_minor_units`;
 - `seller_direct_balance_minor_units`;
@@ -106,3 +112,22 @@ Seller panel may show the seller's own commission terms, deposit allocation/seto
 6. Only after separate approval consider merge, live migration, deployment or real-money activation.
 
 This design is not evidence that these steps have been implemented.
+
+## 9. Implementation status (2026-12-20)
+
+Committed foundation:
+- deterministic integer allocation and strict validation;
+- buyer-safe DTO allow-list;
+- unit tests;
+- forward-only schema migration 041 with immutable snapshots, immutable submission evidence, append-only finance events, amount/currency consistency, RLS and no direct grants to the application role;
+- migration syntax-check command updated.
+
+Not complete and deliberately not activated:
+- category rates and attribution rules are not approved;
+- order router does not create finance snapshots or expose checkout amounts;
+- no buyer deposit submission API exists;
+- no platform-finance manual verification API exists for the new deposit model;
+- no seller agreement registry or legal document-signature verification exists;
+- no refund/cancellation/chargeback adjustment workflow exists for this model;
+- migration 041 is not applied; no automated tests have yet been executed against this branch in this environment;
+- no real-money operation, merge or deployment is authorized.
