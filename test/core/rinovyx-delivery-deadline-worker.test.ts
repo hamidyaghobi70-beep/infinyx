@@ -7,7 +7,7 @@ describe("RINOVYX delivery deadline worker", () => {
   it("checks migration readiness, processes a bounded batch, and repeats without overlapping", async () => {
     vi.useFakeTimers();
     const query = vi.fn()
-      .mockResolvedValueOnce({ rows: [{ available: true }], rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [{ available: true, can_execute: true }], rowCount: 1 })
       .mockResolvedValueOnce({ rows: [{ processed: 2 }], rowCount: 1 })
       .mockResolvedValueOnce({ rows: [{ processed: 0 }], rowCount: 1 });
     const logger = { info: vi.fn(), error: vi.fn() };
@@ -16,6 +16,7 @@ describe("RINOVYX delivery deadline worker", () => {
     );
 
     await worker.initialize?.({} as never);
+    expect(query.mock.calls[0]?.[0]).toContain("has_function_privilege");
     await worker.start?.({} as never);
     expect(query).toHaveBeenCalledTimes(2);
     expect(query.mock.calls[1]?.[0]).toContain("rinovyx_auto_confirm_expired_delivery_windows");
@@ -33,12 +34,25 @@ describe("RINOVYX delivery deadline worker", () => {
   });
 
   it("fails startup when the deadline migration is not installed", async () => {
-    const query = vi.fn().mockResolvedValue({ rows: [{ available: false }], rowCount: 1 });
+    const query = vi.fn().mockResolvedValue({ rows: [{ available: false, can_execute: false }], rowCount: 1 });
     const worker = createRinovyxDeliveryDeadlineWorkerModule(
       { query } as never, { info: vi.fn(), error: vi.fn() }
     );
     await expect(worker.initialize?.({} as never)).rejects.toThrow(
       "RINOVYX delivery deadline worker migration is not installed."
+    );
+    expect(query).toHaveBeenCalledOnce();
+  });
+
+  it("fails startup when the database role cannot execute the deadline function", async () => {
+    const query = vi.fn().mockResolvedValue({
+      rows: [{ available: true, can_execute: false }], rowCount: 1
+    });
+    const worker = createRinovyxDeliveryDeadlineWorkerModule(
+      { query } as never, { info: vi.fn(), error: vi.fn() }
+    );
+    await expect(worker.initialize?.({} as never)).rejects.toThrow(
+      "RINOVYX delivery deadline worker function is not executable by the database role."
     );
     expect(query).toHaveBeenCalledOnce();
   });
