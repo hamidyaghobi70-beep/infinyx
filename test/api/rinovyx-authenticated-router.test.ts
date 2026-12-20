@@ -114,9 +114,9 @@ describe("RINOVYX authenticated API router", () => {
     expect(paths).not.toContain("/marketing/agent/leads/:leadId/review");
     expect(paths).toContain("/marketing/agent/conversation");
     expect(paths).toContain("/marketing/agent/performance");
-    expect(paths).toContain("/marketing/agent/analysis/summary");
-    expect(paths).toContain("/marketing/agent/recovery/suggest");
-    expect(paths).toContain("/marketing/agent/reply-suggestion");
+    expect(paths).not.toContain("/marketing/agent/analysis/summary");
+    expect(paths).not.toContain("/marketing/agent/recovery/suggest");
+    expect(paths).not.toContain("/marketing/agent/reply-suggestion");
     expect(paths).not.toContain("/analytics/agent/summary");
     expect(paths).not.toContain("/sales/assistant/reply-suggestion");
   });
