@@ -78,7 +78,7 @@ export function transitionRinovyxDepositOrder(
       break;
     case "seller_rejected":
     case "seller_cancelled":
-      if (["confirmed", "seller_accepted", "preparing", "ready_for_delivery"].includes(orderStatus) &&
+      if (new Set<RinovyxDepositOrderStatus>(["confirmed", "seller_accepted", "preparing", "ready_for_delivery"]).has(orderStatus) &&
           paymentStatus === "deposit_verified") {
         return { orderStatus: "cancelled", paymentStatus: "refund_pending" };
       }
@@ -94,12 +94,12 @@ export function transitionRinovyxDepositOrder(
       }
       break;
     case "dispatched":
-      if (["preparing", "ready_for_delivery"].includes(orderStatus) && paymentStatus === "deposit_verified") {
+      if (new Set<RinovyxDepositOrderStatus>(["preparing", "ready_for_delivery"]).has(orderStatus) && paymentStatus === "deposit_verified") {
         return { orderStatus: "dispatched", paymentStatus };
       }
       break;
     case "delivered":
-      if (["ready_for_delivery", "dispatched"].includes(orderStatus) && paymentStatus === "deposit_verified") {
+      if (new Set<RinovyxDepositOrderStatus>(["ready_for_delivery", "dispatched"]).has(orderStatus) && paymentStatus === "deposit_verified") {
         return { orderStatus: "delivered", paymentStatus };
       }
       break;
@@ -125,5 +125,5 @@ export function transitionRinovyxDepositOrder(
 
 /** Seller contact is disclosed only after seller acceptance, for this order. */
 export function canRevealRinovyxSellerContact(orderStatus: RinovyxDepositOrderStatus): boolean {
-  return ["seller_accepted", "preparing", "ready_for_delivery", "dispatched", "delivered"].includes(orderStatus);
+  return new Set<RinovyxDepositOrderStatus>(["seller_accepted", "preparing", "ready_for_delivery", "dispatched", "delivered"]).has(orderStatus);
 }
