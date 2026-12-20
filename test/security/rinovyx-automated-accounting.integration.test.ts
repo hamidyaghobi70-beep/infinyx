@@ -246,5 +246,24 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     expect(journalSql).toContain("refund_obligation");
     expect(journalSql).toContain("commission_reversal");
     expect(journalSql).toContain("refund_completed");
+    expect(journalSql).toContain("only supports a full deposit refund");
+
+    const reversal = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.rinovyx_post_financial_batch(text,uuid,uuid,text,text,text,text,text,text,text,text,text,bigint,uuid)'::regprocedure) AS definition"
+    );
+    const reversalSql = reversal.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(reversalSql).toContain("requested_operation = 'commission_reversal'");
+    expect(reversalSql).toContain("requested_reversal_batch is distinct from original_settlement_batch");
+    expect(reversalSql).toContain("reversal_of_batch_id");
+
+    const reversalColumn = await admin.query<{ exists: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND table_name = 'rinovyx_financial_journal_batches'
+            AND column_name = 'reversal_of_batch_id'
+       ) AS exists`
+    );
+    expect(reversalColumn.rows[0]?.exists).toBe(true);
   });
 });
