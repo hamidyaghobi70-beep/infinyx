@@ -221,9 +221,13 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).not.toContain("innerHTML");
   });
 
-  it("does not offer seller-side order completion before buyer delivery confirmation", async () => {
+  it("connects dispatched storefront orders to the persisted two-hour buyer delivery workflow", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
+    expect(page.text).toContain('label:"اعلام تحویل به خریدار"');
+    expect(page.text).toContain('/delivery-notice?tenantId=');
+    expect(page.text).toContain('idempotencyKey:"delivery-notice:"+crypto.randomUUID()');
+    expect(page.text).toContain("مهلت پاسخ خریدار");
     expect(page.text).toContain("منتظر اعلام تحویل و تأیید خریدار");
     expect(page.text).not.toContain('dispatched:{value:"completed",label:"تکمیل سفارش"}');
   });
