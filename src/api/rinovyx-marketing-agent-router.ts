@@ -422,8 +422,7 @@ export function createRinovyxMarketingAgentRouter(
     const input = body as Record<string, unknown>;
     if (Object.keys(input).some(key => !["productId", "channel"].includes(key)) ||
         typeof input.productId !== "string" || !UUID.test(input.productId) ||
-        typeof input.channel !== "string" || !CHANNELS.has(input.channel as RinovyxMarketingChannel) ||
-        false) {
+        typeof input.channel !== "string" || !CHANNELS.has(input.channel as RinovyxMarketingChannel)) {
       response.status(400).json({ error: "invalid_marketing_agent_fields" });
       return;
     }
