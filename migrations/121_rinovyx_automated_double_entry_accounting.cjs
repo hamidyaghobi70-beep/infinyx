@@ -140,6 +140,9 @@ exports.up = pgm => pgm.sql(`
   CREATE TRIGGER rinovyx_financial_lines_immutable
     BEFORE UPDATE OR DELETE ON public.rinovyx_financial_journal_lines
     FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_financial_evidence_mutation();
+  CREATE TRIGGER rinovyx_financial_hold_events_immutable
+    BEFORE UPDATE OR DELETE ON public.rinovyx_financial_settlement_hold_events
+    FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_financial_evidence_mutation();
 
   CREATE FUNCTION public.record_rinovyx_financial_settlement_hold_event()
   RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
@@ -659,6 +662,13 @@ exports.up = pgm => pgm.sql(`
     USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''))
     WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''));
 
+  ALTER TABLE public.rinovyx_financial_settlement_hold_events ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE public.rinovyx_financial_settlement_hold_events FORCE ROW LEVEL SECURITY;
+  CREATE POLICY rinovyx_financial_hold_events_tenant_scope
+    ON public.rinovyx_financial_settlement_hold_events
+    USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''))
+    WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''));
+
   ALTER TABLE public.rinovyx_financial_settlement_holds ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.rinovyx_financial_settlement_holds FORCE ROW LEVEL SECURITY;
   CREATE POLICY rinovyx_financial_holds_tenant_scope
@@ -677,12 +687,14 @@ exports.up = pgm => pgm.sql(`
     public.rinovyx_financial_journal_batches,
     public.rinovyx_financial_journal_lines,
     public.rinovyx_financial_settlement_holds,
+    public.rinovyx_financial_settlement_hold_events,
     public.rinovyx_financial_outbox FROM PUBLIC;
 
   GRANT SELECT ON public.rinovyx_financial_accounts,
     public.rinovyx_financial_journal_batches,
     public.rinovyx_financial_journal_lines,
     public.rinovyx_financial_settlement_holds,
+    public.rinovyx_financial_settlement_hold_events,
     public.rinovyx_financial_outbox TO infinyx_app;
 
   REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
@@ -703,6 +715,8 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON FUNCTION public.rinovyx_settle_after_delivery_transition() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.validate_rinovyx_financial_outbox_transition() FROM PUBLIC;
+  REVOKE ALL ON FUNCTION public.record_rinovyx_financial_settlement_hold_event() FROM PUBLIC;
+  REVOKE ALL ON FUNCTION public.rinovyx_release_financial_settlement_hold(text,uuid,text,text,text) FROM PUBLIC;
 
   -- Cross-tenant recovery is reserved for a separately credentialed worker.
   DO $role$
@@ -715,6 +729,8 @@ exports.up = pgm => pgm.sql(`
   ALTER ROLE rinovyx_financial_worker
     NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
   GRANT EXECUTE ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer)
+    TO rinovyx_financial_worker;
+  GRANT EXECUTE ON FUNCTION public.rinovyx_release_financial_settlement_hold(text,uuid,text,text,text)
     TO rinovyx_financial_worker;
 
   COMMENT ON TABLE public.rinovyx_financial_journal_batches IS
