@@ -146,8 +146,8 @@ function addWorkspaceCapabilities(body) {
   };
 }
 
-async function newPage(workspaceResponse) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+async function newPage(workspaceResponse, contextOptions = {}) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...contextOptions });
   const page = await context.newPage();
   page.on("pageerror", error => console.error("BROWSER_PAGE_ERROR:", error.stack || error.message));
   page.on("console", message => { if (message.type() === "error") console.error("BROWSER_CONSOLE_ERROR:", message.text()); });
@@ -1000,7 +1000,7 @@ try {
     const test = await newPage({ status: 200, body: { workspaces: [
       { tenantId: "tenant-navigation", name: "فروشگاه مسیرها", role: "owner" }
     ] } });
-    const { page } = test;
+    const { page, apiState } = test;
     await page.goto(origin);
     await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     await page.locator(".seller-nav-group").first().waitFor();
@@ -1019,9 +1019,19 @@ try {
     await menu.click();
     assert.equal(await menu.getAttribute("aria-expanded"), "true");
     await page.locator("#seller-primary-nav.is-open").waitFor();
+    await page.keyboard.press("Escape");
+    assert.equal(await menu.getAttribute("aria-expanded"), "false", "Escape must close the mobile seller navigation");
+    assert.equal(await page.evaluate(() => document.activeElement?.classList.contains("seller-mobile-menu")), true,
+      "closing the mobile seller navigation must restore focus to its toggle");
+    await menu.click();
     await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /سفارش‌ها/ }).click();
     assert.equal(await page.locator("#seller-primary-nav").evaluate(node => node.classList.contains("is-open")), false);
     assert.equal(await page.locator('#seller-primary-nav a[href="#order-workflow"]').getAttribute("aria-current"), "location");
+    apiState.members.push({ role: "__proto__", status: "unexpected" });
+    await page.reload();
+    await page.locator("#seller-members-list .seller-member-row").nth(2).waitFor();
+    assert.match(await page.locator("#seller-members-list .seller-member-row").nth(2).textContent(), /عضو · نامشخص/u,
+      "unrecognized member role/status values must use safe fallback labels");
     await test.context.close();
   }
 
@@ -1030,13 +1040,16 @@ try {
     const test = await newPage({ status: 200, body: { workspaces: [
       { tenantId: "tenant-settings", name: "فروشگاه تنظیمات", role: "admin",
         capabilities: { canManageStoreSettings: true, canReadMembers: true, canManageMembers: true } }
-    ] } });
+    ] } }, { timezoneId: "Europe/Berlin" });
+    test.apiState.storeProfile.timezone = null;
     const { page, apiState } = test;
     await page.goto(origin);
     await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     await page.locator("#seller-profile-form [name=name]").waitFor();
     assert.equal(await page.locator("#seller-profile-form [name=name]").inputValue(), "فروشگاه آزمایشی");
     assert.equal(await page.locator("#seller-profile-form [name=currencyCode]").inputValue(), "USD");
+    assert.equal(await page.locator("#seller-profile-form [name=timezone]").inputValue(), "Europe/Berlin",
+      "an empty stored timezone must default to the validated browser IANA timezone");
     await page.locator("#seller-profile-form [name=name]").fill("فروشگاه به‌روزشده");
     await page.locator("#seller-profile-form [name=businessDescription]").fill("معرفی جدید");
     await page.locator("#seller-profile-form button[type=submit]").click();
@@ -1044,6 +1057,7 @@ try {
     assert.equal(apiState.storeProfileUpdates.length, 1);
     assert.equal(apiState.storeProfileUpdates[0].name, "فروشگاه به‌روزشده");
     assert.equal(apiState.storeProfileUpdates[0].businessDescription, "معرفی جدید");
+    assert.equal(apiState.storeProfileUpdates[0].timezone, "Europe/Berlin");
     assert.equal(await page.locator("#seller-members-list").getByText(/ویرایشگر.*فعال/u).count(), 1);
     const memberListText = await page.locator("#seller-members-list").textContent();
     assert.doesNotMatch(memberListText, /شناسه عضو|نسل عضویت|bbbbbbbb|10000000-0000-4000-8000-000000000101/u);
