@@ -454,7 +454,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
     const body = objectBody(request);
     const idempotencyKey = body?.idempotencyKey;
     if (!body || Object.keys(body).length !== 1 || typeof idempotencyKey !== "string" ||
-        !/^[A-Za-z0-9._:-]{8,200}$/u.test(idempotencyKey)) {
+        !/^[A-Za-z0-9._:-]{8,160}$/u.test(idempotencyKey)) {
       response.status(400).json({ error: "invalid_idempotency_key" }); return;
     }
     const correlationId = randomUUID();
