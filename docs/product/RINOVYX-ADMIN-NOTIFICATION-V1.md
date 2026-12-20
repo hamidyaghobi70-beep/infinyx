@@ -1,6 +1,6 @@
 # RINOVYX V1 — Verified Purchase Admin Notifications
 
-**Status:** Backend implementation committed; exact-head CI/PostgreSQL validation pending. UI display is deferred until the product/UI phase.  
+**Status:** Backend and initial in-app notification views committed; exact-head CI/PostgreSQL/browser validation pending.  
 **Related:** Issue #346; PR #343  
 **Scope:** Internal platform/admin notification only. No UI mockup is required for the initial engineering stage.
 
