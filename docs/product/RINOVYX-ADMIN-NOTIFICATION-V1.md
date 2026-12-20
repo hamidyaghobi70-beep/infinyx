@@ -1,6 +1,6 @@
 # RINOVYX V1 — Verified Purchase Admin Notifications
 
-**Status:** Backend and finance-workspace notification UI committed; exact-head CI/PostgreSQL/browser validation pending.  
+**Status:** Implemented and exact-head CI/PostgreSQL/browser validation passed on `3703b873a647162df5ac21808cac68eab4c13d3d`; release readiness remains subject to operational provisioning and final product/security review.  
 **Related:** Issue #346; PR #343  
 **Scope:** Internal platform/admin notification only. No UI mockup is required for the initial engineering stage.
 
@@ -45,19 +45,20 @@ Do not store or expose full payer card numbers, bank credentials, raw receipt co
 - Migration 108 already defines the append-only `rinovyx_deposit_ledger_events` and distinguishes `payment_reported` from trusted `deposit_verified`.
 - Migration 121's `rinovyx_financial_outbox` is scoped to financial settlement operations. It is not an admin inbox, has no recipient/read-state model, and must not be repurposed as the user-facing notification feed.
 - Platform staff authorization and permission tables exist (migration 039); a read-only audited platform customer-case API is a useful security pattern (migration 119 / `src/api/platform-case-review-router.ts`).
-- Migration 123 now creates a recipient-scoped durable notification table, a transactional `AFTER INSERT` trigger for `deposit_verified`, and separate non-login writer/reader database roles. The application role has no direct table access.
+- Migration 123 creates a recipient-scoped durable notification table, a transactional `AFTER INSERT` trigger for `deposit_verified`, and separate non-login writer/reader database roles. The application role has no direct table access.
 - The authenticated `/api/platform/purchase-notifications` feed and `/api/platform/purchase-notifications/:notificationId/read` endpoint use the explicit `platform.purchase.notification.read` permission, no-store responses, bounded reads, and same-transaction audit records.
 - Eligible recipients are active platform staff assigned one of the finance viewer/verifier/reviewer roles. Role assignment remains a controlled operational provisioning step; this change does not automatically grant staff roles.
 
-## Implementation status
+## Implementation and verification status
 
-1. **Committed:** forward-only migration 123 creates the notification table, source-event/recipient uniqueness, forced RLS, separate least-privilege writer/reader roles, and the explicit platform permission.
-2. **Committed:** a database trigger emits one recipient row only after a trusted `deposit_verified` ledger insert; notification creation shares the ledger transaction and is idempotent by source event and recipient.
-3. **Committed:** authenticated platform API supports bounded newest-first feed, unread count, and recipient-only mark-as-read, with no-store headers and audit records.
-4. **Committed:** API tests, migration-boundary tests, PostgreSQL authorization/role tests, and CI migration-upgrade count update are included.
-5. **Pending validation:** exact-head CI, PostgreSQL migration application, and runtime integration results must complete successfully before calling this feature verified.
-6. **Committed UI:** the platform finance workspace displays the verified-purchase feed, unread count, manual refresh, and recipient-only mark-as-read; it refreshes every 30 seconds while open. The customer-case review page remains strictly read-only. No mockup was used.
-7. **Deferred:** no email, SMS, push, external provider, or payment gateway is included in V1. Keep PR #343 Draft; no merge or deployment.
+1. **Implemented:** forward-only migration 123 creates the notification table, source-event/recipient uniqueness, forced RLS, separate least-privilege writer/reader roles, and the explicit platform permission.
+2. **Implemented:** a database trigger emits one recipient row only after a trusted `deposit_verified` ledger insert; notification creation shares the ledger transaction and is idempotent by source event and recipient.
+3. **Implemented:** authenticated platform API supports bounded newest-first feed, unread count, and recipient-only mark-as-read, with no-store headers and audit records.
+4. **Implemented:** API tests, migration-boundary tests, PostgreSQL authorization/role tests, and CI migration-upgrade count update are included.
+5. **Verified on exact head `3703b873a647162df5ac21808cac68eab4c13d3d`:** GitHub Actions CI, Core Engine v1, and RINOVYX Browser E2E all completed successfully. The CI job confirmed successful typecheck/build, full unit/API suite on Node 22, security-focused suite on Node 24, PostgreSQL RLS integration, historical migration upgrade and rerun idempotency, Keycloak OIDC/PostgreSQL BFF interoperability, dependency security audit, and Windows/macOS/Linux validation.
+6. **Implemented UI and browser-verified:** the platform finance workspace displays the verified-purchase feed, unread count, manual refresh, and recipient-only mark-as-read; it refreshes every 30 seconds while open. RINOVYX RTL Browser E2E passed on the exact head. The customer-case review page remains strictly read-only. No mockup was used.
+7. **Operational follow-up:** provision only the intended active platform finance staff roles and validate real authenticated access in staging before release. This is not a production-readiness or legal/banking sign-off.
+8. **Deferred:** no email, SMS, push, external provider, or payment gateway is included in V1. Keep PR #343 Draft; no merge or deployment.
 
 ## Acceptance criteria
 
