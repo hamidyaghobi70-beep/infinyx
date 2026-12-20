@@ -1,7 +1,7 @@
 # RINOVYX Bank Reconciliation — Future Optional Integration Design
 
 - Status: FUTURE-ONLY; NOT A RINOVYX V1 REQUIREMENT
-- V1 controlling policy: docs/product/RINOVYX-MANUAL-PAYMENT-COMMISSION-AND-SELLER-SETTLEMENT-POLICY-R0.4.md
+- V1 controlling policy: docs/product/RINOVYX-BUYER-DEPOSIT-AND-SELLER-DIRECT-BALANCE-POLICY-R0.5.md
 - Target institution considered for a later phase: Bank Melli Iran.
 - Runtime state: disabled. No bank credentials, webhook secret, API endpoint or live transaction feed is configured.
 - V1 decision: manual payment verification and manual seller settlement. No payment gateway, bank API, open-banking feed, automated polling, automatic transaction matching or automated payout integration is required for the first ten pilot stores.
