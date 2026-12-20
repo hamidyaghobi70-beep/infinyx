@@ -17,7 +17,7 @@ This amendment records the Founder-approved model and supersedes conflicting rec
 5. **Unsuccessful order:** if the order is rejected, cancelled, not fulfilled, not delivered, or otherwise not completed, the entire deposit is refundable to the buyer and no final commission is earned.
 6. **Calculation basis:** merchandise subtotal before seller discounts; separately identified shipping and tax are excluded. Calculate 7% once on the complete order subtotal using half-up minor-unit rounding; allocate line amounts cumulatively so they sum exactly to the order deposit.
 7. **No mandatory V1 subscription:** the pilot is commission-only. No automatic subscription conversion or seller-paid remittance workflow.
-8. **Recognition gate:** deposit remains a refundable liability until delivery and buyer receipt confirmation, with no open/responded cancellation, return or complaint case. Receipt confirmation must be bound to the buyer through a verified order-specific channel.
+8. **Recognition gate:** deposit remains a refundable liability until buyer confirmation or expiry of the 2-hour operational objection window without a timely objection, under accepted terms and applicable law, and with no open cancellation, return, complaint or dispute case. Explicit confirmation must be bound to the buyer through a verified order-specific channel. Statutory withdrawal, return, warranty and consumer-protection rights remain independent of this 2-hour window.
 9. **No real-money activation yet:** legal review, buyer verification, independent bank verification, refund execution, seller contract acceptance and operational tests remain mandatory gates. The Founder-approved model does not itself authorize live payment, production migration, merge, release or deployment.
 
 Accordingly, DEC-FIN-01 (campaign-attributed eligibility), DEC-FIN-02 (net collected amount after discount), DEC-FIN-04 (per-store rate), and DEC-FIN-05 (subscription trial lifecycle) are superseded for V1. DEC-FIN-03 is retained only insofar as it is consistent with full deposit refund on unsuccessful orders and append-only financial adjustments. Technical AI quota and idempotency controls remain separate engineering controls, not subscription policy.
@@ -55,10 +55,11 @@ Founder explicitly approved DEC-FIN-03 and DEC-FIN-04 as policy/design decisions
 
 ## 3. Technical consequences of the approved decisions
 
-### Commission
-- Current campaign-attribution requirement remains in V0.1; do not broaden eligibility without a separate decision and implementation review.
-- The current `total_minor_units` basis is insufficient to prove net merchandise amount. Order data must expose merchandise subtotal, discounts, tax, shipping and refund components separately before the recommended basis can be implemented.
-- Effective commission rate must be resolved from a versioned agreement snapshot. No default rate is implied.
+### Commission — current V1 rule
+- The older campaign-attribution-only rule in DEC-FIN-01 is superseded for V1. The operative policy is the founder-approved flat 7% commission for all eligible V1 orders across all eight approved categories; do not revive the old campaign-only restriction.
+- The V1 commission basis is the immutable product/merchandise amount snapshot. Separately stated shipping and tax are excluded. The initial V1 product form has no separate list-price/discount field; any later discount feature must preserve the gross commission basis approved by the founder and introduce a versioned policy/test.
+- The rate is exactly 7% (700 basis points) for every seller and category. Store-specific negotiated rates are not permitted in V1. Seller agreement text/version and acceptance evidence remain versioned; this does not create per-store rate variation.
+- Settlement is funded by the buyer-paid refundable 7% deposit after successful delivery under the seller notice + 2-hour buyer confirmation/objection rule. No second 7% seller payment is collected.
 - Seller payment receipt remains seller attestation of customer payment, with database-owned timestamp; it is not proof that the seller paid RINOVYX.
 - The 24-hour outbox remains dormant until independent operational approval.
 
@@ -126,9 +127,9 @@ Approval of a policy/design is not implementation permission. Any code, migratio
 
 ## 5. Current gate
 
-**DEC-FIN-01 through DEC-FIN-10 are APPROVED within their recorded policy/design scopes.** DEC-SEC-01 is also APPROVED as policy/architecture only. DEC-FIN-06 price anchors/discounts remain approved for design only; publication and activation remain separately gated. Numeric commission rates, AI quotas and provider-specific thresholds remain open business/benchmark inputs, not implied approvals.
+**Historical approval record only:** DEC-FIN-01 through DEC-FIN-10 and DEC-SEC-01 were approved within their recorded 2026-12-10 policy/design scopes. Several of those scopes (including campaign-only attribution, net-after-discount basis, per-store rates, subscription trial lifecycle and 24-hour seller remittance) are superseded for the current RINOVYX V1 by the Founder-approved 2026-12-20 contract. They must not be reactivated by reading this historical brief in isolation. DEC-FIN-06 plan price anchors are not V1 launch prices and must not be published. Current V1 commercial policy is the single flat 7% deposit/commission model; AI quotas remain open engineering/benchmark inputs.
 
-**Current non-Founder gates:** written Iranian legal/accounting sign-off; technical implementation and acceptance evidence; numeric commission agreement per store; measured AI/provider cost benchmarks; and separate operational authorization for any billing, provider, worker or enforcement activation.
+**Current non-Founder gates:** written Iranian legal/accounting sign-off; technical implementation and acceptance evidence; versioned seller acceptance of the single flat 7% agreement (not a per-store negotiated rate); measured AI/provider cost benchmarks; and separate operational authorization for any billing, provider, worker or enforcement activation.
 
 
 ## 3.2 Decision preparation — DEC-FIN-05 Subscription lifecycle (APPROVED POLICY SCOPE; DETAILS OPEN)
@@ -248,7 +249,7 @@ Iran-specific legal/tax applicability remains **NOT VERIFIED** pending written r
 
 ## 2.11 Founder decision amendment — commission basis for store discounts (2026-12-12)
 
-**Status: APPROVED — supersedes the discount treatment in DEC-FIN-02 for RINOVYX store-funded discounts.** The Founder clarified that a discount funded or granted by the store, including promotional price reductions and store coupon discounts, must not reduce the commission basis payable to RINOVYX. For the category-based RINOVYX storefront pilot, commission is therefore calculated from each order item's immutable gross merchandise amount before store discounts. Separately identified tax and shipping remain excluded. Cancellation, merchandise returns and refunds remain subject to linked, auditable commission reversals or adjustments; historical financial evidence is never rewritten.
+**Historical decision, still relevant only to commission basis:** a discount funded or granted by the store must not reduce the commission basis payable to RINOVYX. For current V1, the product form has no separate list-price/discount field, so the immutable product price is the basis; if discounts are introduced later, they must not silently reduce the gross basis and require a versioned contract/policy and tests. Separately identified tax and shipping remain excluded. Cancellation, merchandise returns and refunds remain subject to linked, auditable commission reversals or adjustments; historical financial evidence is never rewritten.
 
 This amendment does not change the immutable v1 commission policy or historical v1 assessments. The v2 implementation uses a clearly named commission_basis_minor_units field and verifies that each category assessment item matches the immutable gross merchandise allocation. The original discounted/net merchandise amount remains preserved in the order financial snapshot.
 
