@@ -188,7 +188,33 @@ export INFINYX_KEYCLOAK_CLIENT_SECRET="$(
   node --input-type=commonjs -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const v=JSON.parse(s);if(typeof v.value!=="string"||!v.value)process.exit(1);process.stdout.write(v.value)})'
 )"
 
-USER_PASSWORD="$test_password" \
+export INFINYX_KEYCLOAK_MFA_REQUIRED_ACR="urn:rinovyx:loa:2"
+export INFINYX_KEYCLOAK_OTP_SECRET="$(node --input-type=module <<'NODE'
+import { randomBytes } from "node:crypto";
+const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const bytes = randomBytes(20);
+let bits = 0, value = 0, output = "";
+for (const byte of bytes) {
+  value = (value << 8) | byte;
+  bits += 8;
+  while (bits >= 5) {
+    output += alphabet[(value >>> (bits - 5)) & 31];
+    bits -= 5;
+  }
+}
+if (bits > 0) output += alphabet[(value << (5 - bits)) & 31];
+process.stdout.write(output);
+NODE
+)"
+INFINYX_KEYCLOAK_ADMIN_TOKEN="$admin_token" \
+INFINYX_KEYCLOAK_BASE_URL="https://localhost:\${PORT}" \
+INFINYX_KEYCLOAK_REALM="$REALM" \
+INFINYX_KEYCLOAK_CLIENT_UUID="$client_uuid" \
+INFINYX_KEYCLOAK_MFA_REQUIRED_ACR="$INFINYX_KEYCLOAK_MFA_REQUIRED_ACR" \
+NODE_EXTRA_CA_CERTS="$tmp_dir/localhost.crt" \
+node scripts/configure-keycloak-mfa-test.mjs
+
+USER_PASSWORD="$test_password" INFINYX_KEYCLOAK_OTP_SECRET="$INFINYX_KEYCLOAK_OTP_SECRET" \
 node --input-type=module <<'NODE' > "$tmp_dir/user.json"
 const user = {
   username: "infinyx-synthetic-user",
@@ -197,7 +223,17 @@ const user = {
   email: "infinyx-synthetic-user@example.test",
   enabled: true,
   emailVerified: true,
-  credentials: [{ type: "password", value: process.env.USER_PASSWORD, temporary: false }]
+  credentials: [
+    { type: "password", value: process.env.USER_PASSWORD, temporary: false },
+    {
+      type: "otp",
+      value: process.env.INFINYX_KEYCLOAK_OTP_SECRET,
+      userLabel: "INFINYX disposable TOTP",
+      digits: 6,
+      period: 30,
+      algorithm: "HmacSHA1"
+    }
+  ]
 };
 process.stdout.write(JSON.stringify(user));
 NODE
