@@ -34,7 +34,6 @@ interface ProductContextRow {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const CHANNELS = new Set<RinovyxMarketingChannel>(["instagram", "website", "referral", "offline"]);
-const SELLER_GOALS = new Set(["awareness", "consideration", "purchase_intent"]);
 
 const PRODUCT_CATEGORY_LABELS: Readonly<Record<string, string>> = {
   jewelry_accessories: "زیورآلات و اکسسوری",
@@ -421,11 +420,10 @@ export function createRinovyxMarketingAgentRouter(
       return;
     }
     const input = body as Record<string, unknown>;
-    if (Object.keys(input).some(key => !["productId", "channel", "character", "sellerGoal"].includes(key)) ||
+    if (Object.keys(input).some(key => !["productId", "channel"].includes(key)) ||
         typeof input.productId !== "string" || !UUID.test(input.productId) ||
         typeof input.channel !== "string" || !CHANNELS.has(input.channel as RinovyxMarketingChannel) ||
-        (input.character !== undefined && !["hanieh", "hamid", "hana", "ario", "rina"].includes(String(input.character))) ||
-        (input.sellerGoal !== undefined && (typeof input.sellerGoal !== "string" || !SELLER_GOALS.has(input.sellerGoal)))) {
+        false) {
       response.status(400).json({ error: "invalid_marketing_agent_fields" });
       return;
     }
@@ -446,8 +444,7 @@ export function createRinovyxMarketingAgentRouter(
 
     const productId = input.productId as string;
     const channel = input.channel as RinovyxMarketingChannel;
-    const character = (input.character ?? "rina") as RinovyxCharacter;
-    const sellerGoal = input.sellerGoal as "awareness" | "consideration" | "purchase_intent" | undefined;
+    const character: RinovyxCharacter = "rina";
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool,
@@ -540,7 +537,7 @@ export function createRinovyxMarketingAgentRouter(
             candidate.channel === channel &&
             candidate.context !== null && typeof candidate.context === "object" && !Array.isArray(candidate.context) &&
             candidate.evidenceScope !== null && typeof candidate.evidenceScope === "object" && !Array.isArray(candidate.evidenceScope) &&
-            (candidate.sellerGoal === null || SELLER_GOALS.has(String(candidate.sellerGoal)));
+            candidate.sellerGoal === null;
         },
         ledger,
         execute: async ({ operation, input: value }) => {
@@ -549,12 +546,11 @@ export function createRinovyxMarketingAgentRouter(
           }
           const payload = value as {
             readonly context: RinovyxMarketingProductContext;
-            readonly sellerGoal: "awareness" | "consideration" | "purchase_intent" | null;
+            readonly sellerGoal: null;
             readonly evidenceScope: { readonly tenantId: string; readonly productId: string; readonly observedAt: string };
           };
           const output = await marketingCapability.executeDraft({
             context: payload.context,
-            ...(payload.sellerGoal === null ? {} : { sellerGoal: payload.sellerGoal }),
             evidenceScope: payload.evidenceScope,
             usageGuard
           });
@@ -571,7 +567,7 @@ export function createRinovyxMarketingAgentRouter(
           productId,
           channel,
           character,
-          sellerGoal: sellerGoal ?? null,
+          sellerGoal: null,
           context,
           evidenceScope: { tenantId, productId, observedAt }
         }
