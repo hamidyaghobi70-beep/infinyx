@@ -1,4 +1,7 @@
 # FIN-006 — Invoice & Payment Architecture
+
+> **SUPERSEDED FOR V1 (2026-12-20).** This generic invoice/payment architecture predates the approved buyer-deposit model. V1 does not bill sellers separately for commission or run a seller commission invoice lifecycle. Use the current buyer-deposit contract and bank-feed due-diligence document.
+
 **ID:** RINOVYX-FIN-006 | **Revision:** R0.1.0 | **Status:** DRAFT — DESIGN ONLY — RELEASE HOLD
 
 ## Purpose
