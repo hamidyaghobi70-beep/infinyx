@@ -214,6 +214,10 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).not.toContain("مهلت تحویل حداکثر ۷۲ ساعت");
     expect(response.text).not.toContain("هزینه ارسال با خریدار است");
     expect(response.text).toContain('id="delivery-response-token"');
+    expect(response.text).toContain('id="seller-payment-instructions-action"');
+    expect(response.text).toContain('id="seller-payment-instructions-message"');
+    expect(response.text).toContain('id="seller-payment-instructions-details"');
+    expect(response.text).toContain("/api/public/storefront/orders/payment-instructions");
     expect(response.text).toContain('/api/public/storefront/orders/delivery-response');
     expect(response.text).toContain('submitDeliveryResponse("confirm_receipt")');
     expect(response.text).toContain('submitDeliveryResponse("object_delivery")');
