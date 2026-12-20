@@ -60,7 +60,6 @@ export async function createRinovyxAuthenticatedApiApp(
     options.orderFulfillmentCapability,
     options.orderInventoryCapability,
     options.marketingAgentCapability,
-    options.orderPaymentReceiptCapability,
     options.orderStateTransitionCapability,
     options.rinaConversationCapability
   );
