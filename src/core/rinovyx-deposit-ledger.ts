@@ -71,6 +71,8 @@ export type RinovyxDepositLedgerErrorCode =
   | "refund_exceeds_available_deposit"
   | "refund_reference_mismatch"
   | "refund_not_pending"
+  | "refund_in_progress"
+  | "refund_after_platform_share_requires_reversal"
   | "order_already_delivered"
   | "delivery_before_verified_deposit"
   | "buyer_receipt_before_delivery"
@@ -167,6 +169,9 @@ export function reduceRinovyxDepositLedger(
         break;
       }
       case "refund_initiated": {
+        if (recognizedShare > 0n) {
+          throw new RinovyxDepositLedgerError("refund_after_platform_share_requires_reversal");
+        }
         if (snapshot.verifiedDepositMinorUnits === null) {
           throw new RinovyxDepositLedgerError("deposit_not_verified");
         }
@@ -220,6 +225,7 @@ export function reduceRinovyxDepositLedger(
       case "platform_share_recognized": {
         if (snapshot.deliveredAt === null) throw new RinovyxDepositLedgerError("delivery_before_verified_deposit");
         if (snapshot.buyerReceivedAt === null) throw new RinovyxDepositLedgerError("platform_share_before_buyer_receipt");
+        if (pendingRefundReference !== null) throw new RinovyxDepositLedgerError("refund_in_progress");
         if (recognizedShare > 0n) throw new RinovyxDepositLedgerError("platform_share_already_recognized");
         const netDeposit = BigInt(snapshot.verifiedDepositMinorUnits!) - refundCompleted;
         if (BigInt(event.amountMinorUnits) !== netDeposit) {
