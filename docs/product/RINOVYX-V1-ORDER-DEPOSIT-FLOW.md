@@ -15,7 +15,7 @@
 - The storefront form copy now describes the deposit model and the 72-hour seller fulfilment ceiling. It does not claim that payment has been received or that the seller has been notified.
 - No seller deposit contract version is published in the database. Consequently, the database function fails closed until the legally reviewed contract is published and the seller accepts it.
 - Bank statement ingestion, trusted payment verification, bank account display, actual refund execution, buyer/seller notifications, seller acceptance UI, post-acceptance contact disclosure, and the fulfilment SLA worker remain unimplemented.
-- Migrations 108 and 109 have not been applied to any shared database. The public checkout must remain unavailable for real transactions until the missing payment and refund controls are implemented and verified.
+- Migrations 108–111 are committed as source only and have not been applied to Neon, staging, or production. The public checkout remains unavailable for real transactions until the missing payment, seller-acceptance, notification, contact-disclosure, fulfilment, and refund controls are implemented and verified.
 
 ## 1. Commercial model
 
@@ -133,11 +133,13 @@ Use observed pilot data to tune reminder intervals and the 24-hour decision wind
 
 ## 11. Engineering implementation status
 
-- A pure, integer-safe calculation core is being introduced. The rate representation is basis points (for example, 800 = 8%), and the calculation uses integer minor currency units only.
-- Rounding is half-up to the nearest minor currency unit. A calculated deposit must be at least one minor unit and must leave a positive remaining product balance for the seller.
-- This calculation helper is not, by itself, an order/payment implementation. The public product projection must supply the server-approved, versioned product rate; the server must recalculate and snapshot the amount at order creation. A browser-provided rate or amount is never authoritative.
-- The current public storefront still contains the legacy direct-settlement order-intent journey. It must not be presented as the new deposit checkout until the server-side order, payment-reporting, reconciliation, seller-acceptance, notification, refund, and private-contact gates are implemented and tested.
-- No live bank account/card details, payment instructions, or claim of verified payment should be displayed until the account and reconciliation procedure are approved and configured.
+- The integer-safe calculation core is implemented. Rates are represented as basis points (for example, 800 = 8%), and calculations use integer minor currency units with half-up rounding. A deposit must be at least one minor unit and leave a positive seller remainder.
+- Migration 109 implements the server-side deposit order-intent writer. It recalculates and snapshots the accepted, versioned product rate and amounts; browser-provided rates and amounts are never authoritative.
+- Migration 110 and the public storefront API implement a read-only quote preview. The storefront displays the server-calculated per-product rate, deposit, seller remainder, and total before submission. The final writer recalculates the amounts independently.
+- The legacy buyer receipt-evidence and receipt-confirmation routes are explicitly rejected in V1. The public order-intent response remains `payment_not_enabled`, and the buyer is told not to transfer money. This is scaffolding for the deposit journey, not a live checkout or proof that funds were received.
+- Migration 111 enforces independent deposit verification before seller confirmation and blocks a second legacy commission assessment for deposit-backed orders.
+- No live bank account/card details, payment instructions, or claim of verified payment may be displayed until the account, trusted reconciliation source, and refund procedure are approved and configured.
+- Remaining gates include the buyer payment-declaration API, trusted bank-statement ingestion and verification writer, seller contract acceptance UI and OTP evidence validation, durable notifications, buyer-only seller-contact disclosure after acceptance, 72-hour SLA worker, and actual refund execution. Migrations 108–111 remain unapplied to all shared databases.
 
 
 ### Bank-transfer reconciliation guard
