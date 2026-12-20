@@ -48,6 +48,14 @@ describe("RINOVYX append-only deposit ledger reducer", () => {
       ...receiptEvents,
       { type: "buyer_receipt_confirmed", eventId: "e4", idempotencyKey: "i4", orderId: "o1", occurredAt: "2026-12-20T11:00:40.000Z" }
     ])).toThrow(new RinovyxDepositLedgerError("buyer_receipt_already_confirmed"));
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      ...delivered,
+      { type: "buyer_receipt_confirmed", eventId: "e3", idempotencyKey: "i3", orderId: "o1", occurredAt: "2026-12-20T10:59:59.000Z" }
+    ])).toThrow(new RinovyxDepositLedgerError("buyer_receipt_before_delivery"));
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      ...receiptEvents,
+      { type: "platform_share_recognized", eventId: "e4", idempotencyKey: "i4", orderId: "o1", amountMinorUnits: "80000", occurredAt: "2026-12-20T11:00:20.000Z" }
+    ])).toThrow(new RinovyxDepositLedgerError("platform_share_before_buyer_receipt"));
   });
 
   it("requires an initiated refund and matches its reference and amount", () => {
