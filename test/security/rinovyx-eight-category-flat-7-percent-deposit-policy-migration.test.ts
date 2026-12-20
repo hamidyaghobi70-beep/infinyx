@@ -33,7 +33,6 @@ describe("RINOVYX eight-category flat 7% deposit policy migration", () => {
     for (const [legacy, canonical] of [
       ["apparel", "apparel_bags_shoes"],
       ["bags_shoes", "apparel_bags_shoes"],
-      ["decor_handicrafts_art", "handicrafts_art"],
       ["cosmetics_personal_care", "beauty_personal_care"],
       ["home_kitchen", "home_kitchen_decor"],
       ["food_home_made", "food_grocery"],
@@ -41,6 +40,8 @@ describe("RINOVYX eight-category flat 7% deposit policy migration", () => {
     ]) {
       expect(migration).toContain(`WHEN category_code = '${legacy}' THEN '${canonical}'`);
     }
+    expect(migration).not.toContain("WHEN category_code = 'decor_handicrafts_art'");
+    expect(migration).toContain("'decor_handicrafts_art'");
     expect(migration).toContain("'furniture_large_appliances'");
     expect(migration).toContain("'tools_equipment_parts'");
     expect(migration).toContain("'mobile_computer_electronics'");
