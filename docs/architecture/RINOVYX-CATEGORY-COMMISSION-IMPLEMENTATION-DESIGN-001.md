@@ -1,6 +1,6 @@
 # RINOVYX Category-Based Commission Runtime — Implementation Design 001
 
-> **SUPERSEDED FOR V1 (2026-12-20).** Category-specific commission rates are no longer approved. The current rule is a flat 7% for every seller and every category, collected as a 7% buyer deposit and settled only after successful delivery and buyer receipt confirmation.
+> **SUPERSEDED FOR V1 (2026-12-20).** Category-specific commission rates are no longer approved. The current rule is a flat 7% for every seller and every category, collected as a 7% buyer deposit and settled only after successful delivery under the seller-notice plus 2-hour buyer confirmation/objection rule; a timely objection holds settlement.
 
 
 Status: engineering design for PR #201; not a production approval.
