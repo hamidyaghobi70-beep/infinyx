@@ -267,7 +267,6 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         <a href="#customer-workflow"><span class="nav-icon">♙</span>فرصت‌های خرید و فروش</a>
         <a href="#product-workflow"><span class="nav-icon">◇</span>محصولات</a>
         <a href="#followup-workflow"><span class="nav-icon">◷</span>پیگیری‌ها</a>
-        <a href="#seller-assistant"><span class="nav-icon">✧</span>دستیار فروشنده</a>
         <a href="#marketing-agent"><span class="nav-icon">✦</span>رینا؛ بازاریابی</a>
         <a href="#growth-engine"><span class="nav-icon">↗</span>رشد و معرفی فروشگاه</a>
         <a href="#commission-workflow"><span class="nav-icon">٪</span>صورتحساب پورسانت</a>
@@ -325,7 +324,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           <div class="wide"><button class="action-button" type="submit" id="storefront-save">ذخیره نشانی</button><p class="form-status" id="storefront-status" role="status"></p></div>
         </form>
         <div class="mvp-row"><div class="mvp-row-main"><b id="storefront-current">هنوز لینک فروشگاهت آماده نشده</b><a id="storefront-url" class="growth-url" dir="ltr" hidden></a><span id="storefront-url-empty">فروشگاهتو منتشر کن تا لینکش همین‌جا بیاد.</span></div><div class="mvp-row-actions"><button type="button" id="storefront-copy-link" disabled>کپی نشانی ویترین</button><button type="button" id="storefront-share-link" disabled>اشتراک نشانی ویترین</button><button type="button" id="storefront-publish">انتشار فروشگاهم</button><button type="button" id="storefront-unpublish">مخفی‌کردن ویترین</button></div></div><div class="mvp-hint"><b>بعد از انتشار، این کارها رو انجام بده:</b><ol><li>لینک رهگیری‌شده «شبکه‌های اجتماعی فروشنده» رو در بیوی اینستاگرام و پروفایل شبکه‌های اجتماعی قرار بده.</li><li>همان لینک رهگیری‌شده رو در استوری، پست و ریلز معرفی کن.</li><li>از متن‌های آماده رینا برای معرفی محصولات و ویترینت کمک بگیر.</li></ol> برای ثبت درست منبع ورود، لینک رهگیری‌شده را از بخش رشد بساز و منتشر کن؛ نشانی ساده ویترین به‌تنهایی ممکن است منبع جذب را مشخص نکند. فروش یا بازدید تضمین‌شده نیست.</div>
-        <p class="mvp-hint">خریدار می‌تواند از ویترین عمومی درخواست خرید بفرستد. این درخواست به‌معنی فروش قطعی یا پرداخت نیست؛ جزئیات را بررسی کن و فقط پس از توافق با خریدار، سفارش را تأیید و پیگیری کن. پرداخت مستقیم بین تو و خریدار انجام می‌شود و رینوویکس وجهی دریافت نمی‌کند.</p>
+        <p class="mvp-hint">در مدل مالی رینوویکس، خریدار ۷٪ مبلغ کالا را به‌عنوان بیعانه به رینوویکس می‌پردازد و باقی مبلغ کالا را مستقیم به فروشنده می‌دهد. فعلاً دریافت وجه فعال نیست؛ تا تکمیل اتصال بانکی، احراز هویت و تأیید حقوقی، هیچ پرداخت واقعی انجام نمی‌شود.</p>
       </section>
       <section id="customers" aria-labelledby="stats-title">
         <div class="section-head"><h2 id="stats-title">شاخص‌های اصلی</h2><span>مقادیر پس از اتصال داده نمایش داده می‌شوند</span></div>
@@ -438,23 +437,23 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         </article>
       </section>
       <section id="commission-workflow" aria-labelledby="commission-workflow-title">
-        <div class="section-head"><h2 id="commission-workflow-title">صورتحساب پورسانت</h2><span>نمایش مبالغ ثبت‌شده و وضعیت تسویه</span></div>
+        <div class="section-head"><h2 id="commission-workflow-title">سیاست مالی و بیعانه</h2><span>نرخ ثابت ۷٪ برای همه کالاها</span></div>
         <article class="panel">
-          <div class="panel-sub">صورتحساب‌ها بر اساس ارز جداگانه نمایش داده می‌شوند. ثبت سفارش یا مبلغ پورسانت به معنی دریافت وجه نیست.</div>
+          <div class="panel-sub">کمیسیون همه فروشگاه‌ها و کالاها ۷٪ است. خریدار همین ۷٪ را به‌عنوان بیعانه به رینوویکس می‌پردازد؛ در معامله موفق، بیعانه تسویه همان کمیسیون است و از فروشنده دوباره دریافت نمی‌شود.</div>
           <article class="panel" style="margin-top:14px">
             <h3>شرایط و نرخ کمیسیون فروشگاه</h3>
-            <p class="panel-sub" id="commission-policy-basis">نرخ‌های رسمی پایلوت پس از بارگذاری اطلاعات نمایش داده می‌شوند.</p>
+            <p class="panel-sub" id="commission-policy-basis">نرخ ثابت و یکسان همه دسته‌ها: ۷٪ (۷۰۰ واحد پایه).</p>
             <div class="mvp-list" id="commission-policy-rates"></div>
             <div class="panel-sub" id="commission-policy-terms" style="white-space:pre-wrap;max-height:420px;overflow:auto" aria-label="متن کامل شرایط کمیسیون"></div>
             <label class="mvp-hint" style="display:block"><input type="checkbox" id="commission-policy-confirm" style="width:auto;vertical-align:middle"> متن کامل شرایط کمیسیون و نرخ‌ها را مطالعه کردم و نسخه نمایش‌داده‌شده را می‌پذیرم.</label>
             <p class="form-status" id="commission-policy-status" role="status"></p>
-            <button class="action-button" type="button" id="commission-policy-accept" disabled>پذیرش شرایط کمیسیون</button>
+            <button class="action-button" type="button" id="commission-policy-accept" disabled>پذیرش سیاست کمیسیون ۷٪</button>
           </article>
-          <h3>سررسید کمیسیون هر فروش</h3>
-          <p class="panel-sub">مهلت پرداخت کمیسیون به رینوویکس از زمان ثبت گزارش دریافت وجه فروشنده، ۲۴ ساعت است. رسیدن سررسید به‌تنهایی اثبات عدم پرداخت نیست و باعث تعلیق خودکار فروشگاه نمی‌شود؛ بررسی و پیگیری طبق روال مالی انجام می‌شود.</p>
-          <div class="mvp-list" id="commission-receivable-list"><div class="empty"><strong>در انتظار دریافت اطلاعات</strong><span>سررسید هر فروش پس از ثبت گزارش فروشنده نمایش داده می‌شود.</span></div></div>
-          <div class="mvp-list" id="commission-statement-list"><div class="empty"><strong>در انتظار انتخاب فروشگاه</strong><span>پس از دریافت اطلاعات معتبر، صورتحساب‌ها نمایش داده می‌شوند.</span></div></div>
-          <p class="form-status" id="commission-statement-status" role="status"></p>
+          <h3>تسویه کمیسیون با بیعانه خریدار</h3>
+          <p class="panel-sub">در نسخه مصوب، فروشنده کمیسیون را جداگانه واریز نمی‌کند. بیعانه ۷٪ خریدار تا زمان تحویل و تأیید دریافت، مبلغ قابل استرداد است؛ فقط پس از موفقیت معامله به‌عنوان کمیسیون رینوویکس ثبت می‌شود. در سفارش ناموفق، کل بیعانه باید به خریدار برگردد.</p>
+          <div class="mvp-list" id="commission-receivable-list" hidden><div class="empty"><strong>در انتظار دریافت اطلاعات</strong><span>سررسید هر فروش پس از ثبت گزارش فروشنده نمایش داده می‌شود.</span></div></div>
+          <div class="mvp-list" id="commission-statement-list" hidden><div class="empty"><strong>در انتظار انتخاب فروشگاه</strong><span>پس از دریافت اطلاعات معتبر، صورتحساب‌ها نمایش داده می‌شوند.</span></div></div>
+          <p class="form-status" id="commission-statement-status" role="status" hidden></p>
           <div id="commission-payment-form-container" hidden>
             <h3>ثبت درخواست بررسی واریز</h3>
             <p class="panel-sub" id="commission-payment-summary"></p>
@@ -464,10 +463,10 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
               <div class="wide"><button class="action-button" id="commission-payment-submit" type="submit">ثبت درخواست بررسی واریز</button><button class="retry-button" id="commission-payment-cancel" type="button">انصراف</button><p class="form-status" id="commission-payment-status" role="status"></p></div>
             </form>
           </div>
-          <p class="mvp-hint">این فرم فقط درخواست بررسی واریز را ثبت می‌کند. انتقال بانکی باید خارج از RINOVYX انجام شده باشد؛ تأیید نهایی فقط با مسئول مالی مستقل RINOVYX است.</p>
+          <p class="mvp-hint">این پذیرش فقط ثبت مطالعه سیاست مالی است و جایگزین قرارداد حقوقی همکاری و بیعانه نیست. پذیرش قرارداد نهایی پس از تکمیل احراز هویت و انتشار نسخه تأییدشده فعال می‌شود.</p>
         </article>
       </section>
-      <section id="seller-assistant" aria-labelledby="seller-assistant-title">
+      <section id="seller-assistant" aria-labelledby="seller-assistant-title" hidden>
         <div class="section-head"><h2 id="seller-assistant-title">دستیار هوشمند فروشنده</h2><span>راهنمای پنل و مدیریت فروشگاه</span></div>
         <article class="panel rina-chat-panel" aria-label="گفت‌وگو با دستیار فروشنده">
           <div class="section-head"><h3>هر سؤالی درباره فروشگاهت داری، بپرس</h3><button class="retry-button" id="seller-assistant-new" type="button">گفت‌وگوی جدید</button></div>
@@ -484,10 +483,10 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         </article>
       </section>
       <section id="marketing-agent" aria-labelledby="marketing-agent-title">
-        <div class="section-head"><h2 id="marketing-agent-title">رینا؛ عامل بازاریابی هوشمند RINOVYX</h2><span>برنامه‌ریزی محلی، بدون انتشار خودکار</span></div>
+        <div class="section-head"><h2 id="marketing-agent-title">رینا؛ دستیار بازاریابی محصول</h2><span>یک دستیار، متن‌های ساده محصول، بدون انتشار خودکار</span></div>
         <article class="panel rina-chat-panel" aria-label="گفت‌وگو با رینا">
           <div class="section-head"><h3>گفت‌وگوی مستقیم با رینا</h3><button class="retry-button" id="rina-new-conversation" type="button">گفت‌وگوی جدید</button></div>
-          <p class="panel-sub">درباره فروشگاه و محصولت سؤال بپرس؛ رینا با اطلاعات همین فروشگاه راهنمایی می‌کند و برایت برنامه و پیش‌نویس بازاریابی می‌سازد.</p>
+          <p class="panel-sub">درباره معرفی محصولت بپرس؛ رینا با اطلاعات واقعی همان محصول، متن ساده و قابل‌استفاده برای معرفی در شبکه‌های اجتماعی می‌سازد.</p>
           <div class="rina-chat-messages" id="rina-chat-messages" role="log" aria-live="polite" aria-relevant="additions">
             <div class="rina-chat-message rina-chat-message-agent"><strong>رینا</strong><p>سلام! من رینا هستم. بگو روی کدام محصول یا بخش بازاریابی فروشگاهت کار کنیم.</p></div>
           </div>
@@ -500,31 +499,31 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         </article>
         <div class="mvp-grid">
           <article class="panel">
-            <h3>ساخت برنامه بازاریابی محصول</h3>
-            <div class="panel-sub">از اطلاعات واقعی محصول استفاده می‌شود؛ مخاطبان پیشنهادی فرضیه‌اند و باید با داده فروشگاه سنجیده شوند.</div>
+            <h3>ساخت متن معرفی محصول</h3>
+            <div class="panel-sub">از نام، توضیحات و قیمت ثبت‌شده محصول استفاده می‌شود؛ متن‌ها پیش‌نویس‌اند و قبل از انتشار باید بررسی شوند.</div>
             <form class="mvp-form" id="marketing-agent-form">
               <label class="wide">محصول<select name="productId" id="marketing-product-select" required><option value="">ابتدا محصول ثبت کنید</option></select></label>
               <label>کانال<select name="channel"><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی مشتری</option><option value="offline">بازاریابی حضوری</option></select></label>
               <label>هدف بازاریابی<select name="sellerGoal"><option value="awareness">آگاهی از محصول</option><option value="consideration" selected>بررسی و مقایسه</option><option value="purchase_intent">علاقه‌مندی به خرید</option></select></label>
-              <div class="wide"><button class="action-button" id="marketing-generate" type="submit">تولید برنامه بازاریابی</button><p class="form-status" id="marketing-status" role="status"></p></div>
+              <div class="wide"><button class="action-button" id="marketing-generate" type="submit">ساخت متن معرفی محصول</button><p class="form-status" id="marketing-status" role="status"></p></div>
             </form>
             <p class="mvp-hint">هدف انتخابی در موتور بازاریابی اعمال می‌شود؛ پیش‌نویس‌ها بدون انتشار خودکار تولید می‌شوند. اتصال مدل خارجی و Meta فعال نیست.</p>
           </article>
           <article class="panel">
-            <h3>سه متن پیشنهادی عامل</h3><div class="panel-sub">پیش‌نویس‌ها از موتور قواعد محلی ساخته می‌شوند؛ هر متن را جداگانه کپی و بازبینی کنید.</div>
+            <h3>متن‌های پیشنهادی رینا</h3><div class="panel-sub">پیش‌نویس‌ها از موتور قواعد محلی ساخته می‌شوند؛ هر متن را جداگانه کپی و بازبینی کنید.</div>
             <div id="marketing-plan-output" class="mvp-list"><div class="empty"><strong>هنوز متنی تولید نشده است</strong><span>یک محصول انتخاب و دکمه تولید را بزنید.</span></div></div>
             <p class="form-status" id="marketing-save-status" role="status"></p>
           </article>
         </div>
         <div class="footnote">ذخیره کمپین فقط یک پیش‌نویس با کد منبع قابل رهگیری ایجاد می‌کند. انتشار محتوا، بفرست و هزینه تبلیغات از این بخش انجام نمی‌شود.</div>
-        <article class="panel" style="margin-top:14px">
+        <article class="panel" style="margin-top:14px" hidden>
           <div class="section-head"><h3>عملکرد کمپین‌ها</h3><button class="retry-button" id="marketing-performance-refresh" type="button" disabled>به‌روزرسانی گزارش</button></div>
           <div class="panel-sub">فرصت‌های خرید و فروش، مشتریان و سفارش‌های منتسب از طریق کد کمپین</div>
           <div class="mvp-list" id="marketing-performance-list"><div class="empty"><strong>گزارش هنوز بارگذاری نشده است</strong><span>پس از انتخاب فروشگاه، داده‌های انتسابی نمایش داده می‌شوند.</span></div></div>
           <p class="form-status" id="marketing-performance-status" role="status"></p>
           <p class="mvp-hint">مبالغ سفارش، مبلغ ثبت‌شده‌اند و به معنی پرداخت قطعی نیستند. هزینه تبلیغات و ROAS تا اتصال داده معتبر هزینه در این گزارش محاسبه نمی‌شود.</p>
         </article>
-        <div class="mvp-grid" style="margin-top:14px">
+        <div class="mvp-grid" style="margin-top:14px" hidden>
           <article class="panel">
             <div class="section-head"><h3>تحلیل عملکرد فروشگاه</h3><button class="retry-button" id="agent-analysis-refresh" type="button" disabled>به‌روزرسانی تحلیل</button></div>
             <div class="panel-sub">تحلیل فقط‌خواندنی ۳۰ روز اخیر بر اساس اطلاعات ثبت‌شده همین فروشگاه</div>
@@ -542,7 +541,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             <div class="mvp-list" id="agent-recovery-output"><div class="empty"><strong>هنوز پیشنهادی دریافت نشده است</strong><span>یک رکورد انتخاب کنید تا عامل پیشنهاد متناسب ارائه کند.</span></div></div>
           </article>
         </div>
-      <section id="sales-assistant" aria-labelledby="sales-assistant-title">
+      <section id="sales-assistant" aria-labelledby="sales-assistant-title" hidden>
         <div class="section-head"><h2 id="sales-assistant-title">پیشنهاد پاسخ به مشتری</h2><span>پیشنهاد پاسخ به مشتری، بدون ارسال خودکار</span></div>
         <div class="mvp-grid">
           <article class="panel">
@@ -577,18 +576,18 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
                   <option value="product">لینک محصول</option>
                   <option value="customer_invite">دعوت مشتری</option>
                   <option value="seller_invite">دعوت فروشنده</option>
-                  <option value="campaign">لینک کمپین</option>
+                  
                 </select>
               </label>
               <label>کانال جذب
                 <select id="growth-link-channel" name="channel">
                   <option value="seller_social">شبکه‌های اجتماعی فروشنده</option>
                   <option value="smart_marketing_agent">عامل بازاریابی هوشمند</option>
-                  <option value="platform_discovery">کشف فروشگاه در RINOVYX</option>
-                  <option value="search_engine">موتور جست‌وجو</option>
+                  
+                  
                   <option value="customer_referral">معرفی مشتری</option>
                   <option value="seller_referral">معرفی فروشنده</option>
-                  <option value="partner">همکار تجاری</option>
+                  
                   <option value="offline_qr">QR و معرفی حضوری</option>
                 </select>
               </label>
