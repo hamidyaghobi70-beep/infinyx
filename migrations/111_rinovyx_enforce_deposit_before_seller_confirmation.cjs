@@ -23,25 +23,27 @@ exports.up = pgm => {
             WHERE snapshot.tenant_id = NEW.tenant_id
               AND snapshot.order_id = NEW.order_id
          )
-         AND NOT EXISTS (
-           SELECT 1
-             FROM public.rinovyx_deposit_ledger_events rejected
-            WHERE rejected.tenant_id = NEW.tenant_id
-              AND rejected.order_id = NEW.order_id
-              AND rejected.event_type = 'seller_rejected'
-         )
          AND (
-           SELECT event.event_type
-             FROM public.rinovyx_deposit_ledger_events event
-            WHERE event.tenant_id = NEW.tenant_id
-              AND event.order_id = NEW.order_id
-              AND event.event_type IN (
-                'payment_reported', 'deposit_verified', 'reconciliation_exception',
-                'refund_initiated', 'refund_completed', 'seller_rejected'
-              )
-            ORDER BY event.created_at DESC, event.event_id DESC
-            LIMIT 1
-         ) IS DISTINCT FROM 'deposit_verified' THEN
+           EXISTS (
+             SELECT 1
+               FROM public.rinovyx_deposit_ledger_events rejected
+              WHERE rejected.tenant_id = NEW.tenant_id
+                AND rejected.order_id = NEW.order_id
+                AND rejected.event_type = 'seller_rejected'
+           )
+           OR (
+             SELECT event.event_type
+               FROM public.rinovyx_deposit_ledger_events event
+              WHERE event.tenant_id = NEW.tenant_id
+                AND event.order_id = NEW.order_id
+                AND event.event_type IN (
+                  'payment_reported', 'deposit_verified', 'reconciliation_exception',
+                  'refund_initiated', 'refund_completed', 'seller_rejected'
+                )
+              ORDER BY event.created_at DESC, event.event_id DESC
+              LIMIT 1
+           ) IS DISTINCT FROM 'deposit_verified'
+         ) THEN
         RAISE EXCEPTION 'RINOVYX deposit must be independently verified before seller confirmation'
           USING ERRCODE = '23514';
       END IF;
