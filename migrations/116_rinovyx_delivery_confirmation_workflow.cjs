@@ -124,6 +124,7 @@ exports.up = pgm => pgm.sql(\`
     IF NOT FOUND THEN
       RETURN jsonb_build_object('status','not_found');
     END IF;
+    now_at := clock_timestamp();
     IF order_row.order_origin <> 'storefront'
        OR order_row.status <> 'confirmed'
        OR order_row.fulfillment_status <> 'dispatched' THEN
@@ -235,6 +236,7 @@ exports.up = pgm => pgm.sql(\`
       FROM public.rinovyx_public_order_receipt_confirmations
      WHERE token_hash = requested_token_hash
      FOR UPDATE;
+    now_at := clock_timestamp();
     IF NOT FOUND OR token_row.expires_at <= now_at OR token_row.confirmed_at IS NOT NULL THEN
       RETURN jsonb_build_object('status','credential_unavailable');
     END IF;
