@@ -102,9 +102,9 @@ Founder approval of the commission percentage and calculation basis, merchant co
 12. Scheduler and payment-verification failures do not create false suspensions.
 
 
-## Founder-approved V1 direct settlement and revenue scope (2026-12-13)
+## Historical direct-settlement model (2026-12-13) — SUPERSEDED ON 2026-12-20
 
-This policy must be read under the approved direct-settlement model:
+The following section is a historical record of the 2026-12-13 model only. It was superseded on 2026-12-20 by the refundable 7% buyer-deposit model. It must not be used as current V1 requirements:
 - Buyer pays seller directly. RINOVYX does not collect, hold, route, verify, refund or disburse buyer purchase money.
 - The seller's recorded customer-payment receipt is a seller attestation used as a sale/commission accounting event; it is not a bank verification performed by RINOVYX.
 - RINOVYX receives only its own commission payments from sellers and subscription fees from subscribers. Commission and subscription receipts must remain separate.
