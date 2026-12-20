@@ -559,6 +559,7 @@ exports.up = pgm => {
       verified_at timestamptz;
       seller_accepted_at timestamptz;
       delivered_at timestamptz;
+      buyer_received_at timestamptz;
       initiated_amount bigint;
       completed_amount bigint;
       matching_refund record;
@@ -729,11 +730,11 @@ exports.up = pgm => {
           RAISE EXCEPTION 'Refund completion must match one pending refund exactly' USING ERRCODE = '23514';
         END IF;
       ELSIF NEW.event_type = 'buyer_receipt_confirmed' THEN
-        IF NOT EXISTS (
-          SELECT 1 FROM public.rinovyx_deposit_ledger_events
-           WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
-             AND event_type = 'delivered'
-        ) OR EXISTS (
+        SELECT occurred_at INTO delivered_at
+          FROM public.rinovyx_deposit_ledger_events
+         WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+           AND event_type = 'delivered';
+        IF NOT FOUND OR NEW.occurred_at < delivered_at OR EXISTS (
           SELECT 1 FROM public.rinovyx_deposit_ledger_events
            WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
              AND event_type = 'buyer_receipt_confirmed'
@@ -752,7 +753,11 @@ exports.up = pgm => {
           FROM public.rinovyx_deposit_ledger_events
          WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
            AND event_type = 'delivered';
-        IF NOT FOUND OR EXISTS (
+        SELECT occurred_at INTO buyer_received_at
+          FROM public.rinovyx_deposit_ledger_events
+         WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+           AND event_type = 'buyer_receipt_confirmed';
+        IF NOT FOUND OR buyer_received_at IS NULL OR NEW.occurred_at < buyer_received_at OR EXISTS (
           SELECT 1 FROM public.rinovyx_deposit_ledger_events
            WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
              AND event_type = 'platform_share_recognized'
