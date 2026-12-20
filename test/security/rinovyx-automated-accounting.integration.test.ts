@@ -109,6 +109,29 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
       { proname: "rinovyx_process_pending_commission_settlements", security_definer: true, can_execute: false },
       { proname: "rinovyx_try_settle_commission", security_definer: true, can_execute: false }
     ]);
+
+    const workerRole = await admin.query<{
+      rolcanlogin: boolean;
+      rolsuper: boolean;
+      rolbypassrls: boolean;
+      worker_execute: boolean;
+      app_is_member: boolean;
+    }>(
+      `SELECT worker.rolcanlogin, worker.rolsuper, worker.rolbypassrls,
+              has_function_privilege('rinovyx_financial_worker',
+                'public.rinovyx_process_pending_commission_settlements(integer)', 'EXECUTE') AS worker_execute,
+              pg_has_role($1, 'rinovyx_financial_worker', 'MEMBER') AS app_is_member
+         FROM pg_catalog.pg_roles worker
+        WHERE worker.rolname = 'rinovyx_financial_worker'`,
+      [role]
+    );
+    expect(workerRole.rows).toEqual([{
+      rolcanlogin: false,
+      rolsuper: false,
+      rolbypassrls: false,
+      worker_execute: true,
+      app_is_member: false
+    }]);
   });
 
   it("keeps every committed journal batch balanced per currency", async () => {
