@@ -145,6 +145,8 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('/api/public/storefront/orders/delivery-response');
     expect(response.text).toContain('submitDeliveryResponse("confirm_receipt")');
     expect(response.text).toContain('submitDeliveryResponse("object_delivery")');
+    expect(response.text).toContain('else if(result.data.status==="auto_confirmed")');
+    expect(response.text).toContain('Keep the late-objection path available after operational auto-confirmation.');
     expect(response.text).toContain('activeDeliveryToken=result.data.deliveryConfirmationToken');
     expect(response.text).toContain("بیعانه ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست.");
     expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید.");
