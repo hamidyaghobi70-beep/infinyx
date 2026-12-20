@@ -171,3 +171,6 @@ Use observed pilot data to tune reminder intervals and the 24-hour decision wind
 - The database requires the accepting user to be the authenticated `app.user_id`, an active tenant owner/admin, and to have separately accepted the exact commission rate policy. The OTP event reference is single-use per tenant. The application must validate the referenced OTP and identity-verification evidence before inserting the acceptance.
 - Deposit snapshots reference the exact seller acceptance and policy version. A later order cannot rely on the legacy direct-settlement contract or on an acceptance by a user who is no longer an active tenant owner/admin.
 - This is a technical evidence gate, not a legally approved contract. The archived contract text and customer refund terms still require Iranian legal review before the gate is used in production.
+
+
+- Published seller deposit contracts live in a separate immutable global version table. The acceptance trigger checks that the seller accepted the exact currently published snapshot and SHA-256 digest. Migration 108 intentionally publishes no contract version; until the legally reviewed Persian contract is separately approved and published, seller deposit acceptance and deposit snapshots remain blocked.
