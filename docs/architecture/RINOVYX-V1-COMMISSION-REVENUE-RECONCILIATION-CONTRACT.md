@@ -4,9 +4,7 @@
 **Status:** CURRENT ENGINEERING CONTRACT — LIVE BANK FEED, REFUND EXECUTION AND BUYER RECEIPT OWNERSHIP NOT IMPLEMENTED  
 **Decision date:** 2026-12-20
 
-> **SUPERSEDED BY FOUNDER DECISION — 2026-12-20.** This historical contract describes a buyer deposit that is later set off against seller commission. That model is no longer the V1 model. The current model is a buyer-paid **RINOVYX order-service fee** equal to 7% of the merchandise basis, paid to RINOVYX and retained as RINOVYX service revenue only after a successful order. The remaining 93% is settled directly between buyer and seller. On an unsuccessful order, RINOVYX refunds the fee it received and the seller refunds any amount received directly. Do not implement the deposit/set-off treatment below for V1. See `docs/finance/RINOVYX-V1-BUYER-PAID-ORDER-SERVICE-FEE-DECISION-2026-12-20.md`.
-
-**Historical record only — not the operative V1 financial contract.**
+> **CURRENT V1 ENGINEERING CONTRACT — FOUNDER-APPROVED MODEL (2026-12-20).** The buyer pays a refundable deposit equal to 7% of the immutable merchandise basis when pressing the purchase button. The deposit remains a refundable liability until successful completion; after the seller's valid delivery notice and buyer confirmation or expiry of the 2-hour objection window without a timely objection, it is applied to the seller's agreed flat 7% commission, subject to applicable law. A timely objection pauses settlement. The remaining 93% is paid directly by the buyer to the seller. Statutory withdrawal, return, warranty and consumer-protection rights remain independent. This document does not authorize live payments, production migration, merge, release or deployment.
 
 ## 1. Approved money-flow boundary
 
@@ -39,9 +37,11 @@ The current bank account is expected to be held in the founder's legal name and 
 | deposit_declared | Buyer submits transfer reference/amount | Unverified claim only |
 | deposit_verified | Trusted bank evidence exactly matches the RINOVYX account and order declaration | Deposit liability is recorded; seller order may proceed |
 | seller_accepted / seller_rejected | Seller accepts or rejects the order | No commission recognition |
-| delivered | Seller delivery is recorded | Deposit remains refundable |
-| buyer_receipt_confirmed | Verified buyer confirms receipt after delivery | Still blocked if a cancellation, return or complaint case is open/responded |
-| platform_share_recognized | Delivery and buyer receipt are confirmed and no blocking case exists | Deposit is reclassified as settlement of the 7% seller commission |
+| seller_delivery_notice_recorded | Seller submits a valid delivery notice; server persists the authoritative timestamp and computes deadline = notice timestamp + 2 hours | Deposit remains a refundable liability; seller assertion alone is not proof of successful delivery |
+| buyer_receipt_confirmed | Verified buyer confirms receipt within the 2-hour window | Eligible for completion only if no blocking objection, cancellation, return, complaint or dispute case exists and legal/contract conditions are met |
+| buyer_objection_recorded | Buyer files an objection within the 2-hour window | Atomically place dispute hold; deposit release and commission settlement remain blocked until authorized resolution |
+| objection_window_expired | Server-side deadline worker confirms the 2-hour window elapsed without a timely objection | May proceed to completion under accepted seller terms and applicable law, provided no independent legal return/withdrawal or other blocking case exists |
+| commission_settlement_recognized | Buyer confirmation or valid no-objection expiry establishes the completion path; no blocking case remains | Deposit is reclassified from refundable liability to settlement of the seller's flat 7% commission |
 | refund_initiated / refund_completed | Deposit is returned for an unsuccessful order | Full refund obligation is tracked; no commission is earned |
 
 A deposit declaration, uploaded receipt image, buyer assertion or seller assertion is not independent bank evidence. The order must not be sent to the seller as paid until the trusted bank verification path has committed the deposit event.
@@ -91,7 +91,7 @@ Implemented in source/CI:
 - Server-side order-intent and deposit quote calculation with aggregate half-up rounding and deterministic line allocation.
 - Encrypted buyer contact storage and immutable deposit snapshots.
 - Append-only deposit ledger with uniqueness, tenant RLS and database chronology guards.
-- Commission recognition blocked until delivery and buyer receipt confirmation, and while a blocking buyer case is open/responded.
+- Commission recognition is blocked until buyer confirmation or valid server-side expiry of the 2-hour objection window without a timely objection; any timely objection or other blocking case holds settlement. The 2-hour operational window does not waive statutory withdrawal/return rights.
 - Pure exact-match helper for comparing a buyer deposit declaration with a bank observation.
 - Public order intent remains fail-closed for actual payment; the API responds `payment_not_enabled`.
 
@@ -102,7 +102,7 @@ Not implemented or not proven:
 - A payment declaration/verification API and the authorized database append path for `deposit_verified`.
 - Automated refund execution and bank-confirmed refund evidence.
 - A verified buyer-to-order ownership channel (provider-backed OTP or an equivalent approved verification method).
-- An authenticated buyer receipt confirmation endpoint and narrowly scoped ledger append function.
+- The complete seller delivery-notice / buyer confirmation-or-objection API and server-side 2-hour deadline worker, including transactional race handling, idempotency, and the narrowly scoped ledger append function.
 - A versioned post-recognition refund/commission reversal workflow.
 - Final legal/accounting/bank approval and staging end-to-end testing.
 
