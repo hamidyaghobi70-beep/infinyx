@@ -403,7 +403,13 @@ exports.up = pgm => {
         END IF;
       END IF;
 
-      IF NEW.event_type = 'payment_reported' THEN
+      IF NEW.event_type = 'reconciliation_exception' AND NOT EXISTS (
+        SELECT 1 FROM public.rinovyx_deposit_ledger_events
+         WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+           AND declaration_id = NEW.declaration_id AND event_type = 'payment_reported'
+      ) THEN
+        RAISE EXCEPTION 'Reconciliation exception requires a buyer payment report' USING ERRCODE = '23514';
+      ELSIF NEW.event_type = 'payment_reported' THEN
         IF NEW.amount_minor_units <> expected_amount
            OR EXISTS (SELECT 1 FROM public.rinovyx_deposit_ledger_events
                        WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
@@ -563,6 +569,39 @@ exports.up = pgm => {
       BEFORE INSERT ON public.rinovyx_deposit_ledger_events
       FOR EACH ROW EXECUTE FUNCTION public.validate_rinovyx_deposit_ledger_event();
 
+    CREATE FUNCTION public.require_full_refund_after_seller_rejection()
+    RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    SET row_security = off
+    AS $function$
+    DECLARE
+      expected_amount bigint;
+      initiated_refund_total numeric;
+    BEGIN
+      IF NEW.event_type <> 'seller_rejected' THEN
+        RETURN NEW;
+      END IF;
+      SELECT deposit_minor_units INTO expected_amount
+        FROM public.rinovyx_deposit_order_snapshots
+       WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id;
+      SELECT COALESCE(sum(amount_minor_units::numeric), 0)
+        INTO initiated_refund_total
+        FROM public.rinovyx_deposit_ledger_events
+       WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+         AND event_type = 'refund_initiated';
+      IF initiated_refund_total <> expected_amount::numeric THEN
+        RAISE EXCEPTION 'Seller rejection must create a full deposit refund obligation in the same transaction'
+          USING ERRCODE = '23514';
+      END IF;
+      RETURN NEW;
+    END;
+    $function$;
+
+    CREATE CONSTRAINT TRIGGER rinovyx_seller_rejection_requires_full_refund
+      AFTER INSERT ON public.rinovyx_deposit_ledger_events
+      DEFERRABLE INITIALLY DEFERRED
+      FOR EACH ROW EXECUTE FUNCTION public.require_full_refund_after_seller_rejection();
+
     CREATE FUNCTION public.reject_rinovyx_deposit_ledger_event_mutation()
     RETURNS trigger LANGUAGE plpgsql
     SET search_path = pg_catalog, public
@@ -628,6 +667,7 @@ exports.up = pgm => {
     REVOKE ALL ON FUNCTION public.validate_rinovyx_deposit_item_snapshot_totals() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.validate_rinovyx_deposit_payment_declaration() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.validate_rinovyx_deposit_ledger_event() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.require_full_refund_after_seller_rejection() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.reject_rinovyx_deposit_ledger_event_mutation() FROM PUBLIC;
   `);
 };
