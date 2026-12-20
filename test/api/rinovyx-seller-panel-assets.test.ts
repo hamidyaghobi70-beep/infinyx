@@ -305,12 +305,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain("tenantContextGeneration += 1");
     expect(page.text).toContain("sellerAssistantConversationId = null");
     expect(page.text).toContain("rinaConversationId = null");
-    const sellerConversationHandler = page.text.match(/\$\("seller-assistant-form"\)\.addEventListener\("submit", async event => \{[\s\S]*?\n  \}\);\n  let sellerReplySending/);
-    expect(sellerConversationHandler?.[0]).toContain("const conversationGeneration = tenantContextGeneration;");
-    expect(sellerConversationHandler?.[0]).toContain("conversationGeneration !== tenantContextGeneration || tenantId !== selectedTenantId");
-    const rinaConversationHandler = page.text.match(/\$\("rina-chat-form"\)\.addEventListener\("submit", async event => \{[\s\S]*?\n  \}\);\n  \$\("logout-action"\)/);
-    expect(rinaConversationHandler?.[0]).toContain("const conversationGeneration = tenantContextGeneration;");
-    expect(rinaConversationHandler?.[0]).toContain("conversationGeneration !== tenantContextGeneration || tenantId !== selectedTenantId");
+    expect(page.text.match(/const conversationGeneration = tenantContextGeneration;/g) ?? []).toHaveLength(2);
+    expect(page.text.match(/conversationGeneration !== tenantContextGeneration \|\| tenantId !== selectedTenantId/g) ?? []).toHaveLength(4);
     expect(page.text).toContain('id="marketing-agent"');
     expect(page.text).toContain('href="#marketing-agent"');
     const marketplace = await request(app).get("/marketplace");
