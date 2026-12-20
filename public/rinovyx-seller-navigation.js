@@ -99,11 +99,11 @@
   depositTermsSection.id = "seller-deposit-terms";
   depositTermsSection.setAttribute("aria-labelledby", "seller-deposit-terms-title");
   const depositTermsHead = create("div", "section-head");
-  const depositTermsTitle = create("h2", "", "قرارداد همکاری و بیعانه");
+  const depositTermsTitle = create("h2", "", "قرارداد همکاری و کارمزد سفارش");
   depositTermsTitle.id = "seller-deposit-terms-title";
   depositTermsHead.append(depositTermsTitle, create("span", "", "کمیسیون ثابت ۷٪ برای همه کالاها"));
   const depositTermsPanel = create("article", "panel seller-deposit-terms-panel");
-  const depositTermsIntro = create("p", "panel-sub", "رینوویکس پنل فروشندگی، ویترین، زیرساخت سفارش و دستیار هوش مصنوعی بازاریابی را بدون اشتراک ماهانه در اختیارت می‌گذارد. کمیسیون ثابت ۷٪ برای همه کالاهاست. متن زیر پیش‌نمایش سیاست مالی نسخه ۷٪ است؛ قرارداد حقوقی نهایی و پذیرش مستقل، بعد از تکمیل احراز هویت و انتشار نسخه نهایی فعال می‌شود.");
+  const depositTermsIntro = create("p", "panel-sub", "رینوویکس پنل فروشندگی، ویترین، زیرساخت سفارش و دستیار هوش مصنوعی بازاریابی را بدون اشتراک ماهانه در اختیارت می‌گذارد. کمیسیون ثابت ۷٪ برای همه کالاهاست. متن زیر پیش‌نمایش سیاست کارمزد خدمات ۷٪ است؛ قرارداد حقوقی نهایی و پذیرش مستقل، بعد از تکمیل احراز هویت و انتشار نسخه نهایی فعال می‌شود.");
   const depositTermsStatus = create("p", "form-status", "برای مشاهده نسخه قرارداد، ابتدا یک فروشگاه انتخاب کنید.");
   depositTermsStatus.id = "seller-deposit-terms-status";
   depositTermsStatus.setAttribute("role", "status");
@@ -122,7 +122,7 @@
   else if (main) main.append(depositTermsSection);
   const depositTermsLink = create("a");
   depositTermsLink.href = "#seller-deposit-terms";
-  depositTermsLink.append(create("span", "nav-icon", "٪"), document.createTextNode("قرارداد و بیعانه"));
+  depositTermsLink.append(create("span", "nav-icon", "٪"), document.createTextNode("قرارداد و کارمزد"));
   const groups = [
     { title: "نمای کلی", links: ["#overview"] },
     { title: "مدیریت فروشگاه", links: ["#storefront-management", "#product-workflow", "#order-workflow", "#customer-workflow", "#followup-workflow"] },
@@ -282,8 +282,8 @@
       }
       depositTermsBody.textContent = policy.termsText;
       setStatus(depositTermsStatus, policy.acceptedAt
-        ? "پذیرش سیاست کمیسیون ۷٪ برای این فروشگاه ثبت شده است. پذیرش مستقل قرارداد بیعانه همچنان جداگانه لازم است."
-        : "نسخه ۷٪ بارگذاری شد؛ پذیرش سیاست کمیسیون و قرارداد بیعانه باید جداگانه ثبت شوند.");
+        ? "پذیرش سیاست کمیسیون ۷٪ برای این فروشگاه ثبت شده است. پذیرش مستقل قرارداد کارمزد خدمات همچنان جداگانه لازم است."
+        : "نسخه ۷٪ بارگذاری شد؛ پذیرش سیاست کارمزد خدمات و قرارداد همکاری باید جداگانه ثبت شوند.");
     }).catch(error => {
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
       setStatus(depositTermsStatus, error?.message === "session_required"
