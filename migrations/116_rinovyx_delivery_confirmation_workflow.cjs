@@ -220,7 +220,7 @@ exports.up = pgm => pgm.sql(\`
       RETURN jsonb_build_object('status','credential_unavailable');
     END IF;
 
-    SELECT status INTO prior_event
+    SELECT event_type AS status INTO prior_event
       FROM public.rinovyx_delivery_confirmation_events
      WHERE tenant_id = token_row.tenant_id
        AND idempotency_key = requested_idempotency_key;
