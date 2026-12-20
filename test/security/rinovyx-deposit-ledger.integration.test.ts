@@ -193,6 +193,11 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(normalizedRecognitionGuard).toContain("buyer_case.state in ('open', 'responded')");
     expect(normalizedRecognitionGuard).toContain("from public.orders");
     expect(normalizedRecognitionGuard).toContain("for update");
+    const refundGuard = normalizedRecognitionGuard
+      .split("elsif new.event_type = 'refund_initiated' then")[1]
+      ?.split("elsif new.event_type = 'refund_completed' then")[0] ?? "";
+    expect(refundGuard).toContain("event_type = 'platform_share_recognized'");
+    expect(refundGuard).toContain("commission reversal workflow");
 
     const buyerCaseFunction = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_submit_buyer_order_case(bytea,text,text)'::regprocedure) AS definition"
