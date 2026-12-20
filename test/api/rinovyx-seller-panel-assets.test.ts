@@ -21,7 +21,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain('href="/marketplace" aria-label="ورود به بازارچه رینوویکس"');
     expect(page.text).toContain("بازارچه رینوویکس");
     expect(page.text).toContain("کسب‌وکارهای دوست‌داشتنی، کنار هم.");
-    expect(page.text).toContain('src="/assets/rinovyx-official-logo.webp"');
+    expect(page.text).toContain('src="/assets/rinovyx-marketplace-card.jpg"');
   });
 
   it("serves the official RINOVYX logo as a same-origin WebP asset", async () => {
