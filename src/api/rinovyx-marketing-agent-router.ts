@@ -343,7 +343,8 @@ export function createRinovyxMarketingAgentRouter(
       pool,
       principal,
       auditSink,
-      correlationId
+      correlationId,
+      conversationPermission: accessPermission
     });
     const catalog = createPostgresRinovyxRinaCatalog({
       pool,
