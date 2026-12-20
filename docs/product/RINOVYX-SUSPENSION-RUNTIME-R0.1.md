@@ -1,5 +1,8 @@
 # RINOVYX — Merchant Suspension Runtime R0.1
 
+> **NOT IN V1 — HISTORICAL RUNTIME DESIGN (2026-12-20).** This runtime is based on overdue seller commission statements. V1 settles the 7% commission from the buyer deposit after delivery and buyer receipt confirmation; there is no 24-hour seller-remittance suspension process. Do not activate this runtime for V1.
+
+
 - Document ID: RINOVYX-SUSPENSION-RUNTIME-001
 - Status: IMPLEMENTATION DRAFT — NOT APPROVED FOR PRODUCTION
 - Scope: private MVP manual owner operations
