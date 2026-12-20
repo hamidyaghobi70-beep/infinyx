@@ -362,6 +362,7 @@ export function createRinovyxStoreRouter(
   const auditSink = new PostgresSecurityAuditSink(pool);
 
   router.get("/store/receiving-details", (request: Request, response: ExpressResponse): void => {
+    response.setHeader("Cache-Control", "no-store");
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) {
       response.status(401).json({ error: "unauthorized" });
@@ -403,6 +404,7 @@ export function createRinovyxStoreRouter(
   });
 
   router.patch("/store/receiving-details", (request: Request, response: ExpressResponse): void => {
+    response.setHeader("Cache-Control", "no-store");
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) {
       response.status(401).json({ error: "unauthorized" });
