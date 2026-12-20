@@ -162,6 +162,17 @@ describe("RINOVYX public buyer assistant", () => {
     expect(provider.complete).not.toHaveBeenCalled();
   });
 
+  it("rejects model replies containing control characters", async () => {
+    const provider: RinovyxRinaLanguageProvider = {
+      complete: vi.fn().mockResolvedValue(completion({
+        content: "پاسخ نامعتبر" + String.fromCharCode(1)
+      }))
+    };
+    const assistant = createRinovyxBuyerAssistant(provider, vi.fn<RinovyxBuyerCatalogueSearch>());
+
+    await expect(assistant.answer({ message: "سلام" })).rejects.toThrow("invalid reply");
+  });
+
   it("does not accept an empty or oversized final model response", async () => {
     const provider: RinovyxRinaLanguageProvider = {
       complete: vi.fn().mockResolvedValue(completion({ content: "" }))
