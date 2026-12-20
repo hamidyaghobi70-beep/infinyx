@@ -293,6 +293,12 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain('href="#seller-assistant"');
     expect(page.text).toContain('id="seller-assistant"');
     expect(page.text).toContain('id="seller-assistant-form"');
+    expect(page.text).toContain('id="seller-reply-form"');
+    expect(page.text).toContain('id="seller-reply-product"');
+    expect(page.text).toContain('hasSelectedCapability("canSuggestSalesReplies")');
+    expect(page.text).toContain('api("/marketing/agent/reply-suggestion?tenantId="');
+    expect(page.text).toContain("suggestion.externalMessageSent !== false");
+    expect(page.text).toContain("این فقط پیش‌نویس است؛ پیام برای مشتری ارسال نشده است.");
     expect(page.text).toContain('assistantRole: "seller"');
     expect(page.text).toContain('id="marketing-agent"');
     expect(page.text).toContain('href="#marketing-agent"');
