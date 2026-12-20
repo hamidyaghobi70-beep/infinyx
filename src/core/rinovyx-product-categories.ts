@@ -1,14 +1,17 @@
 /**
  * Canonical RINOVYX V1 product categories for the 10-store pilot.
- * Keep this allow-list aligned with seller UI labels and API validation.
- * Historical category values may remain readable for existing records, but
- * new V1 product writes are restricted to these four approved categories.
+ * Keep this allow-list aligned with seller UI labels, public marketplace
+ * projection and the versioned flat 7% commission policy.
  */
 export const RINOVYX_PRODUCT_CATEGORY_CODES = [
-  "home_kitchen",
-  "bags_shoes",
-  "apparel",
-  "cosmetics_personal_care"
+  "apparel_bags_shoes",
+  "jewelry_accessories",
+  "home_kitchen_decor",
+  "handicrafts_art",
+  "beauty_personal_care",
+  "food_grocery",
+  "toys_children",
+  "books_stationery"
 ] as const;
 
 export type RinovyxProductCategoryCode =
