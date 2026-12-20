@@ -1285,7 +1285,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       else if (outcome.status === "delivery_notice_not_recorded") response.status(409).json({ error: "delivery_notice_not_recorded" });
       else if (outcome.status === "response_not_available") response.status(409).json({ error: "delivery_response_not_available" });
       else response.status(200).json(outcome);
-    }).catch(() => response.status(409).json({ error: "delivery_response_not_accepted" }));
+    }).catch(() => response.status(503).json({ error: "delivery_response_unavailable" }));
   });
 
   router.post("/api/public/storefront/orders/confirm-receipt", receiptConfirmationRateLimit, (request: Request, response: Response): void => {
