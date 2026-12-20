@@ -134,6 +134,64 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     }]);
   });
 
+  it("posts balanced journal lines once for a tenant-scoped source operation", async () => {
+    const tenantId = `accounting-${randomUUID()}`;
+    const orderId = randomUUID();
+    await admin.query(
+      `INSERT INTO public.tenants
+         (id, name, currency_code, currency_minor_unit_exponent)
+       VALUES ($1, 'Accounting journal fixture', 'USD', 2)`,
+      [tenantId]
+    );
+    await admin.query(
+      `INSERT INTO public.orders
+         (order_id, tenant_id, currency_code, currency_minor_unit_exponent,
+          subtotal_minor_units, total_minor_units)
+       VALUES ($1::uuid, $2, 'USD', 2, 10000, 10000)`,
+      [orderId, tenantId]
+    );
+
+    const sourceEventId = randomUUID();
+    const first = await admin.query<{ batch_id: string | null }>(
+      `SELECT public.rinovyx_post_financial_batch(
+         $1::text, $2::uuid, $3::uuid, 'deposit_received',
+         'USD', 'rinovyx-flat-7-percent-eight-categories-v1',
+         '1100', 'Bank and payment clearing', 'asset',
+         '2100', 'Buyer deposit liability', 'liability', 700
+       )::text AS batch_id`,
+      [tenantId, orderId, sourceEventId]
+    );
+    expect(first.rows[0]?.batch_id).toMatch(/^[0-9a-f-]{36}$/i);
+
+    const replay = await admin.query<{ batch_id: string | null }>(
+      `SELECT public.rinovyx_post_financial_batch(
+         $1::text, $2::uuid, $3::uuid, 'deposit_received',
+         'USD', 'rinovyx-flat-7-percent-eight-categories-v1',
+         '1100', 'Bank and payment clearing', 'asset',
+         '2100', 'Buyer deposit liability', 'liability', 700
+       )::text AS batch_id`,
+      [tenantId, orderId, randomUUID()]
+    );
+    expect(replay.rows[0]?.batch_id).toBeNull();
+
+    const lines = await admin.query<{
+      side: string;
+      total: string;
+      line_count: number;
+    }>(
+      `SELECT side, sum(amount_minor_units)::text AS total,
+              count(*)::integer AS line_count
+         FROM public.rinovyx_financial_journal_lines
+        WHERE tenant_id = $1 AND batch_id = $2::uuid
+        GROUP BY side ORDER BY side`,
+      [tenantId, first.rows[0]?.batch_id]
+    );
+    expect(lines.rows).toEqual([
+      { side: "credit", total: "700", line_count: 1 },
+      { side: "debit", total: "700", line_count: 1 }
+    ]);
+  });
+
   it("keeps every committed journal batch balanced per currency", async () => {
     const result = await admin.query<{
       batch_id: string;
