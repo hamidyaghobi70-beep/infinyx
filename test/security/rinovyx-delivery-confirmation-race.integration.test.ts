@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Pool, type PoolClient } from "pg";
+import { Pool, type QueryResult } from "pg";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -86,7 +86,7 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     const worker = await admin.connect();
     const buyer = await admin.connect();
     let workerTransactionOpen = false;
-    let buyerResponse: ReturnType<PoolClient["query"]> | undefined;
+    let buyerResponse: Promise<QueryResult<{ status: string; replayed: boolean }>> | undefined;
 
     try {
       await worker.query("BEGIN");
