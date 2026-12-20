@@ -97,7 +97,7 @@ exports.up = pgm => pgm.sql(`
     );
 
     -- Silence/auto-confirmation and objections never create payment evidence.
-    IF outcome->>'status' <> 'buyer_confirmed' THEN
+    IF outcome IS NULL OR outcome->>'status' IS DISTINCT FROM 'buyer_confirmed' THEN
       RETURN outcome;
     END IF;
 
