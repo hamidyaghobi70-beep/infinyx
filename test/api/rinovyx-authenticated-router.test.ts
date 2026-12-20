@@ -88,6 +88,7 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/commission/policy/accept", methods: ["post"] },
       { path: "/commission/rates", methods: ["post"] },
       { path: "/commission/statements", methods: ["get"] },
+      { path: "/commission/receivables", methods: ["get"] },
       { path: "/commission/orders/:orderId/assess", methods: ["post"] },
       { path: "/commission/settlements/close", methods: ["post"] },
       { path: "/commission/statements/:statementId/payment-submissions", methods: ["post"] },
