@@ -214,6 +214,9 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).toContain("رشد کسب‌وکار");
     expect(response.text).toContain("aria-current");
     expect(response.text).toContain("IntersectionObserver");
+    expect(response.text).toContain("detectedTimezone");
+    expect(response.text).toContain("event.key !== \"Escape\"");
+    expect(response.text).toContain("Object.hasOwn(roles, member.role)");
     expect(response.text).not.toContain("innerHTML");
   });
 
