@@ -287,7 +287,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const ledgerGuard = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.validate_rinovyx_deposit_ledger_event()'::regprocedure) AS definition"
     );
-    const normalizedLedgerGuard = ledgerGuard.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const normalizedLedgerGuard = ledgerGuard.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedLedgerGuard).toContain("workflow.state = 'auto_confirmed'");
     expect(normalizedLedgerGuard).toContain("workflow.deadline_at <= new.occurred_at");
     expect(normalizedLedgerGuard).toContain("buyer_received_at is null and not exists");
@@ -295,7 +295,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const settlement = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_try_settle_commission(text,uuid)'::regprocedure) AS definition"
     );
-    const normalizedSettlement = settlement.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const normalizedSettlement = settlement.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedSettlement).toContain("'platform_share_recognized'");
     expect(normalizedSettlement).toContain("'platform-share-recognized:' || requested_order::text");
     expect(normalizedSettlement).toContain("source_operation = 'commission_settlement'");
