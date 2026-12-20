@@ -539,16 +539,16 @@ try {
     await page.locator("#marketing-agent-form [name=productId]").selectOption(test.apiState.products[0].productId);
     await page.locator("#marketing-agent-form [name=channel]").selectOption("instagram");
     await page.locator("#marketing-agent-form button[type=submit]").click();
-    await page.getByText("سه پیش‌نویس ساخته شد. هیچ کمپین، پیام یا محتوایی ذخیره یا منتشر نشده است.").waitFor();
-    await page.locator("#marketing-plan-output").getByText("معرفی محصول آزمایشی بر پایه ویژگی‌های ثبت‌شده.").waitFor();
+    await page.getByText("سه پیش‌نویس ساخته شد. هیچ کمپین یا پیامی منتشر یا ارسال نشده؛ نتیجه برای جلوگیری از تولید تکراری با همان شناسه درخواست، در سوابق امن سامانه نگهداری می‌شود.").waitFor();
+    await page.locator("#marketing-draft-output").getByText("معرفی محصول آزمایشی بر پایه ویژگی‌های ثبت‌شده.").waitFor();
     assert.deepEqual(test.apiState.marketingDrafts, [{
       productId: test.apiState.products[0].productId, channel: "instagram"
     }]);
     assert.equal(test.apiState.marketingHeaders.length, 1);
     assert.equal(test.apiState.marketingHeaders[0].csrf, "browser-test-csrf");
     assert.ok(test.apiState.marketingHeaders[0].idempotencyKey);
-    assert.match(await page.locator("#marketing-plan-output").textContent(), /اطلاعات ابعاد محصول/u);
-    assert.match(await page.locator("#marketing-plan-output").textContent(), /قیمت و موجودی را پیش از انتشار بررسی کنید/u);
+    assert.match(await page.locator("#marketing-draft-output").textContent(), /اطلاعات ابعاد محصول/u);
+    assert.match(await page.locator("#marketing-draft-output").textContent(), /قیمت و موجودی را پیش از انتشار بررسی کنید/u);
 
 
 
