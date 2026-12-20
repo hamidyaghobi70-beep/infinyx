@@ -10,6 +10,7 @@ const environmentSchema = z.object({
   AUDIT_DB_PATH: z.string().min(1).refine(isAbsolute, "AUDIT_DB_PATH must be an absolute path"),
   RINOVYX_AUTHENTICATED_API_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   DATABASE_URL: z.string().min(1).max(4096).optional(),
+  RINOVYX_FINANCIAL_WORKER_DATABASE_URL: z.string().min(1).max(4096).optional(),
   DATABASE_SSL: z.enum(["require", "disable"]).optional(),
   DATABASE_SSL_CA: z.string().min(1).max(64 * 1024).optional(),
   DATABASE_SSL_SERVERNAME: z.string().min(1).max(253).optional(),
@@ -32,6 +33,36 @@ const environmentSchema = z.object({
   RINOVYX_RINA_PROVIDER_MODEL: z.string().min(1).max(160).optional(),
   RINOVYX_RINA_PROVIDER_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(90_000).default(60_000)
 }).superRefine((config, context) => {
+  if (config.RINOVYX_FINANCIAL_WORKER_DATABASE_URL) {
+    if (!config.RINOVYX_AUTHENTICATED_API_ENABLED || !config.DATABASE_URL) {
+      context.addIssue({
+        code: "custom",
+        path: ["RINOVYX_FINANCIAL_WORKER_DATABASE_URL"],
+        message: "The isolated financial worker connection requires the authenticated RINOVYX runtime."
+      });
+    } else {
+      try {
+        const appDatabase = new URL(config.DATABASE_URL);
+        const workerDatabase = new URL(config.RINOVYX_FINANCIAL_WORKER_DATABASE_URL);
+        if (!["postgres:", "postgresql:"].includes(workerDatabase.protocol) ||
+            !workerDatabase.hostname || !workerDatabase.username || !workerDatabase.password ||
+            workerDatabase.hostname !== appDatabase.hostname ||
+            workerDatabase.port !== appDatabase.port ||
+            workerDatabase.pathname !== appDatabase.pathname ||
+            workerDatabase.username === appDatabase.username ||
+            [...workerDatabase.searchParams.keys()].some(key => key.toLowerCase().startsWith("ssl"))) {
+          throw new Error("Invalid isolated financial worker database identity.");
+        }
+      } catch {
+        context.addIssue({
+          code: "custom",
+          path: ["RINOVYX_FINANCIAL_WORKER_DATABASE_URL"],
+          message: "Financial worker URL must target the same PostgreSQL database through a distinct login identity and must not override TLS options."
+        });
+      }
+    }
+  }
+
   // Production remains loopback-only. Private Staging has its own explicit
   // deployment mode and does not weaken any Production validation.
   if (config.NODE_ENV === "production" &&
