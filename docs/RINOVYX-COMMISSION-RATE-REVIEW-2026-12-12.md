@@ -1,5 +1,8 @@
 # RINOVYX — بازبینی نرخ‌های کمیسیون پایلوت نسخه ۲
 
+> **HISTORICAL / SUPERSEDED FOR V1 (2026-12-20).** The category-based rate recommendations below are no longer operative. Founder-approved V1 uses one flat 7% commission for every seller and every product category, settled through the 7% buyer deposit described in `docs/product/RINOVYX-V1-ORDER-DEPOSIT-FLOW.md`.
+
+
 تاریخ: 2026-12-12
 وضعیت: تصمیم اصلاحی برای پایلوت؛ فعال‌سازی عمومی همچنان منوط به بررسی حقوقی و حسابداری است.
 
