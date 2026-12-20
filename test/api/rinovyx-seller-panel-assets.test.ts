@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { Script } from "node:vm";
 import request from "supertest";
@@ -21,11 +20,12 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.body.byteLength).toBeGreaterThan(100);
   });
 
-  it("scopes the order-support privacy notice to that page and its consent policy", async () => {
-    const page = await readFile(new URL("../../public/order-support.html", import.meta.url), "utf8");
-    expect(page).toContain("این صفحه فقط سوابق درخواست را نشان می‌دهد");
-    expect(page).toContain("فقط طبق رضایت ثبت‌شده و سیاست حریم خصوصی همان سفارش مجاز است");
-    expect(page).not.toContain("اطلاعات تماس یا نشانی خریدار به فروشنده نمایش داده نمی‌شود");
+  it("serves the order-support privacy notice only with order-specific consent language", async () => {
+    const page = await request(app).get("/order-support");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain("این صفحه فقط سوابق درخواست را نشان می‌دهد");
+    expect(page.text).toContain("فقط طبق رضایت ثبت‌شده و سیاست حریم خصوصی همان سفارش مجاز است");
+    expect(page.text).not.toContain("اطلاعات تماس یا نشانی خریدار به فروشنده نمایش داده نمی‌شود");
   });
 
   it("serves the premium RTL design stylesheet with safe response headers", async () => {
