@@ -43,7 +43,7 @@ The operative V1 model is a **buyer-paid 7% deposit that settles the seller's 7%
 7. Deposit collection, seller acceptance, delivery, buyer receipt confirmation, dispute/return status, commission settlement and refund execution are separate state dimensions and immutable ledger events. A seller's delivery assertion alone must not release the deposit or recognize commission.
 8. All money calculations use integer minor units, deterministic rounding and immutable order snapshots. Retries must be idempotent. Unknown bank outcomes must not cause duplicate payment requests or duplicate orders.
 
-The merchandise basis, treatment of discounts, shipping and separately stated tax must be explicitly agreed in the seller terms and buyer checkout disclosure before real payment activation. Existing draft assumptions must not silently become production rules.
+The V1 commission basis is the product price stored in the immutable order snapshot; the V1 product form has no separate list-price/discount field. Shipping and separately stated tax are excluded from the merchandise basis. The current policy text is versioned as `rinovyx-flat-7-percent-eight-categories-v1`. If discount functionality or a different basis is introduced later, it requires a new policy version and seller acceptance.
 
 ## 4. Three mandatory V1 assistants
 
