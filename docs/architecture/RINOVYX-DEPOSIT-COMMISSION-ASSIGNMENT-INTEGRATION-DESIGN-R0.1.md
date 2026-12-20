@@ -31,7 +31,7 @@ The current private order MVP is not a payment checkout:
 - migration 030 and the legacy commission/settlement router use commission assessments and daily seller statements/payment submissions, with campaign-linked assessment assumptions. That model is not the R0.6 deposit assignment model;
 - tenant-facing legacy payment verification/rejection routes are disabled. Do not bypass those guards or reuse seller settlement verification as buyer deposit verification.
 
-The R0.6 model is not implemented in the current order/payment runtime. A deterministic calculation module and an isolated forward-only persistence foundation have now been added:
+The R0.6 model is not implemented in the current order/payment runtime. A deterministic multi-category calculation module and an isolated forward-only persistence foundation have now been added:
 - `src/domain/rinovyx-deposit-allocation.ts` calculates category commission in integer minor units with deterministic half-up rounding, validates required category/authorization/policy/terms versions, and produces an explicit buyer-safe allow-listed DTO;
 - `test/domain/rinovyx-deposit-allocation.test.ts` covers arithmetic, rounding, fail-closed inputs and buyer DTO confidentiality;
 - `migrations/041_rinovyx_order_deposit_commission_assignment.cjs` adds immutable order finance snapshots, immutable deposit submission evidence, append-only finance events, exact amount/currency checks, RLS and direct app-role denial;
@@ -48,12 +48,12 @@ Migration 041 now provides a forward-only schema extension (historical migration
 - `currency_code` and `currency_minor_unit_exponent`;
 - `deposit_label = 'buyer_deposit'` (internal enum, not buyer-facing commission);
 - `deposit_terms_version` and `buyer_terms_snapshot/reference`;
-- `commission_policy_version`, `category_id`, `commission_rate_bps`, `commission_basis_minor_units`, `commission_minor_units`;
+- `commission_policy_version` on the order snapshot plus immutable per-category rows in `rinovyx_order_finance_category_allocations` containing category, approved rate, commission basis and rounded commission amount;
 - seller authorization/assignment agreement ID and version;
 - storefront attribution reference and immutable attribution snapshot;
 - calculation/rounding version and snapshot timestamp.
 
-Database invariant: `gross_total = deposit + seller_direct_balance` for the defined price basis. Tax, shipping, discounts and any other components must be explicitly assigned to the basis before the invariant is enabled; never silently omit or double-count them. All amounts use integer minor units and one explicit currency.
+Database invariants: `gross_total = deposit + seller_direct_balance`; the sum of per-category commission amounts equals the deposit exactly; each category row references an approved rate for the snapshot policy version. Category commissions are rounded independently in integer minor units. Commission basis is not capped by the buyer-paid total because the approved policy may exclude seller-funded discounts from the commission basis. Tax, shipping and other components must still be explicitly assigned by the approved pricing policy; never silently omit or double-count them. All amounts use integer minor units and one explicit currency.
 
 Do not store a bank account number or IBAN in the order snapshot. Store only an approved payment-instruction version/reference; sensitive account details belong in a private operational secret/configuration channel.
 
