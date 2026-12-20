@@ -288,6 +288,42 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     expect(persisted.rows[0]?.confirmed_at).toBeInstanceOf(Date);
   });
 
+  it("blocks platform-share recognition after operational auto-confirmation", async () => {
+    const { tenantId, orderId } = await createExpiredDispatchedOrder();
+    await admin.query(
+      `UPDATE public.rinovyx_delivery_confirmation_workflows
+          SET state = 'auto_confirmed', updated_at = clock_timestamp()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+
+    const tx = await admin.connect();
+    try {
+      await tx.query("BEGIN");
+      await tx.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await expect(tx.query(
+        `INSERT INTO public.rinovyx_deposit_ledger_events
+           (event_id, tenant_id, order_id, event_type, idempotency_key,
+            amount_minor_units, actor_type, occurred_at)
+         VALUES ($1::uuid, $2, $3::uuid, 'platform_share_recognized',
+                 $4, 1, 'system', clock_timestamp())`,
+        [randomUUID(), tenantId, orderId, `auto-release-blocked:${randomUUID()}`]
+      )).rejects.toThrow(/held until explicit buyer delivery confirmation/u);
+    } finally {
+      await tx.query("ROLLBACK").catch(() => undefined);
+      tx.release();
+    }
+
+    const ledger = await admin.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+         FROM public.rinovyx_deposit_ledger_events
+        WHERE tenant_id = $1 AND order_id = $2::uuid
+          AND event_type = 'platform_share_recognized'`,
+      [tenantId, orderId]
+    );
+    expect(ledger.rows[0]?.count).toBe("0");
+  });
+
   it("serializes the real worker and buyer functions on the order row, preserving a late objection", async () => {
     const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder();
     const worker = await admin.connect();
