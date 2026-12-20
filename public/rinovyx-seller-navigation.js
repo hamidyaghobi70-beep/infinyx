@@ -103,7 +103,7 @@
   depositTermsTitle.id = "seller-deposit-terms-title";
   depositTermsHead.append(depositTermsTitle, create("span", "", "کمیسیون ثابت ۷٪ برای همه کالاها"));
   const depositTermsPanel = create("article", "panel seller-deposit-terms-panel");
-  const depositTermsIntro = create("p", "panel-sub", "رینوویکس پنل فروشندگی، ویترین، زیرساخت سفارش و دستیار هوش مصنوعی بازاریابی را بدون اشتراک ماهانه در اختیار فروشنده می‌گذارد. در برابر این خدمات، کمیسیون ثابت ۷٪ از فروش موفق دریافت می‌شود.");
+  const depositTermsIntro = create("p", "panel-sub", "رینوویکس پنل فروشندگی، ویترین، زیرساخت سفارش و دستیار هوش مصنوعی بازاریابی را بدون اشتراک ماهانه در اختیارت می‌گذارد. کمیسیون ثابت ۷٪ برای همه کالاهاست. متن زیر پیش‌نمایش سیاست مالی نسخه ۷٪ است؛ قرارداد حقوقی نهایی و پذیرش مستقل، بعد از تکمیل احراز هویت و انتشار نسخه نهایی فعال می‌شود.");
   const depositTermsStatus = create("p", "form-status", "برای مشاهده نسخه قرارداد، ابتدا یک فروشگاه انتخاب کنید.");
   depositTermsStatus.id = "seller-deposit-terms-status";
   depositTermsStatus.setAttribute("role", "status");
