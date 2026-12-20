@@ -127,10 +127,10 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("checkout.hidden=!proof");
     expect(response.text).toContain("required.hidden=!!proof");
     expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
-    expect(response.text).toContain("storefront-direct-settlement-v1");
-    expect(response.text).toContain("هیچ وجهی دریافت یا پردازش نمی‌کند");
-    expect(response.text).toContain("مبلغ کالا و روش و زمان پرداخت را مستقیم با فروشنده هماهنگ می‌کنید");
-    expect(response.text).toContain("RINOVYX روش ثابتی برای ارسال، تحویل یا پرداخت تعیین نمی‌کند");
+    expect(response.text).toContain("storefront-deposit-v1");
+    expect(response.text).toContain("ثبت سفارش و بیعانه");
+    expect(response.text).toContain("مبلغ بیعانه بر اساس نرخ توافقی همین کالا محاسبه می‌شود");
+    expect(response.text).toContain("مهلت تحویل حداکثر ۷۲ ساعت");
     expect(response.text).toContain("هزینه و روش ارسال یا تحویل، روش و زمان پرداخت");
     expect(response.text).toContain("پرداخت مستقیم بین شما و فروشنده و طبق توافق شما انجام می‌شود");
     expect(response.text).not.toContain("هزینه ارسال با خریدار است");
@@ -264,12 +264,12 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("records a consented direct-settlement order intent without processing buyer payment", async () => {
+  it("records a consented deposit order intent with server-calculated immutable deposit amounts", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
     const attributionProof = "A".repeat(43);
     const query = vi.fn().mockResolvedValue({
-      rows: [{ result: { orderId, replayed: false } }]
+      rows: [{ result: { orderId, replayed: false, productTotalMinorUnits: 1000000, depositMinorUnits: 80000, sellerRemainingMinorUnits: 920000, currencyCode: "IRR", currencyMinorUnitExponent: 0, ratePolicyVersion: "pilot-2026-12-v3", depositLines: [] } }]
     });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
@@ -287,7 +287,7 @@ describe("RINOVYX public storefront host routing", () => {
         notes: "Please contact me",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
         idempotencyKey: "order-intent-key-000001",
-        termsVersion: "storefront-direct-settlement-v1",
+        termsVersion: "storefront-deposit-v1",
         termsAccepted: true,
         shareContactWithSeller: true,
         attributionProof
@@ -296,13 +296,20 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(201);
     expect(response.body).toEqual({
       orderId,
-      status: "submitted_to_seller",
-      paymentRequiredThroughRinovyx: false,
-      buyerPaysSellerDirectly: true,
+      status: "deposit_due",
+      paymentRequiredThroughRinovyx: true,
+      buyerPaysSellerDirectly: false,
+      productTotalMinorUnits: 1000000,
+      depositMinorUnits: 80000,
+      sellerRemainingMinorUnits: 920000,
+      currencyCode: "IRR",
+      currencyMinorUnitExponent: 0,
+      ratePolicyVersion: "pilot-2026-12-v3",
+      depositLines: [],
       replayed: false
     });
     expect(query).toHaveBeenCalledTimes(1);
-    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_encrypted_direct_settlement_order_intent");
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_encrypted_deposit_order_intent");
     expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
     expect(query.mock.calls[0]?.[1]?.[1]).toMatch(/^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$/u);
     expect(query.mock.calls[0]?.[1]?.[1]).not.toBe("Buyer");
@@ -312,7 +319,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query.mock.calls[0]?.[1]?.[5]).toMatch(/^v1\./u);
     expect(query.mock.calls[0]?.[1]?.[6]).toMatch(/^v1\./u);
     expect(query.mock.calls[0]?.[1]?.[7]).toContain("productId");
-    expect(query.mock.calls[0]?.[1]?.[10]).toBe("storefront-direct-settlement-v1");
+    expect(query.mock.calls[0]?.[1]?.[10]).toBe("storefront-deposit-v1");
     expect(query.mock.calls[0]?.[1]?.[11]).toBe(true);
     expect(query.mock.calls[0]?.[1]?.[12]).toBe(
       createHash("sha256").update(attributionProof, "utf8").digest("hex")
