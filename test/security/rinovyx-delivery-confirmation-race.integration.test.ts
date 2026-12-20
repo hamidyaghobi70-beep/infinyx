@@ -20,7 +20,8 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     const tenantId = `delivery-race-${randomUUID()}`;
     const orderId = randomUUID();
     const tokenHash = randomBytes(32);
-    const noticeAt = new Date(Date.now() - 3 * 60 * 60 * 1000);
+    // Keep this fixture ahead of ordinary expired work in the worker's bounded queue.
+    const noticeAt = new Date("2000-01-01T00:00:00.000Z");
     const deadlineAt = new Date(noticeAt.getTime() + 2 * 60 * 60 * 1000);
 
     await admin.query(
