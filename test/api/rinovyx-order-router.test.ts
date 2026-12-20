@@ -595,7 +595,7 @@ describe("RINOVYX Order API boundary", () => {
       return "updated" as const;
     });
     const stateCapability = { transitionOrder } as unknown as RinovyxOrderStateTransitionCapabilityPort;
-    const app = await appWithPool(pool, undefined, undefined, capability, undefined, stateCapability);
+    const app = await appWithPool(pool, undefined, undefined, capability, stateCapability);
 
     const response = await request(app)
       .post("/store/orders/00000000-0000-4000-8000-000000000050/confirm")
@@ -640,7 +640,7 @@ describe("RINOVYX Order API boundary", () => {
     const reserveOrderInventory = vi.fn(async () => "insufficient_stock" as const);
     const capability = { reserveOrderInventory } as unknown as RinovyxOrderInventoryCapabilityPort;
     const stateCapability = { transitionOrder: vi.fn(async () => "updated" as const) } as unknown as RinovyxOrderStateTransitionCapabilityPort;
-    const app = await appWithPool(pool, undefined, undefined, capability, undefined, stateCapability);
+    const app = await appWithPool(pool, undefined, undefined, capability, stateCapability);
 
     const response = await request(app)
       .post("/store/orders/00000000-0000-4000-8000-000000000050/confirm")
@@ -689,7 +689,7 @@ describe("RINOVYX Order API boundary", () => {
       releaseOrderInventory
     } as unknown as RinovyxOrderInventoryCapabilityPort;
     const stateCapability = { transitionOrder: vi.fn(async () => "updated" as const) } as unknown as RinovyxOrderStateTransitionCapabilityPort;
-    const app = await appWithPool(pool, undefined, undefined, capability, undefined, stateCapability);
+    const app = await appWithPool(pool, undefined, undefined, capability, stateCapability);
 
     const response = await request(app)
       .post("/store/orders/00000000-0000-4000-8000-000000000050/cancel")
@@ -719,7 +719,7 @@ describe("RINOVYX Order API boundary", () => {
     const releaseOrderInventory = vi.fn(async () => "not_found" as const);
     const capability = { reserveOrderInventory: vi.fn(), releaseOrderInventory } as unknown as RinovyxOrderInventoryCapabilityPort;
     const stateCapability = { transitionOrder: vi.fn(async () => "not_found" as const) } as unknown as RinovyxOrderStateTransitionCapabilityPort;
-    const app = await appWithPool(pool, undefined, undefined, capability, undefined, stateCapability);
+    const app = await appWithPool(pool, undefined, undefined, capability, stateCapability);
 
     const response = await request(app)
       .post("/store/orders/00000000-0000-4000-8000-000000000050/cancel")
@@ -783,7 +783,7 @@ describe("RINOVYX Order API boundary", () => {
     const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
     const transitionOrder = vi.fn(async () => "updated" as const);
     const stateCapability = { transitionOrder } as unknown as RinovyxOrderStateTransitionCapabilityPort;
-    const app = await appWithPool(pool, undefined, undefined, undefined, undefined, stateCapability);
+    const app = await appWithPool(pool, undefined, undefined, undefined, stateCapability);
 
     const response = await request(app)
       .post(`/store/orders/00000000-0000-4000-8000-000000000050/${action}`)
@@ -832,7 +832,7 @@ describe("RINOVYX Order API boundary", () => {
     } as unknown as RinovyxOrderInventoryCapabilityPort;
     const transitionOrder = vi.fn(async () => "updated" as const);
     const stateCapability = { transitionOrder } as unknown as RinovyxOrderStateTransitionCapabilityPort;
-    const app = await appWithPool(pool, undefined, undefined, inventoryCapability, undefined, stateCapability);
+    const app = await appWithPool(pool, undefined, undefined, inventoryCapability, stateCapability);
 
     const response = await request(app)
       .post(`/store/orders/00000000-0000-4000-8000-000000000050/${action}`)
@@ -876,7 +876,7 @@ describe("RINOVYX Order API boundary", () => {
     } as unknown as RinovyxOrderInventoryCapabilityPort;
     const transitionOrder = vi.fn(async () => "not_transitionable" as const);
     const stateCapability = { transitionOrder } as unknown as RinovyxOrderStateTransitionCapabilityPort;
-    const app = await appWithPool(pool, undefined, undefined, inventoryCapability, undefined, stateCapability);
+    const app = await appWithPool(pool, undefined, undefined, inventoryCapability, stateCapability);
 
     const response = await request(app)
       .post(`/store/orders/00000000-0000-4000-8000-000000000050/${action}`)
@@ -964,7 +964,7 @@ describe("RINOVYX Order API boundary", () => {
     } as unknown as RinovyxOrderInventoryCapabilityPort;
     const transitionOrder = vi.fn(async () => "updated" as const);
     const stateCapability = { transitionOrder } as unknown as RinovyxOrderStateTransitionCapabilityPort;
-    const app = await appWithPool(pool, undefined, undefined, inventoryCapability, undefined, stateCapability);
+    const app = await appWithPool(pool, undefined, undefined, inventoryCapability, stateCapability);
 
     const response = await request(app)
       .post("/store/orders/00000000-0000-4000-8000-000000000050/cancel")
@@ -998,7 +998,7 @@ describe("RINOVYX Order API boundary", () => {
     const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
     const transitionOrder = vi.fn(async () => "not_transitionable" as const);
     const stateCapability = { transitionOrder } as unknown as RinovyxOrderStateTransitionCapabilityPort;
-    const app = await appWithPool(pool, undefined, undefined, undefined, undefined, stateCapability);
+    const app = await appWithPool(pool, undefined, undefined, undefined, stateCapability);
 
     const response = await request(app)
       .post("/store/orders/00000000-0000-4000-8000-000000000050/fulfill")
