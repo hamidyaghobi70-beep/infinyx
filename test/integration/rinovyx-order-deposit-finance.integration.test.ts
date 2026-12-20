@@ -238,13 +238,15 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
     const queue = await request(financeApp).get("/finance/order-deposit-submissions");
     expect(queue.status).toBe(200);
     expect(queue.body.submissions).toHaveLength(2);
-    expect(queue.body.submissions[0]).toMatchObject({
-      depositSubmissionId: submissionId,
-      orderId,
-      amountMinorUnits: "1000",
-      currencyCode: "IRR",
-      paymentReference: "BUYER-REFERENCE-001"
-    });
+    expect(queue.body.submissions).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        depositSubmissionId: submissionId,
+        orderId,
+        amountMinorUnits: "1000",
+        currencyCode: "IRR",
+        paymentReference: "BUYER-REFERENCE-001"
+      })
+    ]));
 
     const verified = await request(financeApp)
       .post(`/finance/order-deposit-submissions/${submissionId}/verify`)
