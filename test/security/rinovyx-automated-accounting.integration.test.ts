@@ -82,7 +82,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     }
   });
 
-  it("exposes only the bounded recovery command and keeps journal internals private", async () => {
+  it("keeps cross-tenant recovery scans and journal internals private from the app role", async () => {
     const functions = await admin.query<{
       proname: string;
       security_definer: boolean;
@@ -106,7 +106,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     expect(functions).toEqual([
       { proname: "rinovyx_post_deposit_ledger_accounting", security_definer: true, can_execute: false },
       { proname: "rinovyx_post_financial_batch", security_definer: true, can_execute: false },
-      { proname: "rinovyx_process_pending_commission_settlements", security_definer: true, can_execute: true },
+      { proname: "rinovyx_process_pending_commission_settlements", security_definer: true, can_execute: false },
       { proname: "rinovyx_try_settle_commission", security_definer: true, can_execute: false }
     ]);
   });
