@@ -38,7 +38,8 @@ exports.up = pgm => {
     -- snapshots are deliberately not rewritten.
     UPDATE public.products
     SET category_code = CASE
-      WHEN category_code IN ('apparel', 'bags_shoes') THEN 'apparel_bags_shoes'
+      WHEN category_code = 'apparel' THEN 'apparel_bags_shoes'
+      WHEN category_code = 'bags_shoes' THEN 'apparel_bags_shoes'
       WHEN category_code = 'decor_handicrafts_art' THEN 'handicrafts_art'
       WHEN category_code = 'cosmetics_personal_care' THEN 'beauty_personal_care'
       WHEN category_code = 'home_kitchen' THEN 'home_kitchen_decor'
