@@ -8,7 +8,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 type PlatformFunctionResult = {
   readonly kind: string;
-  readonly statementId?: string;\n  readonly orderId?: string;
+  readonly statementId?: string;
+  readonly orderId?: string;
 };
 
 async function withPlatformTransaction<T>(
@@ -55,7 +56,9 @@ async function withPlatformTransaction<T>(
       return null;
     }
     if ((permission === "platform.finance.payment.verify" ||
-         permission === "platform.finance.payment.reject" ||\n         permission === "platform.finance.deposit.verify" ||\n         permission === "platform.finance.deposit.reject") &&
+         permission === "platform.finance.payment.reject" ||
+         permission === "platform.finance.deposit.verify" ||
+         permission === "platform.finance.deposit.reject") &&
         !isFreshPlatformFinanceMfa(principal.mfaAssurance, mfaPolicy, now())) {
       await client.query("ROLLBACK");
       open = false;
