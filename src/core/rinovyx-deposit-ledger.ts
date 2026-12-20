@@ -181,6 +181,9 @@ export function reduceRinovyxDepositLedger(
           throw new RinovyxDepositLedgerError("refund_reference_mismatch");
         }
         refundCompleted += pendingRefundAmount;
+        if (recognizedShare > 0n) {
+          recognizedShare -= pendingRefundAmount;
+        }
         pendingRefundReference = null;
         pendingRefundAmount = 0n;
         break;
@@ -191,6 +194,9 @@ export function reduceRinovyxDepositLedger(
         }
         if (snapshot.deliveredAt !== null) throw new RinovyxDepositLedgerError("order_already_delivered");
         if (pendingRefundReference !== null) throw new RinovyxDepositLedgerError("refund_not_pending");
+        if (refundCompleted >= BigInt(snapshot.verifiedDepositMinorUnits)) {
+          throw new RinovyxDepositLedgerError("deposit_not_verified");
+        }
         snapshot = { ...snapshot, deliveredAt: event.occurredAt };
         break;
       }
