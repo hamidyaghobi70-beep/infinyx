@@ -126,8 +126,9 @@ exports.up = pgm => pgm.sql(`
     FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_financial_evidence_mutation();
 
   CREATE FUNCTION public.validate_rinovyx_financial_journal_batch_balance()
-  RETURNS trigger LANGUAGE plpgsql
+  RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, public
+  SET row_security = off
   AS $function$
   DECLARE
     debit_total numeric;
