@@ -116,3 +116,12 @@ Use observed pilot data to tune reminder intervals and the 24-hour decision wind
 - No automatic expiry of an accepted order solely due to elapsed time.
 - No claim that legal/bank/tax approval exists until verified.
 - This document is a product/engineering decision record, not a legal opinion or a signed seller contract. Have the final seller agreement, consumer-facing deposit terms, account arrangement, and refund process reviewed for applicable Iranian law and banking/payment rules before real-money launch.
+
+
+## 11. Engineering implementation status
+
+- A pure, integer-safe calculation core is being introduced. The rate representation is basis points (for example, 800 = 8%), and the calculation uses integer minor currency units only.
+- Rounding is half-up to the nearest minor currency unit. A calculated deposit must be at least one minor unit and must leave a positive remaining product balance for the seller.
+- This calculation helper is not, by itself, an order/payment implementation. The public product projection must supply the server-approved, versioned product rate; the server must recalculate and snapshot the amount at order creation. A browser-provided rate or amount is never authoritative.
+- The current public storefront still contains the legacy direct-settlement order-intent journey. It must not be presented as the new deposit checkout until the server-side order, payment-reporting, reconciliation, seller-acceptance, notification, refund, and private-contact gates are implemented and tested.
+- No live bank account/card details, payment instructions, or claim of verified payment should be displayed until the account and reconciliation procedure are approved and configured.
