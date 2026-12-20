@@ -194,6 +194,25 @@ describe("Private Alpha runtime configuration", () => {
     })).toThrow();
   });
 
+  it("accepts a separate financial-worker login only for the same database and rejects the app identity", () => {
+    const workerUrl = "postgres://rinovyx_finance_worker:worker-only-test@127.0.0.1:5432/rinovyx_test";
+    expect(loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_FINANCIAL_WORKER_DATABASE_URL: workerUrl
+    })).toMatchObject({ RINOVYX_FINANCIAL_WORKER_DATABASE_URL: workerUrl });
+
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_FINANCIAL_WORKER_DATABASE_URL:
+        "postgres://rinovyx_test:test-only@127.0.0.1:5432/rinovyx_test"
+    })).toThrow();
+
+    expect(() => loadConfig({
+      AUDIT_DB_PATH: auditPath,
+      RINOVYX_FINANCIAL_WORKER_DATABASE_URL: workerUrl
+    })).toThrow();
+  });
+
   it("keeps Rina conversations disabled unless explicitly enabled", () => {
     expect(loadConfig(privateRuntimeEnvironment())).toMatchObject({
       RINOVYX_RINA_CONVERSATION_ENABLED: false
