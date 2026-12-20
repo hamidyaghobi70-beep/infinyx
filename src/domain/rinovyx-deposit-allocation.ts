@@ -96,7 +96,7 @@ export function calculateDepositAllocation(input: DepositAllocationInput): Depos
       throw new RangeError("invalid_commission_rate");
     }
     const basis = BigInt(component.commissionBasisMinorUnits);
-    if (basis <= 0n || basis > total || basis > MAX_MINOR_UNITS) {
+    if (basis <= 0n || basis > MAX_MINOR_UNITS) {
       throw new RangeError("invalid_commission_basis");
     }
     const commission = (basis * BigInt(component.commissionRateBps) + 5000n) / 10000n;
@@ -113,7 +113,7 @@ export function calculateDepositAllocation(input: DepositAllocationInput): Depos
     });
   });
 
-  if (totalCommissionBasis > total || totalDeposit <= 0n ||
+  if (totalDeposit <= 0n ||
       totalDeposit >= total || totalDeposit > MAX_MINOR_UNITS) {
     throw new RangeError("invalid_deposit_amount");
   }
