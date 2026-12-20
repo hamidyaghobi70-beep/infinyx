@@ -1,0 +1,51 @@
+# RINOVYX V1 — Staged Integration Assembly
+
+**Status date:** 2026-12-20  
+**Integration base:** `fix/rinovyx-marketplace-shop-pagination-20261220` at `af68ae4c9370b4b6256765ff34da1c7b1322a38a`  
+**Assembly branch:** `integration/rinovyx-v1-staged-assembly-20261220`
+
+## Execution contract
+
+- Complete and validate each component before connecting it to the next.
+- Integrate only on this assembly branch until the complete candidate passes the required gates.
+- Do not merge to `main`, deploy, or run production migrations as part of this work.
+- Do not modify Core Engine, order-state, inventory, payment, commission, settlement, or other Core-owned business rules. Route those gaps to the Core owner for review.
+- A green CI run or a source-level test is not evidence that external production credentials, providers, DNS, storage, or deployment configuration are live.
+
+## Verified repository facts
+
+1. The current assembly base contains the public marketplace assets, public storefront API, seller workspace API, seller dashboard UI, and OIDC BFF/session modules.
+2. The current `public/index.html` requests `/auth/session`, loads `/api/workspaces`, and uses tenant-scoped dashboard endpoints. It redirects unauthenticated users to `/auth/login`.
+3. The current `src/server.ts` requires OIDC issuer/client/redirect and session encryption configuration for its authenticated runtime path.
+4. The repository has a real Keycloak/PostgreSQL integration test covering Authorization Code + PKCE, BFF session creation, session lookup, CSRF enforcement, workspace access, and logout/revocation. This is private CI evidence, not proof that a live RINOVYX staging or production identity provider is provisioned.
+5. The production-readiness register marks real environment provisioning and several operational gates as partial/blocked.
+6. Seller panel PR #238 is based on a substantially divergent older lineage. Comparing its head with the current assembly base reports a divergence (50 commits ahead / 2,214 behind at the time checked). It must not be merged wholesale. Its UI/API changes need a file-by-file transplant and regression review.
+7. Marketplace PR #333 and pagination PR #342 have been developed on the current V1 lineage; PR #342 is the current assembly base.
+8. Reviews PR #332 introduces migrations 105–110 while the marketplace lineage also uses migration 105. The migration sequence must be reconciled before those branches can be combined. Order/delivery/payment-attestation rules remain Core-owned and are not changed here.
+9. OIDC PR #143 is still draft, but several OIDC BFF/session source files are byte-identical between its head and the current assembly base. Its remaining integration changes must be reviewed by file and by ownership; do not assume the whole PR is missing or merge it wholesale.
+
+## Staged completion and integration gates
+
+| Stage | Component | Completion evidence required | State |
+|---|---|---|---|
+| 0 | Integration baseline and ownership boundary | Exact base SHA, branch isolation, dependency map, no Core edits | Started |
+| 1 | Identity and account lifecycle | Staging OIDC provider/client, callback, login, session, CSRF, logout/revocation, recovery, tenant switch; real staging E2E | Code present; live environment unverified |
+| 2 | Seller workspace | Reconcile PR #238 changes against current API/UI; settings, member permissions, dashboard, customers, orders, reports; tenant-isolation and browser tests | Port/reconciliation required |
+| 3 | Public marketplace | Catalogue, shop/product routes, search/filter/pagination, empty/error/retry states, responsive and accessibility checks | Existing candidate; revalidate after assembly |
+| 4 | Reviews and trust | Public/seller/moderation UI and safe API integration; migration numbering; independent review; Core-owned delivery/payment state changes excluded | Blocked on migration and Core review |
+| 5 | Storage and media | Select approved private object-storage provider, configure secrets/bucket/policies, upload quarantine/scanning/access tests | Provider decision/configuration absent |
+| 6 | Assistants and growth | Verify real provider adapters, quotas, tenant scoping, failure behavior, and UI/API contracts | Partial; provider/runtime evidence required |
+| 7 | Runtime and operations | Staging DB, OIDC, encryption/rate-limit keys, HTTPS origin/callback, secrets, migrations, observability, backup/restore | Configuration and rehearsal unverified |
+| 8 | Full end-to-end acceptance | Fresh account → login → create/select store → manage catalogue → discover marketplace → buyer intent → seller workspace → review flow; browser + API + DB tests | Not started |
+
+## Immediate next actions
+
+1. Inspect and reconcile PR #238 against the current assembly base; port only compatible seller-panel UI/API changes, not its old base history.
+2. Validate the existing OIDC runtime composition and distinguish the private demo login from the real OIDC account lifecycle.
+3. Build a single browser acceptance path for authenticated seller workspace and public marketplace.
+4. Resolve migration numbering/dependency order with the responsible Core owner before including review/delivery migrations.
+5. Keep storage, external provider, and staging activation explicitly blocked until approved real credentials/configuration and security tests exist.
+
+## Release rule
+
+This branch is an integration candidate only. No claim of full integration or production readiness is permitted until all applicable gates above have test evidence and the exact candidate SHA has passed CI and independent review.
