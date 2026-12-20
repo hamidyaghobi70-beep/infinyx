@@ -428,7 +428,7 @@ export function createRinovyxStoreRouter(
       return;
     }
 
-    const updates: { column: string; value: string | number | null }[] = [];
+    const updates: { column: string; value: string | null }[] = [];
     for (const key of keys) {
       const raw = body[key];
       if (key === "name") {
@@ -493,9 +493,7 @@ export function createRinovyxStoreRouter(
             public_business_email: "publicBusinessEmail",
             public_business_phone: "publicBusinessPhone",
             website_url: "websiteUrl",
-            timezone: "timezone",
-            currency_code: "currencyCode",
-            currency_minor_unit_exponent: "currencyMinorUnitExponent"
+            timezone: "timezone"
           };
           updated = await sellerStoreCapability.updateProfile(
             transaction,
