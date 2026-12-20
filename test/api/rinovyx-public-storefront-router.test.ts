@@ -296,7 +296,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(201);
     expect(response.body).toEqual({
       orderId,
-      status: "deposit_due",
+      status: "payment_not_enabled",
       paymentRequiredThroughRinovyx: true,
       buyerPaysSellerDirectly: false,
       productTotalMinorUnits: 1000000,
