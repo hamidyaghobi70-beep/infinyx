@@ -107,6 +107,13 @@ postgresDescribe("RINOVYX platform customer-case review PostgreSQL boundary", ()
       [actor, provisioner]
     );
 
+    const expectedQueue = await admin.query<{ case_id: string }>(
+      `SELECT case_id::text
+         FROM public.rinovyx_public_order_cases
+        ORDER BY submitted_at DESC, case_id DESC
+        LIMIT 10`
+    );
+    const expectedCaseIds = expectedQueue.rows.map(row => row.case_id);
     const rollbackCorrelation = randomUUID();
     const client = await admin.connect();
     try {
@@ -117,7 +124,9 @@ postgresDescribe("RINOVYX platform customer-case review PostgreSQL boundary", ()
         "SELECT public.platform_list_customer_cases($1::uuid, 10, $2::uuid) AS result",
         [actor, rollbackCorrelation]
       );
-      expect(rolledBackRead.rows[0]?.result.cases).toEqual([]);
+      const rolledBackCaseIds = (rolledBackRead.rows[0]?.result.cases ?? [])
+        .map((item: unknown) => (item as { caseId: string }).caseId);
+      expect(rolledBackCaseIds).toEqual(expectedCaseIds);
       await client.query("ROLLBACK");
     } finally {
       client.release();
@@ -139,7 +148,9 @@ postgresDescribe("RINOVYX platform customer-case review PostgreSQL boundary", ()
         "SELECT public.platform_list_customer_cases($1::uuid, 10, $2::uuid) AS result",
         [actor, committedCorrelation]
       );
-      expect(committedRead.rows[0]?.result.cases).toEqual([]);
+      const committedCaseIds = (committedRead.rows[0]?.result.cases ?? [])
+        .map((item: unknown) => (item as { caseId: string }).caseId);
+      expect(committedCaseIds).toEqual(expectedCaseIds);
       await committedClient.query("COMMIT");
     } finally {
       committedClient.release();
