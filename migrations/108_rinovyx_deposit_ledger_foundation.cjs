@@ -328,7 +328,33 @@ exports.up = pgm => {
       ),
       CONSTRAINT rinovyx_deposit_ledger_refund_reference_check CHECK (
         (event_type IN ('refund_initiated', 'refund_completed')
-          AND refund_reference IS NOT NULL AND refund_reference ~ '^[A-Za-z0-9._:-]{4,96}
+          AND refund_reference IS NOT NULL AND refund_reference ~ '^[A-Za-z0-9._:-]{4,96}$')
+        OR
+        (event_type NOT IN ('refund_initiated', 'refund_completed') AND refund_reference IS NULL)
+      ),
+      CONSTRAINT rinovyx_deposit_ledger_bank_evidence_shape_check CHECK (
+        (event_type = 'deposit_verified'
+          AND bank_transaction_id IS NOT NULL
+          AND bank_settled_at IS NOT NULL
+          AND destination_account_ref IS NOT NULL
+          AND transfer_reference IS NOT NULL)
+        OR
+        (event_type <> 'deposit_verified'
+          AND bank_transaction_id IS NULL
+          AND bank_settled_at IS NULL)
+      ),
+      CONSTRAINT rinovyx_deposit_ledger_transfer_fields_shape_check CHECK (
+        (event_type IN ('payment_reported', 'deposit_verified')
+          AND destination_account_ref IS NOT NULL
+          AND transfer_reference IS NOT NULL)
+        OR
+        (event_type NOT IN ('payment_reported', 'deposit_verified')
+          AND destination_account_ref IS NULL
+          AND transfer_reference IS NULL)
+      )
+    );
+
+    CREATE UNIQUE INDEX rinovyx_deposit_bank_transaction_unique
       ON public.rinovyx_deposit_ledger_events (bank_transaction_id)
       WHERE bank_transaction_id IS NOT NULL;
     CREATE UNIQUE INDEX rinovyx_deposit_one_verified_payment_per_order
