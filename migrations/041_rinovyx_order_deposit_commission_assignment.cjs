@@ -550,6 +550,13 @@ exports.up = (pgm) => {
          AND e.metadata->>'depositSubmissionId' = p_deposit_submission_id::text
          AND e.event_type IN ('deposit_manually_verified','deposit_manually_rejected')
        LIMIT 1;
+      IF EXISTS (
+        SELECT 1 FROM public.rinovyx_order_finance_events e
+         WHERE e.event_type = 'deposit_manually_verified'
+           AND e.evidence_reference = btrim(p_bank_transaction_reference)
+      ) THEN
+        RETURN jsonb_build_object('kind', 'duplicate_bank_reference');
+      END IF;
       IF prior_event = 'deposit_manually_verified' THEN
         RETURN jsonb_build_object('kind', 'already_verified', 'orderId', submission_row.order_id);
       ELSIF prior_event = 'deposit_manually_rejected' THEN
@@ -711,6 +718,9 @@ exports.up = (pgm) => {
     GRANT EXECUTE ON FUNCTION public.platform_reject_order_deposit(uuid, uuid, text) TO infinyx_app;
     GRANT EXECUTE ON FUNCTION public.platform_record_authorization_denial(uuid, text, text) TO infinyx_app;
 
+    CREATE UNIQUE INDEX rinovyx_deposit_verified_bank_reference_unique
+      ON rinovyx_order_finance_events(evidence_reference)
+      WHERE event_type = 'deposit_manually_verified' AND evidence_reference IS NOT NULL;
     CREATE INDEX rinovyx_order_finance_events_order_idx
       ON rinovyx_order_finance_events(tenant_id, order_id, occurred_at, finance_event_id);
     CREATE INDEX rinovyx_order_finance_events_submission_idx
