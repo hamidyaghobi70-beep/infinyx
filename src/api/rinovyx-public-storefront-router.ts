@@ -1190,6 +1190,34 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     }).catch(() => response.status(503).json({ error: "public_order_status_unavailable" }));
   });
 
+  router.post("/api/public/storefront/orders/delivery-response", receiptConfirmationRateLimit, (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    const body: unknown = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        Object.keys(body).some(key => !["token", "action", "idempotencyKey"].includes(key))) {
+      response.status(400).json({ error: "invalid_delivery_response" }); return;
+    }
+    const value = body as Record<string, unknown>;
+    if (typeof value.token !== "string" || !/^[a-f0-9]{64}$/u.test(value.token) ||
+        (value.action !== "confirm_receipt" && value.action !== "object_delivery") ||
+        typeof value.idempotencyKey !== "string" ||
+        !/^[A-Za-z0-9._:-]{16,96}$/u.test(value.idempotencyKey)) {
+      response.status(400).json({ error: "invalid_delivery_response" }); return;
+    }
+    const tokenHash = createHash("sha256").update(value.token, "utf8").digest();
+    void pool.query<{ result: { status?: string; replayed?: boolean } }>(
+      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, $2::text, $3::text) AS result",
+      [tokenHash, value.action, value.idempotencyKey]
+    ).then(result => {
+      const outcome = result.rows[0]?.result;
+      if (!outcome) { response.status(503).json({ error: "delivery_response_unavailable" }); return; }
+      if (outcome.status === "credential_unavailable") response.status(404).json({ error: "delivery_credential_unavailable" });
+      else if (outcome.status === "delivery_notice_not_recorded") response.status(409).json({ error: "delivery_notice_not_recorded" });
+      else if (outcome.status === "response_not_available") response.status(409).json({ error: "delivery_response_not_available" });
+      else response.status(200).json(outcome);
+    }).catch(() => response.status(409).json({ error: "delivery_response_not_accepted" }));
+  });
+
   router.post("/api/public/storefront/orders/confirm-receipt", receiptConfirmationRateLimit, (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     const body: unknown = request.body;
