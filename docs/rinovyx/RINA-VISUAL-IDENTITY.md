@@ -16,11 +16,10 @@ The master portrait is delivered in the companion source package as `rina-avatar
 ## Placement
 Use the canonical portrait in the storefront assistant profile, chat launcher, and seller-facing Rina introduction. Use responsive crops; do not stretch the image. Keep the face unobstructed at small sizes.
 
-## Source package
-The accompanying package contains:
-- `rina-avatar-master.png` — canonical generated portrait.
-- `rina-avatar.html` — responsive preview.
-- `rina-avatar.css` — preview styles and brand tokens.
+## Source package and repository status
+- `rina-avatar.html` and `rina-avatar.css` are present in this repository as a responsive preview.
+- `rina-avatar-master.png` is **not present in the current repository tree**. The exact approved master image must be supplied from its original source and committed before production integration.
+- Do not infer that the HTML preview contains or replaces the master image; do not generate a substitute face or claim the binary source is backed up here.
 
 ## Integration constraint
-The preview is not wired into production yet. Before enabling it in the live storefront, add the master PNG to the repository's static assets and test mobile/desktop crops, loading behavior, accessibility text, and image dimensions. This commit records the identity and implementation source; it does not deploy or publish the asset.
+The preview is not wired into production yet. The master PNG is absent from the repository. Before enabling it in the live storefront, obtain and verify the exact approved master, add it to static assets, then test mobile/desktop crops, loading behavior, accessibility text, and image dimensions. This document does not deploy or publish the asset.
