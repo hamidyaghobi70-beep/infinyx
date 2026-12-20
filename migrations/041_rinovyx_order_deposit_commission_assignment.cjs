@@ -483,6 +483,7 @@ exports.up = (pgm) => {
     END;
     $function$;
 
+    GRANT SELECT (tenant_id, order_id, status) ON public.orders TO infinyx_platform_finance_executor;
     GRANT SELECT ON public.rinovyx_order_finance_snapshots,
       public.rinovyx_order_deposit_submissions,
       public.rinovyx_order_finance_events TO infinyx_platform_finance_executor;
