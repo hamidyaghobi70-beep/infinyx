@@ -559,10 +559,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
               <label id="growth-product-field" class="wide growth-field" hidden>محصول
                 <select id="growth-link-product" name="productId"><option value="">ابتدا محصول را انتخاب کنید</option></select>
               </label>
-              <label id="growth-campaign-field" class="wide growth-field" hidden>کد کمپین
-                <input id="growth-link-campaign" name="campaignCode" maxlength="24" minlength="10" pattern="[A-F0-9]{10,24}" placeholder="کد کمپین ثبت‌شده">
-              </label>
-              <div class="wide">
+                            <div class="wide">
                 <button class="action-button" id="growth-link-submit" type="submit" disabled>ساخت لینک</button>
                 <p class="form-status" id="growth-link-status" role="status"></p>
               </div>
@@ -1570,17 +1567,17 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   };
   const growthKindLabels = {
     store:"لینک اصلی فروشگاه", product:"لینک محصول",
-    customer_invite:"دعوت مشتری", seller_invite:"دعوت فروشنده", campaign:"لینک کمپین"
+    customer_invite:"دعوت مشتری", seller_invite:"دعوت فروشنده", campaign:"کمپین قدیمی (غیرفعال)"
   };
   const growthChannelLabels = {
     seller_social:"شبکه‌های اجتماعی فروشنده",
     smart_marketing_agent:"عامل بازاریابی هوشمند",
-    platform_discovery:"کشف فروشگاه در RINOVYX",
-    search_engine:"موتور جست‌وجو",
+    platform_discovery:"کانال قدیمی (غیرفعال)",
+    search_engine:"جست‌وجوی قدیمی (غیرفعال)",
     customer_referral:"معرفی مشتری",
     seller_referral:"معرفی فروشنده",
     direct:"ورود مستقیم",
-    partner:"همکار تجاری",
+    partner:"همکار قدیمی (غیرفعال)",
     offline_qr:"QR و معرفی حضوری"
   };
   function updateGrowthForm() {
@@ -1589,7 +1586,6 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     $("growth-link-channel").disabled=Boolean(inviteChannel);
     if(inviteChannel)$("growth-link-channel").value=inviteChannel;
     $("growth-product-field").hidden=kind!=="product";
-    $("growth-campaign-field").hidden=kind!=="campaign";
   }
   function populateGrowthProducts() {
     const node=$("growth-link-product");
@@ -1922,11 +1918,6 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       const productId=$("growth-link-product").value;
       if(!productId){setFormStatus("growth-link-status","ابتدا محصول را انتخاب کنید.","error");return;}
       body.productId=productId;
-    }
-    if(kind==="campaign"){
-      const campaignCode=$("growth-link-campaign").value.trim().toUpperCase();
-      if(!/^[A-F0-9]{10,24}$/u.test(campaignCode)){setFormStatus("growth-link-status","کد کمپین باید ۱۰ تا ۲۴ نویسه لاتین و عددی باشد.","error");return;}
-      body.campaignCode=campaignCode;
     }
     const button=$("growth-link-submit");button.disabled=true;
     setFormStatus("growth-link-status","در حال ساخت لینک امن…");
