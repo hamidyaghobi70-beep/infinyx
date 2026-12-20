@@ -900,7 +900,7 @@ describe("RINOVYX Order API boundary", () => {
     expect(response.body).toEqual({ error: "invalid_order_id" });
   });
 
-  it("copies the customer's campaign attribution onto the new order inside the same tenant transaction", async () => {
+  it("does not copy untrusted customer campaign attribution onto a new order", async () => {
     const { pool, calls } = createOrderPool();
     const app = await appWithPool(pool);
     const response = await request(app).post("/store/orders").query({ tenantId })
@@ -914,7 +914,7 @@ describe("RINOVYX Order API boundary", () => {
     const orderInsert = calls.find(call => call.sql.includes("INSERT INTO orders"));
     expect(orderInsert?.values[1]).toBe(tenantId);
     expect(orderInsert?.values[2]).toBe(customerId);
-    expect(orderInsert?.values[3]).toBe(campaignId);
+    expect(orderInsert?.values[3]).toBeNull();
     expect(orderInsert?.sql).not.toContain("acquisition_class_snapshot");
     expect(orderInsert?.sql).toContain("order_origin");
     expect(calls.some(call => call.sql.includes("INSERT INTO order_items"))).toBe(true);
