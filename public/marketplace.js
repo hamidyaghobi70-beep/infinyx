@@ -18,17 +18,14 @@
     if(!loading&&offset+limit<total&&pagination.getBoundingClientRect().top<window.innerHeight+900){offset+=limit;load(true);}
   },{passive:true});
   var categoryLabels={
-    jewelry_accessories:"زیورآلات و اکسسوری",
     apparel_bags_shoes:"پوشاک، کیف و کفش",
-    decor_handicrafts_art:"دکور، صنایع‌دستی و هنر",
-    cosmetics_personal_care:"زیبایی و مراقبت شخصی",
-    home_kitchen:"خانه و آشپزخانه",
-    furniture_large_appliances:"مبلمان و لوازم بزرگ",
-    toys_children:"اسباب‌بازی و کودک",
-    books_stationery_cultural:"کتاب و لوازم‌التحریر",
-    food_home_made:"خوراکی‌های خانگی",
-    tools_equipment_parts:"ابزار و قطعات",
-    mobile_computer_electronics:"موبایل و کالای دیجیتال"
+    jewelry_accessories:"زیورآلات و اکسسوری",
+    home_kitchen_decor:"خانه، آشپزخانه و دکوراسیون",
+    handicrafts_art:"صنایع‌دستی و محصولات هنری",
+    beauty_personal_care:"زیبایی و مراقبت شخصی",
+    food_grocery:"خوراکی و محصولات غذایی",
+    toys_children:"کودک، اسباب‌بازی و سرگرمی",
+    books_stationery:"کتاب، نوشت‌افزار و لوازم تحریر"
   };
   function node(tag,cls,value){
     var item=document.createElement(tag);
@@ -37,7 +34,7 @@
     return item;
   }
   function fallbackEmoji(category){
-    var icons={food_home_made:"🍯",decor_handicrafts_art:"🕯️",apparel_bags_shoes:"👜",jewelry_accessories:"💍",cosmetics_personal_care:"🧼",home_kitchen:"🍽️",toys_children:"🧸",books_stationery_cultural:"📚",tools_equipment_parts:"🧰",mobile_computer_electronics:"🎧"};
+    var icons={apparel_bags_shoes:"👜",jewelry_accessories:"💍",home_kitchen_decor:"🍽️",handicrafts_art:"🕯️",beauty_personal_care:"🧼",food_grocery:"🍯",toys_children:"🧸",books_stationery:"📚"};
     return icons[category]||"🎁";
   }
   function price(item){
