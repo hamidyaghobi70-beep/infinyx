@@ -105,6 +105,11 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       { proname: "rinovyx_quote_public_storefront_deposit", security_definer: true, can_execute: true },
       { proname: "rinovyx_submit_encrypted_deposit_order_intent", security_definer: true, can_execute: true }
     ]);
+    const helperPrivilege = await admin.query<{ can_execute: boolean }>(
+      "SELECT has_function_privilege($1, 'public.rinovyx_calculate_deposit_minor_units(bigint,integer)', 'EXECUTE') AS can_execute",
+      [role]
+    );
+    expect(helperPrivilege.rows[0]?.can_execute).toBe(false);
 
     const published = await admin.query<{ count: string }>(
       "SELECT count(*)::text AS count FROM public.rinovyx_deposit_contract_versions"
