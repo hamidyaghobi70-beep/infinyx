@@ -17,6 +17,38 @@ describe("RINOVYX public storefront host routing", () => {
     vi.restoreAllMocks();
   });
 
+  it("renders storefront marketplace navigation from the configured base domain", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "staging.rinovyx.example";
+    const storefront = {
+      slug: "atelier",
+      name: "Atelier",
+      businessDescription: "Handmade products",
+      currencyCode: "IRR",
+      currencyMinorUnitExponent: 0,
+      products: [{
+        productId: "00000000-0000-4000-8000-000000000002",
+        name: "Handmade item",
+        description: "Local craft",
+        categoryCode: "home_kitchen_decor",
+        priceMinorUnits: "1200000",
+        currencyCode: "IRR",
+        currencyMinorUnitExponent: 0
+      }]
+    };
+    const query = vi.fn().mockResolvedValue({ rows: [{ storefront }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .get("/")
+      .set("Host", "atelier.staging.rinovyx.example");
+
+    expect(response.status).toBe(200);
+    expect(response.text.match(/https:\/\/staging\.rinovyx\.example\/marketplace/gu)).toHaveLength(3);
+    expect(response.text).not.toContain("https://rinovyx.ir/marketplace");
+  });
+
   it("renders a canonical product detail page only for a product in a published storefront", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const productId = "00000000-0000-4000-8000-000000000002";
