@@ -35,9 +35,9 @@
 - نسخه v1 و سفارش‌های تاریخی آن تغییر نمی‌کنند. مهاجرت 060 فقط پیش از پذیرش هر فروشنده برای v2 مجاز است و در صورت وجود پذیرش، عمداً متوقف می‌شود.
 
 
-## Founder-approved V1 direct-settlement policy V3 — 2026-12-13
+## Historical direct-settlement policy V3 — SUPERSEDED ON 2026-12-20
 
-The category rates above are carried forward unchanged into immutable policy version `pilot-2026-12-v3`. V3 is the seller-facing V1 contract and supersedes V2 for new seller acceptance. V1/V2 acceptances, orders, snapshots, assessments and ledger history remain unchanged.
+The following is a historical record of policy V3 as of 2026-12-13. It is not the operative V1 contract and was superseded on 2026-12-20 by the flat 7% buyer-deposit model. The old policy versions and their historical orders/acceptances remain immutable; do not apply them to new V1 orders.
 
 V3 clarifies the operating model:
 - Buyer pays the seller directly, outside RINOVYX. RINOVYX does not receive, route, hold, verify, refund or disburse buyer purchase funds.
