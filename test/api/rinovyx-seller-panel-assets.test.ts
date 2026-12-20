@@ -83,7 +83,9 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).not.toContain('hasSelectedCapability("canRecordOrderPaymentReceipt")');
     expect(page.text).not.toContain('"/payment-receipt?tenantId="');
     expect(page.text).toContain("بیعانه خرید رینوویکس");
-    expect(page.text).toContain("بیعانه تا تحویل موفق بدهی قابل‌استرداد رینوویکس است");
+    expect(page.text).toContain("بیعانه تا تکمیل موفق سفارش بدهی قابل‌استرداد رینوویکس است");
+    expect(page.text).toContain("مهلت اعتراض ۲ ساعته بدون اعتراض");
+    expect(page.text).toContain("حقوق قانونی خریدار");
   });
 
   it("exposes the three required V1 assistants and exactly eight product categories", async () => {
