@@ -743,7 +743,7 @@ describe("RINOVYX Order API boundary", () => {
     expect(response.body).toEqual({ error: "seller_payment_receipt_not_in_v1" });
   });
 
-  it.each(["confirm", "fulfill", "cancel"] as const)("fails closed when the Core order-state capability is unavailable for %s", async action => {
+  it.each(["confirm", "cancel"] as const)("fails closed when the Core order-state capability is unavailable for %s", async action => {
     const { pool, calls } = createOrderPool();
     const app = await appWithPool(pool);
     const response = await request(app)
@@ -983,20 +983,9 @@ describe("RINOVYX Order API boundary", () => {
     expect(calls.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
   });
 
-  it("maps a Core-rejected fulfillment transition to conflict without mutating order state in the API", async () => {
-    const calls: string[] = [];
-    const client = {
-      query: async (sql: string) => {
-        calls.push(sql);
-        if (sql.includes("infinyx_get_current_tenant_membership")) {
-          return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
-        }
-        return { rows: [], rowCount: 1 };
-      },
-      release: () => undefined
-    };
-    const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
-    const transitionOrder = vi.fn(async () => "not_transitionable" as const);
+  it("blocks legacy seller fulfillment until buyer delivery confirmation is wired", async () => {
+    const { pool, calls } = createOrderPool();
+    const transitionOrder = vi.fn(async () => "updated" as const);
     const stateCapability = { transitionOrder } as unknown as RinovyxOrderStateTransitionCapabilityPort;
     const app = await appWithPool(pool, undefined, undefined, undefined, stateCapability);
 
@@ -1006,13 +995,10 @@ describe("RINOVYX Order API boundary", () => {
       .send({});
 
     expect(response.status).toBe(409);
-    expect(response.body).toEqual({ error: "order_transition_not_allowed" });
-    expect(transitionOrder).toHaveBeenCalledOnce();
-    expect(transitionOrder).toHaveBeenCalledWith(
-      expect.anything(), expect.objectContaining({ userId }),
-      "00000000-0000-4000-8000-000000000050", "fulfill"
-    );
-    expect(calls.some(sql => sql.includes("UPDATE orders SET status"))).toBe(false);
+    expect(response.body).toEqual({ error: "delivery_confirmation_workflow_not_available" });
+    expect(transitionOrder).not.toHaveBeenCalled();
+    expect(calls.some(call => call.sql.includes("UPDATE orders SET status"))).toBe(false);
+    expect(calls.some(call => call.sql.includes("INSERT INTO rinovyx_order_financial_snapshots"))).toBe(false);
   });
 
 });
