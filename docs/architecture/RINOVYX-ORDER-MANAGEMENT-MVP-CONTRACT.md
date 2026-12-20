@@ -45,3 +45,14 @@ The existing role matrix remains default-deny; viewer can read, manager can mana
 - Reports may describe recorded Order totals only; they must not call them collected revenue or profit.
 - Migration 026 is source-only until separately approved and applied to a database.
 - The router is not mounted in the default runtime. No public deployment or customer-data use is implied by this contract.
+
+
+## Finance integration boundary — Founder-confirmed R0.6
+
+The order-management MVP remains payment-neutral and does not implement checkout or deposit collection. The separately approved commercial design is recorded in:
+- `docs/product/RINOVYX-BUYER-DEPOSIT-AND-SELLER-DIRECT-BALANCE-POLICY-R0.6.md`
+- `docs/architecture/RINOVYX-DEPOSIT-COMMISSION-ASSIGNMENT-INTEGRATION-DESIGN-R0.1.md`
+
+The future buyer flow shows «بیعانه» without exposing the private seller-to-RINOVYX commission agreement. The deposit is the seller's order deposit under buyer-seller terms; a separate seller agreement authorizes collection and assignment/setoff against the seller's RINOVYX commission obligation, subject to legal/tax/accounting approval. The buyer pays the remaining balance directly to the seller at delivery.
+
+No payment, commission, settlement or bank-verification behavior is added by this MVP contract. The R0.6 integration design is not implemented in the current router/schema. Do not reuse the campaign-based legacy daily-settlement flow as a substitute. Production financial execution remains disabled.
