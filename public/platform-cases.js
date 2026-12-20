@@ -1,6 +1,6 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
-let queue=[],selectedId=null,detailRequest=0,queueRequest=0;
+let queue=[],selectedId=null,detailRequest=0,queueRequest=0,notificationRequest=0,notificationBusy=false,notificationCsrfToken=null;
 const labels={
   complaint:"شکایت مشتری",delivery_issue:"مشکل در تحویل",open:"باز",responded:"پاسخ داده‌شده",
   closed:"بسته‌شده",buyer:"خریدار",seller:"فروشنده",platform:"پلتفرم",system:"سامانه",
@@ -8,7 +8,73 @@ const labels={
   case_closed:"بسته‌شدن پرونده",delivery_objection:"اعتراض به تحویل",buyer_objection:"اعتراض خریدار",
   delivery_notice_recorded:"ثبت اعلام تحویل",buyer_confirmed:"تأیید خریدار",auto_confirmed:"تأیید خودکار"
 };
-function node(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=String(value);return n}
+
+function notificationDate(value){return date(value)}
+function renderNotifications(items,unreadCount){
+  const root=$("notification-list");root.replaceChildren();
+  $("notification-count").textContent=new Intl.NumberFormat("fa-IR").format(Number(unreadCount)||0);
+  if(!items.length){root.append(node("div","empty","اعلان تأیید خریدی برای نمایش وجود ندارد."));return}
+  for(const item of items){
+    const row=node("article","notification"+(item.readAt?"":" unread"));
+    const main=node("div","notification-main");
+    main.append(node("b","", "تأیید واریز بیعانه ثبت شد"));
+    main.append(node("span","","فروشگاه: "+String(item.tenantId||"—")+" · سفارش: "+shortId(item.orderId)));
+    main.append(node("span","","مبلغ بیعانه: "+new Intl.NumberFormat("fa-IR").format(Number(item.depositAmountMinorUnits)||0)+" واحد خرد "+String(item.currencyCode||"")));
+    main.append(node("span","","زمان تأیید: "+notificationDate(item.verifiedAt)));
+    row.append(main);
+    if(!item.readAt){
+      const button=node("button","notification-read","خواندم");
+      button.type="button";button.addEventListener("click",()=>markNotificationRead(String(item.notificationId||""),button));
+      row.append(button);
+    }else row.append(node("span","notification-read","خوانده‌شده"));
+    root.append(row);
+  }
+}
+async function loadNotifications(){
+  const sequence=++notificationRequest;
+  $("notification-list").replaceChildren(node("div","empty","در حال دریافت اعلان‌ها…"));
+  setStatus("notification-status","در حال دریافت اعلان‌های خرید…");
+  try{
+    const response=await fetch("/api/platform/purchase-notifications?limit=20",{method:"GET",credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+    const payload=await response.json().catch(()=>({}));
+    if(response.status===401){location.assign("/auth/login");throw new Error("session_required")}
+    if(!response.ok){const error=new Error(typeof payload.error==="string"?payload.error:"request_failed");error.status=response.status;throw error}
+    if(sequence!==notificationRequest)return;
+    const items=Array.isArray(payload.notifications)?payload.notifications:[];
+    renderNotifications(items,payload.unreadCount);
+    setStatus("notification-status",items.length+" اعلان اخیر دریافت شد.","success");
+  }catch(error){
+    if(sequence!==notificationRequest||error.message==="session_required")return;
+    $("notification-list").replaceChildren(node("div","empty","اعلان‌ها در دسترس نیستند."));
+    setStatus("notification-status",error.status===404?"مجوز مشاهده اعلان‌های پلتفرم برای این حساب فعال نیست.":"دریافت اعلان‌ها انجام نشد؛ اتصال را بررسی کنید.","error");
+  }
+}
+async function markNotificationRead(id,button){
+  if(notificationBusy||!id)return;
+  notificationBusy=true;button.disabled=true;
+  try{
+    if(!notificationCsrfToken){
+      const sessionResponse=await fetch("/auth/session",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+      const session=await sessionResponse.json().catch(()=>({}));
+      if(!sessionResponse.ok||session.authenticated!==true||typeof session.csrfToken!=="string")throw new Error("session_required");
+      notificationCsrfToken=session.csrfToken;
+    }
+    const response=await fetch("/api/platform/purchase-notifications/"+encodeURIComponent(id)+"/read",{
+      method:"POST",credentials:"same-origin",cache:"no-store",
+      headers:{Accept:"application/json","Content-Type":"application/json","x-infinyx-csrf":notificationCsrfToken},
+      body:"{}"
+    });
+    const payload=await response.json().catch(()=>({}));
+    if(response.status===401){location.assign("/auth/login");throw new Error("session_required")}
+    if(!response.ok){const error=new Error(typeof payload.error==="string"?payload.error:"request_failed");error.status=response.status;throw error}
+    await loadNotifications();
+  }catch(error){
+    if(error.message==="session_required")return;
+    setStatus("notification-status",error.status===404?"این اعلان برای حساب فعلی در دسترس نیست.":"ثبت وضعیت خوانده‌شدن انجام نشد.","error");
+    button.disabled=false;
+  }finally{notificationBusy=false}
+}
+\nfunction node(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=String(value);return n}
 function setStatus(id,value,kind=""){const n=$(id);n.textContent=value;n.dataset.kind=kind}
 function label(value){const key=String(value??"");return labels[key]||key||"—"}
 function date(value){if(!value)return"—";const d=new Date(value);return Number.isNaN(d.getTime())?"—":new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short",timeZone:"UTC"}).format(d)}
