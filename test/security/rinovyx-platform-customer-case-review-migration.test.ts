@@ -48,6 +48,8 @@ describe("RINOVYX platform customer-case read capability migration 119", () => {
     expect(sql).not.toContain("buyer_phone");
     expect(sql).not.toContain("buyer_address");
     expect(sql).toContain("p_limit > 100");
+    expect(sql).toContain("'historyTruncated'");
+    expect(sql).toContain("LIMIT 500");
   });
 
   it("extends authorization-denial auditing for the new permission and is forward-only", () => {
