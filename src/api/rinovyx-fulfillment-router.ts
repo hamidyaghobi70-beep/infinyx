@@ -140,22 +140,20 @@ export function createRinovyxFulfillmentRouter(
       pool: tenantPool, principal, tenantId: selectedTenant, resourceTenantId: selectedTenant,
       permission: "order.update", audit: { sink: auditSink, correlationId },
       execute: async tx => {
-        const rows = await tx.query<{ result: Record<string, unknown> }>(
-          "SELECT public.rinovyx_record_delivery_notice($1::uuid, $2::text) AS result",
-          [orderId, idempotencyKey]
-        );
-        const result = rows[0]?.result;
-        if (result?.status === "awaiting_buyer") {
+        if (!orderFulfillmentCapability) return { status: "core_unavailable" } as const;
+        const result = await orderFulfillmentCapability.recordDeliveryNotice(tx, principal, orderId, idempotencyKey);
+        if (result.status === "awaiting_buyer") {
           await recordSecurityAuditEvent(auditSink, {
             type: "privileged.action", outcome: "succeeded", correlationId,
             actorUserId: principal.userId, tenantId: selectedTenant,
             resourceType: "order.delivery_notice", resourceId: orderId
           }, tx);
         }
-        return result ?? { status: "unavailable" };
+        return result;
       }
     }).then(result => {
-      if (result.status === "awaiting_buyer") response.status(200).json(result);
+      if (result.status === "core_unavailable") response.status(503).json({ error: "order_fulfillment_core_unavailable" });
+      else if (result.status === "awaiting_buyer") response.status(200).json(result);
       else if (result.status === "not_found") response.status(404).json({ error: "order_not_found" });
       else if (result.status === "not_dispatched") response.status(409).json({ error: "order_not_dispatched" });
       else if (result.status === "seller_acceptance_required") response.status(409).json({ error: "seller_acceptance_required" });
