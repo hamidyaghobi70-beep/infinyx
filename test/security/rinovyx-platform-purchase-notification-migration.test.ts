@@ -59,8 +59,8 @@ describe("RINOVYX platform purchase notifications migration 123", () => {
     expect(sql).toContain("INSERT INTO public.security_audit_events");
     expect(sql).toContain("platform.purchase_notifications.queue");
     expect(sql).toContain("platform.purchase_notification.read");
-    expect(sql).toContain("ALTER FUNCTION public.platform_list_purchase_notifications(uuid, integer, uuid) OWNER TO infinyx_platform_notification_reader");
-    expect(sql).toContain("ALTER FUNCTION public.platform_mark_purchase_notification_read(uuid, uuid, uuid) OWNER TO infinyx_platform_notification_reader");
+    expect(sql).toMatch(/ALTER FUNCTION public\\.platform_list_purchase_notifications\\(uuid, integer, uuid\\)\\s+OWNER TO infinyx_platform_notification_reader/);
+    expect(sql).toMatch(/ALTER FUNCTION public\\.platform_mark_purchase_notification_read\\(uuid, uuid, uuid\\)\\s+OWNER TO infinyx_platform_notification_reader/);
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.platform_list_purchase_notifications(uuid, integer, uuid) TO infinyx_app");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.platform_mark_purchase_notification_read(uuid, uuid, uuid) TO infinyx_app");
   });
