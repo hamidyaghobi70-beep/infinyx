@@ -34,6 +34,36 @@ describe("HTTP foundation", () => {
     expect(script.text).toContain("X-Infinyx-CSRF");
   });
 
+  it("serves the read-only platform case review page with restrictive browser security", async () => {
+    const [page, script] = await Promise.all([
+      request(app).get("/platform/customer-cases"),
+      request(app).get("/platform-cases.js")
+    ]);
+    expect(page.status).toBe(200);
+    expect(page.headers["content-type"]).toContain("text/html");
+    expect(page.headers["cache-control"]).toBe("no-store");
+    expect(page.headers["referrer-policy"]).toBe("no-referrer");
+    expect(page.headers["x-content-type-options"]).toBe("nosniff");
+    expect(page.headers["x-frame-options"]).toBe("DENY");
+    expect(page.headers["content-security-policy"]).toContain("script-src 'self'");
+    expect(page.text).toContain("پرونده‌های مشتریان");
+    expect(page.text).toContain("READ ONLY");
+    expect(page.text).toContain('src="/platform-cases.js"');
+    expect(page.text).not.toContain("<script>");
+    expect(page.text).toContain("بازپرداخت");
+    expect(script.status).toBe(200);
+    expect(script.headers["content-type"]).toContain("javascript");
+    expect(script.headers["cache-control"]).toBe("no-store");
+    expect(script.headers["referrer-policy"]).toBe("no-referrer");
+    expect(script.headers["x-content-type-options"]).toBe("nosniff");
+    expect(() => new Script(script.text)).not.toThrow();
+    expect(script.text).toContain("/api/platform/customer-cases");
+    expect(script.text).toContain('method:"GET"');
+    expect(script.text).not.toContain("localStorage");
+    expect(script.text).not.toContain("sessionStorage");
+    expect(script.text).not.toContain('method:"POST"');
+  });
+
   it("serves the authenticated growth-management dashboard route", async () => {
     const response = await request(app).get("/seller/growth");
     expect(response.status).toBe(200);
