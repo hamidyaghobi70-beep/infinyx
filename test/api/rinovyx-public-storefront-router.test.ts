@@ -55,7 +55,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).not.toContain('href="https://atelier.example.com"');
     expect(response.text).toContain("Handmade item");
     expect(response.text).toContain("Local craft");
-    expect(response.text).toContain("خانه و آشپزخانه");
+    expect(response.text).toContain("خانه، آشپزخانه و دکوراسیون");
     expect(response.text).toContain('class="detail-nav"');
     expect(response.text).not.toContain("Second item");
     expect(query).toHaveBeenCalledWith(
