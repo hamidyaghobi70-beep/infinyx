@@ -28,7 +28,8 @@ import {
   encryptSellerReceivingDetails,
   normalizeAndValidateSellerReceivingDetails,
   SellerBankDetailsEncryptionConfigurationError,
-  type SellerReceivingMethod
+  type SellerReceivingMethod,
+  type NormalizedSellerReceivingDetails
 } from "../security/rinovyx-seller-bank-details-encryption.js";
 
 interface StoreProfileRow {
@@ -428,7 +429,7 @@ export function createRinovyxStoreRouter(
       return;
     }
 
-    let normalized;
+    let normalized: NormalizedSellerReceivingDetails;
     try {
       normalized = normalizeAndValidateSellerReceivingDetails({
         method: body.method as SellerReceivingMethod,
