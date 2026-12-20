@@ -61,6 +61,15 @@ describe("RINOVYX two-hour delivery confirmation policy", () => {
     expect(() => resolveRinovyxDeliveryObjection("buyer_confirmed")).toThrow();
   });
 
+  it("rejects unknown runtime actions even when the response window has closed", () => {
+    expect(() => decideRinovyxDeliveryBuyerResponse({
+      state: "awaiting_buyer",
+      action: "forged_action" as never,
+      now: new Date(window.deadlineAtEpochMs),
+      deadlineAt: new Date(window.deadlineAtEpochMs)
+    })).toThrow(TypeError);
+  });
+
   it("rejects invalid timestamps and invalid state transitions", () => {
     expect(() => createRinovyxDeliveryNoticeWindow(new Date(Number.NaN))).toThrow(TypeError);
     expect(() => decideRinovyxDeliveryBuyerResponse({
