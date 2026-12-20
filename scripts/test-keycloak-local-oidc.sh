@@ -248,6 +248,8 @@ try {
     [grants[2], role]
   );
   await admin.query(tableGrant.rows[0].statement);
+  if (!/^[a-z0-9_]+$/.test(role)) throw new Error("Invalid disposable runtime role name");
+  await admin.query("GRANT EXECUTE ON FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(integer) TO " + role);
   const appUrl = new URL(process.env.DATABASE_URL);
   appUrl.username = role;
   appUrl.password = password;
