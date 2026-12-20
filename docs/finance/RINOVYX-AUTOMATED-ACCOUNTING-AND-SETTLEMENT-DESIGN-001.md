@@ -138,3 +138,29 @@ Required automated evidence:
 This design does not authorize live payments, production migrations, merge, or deployment. Keep the integration PR Draft. Keep checkout and money movement disabled until the complete lifecycle is implemented, staging provider/bank connections are verified, all tests pass on the exact candidate SHA, and the required accounting/legal and independent security reviews are recorded.
 
 Cloudflare is outside the RINOVYX engineering scope and must not be used or changed as part of this work.
+
+
+## 9. Implementation status — 2026-12-20
+
+The integration branch now contains the first executable accounting foundation in forward-only migration 121:
+
+- Tenant- and currency-scoped chart-of-account records, immutable journal batches and lines, a deferred per-batch debit/credit balance constraint, forced RLS, and no direct journal writes from the application role.
+- A trusted `deposit_verified` ledger event posts **Dr bank/payment clearing / Cr buyer deposit liability** in the same database transaction.
+- A delivery workflow transition to `buyer_confirmed` or to `auto_confirmed` after the persisted two-hour deadline attempts commission settlement in the same transaction. The settlement command re-locks the order and workflow, validates the immutable deposit snapshot and exact verified amount, requires seller acceptance and a delivered event, requires buyer-receipt evidence for the explicit-confirmation path, and blocks on any refund event, open buyer case, or active financial hold.
+- Eligible settlement posts **Dr buyer deposit liability / Cr seller commission revenue** for the snapshotted 7% deposit, once per order. The 93% direct buyer-to-seller remainder is never posted to RINOVYX custody accounts.
+- Full-deposit refund initiation posts either a liability reclassification before settlement or a commission-reversal obligation after settlement; provider-confirmed refund completion clears the refund payable against bank/payment clearing. Partial refunds are rejected until a separately approved partial-return policy exists.
+- A durable accounting outbox records the settlement result. The existing deadline worker now runs a bounded settlement-recovery scan every cycle, in addition to processing expired two-hour windows.
+
+### Remaining blockers — do not activate live money
+
+This is an executable accounting foundation, not a completed or externally verified payment service:
+
+1. Migration 108 intentionally has no buyer-facing trusted path for inserting `deposit_verified`; a real bank/PSP statement or webhook adapter with signature/identity verification and reconciliation must be implemented before deposit accounting can receive live events.
+2. The outbox is durable but does not yet have a provider/notification dispatcher. The application role cannot mark financial outbox work complete.
+3. Financial-hold creation/release governance and chargeback ingestion are not yet connected. Open buyer cases currently block settlement; statutory and late-claim resolution still requires the approved case-resolution and funded reversal workflow.
+4. The full refund journal path is present, but trusted provider refund initiation, unknown-outcome reconciliation, duplicate webhook handling, and bank-confirmed completion are not yet connected end to end.
+5. The migration and new PostgreSQL/worker tests must pass on the exact candidate SHA; accounting/legal acceptance and independent security review remain mandatory.
+
+The child Draft PR #345 also contains a different migration numbered 121 and implements the superseded explicit-attestation-only policy. It must not be merged or cherry-picked. This integration branch's migration 121 is the accounting implementation described above; reconcile the child PR by porting only any independently valid, non-conflicting pieces after review.
+
+No real payment was sent, no production migration was run, and no merge or deployment was performed. Checkout and all live-money flows remain disabled.
