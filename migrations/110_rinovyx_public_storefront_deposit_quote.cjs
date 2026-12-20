@@ -84,7 +84,7 @@ exports.up = pgm => {
           USING ERRCODE = '23514';
       END IF;
 
-      FOR item IN SELECT value FROM jsonb_array_elements(requested_items)
+      FOR item IN SELECT value FROM jsonb_array_elements(requested_items) ORDER BY value ->> 'productId'
       LOOP
         IF jsonb_typeof(item) IS DISTINCT FROM 'object' THEN
           RAISE EXCEPTION 'Deposit quote item must be an object' USING ERRCODE = '22023';
