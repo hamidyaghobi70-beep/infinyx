@@ -241,11 +241,11 @@ exports.up = (pgm) => {
     $rls$;
 
     INSERT INTO public.platform_role_permissions (role_key, permission_key) VALUES
-      ('platform_finance_viewer', 'platform.finance.order_deposit.read'),
-      ('platform_finance_verifier', 'platform.finance.order_deposit.read'),
-      ('platform_finance_verifier', 'platform.finance.order_deposit.verify'),
-      ('platform_finance_reviewer', 'platform.finance.order_deposit.read'),
-      ('platform_finance_reviewer', 'platform.finance.order_deposit.reject')
+      ('platform_finance_viewer', 'platform.finance.deposit.read'),
+      ('platform_finance_verifier', 'platform.finance.deposit.read'),
+      ('platform_finance_verifier', 'platform.finance.deposit.verify'),
+      ('platform_finance_reviewer', 'platform.finance.deposit.read'),
+      ('platform_finance_reviewer', 'platform.finance.deposit.reject')
     ON CONFLICT DO NOTHING;
 
     CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial(
@@ -266,9 +266,9 @@ exports.up = (pgm) => {
            'platform.finance.payment.read',
            'platform.finance.payment.verify',
            'platform.finance.payment.reject',
-           'platform.finance.order_deposit.read',
-           'platform.finance.order_deposit.verify',
-           'platform.finance.order_deposit.reject',
+           'platform.finance.deposit.read',
+           'platform.finance.deposit.verify',
+           'platform.finance.deposit.reject',
            'platform.access.manage',
            'platform.security.audit.read'
          )
@@ -295,7 +295,7 @@ exports.up = (pgm) => {
     BEGIN
       IF p_actor_user_id IS NULL
          OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id
-         OR public.platform_check_permission(p_actor_user_id, 'platform.finance.order_deposit.read') <> 'allowed' THEN
+         OR public.platform_check_permission(p_actor_user_id, 'platform.finance.deposit.read') <> 'allowed' THEN
         RAISE EXCEPTION 'Platform permission denied' USING ERRCODE = '42501';
       END IF;
 
@@ -344,7 +344,7 @@ exports.up = (pgm) => {
     BEGIN
       IF p_actor_user_id IS NULL
          OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id
-         OR public.platform_check_permission(p_actor_user_id, 'platform.finance.order_deposit.verify') <> 'allowed' THEN
+         OR public.platform_check_permission(p_actor_user_id, 'platform.finance.deposit.verify') <> 'allowed' THEN
         RAISE EXCEPTION 'Platform permission denied' USING ERRCODE = '42501';
       END IF;
       IF p_bank_transaction_reference IS NULL
@@ -424,7 +424,7 @@ exports.up = (pgm) => {
     BEGIN
       IF p_actor_user_id IS NULL
          OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id
-         OR public.platform_check_permission(p_actor_user_id, 'platform.finance.order_deposit.reject') <> 'allowed' THEN
+         OR public.platform_check_permission(p_actor_user_id, 'platform.finance.deposit.reject') <> 'allowed' THEN
         RAISE EXCEPTION 'Platform permission denied' USING ERRCODE = '42501';
       END IF;
       IF p_rejection_reason IS NULL
