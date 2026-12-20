@@ -5,6 +5,16 @@
 **Target:** `integration/rinovyx-v1-staged-assembly-20261220`  
 **Related:** Founder-approved current model; Issue #338; migrations 108 and 116–120.
 
+## Implementation status — 2026-12-20
+
+The design is now partially implemented on the integration branch:
+- Migration 121 adds tenant/currency-scoped double-entry accounts, journal batches and lines, balanced-batch enforcement, append-only evidence, settlement holds and a durable outbox. Verified deposit events post the deposit asset/liability entry; the delivery transition trigger posts the one-time 7% commission settlement after buyer confirmation or the valid two-hour no-objection timeout.
+- Migration 122 updates the legacy deposit-ledger validator so a full-deposit refund can proceed after a commission-settlement journal exists. The Migration-121 accounting trigger then posts the linked commission-reversal journal and refund payable. Partial refunds remain blocked.
+- A separate Core recovery worker is implemented but remains opt-in through `RINOVYX_FINANCIAL_WORKER_DATABASE_URL`; it requires a distinct login that is a member of the dedicated NOLOGIN `rinovyx_financial_worker` role. The ordinary app role cannot execute cross-tenant recovery.
+- Exact-head CI/PostgreSQL evidence for these latest changes is pending. No live-money operation is enabled.
+
+Still not implemented or verified: bank/PSP adapters, refund dispatch, provider unknown-outcome reconciliation, chargeback ingestion, outbox dispatch, governed objection resolution, statutory/partial-return policy, independent security/accounting review and provisioned private staging. The outbox is durable evidence/queueing, not a payment provider. No real money has moved.
+
 ## 1. Product contract
 
 Routine accounting and settlement are automatic. People do not calculate commissions, post routine journal entries, release deposits, reconcile ordinary payments, or retry failed background work manually. Human intervention is reserved for genuine exceptions: disputes, fraud signals, legal review, provider/bank ambiguity, and operational incidents.
