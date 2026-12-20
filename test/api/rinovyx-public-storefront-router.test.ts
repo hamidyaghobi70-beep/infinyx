@@ -151,6 +151,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('type="password" dir="ltr" autocomplete="off"');
     expect(response.text).toContain('id="delivery-token-load-action"');
     expect(response.text).toContain('function activateDeliveryToken(token)');
+    expect(response.text).toContain('var valid=/^[a-f0-9]{64}$/.test(activeDeliveryToken);');
     expect(response.text).not.toContain('localStorage.setItem("deliveryConfirmationToken"');
     expect(response.text).not.toContain('sessionStorage.setItem("deliveryConfirmationToken"');
     expect(response.text).toContain('id="delivery-token-load-action"');
