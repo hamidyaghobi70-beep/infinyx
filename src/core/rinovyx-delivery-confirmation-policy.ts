@@ -39,10 +39,11 @@ function validDate(value: Date, label: string): void {
 export function createRinovyxDeliveryNoticeWindow(noticedAt: Date): RinovyxDeliveryNoticeWindow {
   validDate(noticedAt, "noticedAt");
   const noticedAtEpochMs = noticedAt.getTime();
-  return Object.freeze({
-    noticedAtEpochMs,
-    deadlineAtEpochMs: noticedAtEpochMs + RINOVYX_BUYER_DELIVERY_RESPONSE_WINDOW_MS
-  });
+  const deadlineAtEpochMs = noticedAtEpochMs + RINOVYX_BUYER_DELIVERY_RESPONSE_WINDOW_MS;
+  if (!Number.isSafeInteger(deadlineAtEpochMs) || !Number.isFinite(new Date(deadlineAtEpochMs).getTime())) {
+    throw new RangeError("The delivery response deadline is outside the supported timestamp range.");
+  }
+  return Object.freeze({ noticedAtEpochMs, deadlineAtEpochMs });
 }
 
 /**
