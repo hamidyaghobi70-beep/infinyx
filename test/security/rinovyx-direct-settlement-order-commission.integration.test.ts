@@ -429,26 +429,26 @@ postgresDescribe("RINOVYX V1 deposit order PostgreSQL acceptance", () => {
     expect(legacyStatus.body).toEqual({ error: "legacy_buyer_token_flow_not_in_v1" });
 
     const confirm = await request(app)
-      .post(`/store/orders/\${orderId}/confirm`)
+      .post(`/store/orders/${orderId}/confirm`)
       .query({ tenantId })
       .send({ confirmSubtotalOnly: true });
     expect(confirm.status, JSON.stringify(confirm.body)).toBe(409);
     expect(confirm.body).toEqual({ error: "deposit_payment_not_verified" });
 
     const sellerContactAfterBlockedConfirmation = await request(app)
-      .get(`/store/orders/\${orderId}/buyer-contact`)
+      .get(`/store/orders/${orderId}/buyer-contact`)
       .query({ tenantId });
     expect(sellerContactAfterBlockedConfirmation.status).toBe(404);
     expect(sellerContactAfterBlockedConfirmation.body).toEqual({ error: "buyer_contact_not_available" });
 
     const shippingAfterBlockedConfirmation = await request(app)
-      .get(`/store/orders/\${orderId}/shipping-details`)
+      .get(`/store/orders/${orderId}/shipping-details`)
       .query({ tenantId });
     expect(shippingAfterBlockedConfirmation.status).toBe(404);
     expect(shippingAfterBlockedConfirmation.body).toEqual({ error: "buyer_shipping_details_not_available" });
 
     const duplicateCommission = await request(app)
-      .post(`/commission/orders/\${orderId}/assess`)
+      .post(`/commission/orders/${orderId}/assess`)
       .query({ tenantId })
       .send({});
     expect(duplicateCommission.status).toBe(409);
