@@ -254,8 +254,12 @@ exports.up = pgm => {
         IF order_subtotal > 9223372036854775807 THEN
           RAISE EXCEPTION 'Deposit order subtotal exceeds supported bounds' USING ERRCODE = '22003';
         END IF;
-        order_deposit := public.rinovyx_calculate_deposit_minor_units(order_subtotal::bigint, 700);
       END LOOP;
+
+      IF order_subtotal > 9223372036854775807 THEN
+        RAISE EXCEPTION 'Deposit order subtotal exceeds supported bounds' USING ERRCODE = '22003';
+      END IF;
+      order_deposit := public.rinovyx_calculate_deposit_minor_units(order_subtotal::bigint, 700);
 
       IF order_subtotal > 9223372036854775807
          OR order_deposit > 9223372036854775807
@@ -351,7 +355,7 @@ exports.up = pgm => {
           RAISE EXCEPTION 'V1 storefront orders require the unified 7 percent rate' USING ERRCODE = '23514';
         END IF;
         cumulative_order_subtotal := cumulative_order_subtotal + line_total_numeric;
-        cumulative_deposit_minor_units := public.rinovyx_calculate_deposit_minor_units(cumulative_order_subtotal::bigint, 700);
+        cumulative_deposit_minor_units := floor((cumulative_order_subtotal * 700 + 5000) / 10000)::bigint;
         line_deposit_minor_units := cumulative_deposit_minor_units - allocated_deposit_minor_units;
         allocated_deposit_minor_units := cumulative_deposit_minor_units;
         IF line_deposit_minor_units < 0 OR line_deposit_minor_units::numeric >= line_total_numeric THEN
