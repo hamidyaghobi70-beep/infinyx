@@ -82,6 +82,31 @@ exports.up = pgm => pgm.sql(`
     ON public.rinovyx_delivery_confirmation_workflows,
        public.rinovyx_delivery_confirmation_events FROM infinyx_app;
 
+  -- All token mutations are performed by SECURITY DEFINER functions. The
+  -- application role must not be able to replace or revoke buyer credentials.
+  REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+    ON public.rinovyx_public_order_receipt_confirmations FROM infinyx_app;
+  GRANT SELECT ON public.rinovyx_public_order_receipt_confirmations TO infinyx_app;
+
+  CREATE FUNCTION public.reject_rinovyx_delivery_confirmation_event_mutation()
+  RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = pg_catalog, public
+  AS $function$
+  BEGIN
+    RAISE EXCEPTION 'RINOVYX delivery confirmation events are append-only'
+      USING ERRCODE = '23514';
+  END;
+  $function$;
+
+  REVOKE ALL ON FUNCTION public.reject_rinovyx_delivery_confirmation_event_mutation() FROM PUBLIC;
+  CREATE TRIGGER rinovyx_delivery_confirmation_events_no_update_delete
+    BEFORE UPDATE OR DELETE ON public.rinovyx_delivery_confirmation_events
+    FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_delivery_confirmation_event_mutation();
+  CREATE TRIGGER rinovyx_delivery_confirmation_events_no_truncate
+    BEFORE TRUNCATE ON public.rinovyx_delivery_confirmation_events
+    FOR EACH STATEMENT EXECUTE FUNCTION public.reject_rinovyx_delivery_confirmation_event_mutation();
+
   CREATE FUNCTION public.rinovyx_record_delivery_notice(
     requested_order_id uuid,
     requested_idempotency_key text
