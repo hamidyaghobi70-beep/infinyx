@@ -118,11 +118,11 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
   });
 
   it("uses deterministic half-up integer arithmetic for deposit snapshots", async () => {
-    const result = await admin.query<{ eight_percent: string; half_up: string }>(
-      `SELECT public.rinovyx_calculate_deposit_minor_units(1000000, 800)::text AS eight_percent,
+    const result = await admin.query<{ seven_percent: string; half_up: string }>(
+      `SELECT public.rinovyx_calculate_deposit_minor_units(1000000, 700)::text AS seven_percent,
               public.rinovyx_calculate_deposit_minor_units(101, 5000)::text AS half_up`
     );
-    expect(result.rows[0]).toEqual({ eight_percent: "80000", half_up: "51" });
+    expect(result.rows[0]).toEqual({ seven_percent: "70000", half_up: "51" });
   });
 
   it("installs database guards for seller confirmation and duplicate commission on deposit orders", async () => {
