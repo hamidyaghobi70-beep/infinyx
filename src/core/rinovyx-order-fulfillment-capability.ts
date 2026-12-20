@@ -15,6 +15,10 @@ export type RinovyxFulfillmentAdvanceResult =
   | { readonly status: "delivery_confirmation_required" }
   | { readonly status: "advanced"; readonly fulfillmentStatus: "preparing" | "dispatched" };
 
+export type RinovyxDeliveryNoticeResult =
+  | { readonly status: "awaiting_buyer"; readonly replayed?: boolean; readonly noticeAt?: string; readonly deadlineAt?: string }
+  | { readonly status: "not_found" | "not_dispatched" | "seller_acceptance_required" | "buyer_credential_unavailable" | "unauthorized" | "notice_already_recorded" | "unavailable" };
+
 export interface RinovyxOrderFulfillmentCapabilityPort {
   advanceFulfillment(
     transaction: TenantTransaction,
@@ -22,6 +26,12 @@ export interface RinovyxOrderFulfillmentCapabilityPort {
     orderId: string,
     note: string | null
   ): Promise<RinovyxFulfillmentAdvanceResult>;
+  recordDeliveryNotice(
+    transaction: TenantTransaction,
+    principal: AuthenticatedPrincipal,
+    orderId: string,
+    idempotencyKey: string
+  ): Promise<RinovyxDeliveryNoticeResult>;
 }
 
 export class RinovyxOrderFulfillmentCapabilityUnavailableError extends Error {
@@ -96,6 +106,36 @@ export function createRinovyxOrderFulfillmentCapability(_stateTransitionCapabili
         [randomUUID(), context.tenantId, orderId, principal.userId, order.fulfillment_status, next, note]
       );
       return { status: "advanced", fulfillmentStatus: next };
+    },
+    async recordDeliveryNotice(
+      transaction: TenantTransaction,
+      principal: AuthenticatedPrincipal,
+      orderId: string,
+      idempotencyKey: string
+    ): Promise<RinovyxDeliveryNoticeResult> {
+      if (!active) throw new RinovyxOrderFulfillmentCapabilityUnavailableError();
+      getTenantTransactionContext(transaction, principal);
+      if (typeof orderId !== "string" || !UUID.test(orderId)) {
+        throw new TypeError("orderId must be a UUID.");
+      }
+      if (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{16,96}$/u.test(idempotencyKey)) {
+        throw new TypeError("Delivery notice idempotency key is invalid.");
+      }
+      const rows = await transaction.query<{ result: unknown }>(
+        "SELECT public.rinovyx_record_delivery_notice($1::uuid, $2::text) AS result",
+        [orderId, idempotencyKey]
+      );
+      const result = rows[0]?.result;
+      if (!result || typeof result !== "object" || Array.isArray(result) ||
+          typeof (result as Record<string, unknown>).status !== "string") {
+        return { status: "unavailable" };
+      }
+      const status = (result as Record<string, unknown>).status;
+      if (!["awaiting_buyer", "not_found", "not_dispatched", "seller_acceptance_required",
+        "buyer_credential_unavailable", "unauthorized", "notice_already_recorded"].includes(status)) {
+        return { status: "unavailable" };
+      }
+      return result as RinovyxDeliveryNoticeResult;
     }
   });
 
