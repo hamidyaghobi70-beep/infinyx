@@ -1,3 +1,5 @@
+> **SUPERSEDED DRAFT — NOT THE OPERATIVE FLOW.** The service-fee wording below conflicts with the founder-approved refundable-deposit model. The current flow is defined in `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`: buyer pays 7% when pressing purchase; it remains refundable liability until successful delivery; then it is applied to the seller's agreed 7% commission. All eight V1 categories use the same rate. Retain this file for history only.
+
 # RINOVYX V1 — چرخه سفارش و کارمزد خدمات ثبت سفارش
 
 > **اصلاحیه ۲۰۲۶-۱۲-۲۰:** مدل قبلی «بیعانه خریدار که پس از تحویل به کمیسیون فروشنده تبدیل می‌شد» منسوخ است. مرجع جاری: `docs/finance/RINOVYX-V1-BUYER-PAID-ORDER-SERVICE-FEE-DECISION-2026-12-20.md`.
