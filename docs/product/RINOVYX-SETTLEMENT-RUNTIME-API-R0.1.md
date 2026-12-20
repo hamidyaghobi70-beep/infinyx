@@ -1,6 +1,8 @@
+> **SUPERSEDED — HISTORICAL DESIGN ONLY (2026-12-20).** This runtime API describes the earlier seller-remitted commission and manual finance-review model. It is not the current RINOVYX V1 payment contract. The approved model is buyer deposit 7% to the designated RINOVYX account, seller receives the remainder directly, and the deposit settles the seller's 7% commission only after delivery and buyer receipt confirmation. Use `docs/product/RINOVYX-V1-ORDER-DEPOSIT-FLOW.md` and `docs/architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md` for current behavior. Do not activate old endpoints for deposit orders.
+
 # RINOVYX Settlement Runtime API — R0.1
 
-**Status:** Draft — implementation review required  
+**Status:** SUPERSEDED — historical API specification; not current V1  
 **Branch:** `feature/rinovyx-settlement-runtime-mvp`  
 **Scope:** Manual MVP commission assessment, daily statement close, payment claim and human verification
 
