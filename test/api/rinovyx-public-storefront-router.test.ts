@@ -30,7 +30,7 @@ describe("RINOVYX public storefront host routing", () => {
       currencyCode: "IRR",
       currencyMinorUnitExponent: 0,
       products: [
-        { productId, name: "Handmade item", description: "Local craft", categoryCode: "home_kitchen", priceMinorUnits: "1200000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+        { productId, name: "Handmade item", description: "Local craft", categoryCode: "home_kitchen_decor", priceMinorUnits: "1200000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
         { productId: "00000000-0000-4000-8000-000000000003", name: "Second item", description: "Another craft", priceMinorUnits: "900000", currencyCode: "IRR", currencyMinorUnitExponent: 0 }
       ]
     };
@@ -943,7 +943,7 @@ describe("RINOVYX public storefront host routing", () => {
         productId: "00000000-0000-4000-8000-000000000002",
         name: "شمع دست‌ساز",
         description: "شمع معطر",
-        categoryCode: "decor_handicrafts_art",
+        categoryCode: "handicrafts_art",
         priceMinorUnits: "1200000",
         currencyCode: "IRR",
         currencyMinorUnitExponent: 0,
@@ -953,7 +953,7 @@ describe("RINOVYX public storefront host routing", () => {
       total: 1,
       limit: 12,
       offset: 0,
-      categories: ["decor_handicrafts_art"]
+      categories: ["handicrafts_art"]
     };
     const query = vi.fn().mockResolvedValue({ rows: [{ catalogue }] });
     const app = createApiApp({
@@ -961,7 +961,7 @@ describe("RINOVYX public storefront host routing", () => {
     });
 
     const response = await request(app)
-      .get("/api/public/marketplace/catalogue?q=شمع&category=decor_handicrafts_art&limit=12&offset=0")
+      .get("/api/public/marketplace/catalogue?q=شمع&category=handicrafts_art&limit=12&offset=0")
       .set("Host", "rinovyx.ir");
 
     expect(response.status).toBe(200);
@@ -969,7 +969,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
     expect(query).toHaveBeenCalledWith(
       "SELECT public.rinovyx_get_public_marketplace_catalogue($1, $2, $3, $4) AS catalogue",
-      ["شمع", "decor_handicrafts_art", 12, 0]
+      ["شمع", "handicrafts_art", 12, 0]
     );
   });
 
@@ -1000,7 +1000,7 @@ describe("RINOVYX public storefront host routing", () => {
       request(app).get("/api/public/marketplace/catalogue?limit=500").set("Host", "rinovyx.ir"),
       request(app).get("/api/public/marketplace/catalogue?q=" + "x".repeat(101)).set("Host", "rinovyx.ir"),
       request(app).get("/api/public/marketplace/catalogue?limit=abc").set("Host", "rinovyx.ir"),
-      request(app).get("/api/public/marketplace/catalogue?category=food_home_made&category=home_kitchen").set("Host", "rinovyx.ir")
+      request(app).get("/api/public/marketplace/catalogue?category=food_grocery&category=home_kitchen_decor").set("Host", "rinovyx.ir")
     ]);
 
     expect(largePage.status).toBe(400);
