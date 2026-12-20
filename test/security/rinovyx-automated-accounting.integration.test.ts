@@ -286,6 +286,9 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     expect(sql).toContain("event_type = 'seller_accepted'");
     expect(sql).toContain("rinovyx_financial_settlement_holds");
     expect(sql).toContain("commission_settlement");
+    expect(sql).toContain("'platform_share_recognized'");
+    expect(sql).toContain("'platform-share-recognized:' || requested_order::text");
+    expect(sql).toContain("source_operation = 'commission_settlement'");
     expect(sql).not.toContain("seller_remaining_minor_units");
 
     const trigger = await admin.query<{ definition: string }>(
