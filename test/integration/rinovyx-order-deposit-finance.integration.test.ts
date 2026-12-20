@@ -266,6 +266,12 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
     expect(duplicateReference.status).toBe(409);
     expect(duplicateReference.body.error).toBe("bank_transaction_reference_already_used");
 
+    const duplicateOrderDeposit = await request(financeApp)
+      .post(`/finance/order-deposit-submissions/${duplicateSubmissionId}/verify`)
+      .send({ bankTransactionReference: "BANK-STATEMENT-ROW-988" });
+    expect(duplicateOrderDeposit.status).toBe(409);
+    expect(duplicateOrderDeposit.body.error).toBe("order_deposit_already_verified");
+
     const remaining = await request(financeApp).get("/finance/order-deposit-submissions");
     expect(remaining.status).toBe(200);
     expect(remaining.body.submissions).toHaveLength(1);
