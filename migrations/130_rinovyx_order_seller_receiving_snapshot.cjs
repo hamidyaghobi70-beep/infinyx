@@ -78,10 +78,10 @@ exports.up = pgm => pgm.sql(`
   LANGUAGE plpgsql
   SECURITY DEFINER
   SET search_path = pg_catalog, public
-  SET row_security = off
   AS $function$
   DECLARE
     credential_row record;
+    order_row record;
     snapshot_row record;
   BEGIN
     IF requested_token_hash IS NULL OR octet_length(requested_token_hash) <> 32 THEN
@@ -91,14 +91,23 @@ exports.up = pgm => pgm.sql(`
     SELECT confirmation.tenant_id, confirmation.order_id
       INTO credential_row
       FROM public.rinovyx_public_order_receipt_confirmations AS confirmation
-      JOIN public.orders AS order_record
-        ON order_record.tenant_id = confirmation.tenant_id
-       AND order_record.order_id = confirmation.order_id
      WHERE confirmation.token_hash = requested_token_hash
-       AND confirmation.expires_at > clock_timestamp()
-       AND order_record.order_origin = 'storefront'
-       AND order_record.status IN ('confirmed','fulfilled');
+       AND confirmation.expires_at > clock_timestamp();
     IF NOT FOUND THEN
+      RETURN NULL;
+    END IF;
+
+    -- Bind subsequent RLS-protected order and snapshot reads to the tenant
+    -- proven by the bearer credential; no row_security bypass is required.
+    PERFORM set_config('app.tenant_id', credential_row.tenant_id, true);
+
+    SELECT order_origin, status
+      INTO order_row
+      FROM public.orders
+     WHERE tenant_id = credential_row.tenant_id
+       AND order_id = credential_row.order_id;
+    IF NOT FOUND OR order_row.order_origin <> 'storefront'
+       OR order_row.status NOT IN ('confirmed','fulfilled') THEN
       RETURN NULL;
     END IF;
 
