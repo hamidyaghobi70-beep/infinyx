@@ -3,9 +3,11 @@
 Status: implementation contract for the V1 local-first agent.
 Scope: one shared, tenant-isolated product-marketing agent. This document does not authorize publishing, paid media, external AI, new seller-panel fields, migrations, or deployment.
 
+**V1 implementation boundary:** the only exposed assistant is Rina's product-copy workflow. Sections describing advanced strategy, multi-channel campaign planning, analytics, performance scoring, or recovery are future design notes only and must not be surfaced in the V1 product.
+
 ## Product objective
 
-Turn seller-supplied product and store information into a useful, evidence-bounded marketing recommendation and channel-appropriate draft. The agent must help a small seller decide what to say, why that message is appropriate, where it belongs, and what information is still missing. It must not pretend to know market demand, customer demographics, product performance, or conversion outcomes that have not been measured.
+Turn verified seller-supplied product information into concise, accurate, ready-to-copy product descriptions and captions. V1 does not create multi-step campaign strategies, audience plans, channel calendars, performance analyses, or recovery plans. It must not pretend to know market demand, customer demographics, product performance, or conversion outcomes that have not been measured.
 
 ## V1 operating constraints
 
