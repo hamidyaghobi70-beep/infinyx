@@ -4,8 +4,6 @@ import type { AuthenticatedApiAppOptions } from "./authenticated-app.js";
 import { createAuthenticatedApiApp } from "./authenticated-app.js";
 import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-router.js";
 import { createRinovyxPublicStorefrontRouter } from "./rinovyx-public-storefront-router.js";
-import { createRinovyxBuyerAssistantRouter } from "./rinovyx-buyer-assistant-router.js";
-import type { RinovyxRinaLanguageProvider } from "../core/rinovyx-rina-conversation-runtime.js";
 import { createRinovyxBuyerOrderCaseRouter } from "./rinovyx-buyer-order-case-router.js";
 import { createRinovyxPublicAgenticApi } from "./rinovyx-public-agentic-api-router.js";
 import { createRinovyxAgenticApiKeyManagementRouter } from "./rinovyx-agentic-api-key-management-router.js";
@@ -17,7 +15,6 @@ import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../core/rinovyx-order-payment-receipt-capability.js";
 import type { RinovyxOrderStateTransitionCapabilityPort } from "../core/rinovyx-order-state-transition-capability.js";
 import type { RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
-import type { RinovyxMarketingAnalyticsCapabilityPort } from "../core/rinovyx-marketing-analytics-capability.js";
 import type { RinovyxMarketingRecoveryCapabilityPort } from "../core/rinovyx-marketing-recovery-capability.js";
 import type { RinovyxRinaConversationCapabilityPort } from "../core/rinovyx-rina-conversation-capability.js";
 
@@ -40,14 +37,10 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
   readonly orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort;
   /** Core-lifecycle-owned Smart Marketing Agent execution capability. */
   readonly marketingAgentCapability?: RinovyxMarketingAgentCapabilityPort;
-  /** Core-lifecycle-owned deterministic marketing analytics capability. */
-  readonly marketingAnalyticsCapability?: RinovyxMarketingAnalyticsCapabilityPort;
   /** Core-lifecycle-owned deterministic acquisition follow-up suggestion capability. */
   readonly marketingRecoveryCapability?: RinovyxMarketingRecoveryCapabilityPort;
   /** Core-lifecycle-owned Rina multi-turn conversation capability. */
   readonly rinaConversationCapability?: RinovyxRinaConversationCapabilityPort;
-  /** Optional local-only provider shared by the anonymous public buyer assistant. */
-  readonly buyerAssistantProvider?: RinovyxRinaLanguageProvider;
 };
 
 /**
@@ -62,7 +55,6 @@ export async function createRinovyxAuthenticatedApiApp(
   options: RinovyxAuthenticatedApiAppOptions
 ): Promise<Express> {
   const companionRateLimitStore = new PostgresRateLimitStore(options.pool, options.rateLimitHashKey, "rinovyx-companion");
-  const buyerAssistantRateLimitStore = new PostgresRateLimitStore(options.pool, options.rateLimitHashKey, "rinovyx-buyer-assistant");
   const router = createRinovyxAuthenticatedApiRouter(
     options.pool,
     options.oidc.platformFinanceMfaPolicy,
@@ -73,7 +65,6 @@ export async function createRinovyxAuthenticatedApiApp(
     options.orderFulfillmentCapability,
     options.orderInventoryCapability,
     options.marketingAgentCapability,
-    options.marketingAnalyticsCapability,
     options.marketingRecoveryCapability,
     options.orderPaymentReceiptCapability,
     options.orderStateTransitionCapability,
@@ -82,7 +73,6 @@ export async function createRinovyxAuthenticatedApiApp(
   router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();
   publicRouter.use(createRinovyxPublicStorefrontRouter(options.pool));
-  publicRouter.use(createRinovyxBuyerAssistantRouter(options.pool, options.buyerAssistantProvider, buyerAssistantRateLimitStore));
   publicRouter.use(createRinovyxBuyerOrderCaseRouter(options.pool));
   const agenticPublicApi = options.publicAgenticApiEnabled === true
     ? createRinovyxPublicAgenticApi(options.pool, options.rateLimitHashKey)
