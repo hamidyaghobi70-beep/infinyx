@@ -626,7 +626,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
            !/^[+0-9() .-]+$/u.test(value.phone))) ||
         (typeof value.notes === "string" &&
           (value.notes.length > 1000 || /[\u0000-\u001f\u007f-\u009f]/u.test(value.notes))) ||
-        value.termsVersion !== "storefront-direct-settlement-v1" ||
+        value.termsVersion !== "storefront-deposit-v1" ||
         value.termsAccepted !== true || value.shareContactWithSeller !== true ||
         typeof value.idempotencyKey !== "string" ||
         !/^[A-Za-z0-9._:-]{16,128}$/u.test(value.idempotencyKey) ||
@@ -688,7 +688,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     }
     const attributionProofDigest = createHash("sha256").update(value.attributionProof as string, "utf8").digest("hex");
     void pool.query<{ result: { orderId: string; replayed: boolean } }>(
-      `SELECT public.rinovyx_submit_encrypted_direct_settlement_order_intent(
+      `SELECT public.rinovyx_submit_encrypted_deposit_order_intent(
         $1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13
       ) AS result`,
       [
@@ -713,12 +713,19 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         }
         response.status(503).json({ error: "order_intent_unavailable" }); return;
       }
-      const orderOutcome = outcome as { orderId: string; replayed: boolean };
+      const orderOutcome = outcome as { orderId: string; replayed: boolean; productTotalMinorUnits?: number; depositMinorUnits?: number; sellerRemainingMinorUnits?: number; currencyCode?: string; currencyMinorUnitExponent?: number; ratePolicyVersion?: string; depositLines?: unknown[] };
       response.status(orderOutcome.replayed ? 200 : 201).json({
         orderId: orderOutcome.orderId,
-        status: "submitted_to_seller",
-        paymentRequiredThroughRinovyx: false,
-        buyerPaysSellerDirectly: true,
+        status: "deposit_due",
+        paymentRequiredThroughRinovyx: true,
+        buyerPaysSellerDirectly: false,
+        productTotalMinorUnits: orderOutcome.productTotalMinorUnits,
+        depositMinorUnits: orderOutcome.depositMinorUnits,
+        sellerRemainingMinorUnits: orderOutcome.sellerRemainingMinorUnits,
+        currencyCode: orderOutcome.currencyCode,
+        currencyMinorUnitExponent: orderOutcome.currencyMinorUnitExponent,
+        ratePolicyVersion: orderOutcome.ratePolicyVersion,
+        depositLines: orderOutcome.depositLines,
         replayed: orderOutcome.replayed
       });
     }).catch(error => {
@@ -734,7 +741,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       }
       if (code === "22023") response.status(400).json({ error: "invalid_order_intent" });
       else if (code === "23505") response.status(409).json({ error: "order_intent_idempotency_conflict" });
-      else if (code === "23514") response.status(409).json({ error: "seller_direct_settlement_terms_not_accepted" });
+      else if (code === "23514") response.status(409).json({ error: "seller_deposit_terms_not_accepted" });
       else if (code === "42501") response.status(403).json({ error: "seller_social_referral_invalid_or_expired" });
       else if (code === "P0002") response.status(404).json({ error: "store_or_product_unavailable" });
       else if (code === "22003") response.status(422).json({ error: "order_intent_amount_out_of_range" });
