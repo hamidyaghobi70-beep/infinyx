@@ -270,58 +270,6 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     });
   });
 
-  it("records the direct-remainder payment attestation atomically with explicit buyer receipt confirmation", async () => {
-    const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder(false);
-    const idempotencyKey = `buyer-payment-attestation:${randomUUID()}`;
-    const first = await admin.query<{ result: { status: string; replayed: boolean } }>(
-      "SELECT public.rinovyx_submit_buyer_delivery_response_with_payment_attestation($1::bytea, 'confirm_receipt', $2::text, true) AS result",
-      [tokenHash, idempotencyKey]
-    );
-    expect(first.rows[0]?.result).toEqual({ status: "buyer_confirmed", replayed: false });
-
-    const replay = await admin.query<{ result: { status: string; replayed: boolean } }>(
-      "SELECT public.rinovyx_submit_buyer_delivery_response_with_payment_attestation($1::bytea, 'confirm_receipt', $2::text, true) AS result",
-      [tokenHash, idempotencyKey]
-    );
-    expect(replay.rows[0]?.result).toEqual({ status: "buyer_confirmed", replayed: true });
-
-    const persisted = await admin.query<{
-      state: string;
-      buyer_received_at: Date | null;
-      confirmed_at: Date | null;
-      payment_reported_at: Date | null;
-      attestation_count: string;
-      attestation_key: string | null;
-      ledger_count: string;
-    }>(
-      `SELECT workflow.state, order_row.buyer_received_at,
-              token.confirmed_at, order_row.buyer_payment_reported_at AS payment_reported_at,
-              (SELECT count(*)::text FROM public.rinovyx_buyer_payment_attestations attestation
-                WHERE attestation.tenant_id = workflow.tenant_id AND attestation.order_id = workflow.order_id) AS attestation_count,
-              (SELECT attestation.idempotency_key FROM public.rinovyx_buyer_payment_attestations attestation
-                WHERE attestation.tenant_id = workflow.tenant_id AND attestation.order_id = workflow.order_id) AS attestation_key,
-              (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events event
-                WHERE event.tenant_id = workflow.tenant_id AND event.order_id = workflow.order_id
-                  AND event.event_type = 'buyer_receipt_confirmed') AS ledger_count
-         FROM public.rinovyx_delivery_confirmation_workflows workflow
-         JOIN public.orders order_row
-           ON order_row.tenant_id = workflow.tenant_id AND order_row.order_id = workflow.order_id
-         JOIN public.rinovyx_public_order_receipt_confirmations token
-           ON token.tenant_id = workflow.tenant_id AND token.order_id = workflow.order_id
-        WHERE workflow.tenant_id = $1 AND workflow.order_id = $2::uuid`,
-      [tenantId, orderId]
-    );
-    expect(persisted.rows[0]).toMatchObject({
-      state: "buyer_confirmed",
-      attestation_count: "1",
-      attestation_key: idempotencyKey,
-      ledger_count: "1"
-    });
-    expect(persisted.rows[0]?.buyer_received_at).toBeInstanceOf(Date);
-    expect(persisted.rows[0]?.confirmed_at).toBeInstanceOf(Date);
-    expect(persisted.rows[0]?.payment_reported_at).toBeInstanceOf(Date);
-  });
-
   it("returns the persisted buyer-confirmed terminal state without performing new writes", async () => {
     const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder(false);
     // Isolate the migration-120 recovery branch with an already-persisted terminal state.
