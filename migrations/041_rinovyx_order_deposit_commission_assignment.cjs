@@ -551,6 +551,7 @@ exports.up = (pgm) => {
     DECLARE
       submission_row record;
       prior_event text;
+      snapshot_data record;
     BEGIN
       IF p_actor_user_id IS NULL
          OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id
@@ -638,7 +639,7 @@ exports.up = (pgm) => {
       SELECT seller_authorization_id, seller_authorization_version,
              commission_policy_version, category_id, commission_rate_bps,
              commission_basis_minor_units
-        INTO STRICT submission_row
+        INTO STRICT snapshot_data
         FROM public.rinovyx_order_finance_snapshots
        WHERE tenant_id = submission_row.tenant_id AND order_id = submission_row.order_id;
 
@@ -652,12 +653,12 @@ exports.up = (pgm) => {
          'deposit-commission-setoff:' || p_deposit_submission_id::text,
          jsonb_build_object(
            'depositSubmissionId', p_deposit_submission_id::text,
-           'sellerAuthorizationId', submission_row.seller_authorization_id,
-           'sellerAuthorizationVersion', submission_row.seller_authorization_version,
-           'commissionPolicyVersion', submission_row.commission_policy_version,
-           'categoryId', submission_row.category_id,
-           'commissionRateBps', submission_row.commission_rate_bps,
-           'commissionBasisMinorUnits', submission_row.commission_basis_minor_units::text
+           'sellerAuthorizationId', snapshot_data.seller_authorization_id,
+           'sellerAuthorizationVersion', snapshot_data.seller_authorization_version,
+           'commissionPolicyVersion', snapshot_data.commission_policy_version,
+           'categoryId', snapshot_data.category_id,
+           'commissionRateBps', snapshot_data.commission_rate_bps,
+           'commissionBasisMinorUnits', snapshot_data.commission_basis_minor_units::text
          ));
 
       INSERT INTO public.security_audit_events
