@@ -164,3 +164,10 @@ This is an executable accounting foundation, not a completed or externally verif
 The child Draft PR #345 also contains a different migration numbered 121 and implements the superseded explicit-attestation-only policy. It must not be merged or cherry-picked. This integration branch's migration 121 is the accounting implementation described above; reconcile the child PR by porting only any independently valid, non-conflicting pieces after review.
 
 No real payment was sent, no production migration was run, and no merge or deployment was performed. Checkout and all live-money flows remain disabled.
+
+
+### Accounting implementation hardening
+
+- A post-settlement commission reversal stores an immutable `reversal_of_batch_id` link to the original commission-settlement batch; the database verifies tenant, order and currency alignment before it accepts the reversal.
+- The global recovery scan is not exposed to `infinyx_app`. Migration 121 provisions a separate `NOLOGIN`, non-superuser, non-BYPASSRLS `rinovyx_financial_worker` role for a separately credentialed worker. The ordinary delivery worker does not receive cross-tenant finance authority.
+- Normal settlement remains atomic in the database trigger during explicit buyer confirmation or the two-hour deadline worker's `auto_confirmed` transition. If the trigger transaction fails, the workflow transition itself rolls back and the deadline worker can retry the expired transition.
