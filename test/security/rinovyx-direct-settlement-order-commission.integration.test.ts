@@ -429,26 +429,26 @@ postgresDescribe("RINOVYX V1 deposit order PostgreSQL acceptance", () => {
     expect(legacyStatus.body).toEqual({ error: "legacy_buyer_token_flow_not_in_v1" });
 
     const confirm = await request(app)
-      .post(\`/store/orders/\${orderId}/confirm\`)
+      .post(`/store/orders/\${orderId}/confirm`)
       .query({ tenantId })
       .send({ confirmSubtotalOnly: true });
     expect(confirm.status, JSON.stringify(confirm.body)).toBe(409);
     expect(confirm.body).toEqual({ error: "deposit_payment_not_verified" });
 
     const sellerContactAfterBlockedConfirmation = await request(app)
-      .get(\`/store/orders/\${orderId}/buyer-contact\`)
+      .get(`/store/orders/\${orderId}/buyer-contact`)
       .query({ tenantId });
     expect(sellerContactAfterBlockedConfirmation.status).toBe(404);
     expect(sellerContactAfterBlockedConfirmation.body).toEqual({ error: "buyer_contact_not_available" });
 
     const shippingAfterBlockedConfirmation = await request(app)
-      .get(\`/store/orders/\${orderId}/shipping-details\`)
+      .get(`/store/orders/\${orderId}/shipping-details`)
       .query({ tenantId });
     expect(shippingAfterBlockedConfirmation.status).toBe(404);
     expect(shippingAfterBlockedConfirmation.body).toEqual({ error: "buyer_shipping_details_not_available" });
 
     const duplicateCommission = await request(app)
-      .post(\`/commission/orders/\${orderId}/assess\`)
+      .post(`/commission/orders/\${orderId}/assess`)
       .query({ tenantId })
       .send({});
     expect(duplicateCommission.status).toBe(409);
@@ -462,7 +462,7 @@ postgresDescribe("RINOVYX V1 deposit order PostgreSQL acceptance", () => {
       commission_assessments: string;
       financial_snapshots: string;
     }>(
-      \`SELECT orders.status,
+      `SELECT orders.status,
               deposit_snapshot.deposit_minor_units::text AS deposit_minor_units,
               deposit_snapshot.seller_remaining_minor_units::text AS seller_remaining_minor_units,
               (SELECT count(*)::text FROM rinovyx_deposit_ledger_events event
@@ -475,7 +475,7 @@ postgresDescribe("RINOVYX V1 deposit order PostgreSQL acceptance", () => {
          FROM orders
          JOIN rinovyx_deposit_order_snapshots deposit_snapshot
            ON deposit_snapshot.tenant_id = orders.tenant_id AND deposit_snapshot.order_id = orders.order_id
-        WHERE orders.tenant_id = $1 AND orders.order_id = $2::uuid\`,
+        WHERE orders.tenant_id = $1 AND orders.order_id = $2::uuid`,
       [tenantId, orderId]
     );
     expect(persisted.rows).toEqual([{
