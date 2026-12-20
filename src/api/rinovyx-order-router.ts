@@ -747,13 +747,22 @@ export function createRinovyxOrderRouter(
                 [tenantId, orderId]
               );
               if (depositSnapshot[0]) {
+                const sellerRejection = await tx.query<{ event_id: string }>(
+                  `SELECT event_id::text AS event_id
+                     FROM rinovyx_deposit_ledger_events
+                    WHERE tenant_id = $1 AND order_id = $2::uuid
+                      AND event_type = 'seller_rejected'
+                    LIMIT 1`,
+                  [tenantId, orderId]
+                );
+                if (sellerRejection[0]) return "deposit_payment_not_verified" as const;
                 const latestDepositEvent = await tx.query<{ event_type: string }>(
                   `SELECT event_type
                      FROM rinovyx_deposit_ledger_events
                     WHERE tenant_id = $1 AND order_id = $2::uuid
                       AND event_type IN (
                         'payment_reported', 'deposit_verified', 'reconciliation_exception',
-                        'refund_initiated', 'refund_completed', 'seller_rejected'
+                        'refund_initiated', 'refund_completed'
                       )
                     ORDER BY created_at DESC, event_id DESC
                     LIMIT 1`,
