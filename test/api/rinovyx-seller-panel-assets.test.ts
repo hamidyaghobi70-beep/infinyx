@@ -301,6 +301,15 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain("suggestion.externalMessageSent !== false");
     expect(page.text).toContain("این فقط پیش‌نویس است؛ پیام برای مشتری ارسال نشده است.");
     expect(page.text).toContain('assistantRole: "seller"');
+    expect(page.text).toContain("function clearTenantAssistantUi()");
+    expect(page.text).toContain("sellerAssistantConversationId = null");
+    expect(page.text).toContain("rinaConversationId = null");
+    const sellerConversationHandler = page.text.match(/\$\("seller-assistant-form"\)\.addEventListener\("submit", async event => \{[\s\S]*?\n  \}\);\n  let sellerReplySending/);
+    expect(sellerConversationHandler?.[0]).toContain("const generation = requestGeneration;");
+    expect(sellerConversationHandler?.[0]).toContain("generation !== requestGeneration || tenantId !== selectedTenantId");
+    const rinaConversationHandler = page.text.match(/\$\("rina-chat-form"\)\.addEventListener\("submit", async event => \{[\s\S]*?\n  \}\);\n  \$\("logout-action"\)/);
+    expect(rinaConversationHandler?.[0]).toContain("const generation = requestGeneration;");
+    expect(rinaConversationHandler?.[0]).toContain("generation !== requestGeneration || tenantId !== selectedTenantId");
     expect(page.text).toContain('id="marketing-agent"');
     expect(page.text).toContain('href="#marketing-agent"');
     const marketplace = await request(app).get("/marketplace");
