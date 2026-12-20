@@ -350,3 +350,12 @@ input:focus,select:focus,textarea:focus{border-color:#16dcf5!important;box-shado
 .seller-marketplace-entry__link:hover img{filter:brightness(1.035)}
 @media(max-width:600px){.seller-marketplace-entry{margin:20px 0 14px;border-radius:16px}.seller-marketplace-entry__link img{max-height:none}}
 @media(prefers-reduced-motion:reduce){.seller-marketplace-entry__link img{transition:none}}
+
+.seller-marketplace-entry__link{display:flex;align-items:center;gap:20px;padding:18px 22px;min-height:126px;line-height:1.6;color:#fff;text-decoration:none;background:radial-gradient(ellipse at 8% 12%,rgba(22,220,245,.18),transparent 42%),linear-gradient(115deg,rgba(65,34,132,.98),rgba(25,26,83,.98))}
+.seller-marketplace-entry__logo{flex:0 0 72px;width:72px!important;height:72px!important;object-fit:contain;border-radius:50%;box-shadow:0 0 22px rgba(22,220,245,.2)}
+.seller-marketplace-entry__copy{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.seller-marketplace-entry__copy strong{font-size:clamp(18px,2.4vw,24px);font-weight:850;color:#fff}
+.seller-marketplace-entry__copy>span:not(.seller-marketplace-entry__cta){color:#e6dcff;font-size:14px}
+.seller-marketplace-entry__cta{display:inline-flex;align-items:center;gap:9px;margin-top:7px;padding:7px 14px;border:1px solid rgba(255,255,255,.3);border-radius:999px;background:linear-gradient(100deg,#813fe0,#bd3ca9 65%,#287fe8);color:#fff;font-size:13px;font-weight:800}
+.seller-marketplace-entry__link:hover .seller-marketplace-entry__cta{filter:brightness(1.12)}
+@media(max-width:600px){.seller-marketplace-entry__link{gap:14px;padding:15px}.seller-marketplace-entry__logo{flex-basis:58px;width:58px!important;height:58px!important}.seller-marketplace-entry__copy>span:not(.seller-marketplace-entry__cta){font-size:12px}}
