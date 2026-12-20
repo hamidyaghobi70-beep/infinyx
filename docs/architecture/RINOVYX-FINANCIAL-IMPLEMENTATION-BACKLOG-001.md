@@ -1,3 +1,5 @@
+> **HISTORICAL IMPLEMENTATION BACKLOG — POLICY BASELINE SUPERSEDED FOR CURRENT V1 (2026-12-20).** The DEC-FIN-01/02/04/05/09 decisions recorded below belong to an earlier commercial model (campaign-only attribution, net-after-discount basis, per-store rates, subscription trial and 24-hour seller remittance). Do not implement those conflicting policies for current V1. Current policy is defined by `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md` and the canonical decision register. Technical patterns that remain compatible (append-only ledger, idempotency, tenant isolation, UNKNOWN_OUTCOME and reconciliation) may be reused after review.
+
 # RINOVYX Financial Implementation Backlog
 **ID:** RINOVYX-FIN-BACKLOG-001 | **Revision:** R0.1.0
 **Status:** DRAFT — NOT APPROVED FOR IMPLEMENTATION
