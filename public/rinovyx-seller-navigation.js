@@ -139,15 +139,81 @@
   const depositTermsLink = create("a");
   depositTermsLink.href = "#seller-deposit-terms";
   depositTermsLink.append(create("span", "nav-icon", "٪"), document.createTextNode("قرارداد و کارمزد"));
+
+  const receivingSection = create("section", "seller-receiving-details");
+  receivingSection.id = "seller-receiving-details";
+  receivingSection.setAttribute("aria-labelledby", "seller-receiving-details-title");
+  const receivingHead = create("div", "section-head");
+  const receivingTitle = create("h2", "", "روش دریافت باقی‌مانده مبلغ سفارش");
+  receivingTitle.id = "seller-receiving-details-title";
+  receivingHead.append(receivingTitle, create("span", "", "پرداخت مستقیم ۹۳٪ هنگام تحویل"));
+  const receivingPanel = create("article", "panel");
+  receivingPanel.append(create("p", "panel-sub",
+    "در نسخه اول، خریدار ۷٪ بیعانه را به رینوویکس می‌پردازد و ۹۳٪ باقی‌مانده را مستقیماً هنگام تحویل به فروشنده پرداخت می‌کند. این بخش فقط روش دریافت مستقیم فروشنده را ثبت می‌کند؛ کیف پول یا انتقال بانکی خودکار وجود ندارد."));
+  const receivingForm = create("form", "mvp-form");
+  receivingForm.id = "seller-receiving-details-form";
+  const methodLabel = create("label", "", "روش دریافت");
+  const methodSelect = create("select");
+  methodSelect.name = "method";
+  for (const [value, label] of [
+    ["cash_on_handoff", "نقدی هنگام تحویل"],
+    ["card_to_card", "کارت‌به‌کارت"],
+    ["iban_transfer", "واریز به شماره شبا"]
+  ]) {
+    const option = create("option", "", label);
+    option.value = value;
+    methodSelect.append(option);
+  }
+  methodLabel.append(methodSelect);
+  const holderLabel = create("label", "", "نام صاحب حساب");
+  const holderInput = create("input");
+  holderInput.name = "accountHolderName";
+  holderInput.type = "text";
+  holderInput.maxLength = 160;
+  holderInput.autocomplete = "off";
+  holderLabel.append(holderInput);
+  const cardLabel = create("label", "", "شماره کارت ۱۶ رقمی");
+  const cardInput = create("input");
+  cardInput.name = "cardNumber";
+  cardInput.inputMode = "numeric";
+  cardInput.autocomplete = "off";
+  cardInput.maxLength = 32;
+  cardLabel.append(cardInput);
+  const ibanLabel = create("label", "", "شماره شبا (IR و ۲۴ رقم)");
+  const ibanInput = create("input");
+  ibanInput.name = "iban";
+  ibanInput.autocomplete = "off";
+  ibanInput.maxLength = 32;
+  ibanLabel.append(ibanInput);
+  const receivingHint = create("p", "mvp-hint",
+    "اطلاعات بانکی به‌صورت رمزنگاری‌شده نگهداری می‌شود و در پنل فقط چهار رقم پایانی نمایش داده خواهد شد. برای تغییر اطلاعات بانکی باید مقدار جدید را دوباره وارد کنید.");
+  const receivingActions = create("div", "wide");
+  const receivingSave = create("button", "action-button", "ذخیره روش دریافت");
+  receivingSave.type = "submit";
+  const receivingStatus = create("p", "form-status", "برای مشاهده وضعیت، ابتدا یک فروشگاه انتخاب کنید.");
+  receivingStatus.id = "seller-receiving-details-status";
+  receivingStatus.setAttribute("role", "status");
+  receivingActions.append(receivingSave, receivingStatus);
+  receivingForm.append(methodLabel, holderLabel, cardLabel, ibanLabel, receivingHint, receivingActions);
+  receivingPanel.append(receivingForm);
+  receivingSection.append(receivingHead, receivingPanel);
+  const termsSection = document.getElementById("seller-deposit-terms");
+  if (termsSection?.parentNode) termsSection.insertAdjacentElement("afterend", receivingSection);
+  else if (main) main.append(receivingSection);
+  const receivingLink = create("a");
+  receivingLink.href = "#seller-receiving-details";
+  receivingLink.append(create("span", "nav-icon", "٪"), document.createTextNode("روش دریافت وجه"));
+
   const groups = [
     { title: "نمای کلی", links: ["#overview"] },
     { title: "مدیریت فروشگاه", links: ["#storefront-management", "#product-workflow", "#order-workflow", "#customer-workflow", "#followup-workflow"] },
     { title: "رشد کسب‌وکار", links: ["#marketing-agent", "#growth-engine"] },
-    { title: "مالی", links: ["#commission-workflow", "#seller-deposit-terms"] },
+    { title: "مالی", links: ["#commission-workflow", "#seller-deposit-terms", "#seller-receiving-details"] },
     { title: "حساب و دسترسی", links: ["#seller-account-settings"] }
   ];
   const existing = new Map(Array.from(nav.querySelectorAll("a[href^='#']")).map(link => [link.getAttribute("href"), link]));
   existing.set("#seller-deposit-terms", depositTermsLink);
+  existing.set("#seller-receiving-details", receivingLink);
   for (const link of existing.values()) link.remove();
   for (const group of groups) {
     const links = group.links.map(href => existing.get(href)).filter(Boolean);
@@ -233,6 +299,12 @@
   const profileStatus = document.getElementById("seller-profile-status");
   const membersList = document.getElementById("seller-members-list");
   const membersStatus = document.getElementById("seller-members-status");
+  const receivingForm = document.getElementById("seller-receiving-details-form");
+  const receivingStatus = document.getElementById("seller-receiving-details-status");
+  const receivingMethod = receivingForm?.elements.namedItem("method");
+  const receivingHolder = receivingForm?.elements.namedItem("accountHolderName");
+  const receivingCard = receivingForm?.elements.namedItem("cardNumber");
+  const receivingIban = receivingForm?.elements.namedItem("iban");
   let activeTenantId = null;
   let settingsGeneration = 0;
   let csrfToken = null;
@@ -311,6 +383,32 @@
         ? "برای مشاهده قرارداد، وارد حساب فروشندگی شوید."
         : "نسخه جاری قرارداد دریافت نشد؛ بعداً دوباره تلاش کنید.", "error");
     });
+    if (receivingForm) {
+      receivingForm.reset();
+      receivingForm.querySelectorAll("input,select").forEach(control => { control.disabled = true; });
+      const save = receivingForm.querySelector("button[type=submit]");
+      if (save) save.disabled = true;
+      setStatus(receivingStatus, "در حال دریافت روش ثبت‌شده…");
+      void settingsRequest(tenantPath("/store/receiving-details")).then(result => {
+        if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
+        if (result?.configured && result.details) {
+          receivingMethod.value = result.details.method;
+          setStatus(receivingStatus, result.details.method === "card_to_card"
+            ? "روش کارت‌به‌کارت ثبت شده است؛ شماره کارت ثبت‌شده با چهار رقم پایانی " + result.details.cardLastFour + " مشخص می‌شود."
+            : result.details.method === "iban_transfer"
+              ? "روش واریز به شبا ثبت شده است؛ چهار رقم پایانی شبا " + result.details.ibanLastFour + " است."
+              : "روش دریافت نقدی هنگام تحویل ثبت شده است.");
+        } else {
+          setStatus(receivingStatus, "هنوز روش دریافت وجهی ثبت نشده است.");
+        }
+        receivingForm.querySelectorAll("input,select").forEach(control => { control.disabled = !canManageSettings; });
+        receivingMethod.dispatchEvent(new Event("change"));
+        const save = receivingForm.querySelector("button[type=submit]");
+        if (save) save.disabled = !canManageSettings;
+      }).catch(() => {
+        if (generation === settingsGeneration && activeTenantId === tenantId) setStatus(receivingStatus, "وضعیت روش دریافت بارگذاری نشد؛ بعداً دوباره تلاش کنید.", "error");
+      });
+    }
     const canManageSettings = hasWorkspaceCapability("canManageStoreSettings");
     const canReadMembers = hasWorkspaceCapability("canReadMembers");
     const canManageMembers = hasWorkspaceCapability("canManageMembers");
@@ -405,6 +503,64 @@
       membersList.append(row);
     }
   }
+
+  const updateReceivingFields = () => {
+    const method = receivingMethod?.value;
+    const bankMethod = method === "card_to_card" || method === "iban_transfer";
+    if (receivingHolder) {
+      receivingHolder.closest("label").hidden = !bankMethod;
+      receivingHolder.required = bankMethod;
+      if (!bankMethod) receivingHolder.value = "";
+    }
+    if (receivingCard) {
+      receivingCard.closest("label").hidden = method !== "card_to_card";
+      receivingCard.required = method === "card_to_card";
+      if (method !== "card_to_card") receivingCard.value = "";
+    }
+    if (receivingIban) {
+      receivingIban.closest("label").hidden = method !== "iban_transfer";
+      receivingIban.required = method === "iban_transfer";
+      if (method !== "iban_transfer") receivingIban.value = "";
+    }
+  };
+  receivingMethod?.addEventListener("change", updateReceivingFields);
+  updateReceivingFields();
+  receivingForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!activeTenantId || !hasWorkspaceCapability("canManageStoreSettings")) return;
+    const tenantId = activeTenantId;
+    const generation = settingsGeneration;
+    const button = receivingForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    setStatus(receivingStatus, "در حال ذخیره امن اطلاعات…");
+    const method = receivingMethod.value;
+    const body = { method };
+    if (method !== "cash_on_handoff") {
+      body.accountHolderName = valueOf(receivingForm, "accountHolderName");
+      if (method === "card_to_card") body.cardNumber = valueOf(receivingForm, "cardNumber");
+      if (method === "iban_transfer") body.iban = valueOf(receivingForm, "iban");
+    }
+    try {
+      const result = await settingsRequest("/store/receiving-details?tenantId=" + encodeURIComponent(tenantId), "PATCH", body);
+      if (generation === settingsGeneration && activeTenantId === tenantId) {
+        receivingForm.reset();
+        updateReceivingFields();
+        setStatus(receivingStatus, result.method === "card_to_card"
+          ? "اطلاعات کارت به‌صورت رمزنگاری‌شده ذخیره شد؛ چهار رقم پایانی: " + result.cardLastFour
+          : result.method === "iban_transfer"
+            ? "اطلاعات شبا به‌صورت رمزنگاری‌شده ذخیره شد؛ چهار رقم پایانی: " + result.ibanLastFour
+            : "روش دریافت نقدی هنگام تحویل ذخیره شد.", "success");
+      }
+    } catch (error) {
+      const message = error?.message === "receiving_details_encryption_unavailable"
+        ? "ذخیره امن فعلاً فعال نیست؛ کلید رمزنگاری محیط سرویس پیکربندی نشده است."
+        : error?.message === "tenant_not_found" ? "دسترسی به این فروشگاه تأیید نشد."
+          : "اطلاعات معتبر نیست یا ذخیره انجام نشد؛ شماره کارت و شبا را بررسی کنید.";
+      if (generation === settingsGeneration && activeTenantId === tenantId) setStatus(receivingStatus, message, "error");
+    } finally {
+      if (generation === settingsGeneration && activeTenantId === tenantId) button.disabled = !hasWorkspaceCapability("canManageStoreSettings");
+    }
+  });
   profileForm?.addEventListener("submit", async event => {
     event.preventDefault();
     if (!activeTenantId || !hasWorkspaceCapability("canManageStoreSettings")) return;
