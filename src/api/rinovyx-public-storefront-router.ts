@@ -379,6 +379,9 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         pendingIdempotencyKey=null;
         var currencyLabel=result.data.currencyCode==="IRR"?"ریال":result.data.currencyCode; var rateSummary=Array.isArray(result.data.depositLines)?result.data.depositLines.map(function(line){return String(line.productName||"کالا")+" ("+(Number(line.rateBps)/100).toLocaleString("fa-IR")+"٪)";}).join("، "):""; orderMessage.textContent="سفارش و محاسبه مبلغ ثبت شد، اما پرداخت هنوز فعال نیست. کد پیگیری: "+result.data.orderId+". "+(rateSummary?"نرخ توافقی: "+rateSummary+". ":"")+"مبلغ کل کالا: "+Number(result.data.productTotalMinorUnits).toLocaleString("fa-IR")+" "+currencyLabel+"؛ بیعانه ثبت سفارش: "+Number(result.data.depositMinorUnits).toLocaleString("fa-IR")+" "+currencyLabel+"؛ باقی مبلغ که هنگام تحویل مستقیم به فروشنده پرداخت می‌شود: "+Number(result.data.sellerRemainingMinorUnits).toLocaleString("fa-IR")+" "+currencyLabel+". فعلاً هیچ وجهی واریز نکنید.";
         orderForm.reset();
+        Array.prototype.forEach.call(document.querySelectorAll(".order-product"),function(input){input.checked=false;});
+        Array.prototype.forEach.call(document.querySelectorAll(".order-quantity"),function(input){input.value="1";});
+        refreshDepositQuote();
       }).catch(function(){
         orderMessage.textContent="ارتباط برقرار نشد. دوباره تلاش کنید؛ ثبت تکراری با همان کلید جلوگیری می‌شود.";
       });
