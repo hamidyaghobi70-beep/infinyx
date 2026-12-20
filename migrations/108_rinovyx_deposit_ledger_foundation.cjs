@@ -722,6 +722,13 @@ exports.up = pgm => {
           RAISE EXCEPTION 'Delivery requires an active seller-accepted order with a refundable deposit balance' USING ERRCODE = '23514';
         END IF;
       ELSIF NEW.event_type = 'refund_initiated' THEN
+        IF EXISTS (
+          SELECT 1 FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+             AND event_type = 'platform_share_recognized'
+        ) THEN
+          RAISE EXCEPTION 'Post-recognition refunds require the commission reversal workflow, which is not enabled in V1' USING ERRCODE = '23514';
+        END IF;
         IF NOT EXISTS (
           SELECT 1 FROM public.rinovyx_deposit_ledger_events
            WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
