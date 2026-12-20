@@ -36,7 +36,7 @@ See [RINOVYX V1 External Connection & Readiness Matrix](RINOVYX-V1-EXTERNAL-CONN
 | 1 | Identity and account lifecycle | Staging OIDC provider/client, callback, login, session, CSRF, logout/revocation, recovery, tenant switch; real staging E2E | BFF login/session/logout code present; seller UI logout wired with CSRF and browser coverage added; exact-head CI and Browser E2E green; live environment unverified |
 | 2 | Seller workspace | Reconcile PR #238 changes against current API/UI; settings, member permissions, dashboard, customers, orders, reports; tenant-isolation and browser tests | Current base is newer than PR #238; selected safeguards ported (browser timezone default, safe role/status labels, Escape/focus behavior); remaining PR #238 changes require selective review |
 | 3 | Public marketplace | Catalogue, shop/product routes, search/filter/pagination, empty/error/retry states, responsive and accessibility checks | Existing candidate; revalidate after assembly |
-| 4 | Reviews and trust | Public/seller/moderation UI and safe API integration; migration graph reconciliation; end-to-end moderation and trust tests | Blocked on migration and Core review |
+| 4 | Reviews and trust | Port PR #332 review, moderation and payment-attestation work after migration graph reconciliation; add end-to-end moderation, tenant-isolation and financial regression tests | Blocked on migration reconciliation and integrated acceptance |
 | 5 | Storage and media | Select approved private object-storage provider, configure secrets/bucket/policies, upload quarantine/scanning/access tests | Provider decision/configuration absent |
 | 6 | Assistants and growth | Verify real provider adapters, quotas, tenant scoping, failure behavior, and UI/API contracts | Partial; provider/runtime evidence required |
 | 7 | Runtime and operations | Staging DB, OIDC, encryption/rate-limit keys, HTTPS origin/callback, secrets, migrations, observability, backup/restore | Configuration and rehearsal unverified |
@@ -52,10 +52,10 @@ See [RINOVYX V1 External Connection & Readiness Matrix](RINOVYX-V1-EXTERNAL-CONN
 
 ## Immediate next actions
 
-1. Reconcile seller-panel, assistant, Core Engine and financial/order changes from PRs #238 and #337 file-by-file; do not merge divergent history or Core-owned business logic.
+1. Reconcile seller-panel, assistant, Core Engine and financial/order changes from PRs #238 and #337 file-by-file; preserve the current candidate's canonical contracts and port only compatible changes with tests.
 2. Build one browser acceptance path across authenticated seller workspace, store publication, public marketplace and buyer discovery.
 3. Complete secret-safe staging provisioning and validate PostgreSQL, OIDC, wildcard DNS/TLS, private object storage and observability against the external connection matrix.
-4. Reconcile review/trust migration dependencies against the candidate's existing migration sequence; run historical-upgrade and rollback-safety checks before integration.
+4. Port PR #332's six review migrations (105–110) into the current 105–114 sequence only after dependency, function-replacement, permission and historical-upgrade analysis; assign new ordered migration IDs and add PostgreSQL upgrade, rollback-safety, RLS and financial regression coverage.
 5. Keep live payment, refund, settlement, public checkout activation and production release blocked until legal/banking approval, full Core and financial acceptance, staging acceptance and explicit founder authorization.
 
 ## Release rule
