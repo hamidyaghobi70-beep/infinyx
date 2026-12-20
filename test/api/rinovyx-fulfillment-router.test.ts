@@ -226,10 +226,17 @@ describe("RINOVYX seller fulfilment API", () => {
     expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
   });
 
-  it("records a seller delivery notice only through the authorized tenant boundary", async () => {
+  it("delegates seller delivery notice to the lifecycle-owned Core capability inside the authorized tenant transaction", async () => {
     const { pool, calls } = createFulfillmentPool();
-    const app = await authenticatedApp(pool);
     const orderId = "00000000-0000-4000-8000-000000000050";
+    const recordDeliveryNotice = vi.fn(async (_tx: unknown, principal: unknown, requestedOrderId: string, key: string) => {
+      expect((principal as { userId: string }).userId).toBe("00000000-0000-4000-8000-000000000001");
+      expect(requestedOrderId).toBe(orderId);
+      expect(key).toBe("delivery-notice-key-0001");
+      return { status: "awaiting_buyer" as const, replayed: false, deadlineAt: "2026-12-20T20:00:00.000Z" };
+    });
+    const capability = { recordDeliveryNotice } as unknown as RinovyxOrderFulfillmentCapabilityPort;
+    const app = await authenticatedApp(pool, undefined, capability);
     const response = await request(app)
       .post(`/store/orders/${orderId}/delivery-notice`)
       .query({ tenantId: "tenant-a" })
@@ -237,10 +244,22 @@ describe("RINOVYX seller fulfilment API", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.status).toBe("awaiting_buyer");
+    expect(recordDeliveryNotice).toHaveBeenCalledOnce();
     expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
-    const command = calls.find(call => call.sql.includes("rinovyx_record_delivery_notice"));
-    expect(command?.values).toEqual([orderId, "delivery-notice-key-0001"]);
+    expect(calls.some(call => call.sql.includes("rinovyx_record_delivery_notice"))).toBe(false);
     expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
+  it("fails closed when the lifecycle-owned Core capability is unavailable for a delivery notice", async () => {
+    const { pool, calls } = createFulfillmentPool();
+    const app = await authenticatedApp(pool);
+    const response = await request(app)
+      .post("/store/orders/00000000-0000-4000-8000-000000000050/delivery-notice")
+      .query({ tenantId: "tenant-a" })
+      .send({ idempotencyKey: "delivery-notice-key-0001" });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_fulfillment_core_unavailable" });
+    expect(calls.some(call => call.sql.includes("rinovyx_record_delivery_notice"))).toBe(false);
   });
 
   it("rejects malformed seller delivery notice requests before database access", async () => {
