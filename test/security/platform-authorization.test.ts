@@ -69,7 +69,7 @@ describe("platform authorization policy", () => {
     });
     expect(query).toHaveBeenCalledTimes(1);
     expect(query.mock.calls[0]?.[0]).toContain("platform_check_permission");
-    expect(query.mock.calls[0]?.[1]).toEqual([USER_ID, "platform.customer.case.read"]);
+    expect(query.mock.calls[0]?.[1]).toEqual([USER_ID, "platform.purchase.notification.read"]);
   });
 
   it("distinguishes inactive staff from a missing permission", async () => {
