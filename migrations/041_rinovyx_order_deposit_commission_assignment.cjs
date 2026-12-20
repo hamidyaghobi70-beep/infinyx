@@ -160,7 +160,7 @@ exports.up = (pgm) => {
       ),
       CONSTRAINT rinovyx_order_finance_event_metadata CHECK (jsonb_typeof(metadata) = 'object'),
       CONSTRAINT rinovyx_order_finance_event_actor CHECK (
-        event_type NOT IN ('deposit_manually_verified','deposit_manually_rejected',
+        event_type NOT IN ('deposit_submission_recorded','deposit_manually_verified','deposit_manually_rejected',
           'seller_commission_setoff_recorded','seller_direct_balance_reported_received',
           'financial_adjustment_recorded') OR actor_user_id IS NOT NULL
       )
@@ -206,7 +206,7 @@ exports.up = (pgm) => {
           'CREATE POLICY %I ON %I USING (tenant_id = current_setting(''app.tenant_id'', true)) WITH CHECK (tenant_id = current_setting(''app.tenant_id'', true))',
           table_name || '_tenant_scope', table_name
         );
-        EXECUTE format('REVOKE ALL ON %I FROM PUBLIC', table_name);
+        EXECUTE format('REVOKE ALL ON %I FROM PUBLIC, infinyx_app', table_name);
       END LOOP;
     END;
     $rls$;
