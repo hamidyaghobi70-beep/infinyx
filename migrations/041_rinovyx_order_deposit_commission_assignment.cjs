@@ -11,6 +11,7 @@ exports.up = (pgm) => {
       seller_direct_balance_minor_units bigint NOT NULL,
       commission_basis_minor_units bigint NOT NULL,
       commission_rate_bps integer NOT NULL,
+      category_id varchar(80) NOT NULL,
       currency_code varchar(3) NOT NULL,
       currency_minor_unit_exponent smallint NOT NULL,
       seller_authorization_id varchar(120) NOT NULL,
@@ -42,9 +43,33 @@ exports.up = (pgm) => {
       CONSTRAINT rinovyx_order_finance_versions CHECK (
         seller_authorization_id <> '' AND seller_authorization_version <> ''
         AND commission_policy_version <> '' AND deposit_terms_version <> ''
-        AND attribution_reference <> '' AND calculation_version <> ''
+        AND attribution_reference <> '' AND calculation_version <> '' AND category_id <> ''
       )
     );
+
+    CREATE FUNCTION validate_rinovyx_order_finance_snapshot()
+    RETURNS trigger LANGUAGE plpgsql AS $function$
+    DECLARE order_row record;
+    BEGIN
+      SELECT status, total_minor_units, currency_code, currency_minor_unit_exponent
+        INTO order_row
+        FROM orders
+       WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+       FOR UPDATE;
+      IF NOT FOUND OR order_row.status <> 'confirmed' THEN
+        RAISE EXCEPTION 'Finance snapshot requires a confirmed order';
+      END IF;
+      IF NEW.gross_total_minor_units::numeric <> order_row.total_minor_units::numeric
+         OR NEW.currency_code <> order_row.currency_code
+         OR NEW.currency_minor_unit_exponent <> order_row.currency_minor_unit_exponent THEN
+        RAISE EXCEPTION 'Finance snapshot must match confirmed order total and currency';
+      END IF;
+      RETURN NEW;
+    END;
+    $function$;
+    CREATE TRIGGER rinovyx_order_finance_snapshot_validate
+      BEFORE INSERT ON rinovyx_order_finance_snapshots
+      FOR EACH ROW EXECUTE FUNCTION validate_rinovyx_order_finance_snapshot();
 
     CREATE FUNCTION reject_rinovyx_order_finance_snapshot_mutation()
     RETURNS trigger LANGUAGE plpgsql AS $function$
@@ -73,6 +98,35 @@ exports.up = (pgm) => {
       CONSTRAINT rinovyx_deposit_submission_currency CHECK (currency_code ~ '^[A-Z]{3}$'),
       CONSTRAINT rinovyx_deposit_submission_idempotency UNIQUE (tenant_id, idempotency_key)
     );
+
+    CREATE FUNCTION validate_rinovyx_deposit_submission()
+    RETURNS trigger LANGUAGE plpgsql AS $function$
+    DECLARE snapshot_row record;
+    BEGIN
+      SELECT deposit_minor_units, currency_code
+        INTO snapshot_row
+        FROM rinovyx_order_finance_snapshots
+       WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id;
+      IF NOT FOUND OR NEW.amount_minor_units::numeric <> snapshot_row.deposit_minor_units::numeric
+         OR NEW.currency_code <> snapshot_row.currency_code THEN
+        RAISE EXCEPTION 'Deposit submission must exactly match the approved order deposit snapshot';
+      END IF;
+      RETURN NEW;
+    END;
+    $function$;
+    CREATE TRIGGER rinovyx_deposit_submission_validate
+      BEFORE INSERT ON rinovyx_order_deposit_submissions
+      FOR EACH ROW EXECUTE FUNCTION validate_rinovyx_deposit_submission();
+
+    CREATE FUNCTION reject_rinovyx_deposit_submission_mutation()
+    RETURNS trigger LANGUAGE plpgsql AS $function$
+    BEGIN
+      RAISE EXCEPTION 'RINOVYX deposit submissions are immutable evidence';
+    END;
+    $function$;
+    CREATE TRIGGER rinovyx_deposit_submissions_immutable
+      BEFORE UPDATE OR DELETE ON rinovyx_order_deposit_submissions
+      FOR EACH ROW EXECUTE FUNCTION reject_rinovyx_deposit_submission_mutation();
 
     CREATE TABLE rinovyx_order_finance_events (
       finance_event_id uuid PRIMARY KEY,
@@ -104,8 +158,29 @@ exports.up = (pgm) => {
       CONSTRAINT rinovyx_order_finance_event_currency CHECK (
         currency_code IS NULL OR currency_code ~ '^[A-Z]{3}$'
       ),
-      CONSTRAINT rinovyx_order_finance_event_metadata CHECK (jsonb_typeof(metadata) = 'object')
+      CONSTRAINT rinovyx_order_finance_event_metadata CHECK (jsonb_typeof(metadata) = 'object'),
+      CONSTRAINT rinovyx_order_finance_event_actor CHECK (
+        event_type NOT IN ('deposit_manually_verified','deposit_manually_rejected',
+          'seller_commission_setoff_recorded','seller_direct_balance_reported_received',
+          'financial_adjustment_recorded') OR actor_user_id IS NOT NULL
+      )
     );
+
+    CREATE FUNCTION validate_rinovyx_order_finance_event()
+    RETURNS trigger LANGUAGE plpgsql AS $function$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM rinovyx_order_finance_snapshots
+         WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+      ) THEN
+        RAISE EXCEPTION 'Finance event requires an approved immutable order finance snapshot';
+      END IF;
+      RETURN NEW;
+    END;
+    $function$;
+    CREATE TRIGGER rinovyx_order_finance_event_validate
+      BEFORE INSERT ON rinovyx_order_finance_events
+      FOR EACH ROW EXECUTE FUNCTION validate_rinovyx_order_finance_event();
 
     CREATE FUNCTION reject_rinovyx_order_finance_event_mutation()
     RETURNS trigger LANGUAGE plpgsql AS $function$
@@ -136,7 +211,11 @@ exports.up = (pgm) => {
     END;
     $rls$;
 
+    REVOKE ALL ON FUNCTION validate_rinovyx_order_finance_snapshot() FROM PUBLIC;
     REVOKE ALL ON FUNCTION reject_rinovyx_order_finance_snapshot_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION validate_rinovyx_deposit_submission() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION reject_rinovyx_deposit_submission_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION validate_rinovyx_order_finance_event() FROM PUBLIC;
     REVOKE ALL ON FUNCTION reject_rinovyx_order_finance_event_mutation() FROM PUBLIC;
 
     CREATE INDEX rinovyx_order_finance_events_order_idx
