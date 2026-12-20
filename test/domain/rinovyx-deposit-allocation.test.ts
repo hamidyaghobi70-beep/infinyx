@@ -45,6 +45,20 @@ describe("RINOVYX deposit allocation domain", () => {
     expect(result.categoryAllocations.map(item => item.commissionMinorUnits)).toEqual(["1000", "1500"]);
   });
 
+  it("keeps the approved commission basis independent from buyer discounts", () => {
+    const result = calculateDepositAllocation({
+      ...valid,
+      orderTotalMinorUnits: "9000",
+      categoryAllocations: [{
+        categoryId: "home_goods",
+        commissionBasisMinorUnits: "10000",
+        commissionRateBps: 500
+      }]
+    });
+    expect(result.depositMinorUnits).toBe("500");
+    expect(result.sellerDirectBalanceMinorUnits).toBe("8500");
+  });
+
   it("uses deterministic integer half-up rounding per category", () => {
     const result = calculateDepositAllocation({
       ...valid,
