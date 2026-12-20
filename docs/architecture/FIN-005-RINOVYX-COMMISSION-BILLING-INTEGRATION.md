@@ -1,4 +1,7 @@
 # FIN-005 — Commission Billing Integration
+
+> **SUPERSEDED FOR V1 (2026-12-20).** This draft describes seller-paid commission billing after a sale. V1 instead collects a 7% buyer deposit to RINOVYX and applies it to the seller's 7% commission only after delivery and buyer receipt confirmation. Do not implement seller remittance, invoicing or payment-attempt flows from this design for V1.
+
 **ID:** RINOVYX-FIN-005 | **Revision:** R0.1.0 | **Status:** DRAFT — DESIGN ONLY — RELEASE HOLD
 
 ## Purpose
