@@ -82,6 +82,27 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     }
   });
 
+  it("exposes published contract text read-only and does not let the app publish terms", async () => {
+    const result = await admin.query<{
+      can_select: boolean;
+      can_insert: boolean;
+      can_update: boolean;
+      can_delete: boolean;
+    }>(
+      `SELECT has_table_privilege($1, 'public.rinovyx_deposit_contract_versions', 'SELECT') AS can_select,
+              has_table_privilege($1, 'public.rinovyx_deposit_contract_versions', 'INSERT') AS can_insert,
+              has_table_privilege($1, 'public.rinovyx_deposit_contract_versions', 'UPDATE') AS can_update,
+              has_table_privilege($1, 'public.rinovyx_deposit_contract_versions', 'DELETE') AS can_delete`,
+      [role]
+    );
+    expect(result.rows[0]).toEqual({
+      can_select: true,
+      can_insert: false,
+      can_update: false,
+      can_delete: false
+    });
+  });
+
   it("installs database-enforced append-only and uniqueness guards", async () => {
     const result = await admin.query<{ indexname: string }>(
       `SELECT indexname
