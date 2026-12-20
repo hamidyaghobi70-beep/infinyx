@@ -38,4 +38,13 @@ describe("RINOVYX buyer delivery-confirmation token migration 115", () => {
     expect(sql).toContain("confirmation.token_hash = requested_token_hash");
     expect(sql).toContain("COALESCE(issued, false)");
   });
+
+  it("removes only the issuance function on rollback and preserves historical buyer evidence", () => {
+    const statements: string[] = [];
+    migration.down({ sql: (statement: string) => statements.push(statement) });
+    const sql = statements.join("\\n");
+    expect(sql).toContain("DROP FUNCTION IF EXISTS public.rinovyx_issue_buyer_delivery_confirmation");
+    expect(sql).not.toContain("DROP TABLE");
+    expect(sql).not.toContain("DELETE FROM public.rinovyx_public_order_receipt_confirmations");
+  });
 });
