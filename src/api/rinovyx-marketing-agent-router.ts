@@ -37,19 +37,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const CHANNELS = new Set<RinovyxMarketingChannel>(["instagram", "website", "referral", "offline"]);
 
 const PRODUCT_CATEGORY_LABELS: Readonly<Record<string, string>> = {
-  jewelry_accessories: "زیورآلات و اکسسوری",
-  apparel: "پوشاک",
-  bags_shoes: "کیف و کفش",
   apparel_bags_shoes: "پوشاک، کیف و کفش",
-  decor_handicrafts_art: "دکوراسیون و صنایع دستی",
-  cosmetics_personal_care: "آرایشی و مراقبت شخصی",
-  home_kitchen: "خانه و آشپزخانه",
-  furniture_large_appliances: "مبلمان و لوازم خانگی بزرگ",
-  toys_children: "اسباب‌بازی و محصولات کودک",
-  books_stationery_cultural: "کتاب و نوشت‌افزار",
-  food_home_made: "مواد غذایی و خوراکی خانگی",
-  tools_equipment_parts: "ابزار و قطعات",
-  mobile_computer_electronics: "موبایل، کامپیوتر و لوازم الکترونیکی"
+  jewelry_accessories: "زیورآلات و اکسسوری",
+  home_kitchen_decor: "خانه، آشپزخانه و دکوراسیون",
+  handicrafts_art: "صنایع‌دستی و محصولات هنری",
+  beauty_personal_care: "زیبایی و مراقبت شخصی",
+  food_grocery: "خوراکی و محصولات غذایی",
+  toys_children: "کودک، اسباب‌بازی و سرگرمی",
+  books_stationery: "کتاب، نوشت‌افزار و لوازم تحریر"
 };
 
 function productCategoryLabel(categoryCode: string | null): string | null {
