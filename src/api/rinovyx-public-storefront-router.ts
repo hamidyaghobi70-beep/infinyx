@@ -141,10 +141,9 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       }
     }
   }
-  // Token-protected public endpoints get tighter per-IP budgets than the
-  // general API ceiling. A shared store is required when running multiple
-  // application instances; the in-memory limiter is for the single-instance
-  // private pilot and fails closed at the route boundary.
+  // Public endpoint budgets use distinct shared-store namespaces in the
+  // production composition. The in-memory fallback is only for isolated
+  // local/test composition; multi-instance deployments must supply a shared store.
   const orderStatusRateLimit = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 10,
