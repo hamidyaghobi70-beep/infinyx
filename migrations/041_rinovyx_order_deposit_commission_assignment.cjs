@@ -120,9 +120,6 @@ exports.up = (pgm) => {
       gross_total_minor_units bigint NOT NULL,
       deposit_minor_units bigint NOT NULL,
       seller_direct_balance_minor_units bigint NOT NULL,
-      commission_basis_minor_units bigint NOT NULL,
-      commission_rate_bps integer NOT NULL,
-      category_id varchar(80) NOT NULL,
       currency_code varchar(3) NOT NULL,
       currency_minor_unit_exponent smallint NOT NULL,
       seller_authorization_id varchar(120) NOT NULL,
@@ -139,9 +136,6 @@ exports.up = (pgm) => {
         FOREIGN KEY (tenant_id, seller_authorization_id, seller_authorization_version)
         REFERENCES rinovyx_seller_commission_authorizations
           (tenant_id, seller_authorization_id, seller_authorization_version) ON DELETE RESTRICT,
-      CONSTRAINT rinovyx_order_finance_commission_rate_fk
-        FOREIGN KEY (commission_policy_version, category_id, commission_rate_bps)
-        REFERENCES rinovyx_commission_policy_rates(policy_version, category_id, rate_bps) ON DELETE RESTRICT,
       CONSTRAINT rinovyx_order_finance_deposit_terms_fk
         FOREIGN KEY (deposit_terms_version)
         REFERENCES rinovyx_buyer_deposit_terms(terms_version) ON DELETE RESTRICT,
@@ -154,14 +148,9 @@ exports.up = (pgm) => {
         gross_total_minor_units > 0
         AND deposit_minor_units > 0
         AND seller_direct_balance_minor_units > 0
-        AND commission_basis_minor_units > 0
-        AND commission_basis_minor_units <= gross_total_minor_units
         AND gross_total_minor_units::numeric =
           deposit_minor_units::numeric + seller_direct_balance_minor_units::numeric
-        AND deposit_minor_units::numeric =
-          floor((commission_basis_minor_units::numeric * commission_rate_bps::numeric + 5000) / 10000)
       ),
-      CONSTRAINT rinovyx_order_finance_rate CHECK (commission_rate_bps BETWEEN 1 AND 10000),
       CONSTRAINT rinovyx_order_finance_versions CHECK (
         seller_authorization_id <> ''
         AND seller_authorization_version <> ''
@@ -169,16 +158,139 @@ exports.up = (pgm) => {
         AND deposit_terms_version <> ''
         AND attribution_reference <> ''
         AND calculation_version <> ''
-        AND category_id <> ''
       )
     );
+
+    CREATE TABLE rinovyx_order_finance_category_allocations (
+      allocation_id uuid PRIMARY KEY,
+      tenant_id text NOT NULL,
+      order_id uuid NOT NULL,
+      category_id varchar(80) NOT NULL,
+      commission_policy_version varchar(80) NOT NULL,
+      commission_rate_bps integer NOT NULL,
+      commission_basis_minor_units bigint NOT NULL,
+      commission_minor_units bigint NOT NULL,
+      currency_code varchar(3) NOT NULL,
+      currency_minor_unit_exponent smallint NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      CONSTRAINT rinovyx_order_finance_allocation_snapshot_fk
+        FOREIGN KEY (tenant_id, order_id)
+        REFERENCES rinovyx_order_finance_snapshots(tenant_id, order_id) ON DELETE RESTRICT,
+      CONSTRAINT rinovyx_order_finance_allocation_policy_fk
+        FOREIGN KEY (commission_policy_version, category_id, commission_rate_bps)
+        REFERENCES rinovyx_commission_policy_rates(policy_version, category_id, rate_bps) ON DELETE RESTRICT,
+      CONSTRAINT rinovyx_order_finance_allocation_category_unique
+        UNIQUE (tenant_id, order_id, category_id),
+      CONSTRAINT rinovyx_order_finance_allocation_amounts CHECK (
+        commission_rate_bps BETWEEN 1 AND 10000
+        AND commission_basis_minor_units > 0
+        AND commission_minor_units > 0
+        AND commission_minor_units::numeric =
+          floor((commission_basis_minor_units::numeric * commission_rate_bps::numeric + 5000) / 10000)
+      ),
+      CONSTRAINT rinovyx_order_finance_allocation_currency CHECK (
+        currency_code ~ '^[A-Z]{3}$' AND currency_minor_unit_exponent BETWEEN 0 AND 3
+      ),
+      CONSTRAINT rinovyx_order_finance_allocation_identity CHECK (
+        category_id <> '' AND commission_policy_version <> ''
+      )
+    );
+
+    CREATE FUNCTION validate_rinovyx_order_finance_category_allocation()
+    RETURNS trigger LANGUAGE plpgsql AS $function$
+    DECLARE
+      snapshot_row record;
+      rate_row record;
+    BEGIN
+      SELECT commission_policy_version, currency_code, currency_minor_unit_exponent,
+             snapshotted_at, gross_total_minor_units
+        INTO snapshot_row
+        FROM rinovyx_order_finance_snapshots
+       WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id;
+      IF NOT FOUND
+         OR NEW.commission_policy_version <> snapshot_row.commission_policy_version
+         OR NEW.currency_code <> snapshot_row.currency_code
+         OR NEW.currency_minor_unit_exponent <> snapshot_row.currency_minor_unit_exponent
+         OR NEW.commission_basis_minor_units::numeric > snapshot_row.gross_total_minor_units::numeric THEN
+        RAISE EXCEPTION 'Category allocation must match the immutable order finance snapshot';
+      END IF;
+
+      SELECT status, effective_from, effective_until
+        INTO rate_row
+        FROM rinovyx_commission_policy_rates
+       WHERE policy_version = NEW.commission_policy_version
+         AND category_id = NEW.category_id
+         AND rate_bps = NEW.commission_rate_bps;
+      IF NOT FOUND OR rate_row.status <> 'approved'
+         OR rate_row.effective_from > snapshot_row.snapshotted_at
+         OR (rate_row.effective_until IS NOT NULL AND rate_row.effective_until <= snapshot_row.snapshotted_at) THEN
+        RAISE EXCEPTION 'Approved category rate must be effective at order snapshot time';
+      END IF;
+      RETURN NEW;
+    END;
+    $function$;
+    CREATE TRIGGER rinovyx_order_finance_category_allocation_validate
+      BEFORE INSERT ON rinovyx_order_finance_category_allocations
+      FOR EACH ROW EXECUTE FUNCTION validate_rinovyx_order_finance_category_allocation();
+
+    CREATE FUNCTION reject_rinovyx_order_finance_category_allocation_mutation()
+    RETURNS trigger LANGUAGE plpgsql AS $function$
+    BEGIN
+      RAISE EXCEPTION 'Order finance category allocations are immutable';
+    END;
+    $function$;
+    CREATE TRIGGER rinovyx_order_finance_category_allocations_immutable
+      BEFORE UPDATE OR DELETE ON rinovyx_order_finance_category_allocations
+      FOR EACH ROW EXECUTE FUNCTION reject_rinovyx_order_finance_category_allocation_mutation();
+
+    CREATE FUNCTION validate_rinovyx_order_finance_allocation_totals()
+    RETURNS trigger LANGUAGE plpgsql AS $function$
+    DECLARE
+      target_tenant text;
+      target_order uuid;
+      snapshot_row record;
+      allocation_totals record;
+    BEGIN
+      IF TG_TABLE_NAME = 'rinovyx_order_finance_snapshots' THEN
+        target_tenant := NEW.tenant_id;
+        target_order := NEW.order_id;
+      ELSE
+        target_tenant := NEW.tenant_id;
+        target_order := NEW.order_id;
+      END IF;
+      SELECT gross_total_minor_units, deposit_minor_units
+        INTO snapshot_row
+        FROM rinovyx_order_finance_snapshots
+       WHERE tenant_id = target_tenant AND order_id = target_order;
+      IF NOT FOUND THEN RETURN NULL; END IF;
+      SELECT count(*) AS allocation_count,
+             COALESCE(sum(commission_minor_units::numeric), 0) AS commission_total,
+             COALESCE(sum(commission_basis_minor_units::numeric), 0) AS commission_basis_total
+        INTO allocation_totals
+        FROM rinovyx_order_finance_category_allocations
+       WHERE tenant_id = target_tenant AND order_id = target_order;
+      IF allocation_totals.allocation_count < 1
+         OR allocation_totals.commission_total <> snapshot_row.deposit_minor_units::numeric
+         OR allocation_totals.commission_basis_total > snapshot_row.gross_total_minor_units::numeric THEN
+        RAISE EXCEPTION 'Category allocations must sum exactly to the order deposit and remain within order total';
+      END IF;
+      RETURN NULL;
+    END;
+    $function$;
+    CREATE CONSTRAINT TRIGGER rinovyx_order_finance_snapshot_allocations_consistency
+      AFTER INSERT ON rinovyx_order_finance_snapshots
+      DEFERRABLE INITIALLY DEFERRED
+      FOR EACH ROW EXECUTE FUNCTION validate_rinovyx_order_finance_allocation_totals();
+    CREATE CONSTRAINT TRIGGER rinovyx_order_finance_category_allocations_consistency
+      AFTER INSERT ON rinovyx_order_finance_category_allocations
+      DEFERRABLE INITIALLY DEFERRED
+      FOR EACH ROW EXECUTE FUNCTION validate_rinovyx_order_finance_allocation_totals();
 
     CREATE FUNCTION validate_rinovyx_order_finance_snapshot()
     RETURNS trigger LANGUAGE plpgsql AS $function$
     DECLARE
       order_row record;
       authorization_row record;
-      rate_row record;
       terms_row record;
     BEGIN
       SELECT status, total_minor_units, currency_code, currency_minor_unit_exponent
@@ -207,18 +319,6 @@ exports.up = (pgm) => {
          OR authorization_row.effective_from > clock_timestamp()
          OR (authorization_row.effective_until IS NOT NULL AND authorization_row.effective_until <= clock_timestamp()) THEN
         RAISE EXCEPTION 'Active seller commission authorization is required';
-      END IF;
-
-      SELECT status, effective_from, effective_until
-        INTO rate_row
-        FROM rinovyx_commission_policy_rates
-       WHERE policy_version = NEW.commission_policy_version
-         AND category_id = NEW.category_id
-         AND rate_bps = NEW.commission_rate_bps;
-      IF NOT FOUND OR rate_row.status <> 'approved'
-         OR rate_row.effective_from > clock_timestamp()
-         OR (rate_row.effective_until IS NOT NULL AND rate_row.effective_until <= clock_timestamp()) THEN
-        RAISE EXCEPTION 'Approved effective category commission policy is required';
       END IF;
 
       SELECT status, effective_from, effective_until
@@ -424,6 +524,7 @@ exports.up = (pgm) => {
       FOREACH table_name IN ARRAY ARRAY[
         'rinovyx_seller_commission_authorizations',
         'rinovyx_order_finance_snapshots',
+        'rinovyx_order_finance_category_allocations',
         'rinovyx_order_deposit_submissions',
         'rinovyx_order_finance_events'
       ] LOOP
@@ -552,6 +653,7 @@ exports.up = (pgm) => {
       submission_row record;
       prior_event text;
       snapshot_data record;
+      allocation_data jsonb;
     BEGIN
       IF p_actor_user_id IS NULL
          OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id
@@ -637,10 +739,19 @@ exports.up = (pgm) => {
          ));
 
       SELECT seller_authorization_id, seller_authorization_version,
-             commission_policy_version, category_id, commission_rate_bps,
-             commission_basis_minor_units
+             commission_policy_version
         INTO STRICT snapshot_data
         FROM public.rinovyx_order_finance_snapshots
+       WHERE tenant_id = submission_row.tenant_id AND order_id = submission_row.order_id;
+
+      SELECT COALESCE(jsonb_agg(jsonb_build_object(
+               'categoryId', category_id,
+               'commissionRateBps', commission_rate_bps,
+               'commissionBasisMinorUnits', commission_basis_minor_units::text,
+               'commissionMinorUnits', commission_minor_units::text
+             ) ORDER BY category_id), '[]'::jsonb)
+        INTO allocation_data
+        FROM public.rinovyx_order_finance_category_allocations
        WHERE tenant_id = submission_row.tenant_id AND order_id = submission_row.order_id;
 
       INSERT INTO public.rinovyx_order_finance_events
@@ -656,9 +767,7 @@ exports.up = (pgm) => {
            'sellerAuthorizationId', snapshot_data.seller_authorization_id,
            'sellerAuthorizationVersion', snapshot_data.seller_authorization_version,
            'commissionPolicyVersion', snapshot_data.commission_policy_version,
-           'categoryId', snapshot_data.category_id,
-           'commissionRateBps', snapshot_data.commission_rate_bps,
-           'commissionBasisMinorUnits', snapshot_data.commission_basis_minor_units::text
+           'categoryAllocations', allocation_data
          ));
 
       INSERT INTO public.security_audit_events
@@ -763,6 +872,7 @@ exports.up = (pgm) => {
       public.rinovyx_buyer_deposit_terms TO infinyx_platform_finance_executor;
     GRANT SELECT (tenant_id, order_id, status) ON public.orders TO infinyx_platform_finance_executor;
     GRANT SELECT ON public.rinovyx_order_finance_snapshots,
+      public.rinovyx_order_finance_category_allocations,
       public.rinovyx_order_deposit_submissions,
       public.rinovyx_order_finance_events TO infinyx_platform_finance_executor;
     GRANT INSERT ON public.rinovyx_order_finance_events TO infinyx_platform_finance_executor;
@@ -776,6 +886,9 @@ exports.up = (pgm) => {
     ALTER FUNCTION public.reject_rinovyx_buyer_terms_mutation() OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.validate_rinovyx_order_finance_snapshot() OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.reject_rinovyx_order_finance_snapshot_mutation() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.validate_rinovyx_order_finance_category_allocation() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.reject_rinovyx_order_finance_category_allocation_mutation() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.validate_rinovyx_order_finance_allocation_totals() OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.validate_rinovyx_deposit_submission() OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.reject_rinovyx_deposit_submission_mutation() OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.validate_rinovyx_order_finance_event() OWNER TO infinyx_platform_finance_executor;
@@ -791,6 +904,9 @@ exports.up = (pgm) => {
     REVOKE ALL ON FUNCTION public.reject_rinovyx_buyer_terms_mutation() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.validate_rinovyx_order_finance_snapshot() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.reject_rinovyx_order_finance_snapshot_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.validate_rinovyx_order_finance_category_allocation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.reject_rinovyx_order_finance_category_allocation_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.validate_rinovyx_order_finance_allocation_totals() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.validate_rinovyx_deposit_submission() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.reject_rinovyx_deposit_submission_mutation() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.validate_rinovyx_order_finance_event() FROM PUBLIC;
@@ -814,6 +930,8 @@ exports.up = (pgm) => {
     CREATE UNIQUE INDEX rinovyx_deposit_verified_bank_reference_unique
       ON rinovyx_order_finance_events(evidence_reference)
       WHERE event_type = 'deposit_manually_verified' AND evidence_reference IS NOT NULL;
+    CREATE INDEX rinovyx_order_finance_category_allocations_order_idx
+      ON rinovyx_order_finance_category_allocations(tenant_id, order_id, category_id);
     CREATE INDEX rinovyx_order_finance_events_order_idx
       ON rinovyx_order_finance_events(tenant_id, order_id, occurred_at, finance_event_id);
     CREATE INDEX rinovyx_order_finance_events_submission_idx
