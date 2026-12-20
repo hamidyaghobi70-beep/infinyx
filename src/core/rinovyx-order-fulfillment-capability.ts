@@ -17,7 +17,8 @@ export type RinovyxFulfillmentAdvanceResult =
 
 export type RinovyxDeliveryNoticeResult =
   | { readonly status: "awaiting_buyer"; readonly replayed?: boolean; readonly noticeAt?: string; readonly deadlineAt?: string }
-  | { readonly status: "not_found" | "not_dispatched" | "seller_acceptance_required" | "buyer_credential_unavailable" | "unauthorized" | "notice_already_recorded" | "unavailable" };
+  | { readonly status: "notice_already_recorded"; readonly replayed?: boolean; readonly noticeAt?: string; readonly deadlineAt?: string }
+  | { readonly status: "not_found" | "not_dispatched" | "seller_acceptance_required" | "buyer_credential_unavailable" | "unauthorized" | "unavailable" };
 
 export interface RinovyxOrderFulfillmentCapabilityPort {
   advanceFulfillment(
@@ -141,10 +142,11 @@ export function createRinovyxOrderFulfillmentCapability(_stateTransitionCapabili
           (payload.replayed !== undefined && typeof payload.replayed !== "boolean") ||
           (payload.noticeAt !== undefined && (typeof payload.noticeAt !== "string" || !Number.isFinite(Date.parse(payload.noticeAt)))) ||
           (payload.deadlineAt !== undefined && (typeof payload.deadlineAt !== "string" || !Number.isFinite(Date.parse(payload.deadlineAt)))) ||
-          (status !== "awaiting_buyer" && (payload.noticeAt !== undefined || payload.deadlineAt !== undefined))) {
+          (status !== "awaiting_buyer" && status !== "notice_already_recorded" &&
+            (payload.noticeAt !== undefined || payload.deadlineAt !== undefined))) {
         return { status: "unavailable" };
       }
-      if (status === "awaiting_buyer") {
+      if (status === "awaiting_buyer" || status === "notice_already_recorded") {
         return {
           status,
           ...(payload.replayed === undefined ? {} : { replayed: payload.replayed }),
