@@ -60,7 +60,12 @@ See [RINOVYX V1 External Connection & Readiness Matrix](RINOVYX-V1-EXTERNAL-CONN
 
 ## Exact-head verification — 2026-12-20
 
-The earlier verification block below records the previously validated candidate. The current branch has since advanced with migration 118 and its regression test; its exact-head CI is pending.
+- Previously verified baseline: `4ff456da516fc06bb52f90a0e55a0a7488fd7809` passed PR CI 9/9, Core Engine 3/3 and RTL Browser E2E 1/1.
+- Latest code/test candidate: `5d942cb7deb4b36d6c81b07c629798e38d89c30e`; documentation and CI-gate follow-up commits are on its branch descendants.
+- Migration 118 now stamps the buyer credential's `confirmed_at` only for explicit buyer confirmation. It permits a same-key replay before rejecting a confirmed token and fixes objection replay state matching (`objection_open`).
+- The first upgrade run exposed a stale CI expectation (113 records versus 114 actual migrations); the CI workflow count was corrected to 114 in `c5762314865eab428a38eea3d2c9c5708e262dfa`.
+- Exact-head push and pull-request CI for the updated code and corrected 114-migration gate are running; no green result is claimed yet.
+- The previous exact-head validation block below is historical evidence only.
 
 - Fully verified code/test head: `f4cda8fbaf284777e7fa028ca456380330415a6e`.
 - Full pull-request CI passed: run `50631469590` (9/9 jobs), including PostgreSQL RLS integration, historical migration upgrade, Keycloak/PostgreSQL BFF interoperability, dependency audit and Node 22/24 cross-platform verification.
@@ -69,7 +74,7 @@ The earlier verification block below records the previously validated candidate.
 - CI concurrency distinguishes Push and Pull Request events, preventing cross-event cancellation.
 - Authenticated runtime requires a dedicated canonical base64 32-byte `RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY`, validates it is distinct from session, transaction and rate-limit keys, and documents it in `.env.example`. The disposable Keycloak integration script generates a fresh ephemeral buyer-contact key.
 - Core fulfilment and the legacy `/fulfill` endpoint fail closed after seller dispatch. RLS tests verify the 409 delivery-confirmation gate; the seller UI removes direct completion and prevents cancellation after dispatch.
-- Migration 115 now issues an order-bound buyer delivery credential from the public order-intent route and persists only its SHA-256 digest. Migration 116 adds tenant-scoped delivery workflow persistence, seller notice, buyer confirmation/objection and deadline auto-confirmation. Migration 117 fixes concurrent same-key seller-notice replay by rechecking idempotency after the order lock. Migration 118 records `confirmed_at` only after explicit buyer confirmation and checks same-key replay before rejecting an already-confirmed credential; operational auto-confirmation and objections do not mark buyer consent.
+- Migration 115 now issues an order-bound buyer delivery credential from the public order-intent route and persists only its SHA-256 digest. Migration 116 adds tenant-scoped delivery workflow persistence, seller notice, buyer confirmation/objection and deadline auto-confirmation. Migration 117 fixes concurrent same-key seller-notice replay by rechecking idempotency after the order lock. Migration 118 records `confirmed_at` only after explicit buyer confirmation, checks same-key replay before rejecting an already-confirmed credential, and aligns the objection replay guard with its normalized `objection_open` state; operational auto-confirmation and objections do not mark buyer consent.
 - The seller panel now records delivery notice; the storefront displays the buyer token and exposes confirmation/objection controls; the Core lifecycle worker polls the persisted deadline function; and the ledger trigger blocks platform-share recognition until explicit buyer confirmation. Remaining blockers: audited objection resolution, outbound buyer notification/recoverable buyer portal, statutory-rights and reversal policy, and provisioned staging validation. Auto-confirmation is operational only and does not release funds. Issue #338 remains a release blocker.
 - Live staging provisioning, external identity/provider credentials, bank/PSP, object storage, DNS/TLS/ingress and the complete buyer/seller/financial lifecycle remain unverified. No merge or deployment has been performed.
 
