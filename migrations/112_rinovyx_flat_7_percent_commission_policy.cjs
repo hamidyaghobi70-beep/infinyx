@@ -32,11 +32,6 @@ exports.up = pgm => {
   `);
 };
 
-exports.down = pgm => {
-  pgm.sql(`
-    DELETE FROM public.rinovyx_commission_category_rates
-     WHERE policy_version = 'rinovyx-flat-7-percent-v1';
-    DELETE FROM public.rinovyx_commission_policy_versions
-     WHERE policy_version = 'rinovyx-flat-7-percent-v1';
-  `);
+exports.down = () => {
+  throw new Error("RINOVYX commission policy versions are immutable and must not be rolled back.");
 };
