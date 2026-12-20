@@ -3,7 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
-const postgresDescribe = describe.skipIf(!databaseUrl);
+const appDatabaseUrl = process.env.INFINYX_TEST_DATABASE_URL;
+const postgresDescribe = describe.skipIf(!databaseUrl || !appDatabaseUrl);
 const policyVersion = "rinovyx-flat-7-percent-eight-categories-v1";
 const policyDigest = "5c6746121268a226fb34890be0fdf511fc96f367b9b184abb049c976f084b299";
 const depositMinorUnits = 7_000;
@@ -11,13 +12,15 @@ const productTotalMinorUnits = 100_000;
 
 postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration", () => {
   let admin: Pool;
+  let appPool: Pool;
 
   beforeAll(() => {
     admin = new Pool({ connectionString: databaseUrl, ssl: false, max: 8 });
+    appPool = new Pool({ connectionString: appDatabaseUrl, ssl: false, max: 4 });
   }, 30_000);
 
   afterAll(async () => {
-    await admin?.end();
+    await Promise.all([admin?.end(), appPool?.end()]);
   });
 
   async function createEligibleFinancialOrder(
@@ -28,16 +31,10 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     const tenantId = `rinovyx-timeout-${randomUUID()}`;
     const storeSlug = `timeout-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
     const sellerUserId = randomUUID();
-    const customerId = randomUUID();
     const productId = randomUUID();
     const linkId = randomUUID();
     const linkCode = randomBytes(8).toString("hex").toUpperCase();
     const attributionProofDigest = randomBytes(32).toString("hex");
-    const orderId = randomUUID();
-    const orderItemId = randomUUID();
-    const financialSnapshotId = randomUUID();
-    const depositSnapshotId = randomUUID();
-    const depositItemSnapshotId = randomUUID();
     const termsAcceptanceId = randomUUID();
     const contractVersion = `test-deposit-${randomUUID().replaceAll("-", "")}`;
     const contractSnapshot = "RINOVYX integration fixture seller deposit contract. ".repeat(30);
@@ -70,11 +67,18 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
          VALUES ($1, $2, $3::uuid, 'owner', 'active')`,
         [tenantId, sellerUserId, sellerUserId]
       );
-      await seed.query("INSERT INTO public.rinovyx_growth_links (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id) VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid)", [linkId, tenantId, linkCode, sellerUserId]);
-      const proof = await seed.query<{ issued: boolean }>("SELECT public.rinovyx_issue_storefront_attribution_proof($1, $2, $3) AS issued", [storeSlug, linkCode, attributionProofDigest]);
-      if (proof.rows[0]?.issued !== true) throw new Error("Could not issue the trusted seller-social attribution proof for the timeout fixture.");
+      await seed.query(
+        "INSERT INTO public.rinovyx_growth_links (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id) VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid)",
+        [linkId, tenantId, linkCode, sellerUserId]
+      );
+      const proof = await seed.query<{ issued: boolean }>(
+        "SELECT public.rinovyx_issue_storefront_attribution_proof($1, $2, $3) AS issued",
+        [storeSlug, linkCode, attributionProofDigest]
+      );
+      if (proof.rows[0]?.issued !== true) {
+        throw new Error("Could not issue the trusted seller-social attribution proof for the timeout fixture.");
+      }
       await seed.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
-
       await seed.query("SELECT set_config('app.user_id', $1, true)", [sellerUserId]);
 
       await seed.query(
@@ -105,13 +109,6 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
           `identity-${randomUUID()}`
         ]
       );
-
-      await seed.query(
-        `INSERT INTO public.customers
-           (customer_id, tenant_id, record_type, name, source)
-         VALUES ($1::uuid, $2, 'customer', 'Timeout fixture buyer', 'manual')`,
-        [customerId, tenantId]
-      );
       await seed.query(
         `INSERT INTO public.products
            (product_id, tenant_id, name, sku, price_minor_units,
@@ -120,29 +117,49 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
                  'apparel_bags_shoes', 'active', 5)`,
         [productId, tenantId, `sku-${randomUUID().slice(0, 8)}`, productTotalMinorUnits]
       );
-      await seed.query("SELECT set_config('app.rinovyx_attribution_proof_digest', $1, true)", [attributionProofDigest]);
-      await seed.query(
-        `INSERT INTO public.orders
-           (order_id, tenant_id, customer_id, status, currency_code,
-            currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
-            order_origin, buyer_terms_version, buyer_terms_accepted_at)
-         VALUES ($1::uuid, $2, $3::uuid, 'draft', 'USD', 2, $4, $4,
-                 'storefront', 'storefront-deposit-v1', clock_timestamp())`,
-        [orderId, tenantId, customerId, productTotalMinorUnits]
-      );
-      await seed.query("SELECT set_config('app.rinovyx_attribution_proof_digest', '', true)");
-      await seed.query(
-        `INSERT INTO public.order_items
-           (order_item_id, tenant_id, order_id, product_id, product_name_snapshot,
-            sku_snapshot, quantity, unit_price_minor_units, line_total_minor_units,
-            currency_code, currency_minor_unit_exponent, category_code,
-            commission_rate_bps, commission_policy_version)
-         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'Timeout fixture product',
-                 'timeout-fixture', 1, $5, $5, 'USD', 2,
-                 'apparel_bags_shoes', 700, $6)`,
-        [orderItemId, tenantId, orderId, productId, productTotalMinorUnits, policyVersion]
-      );
-      await seed.query(
+      await seed.query("COMMIT");
+    } catch (error) {
+      await seed.query("ROLLBACK");
+      throw error;
+    } finally {
+      seed.release();
+    }
+
+    const encryptedValue = () =>
+      `v1.${"A".repeat(16)}.${"B".repeat(22)}.${randomBytes(16).toString("base64url")}`;
+    const intent = await appPool.query<{
+      result: {
+        orderId?: string;
+        depositMinorUnits?: number;
+        sellerRemainingMinorUnits?: number;
+      };
+    }>(
+      `SELECT public.rinovyx_submit_encrypted_deposit_order_intent(
+         $1::text, $2::text, $3::text, $4::text, $5::text, $6::text, $7::text,
+         $8::jsonb, $9::text, $10::text, $11::text, $12::boolean, $13::text
+       ) AS result`,
+      [
+        storeSlug, encryptedValue(), encryptedValue(), encryptedValue(), null,
+        encryptedValue(), encryptedValue(),
+        JSON.stringify([{ productId, quantity: 1 }]),
+        `timeout-order-intent:${randomUUID()}`,
+        randomBytes(32).toString("hex"), "storefront-deposit-v1", true,
+        attributionProofDigest
+      ]
+    );
+    const orderId = intent.rows[0]?.result?.orderId;
+    if (!orderId
+        || Number(intent.rows[0]?.result?.depositMinorUnits) !== depositMinorUnits
+        || Number(intent.rows[0]?.result?.sellerRemainingMinorUnits) !== productTotalMinorUnits - depositMinorUnits) {
+      throw new Error("Encrypted deposit order intent did not return the expected immutable V1 financial snapshot.");
+    }
+
+    const financialSnapshotId = randomUUID();
+    const financialSnapshot = await admin.connect();
+    try {
+      await financialSnapshot.query("BEGIN");
+      await financialSnapshot.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await financialSnapshot.query(
         `INSERT INTO public.rinovyx_order_financial_snapshots
            (snapshot_id, tenant_id, order_id, currency_code,
             currency_minor_unit_exponent, merchandise_subtotal_minor_units,
@@ -152,39 +169,12 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
                  'legacy-subtotal-only-v1')`,
         [financialSnapshotId, tenantId, orderId, productTotalMinorUnits]
       );
-      await seed.query(
-        `INSERT INTO public.rinovyx_deposit_order_snapshots
-           (snapshot_id, tenant_id, order_id, currency_code,
-            currency_minor_unit_exponent, product_total_minor_units,
-            deposit_minor_units, seller_remaining_minor_units,
-            commission_policy_version, seller_deposit_terms_acceptance_id,
-            calculation_version)
-         VALUES ($1::uuid, $2, $3::uuid, 'USD', 2, $4, $5, $6, $7, $8::uuid,
-                 'basis-points-half-up-v1')`,
-        [
-          depositSnapshotId, tenantId, orderId, productTotalMinorUnits,
-          depositMinorUnits, productTotalMinorUnits - depositMinorUnits,
-          policyVersion, termsAcceptanceId
-        ]
-      );
-      await seed.query(
-        `INSERT INTO public.rinovyx_deposit_order_item_snapshots
-           (item_snapshot_id, tenant_id, order_id, snapshot_id, order_item_id,
-            category_code, rate_bps, line_total_minor_units, deposit_minor_units,
-            seller_remaining_minor_units)
-         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5::uuid,
-                 'apparel_bags_shoes', 700, $6, $7, $8)`,
-        [
-          depositItemSnapshotId, tenantId, orderId, depositSnapshotId, orderItemId,
-          productTotalMinorUnits, depositMinorUnits, productTotalMinorUnits - depositMinorUnits
-        ]
-      );
-      await seed.query("COMMIT");
+      await financialSnapshot.query("COMMIT");
     } catch (error) {
-      await seed.query("ROLLBACK");
+      await financialSnapshot.query("ROLLBACK");
       throw error;
     } finally {
-      seed.release();
+      financialSnapshot.release();
     }
 
     const evidence = await admin.connect();
