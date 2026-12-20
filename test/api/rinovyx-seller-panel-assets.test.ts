@@ -175,7 +175,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     queue.push({ ok: true, data: page([product("store-b", "03"), product("store-c", "04")]) });
     observeCallback?.([{ isIntersecting: true }]);
     await settle();
-    expect(new URL(requests[2], "https://rinovyx.test").searchParams.get("offset")).toBe("12");
+    expect(new URL(requests[3], "https://rinovyx.test").searchParams.get("offset")).toBe("12");
     expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
       "https://store-a.rinovyx.test", "https://store-b.rinovyx.test", "https://store-c.rinovyx.test"
     ]);
