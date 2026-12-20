@@ -728,8 +728,6 @@ export function createRinovyxOrderRouter(
           }
           if (action === "confirm") {
             await recordRinovyxSellerActivity(tx, principal, "order.confirmed");
-          } else if (action === "fulfill") {
-            await recordRinovyxSellerActivity(tx, principal, "order.fulfilled");
           }
           await recordSecurityAuditEvent(auditSink, {
             type: "privileged.action", outcome: "succeeded", correlationId,
@@ -748,7 +746,7 @@ export function createRinovyxOrderRouter(
         else if (result === "not_transitionable") response.status(409).json({ error: "order_transition_not_allowed" });
         else if (result === "core_unavailable") response.status(503).json({ error: "order_core_unavailable" });
         else if (result === "inventory_core_unavailable") response.status(503).json({ error: "order_inventory_capability_unavailable" });
-        else response.status(200).json({ status: action === "confirm" ? "confirmed" : action === "fulfill" ? "fulfilled" : "cancelled" });
+        else response.status(200).json({ status: action === "confirm" ? "confirmed" : "cancelled" });
       }).catch(error => fail(response, error));
     };
 
