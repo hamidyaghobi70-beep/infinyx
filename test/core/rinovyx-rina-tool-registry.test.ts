@@ -162,4 +162,20 @@ describe("Rina strict catalog tool registry", () => {
     expect(results).toEqual([{ name: "catalog.search", ok: false, error: "unavailable" }]);
     expect(JSON.stringify(results)).not.toContain("secret");
   });
+  it("limits the seller assistant to read-only store and catalogue tools", async () => {
+    const { port } = fixture();
+    const registry = createRinovyxRinaToolRegistry(port, { mode: "seller" });
+    expect(registry.definitions.map(item => item.function.name)).toEqual([
+      "store_get_profile",
+      "catalog_search",
+      "catalog_get_product"
+    ]);
+    const results = await registry.executeTurn([{
+      name: "marketing_create_draft",
+      arguments: { productId, channel: "instagram" }
+    }]);
+    expect(results).toMatchObject([{ name: "marketing.create_draft", ok: false, error: "invalid_arguments" }]);
+    expect(port.getProduct).not.toHaveBeenCalled();
+  });
+
 });
