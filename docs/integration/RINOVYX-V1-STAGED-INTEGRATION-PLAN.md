@@ -29,7 +29,7 @@
 | Stage | Component | Completion evidence required | State |
 |---|---|---|---|
 | 0 | Integration baseline and ownership boundary | Exact base SHA, branch isolation, dependency map, no Core edits | Started |
-| 1 | Identity and account lifecycle | Staging OIDC provider/client, callback, login, session, CSRF, logout/revocation, recovery, tenant switch; real staging E2E | BFF login/session/logout code present; seller UI logout wired with CSRF and browser coverage added; live environment unverified, CI running |
+| 1 | Identity and account lifecycle | Staging OIDC provider/client, callback, login, session, CSRF, logout/revocation, recovery, tenant switch; real staging E2E | BFF login/session/logout code present; seller UI logout wired with CSRF and browser coverage added; exact-head CI and Browser E2E green; live environment unverified |
 | 2 | Seller workspace | Reconcile PR #238 changes against current API/UI; settings, member permissions, dashboard, customers, orders, reports; tenant-isolation and browser tests | Current base is newer than PR #238; selected safeguards ported (browser timezone default, safe role/status labels, Escape/focus behavior); remaining PR #238 changes require selective review |
 | 3 | Public marketplace | Catalogue, shop/product routes, search/filter/pagination, empty/error/retry states, responsive and accessibility checks | Existing candidate; revalidate after assembly |
 | 4 | Reviews and trust | Public/seller/moderation UI and safe API integration; migration numbering; independent review; Core-owned delivery/payment state changes excluded | Blocked on migration and Core review |
@@ -43,15 +43,14 @@
 - Seller entry now performs an explicit `GET /auth/session` before loading workspaces, stores the session CSRF token, and shows a logout action only for an authenticated session.
 - Logout sends `POST /auth/logout` with the BFF CSRF header; on success the dashboard clears its tenant data and returns to the signed-out state. Network failures do not falsely claim that the session was revoked.
 - Seller settings now default an unset timezone to the validated browser IANA timezone, safely labels unknown member role/status values, and closes the mobile navigation on Escape while restoring focus.
-- API/static and browser E2E coverage has been added for logout, CSRF, timezone defaults, unknown member metadata and keyboard navigation. Exact-head CI and browser E2E are running; no pass is claimed yet.
+- API/static and browser E2E coverage has been added for logout, CSRF, timezone defaults, unknown member metadata and keyboard navigation. Exact-head CI and Browser E2E passed on `e220be6d2119746b1f05879d976df5e5b51cb6fb` (push and pull-request runs).
 
 ## Immediate next actions
 
-1. Finish exact-head CI and browser E2E; correct any failures before continuing.
-2. Inspect and reconcile the remaining PR #238 differences against the current assembly base; port only compatible seller-panel UI/API changes, not its old base history.
-3. Build a single browser acceptance path for authenticated seller workspace and public marketplace.
-4. Resolve migration numbering/dependency order with the responsible Core owner before including review/delivery migrations.
-5. Keep storage, external provider, and staging activation explicitly blocked until approved real credentials/configuration and security tests exist.
+1. Inspect and reconcile the remaining PR #238 differences against the current assembly base; port only compatible seller-panel UI/API changes, not its old base history.
+2. Build a single browser acceptance path for authenticated seller workspace and public marketplace.
+3. Resolve migration numbering/dependency order with the responsible Core owner before including review/delivery migrations.
+4. Keep storage, external provider, and staging activation explicitly blocked until approved real credentials/configuration and security tests exist.
 
 ## Release rule
 
