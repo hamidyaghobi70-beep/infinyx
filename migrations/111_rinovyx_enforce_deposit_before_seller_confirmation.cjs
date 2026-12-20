@@ -23,6 +23,13 @@ exports.up = pgm => {
             WHERE snapshot.tenant_id = NEW.tenant_id
               AND snapshot.order_id = NEW.order_id
          )
+         AND NOT EXISTS (
+           SELECT 1
+             FROM public.rinovyx_deposit_ledger_events rejected
+            WHERE rejected.tenant_id = NEW.tenant_id
+              AND rejected.order_id = NEW.order_id
+              AND rejected.event_type = 'seller_rejected'
+         )
          AND (
            SELECT event.event_type
              FROM public.rinovyx_deposit_ledger_events event
