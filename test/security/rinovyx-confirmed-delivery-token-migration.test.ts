@@ -25,6 +25,17 @@ describe("RINOVYX explicit buyer confirmation credential state", () => {
     expect(migration).not.toContain("SET confirmed_at = now_at\n       WHERE tenant_id");
   });
 
+  it("writes the confirmation timestamp exactly once inside the explicit buyer branch before the ledger event", () => {
+    const buyerBranch = migration.indexOf("ELSIF next_state = 'buyer_confirmed' THEN");
+    const timestampWrite = migration.indexOf("SET confirmed_at = now_at");
+    const ledgerWrite = migration.indexOf("INSERT INTO public.rinovyx_deposit_ledger_events", timestampWrite);
+    expect(migration).toContain("CREATE OR REPLACE FUNCTION public.rinovyx_submit_buyer_delivery_response");
+    expect(buyerBranch).toBeGreaterThan(-1);
+    expect(timestampWrite).toBeGreaterThan(buyerBranch);
+    expect(ledgerWrite).toBeGreaterThan(timestampWrite);
+    expect(migration.match(/SET confirmed_at = now_at/gu)).toHaveLength(1);
+  });
+
   it("keeps auto-confirmation operational and preserves the existing function grant", () => {
     expect(migration).toContain("'auto_confirmed','system'");
     expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_submit_buyer_delivery_response(bytea, text, text) TO infinyx_app");
