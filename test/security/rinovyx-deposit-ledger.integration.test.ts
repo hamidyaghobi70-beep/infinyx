@@ -47,7 +47,8 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       "rinovyx_deposit_ledger_events",
       "rinovyx_public_order_receipt_confirmations",
       "rinovyx_delivery_confirmation_workflows",
-      "rinovyx_delivery_confirmation_events"
+      "rinovyx_delivery_confirmation_events",
+      "rinovyx_buyer_payment_attestations"
     ];
     const result = await admin.query<{
       table_name: string;
@@ -102,6 +103,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
             'rinovyx_quote_public_storefront_deposit',
             'rinovyx_record_delivery_notice',
             'rinovyx_submit_buyer_delivery_response',
+            'rinovyx_submit_buyer_delivery_response_with_payment_attestation',
             'rinovyx_auto_confirm_expired_delivery_windows'
           )
         ORDER BY p.proname`,
@@ -111,7 +113,8 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       { proname: "rinovyx_auto_confirm_expired_delivery_windows", security_definer: true, can_execute: true },
       { proname: "rinovyx_quote_public_storefront_deposit", security_definer: true, can_execute: true },
       { proname: "rinovyx_record_delivery_notice", security_definer: true, can_execute: true },
-      { proname: "rinovyx_submit_buyer_delivery_response", security_definer: true, can_execute: true },
+      { proname: "rinovyx_submit_buyer_delivery_response", security_definer: true, can_execute: false },
+      { proname: "rinovyx_submit_buyer_delivery_response_with_payment_attestation", security_definer: true, can_execute: true },
       { proname: "rinovyx_submit_encrypted_deposit_order_intent", security_definer: true, can_execute: true }
     ]);
     const helperPrivilege = await admin.query<{ can_execute: boolean }>(
@@ -267,8 +270,10 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       "SELECT pg_get_functiondef('public.guard_rinovyx_delivery_confirmation_financial_release()'::regprocedure) AS definition"
     );
     const normalizedFinancialGuard = financialGuard.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
-    expect(normalizedFinancialGuard).toContain("target_order_origin <> 'storefront'");
+    expect(normalizedFinancialGuard).toContain("order_row.order_origin <> 'storefront'");
     expect(normalizedFinancialGuard).toContain("workflow_state is distinct from 'buyer_confirmed'");
+    expect(normalizedFinancialGuard).toContain("order_row.buyer_payment_reported_at is null");
+    expect(normalizedFinancialGuard).toContain("rinovyx_buyer_payment_attestations");
 
     const deadlineWorker = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_auto_confirm_expired_delivery_windows(integer)'::regprocedure) AS definition"
