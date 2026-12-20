@@ -187,7 +187,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         : "";
       const productLink = productId && !selectedProductId ? `<a class="product-open" href="/products/${productId}">دیدن جزئیات محصول</a>` : "";
       const category = typeof product.categoryCode === "string" && Object.hasOwn(categoryLabels, product.categoryCode) ? categoryLabels[product.categoryCode] : null;
-      return `<article class="product" id="product-${escapeHtml(product.productId)}" data-search="${escapeHtml(String(product.name ?? "") + " " + String(product.description ?? "") + " " + String(category ?? ""))}">${image}${category ? `<span class="product-category">${escapeHtml(category)}</span>` : ""}<h2>${escapeHtml(product.name)}</h2><p>${escapeHtml(product.description)}</p><strong>${price}</strong>${productLink}<label class="pick"><input class="order-product" type="checkbox" value="${escapeHtml(product.productId)}"> انتخاب برای خرید</label><label>تعداد<input class="order-quantity" type="number" min="1" max="9999" value="1" inputmode="numeric"></label></article>`;
+      return `<article class="product" id="product-${escapeHtml(product.productId)}" data-search="${escapeHtml(String(product.name ?? "") + " " + String(product.description ?? "") + " " + String(category ?? ""))}">${image}${category ? `<span class="product-category">${escapeHtml(category)}</span>` : ""}<h2>${escapeHtml(product.name)}</h2><p>${escapeHtml(product.description)}</p><strong>${price}</strong>${productLink}<button class="buy-product" type="button">خرید این محصول</button><label class="pick"><input class="order-product" type="checkbox" value="${escapeHtml(product.productId)}"> انتخاب برای خرید</label><label>تعداد<input class="order-quantity" type="number" min="1" max="9999" value="1" inputmode="numeric"></label></article>`;
     }).join("");
     const description = escapeHtml(storefront.businessDescription);
     const storeName = escapeHtml(storefront.name);
@@ -299,7 +299,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     var requestNumber=++quoteRequestNumber;
     if(items.length<1){quotePanel.hidden=true;quotePanel.textContent="";return;}
     quotePanel.hidden=false;
-    quotePanel.textContent="در حال محاسبه بیعانه بر اساس نرخ توافقی کالاها...";
+    quotePanel.textContent="در حال محاسبه بیعانه ثابت ۷٪...";
     fetch("/api/public/storefront/deposit-quote",{
       method:"POST",
       credentials:"omit",
@@ -316,10 +316,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         return;
       }
       var quote=result.data.quote;
-      var rates=Array.isArray(quote.depositLines)?quote.depositLines.map(function(line){
-        return String(line.productName||"کالا")+" ("+(Number(line.rateBps)/100).toLocaleString("fa-IR")+"٪)";
-      }).join("، "):"";
-      quotePanel.textContent=(rates?"نرخ توافقی: "+rates+". ":"")+
+      quotePanel.textContent="نرخ ثابت رینوویکس: ۷٪. "+
         "بیعانه ثبت سفارش: "+formatQuoteAmount(quote.depositMinorUnits,quote.currencyCode)+
         "؛ باقی مبلغ هنگام تحویل: "+formatQuoteAmount(quote.sellerRemainingMinorUnits,quote.currencyCode)+
         "؛ مبلغ کل کالا: "+formatQuoteAmount(quote.productTotalMinorUnits,quote.currencyCode)+".";
@@ -328,9 +325,26 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     });
   }
   var productGrid=document.getElementById("store-product-grid");
-  if(productGrid)productGrid.addEventListener("change",function(event){
-    if(event.target && (event.target.matches(".order-product") || event.target.matches(".order-quantity")))refreshDepositQuote();
-  });
+  if(productGrid){
+    productGrid.addEventListener("change",function(event){
+      if(event.target && (event.target.matches(".order-product") || event.target.matches(".order-quantity")))refreshDepositQuote();
+    });
+    productGrid.addEventListener("click",function(event){
+      var button=event.target && event.target.closest ? event.target.closest(".buy-product") : null;
+      if(!button)return;
+      var card=button.closest(".product");
+      var checkbox=card && card.querySelector(".order-product");
+      if(!checkbox)return;
+      checkbox.checked=true;
+      refreshDepositQuote();
+      var checkout=document.getElementById("checkout-section");
+      if(checkout && !checkout.hidden)checkout.scrollIntoView({behavior:"smooth",block:"start"});
+      else {
+        var required=document.getElementById("order-attribution-required");
+        if(required)required.scrollIntoView({behavior:"smooth",block:"center"});
+      }
+    });
+  }
 
   var orderForm=document.getElementById("order-intent-form");
   var orderMessage=document.getElementById("message");
@@ -384,7 +398,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
           return;
         }
         pendingIdempotencyKey=null;
-        var currencyLabel=result.data.currencyCode==="IRR"?"ریال":result.data.currencyCode; var rateSummary=Array.isArray(result.data.depositLines)?result.data.depositLines.map(function(line){return String(line.productName||"کالا")+" ("+(Number(line.rateBps)/100).toLocaleString("fa-IR")+"٪)";}).join("، "):""; orderMessage.textContent="سفارش و محاسبه مبلغ ثبت شد، اما پرداخت هنوز فعال نیست. کد پیگیری: "+result.data.orderId+". "+(rateSummary?"نرخ توافقی: "+rateSummary+". ":"")+"مبلغ کل کالا: "+Number(result.data.productTotalMinorUnits).toLocaleString("fa-IR")+" "+currencyLabel+"؛ بیعانه ثبت سفارش: "+Number(result.data.depositMinorUnits).toLocaleString("fa-IR")+" "+currencyLabel+"؛ باقی مبلغ که هنگام تحویل مستقیم به فروشنده پرداخت می‌شود: "+Number(result.data.sellerRemainingMinorUnits).toLocaleString("fa-IR")+" "+currencyLabel+". فعلاً هیچ وجهی واریز نکنید.";
+        var currencyLabel=result.data.currencyCode==="IRR"?"ریال":result.data.currencyCode; orderMessage.textContent="درخواست سفارش ثبت شد؛ پرداخت واقعی هنوز فعال نشده است. کد پیگیری: "+result.data.orderId+". نرخ ثابت رینوویکس: ۷٪. مبلغ کل کالا: "+Number(result.data.productTotalMinorUnits).toLocaleString("fa-IR")+" "+currencyLabel+"؛ بیعانه ثبت سفارش: "+Number(result.data.depositMinorUnits).toLocaleString("fa-IR")+" "+currencyLabel+"؛ باقی مبلغ که هنگام تحویل مستقیم به فروشنده پرداخت می‌شود: "+Number(result.data.sellerRemainingMinorUnits).toLocaleString("fa-IR")+" "+currencyLabel+". فعلاً هیچ وجهی واریز نکنید.";
         orderForm.reset();
         Array.prototype.forEach.call(document.querySelectorAll(".order-product"),function(input){input.checked=false;});
         Array.prototype.forEach.call(document.querySelectorAll(".order-quantity"),function(input){input.value="1";});
