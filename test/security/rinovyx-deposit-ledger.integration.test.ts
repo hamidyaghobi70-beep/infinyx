@@ -141,6 +141,18 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       { tgname: "rinovyx_reject_legacy_commission_for_deposit_order", table_name: "rinovyx_commission_assessments" },
       { tgname: "rinovyx_require_verified_deposit_before_confirmation", table_name: "orders" }
     ]);
+
+    const guard = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.require_verified_deposit_before_storefront_confirmation()'::regprocedure) AS definition"
+    );
+    const normalizedGuard = guard.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    // Seller rejection is terminal even if an earlier deposit_verified event exists.
+    // Keep this explicit OR branch: NOT EXISTS here would accidentally make
+    // rejected orders bypass the database-level confirmation guard.
+    expect(normalizedGuard).toContain("exists ( select 1 from public.rinovyx_deposit_ledger_events rejected");
+    expect(normalizedGuard).toContain("rejected.event_type = 'seller_rejected'");
+    expect(normalizedGuard).toContain("or ( select event.event_type");
+    expect(normalizedGuard).toContain("is distinct from 'deposit_verified'");
   });
 
   it("exposes published contract text read-only and does not let the app publish terms", async () => {
