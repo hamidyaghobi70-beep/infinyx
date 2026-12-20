@@ -116,25 +116,17 @@ describe("RINOVYX Core order state transition capability", () => {
     await core.stop();
   });
 
-  it("atomically completes a dispatched order and treats a completed replay idempotently", async () => {
+  it("refuses direct completion after dispatch until buyer delivery authorization exists", async () => {
     const { core, transition } = await startCapability();
-    const incomplete = database({ status: "confirmed", fulfillmentStatus: "preparing" });
-    expect(await withTenantTransaction(incomplete.pool, principal, tenantId, tx =>
-      transition.port.transitionOrder(tx, principal, orderId, "fulfill")
-    )).toBe("not_transitionable");
-    expect(incomplete.status).toBe("confirmed");
-
     const complete = database({ status: "confirmed", fulfillmentStatus: "dispatched" });
     expect(await withTenantTransaction(complete.pool, principal, tenantId, tx =>
-      transition.port.transitionOrder(tx, principal, orderId, "fulfill", "Package handed to carrier")
-    )).toBe("updated");
-    expect(await withTenantTransaction(complete.pool, principal, tenantId, tx =>
-      transition.port.transitionOrder(tx, principal, orderId, "fulfill")
-    )).toBe("updated");
-    expect(complete.status).toBe("fulfilled");
-    expect(complete.fulfillmentStatus).toBe("completed");
-    expect(complete.calls.filter(sql => sql.includes("UPDATE orders SET status = 'fulfilled'"))).toHaveLength(1);
-    expect(complete.calls.filter(sql => sql.includes("INSERT INTO rinovyx_order_fulfillment_events"))).toHaveLength(1);
+      transition.port.transitionOrder(tx, principal, orderId, "fulfill", "Seller claims delivered")
+    )).toBe("not_transitionable");
+    expect(complete.status).toBe("confirmed");
+    expect(complete.fulfillmentStatus).toBe("dispatched");
+    expect(complete.calls.some(sql => sql.includes("UPDATE orders SET status = 'fulfilled'"))).toBe(false);
+    expect(complete.calls.some(sql => sql.includes("INSERT INTO rinovyx_order_fulfillment_events"))).toBe(false);
+    expect(complete.calls.some(sql => sql.includes("SELECT status, fulfillment_status"))).toBe(false);
     await core.stop();
   });
 
