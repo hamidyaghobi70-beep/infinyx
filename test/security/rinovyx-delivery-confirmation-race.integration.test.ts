@@ -19,26 +19,66 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
   async function createExpiredDispatchedOrder(): Promise<{ tenantId: string; orderId: string; tokenHash: Buffer }> {
     const tenantId = `delivery-race-${randomUUID()}`;
     const orderId = randomUUID();
+    const customerId = randomUUID();
+    const sellerUserId = randomUUID();
+    const linkId = randomUUID();
+    const storeSlug = `race-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const linkCode = randomBytes(8).toString("hex").toUpperCase();
+    const proofDigest = randomBytes(32).toString("hex");
     const tokenHash = randomBytes(32);
     // Keep this fixture ahead of ordinary expired work in the worker's bounded queue.
     const noticeAt = new Date("2000-01-01T00:00:00.000Z");
     const deadlineAt = new Date(noticeAt.getTime() + 2 * 60 * 60 * 1000);
 
-    await admin.query(
-      `INSERT INTO public.tenants (id, name, currency_code, currency_minor_unit_exponent)
-       VALUES ($1, 'Delivery race fixture', 'USD', 2)`,
-      [tenantId]
-    );
-
-    await admin.query(
-      `INSERT INTO public.orders
-         (order_id, tenant_id, status, confirmed_at, currency_code,
-          currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
-          order_origin, fulfillment_status)
-       VALUES ($1::uuid, $2, 'confirmed', clock_timestamp(), 'USD', 2, 0, 0,
-               'storefront', 'dispatched')`,
-      [orderId, tenantId]
-    );
+    const setup = await admin.connect();
+    try {
+      await setup.query("BEGIN");
+      await setup.query(
+        `INSERT INTO public.tenants
+           (id, name, currency_code, currency_minor_unit_exponent,
+            storefront_slug, storefront_status, storefront_published_at)
+         VALUES ($1, 'Delivery race fixture', 'USD', 2, $2, 'published', clock_timestamp())`,
+        [tenantId, storeSlug]
+      );
+      await setup.query("INSERT INTO public.users (id) VALUES ($1)", [sellerUserId]);
+      await setup.query(
+        `INSERT INTO public.rinovyx_growth_links
+           (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id)
+         VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid)`,
+        [linkId, tenantId, linkCode, sellerUserId]
+      );
+      await setup.query(
+        `INSERT INTO public.customers
+           (customer_id, tenant_id, record_type, name, source)
+         VALUES ($1::uuid, $2, 'customer', 'Delivery race buyer', 'manual')`,
+        [customerId, tenantId]
+      );
+      const proof = await setup.query<{ issued: boolean }>(
+        "SELECT public.rinovyx_issue_storefront_attribution_proof($1, $2, $3) AS issued",
+        [storeSlug, linkCode, proofDigest]
+      );
+      if (proof.rows[0]?.issued !== true) {
+        throw new Error("Could not issue the trusted seller-social attribution proof for the race fixture.");
+      }
+      await setup.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await setup.query("SELECT set_config('app.rinovyx_attribution_proof_digest', $1, true)", [proofDigest]);
+      await setup.query(
+        `INSERT INTO public.orders
+           (order_id, tenant_id, customer_id, status, confirmed_at, currency_code,
+            currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
+            order_origin, fulfillment_status)
+         VALUES ($1::uuid, $2, $3::uuid, 'confirmed', clock_timestamp(), 'USD', 2, 0, 0,
+                 'storefront', 'dispatched')`,
+        [orderId, tenantId, customerId]
+      );
+      await setup.query("SELECT set_config('app.rinovyx_attribution_proof_digest', '', true)");
+      await setup.query("COMMIT");
+    } catch (error) {
+      await setup.query("ROLLBACK");
+      throw error;
+    } finally {
+      setup.release();
+    }
 
     await admin.query(
       `INSERT INTO public.rinovyx_public_order_receipt_confirmations
