@@ -1,38 +1,24 @@
 # RINOVYX Bank Reconciliation — Future Optional Integration Design
 
 - Status: FUTURE-ONLY; NOT A RINOVYX V1 REQUIREMENT
-- V1 controlling policy: docs/product/RINOVYX-BUYER-DEPOSIT-AND-SELLER-DIRECT-BALANCE-POLICY-R0.5.md
-- Target institution considered for a later phase: Bank Melli Iran.
-- Runtime state: disabled. No bank credentials, webhook secret, API endpoint or live transaction feed is configured.
-- V1 decision: manual payment verification and manual seller settlement. No payment gateway, bank API, open-banking feed, automated polling, automatic transaction matching or automated payout integration is required for the first ten pilot stores.
+- V1 controlling policy: docs/product/RINOVYX-BUYER-DEPOSIT-AND-SELLER-DIRECT-BALANCE-POLICY-R0.6.md
+- Runtime state: disabled; no bank credentials, webhook secret, API endpoint or live transaction feed is configured.
+- V1 decision: buyer deposit is collected through the approved seller-authorized channel and manually verified against actual bank activity. The remaining balance is paid by the buyer directly to the seller at delivery. No gateway, bank API, open-banking feed, polling, automated matching or automated payout is authorized for V1.
 
-## Purpose and scope boundary
+## V1 boundary
 
-This document records a possible future bank-reconciliation architecture only. It does not override the R0.4 manual V1 finance policy and must not be treated as an implementation mandate for V1.
+The buyer-facing deposit is contractually the seller's order deposit. Separately, the seller's private agreement may assign/direct that deposit to satisfy the seller's RINOVYX commission obligation, subject to legal, tax and accounting approval. The buyer need not be shown private commission rates or negotiations, but must receive truthful payment-recipient, deposit-condition, refund and fulfilment disclosures.
 
-For V1, an authorized Founder/finance operator checks the actual receiving-account activity manually, records the transfer reference and verification evidence in the private system, and manually initiates seller settlement. The application must still calculate commission, seller payable, adjustments and balances deterministically, preserving separate ledger balances. Full account identifiers and banking secrets must never be committed to Git or application logs.
-
-The intended V1 receiving-account flow is subject to legal, tax and accounting review before any real buyer funds are accepted. Do not describe the account as escrow or safeguarded client money unless that legal status has been established.
+For V1, an authorized Founder/finance operator manually verifies the deposit against actual bank activity. Buyer screenshots, SMS and entered references are submissions only. The seller confirms receipt of the remaining direct balance; this is seller-reported unless independently evidenced. The application records the deposit, verification, seller authorization/setoff and seller-direct balance as distinct facts. The seller-direct balance is never RINOVYX cash, revenue, custody, payable or payout.
 
 ## Future integration goals (not enabled)
 
-If a later Founder-approved phase requires a bank/provider feed, a future adapter may:
-1. retrieve transactions only from an authenticated bank/provider channel;
-2. match exact destination account, provider transaction identity, payment reference, currency and outstanding statement amount;
-3. preserve immutable evidence and audit history;
-4. fail closed on ambiguous, partial, excessive, pending, reversed or mismatched transactions;
-5. remain read-only, with no transfer or withdrawal permission.
+A later Founder-approved read-only adapter may retrieve authenticated posted transactions, match exact provider transaction identity, account, reference, currency and amount, preserve immutable evidence, and fail closed on ambiguous, partial, excessive, pending, reversed or mismatched transactions. It must not initiate transfers or withdrawals. AI/OCR and screenshots must never approve payments.
 
-Seller screenshots, OCR, forwarded SMS and seller-entered references must never be treated as authenticated bank-feed evidence. AI/OCR must not approve payments.
+## Trust boundaries
 
-## Future trust boundaries and permissions
-
-Any future bank/provider adapter must use the provider's documented authentication method; endpoints and authentication methods must never be guessed. A reconciliation worker must have a separate non-human workload identity and least-privilege database permissions. It must not be a superuser, RLS bypass role, tenant owner, platform administrator or general database writer.
-
-Any future integration requires documented account eligibility for commercial use, stable provider transaction identifiers, final/posted transaction semantics, account binding, secret-manager provisioning and rotation, idempotency and adversarial tests, legal/provider review, independent security review and explicit Founder approval.
-
-A digital-signature certificate alone does not establish access to a transaction feed. Never store bank passwords, OTPs, card details, private keys or certificate PINs in Git or application logs.
+Any future adapter requires documented provider authentication, commercial account eligibility, stable transaction identifiers, final/posted semantics, separate workload identity, least-privilege database access, secret-manager provisioning and rotation, idempotency/adversarial tests, legal/provider review, independent security review and explicit Founder approval. A digital-signature certificate alone does not establish access to a transaction feed. Never store bank passwords, OTPs, card details, private keys or certificate PINs in Git or logs.
 
 ## Activation boundary
 
-No future bank adapter, webhook, polling scheduler, bank credentials, automated matching or automated payout may be activated by V1 configuration. A later activation requires a separate architecture decision, policy revision, test evidence and explicit Founder authorization. No migration or live financial action is authorized by this design document.
+No adapter, webhook, polling scheduler, credentials, automated matching or payout may be activated by V1 configuration. A later activation requires a separate architecture decision, policy revision, test evidence and explicit Founder authorization. No migration or live financial action is authorized here.
