@@ -1,3 +1,4 @@
+import { isRinovyxProductCategoryCode } from "./rinovyx-product-categories.js";
 import type {
   RinovyxRinaChatMessage,
   RinovyxRinaLanguageProvider
@@ -93,18 +94,23 @@ function catalogueProducts(value: unknown): RinovyxBuyerAssistantProduct[] {
     if (!item || typeof item !== "object" || Array.isArray(item)) return [];
     const row = item as Record<string, unknown>;
     if (typeof row.productId !== "string" || !productIdPattern.test(row.productId) ||
-        typeof row.name !== "string" || !row.name.trim() || row.name.length > 160 ||
+        !validText(row.name, 160) || !row.name.trim() ||
         typeof row.storeSlug !== "string" || !slugPattern.test(row.storeSlug) ||
-        typeof row.storeName !== "string" || row.storeName.length > 160 ||
+        !validText(row.storeName, 160) || !row.storeName.trim() ||
+        (row.categoryCode !== null && row.categoryCode !== undefined &&
+          !isRinovyxProductCategoryCode(row.categoryCode)) ||
         typeof row.priceMinorUnits !== "string" || !/^[0-9]{1,24}$/u.test(row.priceMinorUnits) ||
         typeof row.currencyCode !== "string" || !/^[A-Z]{3}$/u.test(row.currencyCode) ||
         !Number.isSafeInteger(row.currencyMinorUnitExponent) ||
         Number(row.currencyMinorUnitExponent) < 0 || Number(row.currencyMinorUnitExponent) > 3) return [];
+    const description = typeof row.description === "string" && validText(row.description, 4_096)
+      ? row.description.normalize("NFC").trim().slice(0, 600) || null
+      : null;
     return [{
       productId: row.productId,
       name: row.name.normalize("NFC").trim(),
-      description: typeof row.description === "string" ? row.description.normalize("NFC").trim().slice(0, 600) : null,
-      categoryCode: typeof row.categoryCode === "string" ? row.categoryCode.slice(0, 64) : null,
+      description,
+      categoryCode: isRinovyxProductCategoryCode(row.categoryCode) ? row.categoryCode : null,
       priceMinorUnits: row.priceMinorUnits,
       currencyCode: row.currencyCode,
       currencyMinorUnitExponent: Number(row.currencyMinorUnitExponent),
