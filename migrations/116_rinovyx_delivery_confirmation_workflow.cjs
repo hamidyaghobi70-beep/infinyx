@@ -354,8 +354,8 @@ exports.up = pgm => pgm.sql(\`
        WHERE workflow.state = 'awaiting_buyer'
          AND workflow.deadline_at <= now_at
        ORDER BY workflow.deadline_at, orders.tenant_id, orders.order_id
-       FOR UPDATE OF orders SKIP LOCKED
        LIMIT requested_limit
+       FOR UPDATE OF orders SKIP LOCKED
     LOOP
       UPDATE public.rinovyx_delivery_confirmation_workflows
          SET state = 'auto_confirmed', updated_at = now_at
