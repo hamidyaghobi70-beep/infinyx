@@ -443,14 +443,14 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
   });
   function submitDeliveryResponse(action){
     if(!activeDeliveryToken||!deliveryResponseMessage)return;
-    if(action==="confirm_receipt"&&!window.confirm("دریافت سفارش را تأیید می‌کنی؟"))return;
+    if(action==="confirm_receipt"&&!window.confirm("تأیید می‌کنی کالا را دریافت کرده‌ای و ۹۳٪ باقیمانده مبلغ کالا را مستقیماً به فروشنده پرداخت کرده‌ای؟ این فقط اعلام خریدار است و تأیید بانکی رینوویکس نیست."))return;
     if(action==="object_delivery"&&!window.confirm("می‌خواهی اعتراض مربوط به تحویل ثبت شود؟"))return;
     var idempotencyKey=deliveryResponseKeys[action]||(deliveryResponseKeys[action]=crypto.randomUUID());
     deliveryResponseMessage.textContent="در حال ثبت پاسخ...";
     fetch("/api/public/storefront/orders/delivery-response",{
       method:"POST",credentials:"omit",
       headers:{"content-type":"application/json"},
-      body:JSON.stringify({token:activeDeliveryToken,action:action,idempotencyKey:idempotencyKey})
+      body:JSON.stringify({token:activeDeliveryToken,action:action,idempotencyKey:idempotencyKey,buyerConfirmsDirectRemainderPayment:action==="confirm_receipt"})
     }).then(function(response){
       return response.json().then(function(data){return {ok:response.ok,data:data};});
     }).then(function(result){
@@ -463,7 +463,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         return;
       }
       delete deliveryResponseKeys[action];
-      var labels={buyer_confirmed:"دریافت سفارش با موفقیت تأیید شد.",objection_open:"اعتراض ثبت شد و بررسی سفارش در جریان است.",late_objection:"اعتراض دیرهنگام ثبت و برای بررسی نگهداری شد.",auto_confirmed:"مهلت پاسخ پایان یافته است؛ این ثبت خودکار به معنی رضایت خریدار یا آزادسازی وجه نیست."};
+      var labels={buyer_confirmed:"دریافت کالا و اعلام پرداخت مستقیم ۹۳٪ باقیمانده مبلغ به فروشنده ثبت شد. این اعلام از سوی خریدار است و تأیید بانکی نیست.",objection_open:"اعتراض ثبت شد و بررسی سفارش در جریان است.",late_objection:"اعتراض دیرهنگام ثبت و برای بررسی نگهداری شد.",auto_confirmed:"مهلت پاسخ پایان یافته است؛ این ثبت خودکار به معنی رضایت خریدار یا آزادسازی وجه نیست."};
       deliveryResponseMessage.textContent=labels[result.data.status]||"پاسخ ثبت شد: "+result.data.status;
       if(result.data.status==="buyer_confirmed"||result.data.status==="objection_open"||result.data.status==="late_objection"){
         document.getElementById("delivery-confirm-action").disabled=true;
