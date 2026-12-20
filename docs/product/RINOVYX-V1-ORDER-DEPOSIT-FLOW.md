@@ -24,7 +24,7 @@
 - V1 does not require an online payment gateway. The intended initial method is bank-card transfer or IBAN/Sheba transfer.
 - The founder intends to dedicate one Bank Melli account/card in the founder's own name exclusively to RINOVYX receipts and related refunds. Personal day-to-day accounts remain separate.
 - Record every transfer against a unique order reference, expected amount, payer details available lawfully, timestamps, and reconciliation status.
-- A screenshot/receipt upload or buyer statement alone is not proof of settled funds. Until the transfer is verified through a reliable bank/account reconciliation process, the order remains **payment reported / awaiting verification** and must not trigger a confirmed-order notification.
+- A screenshot/receipt upload or buyer statement alone is not proof of settled funds. Until the transfer is verified through a reliable bank/account reconciliation process, the order remains **payment reported / awaiting verification** and must not trigger a confirmed-order notification. If verification initially fails or is inconclusive, the payment enters `reconciliation_exception`; a later confirmed bank match may resolve it to `deposit_verified`, while a definitive no-payment outcome returns it to `deposit_due` for a controlled retry. Neither resolution is available from a buyer assertion alone.
 - Gateway integration is deferred to a later version.
 - Before accepting real customer funds, verify that the account's intended commercial use and the refund process comply with applicable bank, tax, payment, and legal requirements. A dedicated account improves traceability but does not itself settle those compliance questions.
 
