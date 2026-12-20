@@ -532,7 +532,7 @@ describe("RINOVYX Order API boundary", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
   });
 
-  it("records direct buyer-to-seller payment only as an unverified seller attestation", async () => {
+  it("disables the legacy seller payment attestation route in the buyer-deposit model", async () => {
     const { pool, calls } = createSellerPaymentAttestationPool();
     const app = await appWithPool(pool);
     const response = await request(app)
@@ -540,19 +540,9 @@ describe("RINOVYX Order API boundary", () => {
       .query({ tenantId })
       .send({ idempotencyKey: "seller-payment-attest-0001" });
 
-    expect(response.status).toBe(201);
-    expect(response.body.receipt).toMatchObject({
-      assertionType: "seller_full_payment",
-      evidenceType: "seller_attestation",
-      verificationState: "seller_reported_unverified",
-      fundsFlow: "buyer_to_seller_direct",
-      independentlyVerified: false,
-      platformReceivedFunds: false,
-      reviewDueAt: null,
-      dueAt: null
-    });
-    expect(calls.some(call => call.sql.includes("INSERT INTO rinovyx_order_payment_receipts"))).toBe(true);
-    expect(calls.some(call => call.sql.includes("rinovyx_commission_suspension_outbox"))).toBe(false);
+    expect(response.status).toBe(410);
+    expect(response.body).toEqual({ error: "seller_payment_receipt_not_in_v1" });
+    expect(calls).toHaveLength(0);
   });
 
   it("delegates inventory reservation to Core while keeping financial snapshots in the API transaction", async () => {
@@ -744,72 +734,28 @@ describe("RINOVYX Order API boundary", () => {
     expect(calls.some(call => call.sql.includes("UPDATE orders SET status"))).toBe(false);
   });
 
-  it("delegates seller payment receipt evidence to Core and audits only a newly recorded receipt", async () => {
+  it("does not invoke the legacy seller payment receipt capability in V1", async () => {
     const calls: string[] = [];
     const client = {
       query: async (sql: string) => {
         calls.push(sql);
-        if (sql.includes("infinyx_get_current_tenant_membership")) {
-          return { rows: [{
-            membership_id: "00000000-0000-4000-8000-000000000020",
-            role: "owner", status: "active", generation: 1, version: "1"
-          }], rowCount: 1 };
-        }
-        if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
-          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
-        }
-        if (sql.includes("INSERT INTO security_audit_events")) {
-          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
-        }
-        return { rows: [], rowCount: 1 };
+        return { rows: [], rowCount: 0 };
       },
       release: () => undefined
     };
     const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
-    const receipt = {
-      receipt_id: "00000000-0000-4000-8000-000000000060",
-      order_id: "00000000-0000-4000-8000-000000000050",
-      received_at: new Date("2026-12-17T00:00:00.000Z"),
-      amount_minor_units: "1250000",
-      currency_code: "IRR",
-      currency_minor_unit_exponent: 0,
-      idempotency_key: "seller-receipt-2026-001"
-    };
-    const recordSellerPaymentReceipt = vi.fn(async (
-      transaction: unknown, principal: unknown, requestedOrderId: string, key: string
-    ) => {
-      expect(typeof (transaction as { query?: unknown }).query).toBe("function");
-      expect((principal as { userId: string }).userId).toBe(userId);
-      expect(requestedOrderId).toBe(receipt.order_id);
-      expect(key).toBe(receipt.idempotency_key);
-      return { kind: "recorded" as const, receipt, replay: false };
-    });
+    const recordSellerPaymentReceipt = vi.fn();
     const capability = { recordSellerPaymentReceipt } as unknown as RinovyxOrderPaymentReceiptCapabilityPort;
     const app = await appWithPool(pool, undefined, undefined, undefined, capability);
-
-    const created = await request(app)
-      .post(`/store/orders/${receipt.order_id}/payment-receipt`)
+    const response = await request(app)
+      .post("/store/orders/00000000-0000-4000-8000-000000000050/payment-receipt")
       .query({ tenantId })
-      .send({ idempotencyKey: receipt.idempotency_key });
+      .send({ idempotencyKey: "seller-receipt-2026-001" });
 
-    expect(created.status).toBe(201);
-    expect(created.body).toMatchObject({
-      receipt: {
-        receiptId: receipt.receipt_id,
-        orderId: receipt.order_id,
-        amountMinorUnits: "1250000",
-        assertionType: "seller_full_payment",
-        evidenceType: "seller_attestation",
-        verificationState: "seller_reported_unverified",
-        fundsFlow: "buyer_to_seller_direct",
-        independentlyVerified: false,
-        platformReceivedFunds: false
-      },
-      replayed: false
-    });
-    expect(recordSellerPaymentReceipt).toHaveBeenCalledOnce();
-    expect(calls.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
-    expect(calls.some(sql => sql.includes("INSERT INTO rinovyx_order_payment_receipts"))).toBe(false);
+    expect(response.status).toBe(410);
+    expect(response.body).toEqual({ error: "seller_payment_receipt_not_in_v1" });
+    expect(recordSellerPaymentReceipt).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(0);
   });
 
   it.each(["confirm", "fulfill", "cancel"] as const)("fails closed when the Core order-state capability is unavailable for %s", async action => {
