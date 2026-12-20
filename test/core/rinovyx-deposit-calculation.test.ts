@@ -17,7 +17,7 @@ describe("calculateRinovyxDeposit", () => {
   });
 
   it("rounds half-up to the nearest currency minor unit", () => {
-    expect(calculateRinovyxDeposit("5000", 700).depositMinorUnits).toBe("4");
+    expect(calculateRinovyxDeposit("50", 700).depositMinorUnits).toBe("4");
   });
 
   it("rejects malformed, zero, negative and oversized prices", () => {
