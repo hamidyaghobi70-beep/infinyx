@@ -216,6 +216,48 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     });
   });
 
+  it("recovers explicit buyer receipt confirmation after a lost response and new request key", async () => {
+    const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder(false);
+    const first = await admin.query<{ result: { status: string; replayed: boolean } }>(
+      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, 'confirm_receipt', $2::text) AS result",
+      [tokenHash, `buyer-confirm-first:${randomUUID()}`]
+    );
+    expect(first.rows[0]?.result).toEqual({ status: "buyer_confirmed", replayed: false });
+
+    const recovered = await admin.query<{ result: { status: string; replayed: boolean } }>(
+      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, 'confirm_receipt', $2::text) AS result",
+      [tokenHash, `buyer-confirm-retry:${randomUUID()}`]
+    );
+    expect(recovered.rows[0]?.result).toEqual({ status: "buyer_confirmed", replayed: true });
+
+    const persisted = await admin.query<{
+      state: string;
+      buyer_receipts: string;
+      buyer_received_at: Date | null;
+      confirmed_at: Date | null;
+    }>(
+      `SELECT workflow.state,
+              (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events event
+                WHERE event.tenant_id = workflow.tenant_id AND event.order_id = workflow.order_id
+                  AND event.event_type = 'buyer_receipt_confirmed') AS buyer_receipts,
+              order_row.buyer_received_at,
+              token.confirmed_at
+         FROM public.rinovyx_delivery_confirmation_workflows workflow
+         JOIN public.orders order_row
+           ON order_row.tenant_id = workflow.tenant_id AND order_row.order_id = workflow.order_id
+         JOIN public.rinovyx_public_order_receipt_confirmations token
+           ON token.tenant_id = workflow.tenant_id AND token.order_id = workflow.order_id
+        WHERE workflow.tenant_id = $1 AND workflow.order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+    expect(persisted.rows[0]).toMatchObject({
+      state: "buyer_confirmed",
+      buyer_receipts: "1"
+    });
+    expect(persisted.rows[0]?.buyer_received_at).toBeInstanceOf(Date);
+    expect(persisted.rows[0]?.confirmed_at).toBeInstanceOf(Date);
+  });
+
   it("serializes the real worker and buyer functions on the order row, preserving a late objection", async () => {
     const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder();
     const worker = await admin.connect();
