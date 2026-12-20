@@ -740,6 +740,23 @@ export function createRinovyxOrderRouter(
             const order = locked[0];
             if (!order || order.status !== "draft") return "not_transitionable" as const;
             if (order.order_origin === "storefront") {
+              const depositSnapshot = await tx.query<{ snapshot_id: string }>(
+                `SELECT snapshot_id::text AS snapshot_id
+                   FROM rinovyx_deposit_order_snapshots
+                  WHERE tenant_id = $1 AND order_id = $2::uuid`,
+                [tenantId, orderId]
+              );
+              if (depositSnapshot[0]) {
+                const verifiedDeposit = await tx.query<{ event_id: string }>(
+                  `SELECT event_id::text AS event_id
+                     FROM rinovyx_deposit_ledger_events
+                    WHERE tenant_id = $1 AND order_id = $2::uuid
+                      AND event_type = 'deposit_verified'
+                    LIMIT 1`,
+                  [tenantId, orderId]
+                );
+                if (!verifiedDeposit[0]) return "deposit_payment_not_verified" as const;
+              }
               const body = request.body && typeof request.body === "object" && !Array.isArray(request.body)
                 ? request.body as Record<string, unknown> : null;
               if (!body || Object.keys(body).length !== 1 || body.confirmSubtotalOnly !== true) {
@@ -833,6 +850,7 @@ export function createRinovyxOrderRouter(
         else if (result === "not_draft") response.status(409).json({ error: "order_transition_not_allowed" });
         else if (result === "insufficient_stock") response.status(409).json({ error: "insufficient_stock" });
         else if (result === "financial_scope_ack_required") response.status(409).json({ error: "financial_scope_ack_required" });
+        else if (result === "deposit_payment_not_verified") response.status(409).json({ error: "deposit_payment_not_verified" });
         else if (result === "not_transitionable") response.status(409).json({ error: "order_transition_not_allowed" });
         else if (result === "core_unavailable") response.status(503).json({ error: "order_core_unavailable" });
         else if (result === "inventory_core_unavailable") response.status(503).json({ error: "order_inventory_capability_unavailable" });
