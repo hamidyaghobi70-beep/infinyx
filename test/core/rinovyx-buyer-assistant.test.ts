@@ -92,6 +92,7 @@ describe("RINOVYX public buyer assistant", () => {
   });
 
   it("drops legacy categories and control characters from public catalogue context", async () => {
+    const control = String.fromCharCode(1);
     const provider: RinovyxRinaLanguageProvider = {
       complete: vi.fn()
         .mockResolvedValueOnce(completion({ toolCalls: [toolCall()] }))
@@ -99,9 +100,9 @@ describe("RINOVYX public buyer assistant", () => {
     };
     const search = vi.fn<RinovyxBuyerCatalogueSearch>().mockResolvedValue({
       items: [
-        { productId: "11111111-1111-4111-8111-111111111111", name: "کیف معتبر", description: "متن\u0001 نامعتبر", categoryCode: "apparel_bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم" },
+        { productId: "11111111-1111-4111-8111-111111111111", name: "کیف معتبر", description: "متن" + control + " نامعتبر", categoryCode: "apparel_bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم" },
         { productId: "22222222-2222-4222-8222-222222222222", name: "محصول قدیمی", description: null, categoryCode: "bags_shoes", priceMinorUnits: "950000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "bag-house", storeName: "خانه کیف" },
-        { productId: "33333333-3333-4333-8333-333333333333", name: "نام\u0001 نامعتبر", description: null, categoryCode: "apparel_bags_shoes", priceMinorUnits: "850000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "valid-shop", storeName: "فروشگاه معتبر" }
+        { productId: "33333333-3333-4333-8333-333333333333", name: "نام" + control + " نامعتبر", description: null, categoryCode: "apparel_bags_shoes", priceMinorUnits: "850000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "valid-shop", storeName: "فروشگاه معتبر" }
       ],
       total: 3
     });
@@ -113,8 +114,10 @@ describe("RINOVYX public buyer assistant", () => {
       { productId: "11111111-1111-4111-8111-111111111111", name: "کیف معتبر", description: null, categoryCode: "apparel_bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم" }
     ]);
     const toolMessage = provider.complete.mock.calls[1]?.[0].messages.find(message => message.role === "tool");
-    expect(toolMessage?.content).not.toContain("bags_shoes");
-    expect(toolMessage?.content).not.toContain("\\u0001");
+    const safeItems = JSON.parse(toolMessage?.content ?? "{}").items;
+    expect(safeItems).toHaveLength(1);
+    expect(safeItems[0].categoryCode).toBe("apparel_bags_shoes");
+    expect(toolMessage?.content).not.toContain(control);
   });
 
   it("rejects tool arguments containing tenant or other unexpected fields", async () => {
