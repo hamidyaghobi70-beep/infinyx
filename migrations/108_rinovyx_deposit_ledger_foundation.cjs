@@ -27,6 +27,8 @@ exports.up = pgm => {
         UNIQUE (tenant_id, acceptance_id),
       CONSTRAINT rinovyx_deposit_terms_acceptance_version_unique
         UNIQUE (tenant_id, accepted_by_user_id, contract_version, accepted_rate_policy_version),
+      CONSTRAINT rinovyx_deposit_terms_acceptance_otp_unique
+        UNIQUE (tenant_id, otp_event_id),
       CONSTRAINT rinovyx_deposit_terms_acceptance_contract_version_check
         CHECK (contract_version ~ '^[a-z0-9][a-z0-9._-]{0,63}$'),
       CONSTRAINT rinovyx_deposit_terms_acceptance_snapshot_check
@@ -205,6 +207,13 @@ exports.up = pgm => {
            AND accepted.accepted_rate_policy_version = NEW.commission_policy_version
            AND accepted.contract_version = 'rinovyx-seller-deposit-v1'
            AND accepted.accepted_at <= NEW.created_at
+           AND EXISTS (
+             SELECT 1 FROM public.tenant_memberships membership
+              WHERE membership.tenant_id = accepted.tenant_id
+                AND membership.internal_user_id = accepted.accepted_by_user_id
+                AND membership.status = 'active'
+                AND membership.role IN ('owner', 'admin')
+           )
       ) THEN
         RAISE EXCEPTION 'Seller has not accepted the exact V1 deposit contract and rate schedule' USING ERRCODE = '23514';
       END IF;
