@@ -491,6 +491,8 @@ exports.up = (pgm) => {
       tenant_id, resource_type, resource_id, reason_code, occurred_at)
       ON public.security_audit_events TO infinyx_platform_finance_executor;
 
+    GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+
     ALTER FUNCTION public.validate_rinovyx_order_finance_snapshot() OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.reject_rinovyx_order_finance_snapshot_mutation() OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.validate_rinovyx_deposit_submission() OWNER TO infinyx_platform_finance_executor;
@@ -501,6 +503,7 @@ exports.up = (pgm) => {
     ALTER FUNCTION public.platform_verify_order_deposit(uuid, uuid, text) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_reject_order_deposit(uuid, uuid, text) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_record_authorization_denial(uuid, text, text) OWNER TO infinyx_platform_finance_executor;
+    REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
 
     REVOKE ALL ON FUNCTION public.validate_rinovyx_order_finance_snapshot() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.reject_rinovyx_order_finance_snapshot_mutation() FROM PUBLIC;
