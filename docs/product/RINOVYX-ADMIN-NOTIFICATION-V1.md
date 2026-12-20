@@ -1,6 +1,6 @@
 # RINOVYX V1 — Verified Purchase Admin Notifications
 
-**Status:** Approved product requirement; implementation pending  
+**Status:** Backend implementation committed; exact-head CI/PostgreSQL validation pending. UI display is deferred until the product/UI phase.  
 **Related:** Issue #346; PR #343  
 **Scope:** Internal platform/admin notification only. No UI mockup is required for the initial engineering stage.
 
@@ -45,17 +45,18 @@ Do not store or expose full payer card numbers, bank credentials, raw receipt co
 - Migration 108 already defines the append-only `rinovyx_deposit_ledger_events` and distinguishes `payment_reported` from trusted `deposit_verified`.
 - Migration 121's `rinovyx_financial_outbox` is scoped to financial settlement operations. It is not an admin inbox, has no recipient/read-state model, and must not be repurposed as the user-facing notification feed.
 - Platform staff authorization and permission tables exist (migration 039); a read-only audited platform customer-case API is a useful security pattern (migration 119 / `src/api/platform-case-review-router.ts`).
-- No dedicated admin notification/inbox table, API router, or notification UI asset was found in the integration branch tree.
-- The current authenticated API composition mounts platform finance and customer-case routers under `/api/platform`.
+- Migration 123 now creates a recipient-scoped durable notification table, a transactional `AFTER INSERT` trigger for `deposit_verified`, and separate non-login writer/reader database roles. The application role has no direct table access.
+- The authenticated `/api/platform/purchase-notifications` feed and `/api/platform/purchase-notifications/:notificationId/read` endpoint use the explicit `platform.purchase.notification.read` permission, no-store responses, bounded reads, and same-transaction audit records.
+- Eligible recipients are active platform staff assigned one of the finance viewer/verifier/reviewer roles. Role assignment remains a controlled operational provisioning step; this change does not automatically grant staff roles.
 
-## Implementation sequence
+## Implementation status
 
-1. Add a forward-only migration for notification records/recipient read state, with source-event uniqueness, strict constraints, least-privilege database functions, RLS/privileged executor boundaries, and explicit platform notification permission.
-2. Emit records only from the trusted `deposit_verified` persistence path, in the same transaction. Ensure duplicate source events cannot fan out duplicate recipients.
-3. Add authenticated platform API endpoints for bounded list/unread count and mark-read, using the existing platform authorization/audit pattern.
-4. Add integration tests for verified vs unverified event behavior, retry/idempotency, unauthorized staff, tenant isolation, read-state audit, and transaction rollback.
-5. Add a minimal admin display only when the product/UI phase is requested; no mockup is a prerequisite now.
-6. Run migration-upgrade, PostgreSQL security/RLS, API and browser tests on the exact candidate SHA. Keep PR #343 Draft; no merge or deployment.
+1. **Committed:** forward-only migration 123 creates the notification table, source-event/recipient uniqueness, forced RLS, separate least-privilege writer/reader roles, and the explicit platform permission.
+2. **Committed:** a database trigger emits one recipient row only after a trusted `deposit_verified` ledger insert; notification creation shares the ledger transaction and is idempotent by source event and recipient.
+3. **Committed:** authenticated platform API supports bounded newest-first feed, unread count, and recipient-only mark-as-read, with no-store headers and audit records.
+4. **Committed:** API tests, migration-boundary tests, PostgreSQL authorization/role tests, and CI migration-upgrade count update are included.
+5. **Pending validation:** exact-head CI, PostgreSQL migration application, and runtime integration results must complete successfully before calling this feature verified.
+6. **Deferred by product scope:** no notification UI mockup, bell, email, SMS, push, or external provider is included now. Keep PR #343 Draft; no merge or deployment.
 
 ## Acceptance criteria
 
