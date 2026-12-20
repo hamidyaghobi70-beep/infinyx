@@ -28,6 +28,10 @@ exports.up = pgm => {
              FROM public.rinovyx_deposit_ledger_events event
             WHERE event.tenant_id = NEW.tenant_id
               AND event.order_id = NEW.order_id
+              AND event.event_type IN (
+                'payment_reported', 'deposit_verified', 'reconciliation_exception',
+                'refund_initiated', 'refund_completed'
+              )
             ORDER BY event.created_at DESC, event.event_id DESC
             LIMIT 1
          ) IS DISTINCT FROM 'deposit_verified' THEN
