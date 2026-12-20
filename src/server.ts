@@ -99,7 +99,8 @@ try {
       orderInventoryCapability: orderInventoryCapability.port,
       orderStateTransitionCapability: orderStateTransitionCapability.port,
       marketingAgentCapability: marketingAgentCapability.port,
-      ...(rinaConversationCapability ? { rinaConversationCapability: rinaConversationCapability.port } : {})
+      ...(rinaConversationCapability ? { rinaConversationCapability: rinaConversationCapability.port } : {}),
+      ...(rinaProvider ? { buyerAssistantProvider: rinaProvider } : {})
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the
