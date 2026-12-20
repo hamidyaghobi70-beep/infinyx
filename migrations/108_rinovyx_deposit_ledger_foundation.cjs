@@ -472,7 +472,7 @@ exports.up = pgm => {
       CONSTRAINT rinovyx_deposit_ledger_event_type_check
         CHECK (event_type IN (
           'payment_reported', 'deposit_verified', 'reconciliation_exception',
-          'seller_accepted', 'seller_rejected', 'delivered',
+          'seller_accepted', 'seller_rejected', 'delivered', 'buyer_receipt_confirmed',
           'refund_initiated', 'refund_completed', 'platform_share_recognized'
         )),
       CONSTRAINT rinovyx_deposit_ledger_idempotency_unique
@@ -486,7 +486,7 @@ exports.up = pgm => {
                         'refund_completed', 'platform_share_recognized')
           AND amount_minor_units IS NOT NULL)
         OR
-        (event_type IN ('reconciliation_exception', 'seller_accepted', 'seller_rejected', 'delivered')
+        (event_type IN ('reconciliation_exception', 'seller_accepted', 'seller_rejected', 'delivered', 'buyer_receipt_confirmed')
           AND amount_minor_units IS NULL)
       ),
       CONSTRAINT rinovyx_deposit_ledger_declaration_shape_check CHECK (
@@ -536,6 +536,9 @@ exports.up = pgm => {
     CREATE UNIQUE INDEX rinovyx_deposit_one_delivery_per_order
       ON public.rinovyx_deposit_ledger_events (tenant_id, order_id)
       WHERE event_type = 'delivered';
+    CREATE UNIQUE INDEX rinovyx_deposit_one_buyer_receipt_confirmation_per_order
+      ON public.rinovyx_deposit_ledger_events (tenant_id, order_id)
+      WHERE event_type = 'buyer_receipt_confirmed';
     CREATE UNIQUE INDEX rinovyx_deposit_one_share_recognition_per_order
       ON public.rinovyx_deposit_ledger_events (tenant_id, order_id)
       WHERE event_type = 'platform_share_recognized';
@@ -568,6 +571,7 @@ exports.up = pgm => {
          OR (NEW.event_type = 'deposit_verified' AND NEW.actor_type NOT IN ('bank', 'admin', 'system'))
          OR (NEW.event_type IN ('seller_accepted', 'seller_rejected') AND NEW.actor_type <> 'seller')
          OR (NEW.event_type = 'delivered' AND NEW.actor_type NOT IN ('seller', 'buyer', 'system'))
+         OR (NEW.event_type = 'buyer_receipt_confirmed' AND NEW.actor_type <> 'buyer')
          OR (NEW.event_type = 'reconciliation_exception' AND NEW.actor_type NOT IN ('bank', 'admin', 'system'))
          OR (NEW.event_type = 'refund_initiated' AND NEW.actor_type NOT IN ('buyer', 'admin', 'system'))
          OR (NEW.event_type = 'refund_completed' AND NEW.actor_type NOT IN ('bank', 'admin', 'system'))
@@ -724,7 +728,26 @@ exports.up = pgm => {
            ) THEN
           RAISE EXCEPTION 'Refund completion must match one pending refund exactly' USING ERRCODE = '23514';
         END IF;
+      ELSIF NEW.event_type = 'buyer_receipt_confirmed' THEN
+        IF NOT EXISTS (
+          SELECT 1 FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+             AND event_type = 'delivered'
+        ) OR EXISTS (
+          SELECT 1 FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+             AND event_type = 'buyer_receipt_confirmed'
+        ) THEN
+          RAISE EXCEPTION 'Buyer receipt confirmation requires a delivered order and may be recorded only once' USING ERRCODE = '23514';
+        END IF;
       ELSIF NEW.event_type = 'platform_share_recognized' THEN
+        IF NOT EXISTS (
+          SELECT 1 FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+             AND event_type = 'buyer_receipt_confirmed'
+        ) THEN
+          RAISE EXCEPTION 'Platform share recognition requires buyer receipt confirmation' USING ERRCODE = '23514';
+        END IF;
         SELECT occurred_at INTO delivered_at
           FROM public.rinovyx_deposit_ledger_events
          WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
@@ -745,7 +768,7 @@ exports.up = pgm => {
                   AND completed.refund_reference = rinovyx_deposit_ledger_events.refund_reference
              )
         ) THEN
-          RAISE EXCEPTION 'Platform share recognition requires delivery and no pending refund' USING ERRCODE = '23514';
+          RAISE EXCEPTION 'Platform share recognition requires buyer-confirmed delivery and no pending refund' USING ERRCODE = '23514';
         END IF;
         SELECT COALESCE(sum(amount_minor_units), 0) INTO completed_amount
           FROM public.rinovyx_deposit_ledger_events
