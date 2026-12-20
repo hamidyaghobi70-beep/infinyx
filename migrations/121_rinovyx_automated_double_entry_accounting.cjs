@@ -277,6 +277,13 @@ exports.up = pgm => pgm.sql(`
         NEW.amount_minor_units
       );
     ELSIF NEW.event_type = 'refund_initiated' THEN
+      IF NEW.amount_minor_units <> (
+        SELECT deposit_minor_units FROM public.rinovyx_deposit_order_snapshots
+         WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+      ) THEN
+        RAISE EXCEPTION 'V1 refund accounting only supports a full deposit refund until partial-return policy is approved'
+          USING ERRCODE = '23514';
+      END IF;
       SELECT EXISTS (
         SELECT 1 FROM public.rinovyx_financial_journal_batches
          WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
@@ -386,17 +393,10 @@ exports.up = pgm => pgm.sql(`
     END IF;
 
     IF EXISTS (
-      SELECT 1 FROM public.rinovyx_deposit_ledger_events pending
-       WHERE pending.tenant_id = requested_tenant
-         AND pending.order_id = requested_order
-         AND pending.event_type = 'refund_initiated'
-         AND NOT EXISTS (
-           SELECT 1 FROM public.rinovyx_deposit_ledger_events completed
-            WHERE completed.tenant_id = pending.tenant_id
-              AND completed.order_id = pending.order_id
-              AND completed.event_type = 'refund_completed'
-              AND completed.refund_reference = pending.refund_reference
-         )
+      SELECT 1 FROM public.rinovyx_deposit_ledger_events refund_row
+       WHERE refund_row.tenant_id = requested_tenant
+         AND refund_row.order_id = requested_order
+         AND refund_row.event_type IN ('refund_initiated','refund_completed')
     ) OR EXISTS (
       SELECT 1 FROM public.rinovyx_public_order_cases buyer_case
        WHERE buyer_case.tenant_id = requested_tenant
