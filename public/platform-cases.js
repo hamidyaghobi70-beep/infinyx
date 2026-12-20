@@ -154,5 +154,7 @@ async function loadQueue(){
   }
 }
 $("refresh").addEventListener("click",loadQueue);
+$("refresh-notifications").addEventListener("click",loadNotifications);
+loadNotifications();
 loadQueue();
 })();
