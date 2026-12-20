@@ -241,7 +241,11 @@ exports.up = pgm => pgm.sql(\`
       RETURN jsonb_build_object('status','credential_unavailable');
     END IF;
 
-    SELECT event_type AS status, order_id INTO prior_event
+    SELECT CASE event_type
+             WHEN 'buyer_objection' THEN 'objection_open'
+             ELSE event_type
+           END AS status,
+           order_id INTO prior_event
       FROM public.rinovyx_delivery_confirmation_events
      WHERE tenant_id = token_row.tenant_id
        AND idempotency_key = requested_idempotency_key;
