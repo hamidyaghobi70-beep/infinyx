@@ -51,6 +51,15 @@ describe("RINOVYX commission API boundary", () => {
     expect(response.body).toEqual({ error: "invalid_commission_rate_rule" });
   });
 
+  it("blocks flat tenant-wide rate changes until the V1 category policy is implemented", async () => {
+    const app = await authenticatedApp();
+    const response = await request(app).post("/commission/rates")
+      .query({ tenantId: "tenant-a" })
+      .send({ rateBps: 1000, reason: "Test-only proposed flat rate" });
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "commission_policy_not_ready" });
+  });
+
   it("validates seller payment confirmation before database access", async () => {
     const app = await authenticatedApp();
     const response = await request(app)
@@ -69,6 +78,16 @@ describe("RINOVYX commission API boundary", () => {
       .send({ salePaymentConfirmed: true });
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: "invalid_order_id" });
+  });
+
+  it("blocks commission assessment until storefront attribution and category-rate snapshots are implemented", async () => {
+    const app = await authenticatedApp();
+    const response = await request(app)
+      .post("/commission/orders/00000000-0000-4000-8000-000000000010/assess")
+      .query({ tenantId: "tenant-a" })
+      .send({ salePaymentConfirmed: true });
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "commission_policy_not_ready" });
   });
 
   it("rejects invalid close dates before database access", async () => {
