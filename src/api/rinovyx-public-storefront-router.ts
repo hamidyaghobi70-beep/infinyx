@@ -586,6 +586,72 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     }).catch(() => response.status(503).json({ error: "attribution_unavailable" }));
   });
 
+  router.post("/api/public/storefront/deposit-quote", orderIntentRateLimit, (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    const slug = resolveRinovyxStorefrontSlug(
+      request.get("host"),
+      process.env.RINOVYX_BASE_DOMAIN
+    );
+    if (!slug) {
+      response.status(404).json({ error: "storefront_not_found" });
+      return;
+    }
+    const body: unknown = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        Object.keys(body).length !== 1 ||
+        !Array.isArray((body as Record<string, unknown>).items) ||
+        ((body as Record<string, unknown>).items as unknown[]).length < 1 ||
+        ((body as Record<string, unknown>).items as unknown[]).length > 50) {
+      response.status(400).json({ error: "invalid_deposit_quote" });
+      return;
+    }
+    const items: Array<{ productId: string; quantity: number }> = [];
+    const seen = new Set<string>();
+    for (const candidate of (body as { items: unknown[] }).items) {
+      if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
+        response.status(400).json({ error: "invalid_deposit_quote_items" }); return;
+      }
+      const item = candidate as Record<string, unknown>;
+      if (Object.keys(item).length !== 2 ||
+          typeof item.productId !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(item.productId) ||
+          typeof item.quantity !== "number" || !Number.isSafeInteger(item.quantity) ||
+          item.quantity < 1 || item.quantity > 9999 || seen.has(item.productId)) {
+        response.status(400).json({ error: "invalid_deposit_quote_items" }); return;
+      }
+      seen.add(item.productId);
+      items.push({ productId: item.productId, quantity: item.quantity });
+    }
+    void pool.query<{ quote: Record<string, unknown> }>(
+      "SELECT public.rinovyx_quote_public_storefront_deposit($1, $2::jsonb) AS quote",
+      [slug, JSON.stringify(items)]
+    ).then(result => {
+      const rawQuote: unknown = result.rows[0]?.quote;
+      const quote = typeof rawQuote === "string" ? JSON.parse(rawQuote) as unknown : rawQuote;
+      if (!quote || typeof quote !== "object" ||
+          !Number.isSafeInteger((quote as Record<string, unknown>).productTotalMinorUnits) ||
+          !Number.isSafeInteger((quote as Record<string, unknown>).depositMinorUnits) ||
+          !Number.isSafeInteger((quote as Record<string, unknown>).sellerRemainingMinorUnits) ||
+          typeof (quote as Record<string, unknown>).currencyCode !== "string" ||
+          !Number.isSafeInteger((quote as Record<string, unknown>).currencyMinorUnitExponent) ||
+          typeof (quote as Record<string, unknown>).ratePolicyVersion !== "string" ||
+          !Array.isArray((quote as Record<string, unknown>).depositLines)) {
+        response.status(503).json({ error: "deposit_quote_unavailable" }); return;
+      }
+      response.status(200).json({ quote });
+    }).catch(error => {
+      const code = error && typeof error === "object" && "code" in error
+        ? String((error as { code: unknown }).code) : "";
+      if (code === "22023") response.status(400).json({ error: "invalid_deposit_quote" });
+      else if (code === "23514") response.status(409).json({ error: "seller_deposit_terms_not_accepted" });
+      else if (code === "P0002") response.status(404).json({ error: "store_or_product_unavailable" });
+      else if (code === "22003") response.status(422).json({ error: "deposit_quote_amount_out_of_range" });
+      else response.status(503).json({ error: "deposit_quote_unavailable" });
+    });
+  });
+
   router.post("/api/public/storefront/orders", orderIntentRateLimit, (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Referrer-Policy", "no-referrer");
