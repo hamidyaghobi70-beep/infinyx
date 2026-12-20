@@ -883,7 +883,7 @@ exports.up = (pgm) => {
          OR p_order_id IS NULL
          OR p_actor_user_id IS NULL
          OR NULLIF(current_setting('app.tenant_id', true), '') IS DISTINCT FROM p_tenant_id
-         OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id THEN
+         THEN
         RAISE EXCEPTION 'Invalid tenant seller balance report context' USING ERRCODE = '42501';
       END IF;
       IF p_idempotency_key IS NULL
@@ -895,7 +895,7 @@ exports.up = (pgm) => {
       IF NOT EXISTS (
         SELECT 1 FROM public.tenant_memberships m
          WHERE m.tenant_id = p_tenant_id
-           AND m.user_id = p_actor_user_id::text
+           AND m.internal_user_id = p_actor_user_id
            AND m.status = 'active'
            AND m.role IN ('owner','admin','manager','editor')
       ) OR NOT EXISTS (
@@ -946,7 +946,7 @@ exports.up = (pgm) => {
       public.rinovyx_commission_policy_rates,
       public.rinovyx_buyer_deposit_terms TO infinyx_platform_finance_executor;
     GRANT SELECT (tenant_id, order_id, status) ON public.orders TO infinyx_platform_finance_executor;
-    GRANT SELECT (tenant_id, user_id, role, status) ON public.tenant_memberships TO infinyx_platform_finance_executor;
+    GRANT SELECT (tenant_id, internal_user_id, role, status) ON public.tenant_memberships TO infinyx_platform_finance_executor;
     GRANT SELECT ON public.rinovyx_order_finance_snapshots,
       public.rinovyx_order_finance_category_allocations,
       public.rinovyx_order_deposit_submissions,
