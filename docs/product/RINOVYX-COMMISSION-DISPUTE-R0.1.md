@@ -1,5 +1,8 @@
 # RINOVYX Commission Dispute Workflow R0.1
 
+> **HISTORICAL / SUPERSEDED FOR V1 (2026-12-20).** This workflow attaches disputes to a seller commission assessment. Current V1 disputes attach to the buyer order and refundable deposit; an unsuccessful order receives a full deposit refund and no commission is recognized. Do not use this old assessment-linked workflow for V1.
+
+
 - Document ID: RINOVYX-COMMISSION-DISPUTE-001
 - Status: IMPLEMENTATION DRAFT — NOT APPROVED FOR PRODUCTION
 - Branch: \`feature/rinovyx-dispute-workflow-mvp\`
