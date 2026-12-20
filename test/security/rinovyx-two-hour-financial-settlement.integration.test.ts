@@ -3,8 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
-const appDatabaseUrl = process.env.INFINYX_TEST_DATABASE_URL;
-const postgresDescribe = describe.skipIf(!databaseUrl || !appDatabaseUrl);
+const postgresDescribe = describe.skipIf(!databaseUrl);
 const policyVersion = "rinovyx-flat-7-percent-eight-categories-v1";
 const policyDigest = "5c6746121268a226fb34890be0fdf511fc96f367b9b184abb049c976f084b299";
 const depositMinorUnits = 7_000;
@@ -13,14 +12,27 @@ const productTotalMinorUnits = 100_000;
 postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration", () => {
   let admin: Pool;
   let appPool: Pool;
+  let fixtureRoleName: string | undefined;
 
-  beforeAll(() => {
+  beforeAll(async () => {
+    if (!databaseUrl) throw new Error("PostgreSQL integration database URL is required.");
     admin = new Pool({ connectionString: databaseUrl, ssl: false, max: 8 });
-    appPool = new Pool({ connectionString: appDatabaseUrl, ssl: false, max: 4 });
+    fixtureRoleName = `rinovyx_financial_fixture_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const password = randomBytes(32).toString("hex");
+    await admin.query(
+      `CREATE ROLE ${fixtureRoleName} LOGIN PASSWORD '${password}' INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`
+    );
+    await admin.query(`GRANT infinyx_app TO ${fixtureRoleName}`);
+    const appUrl = new URL(databaseUrl);
+    appUrl.username = fixtureRoleName;
+    appUrl.password = password;
+    appPool = new Pool({ connectionString: appUrl.toString(), ssl: false, max: 4 });
   }, 30_000);
 
   afterAll(async () => {
-    await Promise.all([admin?.end(), appPool?.end()]);
+    await appPool?.end();
+    if (fixtureRoleName) await admin?.query(`DROP ROLE IF EXISTS ${fixtureRoleName}`);
+    await admin?.end();
   });
 
   async function createEligibleFinancialOrder(
