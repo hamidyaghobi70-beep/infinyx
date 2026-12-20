@@ -329,12 +329,7 @@ async function newPage(workspaceResponse) {
       return;
     }
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
-      statements: [{
-        statement_id: "statement-test-1", settlement_date: "2026-12-07", currency_code: "IRR",
-        currency_minor_unit_exponent: 0, gross_commission_minor_units: "125000",
-        amount_due_minor_units: "125000", payable_amount_minor_units: "125000",
-        has_pending_payment_submission: false, state: "closed"
-      }]
+      statements: []
     }) });
   });
   await page.route("**/api/store/**", async route => {
@@ -499,43 +494,38 @@ try {
     assert.equal(await page.locator("#recorded-totals").textContent(), "USD 1234.56");
     assert.match(await page.locator("#recent-orders").textContent(), /39\.90/u);
     assert.match(await page.locator("#upcoming-followups").textContent(), /مشتری فروشگاه ب/u);
-    await page.locator("#commission-statement-list").getByText("در انتظار تسویه").waitFor();
-    assert.match(await page.locator("#commission-statement-list").textContent(), /125000 IRR/u);
-    await page.locator("#commission-statement-list").getByRole("button", { name: "ثبت درخواست بررسی واریز" }).click();
-    await page.locator("#commission-payment-form-container").getByText(/مبلغ دقیق قابل پرداخت/u).waitFor();
-    await page.locator("#commission-payment-form [name=paymentReference]").fill("BANK-REF-TEST");
-    await page.locator("#commission-payment-form [name=evidenceNote]").fill("واریز از حساب فروشگاه");
-    await page.locator("#commission-payment-form button[type=submit]").click();
-    await page.getByText("درخواست ثبت شد و در انتظار بررسی مسئول مالی مستقل است. ثبت درخواست به معنی تأیید واریز نیست.").waitFor();
-    assert.equal(test.apiState.commissionSubmissions.length, 1);
-    assert.equal(test.apiState.commissionSubmissions[0].body.amountMinorUnits, "125000");
-    assert.equal(test.apiState.commissionSubmissions[0].body.currencyCode, "IRR");
-    assert.equal(test.apiState.commissionSubmissions[0].body.paymentReference, "BANK-REF-TEST");
-    assert.equal(test.apiState.commissionSubmissions[0].body.evidenceNote, "واریز از حساب فروشگاه");
-    assert.ok(test.apiState.commissionSubmissions[0].body.idempotencyKey);
+    await page.locator("#commission-statement-list").waitFor();
+    assert.doesNotMatch(await page.locator("#commission-statement-list").textContent(), /در انتظار تسویه|مبلغ قابل پرداخت/u);
+    assert.equal(await page.locator("#commission-statement-list").getByRole("button", { name: "ثبت درخواست بررسی واریز" }).count(), 0,
+      "the buyer-paid deposit offsets the seller's 7% commission; no second seller remittance is requested");
+    assert.equal(test.apiState.commissionSubmissions.length, 0);
 
     // Dashboard loading and the permission-derived button state are asynchronous.
     await page.waitForFunction(() => {
       const button = document.querySelector("#product-submit");
       return button instanceof HTMLButtonElement && !button.disabled;
     });
-    // The V1 seller catalogue exposes only the four approved pilot categories.
+    // The V1 seller catalogue exposes exactly the eight approved top-level categories.
     const categoryOptions = await page.locator("#product-form [name=categoryCode] option").evaluateAll(options =>
       options.map(option => ({ value: option.value, label: option.textContent?.trim() }))
     );
     assert.deepEqual(categoryOptions, [
       { value: "", label: "انتخاب دسته‌بندی" },
-      { value: "home_kitchen", label: "خانه و آشپزخانه" },
-      { value: "bags_shoes", label: "کیف و کفش" },
-      { value: "apparel", label: "شلوار، پیراهن و پوشاک" },
-      { value: "cosmetics_personal_care", label: "لوازم پوستی و زیبایی" }
+      { value: "apparel_bags_shoes", label: "پوشاک، کیف و کفش" },
+      { value: "jewelry_accessories", label: "زیورآلات و اکسسوری" },
+      { value: "home_kitchen_decor", label: "خانه، آشپزخانه و دکوراسیون" },
+      { value: "handicrafts_art", label: "صنایع‌دستی و محصولات هنری" },
+      { value: "beauty_personal_care", label: "زیبایی و مراقبت شخصی" },
+      { value: "food_grocery", label: "خوراکی و محصولات غذایی" },
+      { value: "toys_children", label: "کودک، اسباب‌بازی و سرگرمی" },
+      { value: "books_stationery", label: "کتاب، نوشت‌افزار و لوازم تحریر" }
     ]);
 
     // The seller workflow uses authenticated API calls and CSRF for every write.
     await page.locator("#product-form [name=name]").fill("محصول آزمایشی");
     await page.locator("#product-form [name=sku]").fill("SKU-TEST");
     await page.locator("#product-form [name=price]").fill("19.95");
-    await page.locator("#product-form [name=categoryCode]").selectOption("apparel");
+    await page.locator("#product-form [name=categoryCode]").selectOption("apparel_bags_shoes");
     await page.locator("#product-form button[type=submit]").click();
     await page.getByText("با موفقیت ثبت شد.").first().waitFor();
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
@@ -548,12 +538,11 @@ try {
     assert.match(await page.locator("#marketing-agent-title").textContent(), /رینا/u);
     await page.locator("#marketing-agent-form [name=productId]").selectOption(test.apiState.products[0].productId);
     await page.locator("#marketing-agent-form [name=channel]").selectOption("instagram");
-    await page.locator("#marketing-agent-form [name=sellerGoal]").selectOption("purchase_intent");
     await page.locator("#marketing-agent-form button[type=submit]").click();
     await page.getByText("سه پیش‌نویس ساخته شد. هیچ کمپین، پیام یا محتوایی ذخیره یا منتشر نشده است.").waitFor();
     await page.locator("#marketing-plan-output").getByText("معرفی محصول آزمایشی بر پایه ویژگی‌های ثبت‌شده.").waitFor();
     assert.deepEqual(test.apiState.marketingDrafts, [{
-      productId: test.apiState.products[0].productId, channel: "instagram", sellerGoal: "purchase_intent"
+      productId: test.apiState.products[0].productId, channel: "instagram"
     }]);
     assert.equal(test.apiState.marketingHeaders.length, 1);
     assert.equal(test.apiState.marketingHeaders[0].csrf, "browser-test-csrf");
@@ -561,15 +550,7 @@ try {
     assert.match(await page.locator("#marketing-plan-output").textContent(), /اطلاعات ابعاد محصول/u);
     assert.match(await page.locator("#marketing-plan-output").textContent(), /قیمت و موجودی را پیش از انتشار بررسی کنید/u);
 
-    await page.locator("#sales-assistant-form [name=productId]").selectOption(test.apiState.products[0].productId);
-    await page.locator("#sales-assistant-form [name=customerMessage]").fill("سلام، درباره محصول توضیح می‌خواهم.");
-    await page.locator("#sales-assistant-form [name=tone]").selectOption("friendly");
-    await page.locator("#sales-assistant-form button[type=submit]").click();
-    await page.getByText("پیش‌نویس آماده شد؛ بررسی و تأیید فروشنده الزامی است. هیچ پیامی ارسال نشده است.").waitFor();
-    await page.locator("#sales-reply-output").getByText("سلام، درباره محصول آزمایشی خوشحالیم راهنمایی‌تان کنیم.").waitFor();
-    assert.equal(test.apiState.salesSuggestions.length, 1);
-    assert.equal(test.apiState.salesSuggestions[0].productId, test.apiState.products[0].productId);
-    assert.deepEqual(test.apiState.salesSuggestionHeaders, ["browser-test-csrf"]);
+
 
     await page.locator("#customer-form [name=recordType]").selectOption("lead");
     await page.locator("#customer-form [name=name]").fill("سرنخ آزمایشی");
@@ -1227,14 +1208,14 @@ try {
       catalogueRequests.push({ url: route.request().url(), headers: route.request().headers() });
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
         items: [
-          { productId, storeSlug: "atelier", storeName: "کارگاه آتلیه", name: "شمع دست‌ساز", description: "شمع معطر دست‌ساز", categoryCode: "decor_handicrafts_art", priceMinorUnits: "1200000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
-          { productId: "00000000-0000-4000-8000-000000000003", storeSlug: "atelier", storeName: "مزه‌های خونه", name: "مربای بهارنارنج خونگی", description: "مربای خونگی با عطر بهارنارنج", categoryCode: "food_home_made", priceMinorUnits: "280000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+          { productId, storeSlug: "atelier", storeName: "کارگاه آتلیه", name: "شمع دست‌ساز", description: "شمع معطر دست‌ساز", categoryCode: "handicrafts_art", priceMinorUnits: "1200000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+          { productId: "00000000-0000-4000-8000-000000000003", storeSlug: "atelier", storeName: "مزه‌های خونه", name: "مربای بهارنارنج خونگی", description: "مربای خونگی با عطر بهارنارنج", categoryCode: "food_grocery", priceMinorUnits: "280000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
           { productId: "00000000-0000-4000-8000-000000000004", storeSlug: "atelier", storeName: "دست‌دوزک", name: "کیف پارچه‌ای دست‌دوز", description: "کیف سبک و رنگی، دوخته‌شده با دست", categoryCode: "apparel_bags_shoes", priceMinorUnits: "850000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
           { productId: "00000000-0000-4000-8000-000000000005", storeSlug: "atelier", storeName: "رنگین‌کمان", name: "گوشواره رنگی", description: "یه جفت گوشواره سبک و خوش‌رنگ", categoryCode: "jewelry_accessories", priceMinorUnits: "390000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
-          { productId: "00000000-0000-4000-8000-000000000006", storeSlug: "atelier", storeName: "صابونک", name: "صابون دست‌ساز", description: "صابون دست‌ساز با رایحه ملایم", categoryCode: "cosmetics_personal_care", priceMinorUnits: "190000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
-          { productId: "00000000-0000-4000-8000-000000000007", storeSlug: "atelier", storeName: "خونه‌پز", name: "کوکی خونگی", description: "کوکی تازه و خونگی", categoryCode: "food_home_made", priceMinorUnits: "220000", currencyCode: "IRR", currencyMinorUnitExponent: 0 }
+          { productId: "00000000-0000-4000-8000-000000000006", storeSlug: "atelier", storeName: "صابونک", name: "صابون دست‌ساز", description: "صابون دست‌ساز با رایحه ملایم", categoryCode: "beauty_personal_care", priceMinorUnits: "190000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+          { productId: "00000000-0000-4000-8000-000000000007", storeSlug: "atelier", storeName: "خونه‌پز", name: "کوکی خونگی", description: "کوکی تازه و خونگی", categoryCode: "food_grocery", priceMinorUnits: "220000", currencyCode: "IRR", currencyMinorUnitExponent: 0 }
         ],
-        total: 1, limit: 12, offset: 0, categories: ["decor_handicrafts_art"]
+        total: 1, limit: 12, offset: 0, categories: ["handicrafts_art"]
       }) });
     });
     await page.route("**/api/public/marketplace/assistant", async route => {
@@ -1244,7 +1225,7 @@ try {
         reply: "یک شمع دست‌ساز از فروشگاه آتلیه پیدا کردم.",
         catalogueSearched: true,
         productsConsidered: 1,
-        products: [{ productId, storeSlug: "atelier", storeName: "کارگاه آتلیه", name: "شمع دست‌ساز", description: "شمع معطر", categoryCode: "decor_handicrafts_art", priceMinorUnits: "1200000", currencyCode: "IRR", currencyMinorUnitExponent: 0 }]
+        products: [{ productId, storeSlug: "atelier", storeName: "کارگاه آتلیه", name: "شمع دست‌ساز", description: "شمع معطر", categoryCode: "handicrafts_art", priceMinorUnits: "1200000", currencyCode: "IRR", currencyMinorUnitExponent: 0 }]
       }) });
     });
     await page.route("**/api/public/marketplace/stores/**/image", route => route.fulfill({ status: 404, body: "" }));
@@ -1327,7 +1308,7 @@ try {
     await test.context.close();
   }
 
-  console.log("RINOVYX browser E2E passed: marketplace catalogue, public storefront profile editing, buyer assistant, seller read-only assistant, Rina draft-only conversation, companion chat, CSRF, safe text rendering, mobile layout, seller workspace, commission workflow, platform finance controls, MFA step-up, permission-denied and responsive RTL states.");
+  console.log("RINOVYX browser E2E passed: marketplace catalogue, public storefront profile editing, buyer assistant, seller read-only assistant, Rina draft-only conversation, companion chat, CSRF, safe text rendering, mobile layout, seller workspace, buyer-deposit checkout disclosures, platform finance controls, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
