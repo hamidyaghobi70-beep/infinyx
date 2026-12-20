@@ -216,8 +216,10 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     });
   });
 
-  it("recovers a committed buyer receipt confirmation after a lost response without repeating ledger or case writes", async () => {
+  it("returns the persisted buyer-confirmed terminal state without performing new writes", async () => {
     const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder(false);
+    // Isolate the migration-120 recovery branch with an already-persisted terminal state.
+    // This does not replace a full financial-fixture test of the initial confirmation transaction.
     const seed = await admin.connect();
     try {
       await seed.query("BEGIN");
