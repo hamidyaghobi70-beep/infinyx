@@ -11,6 +11,7 @@
 This amendment records the Founder-approved model and supersedes conflicting recommendations below for RINOVYX V1.
 
 1. **One flat commission rate:** exactly 7% for every seller and every product category. No category-based, per-store or individually negotiated V1 rate.
+1.1 **Attribution window:** an eligible sale must have a valid, auditable RINOVYX attribution event within 30 days. A view or impression alone is not proof of purchase and cannot independently trigger commission attribution. This replaces the old campaign-only DEC-FIN-01 restriction without changing the flat 7% rate.
 2. **Buyer deposit collection:** the buyer pays a deposit equal to 7% of the merchandise subtotal to the designated RINOVYX operating account. The buyer-facing label is «بیعانه ثبت سفارش»; it is not presented as a separate buyer service fee.
 3. **Seller settlement:** the buyer pays the remaining merchandise amount directly to the seller. RINOVYX does not receive or transfer that remaining amount.
 4. **Commission settlement:** under the versioned seller–RINOVYX agreement, the buyer deposit is applied to settle the seller's flat 7% commission only after the seller's valid delivery notice and either buyer confirmation or expiry of the founder-approved 2-hour objection window without a timely objection, subject to applicable law. A timely objection places a dispute hold. No second commission payment is collected from the seller.
@@ -56,7 +57,7 @@ Founder explicitly approved DEC-FIN-03 and DEC-FIN-04 as policy/design decisions
 ## 3. Technical consequences of the approved decisions
 
 ### Commission — current V1 rule
-- The older campaign-attribution-only rule in DEC-FIN-01 is superseded for V1. The operative policy is the founder-approved flat 7% commission for all eligible V1 orders across all eight approved categories; do not revive the old campaign-only restriction.
+- The older campaign-attribution-only rule in DEC-FIN-01 is superseded for V1. Eligible sales must have a valid, auditable RINOVYX attribution event within the 30-day window; views/impressions alone are insufficient. The operative rate remains flat 7% across all eight approved categories; do not revive the old campaign-only restriction.
 - The V1 commission basis is the immutable product/merchandise amount snapshot. Separately stated shipping and tax are excluded. The initial V1 product form has no separate list-price/discount field; any later discount feature must preserve the gross commission basis approved by the founder and introduce a versioned policy/test.
 - The rate is exactly 7% (700 basis points) for every seller and category. Store-specific negotiated rates are not permitted in V1. Seller agreement text/version and acceptance evidence remain versioned; this does not create per-store rate variation.
 - Settlement is funded by the buyer-paid refundable 7% deposit after successful delivery under the seller notice + 2-hour buyer confirmation/objection rule. No second 7% seller payment is collected.
