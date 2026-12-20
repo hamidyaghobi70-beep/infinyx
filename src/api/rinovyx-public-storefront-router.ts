@@ -1065,7 +1065,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         orderId: orderRecord.orderId,
         status: "payment_not_enabled",
         paymentRequiredThroughRinovyx: true,
-        buyerPaysSellerDirectly: false,
+        buyerPaysSellerDirectly: true,
         productTotalMinorUnits: orderRecord.productTotalMinorUnits,
         depositMinorUnits: orderRecord.depositMinorUnits,
         sellerRemainingMinorUnits: orderRecord.sellerRemainingMinorUnits,
