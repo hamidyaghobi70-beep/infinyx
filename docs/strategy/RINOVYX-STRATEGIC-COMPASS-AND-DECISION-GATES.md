@@ -24,9 +24,9 @@ The V1 mission is to onboard **10 qualified small or home-based businesses** and
 1. Seller identity and the seller's operating/settlement details are verified before activation.
 2. Seller creates a useful storefront and a bounded product catalogue.
 3. Seller shares their own storefront through channels they already use.
-4. Buyers discover products and see clear seller fulfilment responsibility and deposit terms.
-5. Buyer pays a 7% merchandise deposit to RINOVYX only after the bank and legal gates are live; seller receives the remaining merchandise amount directly.
-6. Deposit becomes the seller's 7% commission only after delivery and buyer receipt confirmation; unsuccessful orders receive a full deposit refund.
+4. Buyers discover products and see the total merchandise amount, the 7% RINOVYX order-service fee, its recipient, the seller's direct-settlement remainder and clear fulfilment/refund responsibilities.
+5. Buyer pays the 7% order-service fee to RINOVYX only after bank, legal and operational gates are live; the remaining 93% is settled directly between buyer and seller.
+6. The fee is RINOVYX's service revenue, not a seller deposit or seller-settlement amount. If the order fails, RINOVYX refunds the fee it received and the seller refunds any amount received directly; no fee revenue is recognized for an unsuccessful order.
 7. Rina is the only V1 assistant and generates concise, factual product-marketing copy; it does not plan campaigns, analyze performance, answer buyer/sales messages or publish content.
 8. The pilot measures seller activation, meaningful usage, buyer interest, completed order journeys, costs and seller feedback.
 
