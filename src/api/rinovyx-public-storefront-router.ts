@@ -5,6 +5,7 @@ import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../s
 import type { Pool } from "pg";
 import { resolveRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 import { createBuyerContactRequestDigest, createBuyerDeliveryConfirmationToken, encryptBuyerContact } from "../security/rinovyx-buyer-contact-encryption.js";
+import { decryptSellerBankField, isValidIranianCardNumber, isValidIranianIban, SellerBankDetailsEncryptionConfigurationError } from "../security/rinovyx-seller-bank-details-encryption.js";
 
 
 const PUBLIC_STORE_SLUG = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/u;
@@ -167,6 +168,14 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     legacyHeaders: false,
     ...rateLimitStore("buyer-deposit-declaration"),
     handler: (_request, response) => response.status(429).json({ error: "deposit_declaration_rate_limited" })
+  });
+  const buyerPaymentInstructionsRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    ...rateLimitStore("buyer-payment-instructions"),
+    handler: (_request, response) => response.status(429).json({ error: "buyer_payment_instructions_rate_limited" })
   });
   const orderIntentRateLimit = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -1324,6 +1333,96 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       else if (code === "23505") response.status(409).json({ error: "deposit_payment_declaration_conflict" });
       else if (code === "42501") response.status(403).json({ error: "buyer_order_credential_denied" });
       else response.status(503).json({ error: "deposit_payment_declaration_unavailable" });
+    });
+  });
+
+  router.post("/api/public/storefront/orders/payment-instructions", buyerPaymentInstructionsRateLimit, (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    const body: unknown = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        Object.keys(body).length !== 1 ||
+        typeof (body as Record<string, unknown>).token !== "string" ||
+        !/^[a-f0-9]{64}$/u.test((body as Record<string, unknown>).token as string)) {
+      response.status(400).json({ error: "invalid_buyer_payment_instructions_token" });
+      return;
+    }
+    const tokenHash = createHash("sha256")
+      .update((body as Record<string, unknown>).token as string, "utf8")
+      .digest();
+    void pool.query<{ instructions: Record<string, unknown> | string | null }>(
+      "SELECT public.rinovyx_get_buyer_seller_receiving_instructions($1::bytea) AS instructions",
+      [tokenHash]
+    ).then(result => {
+      const rawInstructions: unknown = result.rows[0]?.instructions ?? null;
+      let instructions: unknown = rawInstructions;
+      if (typeof rawInstructions === "string") {
+        try { instructions = JSON.parse(rawInstructions) as unknown; } catch { instructions = null; }
+      }
+      if (!instructions || typeof instructions !== "object" || Array.isArray(instructions)) {
+        response.status(404).json({ error: "buyer_payment_instructions_unavailable" });
+        return;
+      }
+      const value = instructions as Record<string, unknown>;
+      if (value.status === "not_available") {
+        response.status(409).json({ error: "seller_payment_instructions_not_available" });
+        return;
+      }
+      if (value.status !== "available" ||
+          !["cash_on_handoff", "card_to_card", "iban_transfer"].includes(String(value.method))) {
+        response.status(503).json({ error: "buyer_payment_instructions_unavailable" });
+        return;
+      }
+      if (value.method === "cash_on_handoff") {
+        response.status(200).json({ instructions: { method: "cash_on_handoff" } });
+        return;
+      }
+      if (typeof value.accountHolderNameCiphertext !== "string") {
+        response.status(503).json({ error: "buyer_payment_instructions_unavailable" });
+        return;
+      }
+      const accountHolderName = decryptSellerBankField(value.accountHolderNameCiphertext, "accountHolderName");
+      if (accountHolderName.length < 2 || accountHolderName.length > 160 ||
+          /[\u0000-\u001f\u007f-\u009f]/u.test(accountHolderName)) {
+        response.status(503).json({ error: "buyer_payment_instructions_unavailable" });
+        return;
+      }
+      if (value.method === "card_to_card") {
+        if (typeof value.cardNumberCiphertext !== "string" ||
+            typeof value.cardLastFour !== "string" || !/^[0-9]{4}$/u.test(value.cardLastFour)) {
+          response.status(503).json({ error: "buyer_payment_instructions_unavailable" });
+          return;
+        }
+        const cardNumber = decryptSellerBankField(value.cardNumberCiphertext, "cardNumber");
+        if (!isValidIranianCardNumber(cardNumber) || !cardNumber.endsWith(value.cardLastFour)) {
+          response.status(503).json({ error: "buyer_payment_instructions_unavailable" });
+          return;
+        }
+        response.status(200).json({
+          instructions: { method: "card_to_card", accountHolderName, cardNumber, cardLastFour: value.cardLastFour }
+        });
+        return;
+      }
+      if (typeof value.ibanCiphertext !== "string" ||
+          typeof value.ibanLastFour !== "string" || !/^[0-9]{4}$/u.test(value.ibanLastFour)) {
+        response.status(503).json({ error: "buyer_payment_instructions_unavailable" });
+        return;
+      }
+      const iban = decryptSellerBankField(value.ibanCiphertext, "iban");
+      if (!isValidIranianIban(iban) || !iban.endsWith(value.ibanLastFour)) {
+        response.status(503).json({ error: "buyer_payment_instructions_unavailable" });
+        return;
+      }
+      response.status(200).json({
+        instructions: { method: "iban_transfer", accountHolderName, iban, ibanLastFour: value.ibanLastFour }
+      });
+    }).catch(error => {
+      if (error instanceof SellerBankDetailsEncryptionConfigurationError) {
+        response.status(503).json({ error: "buyer_payment_instructions_encryption_unavailable" });
+      } else {
+        response.status(503).json({ error: "buyer_payment_instructions_unavailable" });
+      }
     });
   });
 
