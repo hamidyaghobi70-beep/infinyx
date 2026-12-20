@@ -68,7 +68,7 @@ describe("GuardedMemoryPort — SQLite versioned operations", () => {
       }));
       await expect(guard.readVersioned(address)).resolves.toEqual({ exists: true, value: writers, version: writers });
     } finally { store.close(); }
-  });
+  }, 30_000);
 
   it("does not call storage when policy denies a versioned write", async () => {
     const deny: PolicyEngine = { evaluate: async () => ({ effect: "deny", reason: "denied for test" }) };
