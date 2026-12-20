@@ -33,6 +33,28 @@ exports.up = pgm => {
           AND buyer_contact_shared_at IS NULL)
       );
 
+    CREATE FUNCTION public.rinovyx_calculate_deposit_minor_units(
+      requested_price_minor_units bigint,
+      requested_rate_bps integer
+    )
+    RETURNS bigint
+    LANGUAGE plpgsql
+    IMMUTABLE
+    STRICT
+    SET search_path = pg_catalog
+    AS $function$
+    BEGIN
+      IF requested_price_minor_units <= 0 OR requested_rate_bps NOT BETWEEN 1 AND 9999 THEN
+        RAISE EXCEPTION 'Invalid deposit calculation inputs' USING ERRCODE = '22023';
+      END IF;
+      RETURN floor(
+        (requested_price_minor_units::numeric * requested_rate_bps::numeric + 5000) / 10000
+      )::bigint;
+    END;
+    $function$;
+    REVOKE ALL ON FUNCTION public.rinovyx_calculate_deposit_minor_units(bigint, integer)
+      FROM PUBLIC, infinyx_app;
+
     CREATE FUNCTION public.rinovyx_submit_encrypted_deposit_order_intent(
       requested_slug text,
       buyer_name text,
@@ -222,9 +244,9 @@ exports.up = pgm => {
           RAISE EXCEPTION 'Requested product is unavailable' USING ERRCODE = 'P0002';
         END IF;
         line_total_numeric := product_row.price_minor_units::numeric * item_quantity::numeric;
-        line_deposit_minor_units := floor(
-          (line_total_numeric * product_row.rate_bps::numeric + 5000) / 10000
-        )::bigint;
+        line_deposit_minor_units := public.rinovyx_calculate_deposit_minor_units(
+          line_total_numeric::bigint, product_row.rate_bps
+        );
         IF line_deposit_minor_units < 1
            OR line_deposit_minor_units::numeric >= line_total_numeric THEN
           RAISE EXCEPTION 'Product price and agreed deposit rate produce an invalid deposit amount'
