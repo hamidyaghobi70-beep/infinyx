@@ -526,27 +526,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             <div class="mvp-list" id="agent-recovery-output"><div class="empty"><strong>هنوز پیشنهادی دریافت نشده است</strong><span>یک رکورد انتخاب کنید تا عامل پیشنهاد متناسب ارائه کند.</span></div></div>
           </article>
         </div>
-      <section id="sales-assistant" aria-labelledby="sales-assistant-title" hidden>
-        <div class="section-head"><h2 id="sales-assistant-title">پیشنهاد پاسخ به مشتری</h2><span>پیشنهاد پاسخ به مشتری، بدون ارسال خودکار</span></div>
-        <div class="mvp-grid">
-          <article class="panel">
-            <h3>تهیه پیش‌نویس پاسخ</h3>
-            <div class="panel-sub">پاسخ فقط از اطلاعات ثبت‌شده محصول ساخته می‌شود؛ اطلاعات ناموجود حدس زده نمی‌شوند.</div>
-            <form class="mvp-form" id="sales-assistant-form">
-              <label class="wide">محصول<select name="productId" id="sales-product-select" required><option value="">ابتدا محصول ثبت کنید</option></select></label>
-              <label>لحن پاسخ<select name="tone"><option value="professional">رسمی</option><option value="friendly">دوستانه</option><option value="concise">کوتاه</option></select></label>
-              <label class="wide">پیام مشتری (اختیاری)<textarea name="customerMessage" maxlength="1200" placeholder="متن پیام را برای درنظرگرفتن زمینه وارد کنید؛ این متن ذخیره نمی‌شود."></textarea></label>
-              <div class="wide"><button class="action-button" id="sales-suggest-button" type="submit" disabled>تهیه پیشنهاد پاسخ</button><p class="form-status" id="sales-assistant-status" role="status"></p></div>
-            </form>
-          </article>
-          <article class="panel">
-            <h3>پیش‌نویس پیشنهادی عامل بازاریابی</h3>
-            <div class="panel-sub">پیش از استفاده، متن و شرایط واقعی فروش را بررسی کنید.</div>
-            <div id="sales-reply-output" class="mvp-list"><div class="empty"><strong>هنوز پاسخی تولید نشده است</strong><span>یک محصول انتخاب و درخواست پیشنهاد پاسخ را ثبت کنید.</span></div></div>
-          </article>
-        </div>
-        <div class="footnote">این قابلیت صرفاً پیش‌نویس تولید می‌کند. هیچ پیامی برای مشتری ارسال نمی‌شود و هیچ سرویس هوش مصنوعی خارجی فراخوانی نمی‌شود.</div>
-      </section>
+      
       </section>
       <section id="growth-engine" aria-labelledby="growth-engine-title">
         <div class="section-head"><h2 id="growth-engine-title">رشد و معرفی فروشگاه</h2><span>لینک‌های قابل رهگیری برای کانال‌های جذب</span></div>
@@ -1122,7 +1102,6 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     setOptions($("order-form").elements.customerId,customers.map(x=>({id:x.customerId,name:x.name})),"بدون اتصال به مشتری",x=>x.name);
     setOptions($("order-form").elements.productId,products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
     setOptions($("marketing-product-select"),products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
-    setOptions($("sales-product-select"),products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
      setOptions($("agent-recovery-customer"),customers.map(x=>({id:x.customerId,name:x.name})),customers.length?"یک رکورد انتخاب کنید":"ابتدا رکورد ثبت کنید",x=>x.name);
      $("agent-recovery-submit").disabled=!selectedTenantId||customers.length===0;
     const followList=$("followup-list");followList.textContent="";
@@ -1431,11 +1410,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     showEmpty($("agent-recovery-output"),"هنوز پیشنهادی دریافت نشده است","برای رکورد انتخاب‌شده، پیشنهاد پیگیری جدید دریافت کنید.");
     setFormStatus("agent-recovery-status","");
   });
-  $("sales-product-select").addEventListener("change",()=>{
-    $("sales-reply-output").textContent="";
-    showEmpty($("sales-reply-output"),"هنوز پاسخی تولید نشده است","برای محصول انتخاب‌شده، پیشنهاد پاسخ جدید بسازید.");
-    setFormStatus("sales-assistant-status","");
-  });
+
   const resetMarketingPlan=()=>{
     $("marketing-plan-output").textContent="";
     showEmpty($("marketing-plan-output"),"متنی برای محصول انتخاب‌شده نداریم","برای ساخت سه متن جدید، دکمه تولید را بزنید.");
