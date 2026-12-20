@@ -380,7 +380,7 @@ export function createRinovyxMarketingAgentRouter(
       dependencies: {
         conversations,
         usage,
-        tools: createRinovyxRinaToolRegistry(catalog, { mode: "marketing" }),
+        tools: createRinovyxRinaToolRegistry(catalog),
         authorize: async candidate => {
           if (candidate.tenantId !== tenantId || candidate.subjectId !== principal.userId) return false;
           return runAuthorizedTenantOperation({
