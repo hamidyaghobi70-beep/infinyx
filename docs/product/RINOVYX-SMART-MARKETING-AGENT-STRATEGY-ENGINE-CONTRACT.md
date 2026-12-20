@@ -77,6 +77,14 @@ The authenticated backend endpoint is mounted at POST /marketing/agent/draft and
 
 Do not edit public/demo.html or seller-panel-owned files in this marketing branch. The seller-panel owner must wire the real product selection and channel request to the authenticated endpoint in a separate, coordinated change, then validate the full browser-to-API flow. The static demo also contains analysis/recovery and sales-reply sections; their presence must be reconciled with the approved V1 single-agent scope before they are treated as production capabilities. This branch does not expand or remove those areas.
 
+## V1 enforcement boundary
+
+V1 exposes exactly one AI assistant: **Rina, the product-marketing assistant for sellers**. It may help write concise product descriptions, captions and shareable marketing text using the seller's real product data.
+
+The following separate assistant experiences are out of scope and must remain unmounted/disabled in V1: public buyer assistant, seller-help assistant, sales-reply assistant, campaign-performance/analytics agent, acquisition-recovery agent, support agent, design agent and research agent. Manual seller-panel workflows such as orders, customers, stock and follow-up task management are not AI assistants and may remain.
+
+The assistant must not autonomously publish posts, send promotional messages, contact customers, claim that a view caused a purchase, or run advanced multi-channel campaign planning. The seller reviews and shares the generated text through the seller's own channels.
+
 ## Non-goals for this V1 increment
 
 No automated market research, trend scraping, competitor monitoring, audience demographic targeting, visual editing, automated social publishing, customer outreach, budget optimization, referral payouts, or claims of machine learning. These are not prerequisites for a strong, useful V1 agent.
