@@ -203,6 +203,7 @@ exports.up = pgm => pgm.sql(\`
     next_state text;
     case_result jsonb;
     prior_event record;
+    response_window_elapsed boolean := false;
   BEGIN
     IF requested_token_hash IS NULL OR octet_length(requested_token_hash) <> 32
        OR requested_action IS NULL
@@ -244,7 +245,8 @@ exports.up = pgm => pgm.sql(\`
        AND idempotency_key = requested_idempotency_key;
     IF FOUND THEN
       IF prior_event.order_id <> token_row.order_id
-         OR prior_event.status NOT IN ('buyer_confirmed','buyer_objection','auto_confirmed','late_objection') THEN
+         OR (requested_action = 'confirm_receipt' AND prior_event.status NOT IN ('buyer_confirmed','auto_confirmed'))
+         OR (requested_action = 'object_delivery' AND prior_event.status NOT IN ('buyer_objection','late_objection')) THEN
         RAISE EXCEPTION 'Buyer response idempotency key was reused' USING ERRCODE = '23505';
       END IF;
       RETURN jsonb_build_object('status',prior_event.status,'replayed',true);
@@ -259,6 +261,7 @@ exports.up = pgm => pgm.sql(\`
     END IF;
 
     IF workflow_row.state = 'awaiting_buyer' AND now_at >= workflow_row.deadline_at THEN
+      response_window_elapsed := true;
       IF requested_action = 'object_delivery' THEN
         next_state := 'late_objection';
       ELSE
@@ -272,6 +275,18 @@ exports.up = pgm => pgm.sql(\`
       next_state := 'late_objection';
     ELSE
       RETURN jsonb_build_object('status','response_not_available');
+    END IF;
+
+    IF response_window_elapsed AND next_state = 'late_objection' THEN
+      INSERT INTO public.rinovyx_delivery_confirmation_events (
+        event_id, tenant_id, order_id, event_type, actor_type,
+        idempotency_key, details, occurred_at
+      ) VALUES (
+        gen_random_uuid(), token_row.tenant_id, token_row.order_id,
+        'auto_confirmed','system',
+        'auto-confirm:' || token_row.order_id::text,
+        jsonb_build_object('reason','buyer_response_window_elapsed_before_late_objection'),now_at
+      ) ON CONFLICT (tenant_id, idempotency_key) DO NOTHING;
     END IF;
 
     IF next_state IN ('objection_open','late_objection') THEN
