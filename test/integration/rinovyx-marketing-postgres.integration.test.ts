@@ -263,7 +263,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     const leaked = await request(app)
       .get("/marketing/agent/performance")
       .query({ tenantId: foreignTenantId });
-    expect(leaked.status).toBe(404);
+    expect(leaked.status).toBe(410);
 
     const noLeak = await adminPool.query<{ count: string }>(
       `SELECT count(*)::text AS count FROM customers
@@ -279,6 +279,42 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       [foreignTenantId]
     );
     expect(rlsHidden.rows[0]?.count).toBe("0");
+  });
+
+  it("retains lead source on the customer but does not attribute an order or purchase to a campaign", async () => {
+    const campaignId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO marketing_campaigns
+         (campaign_id, tenant_id, name, objective, channel, status, source_code)
+       VALUES ($1::uuid, $2, 'Lead source only', 'V1 boundary test', 'instagram', 'active', 'TENANT123456')`,
+      [campaignId, tenantId]
+    );
+
+    const customer = await request(app).post("/store/customers").query({ tenantId }).send({
+      recordType: "customer",
+      name: "Lead Source Only Customer",
+      source: "instagram",
+      sourceCode: "TENANT123456"
+    });
+    expect(customer.status, JSON.stringify(customer.body)).toBe(201);
+
+    const order = await request(ownerApp).post("/store/orders").query({ tenantId }).send({
+      customerId: customer.body.customerId,
+      items: [{ productId, quantity: 1 }]
+    });
+    expect(order.status, JSON.stringify(order.body)).toBe(201);
+
+    const customerSource = await adminPool.query<{ campaign_id: string | null }>(
+      "SELECT campaign_id::text AS campaign_id FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid",
+      [tenantId, customer.body.customerId]
+    );
+    expect(customerSource.rows[0]?.campaign_id).toBe(campaignId);
+
+    const orderSource = await adminPool.query<{ campaign_id: string | null }>(
+      "SELECT campaign_id::text AS campaign_id FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid",
+      [tenantId, order.body.orderId]
+    );
+    expect(orderSource.rows[0]?.campaign_id).toBeNull();
   });
 
   it("blocks real tenant writes during suspension and restores them only after lift", async () => {
