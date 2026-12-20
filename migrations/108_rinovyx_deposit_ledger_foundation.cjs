@@ -160,6 +160,54 @@ exports.up = pgm => {
       DEFERRABLE INITIALLY DEFERRED
       FOR EACH ROW EXECUTE FUNCTION public.validate_rinovyx_deposit_order_snapshot();
 
+    CREATE FUNCTION public.validate_rinovyx_deposit_item_snapshot_totals()
+    RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    SET row_security = off
+    AS $function$
+    DECLARE
+      header_row record;
+      item_count bigint;
+      snapshot_item_count bigint;
+      product_total numeric;
+      deposit_total numeric;
+      seller_remaining_total numeric;
+    BEGIN
+      SELECT * INTO header_row
+        FROM public.rinovyx_deposit_order_snapshots
+       WHERE tenant_id = NEW.tenant_id AND snapshot_id = NEW.snapshot_id
+         AND order_id = NEW.order_id;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Deposit item snapshot header is missing' USING ERRCODE = '23514';
+      END IF;
+
+      SELECT count(*), COALESCE(sum(line_total_minor_units::numeric), 0)
+        INTO item_count, product_total
+        FROM public.order_items
+       WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id;
+      SELECT count(*),
+             COALESCE(sum(deposit_minor_units::numeric), 0),
+             COALESCE(sum(seller_remaining_minor_units::numeric), 0)
+        INTO snapshot_item_count, deposit_total, seller_remaining_total
+        FROM public.rinovyx_deposit_order_item_snapshots
+       WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+         AND snapshot_id = NEW.snapshot_id;
+
+      IF item_count < 1 OR snapshot_item_count <> item_count
+         OR product_total <> header_row.product_total_minor_units::numeric
+         OR deposit_total <> header_row.deposit_minor_units::numeric
+         OR seller_remaining_total <> header_row.seller_remaining_minor_units::numeric THEN
+        RAISE EXCEPTION 'Deposit item snapshots do not reconcile to the immutable header' USING ERRCODE = '23514';
+      END IF;
+      RETURN NEW;
+    END;
+    $function$;
+
+    CREATE CONSTRAINT TRIGGER rinovyx_deposit_item_snapshot_totals_validate
+      AFTER INSERT ON public.rinovyx_deposit_order_item_snapshots
+      DEFERRABLE INITIALLY DEFERRED
+      FOR EACH ROW EXECUTE FUNCTION public.validate_rinovyx_deposit_item_snapshot_totals();
+
     CREATE FUNCTION public.reject_rinovyx_deposit_snapshot_mutation()
     RETURNS trigger LANGUAGE plpgsql
     SET search_path = pg_catalog, public
@@ -294,6 +342,9 @@ exports.up = pgm => {
     CREATE UNIQUE INDEX rinovyx_deposit_one_share_recognition_per_order
       ON public.rinovyx_deposit_ledger_events (tenant_id, order_id)
       WHERE event_type = 'platform_share_recognized';
+    CREATE UNIQUE INDEX rinovyx_deposit_one_report_event_per_declaration
+      ON public.rinovyx_deposit_ledger_events (declaration_id)
+      WHERE event_type = 'payment_reported';
     CREATE INDEX rinovyx_deposit_ledger_order_history_idx
       ON public.rinovyx_deposit_ledger_events (tenant_id, order_id, occurred_at, event_id);
 
@@ -315,6 +366,16 @@ exports.up = pgm => {
     BEGIN
       IF current_setting('app.tenant_id', true) IS DISTINCT FROM NEW.tenant_id THEN
         RAISE EXCEPTION 'Deposit ledger tenant context mismatch' USING ERRCODE = '42501';
+      END IF;
+      IF (NEW.event_type = 'payment_reported' AND NEW.actor_type <> 'buyer')
+         OR (NEW.event_type = 'deposit_verified' AND NEW.actor_type NOT IN ('bank', 'admin', 'system'))
+         OR (NEW.event_type IN ('seller_accepted', 'seller_rejected') AND NEW.actor_type <> 'seller')
+         OR (NEW.event_type = 'delivered' AND NEW.actor_type NOT IN ('seller', 'buyer', 'system'))
+         OR (NEW.event_type = 'reconciliation_exception' AND NEW.actor_type NOT IN ('bank', 'admin', 'system'))
+         OR (NEW.event_type = 'refund_initiated' AND NEW.actor_type NOT IN ('admin', 'system'))
+         OR (NEW.event_type = 'refund_completed' AND NEW.actor_type NOT IN ('bank', 'admin', 'system'))
+         OR (NEW.event_type = 'platform_share_recognized' AND NEW.actor_type NOT IN ('admin', 'system')) THEN
+        RAISE EXCEPTION 'Deposit ledger actor type is not permitted for this event' USING ERRCODE = '42501';
       END IF;
       SELECT deposit_minor_units INTO expected_amount
         FROM public.rinovyx_deposit_order_snapshots
@@ -403,7 +464,19 @@ exports.up = pgm => {
             FROM public.rinovyx_deposit_ledger_events
            WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
              AND event_type = 'refund_completed'
-        ) >= expected_amount THEN
+        ) >= expected_amount OR EXISTS (
+          SELECT 1 FROM public.rinovyx_deposit_ledger_events initiated
+           WHERE initiated.tenant_id = NEW.tenant_id
+             AND initiated.order_id = NEW.order_id
+             AND initiated.event_type = 'refund_initiated'
+             AND NOT EXISTS (
+               SELECT 1 FROM public.rinovyx_deposit_ledger_events completed
+                WHERE completed.tenant_id = initiated.tenant_id
+                  AND completed.order_id = initiated.order_id
+                  AND completed.event_type = 'refund_completed'
+                  AND completed.refund_reference = initiated.refund_reference
+             )
+        ) THEN
           RAISE EXCEPTION 'Delivery requires an active seller-accepted order with a refundable deposit balance' USING ERRCODE = '23514';
         END IF;
       ELSIF NEW.event_type = 'refund_initiated' THEN
@@ -549,6 +622,7 @@ exports.up = pgm => {
 
     REVOKE ALL ON FUNCTION public.validate_rinovyx_deposit_order_snapshot() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.reject_rinovyx_deposit_snapshot_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.validate_rinovyx_deposit_item_snapshot_totals() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.validate_rinovyx_deposit_payment_declaration() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.validate_rinovyx_deposit_ledger_event() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.reject_rinovyx_deposit_ledger_event_mutation() FROM PUBLIC;
