@@ -1,10 +1,10 @@
 # RINOVYX V1 — Buyer Deposit Bank Reconciliation and Commission Settlement Contract
 
-**Revision:** 0.2.0  
-**Status:** CURRENT ENGINEERING CONTRACT — LIVE BANK FEED, REFUND EXECUTION AND BUYER RECEIPT OWNERSHIP NOT IMPLEMENTED  
+**Revision:** 0.3.0  
+**Status:** CURRENT V1 ENGINEERING CONTRACT — DESIGN / PARTIAL IMPLEMENTATION; LIVE BANK FEED, REFUND EXECUTION AND FULL DELIVERY-DISPUTE WORKFLOW NOT IMPLEMENTED  
 **Decision date:** 2026-12-20
 
-> **CURRENT V1 ENGINEERING CONTRACT — FOUNDER-APPROVED MODEL (2026-12-20).** The buyer pays a refundable deposit equal to 7% of the immutable merchandise basis when pressing the purchase button. The deposit remains a refundable liability until successful completion; after the seller's valid delivery notice and buyer confirmation or expiry of the 2-hour objection window without a timely objection, it is applied to the seller's agreed flat 7% commission, subject to applicable law. A timely objection pauses settlement. The remaining 93% is paid directly by the buyer to the seller. Statutory withdrawal, return, warranty and consumer-protection rights remain independent. This document does not authorize live payments, production migration, merge, release or deployment.
+> **CURRENT V1 AUTHORITY.** This contract implements the founder-approved refundable 7% buyer-deposit model. The deposit remains a refundable liability until successful order completion; after successful completion it settles the seller's 7% commission. The remaining 93% of the merchandise amount is paid directly by the buyer to the seller. It is not a separate buyer service fee. The seller's valid delivery notice starts a 2-hour buyer confirmation/objection window; a timely objection holds deposit release and commission settlement. Statutory withdrawal, return and warranty rights remain independent. See `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md` and Issue #338 for the remaining state-machine implementation.
 
 ## 1. Approved money-flow boundary
 
@@ -43,6 +43,8 @@ The current bank account is expected to be held in the founder's legal name and 
 | objection_window_expired | Server-side deadline worker confirms the 2-hour window elapsed without a timely objection | May proceed to completion under accepted seller terms and applicable law, provided no independent legal return/withdrawal or other blocking case exists |
 | commission_settlement_recognized | Buyer confirmation or valid no-objection expiry establishes the completion path; no blocking case remains | Deposit is reclassified from refundable liability to settlement of the seller's flat 7% commission |
 | refund_initiated / refund_completed | Deposit is returned for an unsuccessful order | Full refund obligation is tracked; no commission is earned |
+
+A seller delivery notice alone is not successful delivery. Persist the server timestamp and deadline; do not trust client clocks. A buyer objection submitted within the 2-hour window atomically places a dispute hold. Expiry without objection may advance the order only under the accepted seller terms and applicable law. The 2-hour operational window never waives or shortens statutory consumer rights.
 
 A deposit declaration, uploaded receipt image, buyer assertion or seller assertion is not independent bank evidence. The order must not be sent to the seller as paid until the trusted bank verification path has committed the deposit event.
 
