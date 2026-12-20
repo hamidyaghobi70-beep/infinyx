@@ -1,0 +1,220 @@
+export type RinovyxDepositLedgerEvent =
+  | {
+      readonly type: "deposit_verified";
+      readonly eventId: string;
+      readonly idempotencyKey: string;
+      readonly orderId: string;
+      readonly amountMinorUnits: string;
+      readonly bankTransactionId: string;
+      readonly occurredAt: string;
+    }
+  | {
+      readonly type: "refund_initiated";
+      readonly eventId: string;
+      readonly idempotencyKey: string;
+      readonly orderId: string;
+      readonly amountMinorUnits: string;
+      readonly refundReference: string;
+      readonly occurredAt: string;
+    }
+  | {
+      readonly type: "refund_completed";
+      readonly eventId: string;
+      readonly idempotencyKey: string;
+      readonly orderId: string;
+      readonly amountMinorUnits: string;
+      readonly refundReference: string;
+      readonly occurredAt: string;
+    }
+  | {
+      readonly type: "order_delivered";
+      readonly eventId: string;
+      readonly idempotencyKey: string;
+      readonly orderId: string;
+      readonly occurredAt: string;
+    }
+  | {
+      readonly type: "platform_share_recognized";
+      readonly eventId: string;
+      readonly idempotencyKey: string;
+      readonly orderId: string;
+      readonly amountMinorUnits: string;
+      readonly occurredAt: string;
+    };
+
+export interface RinovyxDepositLedgerSnapshot {
+  readonly orderId: string;
+  readonly verifiedDepositMinorUnits: string | null;
+  readonly refundInitiatedMinorUnits: string;
+  readonly refundCompletedMinorUnits: string;
+  readonly pendingRefundMinorUnits: string;
+  readonly deliveredAt: string | null;
+  readonly recognizedPlatformShareMinorUnits: string;
+  readonly lastEventId: string | null;
+}
+
+export type RinovyxDepositLedgerErrorCode =
+  | "invalid_event"
+  | "duplicate_event_id"
+  | "duplicate_idempotency_key"
+  | "duplicate_bank_transaction"
+  | "deposit_already_verified"
+  | "deposit_not_verified"
+  | "refund_exceeds_available_deposit"
+  | "refund_reference_mismatch"
+  | "refund_not_pending"
+  | "order_already_delivered"
+  | "delivery_before_verified_deposit"
+  | "platform_share_before_delivery"
+  | "platform_share_amount_mismatch"
+  | "platform_share_already_recognized"
+  | "event_order_mismatch";
+
+export class RinovyxDepositLedgerError extends Error {
+  constructor(readonly code: RinovyxDepositLedgerErrorCode) {
+    super(`Invalid RINOVYX deposit ledger event: ${code}`);
+    this.name = "RinovyxDepositLedgerError";
+  }
+}
+
+const EMPTY_SNAPSHOT = (orderId: string): RinovyxDepositLedgerSnapshot => ({
+  orderId,
+  verifiedDepositMinorUnits: null,
+  refundInitiatedMinorUnits: "0",
+  refundCompletedMinorUnits: "0",
+  pendingRefundMinorUnits: "0",
+  deliveredAt: null,
+  recognizedPlatformShareMinorUnits: "0",
+  lastEventId: null
+});
+
+function isAmount(value: string): boolean {
+  return /^[1-9][0-9]{0,14}$/u.test(value);
+}
+
+function validTimestamp(value: string): boolean {
+  return Number.isFinite(new Date(value).getTime());
+}
+
+function requireValidEvent(event: RinovyxDepositLedgerEvent): void {
+  if (!event.eventId.trim() || !event.idempotencyKey.trim() ||
+      !event.orderId.trim() || !validTimestamp(event.occurredAt)) {
+    throw new RinovyxDepositLedgerError("invalid_event");
+  }
+  if ("amountMinorUnits" in event && !isAmount(event.amountMinorUnits)) {
+    throw new RinovyxDepositLedgerError("invalid_event");
+  }
+  if (event.type === "deposit_verified" && !event.bankTransactionId.trim()) {
+    throw new RinovyxDepositLedgerError("invalid_event");
+  }
+  if ((event.type === "refund_initiated" || event.type === "refund_completed") &&
+      !event.refundReference.trim()) {
+    throw new RinovyxDepositLedgerError("invalid_event");
+  }
+}
+
+/**
+ * Rebuild an order's financial state from its immutable event stream.
+ * Database callers must append events and enforce event/idempotency/bank
+ * transaction uniqueness in the same database transaction as state changes.
+ * This reducer is a domain guard, not a persistence or accounting substitute.
+ */
+export function reduceRinovyxDepositLedger(
+  orderId: string,
+  events: readonly RinovyxDepositLedgerEvent[]
+): RinovyxDepositLedgerSnapshot {
+  if (!orderId.trim()) throw new RinovyxDepositLedgerError("invalid_event");
+
+  const eventIds = new Set<string>();
+  const idempotencyKeys = new Set<string>();
+  const bankTransactionIds = new Set<string>();
+  let snapshot = EMPTY_SNAPSHOT(orderId);
+  let pendingRefundReference: string | null = null;
+  let pendingRefundAmount = 0n;
+  let refundInitiated = 0n;
+  let refundCompleted = 0n;
+  let recognizedShare = 0n;
+
+  for (const event of events) {
+    requireValidEvent(event);
+    if (event.orderId !== orderId) throw new RinovyxDepositLedgerError("event_order_mismatch");
+    if (eventIds.has(event.eventId)) throw new RinovyxDepositLedgerError("duplicate_event_id");
+    if (idempotencyKeys.has(event.idempotencyKey)) throw new RinovyxDepositLedgerError("duplicate_idempotency_key");
+    eventIds.add(event.eventId);
+    idempotencyKeys.add(event.idempotencyKey);
+
+    switch (event.type) {
+      case "deposit_verified": {
+        if (snapshot.verifiedDepositMinorUnits !== null) {
+          throw new RinovyxDepositLedgerError("deposit_already_verified");
+        }
+        if (bankTransactionIds.has(event.bankTransactionId)) {
+          throw new RinovyxDepositLedgerError("duplicate_bank_transaction");
+        }
+        bankTransactionIds.add(event.bankTransactionId);
+        snapshot = { ...snapshot, verifiedDepositMinorUnits: event.amountMinorUnits };
+        break;
+      }
+      case "refund_initiated": {
+        if (snapshot.verifiedDepositMinorUnits === null) {
+          throw new RinovyxDepositLedgerError("deposit_not_verified");
+        }
+        if (pendingRefundReference !== null) {
+          throw new RinovyxDepositLedgerError("refund_not_pending");
+        }
+        const available = BigInt(snapshot.verifiedDepositMinorUnits) - refundCompleted - pendingRefundAmount;
+        const amount = BigInt(event.amountMinorUnits);
+        if (amount > available) throw new RinovyxDepositLedgerError("refund_exceeds_available_deposit");
+        pendingRefundReference = event.refundReference;
+        pendingRefundAmount = amount;
+        refundInitiated += amount;
+        break;
+      }
+      case "refund_completed": {
+        if (pendingRefundReference === null || pendingRefundAmount === 0n) {
+          throw new RinovyxDepositLedgerError("refund_not_pending");
+        }
+        if (event.refundReference !== pendingRefundReference) {
+          throw new RinovyxDepositLedgerError("refund_reference_mismatch");
+        }
+        if (BigInt(event.amountMinorUnits) !== pendingRefundAmount) {
+          throw new RinovyxDepositLedgerError("refund_reference_mismatch");
+        }
+        refundCompleted += pendingRefundAmount;
+        pendingRefundReference = null;
+        pendingRefundAmount = 0n;
+        break;
+      }
+      case "order_delivered": {
+        if (snapshot.verifiedDepositMinorUnits === null) {
+          throw new RinovyxDepositLedgerError("delivery_before_verified_deposit");
+        }
+        if (snapshot.deliveredAt !== null) throw new RinovyxDepositLedgerError("order_already_delivered");
+        if (pendingRefundReference !== null) throw new RinovyxDepositLedgerError("refund_not_pending");
+        snapshot = { ...snapshot, deliveredAt: event.occurredAt };
+        break;
+      }
+      case "platform_share_recognized": {
+        if (snapshot.deliveredAt === null) throw new RinovyxDepositLedgerError("platform_share_before_delivery");
+        if (recognizedShare > 0n) throw new RinovyxDepositLedgerError("platform_share_already_recognized");
+        const netDeposit = BigInt(snapshot.verifiedDepositMinorUnits!) - refundCompleted;
+        if (BigInt(event.amountMinorUnits) !== netDeposit) {
+          throw new RinovyxDepositLedgerError("platform_share_amount_mismatch");
+        }
+        recognizedShare = netDeposit;
+        break;
+      }
+    }
+
+    snapshot = {
+      ...snapshot,
+      refundInitiatedMinorUnits: refundInitiated.toString(),
+      refundCompletedMinorUnits: refundCompleted.toString(),
+      pendingRefundMinorUnits: pendingRefundAmount.toString(),
+      recognizedPlatformShareMinorUnits: recognizedShare.toString(),
+      lastEventId: event.eventId
+    };
+  }
+
+  return snapshot;
+}
