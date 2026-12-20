@@ -753,7 +753,8 @@ try {
     assert.equal(apiState.orders[0].fulfillmentStatus, "dispatched");
     assert.equal(apiState.orders[0].status, "confirmed");
     await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).waitFor({ state: "detached" });
-    await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).first().click();
+    const cancellableOrder = page.locator("#order-list .mvp-row").filter({ hasText: "order-2" });
+    await cancellableOrder.getByRole("button", { name: "لغو سفارش" }).click();
     await page.locator("#order-list").getByText("لغوشده").waitFor();
     assert.equal(apiState.orders[1].status, "cancelled");
 
