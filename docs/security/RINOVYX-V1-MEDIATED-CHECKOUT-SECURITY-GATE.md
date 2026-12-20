@@ -2,16 +2,16 @@
 
 Status: design gate only. This document does not enable checkout, apply a migration, or authorize deployment.
 
-## Verified current behavior
+## Verified current behavior (2026-12-20)
 
-- `POST /api/public/storefront/orders` returns `503 mediated_checkout_not_ready` and does not write to PostgreSQL.
-- Migration 052 contains a public SECURITY DEFINER order-submission function. It currently inserts buyer name, email, phone and notes into the tenant's `customers` row.
-- The authenticated seller customer-list API selects `name, email, phone, notes` from `customers`. Therefore, wiring the existing function directly into the public endpoint would expose buyer contact data to the seller.
-- The public order status function introduced by migration 065 is intentionally privacy-minimized and uses a SHA-256 token hash.
-- Migration 064 provides stock reservations on seller confirmation, but the public order submission path must be integrated with it without creating a partial reservation or overselling.
-- The seller-entered payment receipt endpoint records a seller assertion. It is not independent bank verification and is not buyer receipt-evidence upload.
+- `POST /api/public/storefront/orders` calls the encrypted deposit-order-intent function and creates a draft order plus immutable deposit snapshots. The response remains `payment_not_enabled`; no real payment is accepted and no bank verification or ledger event is fabricated.
+- Migration 109 stores storefront buyer contact in the encrypted private-contact table; it does not place buyer PII in seller-visible CRM fields.
+- The deposit quote and order-intent paths now enforce the unified 700-basis-point rate and calculate 7% once on the complete merchandise subtotal. Per-line amounts are cumulative allocations whose sum equals the order-level deposit.
+- Migration 080 revoked the historical public buyer receipt-confirmation and order-status functions. Migration 108 establishes the append-only deposit ledger and intentionally denies direct application INSERT.
+- Platform-share recognition is database-blocked until delivery and buyer receipt confirmation; it is also blocked while a cancellation, return or complaint case is open/responded. Recognition serializes against buyer case creation using the order row lock.
+- No authenticated buyer-to-order ownership binding, buyer receipt append function, independent bank verification path or real refund executor is currently available. Payment remains fail-closed.
 
-## Mandatory architecture before checkout can be enabled
+## Historical architecture for the earlier mediated buyer-to-seller checkout (superseded)
 
 1. **Separate buyer identity from seller CRM.** Public checkout must not create a seller-visible `customers` record containing buyer PII. Store buyer name/contact/delivery instructions in a dedicated private table keyed by tenant and order. The table must have forced RLS, no seller-role SELECT grants, no public direct table grants, and narrowly scoped SECURITY DEFINER functions.
 2. **Seller order projection.** Seller order list/detail APIs must return only the operational fields needed to prepare and dispatch the order. They must not join or serialize buyer name, email, phone, address, private notes, bearer tokens or receipt evidence. Seller notes must remain distinct from buyer instructions.
@@ -35,14 +35,14 @@ Status: design gate only. This document does not enable checkout, apply a migrat
 - Every error path rolls back all writes; retry with the same idempotency key cannot create duplicate orders, customers, evidence or stock movements.
 - Full browser tests cover mobile buyer checkout, seller order preparation/dispatch, buyer status lookup, complaint flow and privacy controls.
 
-## Release gate
+## Historical release gate for the earlier checkout model (superseded)
 
-Keep public checkout fail-closed until all mandatory architecture items and acceptance tests pass in CI and a private staging environment. Do not deploy, migrate a production database, collect real customer data, or accept real payments as part of this work without separate Founder approval.
+The earlier checklist below is retained for audit history only. The authoritative current deposit-model gates are listed in the buyer receipt confirmation section and the current order/deposit flow document. Do not deploy, migrate a production database, collect real customer data, or accept real payments as part of this work without separate Founder approval.
 
 
-## Founder decision — superseded V1 payment architecture (2026-12-13)
+## Historical founder decision — direct settlement (2026-12-13; superseded on 2026-12-20)
 
-This document describes a mediated-checkout architecture that is no longer the approved V1 business model. It is retained as historical security analysis only and MUST NOT be used as the V1 release checklist.
+The following decision described an earlier direct-settlement architecture. It was superseded by the Founder decision on 2026-12-20: buyer pays a 7% deposit to RINOVYX, seller receives the remaining merchandise amount directly, and the deposit settles the seller's 7% commission only after successful delivery and buyer receipt confirmation. The bullets below are historical context only and MUST NOT be treated as the current V1 payment model.
 
 Approved V1 behavior:
 - Buyer pays seller directly outside RINOVYX.
