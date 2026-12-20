@@ -279,9 +279,305 @@ exports.up = pgm => {
       ),
       CONSTRAINT rinovyx_deposit_ledger_refund_reference_check CHECK (
         (event_type IN ('refund_initiated', 'refund_completed')
-          AND refund_reference IS NOT NULL AND refund_reference ~ '^[A-Za-z0-9._:-]{4,96}$')
+          AND refund_reference IS NOT NULL AND refund_reference ~ '^[A-Za-z0-9._:-]{4,96}
+      ON public.rinovyx_deposit_ledger_events (bank_transaction_id)
+      WHERE bank_transaction_id IS NOT NULL;
+    CREATE UNIQUE INDEX rinovyx_deposit_one_verified_payment_per_order
+      ON public.rinovyx_deposit_ledger_events (tenant_id, order_id)
+      WHERE event_type = 'deposit_verified';
+    CREATE UNIQUE INDEX rinovyx_deposit_one_seller_decision_per_order
+      ON public.rinovyx_deposit_ledger_events (tenant_id, order_id)
+      WHERE event_type IN ('seller_accepted', 'seller_rejected');
+    CREATE UNIQUE INDEX rinovyx_deposit_one_delivery_per_order
+      ON public.rinovyx_deposit_ledger_events (tenant_id, order_id)
+      WHERE event_type = 'delivered';
+    CREATE UNIQUE INDEX rinovyx_deposit_one_share_recognition_per_order
+      ON public.rinovyx_deposit_ledger_events (tenant_id, order_id)
+      WHERE event_type = 'platform_share_recognized';
+    CREATE INDEX rinovyx_deposit_ledger_order_history_idx
+      ON public.rinovyx_deposit_ledger_events (tenant_id, order_id, occurred_at, event_id);
+
+    CREATE FUNCTION public.validate_rinovyx_deposit_ledger_event()
+    RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    SET row_security = off
+    AS $function$
+    DECLARE
+      expected_amount bigint;
+      declaration_row record;
+      verified_at timestamptz;
+      seller_accepted_at timestamptz;
+      delivered_at timestamptz;
+      initiated_amount bigint;
+      completed_amount bigint;
+      matching_refund record;
+      expected_share bigint;
+    BEGIN
+      IF current_setting('app.tenant_id', true) IS DISTINCT FROM NEW.tenant_id THEN
+        RAISE EXCEPTION 'Deposit ledger tenant context mismatch' USING ERRCODE = '42501';
+      END IF;
+      SELECT deposit_minor_units INTO expected_amount
+        FROM public.rinovyx_deposit_order_snapshots
+       WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Deposit ledger event requires an immutable order deposit snapshot' USING ERRCODE = '23514';
+      END IF;
+
+      IF NEW.event_type IN ('payment_reported', 'deposit_verified', 'reconciliation_exception') THEN
+        SELECT amount_minor_units, destination_account_ref, transfer_reference
+          INTO declaration_row
+          FROM public.rinovyx_deposit_payment_declarations
+         WHERE declaration_id = NEW.declaration_id
+           AND tenant_id = NEW.tenant_id AND order_id = NEW.order_id;
+        IF NOT FOUND THEN
+          RAISE EXCEPTION 'Deposit ledger declaration does not belong to this order' USING ERRCODE = '23514';
+        END IF;
+        IF NEW.event_type IN ('payment_reported', 'deposit_verified')
+           AND (NEW.amount_minor_units <> declaration_row.amount_minor_units
+             OR NEW.destination_account_ref IS DISTINCT FROM declaration_row.destination_account_ref
+             OR upper(regexp_replace(NEW.transfer_reference, '[[:space:]-]', '', 'g'))
+                IS DISTINCT FROM upper(regexp_replace(declaration_row.transfer_reference, '[[:space:]-]', '', 'g'))) THEN
+          RAISE EXCEPTION 'Deposit ledger declaration fields differ from the recorded transfer declaration' USING ERRCODE = '23514';
+        END IF;
+      END IF;
+
+      IF NEW.event_type = 'payment_reported' THEN
+        IF NEW.amount_minor_units <> expected_amount
+           OR EXISTS (SELECT 1 FROM public.rinovyx_deposit_ledger_events
+                       WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+                         AND event_type = 'deposit_verified') THEN
+          RAISE EXCEPTION 'Payment report is inconsistent with the deposit snapshot' USING ERRCODE = '23514';
+        END IF;
+      ELSIF NEW.event_type = 'deposit_verified' THEN
+        IF NEW.amount_minor_units <> expected_amount
+           OR NEW.bank_transaction_id IS NULL
+           OR NEW.destination_account_ref IS DISTINCT FROM declaration_row.destination_account_ref
+           OR upper(regexp_replace(NEW.transfer_reference, '[[:space:]-]', '', 'g'))
+              IS DISTINCT FROM upper(regexp_replace(declaration_row.transfer_reference, '[[:space:]-]', '', 'g'))
+           OR NOT EXISTS (
+             SELECT 1 FROM public.rinovyx_deposit_ledger_events
+              WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+                AND declaration_id = NEW.declaration_id AND event_type = 'payment_reported'
+           ) THEN
+          RAISE EXCEPTION 'Bank-observed transfer does not reconcile to the buyer declaration' USING ERRCODE = '23514';
+        END IF;
+      ELSIF NEW.event_type = 'seller_accepted' THEN
+        SELECT occurred_at INTO verified_at
+          FROM public.rinovyx_deposit_ledger_events
+         WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+           AND event_type = 'deposit_verified';
+        IF NOT FOUND OR EXISTS (
+          SELECT 1 FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+             AND event_type = 'seller_rejected'
+        ) THEN
+          RAISE EXCEPTION 'Seller acceptance requires a verified deposit and an open order' USING ERRCODE = '23514';
+        END IF;
+      ELSIF NEW.event_type = 'seller_rejected' THEN
+        IF NOT EXISTS (
+          SELECT 1 FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+             AND event_type = 'deposit_verified'
+        ) OR EXISTS (
+          SELECT 1 FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+             AND event_type IN ('seller_accepted', 'seller_rejected')
+        ) THEN
+          RAISE EXCEPTION 'Seller rejection requires a verified, not-yet-accepted order' USING ERRCODE = '23514';
+        END IF;
+      ELSIF NEW.event_type = 'delivered' THEN
+        SELECT occurred_at INTO seller_accepted_at
+          FROM public.rinovyx_deposit_ledger_events
+         WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+           AND event_type = 'seller_accepted';
+        IF NOT FOUND OR EXISTS (
+          SELECT 1 FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+             AND event_type = 'delivered'
+        ) OR EXISTS (
+          SELECT 1 FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+             AND event_type = 'seller_rejected'
+        ) OR (
+          SELECT COALESCE(sum(amount_minor_units), 0)
+            FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+             AND event_type = 'refund_completed'
+        ) >= expected_amount THEN
+          RAISE EXCEPTION 'Delivery requires an active seller-accepted order with a refundable deposit balance' USING ERRCODE = '23514';
+        END IF;
+      ELSIF NEW.event_type = 'refund_initiated' THEN
+        IF NOT EXISTS (
+          SELECT 1 FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+             AND event_type = 'deposit_verified'
+        ) OR EXISTS (
+          SELECT 1 FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+             AND event_type = 'refund_initiated'
+             AND refund_reference = NEW.refund_reference
+        ) THEN
+          RAISE EXCEPTION 'Refund requires a verified deposit and a new refund reference' USING ERRCODE = '23514';
+        END IF;
+        SELECT COALESCE(sum(amount_minor_units), 0) INTO initiated_amount
+          FROM public.rinovyx_deposit_ledger_events
+         WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+           AND event_type = 'refund_initiated';
+        SELECT COALESCE(sum(amount_minor_units), 0) INTO completed_amount
+          FROM public.rinovyx_deposit_ledger_events
+         WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+           AND event_type = 'refund_completed';
+        IF NEW.amount_minor_units::numeric >
+           expected_amount::numeric - initiated_amount::numeric THEN
+          RAISE EXCEPTION 'Refund amount exceeds the remaining deposit balance' USING ERRCODE = '23514';
+        END IF;
+      ELSIF NEW.event_type = 'refund_completed' THEN
+        SELECT amount_minor_units INTO initiated_amount
+          FROM public.rinovyx_deposit_ledger_events
+         WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+           AND event_type = 'refund_initiated'
+           AND refund_reference = NEW.refund_reference;
+        IF NOT FOUND OR initiated_amount <> NEW.amount_minor_units
+           OR EXISTS (
+             SELECT 1 FROM public.rinovyx_deposit_ledger_events
+              WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+                AND event_type = 'refund_completed'
+                AND refund_reference = NEW.refund_reference
+           ) THEN
+          RAISE EXCEPTION 'Refund completion must match one pending refund exactly' USING ERRCODE = '23514';
+        END IF;
+      ELSIF NEW.event_type = 'platform_share_recognized' THEN
+        SELECT occurred_at INTO delivered_at
+          FROM public.rinovyx_deposit_ledger_events
+         WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+           AND event_type = 'delivered';
+        IF NOT FOUND OR EXISTS (
+          SELECT 1 FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+             AND event_type = 'platform_share_recognized'
+        ) OR EXISTS (
+          SELECT 1 FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+             AND event_type = 'refund_initiated'
+             AND NOT EXISTS (
+               SELECT 1 FROM public.rinovyx_deposit_ledger_events completed
+                WHERE completed.tenant_id = NEW.tenant_id
+                  AND completed.order_id = NEW.order_id
+                  AND completed.event_type = 'refund_completed'
+                  AND completed.refund_reference = rinovyx_deposit_ledger_events.refund_reference
+             )
+        ) THEN
+          RAISE EXCEPTION 'Platform share recognition requires delivery and no pending refund' USING ERRCODE = '23514';
+        END IF;
+        SELECT COALESCE(sum(amount_minor_units), 0) INTO completed_amount
+          FROM public.rinovyx_deposit_ledger_events
+         WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+           AND event_type = 'refund_completed';
+        expected_share := expected_amount - completed_amount;
+        IF expected_share < 1 OR NEW.amount_minor_units <> expected_share THEN
+          RAISE EXCEPTION 'Platform share must equal the delivered deposit less completed refunds' USING ERRCODE = '23514';
+        END IF;
+      END IF;
+
+      RETURN NEW;
+    END;
+    $function$;
+
+    CREATE TRIGGER rinovyx_deposit_ledger_event_validate
+      BEFORE INSERT ON public.rinovyx_deposit_ledger_events
+      FOR EACH ROW EXECUTE FUNCTION public.validate_rinovyx_deposit_ledger_event();
+
+    CREATE FUNCTION public.reject_rinovyx_deposit_ledger_event_mutation()
+    RETURNS trigger LANGUAGE plpgsql
+    SET search_path = pg_catalog, public
+    AS $function$
+    BEGIN
+      RAISE EXCEPTION 'RINOVYX deposit ledger events are append-only' USING ERRCODE = '23514';
+    END;
+    $function$;
+
+    CREATE TRIGGER rinovyx_deposit_ledger_events_append_only
+      BEFORE UPDATE OR DELETE ON public.rinovyx_deposit_ledger_events
+      FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_deposit_ledger_event_mutation();
+
+    ALTER TABLE public.rinovyx_deposit_order_snapshots ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE public.rinovyx_deposit_order_snapshots FORCE ROW LEVEL SECURITY;
+    CREATE POLICY rinovyx_deposit_order_snapshots_tenant_scope
+      ON public.rinovyx_deposit_order_snapshots
+      USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''))
+      WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''));
+
+    ALTER TABLE public.rinovyx_deposit_order_item_snapshots ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE public.rinovyx_deposit_order_item_snapshots FORCE ROW LEVEL SECURITY;
+    CREATE POLICY rinovyx_deposit_item_snapshots_tenant_scope
+      ON public.rinovyx_deposit_order_item_snapshots
+      USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''))
+      WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''));
+
+    ALTER TABLE public.rinovyx_deposit_payment_declarations ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE public.rinovyx_deposit_payment_declarations FORCE ROW LEVEL SECURITY;
+    CREATE POLICY rinovyx_deposit_declarations_tenant_scope
+      ON public.rinovyx_deposit_payment_declarations
+      USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''))
+      WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''));
+
+    ALTER TABLE public.rinovyx_deposit_ledger_events ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE public.rinovyx_deposit_ledger_events FORCE ROW LEVEL SECURITY;
+    CREATE POLICY rinovyx_deposit_ledger_events_tenant_scope
+      ON public.rinovyx_deposit_ledger_events
+      USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''))
+      WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''));
+
+    REVOKE ALL ON public.rinovyx_deposit_order_snapshots FROM PUBLIC;
+    REVOKE ALL ON public.rinovyx_deposit_order_item_snapshots FROM PUBLIC;
+    REVOKE ALL ON public.rinovyx_deposit_payment_declarations FROM PUBLIC;
+    REVOKE ALL ON public.rinovyx_deposit_ledger_events FROM PUBLIC;
+
+    GRANT SELECT, INSERT ON public.rinovyx_deposit_order_snapshots TO infinyx_app;
+    GRANT SELECT, INSERT ON public.rinovyx_deposit_order_item_snapshots TO infinyx_app;
+    GRANT SELECT, INSERT ON public.rinovyx_deposit_payment_declarations TO infinyx_app;
+    GRANT SELECT, INSERT ON public.rinovyx_deposit_ledger_events TO infinyx_app;
+
+    REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+      ON public.rinovyx_deposit_order_snapshots FROM infinyx_app;
+    REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+      ON public.rinovyx_deposit_order_item_snapshots FROM infinyx_app;
+    REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+      ON public.rinovyx_deposit_payment_declarations FROM infinyx_app;
+    REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+      ON public.rinovyx_deposit_ledger_events FROM infinyx_app;
+
+    REVOKE ALL ON FUNCTION public.validate_rinovyx_deposit_order_snapshot() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.reject_rinovyx_deposit_snapshot_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.validate_rinovyx_deposit_payment_declaration() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.validate_rinovyx_deposit_ledger_event() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.reject_rinovyx_deposit_ledger_event_mutation() FROM PUBLIC;
+  `);
+};
+
+exports.down = () => {
+  throw new Error('Migration 108 is forward-only to preserve deposit and refund financial evidence.');
+};
+)
         OR
         (event_type NOT IN ('refund_initiated', 'refund_completed') AND refund_reference IS NULL)
+      ),
+      CONSTRAINT rinovyx_deposit_ledger_bank_evidence_shape_check CHECK (
+        (event_type = 'deposit_verified'
+          AND bank_transaction_id IS NOT NULL
+          AND destination_account_ref IS NOT NULL
+          AND transfer_reference IS NOT NULL)
+        OR
+        (event_type <> 'deposit_verified' AND bank_transaction_id IS NULL)
+      ),
+      CONSTRAINT rinovyx_deposit_ledger_transfer_fields_shape_check CHECK (
+        (event_type IN ('payment_reported', 'deposit_verified')
+          AND destination_account_ref IS NOT NULL
+          AND transfer_reference IS NOT NULL)
+        OR
+        (event_type NOT IN ('payment_reported', 'deposit_verified')
+          AND destination_account_ref IS NULL
+          AND transfer_reference IS NULL)
       )
     );
 
