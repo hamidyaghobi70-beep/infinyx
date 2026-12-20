@@ -808,6 +808,40 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("accepts a bounded buyer delivery response and passes only the token digest to SQL", async () => {
+    const token = "a".repeat(64);
+    const query = vi.fn().mockResolvedValue({
+      rows: [{ result: { status: "objection_open", replayed: false } }]
+    });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .post("/api/public/storefront/orders/delivery-response")
+      .send({ token, action: "object_delivery", idempotencyKey: "buyer-response-key-0001" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ status: "objection_open", replayed: false });
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, $2::text, $3::text) AS result",
+      [createHash("sha256").update(token, "utf8").digest(), "object_delivery", "buyer-response-key-0001"]
+    );
+    expect(JSON.stringify(query.mock.calls)).not.toContain(token);
+  });
+
+  it("rejects malformed buyer delivery response bodies without database access", async () => {
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders/delivery-response")
+      .send({ token: "short", action: "confirm_receipt", idempotencyKey: "buyer-response-key-0001" });
+    expect(response.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("rejects buyer receipt confirmation and upload under direct-settlement V1", async () => {
     const query = vi.fn();
     const fetcher = vi.fn();
