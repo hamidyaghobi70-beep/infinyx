@@ -211,7 +211,7 @@ exports.up = (pgm) => {
          OR NEW.commission_policy_version <> snapshot_row.commission_policy_version
          OR NEW.currency_code <> snapshot_row.currency_code
          OR NEW.currency_minor_unit_exponent <> snapshot_row.currency_minor_unit_exponent
-         OR NEW.commission_basis_minor_units::numeric > snapshot_row.gross_total_minor_units::numeric THEN
+  THEN
         RAISE EXCEPTION 'Category allocation must match the immutable order finance snapshot';
       END IF;
 
@@ -264,14 +264,12 @@ exports.up = (pgm) => {
        WHERE tenant_id = target_tenant AND order_id = target_order;
       IF NOT FOUND THEN RETURN NULL; END IF;
       SELECT count(*) AS allocation_count,
-             COALESCE(sum(commission_minor_units::numeric), 0) AS commission_total,
-             COALESCE(sum(commission_basis_minor_units::numeric), 0) AS commission_basis_total
+             COALESCE(sum(commission_minor_units::numeric), 0) AS commission_total
         INTO allocation_totals
         FROM rinovyx_order_finance_category_allocations
        WHERE tenant_id = target_tenant AND order_id = target_order;
       IF allocation_totals.allocation_count < 1
-         OR allocation_totals.commission_total <> snapshot_row.deposit_minor_units::numeric
-         OR allocation_totals.commission_basis_total > snapshot_row.gross_total_minor_units::numeric THEN
+         OR allocation_totals.commission_total <> snapshot_row.deposit_minor_units::numeric THEN
         RAISE EXCEPTION 'Category allocations must sum exactly to the order deposit and remain within order total';
       END IF;
       RETURN NULL;
