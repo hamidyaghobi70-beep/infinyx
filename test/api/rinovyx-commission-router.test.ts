@@ -27,6 +27,19 @@ async function authenticatedApp() {
 }
 
 describe("RINOVYX commission API boundary", () => {
+  it("keeps the current flat 7% commission policy behind authentication and tenant scope", async () => {
+    const unauthenticated = express();
+    unauthenticated.use(express.json());
+    unauthenticated.use(createRinovyxCommissionRouter(unavailablePool as never));
+    const denied = await request(unauthenticated).get("/commission/policy").query({ tenantId: "tenant-a" });
+    expect(denied.status).toBe(401);
+
+    const authenticated = await authenticatedApp();
+    const unavailable = await request(authenticated).get("/commission/policy").query({ tenantId: "tenant-a" });
+    expect(unavailable.status).toBe(503);
+    expect(unavailable.body).toEqual({ error: "tenant_service_unavailable" });
+  });
+
   it("rejects unauthenticated statement reads", async () => {
     const app = express();
     app.use(express.json());
