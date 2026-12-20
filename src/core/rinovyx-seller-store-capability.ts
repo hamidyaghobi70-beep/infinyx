@@ -215,7 +215,7 @@ export function createRinovyxSellerStoreCapability(): {
       };
       const maximums: Partial<Record<RinovyxSellerStoreProfileUpdateField, number>> = {
         name: 160, businessDescription: 500, publicBusinessEmail: 254,
-        publicBusinessPhone: 32, websiteUrl: 2048, timezone: 128, currencyCode: 3
+        publicBusinessPhone: 32, websiteUrl: 2048, timezone: 128
       };
       const seen = new Set<RinovyxSellerStoreProfileUpdateField>();
       const assignments: string[] = [];
