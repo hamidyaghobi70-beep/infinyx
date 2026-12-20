@@ -387,8 +387,6 @@ exports.up = (pgm) => {
     BEGIN
       FOREACH table_name IN ARRAY ARRAY[
         'rinovyx_seller_commission_authorizations',
-        'rinovyx_commission_policy_rates',
-        'rinovyx_buyer_deposit_terms',
         'rinovyx_order_finance_snapshots',
         'rinovyx_order_deposit_submissions',
         'rinovyx_order_finance_events'
@@ -403,6 +401,18 @@ exports.up = (pgm) => {
       END LOOP;
     END;
     $rls$;
+
+    ALTER TABLE rinovyx_commission_policy_rates ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE rinovyx_commission_policy_rates FORCE ROW LEVEL SECURITY;
+    CREATE POLICY rinovyx_commission_policy_platform_only
+      ON rinovyx_commission_policy_rates USING (false) WITH CHECK (false);
+    REVOKE ALL ON rinovyx_commission_policy_rates FROM PUBLIC, infinyx_app;
+
+    ALTER TABLE rinovyx_buyer_deposit_terms ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE rinovyx_buyer_deposit_terms FORCE ROW LEVEL SECURITY;
+    CREATE POLICY rinovyx_buyer_deposit_terms_platform_only
+      ON rinovyx_buyer_deposit_terms USING (false) WITH CHECK (false);
+    REVOKE ALL ON rinovyx_buyer_deposit_terms FROM PUBLIC, infinyx_app;
 
     INSERT INTO public.platform_role_permissions (role_key, permission_key) VALUES
       ('platform_finance_viewer', 'platform.finance.deposit.read'),
