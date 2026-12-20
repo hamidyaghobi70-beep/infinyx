@@ -144,3 +144,13 @@ Use observed pilot data to tune reminder intervals and the 24-hour decision wind
 - The platform share is not recognized by this reducer until delivery is recorded; it is reduced by completed refunds and can be recognized only once.
 - Duplicate event IDs, idempotency keys, and bank transaction IDs are rejected in the domain stream. The persistence layer must still enforce database uniqueness and append-only permissions transactionally; an in-memory reducer cannot prevent concurrent duplicate writes.
 - This is a domain invariant layer only. It does not move money, query a bank, execute refunds, or establish that the account/refund policy is legally or operationally approved.
+
+
+### Deposit persistence and append-only database ledger
+
+- Migration 108 adds immutable order-level and order-item deposit snapshots. Each item captures the accepted category rate, original line total, calculated deposit and seller remainder; deferred database checks reconcile every item to the order header before commit.
+- Buyer transfer declarations are immutable and must match the exact server-calculated deposit. A declaration is not proof of payment.
+- The append-only deposit ledger records payment reported, independently bank-verified deposit, reconciliation exception, seller decision, delivery, refund initiation/completion and platform-share recognition as distinct events.
+- Database uniqueness protects idempotency keys, bank transaction IDs, one verified payment per order, one seller decision, one delivery, and one platform-share recognition. RLS is enabled and forced for all new tables; the application role can read/append but cannot update or delete financial evidence.
+- Deposit snapshots must match the existing immutable order-item category/rate snapshots and the seller's accepted policy version. Platform share recognition is permitted only after delivery and after pending refunds are resolved; later completed refunds reduce the net recognized share in the event-derived balance.
+- Migration 108 is committed as a code change only. It has not been executed against Neon, staging, or production. API orchestration, bank-source ingestion, seller agreement acceptance, customer-facing checkout, notification delivery and actual refund execution remain separate implementation gates.
