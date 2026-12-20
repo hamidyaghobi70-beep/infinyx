@@ -40,6 +40,8 @@ describe("RINOVYX Store API boundary", () => {
 
     expect(read.status).toBe(401);
     expect(write.status).toBe(401);
+    expect(read.headers["cache-control"]).toBe("no-store");
+    expect(write.headers["cache-control"]).toBe("no-store");
   });
 
   it("rejects malformed seller receiving-detail payloads before database access", async () => {
