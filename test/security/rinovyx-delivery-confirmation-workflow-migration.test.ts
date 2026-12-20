@@ -37,12 +37,36 @@ describe("RINOVYX persisted delivery confirmation workflow migration 116", () =>
 
   it("serializes buyer response and deadline processing on the order before workflow state", () => {
     const sql = sqlText();
-    expect(sql).toContain("FROM public.orders");
-    expect(sql).toContain("FOR UPDATE OF orders SKIP LOCKED");
-    expect(sql).toContain("requested_action = 'object_delivery'");
-    expect(sql).toContain("late_objection");
-    expect(sql).toContain("rinovyx_submit_buyer_order_case");
-    expect(sql).toContain("set_config('app.tenant_id', token_row.tenant_id, true)");
+    const responseStart = sql.indexOf("CREATE FUNCTION public.rinovyx_submit_buyer_delivery_response");
+    const responseEnd = sql.indexOf("REVOKE ALL ON FUNCTION public.rinovyx_submit_buyer_delivery_response", responseStart);
+    const response = sql.slice(responseStart, responseEnd);
+    const orderRead = response.indexOf("FROM public.orders");
+    const orderLock = response.indexOf("FOR UPDATE", orderRead);
+    const workflowRead = response.indexOf("FROM public.rinovyx_delivery_confirmation_workflows");
+    const workflowLock = response.indexOf("FOR UPDATE", workflowRead);
+
+    expect(responseStart).toBeGreaterThan(-1);
+    expect(responseEnd).toBeGreaterThan(responseStart);
+    expect(orderRead).toBeGreaterThan(-1);
+    expect(orderLock).toBeGreaterThan(orderRead);
+    expect(workflowRead).toBeGreaterThan(orderLock);
+    expect(workflowLock).toBeGreaterThan(workflowRead);
+
+    const workerStart = sql.indexOf("CREATE FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows");
+    const worker = sql.slice(workerStart);
+    const workerOrderRead = worker.indexOf("FROM public.orders");
+    const workerOrderLock = worker.indexOf("FOR UPDATE OF orders SKIP LOCKED", workerOrderRead);
+    const workerWorkflowUpdate = worker.indexOf("UPDATE public.rinovyx_delivery_confirmation_workflows");
+    expect(workerStart).toBeGreaterThan(-1);
+    expect(workerOrderLock).toBeGreaterThan(workerOrderRead);
+    expect(workerWorkflowUpdate).toBeGreaterThan(workerOrderLock);
+
+    const lateObjection = response.indexOf("ELSIF workflow_row.state = 'auto_confirmed' AND requested_action = 'object_delivery' THEN");
+    const lateObjectionCase = response.indexOf("rinovyx_submit_buyer_order_case", lateObjection);
+    expect(lateObjection).toBeGreaterThan(-1);
+    expect(response.slice(lateObjection, lateObjectionCase)).toContain("next_state := 'late_objection'");
+    expect(lateObjectionCase).toBeGreaterThan(lateObjection);
+    expect(response).toContain("set_config('app.tenant_id', token_row.tenant_id, true)");
   });
 
   it("never fabricates buyer consent during auto-confirmation and blocks storefront share release", () => {
