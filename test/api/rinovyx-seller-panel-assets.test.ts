@@ -69,6 +69,121 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(script.text).toContain("offset=Math.max(0,offset-limit)");
   });
 
+  it("retains unique shops across real pagination, resets on search, and retries a failed next page", async () => {
+    const response = await request(app).get("/marketplace.js");
+    expect(response.status).toBe(200);
+
+    class FakeElement {
+      children: FakeElement[] = [];
+      listeners: Record<string, (event: any) => void> = {};
+      attributes: Record<string, string> = {};
+      className = "";
+      value = "";
+      hidden = false;
+      disabled = false;
+      href = "";
+      rel = "";
+      type = "";
+      loading = "";
+      decoding = "";
+      alt = "";
+      src = "";
+      scrollTop = 0;
+      scrollHeight = 0;
+      private ownText = "";
+      constructor(public tagName = "div") {}
+      appendChild(child: FakeElement) { this.children.push(child); return child; }
+      replaceChildren(...children: FakeElement[]) { this.children = children; this.ownText = ""; }
+      addEventListener(name: string, callback: (event: any) => void) { this.listeners[name] = callback; }
+      setAttribute(name: string, value: string) { this.attributes[name] = value; }
+      get textContent() { return this.ownText + this.children.map((child) => child.textContent).join(""); }
+      set textContent(value: string) { this.ownText = value; this.children = []; }
+      getBoundingClientRect() { return { top: 10000 }; }
+      focus() {}
+      scrollIntoView() {}
+    }
+
+    const ids = [
+      "marketplace-search", "marketplace-query", "marketplace-products",
+      "marketplace-shops", "marketplace-status", "marketplace-categories",
+      "marketplace-pagination", "discover"
+    ];
+    const elements = Object.fromEntries(ids.map((id) => [id, new FakeElement(id)]));
+    const requests: string[] = [];
+    const queue: Array<{ ok: boolean; data?: any }> = [];
+    let observeCallback: ((entries: Array<{ isIntersecting: boolean }>) => void) | undefined;
+    class FakeIntersectionObserver {
+      constructor(callback: typeof observeCallback) { observeCallback = callback; }
+      observe() {}
+      unobserve() {}
+    }
+    const context = {
+      document: {
+        getElementById: (id: string) => elements[id] || null,
+        createElement: (tag: string) => new FakeElement(tag)
+      },
+      window: { addEventListener() {}, innerHeight: 800 },
+      IntersectionObserver: FakeIntersectionObserver,
+      AbortController,
+      URLSearchParams,
+      fetch: (url: string) => {
+        requests.push(url);
+        const next = queue.shift();
+        if (!next) return Promise.reject(new Error("unexpected request"));
+        return next.ok
+          ? Promise.resolve({ ok: true, json: async () => next.data })
+          : Promise.resolve({ ok: false, json: async () => ({}) });
+      }
+    };
+    const product = (storeSlug: string, suffix: string) => ({
+      storeSlug, storeName: storeSlug.toUpperCase(),
+      productId: `00000000-0000-4000-8000-0000000000${suffix}`,
+      name: `Product ${suffix}`, priceMinorUnits: "1000",
+      currencyCode: "EUR", currencyMinorUnitExponent: 2
+    });
+    const page = (items: any[]) => ({ total: 36, items, categories: [] });
+    const settle = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
+
+    queue.push({ ok: true, data: page([product("store-a", "01"), product("store-b", "02")]) });
+    new Script(response.text).runInNewContext(context);
+    await settle();
+    expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
+      "https://store-a.rinovyx.ir", "https://store-b.rinovyx.ir"
+    ]);
+
+    queue.push({ ok: true, data: page([product("store-b", "03"), product("store-c", "04")]) });
+    observeCallback?.([{ isIntersecting: true }]);
+    await settle();
+    expect(new URL(requests[1], "https://rinovyx.ir").searchParams.get("offset")).toBe("12");
+    expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
+      "https://store-a.rinovyx.ir", "https://store-b.rinovyx.ir", "https://store-c.rinovyx.ir"
+    ]);
+
+    queue.push({ ok: true, data: page([product("store-d", "05")]) });
+    elements["marketplace-search"].listeners.submit({ preventDefault() {} });
+    await settle();
+    expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
+      "https://store-d.rinovyx.ir"
+    ]);
+
+    queue.push({ ok: false });
+    observeCallback?.([{ isIntersecting: true }]);
+    await settle();
+    expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
+      "https://store-d.rinovyx.ir"
+    ]);
+    const retry = elements["marketplace-pagination"].children[0];
+    expect(retry.textContent).toBe("بارگذاری دوباره محصولات");
+
+    queue.push({ ok: true, data: page([product("store-e", "06")]) });
+    retry.listeners.click();
+    await settle();
+    expect(new URL(requests[4], "https://rinovyx.ir").searchParams.get("offset")).toBe("12");
+    expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
+      "https://store-d.rinovyx.ir", "https://store-e.rinovyx.ir"
+    ]);
+  });
+
   it("serves accessible grouped seller navigation and valid JavaScript", async () => {
     const response = await request(app).get("/rinovyx-seller-navigation.js");
     expect(response.status).toBe(200);
