@@ -144,9 +144,17 @@ describe("RINOVYX seller panel presentation assets", () => {
     const page = (items: any[]) => ({ total: 36, items, categories: [] });
     const settle = async () => { for (let index = 0; index < 10; index++) await Promise.resolve(); };
 
-    queue.push({ ok: true, data: page([product("store-a", "01"), product("store-b", "02")]) });
+    queue.push({ ok: false });
     new Script(response.text).runInNewContext(context);
     await settle();
+    const initialRetry = elements["marketplace-pagination"].children[0];
+    expect(initialRetry.textContent).toBe("بارگذاری دوباره بازارچه");
+    expect(elements["marketplace-pagination"].hidden).toBe(false);
+
+    queue.push({ ok: true, data: page([product("store-a", "01"), product("store-b", "02")]) });
+    initialRetry.listeners.click();
+    await settle();
+    expect(new URL(requests[1], "https://rinovyx.ir").searchParams.get("offset")).toBe("0");
     expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
       "https://store-a.rinovyx.ir", "https://store-b.rinovyx.ir"
     ]);
@@ -154,7 +162,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     queue.push({ ok: true, data: page([product("store-b", "03"), product("store-c", "04")]) });
     observeCallback?.([{ isIntersecting: true }]);
     await settle();
-    expect(new URL(requests[1], "https://rinovyx.ir").searchParams.get("offset")).toBe("12");
+    expect(new URL(requests[2], "https://rinovyx.ir").searchParams.get("offset")).toBe("12");
     expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
       "https://store-a.rinovyx.ir", "https://store-b.rinovyx.ir", "https://store-c.rinovyx.ir"
     ]);
@@ -178,7 +186,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     queue.push({ ok: true, data: page([product("store-e", "06")]) });
     retry.listeners.click();
     await settle();
-    expect(new URL(requests[4], "https://rinovyx.ir").searchParams.get("offset")).toBe("12");
+    expect(new URL(requests[5], "https://rinovyx.ir").searchParams.get("offset")).toBe("12");
     expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
       "https://store-d.rinovyx.ir", "https://store-e.rinovyx.ir"
     ]);
