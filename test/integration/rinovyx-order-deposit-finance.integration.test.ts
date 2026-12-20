@@ -30,6 +30,7 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
   let duplicateSubmissionId: string;
   let financeApp: express.Express;
   let reviewApp: express.Express;
+  let orderApp: express.Express;
 
   beforeAll(async () => {
     adminPool = new Pool({ connectionString: databaseUrl, ssl: false });
@@ -118,7 +119,7 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
       subject: "rinovyx-deposit-seller",
       userId: sellerUserId
     });
-    const orderApp = express();
+    orderApp = express();
     orderApp.use((_request, response, next) => {
       response.locals.authenticatedPrincipal = sellerPrincipal;
       next();
@@ -335,6 +336,34 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
     expect(finalQueue.status).toBe(200);
     expect(finalQueue.body.submissions).toHaveLength(0);
 
+    const fulfilled = await request(orderApp)
+      .post(`/store/orders/${orderId}/fulfill`)
+      .query({ tenantId })
+      .send({});
+    expect(fulfilled.status).toBe(200);
+
+    const sellerReceipt = await request(orderApp)
+      .post(`/store/orders/${orderId}/seller-direct-balance/received`)
+      .query({ tenantId })
+      .send({ idempotencyKey: "seller-direct-balance-receipt-001" });
+    expect(sellerReceipt.status).toBe(200);
+    expect(sellerReceipt.body).toMatchObject({
+      recorded: true,
+      idempotent: false,
+      evidenceStatus: "seller_reported"
+    });
+
+    const sellerReceiptRetry = await request(orderApp)
+      .post(`/store/orders/${orderId}/seller-direct-balance/received`)
+      .query({ tenantId })
+      .send({ idempotencyKey: "seller-direct-balance-receipt-001" });
+    expect(sellerReceiptRetry.status).toBe(200);
+    expect(sellerReceiptRetry.body).toMatchObject({
+      recorded: true,
+      idempotent: true,
+      evidenceStatus: "seller_reported"
+    });
+
     const events = await adminPool.query<{
       event_type: string; amount_minor_units: string; evidence_reference: string;
       actor_user_id: string; metadata: Record<string, unknown>;
@@ -345,7 +374,7 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
       [tenantId, orderId]
     );
-    expect(events.rows).toHaveLength(3);
+    expect(events.rows).toHaveLength(4);
     const verifiedEvent = events.rows.find(event => event.event_type === "deposit_manually_verified");
     const rejectedEvent = events.rows.find(event => event.event_type === "deposit_manually_rejected");
     expect(verifiedEvent).toMatchObject({
@@ -381,6 +410,16 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
         commissionBasisMinorUnits: "10000",
         commissionMinorUnits: "1000"
       }]
+    });
+    const sellerReceiptEvent = events.rows.find(event => event.event_type === "seller_direct_balance_reported_received");
+    expect(sellerReceiptEvent).toMatchObject({
+      amount_minor_units: "9000",
+      actor_user_id: sellerUserId,
+      evidence_reference: null
+    });
+    expect(sellerReceiptEvent?.metadata).toMatchObject({
+      receiptStatus: "seller_reported",
+      reportedBySeller: true
     });
   });
 });
