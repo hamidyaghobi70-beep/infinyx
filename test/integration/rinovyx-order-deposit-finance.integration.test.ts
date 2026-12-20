@@ -164,13 +164,21 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
     await adminPool.query(
       `INSERT INTO rinovyx_order_finance_snapshots
          (finance_snapshot_id, tenant_id, order_id, gross_total_minor_units,
-          deposit_minor_units, seller_direct_balance_minor_units, commission_basis_minor_units,
-          commission_rate_bps, category_id, currency_code, currency_minor_unit_exponent,
-          seller_authorization_id, seller_authorization_version, commission_policy_version,
-          deposit_terms_version, attribution_reference, calculation_version)
-       VALUES ($1::uuid, $2, $3::uuid, 10000, 1000, 9000, 10000, 1000,
-               'home_goods', 'IRR', 0, 'seller-agreement-001', 'v1',
-               'category-policy-v1', 'buyer-deposit-terms-v1', 'storefront:direct:integration', 'v1')`,
+          deposit_minor_units, seller_direct_balance_minor_units, currency_code,
+          currency_minor_unit_exponent, seller_authorization_id, seller_authorization_version,
+          commission_policy_version, deposit_terms_version, attribution_reference, calculation_version)
+       VALUES ($1::uuid, $2, $3::uuid, 10000, 1000, 9000, 'IRR', 0,
+               'seller-agreement-001', 'v1', 'category-policy-v1',
+               'buyer-deposit-terms-v1', 'storefront:direct:integration', 'v1')`,
+      [randomUUID(), tenantId, orderId]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_order_finance_category_allocations
+         (allocation_id, tenant_id, order_id, category_id, commission_policy_version,
+          commission_rate_bps, commission_basis_minor_units, commission_minor_units,
+          currency_code, currency_minor_unit_exponent)
+       VALUES ($1::uuid, $2, $3::uuid, 'home_goods', 'category-policy-v1',
+               1000, 10000, 1000, 'IRR', 0)`,
       [randomUUID(), tenantId, orderId]
     );
     await adminPool.query(
@@ -367,9 +375,12 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
       sellerAuthorizationId: "seller-agreement-001",
       sellerAuthorizationVersion: "v1",
       commissionPolicyVersion: "category-policy-v1",
-      categoryId: "home_goods",
-      commissionRateBps: 1000,
-      commissionBasisMinorUnits: "10000"
+      categoryAllocations: [{
+        categoryId: "home_goods",
+        commissionRateBps: 1000,
+        commissionBasisMinorUnits: "10000",
+        commissionMinorUnits: "1000"
+      }]
     });
   });
 });
