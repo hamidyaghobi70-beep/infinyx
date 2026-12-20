@@ -27,7 +27,7 @@ BEGIN
   FROM public.rinovyx_public_storefront_order_intents AS intent
   JOIN public.orders AS order_record
     ON order_record.tenant_id = intent.tenant_id
-   AND order_record.id = intent.order_id
+   AND order_record.order_id = intent.order_id
   WHERE intent.order_id = requested_order_id
     AND intent.idempotency_key = requested_idempotency_key
     AND order_record.order_origin = 'storefront'
