@@ -60,12 +60,14 @@ See [RINOVYX V1 External Connection & Readiness Matrix](RINOVYX-V1-EXTERNAL-CONN
 
 ## Exact-head verification — 2026-12-20
 
-- Last fully code/test-verified head before the dedicated buyer-contact key hardening: `bed0a47a64cd29048b9711dfd5d6546bfc36625b`.
-- On that head, pull-request CI passed 9/9 jobs (run `50630244599`), Core Engine v1 passed on Ubuntu/Windows/macOS (run `50630244758`), and RINOVYX RTL Browser E2E passed (run `50630244610`).
-- The RLS integration test explicitly verifies that seller fulfilment advances only through `preparing` and `dispatched`; the next advance returns 409 `delivery_confirmation_required`, and the legacy `/fulfill` endpoint returns 409 `delivery_confirmation_workflow_not_available`.
+- Fully verified code/test head: `5c0f59824b0bcfa951f076cabd6ab92407bbbbe8`.
+- Full pull-request CI passed: run `50630968744` (9/9 jobs), including PostgreSQL RLS integration, historical migration upgrade, Keycloak/PostgreSQL BFF interoperability, dependency audit and Node 22/24 cross-platform verification.
+- Core Engine v1 passed on Ubuntu, Windows and macOS: run `50630968791` (3/3 jobs).
+- RINOVYX RTL Browser E2E passed: run `50630968726`.
+- The CI concurrency group now distinguishes Push and Pull Request events, preventing cross-event cancellation.
+- Authenticated runtime now requires a dedicated canonical base64 32-byte `RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY`, validates that it is distinct from session, transaction and rate-limit keys, and documents it in `.env.example`. The disposable Keycloak integration script generates a fresh ephemeral buyer-contact key.
+- PostgreSQL RLS tests now verify seller fulfilment can reach `preparing` and `dispatched`, but direct completion returns 409 `delivery_confirmation_required`; the legacy `/fulfill` endpoint also returns 409 until the replacement flow exists.
 - Seller UI removes the direct completion action and prevents cancellation after dispatch. The Core fulfilment result type exposes only non-terminal seller steps.
-- CI concurrency now distinguishes Push and Pull Request events so the two verification runs cannot cancel one another.
-- New configuration hardening on head `ff7c90d1869e6cea7126ef7dd083ef9289b9f1c9` adds a required, canonical base64 32-byte `RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY` for authenticated runtime, checks it is independent from session/transaction/rate-limit keys, and documents it in `.env.example`. Its fresh CI run must pass before this configuration change is accepted.
 - The two-hour delivery policy remains **not integrated**: there is no persisted seller notice/deadline, buyer credential/API, deadline worker, objection case hold, authorized resolution or settlement gate. The fail-closed guard is a safety barrier, not a completed delivery workflow. Issue #338 remains a release blocker.
 - Live staging provisioning, external identity/provider credentials, bank/PSP, object storage, DNS/TLS/ingress and the complete buyer/seller/financial lifecycle remain unverified. No merge or deployment has been performed.
 
