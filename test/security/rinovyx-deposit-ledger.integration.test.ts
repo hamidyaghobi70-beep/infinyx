@@ -285,6 +285,30 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(normalizedBuyerResponse).toContain("for update");
   });
 
+  it("installs the explicit buyer-confirmation credential and idempotent replay ordering", async () => {
+    const buyerResponse = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.rinovyx_submit_buyer_delivery_response(bytea,text,text)'::regprocedure) AS definition"
+    );
+    const normalized = buyerResponse.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const replay = normalized.indexOf("return jsonb_build_object('status',prior_event.status,'replayed',true)");
+    const confirmedGuard = normalized.indexOf("if token_row.confirmed_at is not null then");
+    const buyerBranch = normalized.indexOf("elsif next_state = 'buyer_confirmed' then");
+    const credentialStamp = normalized.indexOf("set confirmed_at = now_at");
+    const ledgerWrite = normalized.indexOf("insert into public.rinovyx_deposit_ledger_events", credentialStamp);
+    expect(replay).toBeGreaterThan(-1);
+    expect(confirmedGuard).toBeGreaterThan(replay);
+    expect(buyerBranch).toBeGreaterThan(-1);
+    expect(credentialStamp).toBeGreaterThan(buyerBranch);
+    expect(ledgerWrite).toBeGreaterThan(credentialStamp);
+
+    const worker = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.rinovyx_auto_confirm_expired_delivery_windows(integer)'::regprocedure) AS definition"
+    );
+    const normalizedWorker = worker.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(normalizedWorker).not.toContain("set confirmed_at");
+    expect(normalizedWorker).toContain("'auto_confirmed','system'");
+  });
+
   it("exposes published contract text read-only and does not let the app publish terms", async () => {
     const result = await admin.query<{
       can_select: boolean;
