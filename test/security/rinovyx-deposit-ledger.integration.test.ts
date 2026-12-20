@@ -220,7 +220,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const notice = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_record_delivery_notice(uuid,text)'::regprocedure) AS definition"
     );
-    const normalized = notice.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const normalized = notice.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     const orderRead = normalized.indexOf("from public.orders");
     const orderLock = normalized.indexOf("for update", orderRead);
     const replayCheck = normalized.indexOf("select event_type, order_id into existing_event", orderLock);
