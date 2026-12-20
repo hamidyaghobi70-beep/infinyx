@@ -2,8 +2,8 @@ exports.shorthands = undefined;
 
 /**
  * Add the persistence boundary for the RINOVYX V1 deposit model.
- * Additive and forward-only: this does not switch the public storefront
- * from the existing direct-settlement intent flow.
+ * Additive and forward-only: public storefront order-intent routing is switched
+ * separately; this migration alone does not enable checkout or real payments.
  */
 exports.up = pgm => {
   pgm.sql(`
