@@ -9,6 +9,7 @@ describe("platform authorization policy", () => {
   it("recognizes only the explicit platform permission vocabulary", () => {
     expect(isPlatformPermission("platform.finance.payment.verify")).toBe(true);
     expect(isPlatformPermission("platform.customer.case.read")).toBe(true);
+    expect(isPlatformPermission("platform.purchase.notification.read")).toBe(true);
     expect(isPlatformPermission("commission.payment.verify")).toBe(false);
     expect(isPlatformPermission("platform.superuser")).toBe(false);
   });
@@ -60,11 +61,11 @@ describe("platform authorization policy", () => {
     const result = await authorizePlatformPermission(
       { query } as unknown as Pick<PoolClient, "query">,
       principal,
-      "platform.customer.case.read"
+      "platform.purchase.notification.read"
     );
     expect(result).toEqual({
       allowed: true,
-      permission: "platform.customer.case.read"
+      permission: "platform.purchase.notification.read"
     });
     expect(query).toHaveBeenCalledTimes(1);
     expect(query.mock.calls[0]?.[0]).toContain("platform_check_permission");
