@@ -888,7 +888,7 @@ exports.up = (pgm) => {
       END IF;
       IF p_idempotency_key IS NULL
          OR length(p_idempotency_key) < 8
-         OR length(p_idempotency_key) > 200
+         OR length(p_idempotency_key) > 160
          OR p_idempotency_key !~ '^[A-Za-z0-9._:-]+$' THEN
         RAISE EXCEPTION 'Invalid seller balance report idempotency key' USING ERRCODE = '22023';
       END IF;
