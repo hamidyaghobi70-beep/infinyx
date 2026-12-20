@@ -337,7 +337,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(response.body).toEqual({ error: "rina_conversation_unavailable" });
   });
 
-  it("allows a viewer to use the read-only seller assistant but denies the marketing assistant", async () => {
+  it("rejects the legacy seller-assistant role and keeps Rina restricted to marketing permission", async () => {
     const seenPermissions: string[][] = [];
     const conversationCapability = {
       turn: async (input: {
@@ -362,20 +362,20 @@ describe("RINOVYX marketing agent API boundary", () => {
         message: "چطور محصول اضافه کنم؟",
         assistantRole: "seller"
       });
-    expect(seller.status).toBe(200);
-    expect(seller.body).toMatchObject({ status: "completed" });
-    expect(seenPermissions).toEqual([["marketing.read"]]);
+    expect(seller.status).toBe(400);
+    expect(seller.body).toEqual({ error: "invalid_rina_conversation_fields" });
+    expect(seenPermissions).toEqual([]);
 
     const marketing = await request(app).post("/marketing/agent/conversation")
       .query({ tenantId })
       .set("Idempotency-Key", "marketing-write-" + randomUUID())
       .send({
         conversationId: randomUUID(),
-        message: "برای محصولم متن تبلیغاتی بساز",
-        assistantRole: "marketing"
+        message: "برای محصولم متن تبلیغاتی بساز"
       });
     expect(marketing.status).toBe(404);
     expect(marketing.body).toEqual({ error: "tenant_not_found" });
+    expect(seenPermissions).toEqual([["marketing.manage"]]);
   });
 
   it("rejects unauthenticated plan requests", async () => {
