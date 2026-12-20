@@ -126,7 +126,7 @@ Not complete and deliberately not activated:
 - category rates and attribution rules are not approved;
 - order router does not create finance snapshots or expose checkout amounts;
 - no buyer deposit submission API exists;
-- no platform-finance manual verification API exists for the new deposit model;
+- platform-finance queue and manual verify/reject APIs exist, but no buyer submission path currently feeds them;
 - no seller agreement registry or legal document-signature verification exists;
 - no refund/cancellation/chargeback adjustment workflow exists for this model;
 - migration 041 is not applied; no automated tests have yet been executed against this branch in this environment;
