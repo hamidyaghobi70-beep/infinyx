@@ -17,10 +17,9 @@ import { recordSecurityAuditEvent } from "../security/security-audit.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
-const KINDS = new Set<RinovyxGrowthLinkKind>(["store", "product", "customer_invite", "seller_invite", "campaign"]);
+const KINDS = new Set<RinovyxGrowthLinkKind>(["store", "product", "customer_invite", "seller_invite"]);
 const CHANNELS = new Set<RinovyxGrowthChannel>([
-  "seller_social", "smart_marketing_agent", "platform_discovery", "search_engine",
-  "customer_referral", "seller_referral", "partner", "offline_qr"
+  "seller_social", "smart_marketing_agent", "customer_referral", "seller_referral", "offline_qr"
 ]);
 
 interface StoreRow { readonly storefront_slug: string | null; readonly storefront_status: string; }
