@@ -76,6 +76,7 @@ export function decideRinovyxDeliveryBuyerResponse(input: {
   if (input.action === "object_delivery") {
     return Object.freeze({ kind: "objection_open", nextState: "objection_open", financialHold: true });
   }
+  throw new TypeError("Unsupported buyer delivery action.");
 }
 
 /** A late objection is preserved and held for policy review, never discarded. */
