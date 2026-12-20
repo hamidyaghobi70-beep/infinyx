@@ -1,8 +1,10 @@
+> **HISTORICAL / FUTURE-RELEASE DESIGN — NOT THE CURRENT V1 COMMERCIAL MODEL (2026-12-20).** Current V1 has no mandatory seller subscription and no paid plan catalog: the seller panel, store creation and basic marketplace presence are free; marketplace revenue is the flat 7% commission settled from the refundable buyer deposit after successful delivery. The six-tier catalog, subscription fees, discounts and subscription-revenue cost ratios below are not approved for V1 publication, sale or activation. Retain this document only as a historical/future planning artifact pending a separate Founder decision.
+
 # RINOVYX — Pricing, Quota & Subscription Commercial Policy
 
 **Document ID:** RINOVYX-PRICING-AND-QUOTA-POLICY-001  
 **Revision:** R0.3.0  
-**Status:** DRAFT — CURRENT FOUNDER-APPROVED CATALOG — NOT APPROVED FOR PUBLICATION OR ACTIVATION  
+**Status:** HISTORICAL / FUTURE-RELEASE DESIGN — NOT APPROVED FOR RINOVYX V1  
 **Parent:** RINOVYX-HYBRID-REVENUE-ARCH-001  
 **Target branch:** `feature/rinovyx-hybrid-revenue-architecture`  
 **Decision authority:** Founder  
@@ -10,7 +12,7 @@
 
 ## 1. Purpose and decision boundary
 
-This document records the current Founder-approved six-tier catalog, version `2026-12-10.2`, as the V0.1 design baseline. It approves the plan names, monthly prices and active-product capacity bands only. It does not authorize publication, sale, activation, checkout, payment collection, production configuration, customer onboarding, deployment or release.
+This document preserves the earlier six-tier subscription catalog, version `2026-12-10.2`, as historical V0.1 design evidence. That catalog is not the current V1 commercial model and does not authorize plan publication, sale, activation, checkout, payment collection, production configuration, customer onboarding, deployment or release.
 
 The commercial model has two independent revenue streams:
 1. Subscription fees for time-bounded access to a RINOVYX service plan.
