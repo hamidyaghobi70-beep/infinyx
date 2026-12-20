@@ -156,6 +156,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     const page = (items: any[]) => ({ total: 36, items, categories: [] });
     const settle = async () => { for (let index = 0; index < 10; index++) await Promise.resolve(); };
 
+    queue.push({ ok: true, data: { baseDomain: "rinovyx.test" } });
     queue.push({ ok: false });
     new Script(response.text).runInNewContext(context);
     await settle();
@@ -166,31 +167,31 @@ describe("RINOVYX seller panel presentation assets", () => {
     queue.push({ ok: true, data: page([product("store-a", "01"), product("store-b", "02")]) });
     initialRetry.listeners.click();
     await settle();
-    expect(new URL(requests[1], "https://rinovyx.ir").searchParams.get("offset")).toBe("0");
+    expect(new URL(requests[2], "https://rinovyx.test").searchParams.get("offset")).toBe("0");
     expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
-      "https://store-a.rinovyx.ir", "https://store-b.rinovyx.ir"
+      "https://store-a.rinovyx.test", "https://store-b.rinovyx.test"
     ]);
 
     queue.push({ ok: true, data: page([product("store-b", "03"), product("store-c", "04")]) });
     observeCallback?.([{ isIntersecting: true }]);
     await settle();
-    expect(new URL(requests[2], "https://rinovyx.ir").searchParams.get("offset")).toBe("12");
+    expect(new URL(requests[2], "https://rinovyx.test").searchParams.get("offset")).toBe("12");
     expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
-      "https://store-a.rinovyx.ir", "https://store-b.rinovyx.ir", "https://store-c.rinovyx.ir"
+      "https://store-a.rinovyx.test", "https://store-b.rinovyx.test", "https://store-c.rinovyx.test"
     ]);
 
     queue.push({ ok: true, data: page([product("store-d", "05")]) });
     elements["marketplace-search"].listeners.submit({ preventDefault() {} });
     await settle();
     expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
-      "https://store-d.rinovyx.ir"
+      "https://store-d.rinovyx.test"
     ]);
 
     queue.push({ ok: false });
     observeCallback?.([{ isIntersecting: true }]);
     await settle();
     expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
-      "https://store-d.rinovyx.ir"
+      "https://store-d.rinovyx.test"
     ]);
     const retry = elements["marketplace-pagination"].children[0];
     expect(retry.textContent).toBe("بارگذاری دوباره محصولات");
@@ -198,9 +199,9 @@ describe("RINOVYX seller panel presentation assets", () => {
     queue.push({ ok: true, data: page([product("store-e", "06")]) });
     retry.listeners.click();
     await settle();
-    expect(new URL(requests[5], "https://rinovyx.ir").searchParams.get("offset")).toBe("12");
+    expect(new URL(requests[6], "https://rinovyx.test").searchParams.get("offset")).toBe("12");
     expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
-      "https://store-d.rinovyx.ir", "https://store-e.rinovyx.ir"
+      "https://store-d.rinovyx.test", "https://store-e.rinovyx.test"
     ]);
   });
 
