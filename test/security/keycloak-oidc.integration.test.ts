@@ -314,7 +314,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       expect(session).toMatchObject({ authenticated: true, userId });
       expect(typeof session.csrfToken).toBe("string");
 
-      const stepUpStart = await fetch(\`\${base}/auth/login?step_up=platform-finance\`, {
+      const stepUpStart = await fetch(`${base}/auth/login?step_up=platform-finance`, {
         redirect: "manual",
         headers: { cookie: sessionCookie! }
       });
@@ -330,7 +330,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       expect([302, 303]).toContain(stepUpProviderResponse.status);
       const stepUpCallback = new URL(stepUpProviderResponse.headers.get("location")!);
       expect(stepUpCallback.origin + stepUpCallback.pathname).toBe(configuration.redirectUri);
-      const stepUpCompleted = await fetch(\`\${base}/auth/callback\${stepUpCallback.search}\`, {
+      const stepUpCompleted = await fetch(`${base}/auth/callback${stepUpCallback.search}`, {
         redirect: "manual",
         headers: { cookie: [sessionCookie!, stepUpTransactionCookie!].join("; ") }
       });
@@ -351,7 +351,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       });
       expect(upgradedBundle.mfaAssurance?.authTime).toBeGreaterThan(Math.floor(Date.now() / 1000) - 300);
 
-      const anonymousProtected = await fetch(\`\${base}/api/protected-test\`);
+      const anonymousProtected = await fetch(`${base}/api/protected-test`);
       expect(anonymousProtected.status).toBe(401);
       const protectedResponse = await fetch(`${base}/api/protected-test`, { headers: { cookie: sessionCookie! } });
       expect(protectedResponse.status).toBe(200);
