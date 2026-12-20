@@ -222,7 +222,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
         pool, undefined, undefined, undefined, undefined, undefined,
         orderFulfillmentCapability.port,
         orderInventoryCapability.port,
-        undefined, undefined, undefined, undefined,
+        undefined,
         orderStateTransitionCapability.port
       ));
         router.get("/protected-test", (request, response) => {
