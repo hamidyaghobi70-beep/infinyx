@@ -352,9 +352,7 @@ V1 زمانی آماده پایلوت است که مسیر واقعی و قاب�
 - **[قطعی]** ادعای اجرای تست، CI، deploy یا ثبت فایل فقط پس از مشاهده نتیجه واقعی مجاز است.
 
 ### آخرین اعتبارسنجی ثبت‌شده
-- **[انجام‌شده]** head فعلی PR #337 در زمان این بازبینی: `fe57ef5b68c1024af84c01b638573c018ceb71cb`.
-- **[انجام‌شده]** GitHub Actions run `50608273520` برای همین SHA با نتیجه `success` تکمیل شده است؛ CI نهایی شامل بررسی Node 22/24، TypeScript/build، PostgreSQL RLS، ارتقای baseline تاریخی، Keycloak/BFF integration و dependency audit موفق بوده است.
-- این نتیجه فقط وضعیت همان SHA را ثابت می‌کند؛ هر commit جدید نیازمند CI جدید روی SHA دقیق خودش است.
+آخرین CI کامل موفقی که در این رجیستر ثبت شده مربوط به SHA `fe57ef5b68c1024af84c01b638573c018ceb71cb` و GitHub Actions run `50608273520` است؛ بررسی Node 22/24، TypeScript/build، PostgreSQL RLS، ارتقای baseline تاریخی، Keycloak/BFF integration و dependency audit آن SHA موفق بوده‌اند. این یک سابقه اعتبارسنجی است، نه وضعیت head جاری. هر commit جدید نیازمند CI و Browser E2E موفق روی SHA دقیق خودش است.
 
 ---
 
