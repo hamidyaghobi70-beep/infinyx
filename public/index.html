@@ -482,6 +482,26 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             <div class="rina-chat-actions"><span class="form-status" id="seller-assistant-status" role="status"></span><button class="action-button" id="seller-assistant-send" type="submit" disabled>بفرست</button></div>
           </form>
           <p class="mvp-hint">در نسخه اول، دستیار راهنمایی می‌کند و اطلاعات فروشگاه را می‌خواند؛ تغییر قیمت، موجودی، انتشار، سفارش یا اطلاعات مالی فقط از مسیرهای اصلی پنل و با تأیید خودت انجام می‌شود.</p>
+          <div class="divider"></div>
+          <div class="section-head"><h3>پیشنهاد پاسخ به پیام مشتری</h3><span>فقط برای مالک، مدیر یا ادمین فروشگاه</span></div>
+          <p class="panel-sub">محصول و پیام مشتری را انتخاب کن تا یک پاسخ پیشنهادی بر پایه اطلاعات ثبت‌شده همان محصول ساخته شود. متن را خودت بررسی و در صورت تمایل دستی ارسال کن؛ این ابزار هیچ پیامی نمی‌فرستد.</p>
+          <form class="mvp-form" id="seller-reply-form">
+            <label class="wide">محصول
+              <select id="seller-reply-product" name="productId" required><option value="">ابتدا فروشگاه را انتخاب کن</option></select>
+            </label>
+            <label class="wide">پیام مشتری (اختیاری)
+              <textarea id="seller-reply-customer-message" name="customerMessage" rows="3" maxlength="1200" placeholder="مثلاً سلام، این محصول موجوده و هزینه ارسال چقدره؟"></textarea>
+            </label>
+            <label>لحن پاسخ
+              <select id="seller-reply-tone" name="tone"><option value="professional">حرفه‌ای</option><option value="friendly">صمیمی</option><option value="concise">کوتاه</option></select>
+            </label>
+            <div class="wide"><button class="action-button" id="seller-reply-submit" type="submit" disabled>ساخت پیش‌نویس پاسخ</button><p class="form-status" id="seller-reply-status" role="status"></p></div>
+          </form>
+          <article class="mvp-list" id="seller-reply-output" hidden aria-live="polite">
+            <div class="mvp-row"><div class="mvp-row-main"><b>پیش‌نویس پاسخ</b><span id="seller-reply-draft"></span></div></div>
+            <div class="mvp-row"><div class="mvp-row-main"><b>پیشنهاد اقدام فروشنده</b><span id="seller-reply-action"></span></div></div>
+            <p class="mvp-hint" id="seller-reply-safety">این فقط پیش‌نویس است؛ پیام برای مشتری ارسال نشده است.</p>
+          </article>
         </article>
       </section>
       <section id="marketing-agent" aria-labelledby="marketing-agent-title">
@@ -1206,6 +1226,8 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     $("order-submit").disabled=!selectedTenantId||!hasSelectedCapability("canCreateOrders")||!currencyReady||products.length===0;
     $("marketing-generate").disabled=!selectedTenantId||!hasSelectedCapability("canManageMarketing")||products.length===0;
     $("seller-assistant-send").disabled=!selectedTenantId||!hasSelectedCapability("canReadMarketing");
+    setOptions($("seller-reply-product"), products, products.length ? "محصول را انتخاب کن" : "ابتدا محصول ثبت کن", item => item.name);
+    $("seller-reply-submit").disabled=!selectedTenantId||!hasSelectedCapability("canSuggestSalesReplies")||products.length===0;
     $("rina-chat-send").disabled=!selectedTenantId||!hasSelectedCapability("canManageMarketing");
     $("currency-hint").textContent=currencyReady?"ارز فروشگاه: "+storeCurrencyCode+". دقت اعشاری مطابق استاندارد همان ارز کنترل می‌شود.":"برای ثبت محصول و سفارش، ابتدا باید ارز فروشگاه تعیین شود؛ ارز پیش‌فرض حدس زده نمی‌شود.";
   }
@@ -2052,6 +2074,59 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       send.disabled = !selectedTenantId || !hasSelectedCapability("canReadMarketing");
       input.disabled = false;
       input.focus();
+    }
+  });
+  let sellerReplySending = false;
+  $("seller-reply-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (sellerReplySending || !selectedTenantId || !hasSelectedCapability("canSuggestSalesReplies")) return;
+    const form = $("seller-reply-form");
+    const data = new FormData(form);
+    const productId = String(data.get("productId") || "");
+    const customerMessage = String(data.get("customerMessage") || "").trim();
+    const tone = String(data.get("tone") || "professional");
+    if (!products.some(item => item.productId === productId) || customerMessage.length > 1200 ||
+        !["professional", "friendly", "concise"].includes(tone)) {
+      setFormStatus("seller-reply-status", "محصول، پیام یا لحن پاسخ معتبر نیست.", "error");
+      return;
+    }
+    const tenantId = selectedTenantId;
+    const generation = requestGeneration;
+    const button = $("seller-reply-submit");
+    sellerReplySending = true;
+    button.disabled = true;
+    $("seller-reply-output").hidden = true;
+    setFormStatus("seller-reply-status", "در حال ساخت پیش‌نویس بر پایه اطلاعات ثبت‌شده محصول…");
+    try {
+      const result = await api("/marketing/agent/reply-suggestion?tenantId=" + encodeURIComponent(tenantId), "POST", {
+        productId, customerMessage: customerMessage || null, tone
+      });
+      if (generation !== requestGeneration || tenantId !== selectedTenantId) return;
+      const suggestion = result.suggestion;
+      if (!suggestion || typeof suggestion.draftReply !== "string" ||
+          typeof suggestion.suggestedSellerAction !== "string" || suggestion.externalMessageSent !== false ||
+          suggestion.sellerReviewRequired !== true) throw new Error("invalid_sales_reply_suggestion");
+      $("seller-reply-draft").textContent = suggestion.draftReply;
+      $("seller-reply-action").textContent = suggestion.suggestedSellerAction;
+      $("seller-reply-safety").textContent = "این فقط پیش‌نویس است؛ پیام برای مشتری ارسال نشده است." +
+        (Array.isArray(suggestion.missingDetails) && suggestion.missingDetails.length
+          ? " اطلاعات تکمیل‌نشده: " + suggestion.missingDetails.join("، ")
+          : "");
+      $("seller-reply-output").hidden = false;
+      setFormStatus("seller-reply-status", "پیش‌نویس آماده شد؛ پیش از استفاده آن را بررسی کن.", "success");
+    } catch (error) {
+      if (generation !== requestGeneration || tenantId !== selectedTenantId) return;
+      const reason = error instanceof Error ? error.message : "";
+      const message = reason === "session_required" ? "نشستت منقضی شده؛ دوباره وارد پنل شو."
+        : reason === "tenant_not_found" ? "برای این فروشگاه مجوز ساخت پیش‌نویس پاسخ را نداری."
+        : reason === "active_product_not_found" ? "این محصول فعال نیست یا به فروشگاه انتخاب‌شده تعلق ندارد."
+        : "ساخت پیش‌نویس انجام نشد؛ محصول، دسترسی و اتصال را بررسی کن.";
+      setFormStatus("seller-reply-status", message, "error");
+    } finally {
+      sellerReplySending = false;
+      if (generation === requestGeneration && tenantId === selectedTenantId) {
+        button.disabled = !selectedTenantId || !hasSelectedCapability("canSuggestSalesReplies") || products.length === 0;
+      }
     }
   });
   let rinaConversationId = null;
