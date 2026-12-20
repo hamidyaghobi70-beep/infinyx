@@ -37,6 +37,13 @@ function database(initialStatus = "confirmed", initialFulfillment = "not_started
           role: "owner", status: "active", generation: 1, version: "1"
         } as Row], rowCount: 1 };
       }
+      if (sql.includes("rinovyx_record_delivery_notice")) {
+        return { rows: [{ result: {
+          status: "awaiting_buyer", replayed: false,
+          noticeAt: "2026-12-20T18:00:00.000Z",
+          deadlineAt: "2026-12-20T20:00:00.000Z"
+        } } as Row], rowCount: 1 };
+      }
       if (sql.includes("FROM orders") && sql.includes("FOR UPDATE")) {
         return orderExists
           ? { rows: [{ status: state.status, fulfillment_status: state.fulfillmentStatus } as Row], rowCount: 1 }
@@ -113,6 +120,39 @@ describe("RINOVYX Core order-fulfillment capability", () => {
     await core.stop();
     await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
       capability.port.advanceFulfillment(tx, principal, orderId, null)
+    )).rejects.toBeInstanceOf(RinovyxOrderFulfillmentCapabilityUnavailableError);
+  });
+
+  it("records a delivery notice through the active Core capability and preserves the database idempotency result", async () => {
+    const core = new CoreEngine();
+    const inventory = createRinovyxOrderInventoryCapability();
+    const stateTransition = createRinovyxOrderStateTransitionCapability();
+    const capability = createRinovyxOrderFulfillmentCapability(stateTransition.port);
+    registerModules(core, inventory, stateTransition, capability);
+    const db = database();
+    await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.recordDeliveryNotice(tx, principal, orderId, "delivery-notice-key-0001")
+    )).rejects.toBeInstanceOf(RinovyxOrderFulfillmentCapabilityUnavailableError);
+
+    await core.initialize();
+    await core.start();
+    const result = await withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.recordDeliveryNotice(tx, principal, orderId, "delivery-notice-key-0001")
+    );
+    expect(result).toEqual({
+      status: "awaiting_buyer", replayed: false,
+      noticeAt: "2026-12-20T18:00:00.000Z",
+      deadlineAt: "2026-12-20T20:00:00.000Z"
+    });
+    const command = db.calls.find(call => call.sql.includes("rinovyx_record_delivery_notice"));
+    expect(command?.values).toEqual([orderId, "delivery-notice-key-0001"]);
+    await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.recordDeliveryNotice(tx, principal, orderId, "short")
+    )).rejects.toThrow("Delivery notice idempotency key is invalid.");
+    expect(db.calls.filter(call => call.sql.includes("rinovyx_record_delivery_notice"))).toHaveLength(1);
+    await core.stop();
+    await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.recordDeliveryNotice(tx, principal, orderId, "delivery-notice-key-0002")
     )).rejects.toBeInstanceOf(RinovyxOrderFulfillmentCapabilityUnavailableError);
   });
 
