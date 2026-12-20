@@ -330,6 +330,24 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/demo-sw.js", { root: process.cwd() });
   });
 
+  application.get("/platform/customer-cases", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'");
+    res.sendFile("public/platform-cases.html", { root: process.cwd() });
+  });
+
+  application.get("/platform-cases.js", (_req, res) => {
+    res.type("application/javascript");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'");
+    res.sendFile("public/platform-cases.js", { root: process.cwd() });
+  });
+
   application.get("/platform/finance", financeSession, (_req, res) => {
     res.sendFile("public/platform-finance.html", { root: process.cwd() });
   });
