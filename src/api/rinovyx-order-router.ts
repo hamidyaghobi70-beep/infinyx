@@ -588,6 +588,14 @@ export function createRinovyxOrderRouter(
       if (typeof orderId !== "string" || !UUID.test(orderId)) {
         response.status(400).json({ error: "invalid_order_id" }); return;
       }
+      // Seller "fulfill" previously bypassed the buyer delivery-response
+      // window and directly completed the canonical order state. Keep this
+      // legacy endpoint fail-closed until the persisted notice/objection
+      // workflow and its financial-release guard are wired end-to-end.
+      if (action === "fulfill") {
+        response.status(409).json({ error: "delivery_confirmation_workflow_not_available" });
+        return;
+      }
       const correlationId = randomUUID();
       void runAuthorizedTenantOperation({
         pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
