@@ -289,7 +289,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const buyerResponse = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_submit_buyer_delivery_response(bytea,text,text)'::regprocedure) AS definition"
     );
-    const normalized = buyerResponse.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const normalized = buyerResponse.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     const replay = normalized.indexOf("return jsonb_build_object('status',prior_event.status,'replayed',true)");
     const confirmedGuard = normalized.indexOf("if token_row.confirmed_at is not null then");
     const buyerBranch = normalized.indexOf("elsif next_state = 'buyer_confirmed' then");
@@ -304,7 +304,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const worker = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_auto_confirm_expired_delivery_windows(integer)'::regprocedure) AS definition"
     );
-    const normalizedWorker = worker.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const normalizedWorker = worker.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedWorker).not.toContain("set confirmed_at");
     expect(normalizedWorker).toContain("'auto_confirmed','system'");
   });
