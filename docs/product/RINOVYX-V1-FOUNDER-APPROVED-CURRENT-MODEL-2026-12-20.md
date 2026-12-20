@@ -1,0 +1,89 @@
+# RINOVYX V1 — Founder-approved product, category, assistant and money-flow contract
+
+**Decision date:** 2026-12-20  
+**Status:** Founder-approved product direction; engineering implementation and legal/banking acceptance remain in progress.  
+**Repository:** `hamidyaghobi70-beep/infinyx`
+
+This document consolidates the founder's latest V1 decisions and supersedes conflicting draft scope statements. It does not authorize a production migration, live payment activation, merge, release or deployment.
+
+## 1. V1 product categories
+
+V1 exposes exactly these eight top-level product categories:
+
+| Code | Persian label | Included examples |
+|---|---|---|
+| `apparel_bags_shoes` | پوشاک، کیف و کفش | Apparel, bags, shoes and clothing accessories |
+| `jewelry_accessories` | زیورآلات و اکسسوری | Jewellery, costume jewellery, watches, glasses and personal accessories |
+| `home_kitchen_decor` | خانه، آشپزخانه و دکوراسیون | Household goods, kitchenware, home décor and practical home products |
+| `handicrafts_art` | صنایع‌دستی و محصولات هنری | Handmade, resin, pottery, woodwork, knitting, paintings and craft products |
+| `beauty_personal_care` | زیبایی و مراقبت شخصی | Cosmetics and personal-care products that meet applicable rules |
+| `food_grocery` | خوراکی و محصولات غذایی | Permitted packaged food, homemade food, sweets, cakes and dry goods |
+| `toys_children` | کودک، اسباب‌بازی و سرگرمی | Toys, educational games and eligible child products |
+| `books_stationery` | کتاب، نوشت‌افزار و لوازم تحریر | Books, notebooks, planners, stationery and art supplies |
+
+Do not expose additional top-level categories in V1. Category-specific subcategories may be added later without changing the commission rate. Restricted, high-risk, regulated or operationally unsuitable goods remain blocked according to applicable policy and law. Category admission does not imply legal approval of every item.
+
+## 2. One commission rate
+
+- The commission rate is **7% (700 basis points)** for every product, seller and one of the eight categories.
+- There are no category-specific exceptions or variable rates in V1.
+- The rate and applicable policy version must be calculated server-side and snapshotted immutably on each order.
+- A future rate change requires a new explicit founder decision, a new policy version and prospective seller-term acceptance. It must not rewrite historical orders.
+
+## 3. Buyer deposit and seller commission settlement
+
+The operative V1 model is a **buyer-paid 7% deposit that settles the seller's 7% commission after successful delivery**. It is not a separately charged buyer service fee.
+
+1. When the buyer presses the purchase button, the server creates an order intent and calculates a deposit equal to 7% of the eligible merchandise subtotal.
+2. The buyer must pay that deposit to the designated RINOVYX collection account. The order is not confirmed as paid or released for seller processing until an independent trusted bank/provider observation verifies the exact payment.
+3. Until the order is successfully delivered and the success condition is met, the received deposit is a refundable liability owed by RINOVYX to the buyer. It is not recognized as earned revenue and must not be used as operating cash.
+4. The seller's accepted agreement sets the seller commission at 7%. On successful completion, the buyer deposit is applied as settlement of that seller commission. RINOVYX must not charge the seller a second 7% commission for the same order.
+5. The remaining 93% of the merchandise amount is settled directly between buyer and seller, outside RINOVYX's custody, subject to the seller's disclosed payment and fulfilment terms.
+6. If the order is rejected, cancelled, not fulfilled, or otherwise unsuccessful under the agreed terms, the deposit is fully refundable and no commission is earned. Partial delivery, partial return, complaints, chargebacks and statutory withdrawal rights require explicit versioned rules before activation; do not infer a pro-rata result.
+7. Deposit collection, seller acceptance, delivery, buyer receipt confirmation, dispute/return status, commission settlement and refund execution are separate state dimensions and immutable ledger events. A seller's delivery assertion alone must not release the deposit or recognize commission.
+8. All money calculations use integer minor units, deterministic rounding and immutable order snapshots. Retries must be idempotent. Unknown bank outcomes must not cause duplicate payment requests or duplicate orders.
+
+The merchandise basis, treatment of discounts, shipping and separately stated tax must be explicitly agreed in the seller terms and buyer checkout disclosure before real payment activation. Existing draft assumptions must not silently become production rules.
+
+## 4. Three mandatory V1 assistants
+
+All three assistants are required product capabilities in V1. None may be removed, merged into another, or described as deferred.
+
+### Seller assistant
+- Available only to the authenticated seller in that seller's tenant context.
+- Guides store, product, inventory, order and seller-panel workflows.
+- Can prepare changes, but sensitive changes require validated backend commands and explicit seller confirmation.
+- Cannot bypass tenant permissions, audit, business rules or financial controls.
+
+### Buyer assistant
+- Available in the public marketplace.
+- Uses only published catalogue and other explicitly public information.
+- Helps buyers discover, understand and compare products and guide them through the purchase flow.
+- Must not expose private seller data, another buyer's information, internal notes or unverified order/payment/delivery states.
+
+### Marketing assistant (Rina)
+- Helps sellers improve product titles/descriptions and prepare product-focused, share-ready marketing copy using verified catalogue information.
+- The seller's product and store remain visually and verbally primary; RINOVYX branding remains secondary.
+- No automatic social publishing, unsolicited promotional messaging, paid ads or autonomous campaign execution in V1.
+
+The three assistants may share one provider adapter, runtime, model configuration and cost-control gateway, but each must have a distinct role, authorized context, narrowly scoped tools, tenant/privacy boundary, quota accounting and regression tests. No assistant may independently approve payments, refunds, commission recognition or other financial state transitions.
+
+## 5. V1 implementation boundaries
+
+- Persian-only user experience and right-to-left layout.
+- Keep the existing approved RINOVYX brand/logo assets; do not replace them with demo artwork.
+- Keep the initial seller catalogue limit at 50 products, with a reviewed path up to 100 for eligible stores; do not silently make catalogues unlimited.
+- Keep AI usage bounded and cost-accounted. Do not enable a paid or remote provider merely because an assistant route exists.
+- Do not activate real-money checkout until buyer ownership, seller agreement acceptance, trusted bank verification, refund execution, reconciliation, legal/accounting review and end-to-end staging tests pass.
+- Do not run a production migration, merge, release or deploy as part of this implementation branch without the required explicit approval.
+
+## 6. Conflict-resolution rule
+
+This contract supersedes any draft that:
+- describes V1 as having only one assistant;
+- marks the buyer or seller assistant as deferred;
+- describes the buyer's 7% payment as a non-refundable buyer service fee;
+- says the buyer's 7% payment is not a deposit or cannot be refunded before successful delivery;
+- defines variable category commission rates or more than the eight approved V1 top-level categories.
+
+Historical migrations and immutable financial records must not be edited or deleted to make documentation appear consistent. Resolve persisted-schema differences with a reviewed forward migration and compatibility tests.
