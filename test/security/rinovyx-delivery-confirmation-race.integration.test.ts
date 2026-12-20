@@ -56,32 +56,35 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     const noticeAt = new Date("2000-01-01T00:00:00.000Z");
     const deadlineAt = new Date(noticeAt.getTime() + 2 * 60 * 60 * 1000);
 
-    await admin.query("BEGIN");
+    const seed = await admin.connect();
     try {
-      await admin.query(
+      await seed.query("BEGIN");
+      await seed.query(
         `INSERT INTO public.tenants
            (id, name, currency_code, currency_minor_unit_exponent,
             storefront_slug, storefront_status, storefront_published_at)
          VALUES ($1, 'Delivery race fixture', 'USD', 2, $2, 'published', clock_timestamp())`,
         [tenantId, storeSlug]
       );
-      await admin.query("INSERT INTO public.users (id) VALUES ($1)", [sellerUserId]);
-      await admin.query(
+      await seed.query("INSERT INTO public.users (id) VALUES ($1)", [sellerUserId]);
+      await seed.query(
         `INSERT INTO public.rinovyx_growth_links
            (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id)
          VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid)`,
         [linkId, tenantId, linkCode, sellerUserId]
       );
-      await admin.query(
+      await seed.query(
         `INSERT INTO public.customers
            (customer_id, tenant_id, record_type, name, source)
          VALUES ($1::uuid, $2, 'customer', 'Delivery race buyer', 'manual')`,
         [customerId, tenantId]
       );
-      await admin.query("COMMIT");
+      await seed.query("COMMIT");
     } catch (error) {
-      await admin.query("ROLLBACK");
+      await seed.query("ROLLBACK");
       throw error;
+    } finally {
+      seed.release();
     }
 
     const setup = await runtime.connect();
