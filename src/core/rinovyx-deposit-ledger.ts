@@ -34,6 +34,13 @@ export type RinovyxDepositLedgerEvent =
       readonly occurredAt: string;
     }
   | {
+      readonly type: "buyer_receipt_confirmed";
+      readonly eventId: string;
+      readonly idempotencyKey: string;
+      readonly orderId: string;
+      readonly occurredAt: string;
+    }
+  | {
       readonly type: "platform_share_recognized";
       readonly eventId: string;
       readonly idempotencyKey: string;
@@ -49,6 +56,7 @@ export interface RinovyxDepositLedgerSnapshot {
   readonly refundCompletedMinorUnits: string;
   readonly pendingRefundMinorUnits: string;
   readonly deliveredAt: string | null;
+  readonly buyerReceivedAt: string | null;
   readonly recognizedPlatformShareMinorUnits: string;
   readonly lastEventId: string | null;
 }
@@ -65,7 +73,8 @@ export type RinovyxDepositLedgerErrorCode =
   | "refund_not_pending"
   | "order_already_delivered"
   | "delivery_before_verified_deposit"
-  | "platform_share_before_delivery"
+  | "buyer_receipt_before_delivery"
+  | "platform_share_before_buyer_receipt"
   | "platform_share_amount_mismatch"
   | "platform_share_already_recognized"
   | "event_order_mismatch";
@@ -84,6 +93,7 @@ const EMPTY_SNAPSHOT = (orderId: string): RinovyxDepositLedgerSnapshot => ({
   refundCompletedMinorUnits: "0",
   pendingRefundMinorUnits: "0",
   deliveredAt: null,
+  buyerReceivedAt: null,
   recognizedPlatformShareMinorUnits: "0",
   lastEventId: null
 });
@@ -200,8 +210,15 @@ export function reduceRinovyxDepositLedger(
         snapshot = { ...snapshot, deliveredAt: event.occurredAt };
         break;
       }
+      case "buyer_receipt_confirmed": {
+        if (snapshot.deliveredAt === null) throw new RinovyxDepositLedgerError("buyer_receipt_before_delivery");
+        if (snapshot.buyerReceivedAt !== null) throw new RinovyxDepositLedgerError("order_already_delivered");
+        snapshot = { ...snapshot, buyerReceivedAt: event.occurredAt };
+        break;
+      }
       case "platform_share_recognized": {
-        if (snapshot.deliveredAt === null) throw new RinovyxDepositLedgerError("platform_share_before_delivery");
+        if (snapshot.deliveredAt === null) throw new RinovyxDepositLedgerError("delivery_before_verified_deposit");
+        if (snapshot.buyerReceivedAt === null) throw new RinovyxDepositLedgerError("platform_share_before_buyer_receipt");
         if (recognizedShare > 0n) throw new RinovyxDepositLedgerError("platform_share_already_recognized");
         const netDeposit = BigInt(snapshot.verifiedDepositMinorUnits!) - refundCompleted;
         if (BigInt(event.amountMinorUnits) !== netDeposit) {
