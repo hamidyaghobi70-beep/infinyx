@@ -1276,20 +1276,22 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     response.setHeader("Cache-Control", "no-store");
     const body: unknown = request.body;
     if (!body || typeof body !== "object" || Array.isArray(body) ||
-        Object.keys(body).some(key => !["token", "action", "idempotencyKey"].includes(key))) {
+        Object.keys(body).some(key => !["token", "action", "idempotencyKey", "buyerConfirmsDirectRemainderPayment"].includes(key))) {
       response.status(400).json({ error: "invalid_delivery_response" }); return;
     }
     const value = body as Record<string, unknown>;
     if (typeof value.token !== "string" || !/^[a-f0-9]{64}$/u.test(value.token) ||
         (value.action !== "confirm_receipt" && value.action !== "object_delivery") ||
         typeof value.idempotencyKey !== "string" ||
-        !/^[A-Za-z0-9._:-]{16,96}$/u.test(value.idempotencyKey)) {
+        !/^[A-Za-z0-9._:-]{16,96}$/u.test(value.idempotencyKey) ||
+        typeof value.buyerConfirmsDirectRemainderPayment !== "boolean" ||
+        value.buyerConfirmsDirectRemainderPayment !== (value.action === "confirm_receipt")) {
       response.status(400).json({ error: "invalid_delivery_response" }); return;
     }
     const tokenHash = createHash("sha256").update(value.token, "utf8").digest();
     void pool.query<{ result: { status?: string; replayed?: boolean } }>(
-      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, $2::text, $3::text) AS result",
-      [tokenHash, value.action, value.idempotencyKey]
+      "SELECT public.rinovyx_submit_buyer_delivery_response_with_payment_attestation($1::bytea, $2::text, $3::text, $4::boolean) AS result",
+      [tokenHash, value.action, value.idempotencyKey, value.buyerConfirmsDirectRemainderPayment]
     ).then(result => {
       const outcome = result.rows[0]?.result;
       if (!outcome) { response.status(503).json({ error: "delivery_response_unavailable" }); return; }
