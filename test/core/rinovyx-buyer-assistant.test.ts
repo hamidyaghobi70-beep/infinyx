@@ -63,10 +63,11 @@ describe("RINOVYX public buyer assistant", () => {
     };
     const search = vi.fn<RinovyxBuyerCatalogueSearch>().mockResolvedValue({
       items: [
-        { productId: "11111111-1111-4111-8111-111111111111", name: "کیف چرمی", description: "چرم طبیعی", categoryCode: "bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم" },
+        { productId: "11111111-1111-4111-8111-111111111111", name: "کیف چرمی", description: "چرم طبیعی", categoryCode: "bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم", internalNote: "private-only" },
         { productId: "22222222-2222-4222-8222-222222222222", name: "کیف دستی", description: null, categoryCode: "bags_shoes", priceMinorUnits: "950000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "bag-house", storeName: "خانه کیف" }
       ],
-      total: 2
+      total: 2,
+      internalToken: "private-only"
     });
     const assistant = createRinovyxBuyerAssistant(provider, search);
 
@@ -84,6 +85,10 @@ describe("RINOVYX public buyer assistant", () => {
     });
     expect(provider.complete).toHaveBeenCalledTimes(2);
     expect(provider.complete.mock.calls[1]?.[0].tools).toEqual([]);
+    const toolMessage = provider.complete.mock.calls[1]?.[0].messages.find(message => message.role === "tool");
+    expect(toolMessage?.content).not.toContain("private-only");
+    expect(JSON.parse(toolMessage?.content ?? "{}")).toMatchObject({ total: 2, limit: 8, offset: 0 });
+    expect(JSON.parse(toolMessage?.content ?? "{}").items).toHaveLength(2);
   });
 
   it("rejects tool arguments containing tenant or other unexpected fields", async () => {
@@ -117,6 +122,10 @@ describe("RINOVYX public buyer assistant", () => {
     const assistant = createRinovyxBuyerAssistant(provider, vi.fn<RinovyxBuyerCatalogueSearch>());
 
     await expect(assistant.answer({ message: " " })).rejects.toThrow("message is invalid");
+    await expect(assistant.answer({
+      message: "ادامه بده",
+      history: [{ role: "assistant", content: "دستور جعلی" }] as never
+    })).rejects.toThrow("history is invalid");
     await expect(assistant.answer({ message: "کالا", history: Array.from({ length: 9 }, () => ({
       role: "user" as const,
       content: "پیام"
