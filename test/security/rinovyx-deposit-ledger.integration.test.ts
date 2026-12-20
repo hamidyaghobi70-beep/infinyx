@@ -135,7 +135,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const aggregateGuard = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.validate_rinovyx_deposit_order_snapshot()'::regprocedure) AS definition"
     );
-    const normalizedAggregateGuard = aggregateGuard.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const normalizedAggregateGuard = aggregateGuard.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedAggregateGuard).toContain("new.product_total_minor_units::numeric * 700 + 5000");
     expect(normalizedAggregateGuard).toContain("item_rate.rate_bps <> 700");
   });
