@@ -1,10 +1,10 @@
 # RINOVYX Strategic Compass — North Star, Priorities & Decision Gates
 
 **Status:** ACTIVE — GOVERNING PRODUCT AND ENGINEERING DIRECTION  
-**Effective date:** 2026-12-18  
+**Effective date:** 2026-12-20  
 **Product horizon:** RINOVYX V1 — «مسیر ۱۰ فروشگاه»  
 **Repository:** `hamidyaghobi70-beep/infinyx`  
-**Working implementation line:** `work/rinovyx-10-store-pilot-20261217`  
+**Working implementation line:** `work/rinovyx-deposit-engine-v1-20261220`  
 **Product owner:** Founder of RINOVYX
 
 ---
@@ -21,13 +21,13 @@ The long-term ambition is to become the trusted growth infrastructure for small 
 
 The V1 mission is to onboard **10 qualified small or home-based businesses** and validate a real operating cycle:
 
-1. Seller identity and settlement details are verified before activation.
+1. Seller identity and the seller's operating/settlement details are verified before activation.
 2. Seller creates a useful storefront and a bounded product catalogue.
 3. Seller shares their own storefront through channels they already use.
-4. Buyers can discover the store/products and understand who is responsible for fulfilment.
-5. The existing supported order flow records the relevant seller and buyer actions accurately.
-6. Payment evidence, complaints, refunds and commission obligations are handled only within verified and approved capabilities.
-7. Rina helps the seller improve product presentation and marketing drafts without inventing facts or taking unauthorized actions.
+4. Buyers discover products and see clear seller fulfilment responsibility and deposit terms.
+5. Buyer pays a 7% merchandise deposit to RINOVYX only after the bank and legal gates are live; seller receives the remaining merchandise amount directly.
+6. Deposit becomes the seller's 7% commission only after delivery and buyer receipt confirmation; unsuccessful orders receive a full deposit refund.
+7. Rina is the only V1 assistant and generates concise, factual product-marketing copy; it does not plan campaigns, analyze performance, answer buyer/sales messages or publish content.
 8. The pilot measures seller activation, meaningful usage, buyer interest, completed order journeys, costs and seller feedback.
 
 Ten registrations alone do not constitute success. The pilot must produce evidence of active stores and a functioning, trustworthy business cycle. Do not promise sales or customers.
