@@ -12,23 +12,24 @@ describe("RINOVYX two-hour delivery confirmation policy", () => {
   const window = createRinovyxDeliveryNoticeWindow(noticedAt);
 
   it("calculates exactly two elapsed hours from the server notice timestamp", () => {
-    expect(window.noticedAt.toISOString()).toBe(noticedAt.toISOString());
-    expect(window.deadlineAt.toISOString()).toBe("2026-12-20T12:00:00.000Z");
-    expect(window.deadlineAt.getTime() - window.noticedAt.getTime())
+    expect(window.noticedAtEpochMs).toBe(noticedAt.getTime());
+    expect(window.deadlineAtEpochMs).toBe(new Date("2026-12-20T12:00:00.000Z").getTime());
+    expect(window.deadlineAtEpochMs - window.noticedAtEpochMs)
       .toBe(RINOVYX_BUYER_DELIVERY_RESPONSE_WINDOW_MS);
   });
 
-  it("does not mutate the caller's notice timestamp", () => {
+  it("returns primitive timestamp snapshots that cannot be mutated through Date methods", () => {
     const source = new Date(noticedAt);
     const result = createRinovyxDeliveryNoticeWindow(source);
     source.setUTCFullYear(2030);
-    expect(result.noticedAt.toISOString()).toBe("2026-12-20T10:00:00.000Z");
+    expect(result.noticedAtEpochMs).toBe(new Date("2026-12-20T10:00:00.000Z").getTime());
+    expect(Object.isFrozen(result)).toBe(true);
   });
 
   it("accepts buyer confirmation strictly before the deadline", () => {
     expect(decideRinovyxDeliveryBuyerResponse({
       state: "awaiting_buyer", action: "confirm_receipt",
-      now: new Date("2026-12-20T11:59:59.999Z"), deadlineAt: window.deadlineAt
+      now: new Date("2026-12-20T11:59:59.999Z"), deadlineAt: new Date(window.deadlineAtEpochMs)
     })).toEqual({ kind: "buyer_confirmed", nextState: "buyer_confirmed" });
   });
 
