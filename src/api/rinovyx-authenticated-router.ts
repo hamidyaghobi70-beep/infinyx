@@ -70,7 +70,7 @@ export function createRinovyxAuthenticatedApiRouter(
   router.use(createRinovyxFollowUpRouter(pool));
   router.use(createRinovyxOrderRouter(
     pool, orderReadCapability, orderDraftCapability, orderInventoryCapability,
-    orderPaymentReceiptCapability, orderStateTransitionCapability
+    orderStateTransitionCapability
   ));
   router.use(createRinovyxOrderCaseRouter(pool));
   router.use(createRinovyxMarketingRouter(pool));
