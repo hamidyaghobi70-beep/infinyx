@@ -53,6 +53,13 @@ The operative V1 model is a **buyer-paid 7% deposit that settles the seller's 7%
 - This operational objection window does not shorten, waive or replace any statutory withdrawal, return, warranty or consumer-protection right. Those rights must be handled independently.
 - The delivery notice timestamp, deadline, buyer confirmation/objection and resolution must be recorded as auditable, idempotent events. The deadline must be computed server-side from the persisted valid notice timestamp, not from client clocks.
 
+### Sales attribution window
+
+- The RINOVYX attribution window is **30 days** from a valid, server-recorded and auditable attribution event.
+- A view or impression alone is not proof of acquisition, a completed sale or commission eligibility.
+- Attribution evidence and order/payment/delivery evidence are separate: an attribution event does not prove that money was paid or that an order was successfully delivered.
+- The 30-day window does not change the flat 7% rate or the buyer-deposit/commission settlement sequence.
+
 The V1 commission basis is the product price stored in the immutable order snapshot; the V1 product form has no separate list-price/discount field. Shipping and separately stated tax are excluded from the merchandise basis. The current policy text is versioned as `rinovyx-flat-7-percent-eight-categories-v1`. If discount functionality or a different basis is introduced later, it requires a new policy version and seller acceptance.
 
 ## 4. Three mandatory V1 assistants
