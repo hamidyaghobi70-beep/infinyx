@@ -88,7 +88,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
-  // V1 collects a 7% buyer-paid RINOVYX order-service fee; the seller receives the remainder directly.
+  // V1 collects a refundable 7% buyer deposit; after successful delivery it offsets the seller's 7% RINOVYX commission. The remaining 93% is settled directly with the seller.
   // Legacy seller-remittance, daily settlement and manual payment-review routes
   // must not create a second seller-paid commission obligation.
   router.use((request: Request, response: Response, next) => {
