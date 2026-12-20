@@ -125,6 +125,24 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(result.rows[0]).toEqual({ eight_percent: "80000", half_up: "51" });
   });
 
+  it("installs database guards for seller confirmation and duplicate commission on deposit orders", async () => {
+    const result = await admin.query<{ tgname: string; table_name: string }>(
+      `SELECT trigger_row.tgname,
+              trigger_row.tgrelid::regclass::text AS table_name
+         FROM pg_trigger trigger_row
+        WHERE NOT trigger_row.tgisinternal
+          AND trigger_row.tgname IN (
+            'rinovyx_require_verified_deposit_before_confirmation',
+            'rinovyx_reject_legacy_commission_for_deposit_order'
+          )
+        ORDER BY trigger_row.tgname`
+    );
+    expect(result.rows).toEqual([
+      { tgname: "rinovyx_reject_legacy_commission_for_deposit_order", table_name: "rinovyx_commission_assessments" },
+      { tgname: "rinovyx_require_verified_deposit_before_confirmation", table_name: "orders" }
+    ]);
+  });
+
   it("exposes published contract text read-only and does not let the app publish terms", async () => {
     const result = await admin.query<{
       can_select: boolean;
