@@ -63,8 +63,8 @@ describe("RINOVYX public buyer assistant", () => {
     };
     const search = vi.fn<RinovyxBuyerCatalogueSearch>().mockResolvedValue({
       items: [
-        { productId: "11111111-1111-4111-8111-111111111111", name: "کیف چرمی", description: "چرم طبیعی", categoryCode: "bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم", internalNote: "private-only" },
-        { productId: "22222222-2222-4222-8222-222222222222", name: "کیف دستی", description: null, categoryCode: "bags_shoes", priceMinorUnits: "950000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "bag-house", storeName: "خانه کیف" }
+        { productId: "11111111-1111-4111-8111-111111111111", name: "کیف چرمی", description: "چرم طبیعی", categoryCode: "apparel_bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم", internalNote: "private-only" },
+        { productId: "22222222-2222-4222-8222-222222222222", name: "کیف دستی", description: null, categoryCode: "apparel_bags_shoes", priceMinorUnits: "950000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "bag-house", storeName: "خانه کیف" }
       ],
       total: 2,
       internalToken: "private-only"
@@ -79,8 +79,8 @@ describe("RINOVYX public buyer assistant", () => {
       productsConsidered: 2,
       catalogueSearched: true,
       products: [
-        { productId: "11111111-1111-4111-8111-111111111111", name: "کیف چرمی", description: "چرم طبیعی", categoryCode: "bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم" },
-        { productId: "22222222-2222-4222-8222-222222222222", name: "کیف دستی", description: null, categoryCode: "bags_shoes", priceMinorUnits: "950000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "bag-house", storeName: "خانه کیف" }
+        { productId: "11111111-1111-4111-8111-111111111111", name: "کیف چرمی", description: "چرم طبیعی", categoryCode: "apparel_bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم" },
+        { productId: "22222222-2222-4222-8222-222222222222", name: "کیف دستی", description: null, categoryCode: "apparel_bags_shoes", priceMinorUnits: "950000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "bag-house", storeName: "خانه کیف" }
       ]
     });
     expect(provider.complete).toHaveBeenCalledTimes(2);
@@ -89,6 +89,32 @@ describe("RINOVYX public buyer assistant", () => {
     expect(toolMessage?.content).not.toContain("private-only");
     expect(JSON.parse(toolMessage?.content ?? "{}")).toMatchObject({ total: 2, limit: 8, offset: 0 });
     expect(JSON.parse(toolMessage?.content ?? "{}").items).toHaveLength(2);
+  });
+
+  it("drops legacy categories and control characters from public catalogue context", async () => {
+    const provider: RinovyxRinaLanguageProvider = {
+      complete: vi.fn()
+        .mockResolvedValueOnce(completion({ toolCalls: [toolCall()] }))
+        .mockResolvedValueOnce(completion({ content: "یک محصول معتبر پیدا کردم." }))
+    };
+    const search = vi.fn<RinovyxBuyerCatalogueSearch>().mockResolvedValue({
+      items: [
+        { productId: "11111111-1111-4111-8111-111111111111", name: "کیف معتبر", description: "متن\u0001 نامعتبر", categoryCode: "apparel_bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم" },
+        { productId: "22222222-2222-4222-8222-222222222222", name: "محصول قدیمی", description: null, categoryCode: "bags_shoes", priceMinorUnits: "950000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "bag-house", storeName: "خانه کیف" },
+        { productId: "33333333-3333-4333-8333-333333333333", name: "نام\u0001 نامعتبر", description: null, categoryCode: "apparel_bags_shoes", priceMinorUnits: "850000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "valid-shop", storeName: "فروشگاه معتبر" }
+      ],
+      total: 3
+    });
+    const assistant = createRinovyxBuyerAssistant(provider, search);
+
+    const result = await assistant.answer({ message: "کیف چرمی می‌خوام" });
+
+    expect(result.products).toEqual([
+      { productId: "11111111-1111-4111-8111-111111111111", name: "کیف معتبر", description: null, categoryCode: "apparel_bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم" }
+    ]);
+    const toolMessage = provider.complete.mock.calls[1]?.[0].messages.find(message => message.role === "tool");
+    expect(toolMessage?.content).not.toContain("bags_shoes");
+    expect(toolMessage?.content).not.toContain("\\u0001");
   });
 
   it("rejects tool arguments containing tenant or other unexpected fields", async () => {
