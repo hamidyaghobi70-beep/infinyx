@@ -1,6 +1,6 @@
 # RINOVYX V1 — Seller Direct Payment Details
 
-**Status:** Implemented on the RINOVYX V1 integration branch; exact-head CI and security acceptance remain pending. This is not a live payment or payout integration.
+**Status:** Implemented on the RINOVYX V1 integration branch; exact-head automated CI, migration rehearsal, RLS integration and browser validation passed on `39595eb9393cd8972a2c76078a9466833c904442`. Independent security review and private-staging acceptance remain pending. This is not a live payment or payout integration.
 **Scope:** Seller-owned receiving instructions for the 93% remainder paid directly by the buyer at handoff.
 
 ## 1. Money-flow boundary
@@ -60,3 +60,15 @@ Account-holder name is a seller declaration, not verified KYC. Do not label it v
 - Exact-head CI, PostgreSQL migration-upgrade/RLS tests and RTL browser E2E must pass before this implementation is accepted. Additional independent security review and private-staging acceptance remain required.
 - The buyer-facing instruction panel is implemented, but real deposit collection, bank verification, refund execution/reconciliation, legal/accounting approval and production activation remain disabled.
 - No live payment, payout, migration to production, merge or deployment is authorized by this document.
+
+## 7. Exact-head validation record — 2026-12-21
+
+Validated candidate: `39595eb9393cd8972a2c76078a9466833c904442` (PR #343; still Draft).
+
+- Push and pull-request CI each passed 9/9 jobs, including PostgreSQL RLS integration (15 files / 116 tests), Keycloak OIDC + PostgreSQL BFF interoperability, dependency audit (0 vulnerabilities), historical migration upgrade, and Node 22/24 checks across Ubuntu, Windows and macOS.
+- PostgreSQL 17 migration rehearsal passed: all 126 migration sources applied, the ordered migration ledger matched, and a second run was a no-op.
+- Push and pull-request Core Engine v1 each passed 3/3 jobs.
+- Push and pull-request RTL Browser E2E each passed 1/1 job.
+- Windows + Node 22 full suite passed: 215 test files passed / 16 skipped; 1,728 tests passed / 119 skipped.
+
+These results establish automated validation only. They do not establish independent security acceptance, private staging, runtime encryption-key provisioning, legal/accounting approval, bank verification, refund/reconciliation readiness, production readiness or live-money activation. No Neon application migrations, secret configuration, merge or deployment were performed.
