@@ -18,6 +18,8 @@ Read these references first for product, finance, category, assistant and fulfil
 
 When an older document conflicts with these current references, treat it as historical only. Do not revive superseded commission, service-fee, category, assistant or fulfilment rules. Preserve historical decision records and mark them clearly as superseded.
 
+Open implementation/founder-decision blockers: [Issue #338 — 2-hour delivery objection state machine](https://github.com/hamidyaghobi70-beep/infinyx/issues/338), [Issue #339 — contact disclosure, delivery and shipping terms](https://github.com/hamidyaghobi70-beep/infinyx/issues/339), and [Issue #340 — 30-day attribution vs 30-minute proof token](https://github.com/hamidyaghobi70-beep/infinyx/issues/340).
+
 ## RINOVYX V1 — approved product baseline
 
 - Launch objective: the ten-store pilot (`مسیر ۱۰ فروشگاه`) with small, home-based and online sellers.
