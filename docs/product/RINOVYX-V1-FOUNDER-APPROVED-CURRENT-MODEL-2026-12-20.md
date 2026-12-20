@@ -63,6 +63,7 @@ All three assistants are required product capabilities in V1. None may be remove
 - Guides store, product, inventory, order and seller-panel workflows.
 - Can prepare changes, but sensitive changes require validated backend commands and explicit seller confirmation.
 - Cannot bypass tenant permissions, audit, business rules or financial controls.
+- **Current implementation boundary:** PR #337 currently exposes read-only seller store-profile/catalogue tools. Seller-side write commands, inventory mutations and order actions are not claimed as implemented; they require separately authorized backend commands, explicit seller confirmation and regression tests.
 
 ### Buyer assistant
 - Available in the public marketplace.
