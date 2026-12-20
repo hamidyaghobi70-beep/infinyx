@@ -70,7 +70,13 @@ export async function createRinovyxAuthenticatedApiApp(
   );
   router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();
-  publicRouter.use(createRinovyxPublicStorefrontRouter(options.pool));
+  publicRouter.use(createRinovyxPublicStorefrontRouter(options.pool, {
+    rateLimitStoreFactory: namespace => new PostgresRateLimitStore(
+      options.pool,
+      options.rateLimitHashKey,
+      `rinovyx-public-${namespace}`
+    )
+  }));
   publicRouter.use(createRinovyxBuyerAssistantRouter(options.pool, options.buyerAssistantProvider, buyerAssistantRateLimitStore));
   publicRouter.use(createRinovyxBuyerOrderCaseRouter(options.pool));
   const agenticPublicApi = options.publicAgenticApiEnabled === true
