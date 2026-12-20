@@ -1863,7 +1863,7 @@ const fixtureClient = await adminPool.connect();
     expect(suspensions.rows[0]!.count).toBe(0);
   });
 
-  it("applies a versioned store commission rate to an assessment and its ledger metadata", async () => {
+  it("keeps legacy commission rate and assessment routes fail-closed until the V1 category policy is ready", async () => {
     const rateTenant = `rate-assessment-${randomUUID()}`;
     const campaignId = randomUUID();
     const orderId = randomUUID();
@@ -1949,38 +1949,32 @@ const fixtureClient = await adminPool.connect();
       .post("/api/commission/rates")
       .query({ tenantId: rateTenant })
       .send({ rateBps: 750, reason: "Founder-approved store rate test" });
-    expect(configured.status).toBe(201);
-    expect(configured.body.rule).toMatchObject({ rate_bps: 750, version: 1 });
+    expect(configured.status).toBe(409);
+    expect(configured.body).toEqual({ error: "commission_policy_not_ready" });
 
     const assessed = await request(app)
       .post(`/api/commission/orders/${orderId}/assess`)
       .query({ tenantId: rateTenant })
       .send({ salePaymentConfirmed: true });
-    expect(assessed.status, JSON.stringify(assessed.body)).toBe(201);
-    expect(assessed.body.assessment).toMatchObject({
-      rate_bps: 750,
-      eligible_net_minor_units: "10000",
-      commission_minor_units: "750"
-    });
+    expect(assessed.status, JSON.stringify(assessed.body)).toBe(409);
+    expect(assessed.body).toEqual({ error: "commission_policy_not_ready" });
 
     const persisted = await adminPool.query<{
-      rate_bps: number; commission_minor_units: string; ledger_rate_bps: string;
+      rate_count: number; assessment_count: number; ledger_count: number;
     }>(
-      `SELECT a.rate_bps, a.commission_minor_units::text AS commission_minor_units,
-              l.metadata->>'rateBps' AS ledger_rate_bps
-         FROM rinovyx_commission_assessments a
-         JOIN rinovyx_financial_ledger l
-           ON l.tenant_id = a.tenant_id
-          AND l.reference_id = a.assessment_id
-          AND l.entry_type = 'commission_assessed'
-        WHERE a.tenant_id = $1 AND a.order_id = $2::uuid`,
+      `SELECT
+         (SELECT count(*)::int FROM rinovyx_store_commission_rate_rules WHERE tenant_id = $1) AS rate_count,
+         (SELECT count(*)::int FROM rinovyx_commission_assessments WHERE tenant_id = $1 AND order_id = $2::uuid) AS assessment_count,
+         (SELECT count(*)::int FROM rinovyx_financial_ledger WHERE tenant_id = $1 AND reference_id IN (
+           SELECT assessment_id FROM rinovyx_commission_assessments WHERE tenant_id = $1 AND order_id = $2::uuid
+         )) AS ledger_count`,
       [rateTenant, orderId]
     );
-    expect(persisted.rows).toEqual([{
-      rate_bps: 750,
-      commission_minor_units: "750",
-      ledger_rate_bps: "750"
-    }]);
+    expect(persisted.rows[0]).toEqual({
+      rate_count: 0,
+      assessment_count: 0,
+      ledger_count: 0
+    });
   });
 
 
