@@ -83,6 +83,15 @@ describe("platform finance API boundary", () => {
       expect.stringContaining("platform_verify_payment"),
       expect.anything()
     );
+    const depositResponse = await request(app)
+      .post("/finance/order-deposit-submissions/10000000-0000-4000-8000-000000000098/verify")
+      .send({ bankTransactionReference: "BANK-REF-001" });
+    expect(depositResponse.status).toBe(403);
+    expect(depositResponse.body.error).toBe("mfa_step_up_required");
+    expect(client.query).not.toHaveBeenCalledWith(
+      expect.stringContaining("platform_verify_order_deposit"),
+      expect.anything()
+    );
   });
 
   it("rejects malformed payment identifiers before acquiring a database connection", async () => {
