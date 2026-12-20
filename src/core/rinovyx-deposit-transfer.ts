@@ -25,7 +25,6 @@ export type RinovyxDepositTransferMatch =
         | "invalid_declaration"
         | "invalid_bank_observation"
         | "amount_mismatch"
-        | "currency_mismatch"
         | "bank_transaction_not_settled"
         | "destination_mismatch"
         | "reference_mismatch"
@@ -74,9 +73,6 @@ export function matchRinovyxDepositTransfer(
   }
   if (bank.status !== "settled") {
     return { matched: false, reason: "bank_transaction_not_settled" };
-  }
-  if (declaration.currencyCode !== bank.currencyCode) {
-    return { matched: false, reason: "currency_mismatch" };
   }
   if (declaration.amountMinorUnits !== bank.amountMinorUnits) {
     return { matched: false, reason: "amount_mismatch" };
