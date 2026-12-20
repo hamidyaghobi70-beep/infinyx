@@ -108,7 +108,8 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("ثبت سفارش و بیعانه");
     expect(response.text).toContain("/api/public/storefront/deposit-quote");
     expect(response.text).toContain('id="deposit-quote"');
-    expect(response.text).toContain("نرخ ثابت رینوویکس: ۷٪.");
+    expect(response.text).toContain("بیعانه ثبت سفارش برابر ۷٪ مبلغ کالاهاست.");
+    expect(response.text).not.toContain("نرخ ثابت رینوویکس: ۷٪.");
     expect(response.text).toContain("خرید این محصول");
     expect(response.text).toContain("تنظیمات حریم خصوصی");
     expect(response.text).toContain("موافقت با تحلیل بازدید");
