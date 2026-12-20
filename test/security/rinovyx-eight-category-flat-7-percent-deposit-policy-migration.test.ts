@@ -25,14 +25,14 @@ describe("RINOVYX eight-category flat 7% deposit policy migration", () => {
       expect(migration).toContain(`('rinovyx-flat-7-percent-eight-categories-v1', '${category}', 700)`);
     }
     expect(migration.match(/'rinovyx-flat-7-percent-eight-categories-v1', '[a-z_]+', 700/g)).toHaveLength(8);
-    expect(migration).not.toMatch(/'rinovyx-flat-7-percent-eight-categories-v1', '[a-z_]+', (?!700)\\d+/);
+    expect(migration).not.toMatch(/'rinovyx-flat-7-percent-eight-categories-v1', '[a-z_]+', (?!700)\d+/);
   });
 
   it("keeps historical policy and order-item category codes compatible", () => {
     expect(migration).toContain("ALTER TABLE public.order_items");
     expect(migration).toContain("'food_home_made'");
     expect(migration).toContain("'mobile_computer_electronics'");
-    expect(migration).not.toMatch(/UPDATE public\\.order_items|DELETE FROM public\\.order_items/);
+    expect(migration).not.toMatch(/UPDATE public\.order_items|DELETE FROM public\.order_items/);
   });
 
   it("restricts public marketplace discovery to the eight approved V1 categories", () => {
@@ -45,7 +45,7 @@ describe("RINOVYX eight-category flat 7% deposit policy migration", () => {
 
   it("does not rewrite historical policy versions and refuses rollback", () => {
     expect(migration).toContain("INSERT INTO public.rinovyx_commission_policy_versions");
-    expect(migration).not.toMatch(/UPDATE public\\.rinovyx_commission_policy_versions|DELETE FROM public\\.rinovyx_commission_policy_versions/);
+    expect(migration).not.toMatch(/UPDATE public\.rinovyx_commission_policy_versions|DELETE FROM public\.rinovyx_commission_policy_versions/);
     expect(migration).toContain("forward-only");
   });
 });
