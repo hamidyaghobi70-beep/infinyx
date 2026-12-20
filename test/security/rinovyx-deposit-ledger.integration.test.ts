@@ -273,8 +273,9 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const normalizedFinancialGuard = financialGuard.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedFinancialGuard).toContain("target_order_origin <> 'storefront'");
     expect(normalizedFinancialGuard).toContain("workflow_state is distinct from 'buyer_confirmed'");
-    expect(normalizedFinancialGuard).toContain("workflow_state = 'auto_confirmed'");
-    expect(normalizedFinancialGuard).toContain("workflow_deadline <= new.occurred_at");
+    expect(normalizedFinancialGuard).toContain("workflow_state is distinct from 'auto_confirmed'");
+    expect(normalizedFinancialGuard).toContain("workflow_deadline is null");
+    expect(normalizedFinancialGuard).toContain("workflow_deadline > new.occurred_at");
 
     const deadlineWorker = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_auto_confirm_expired_delivery_windows(integer)'::regprocedure) AS definition"
