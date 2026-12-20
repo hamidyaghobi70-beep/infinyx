@@ -51,6 +51,18 @@ export function createRinovyxDeliveryDeadlineWorkerModule(
         if (processed > 0) {
           logger.info({ processed }, "RINOVYX delivery response deadlines auto-confirmed");
         }
+
+        // Re-run eligible accounting settlements on every worker cycle. The
+        // workflow transition trigger posts immediately; this durable scan is
+        // the recovery path for transiently blocked or interrupted work.
+        const settlementResult = await pool.query<{ processed: number }>(
+          "SELECT public.rinovyx_process_pending_commission_settlements($1::integer) AS processed",
+          [batchSize]
+        );
+        const settlements = settlementResult.rows[0]?.processed ?? 0;
+        if (settlements > 0) {
+          logger.info({ settlements }, "RINOVYX automated commission settlements posted");
+        }
       } catch (error) {
         logger.error({ err: error }, "RINOVYX delivery deadline worker batch failed");
       } finally {
