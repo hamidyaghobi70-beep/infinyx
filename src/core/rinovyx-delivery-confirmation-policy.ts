@@ -1,0 +1,102 @@
+/**
+ * Pure policy for the RINOVYX seller delivery-notice and buyer response window.
+ *
+ * The database remains authoritative for timestamps and concurrency. This
+ * module defines the exact boundary semantics shared by commands and workers.
+ * Statutory withdrawal, return and warranty rights are intentionally outside
+ * this operational two-hour state machine.
+ */
+export const RINOVYX_BUYER_DELIVERY_RESPONSE_WINDOW_MS = 2 * 60 * 60 * 1000;
+
+export type RinovyxDeliveryReviewState =
+  | "awaiting_buyer"
+  | "buyer_confirmed"
+  | "objection_open"
+  | "auto_confirmed"
+  | "resolved"
+  | "late_objection";
+
+export type RinovyxDeliveryBuyerAction = "confirm_receipt" | "object_delivery";
+
+export interface RinovyxDeliveryNoticeWindow {
+  readonly noticedAt: Date;
+  readonly deadlineAt: Date;
+}
+
+export type RinovyxDeliveryResponseDecision =
+  | { readonly kind: "buyer_confirmed"; readonly nextState: "buyer_confirmed" }
+  | { readonly kind: "objection_open"; readonly nextState: "objection_open"; readonly financialHold: true }
+  | { readonly kind: "late_objection"; readonly nextState: "late_objection"; readonly financialHold: true }
+  | { readonly kind: "window_closed"; readonly nextState: "auto_confirmed" };
+
+function validDate(value: Date, label: string): void {
+  if (!(value instanceof Date) || !Number.isFinite(value.getTime())) {
+    throw new TypeError(`${label} must be a valid Date.`);
+  }
+}
+
+/** Calculate the immutable two-hour deadline from a server-recorded notice. */
+export function createRinovyxDeliveryNoticeWindow(noticedAt: Date): RinovyxDeliveryNoticeWindow {
+  validDate(noticedAt, "noticedAt");
+  const notice = new Date(noticedAt.getTime());
+  return Object.freeze({
+    noticedAt: notice,
+    deadlineAt: new Date(notice.getTime() + RINOVYX_BUYER_DELIVERY_RESPONSE_WINDOW_MS)
+  });
+}
+
+/**
+ * Decide a buyer command against the persisted notice deadline.
+ * At the exact deadline the response window is closed; callers must serialize
+ * this decision with the deadline worker under the same order-row lock.
+ */
+export function decideRinovyxDeliveryBuyerResponse(input: {
+  readonly state: RinovyxDeliveryReviewState;
+  readonly action: RinovyxDeliveryBuyerAction;
+  readonly now: Date;
+  readonly deadlineAt: Date;
+}): RinovyxDeliveryResponseDecision {
+  validDate(input.now, "now");
+  validDate(input.deadlineAt, "deadlineAt");
+  if (input.state !== "awaiting_buyer") {
+    throw new Error("A buyer response is only valid while delivery confirmation is pending.");
+  }
+  if (input.now.getTime() >= input.deadlineAt.getTime()) {
+    return Object.freeze({
+      kind: "window_closed",
+      nextState: "auto_confirmed"
+    });
+  }
+  if (input.action === "confirm_receipt") {
+    return Object.freeze({ kind: "buyer_confirmed", nextState: "buyer_confirmed" });
+  }
+  if (input.action === "object_delivery") {
+    return Object.freeze({ kind: "objection_open", nextState: "objection_open", financialHold: true });
+  }
+  throw new TypeError("Unsupported buyer delivery action.");
+}
+
+/** A late objection is preserved and held for policy review, never discarded. */
+export function recordRinovyxLateDeliveryObjection(input: {
+  readonly state: RinovyxDeliveryReviewState;
+  readonly now: Date;
+  readonly deadlineAt: Date;
+}): RinovyxDeliveryResponseDecision {
+  validDate(input.now, "now");
+  validDate(input.deadlineAt, "deadlineAt");
+  if (input.state !== "auto_confirmed") {
+    throw new Error("Late objections can only follow operational auto-confirmation.");
+  }
+  if (input.now.getTime() < input.deadlineAt.getTime()) {
+    throw new Error("The buyer response window has not closed.");
+  }
+  return Object.freeze({ kind: "late_objection", nextState: "late_objection", financialHold: true });
+}
+
+/** Only an authorized, audited resolution command may call this transition. */
+export function resolveRinovyxDeliveryObjection(state: RinovyxDeliveryReviewState): "resolved" {
+  if (state !== "objection_open" && state !== "late_objection") {
+    throw new Error("Only an open delivery objection can be resolved.");
+  }
+  return "resolved";
+}
