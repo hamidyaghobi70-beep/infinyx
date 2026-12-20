@@ -77,13 +77,13 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain('$("order-shipping-list").textContent');
   });
 
-  it("does not expose the retired seller-payment attestation route in the service-fee model", async () => {
+  it("does not expose the retired seller-payment attestation route in the buyer-deposit model", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
     expect(page.text).not.toContain('hasSelectedCapability("canRecordOrderPaymentReceipt")');
     expect(page.text).not.toContain('"/payment-receipt?tenantId="');
-    expect(page.text).toContain("کارمزد خدمات ثبت سفارش رینوویکس");
-    expect(page.text).toContain("۹۳٪ باقی‌مانده مستقیم با فروشنده تسویه می‌شود");
+    expect(page.text).toContain("بیعانه خرید رینوویکس");
+    expect(page.text).toContain("بیعانه تا تحویل موفق بدهی قابل‌استرداد رینوویکس است");
   });
 
   it("exposes the three required V1 assistants and exactly eight product categories", async () => {
