@@ -65,6 +65,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(script.text).toContain("paginationRetryRequired=true");
     expect(script.text).toContain("بارگذاری دوباره محصولات");
     expect(script.text).toContain("!paginationRetryRequired&&offset+limit<total");
+    expect(script.text).toContain("!loading&&!paginationRetryRequired&&offset+limit<total&&pagination.getBoundingClientRect()");
     expect(script.text).toContain("offset=Math.max(0,offset-limit)");
   });
 
