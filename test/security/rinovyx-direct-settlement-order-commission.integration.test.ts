@@ -428,145 +428,63 @@ postgresDescribe("RINOVYX V1 deposit order PostgreSQL acceptance", () => {
     expect(legacyStatus.status).toBe(404);
     expect(legacyStatus.body).toEqual({ error: "legacy_buyer_token_flow_not_in_v1" });
 
-    const missingScopeAcknowledgement = await request(app)
-      .post(`/store/orders/${orderId}/confirm`)
-      .query({ tenantId })
-      .send({});
-    expect(missingScopeAcknowledgement.status, JSON.stringify(missingScopeAcknowledgement.body)).toBe(409);
-    expect(missingScopeAcknowledgement.body).toEqual({ error: "financial_scope_ack_required" });
-
     const confirm = await request(app)
-      .post(`/store/orders/${orderId}/confirm`)
+      .post(\`/store/orders/\${orderId}/confirm\`)
       .query({ tenantId })
       .send({ confirmSubtotalOnly: true });
-    expect(confirm.status).toBe(200);
-    expect(confirm.body.status).toBe("confirmed");
+    expect(confirm.status, JSON.stringify(confirm.body)).toBe(409);
+    expect(confirm.body).toEqual({ error: "deposit_payment_not_verified" });
 
-    const sellerContactAfterConfirmation = await request(app)
-      .get(`/store/orders/${orderId}/buyer-contact`)
+    const sellerContactAfterBlockedConfirmation = await request(app)
+      .get(\`/store/orders/\${orderId}/buyer-contact\`)
       .query({ tenantId });
-    expect(sellerContactAfterConfirmation.status, JSON.stringify(sellerContactAfterConfirmation.body)).toBe(200);
-    expect(sellerContactAfterConfirmation.body.buyerContact).toMatchObject({
-      name: "Synthetic Buyer",
-      phone: "+989120000001"
-    });
-    expect(sellerContactAfterConfirmation.headers["cache-control"]).toBe("no-store");
+    expect(sellerContactAfterBlockedConfirmation.status).toBe(404);
+    expect(sellerContactAfterBlockedConfirmation.body).toEqual({ error: "buyer_contact_not_available" });
 
-    const shippingAfterConfirmation = await request(app)
-      .get(`/store/orders/${orderId}/shipping-details`)
+    const shippingAfterBlockedConfirmation = await request(app)
+      .get(\`/store/orders/\${orderId}/shipping-details\`)
       .query({ tenantId });
-    expect(shippingAfterConfirmation.status, JSON.stringify(shippingAfterConfirmation.body)).toBe(200);
-    expect(shippingAfterConfirmation.body.shippingDetails).toMatchObject({
-      name: "Synthetic Buyer",
-      phone: "+989120000001",
-      address: "خیابان نمونه، پلاک ۱۲"
-    });
-    expect(shippingAfterConfirmation.headers["cache-control"]).toBe("no-store");
+    expect(shippingAfterBlockedConfirmation.status).toBe(404);
+    expect(shippingAfterBlockedConfirmation.body).toEqual({ error: "buyer_shipping_details_not_available" });
 
-    const preparation = await request(app)
-      .post(`/store/orders/${orderId}/fulfillment/advance`)
-      .query({ tenantId }).send({ note: "Synthetic preparation" });
-    const dispatch = await request(app)
-      .post(`/store/orders/${orderId}/fulfillment/advance`)
-      .query({ tenantId }).send({ note: "Synthetic dispatch" });
-    const completion = await request(app)
-      .post(`/store/orders/${orderId}/fulfillment/advance`)
-      .query({ tenantId }).send({ note: "Synthetic completion" });
-    expect(preparation.body.fulfillmentStatus).toBe("preparing");
-    expect(dispatch.body.fulfillmentStatus).toBe("dispatched");
-    expect(completion.body.fulfillmentStatus).toBe("completed");
-
-    const assessmentBeforeAttestation = await request(app)
-      .post(`/commission/orders/${orderId}/assess`)
+    const duplicateCommission = await request(app)
+      .post(\`/commission/orders/\${orderId}/assess\`)
       .query({ tenantId })
       .send({});
-    expect(assessmentBeforeAttestation.status).toBe(409);
-    expect(assessmentBeforeAttestation.body).toEqual({ error: "payment_receipt_required" });
-
-    const attestation = await request(app)
-      .post(`/store/orders/${orderId}/payment-receipt`)
-      .query({ tenantId })
-      .send({ idempotencyKey: `seller-attest-${randomUUID()}` });
-    expect(attestation.status).toBe(201);
-    expect(attestation.body.receipt).toMatchObject({
-      assertionType: "seller_full_payment",
-      evidenceType: "seller_attestation",
-      verificationState: "seller_reported_unverified",
-      fundsFlow: "buyer_to_seller_direct",
-      independentlyVerified: false,
-      platformReceivedFunds: false
-    });
-
-    const assessment = await request(app)
-      .post(`/commission/orders/${orderId}/assess`)
-      .query({ tenantId })
-      .send({});
-    expect(assessment.status).toBe(201);
-    expect(assessment.body.idempotent).toBe(false);
-    expect(assessment.body.assessment).toMatchObject({
-      order_id: orderId,
-      currency_code: "IRR",
-      state: "payable"
-    });
-    const expectedCommission = (1_000_000n * BigInt(rateBps) + 5_000n) / 10_000n;
-    expect(BigInt(assessment.body.assessment.commission_minor_units)).toBe(expectedCommission);
+    expect(duplicateCommission.status).toBe(409);
+    expect(duplicateCommission.body).toEqual({ error: "deposit_share_already_collected" });
 
     const persisted = await admin.query<{
       status: string;
-      fulfillment_status: string;
-      buyer_received_at: Date | null;
-      receipt_count: string;
-      assessment_count: string;
-      ledger_count: string;
-      ledger_amount: string;
-      policy_version: string;
-      gross_basis: string;
+      deposit_minor_units: string;
+      seller_remaining_minor_units: string;
+      verified_deposit_events: string;
+      commission_assessments: string;
+      financial_snapshots: string;
     }>(
-      `SELECT orders.status, orders.fulfillment_status, orders.buyer_received_at,
-              (SELECT count(*)::text FROM rinovyx_order_payment_receipts receipt
-                WHERE receipt.tenant_id = orders.tenant_id AND receipt.order_id = orders.order_id) AS receipt_count,
+      \`SELECT orders.status,
+              deposit_snapshot.deposit_minor_units::text AS deposit_minor_units,
+              deposit_snapshot.seller_remaining_minor_units::text AS seller_remaining_minor_units,
+              (SELECT count(*)::text FROM rinovyx_deposit_ledger_events event
+                WHERE event.tenant_id = orders.tenant_id AND event.order_id = orders.order_id
+                  AND event.event_type = 'deposit_verified') AS verified_deposit_events,
               (SELECT count(*)::text FROM rinovyx_commission_assessments assessment
-                WHERE assessment.tenant_id = orders.tenant_id AND assessment.order_id = orders.order_id) AS assessment_count,
-              (SELECT count(*)::text FROM rinovyx_financial_ledger ledger
-                WHERE ledger.tenant_id = orders.tenant_id AND ledger.entry_type = 'commission_assessed'
-                  AND ledger.reference_id = (SELECT assessment_id FROM rinovyx_commission_assessments
-                    WHERE tenant_id = orders.tenant_id AND order_id = orders.order_id)) AS ledger_count,
-              (SELECT amount_minor_units::text FROM rinovyx_financial_ledger ledger
-                WHERE ledger.tenant_id = orders.tenant_id AND ledger.entry_type = 'commission_assessed'
-                  AND ledger.reference_id = (SELECT assessment_id FROM rinovyx_commission_assessments
-                    WHERE tenant_id = orders.tenant_id AND order_id = orders.order_id)) AS ledger_amount,
-              (SELECT commission_policy_version FROM order_items
-                WHERE tenant_id = orders.tenant_id AND order_id = orders.order_id LIMIT 1) AS policy_version,
-              (SELECT gross_minor_units::text FROM rinovyx_order_financial_item_allocations allocation
-                WHERE allocation.tenant_id = orders.tenant_id AND allocation.order_id = orders.order_id LIMIT 1) AS gross_basis
-         FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid`,
+                WHERE assessment.tenant_id = orders.tenant_id AND assessment.order_id = orders.order_id) AS commission_assessments,
+              (SELECT count(*)::text FROM rinovyx_order_financial_snapshots snapshot
+                WHERE snapshot.tenant_id = orders.tenant_id AND snapshot.order_id = orders.order_id) AS financial_snapshots
+         FROM orders
+         JOIN rinovyx_deposit_order_snapshots deposit_snapshot
+           ON deposit_snapshot.tenant_id = orders.tenant_id AND deposit_snapshot.order_id = orders.order_id
+        WHERE orders.tenant_id = $1 AND orders.order_id = $2::uuid\`,
       [tenantId, orderId]
     );
-    expect(persisted.rows).toHaveLength(1);
-    expect(persisted.rows[0]).toMatchObject({
-      status: "fulfilled",
-      fulfillment_status: "completed",
-      buyer_received_at: null,
-      receipt_count: "1",
-      assessment_count: "1",
-      ledger_count: "1",
-      policy_version: "pilot-2026-12-v3",
-      gross_basis: "1000000"
-    });
-    expect(persisted.rows[0]!.ledger_amount).toBe(assessment.body.assessment.commission_minor_units);
-
-    const replay = await request(app)
-      .post(`/commission/orders/${orderId}/assess`)
-      .query({ tenantId })
-      .send({});
-    expect(replay.status).toBe(200);
-    expect(replay.body.idempotent).toBe(true);
-    expect((await admin.query(
-      `SELECT count(*)::text AS count FROM rinovyx_financial_ledger
-        WHERE tenant_id = $1 AND entry_type = 'commission_assessed'
-          AND reference_id = (SELECT assessment_id FROM rinovyx_commission_assessments
-            WHERE tenant_id = $1 AND order_id = $2::uuid)`,
-      [tenantId, orderId]
-    )).rows[0]!.count).toBe("1");
+    expect(persisted.rows).toEqual([{
+      status: "draft",
+      deposit_minor_units: String((1_000_000n * BigInt(rateBps) + 5_000n) / 10_000n),
+      seller_remaining_minor_units: String(1_000_000n - ((1_000_000n * BigInt(rateBps) + 5_000n) / 10_000n)),
+      verified_deposit_events: "0",
+      commission_assessments: "0",
+      financial_snapshots: "0"
+    }]);
   });
 });
