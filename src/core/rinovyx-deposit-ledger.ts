@@ -1,8 +1,9 @@
 /**
  * Legacy deposit event names are retained for database compatibility. Under the
- * current V1 decision these events track the buyer-paid RINOVYX order-service fee;
- * the platform-share recognition event represents RINOVYX service-fee revenue,
- * not a set-off against a seller commission.
+ * current V1 decision, the buyer-paid 7% deposit remains a refundable liability
+ * until successful completion, then offsets the seller's 7% commission. The
+ * platform-share recognition event records that commission set-off; receiving
+ * the deposit alone never recognizes platform revenue.
  */
 export type RinovyxDepositLedgerEvent =
   | {
