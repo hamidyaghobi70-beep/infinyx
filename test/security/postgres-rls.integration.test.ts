@@ -2473,12 +2473,13 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     profileApp.use(createRinovyxStoreRouter(appPool));
     const currencyUpdate = await request(profileApp).patch("/store/profile")
       .query({ tenantId }).send({ currencyCode: "EUR" });
-    expect(currencyUpdate.status).toBe(200);
+    expect(currencyUpdate.status).toBe(400);
+    expect(currencyUpdate.body).toEqual({ error: "invalid_store_profile_fields" });
     const changedCurrency = await adminPool.query(
       "SELECT currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1",
       [tenantId]
     );
-    expect(changedCurrency.rows).toEqual([{ currency_code: "EUR", currency_minor_unit_exponent: 2 }]);
+    expect(changedCurrency.rows).toEqual([{ currency_code: "IRR", currency_minor_unit_exponent: 0 }]);
 
     const workspaces = await listActiveUserWorkspaces(appPool, principal);
     expect(workspaces).toEqual(expect.arrayContaining([
