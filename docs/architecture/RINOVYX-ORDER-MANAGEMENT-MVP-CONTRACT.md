@@ -1,3 +1,5 @@
+> **TECHNICAL ORDER-MANAGEMENT CONTRACT ONLY.** This document describes a manual order-capture/lifecycle capability and explicitly does not implement payment collection. It is not the authority for V1 buyer deposit, commission, delivery confirmation or refund semantics. Those are governed only by `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md` and the canonical decision register. Do not infer direct-settlement or financial behavior from this document.
+
 # RINOVYX Order Management — MVP Contract
 
 ## Scope
