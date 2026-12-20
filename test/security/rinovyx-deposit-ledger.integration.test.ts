@@ -255,7 +255,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     ]);
   });
 
-  it("enforces explicit buyer delivery confirmation before storefront share recognition", async () => {
+  it("permits explicit confirmation or an elapsed two-hour deadline before storefront share recognition", async () => {
     const trigger = await admin.query<{ tgname: string; table_name: string }>(
       `SELECT tgname, tgrelid::regclass::text AS table_name
          FROM pg_trigger
@@ -273,6 +273,8 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const normalizedFinancialGuard = financialGuard.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedFinancialGuard).toContain("target_order_origin <> 'storefront'");
     expect(normalizedFinancialGuard).toContain("workflow_state is distinct from 'buyer_confirmed'");
+    expect(normalizedFinancialGuard).toContain("workflow_state = 'auto_confirmed'");
+    expect(normalizedFinancialGuard).toContain("workflow_deadline <= new.occurred_at");
 
     const deadlineWorker = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_auto_confirm_expired_delivery_windows(integer)'::regprocedure) AS definition"
@@ -281,6 +283,22 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(normalizedWorker).toContain("for update of orders skip locked");
     expect(normalizedWorker).toContain("'auto_confirmed','system'");
     expect(normalizedWorker).not.toContain("'buyer_receipt_confirmed'");
+
+    const ledgerGuard = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.validate_rinovyx_deposit_ledger_event()'::regprocedure) AS definition"
+    );
+    const normalizedLedgerGuard = ledgerGuard.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(normalizedLedgerGuard).toContain("workflow.state = 'auto_confirmed'");
+    expect(normalizedLedgerGuard).toContain("workflow.deadline_at <= new.occurred_at");
+    expect(normalizedLedgerGuard).toContain("buyer_received_at is null and not exists");
+
+    const settlement = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.rinovyx_try_settle_commission(text,uuid)'::regprocedure) AS definition"
+    );
+    const normalizedSettlement = settlement.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(normalizedSettlement).toContain("'platform_share_recognized'");
+    expect(normalizedSettlement).toContain("'platform-share-recognized:' || requested_order::text");
+    expect(normalizedSettlement).toContain("source_operation = 'commission_settlement'");
 
     const buyerResponse = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_submit_buyer_delivery_response(bytea,text,text)'::regprocedure) AS definition"
