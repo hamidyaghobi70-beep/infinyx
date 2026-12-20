@@ -305,6 +305,30 @@ exports.up = pgm => {
               AND item_rate.order_id = NEW.order_id
               AND item_rate.snapshot_id = NEW.snapshot_id
               AND item_rate.rate_bps <> 700
+         ) OR EXISTS (
+           WITH line_allocations AS (
+             SELECT item_rate.deposit_minor_units,
+                    COALESCE(sum(item_rate.line_total_minor_units::numeric) OVER (
+                      ORDER BY order_item.product_id
+                      ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+                    ), 0) AS previous_total,
+                    sum(item_rate.line_total_minor_units::numeric) OVER (
+                      ORDER BY order_item.product_id
+                      ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+                    ) AS cumulative_total
+               FROM public.rinovyx_deposit_order_item_snapshots item_rate
+               JOIN public.order_items order_item
+                 ON order_item.tenant_id = item_rate.tenant_id
+                AND order_item.order_id = item_rate.order_id
+                AND order_item.order_item_id = item_rate.order_item_id
+              WHERE item_rate.tenant_id = NEW.tenant_id
+                AND item_rate.order_id = NEW.order_id
+                AND item_rate.snapshot_id = NEW.snapshot_id
+           )
+           SELECT 1 FROM line_allocations
+            WHERE deposit_minor_units::numeric <>
+              floor((cumulative_total * 700 + 5000) / 10000) -
+              floor((previous_total * 700 + 5000) / 10000)
          ) THEN
         RAISE EXCEPTION 'Deposit order snapshot does not reconcile to every order item' USING ERRCODE = '23514';
       END IF;
