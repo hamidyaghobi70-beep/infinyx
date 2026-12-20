@@ -54,3 +54,18 @@ Approved V1 behavior:
 - Any storefront order endpoint remains disabled until re-scoped as an enquiry/order-intent or seller-side sale-recording capability with privacy, consent, abuse and idempotency tests. It must not accept or imply payment to RINOVYX.
 
 All prior requirements in this historical document for verified seller receiving accounts, authoritative buyer-to-seller payment provider events, buyer receipt upload, mediated payment, or seller payout are superseded for V1. Security requirements for tenant isolation, least privilege, privacy, auditability, input validation, idempotency and safe failure remain applicable.
+## Buyer receipt confirmation and ownership gate (deposit model)
+
+The deposit model requires buyer confirmation after seller delivery. The current repository does **not** yet provide a safe authenticated buyer-to-order binding for the new encrypted deposit order-intent flow:
+
+- Migration 109 creates an anonymous storefront order and stores buyer contact only as encrypted private contact data. It does not bind the order to an authenticated buyer principal or issue a new verified buyer session.
+- The OIDC/web-session identity model creates trusted internal user principals, but no verified buyer contact-to-order ownership association is present in this flow.
+- The historical receipt confirmation function and legacy public order status function were explicitly revoked in migration 080 for the then-current direct-settlement model. They must not be re-enabled by restoring broad PUBLIC execution.
+- The existing buyer case API expects a high-entropy order token, but the new deposit order-intent function does not currently provision a token for the order. The old token table/function is not an adequate substitute for verified buyer identity.
+- The deposit ledger intentionally revokes direct application INSERT. A narrowly authorized append function for buyer receipt events is not yet available.
+
+Before enabling receipt confirmation, implement an approved buyer verification channel (for example, provider-backed OTP to a contact address verified for that order), bind its successful challenge to the exact tenant and order, and issue a short-lived, revocable buyer session/capability. The raw challenge or session secret must never be returned before verification, persisted, or logged. The API must reject seller/admin principals, verify order ownership server-side, require delivered state, enforce idempotency, and append only a buyer_receipt_confirmed event through a narrowly scoped database function. A client-supplied user ID, order ID, OTP event ID, identity reference, or arbitrary bearer token is not proof of ownership.
+
+The receipt-confirmation and platform-share recognition path must serialize with buyer case creation. Any open or responded cancellation, return, or complaint case blocks recognition. Direct ledger writes remain denied to the application role; bank verification, refunds and platform recognition require separate trusted append paths.
+
+Until provider-backed buyer verification, order ownership, the append function, dispute/refund behavior, and end-to-end tests are complete, the buyer receipt confirmation endpoint and real-money checkout must remain fail-closed.
