@@ -219,7 +219,7 @@ describe("RINOVYX Store API boundary", () => {
       name: "Handmade item",
       description: "Pilot catalogue item",
       sku: "HM-001",
-      category_code: "home_kitchen",
+      category_code: "home_kitchen_decor",
       price_minor_units: "125000",
       stock_quantity: 4,
       availability_status: "active",
@@ -344,7 +344,7 @@ describe("RINOVYX Store API boundary", () => {
           name: "Handmade item",
           description: "Pilot listing",
           sku: "HM-001",
-          categoryCode: "home_kitchen",
+          categoryCode: "home_kitchen_decor",
           priceMinorUnits: "125000",
           stockQuantity: 2
         });
@@ -372,7 +372,7 @@ describe("RINOVYX Store API boundary", () => {
         description: "Pilot listing",
         sku: "HM-001",
         price: "125000",
-        categoryCode: "home_kitchen",
+        categoryCode: "home_kitchen_decor",
         stockQuantity: 2
       });
 
@@ -850,30 +850,30 @@ describe("RINOVYX Store API boundary", () => {
   it("rejects invalid inventory quantities during product creation", async () => {
     const app = await authenticatedApp();
     const fractional = await request(app).post("/store/products").query({ tenantId: "tenant-a" })
-      .send({ name: "Item", price: "10.00", categoryCode: "apparel", stockQuantity: 1.5 });
+      .send({ name: "Item", price: "10.00", categoryCode: "apparel_bags_shoes", stockQuantity: 1.5 });
     const negative = await request(app).post("/store/products").query({ tenantId: "tenant-a" })
-      .send({ name: "Item", price: "10.00", categoryCode: "apparel", stockQuantity: -1 });
+      .send({ name: "Item", price: "10.00", categoryCode: "apparel_bags_shoes", stockQuantity: -1 });
     const oversized = await request(app).post("/store/products").query({ tenantId: "tenant-a" })
-      .send({ name: "Item", price: "10.00", categoryCode: "apparel", stockQuantity: 2147483648 });
+      .send({ name: "Item", price: "10.00", categoryCode: "apparel_bags_shoes", stockQuantity: 2147483648 });
     expect(fractional.status).toBe(400);
     expect(negative.status).toBe(400);
     expect(oversized.status).toBe(400);
   });
 
-  it("accepts the separate apparel and bags/shoes categories", async () => {
+  it("accepts the combined apparel, bags and shoes V1 category", async () => {
     const app = await authenticatedApp();
     const apparel = await request(app).post("/store/products")
       .query({ tenantId: "tenant-a" })
-      .send({ name: "Shirt", price: "10.00", categoryCode: "apparel" });
+      .send({ name: "Shirt", price: "10.00", categoryCode: "apparel_bags_shoes" });
     const bagsShoes = await request(app).post("/store/products")
       .query({ tenantId: "tenant-a" })
-      .send({ name: "Shoes", price: "10.00", categoryCode: "bags_shoes" });
+      .send({ name: "Shoes", price: "10.00", categoryCode: "apparel_bags_shoes" });
     const updateApparel = await request(app)
       .patch("/store/products/00000000-0000-4000-8000-000000000002")
-      .query({ tenantId: "tenant-a" }).send({ categoryCode: "apparel" });
+      .query({ tenantId: "tenant-a" }).send({ categoryCode: "apparel_bags_shoes" });
     const updateBagsShoes = await request(app)
       .patch("/store/products/00000000-0000-4000-8000-000000000003")
-      .query({ tenantId: "tenant-a" }).send({ categoryCode: "bags_shoes" });
+      .query({ tenantId: "tenant-a" }).send({ categoryCode: "apparel_bags_shoes" });
     expect(apparel.status).toBe(503);
     expect(bagsShoes.status).toBe(503);
     expect(updateApparel.status).toBe(503);
