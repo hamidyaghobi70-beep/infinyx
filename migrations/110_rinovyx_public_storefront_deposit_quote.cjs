@@ -129,12 +129,6 @@ exports.up = pgm => {
         IF line_deposit < 0 OR line_deposit::numeric >= line_total THEN
           RAISE EXCEPTION 'Deposit quote allocation is outside supported bounds' USING ERRCODE = '22003';
         END IF;
-        IF product_total > 9223372036854775807
-           OR deposit_total > 9223372036854775807
-           OR deposit_total < 1
-           OR deposit_total >= product_total THEN
-          RAISE EXCEPTION 'Deposit quote totals are outside supported bounds' USING ERRCODE = '22003';
-        END IF;
         lines := lines || jsonb_build_array(jsonb_build_object(
           'productId', product_row.product_id,
           'productName', product_row.name,
@@ -145,6 +139,12 @@ exports.up = pgm => {
           'sellerRemainingMinorUnits', (line_total - line_deposit)::bigint
         ));
       END LOOP;
+
+      IF product_total < 1 OR deposit_total < 1
+         OR deposit_total > 9223372036854775807
+         OR deposit_total >= product_total THEN
+        RAISE EXCEPTION 'Deposit quote totals are outside supported bounds' USING ERRCODE = '22003';
+      END IF;
 
       RETURN jsonb_build_object(
         'productTotalMinorUnits', product_total::bigint,
