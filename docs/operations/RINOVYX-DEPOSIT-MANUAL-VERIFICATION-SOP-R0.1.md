@@ -39,7 +39,7 @@ The setoff is permitted only when the immutable order snapshot references a sell
 
 ## 5. Seller-direct remaining balance
 
-The buyer pays the remaining balance directly to the seller at delivery/collection. A seller confirmation is recorded as seller-reported unless independent evidence is available. RINOVYX must not label it as bank-verified by RINOVYX and must not record it as platform cash, revenue, custody, payable or payout.
+The buyer pays the remaining balance directly to the seller at delivery/collection. After the order is marked fulfilled, the seller records receipt of the remaining balance through the order action `POST /store/orders/:orderId/seller-direct-balance/received`. The API records the amount from the immutable order snapshot as `seller_reported` and is idempotent. RINOVYX must not label it as bank-verified by RINOVYX and must not record it as platform cash, revenue, custody, payable or payout.
 
 ## 6. Rejection and duplicate handling
 
