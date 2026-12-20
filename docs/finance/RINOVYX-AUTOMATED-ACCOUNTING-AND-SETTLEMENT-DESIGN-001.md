@@ -171,3 +171,7 @@ No real payment was sent, no production migration was run, and no merge or deplo
 - A post-settlement commission reversal stores an immutable `reversal_of_batch_id` link to the original commission-settlement batch; the database verifies tenant, order and currency alignment before it accepts the reversal.
 - The global recovery scan is not exposed to `infinyx_app`. Migration 121 provisions a separate `NOLOGIN`, non-superuser, non-BYPASSRLS `rinovyx_financial_worker` role for a separately credentialed worker. The ordinary delivery worker does not receive cross-tenant finance authority.
 - Normal settlement remains atomic in the database trigger during explicit buyer confirmation or the two-hour deadline worker's `auto_confirmed` transition. If the trigger transaction fails, the workflow transition itself rolls back and the deadline worker can retry the expired transition.
+
+
+- A `reconciliation_exception` deposit-ledger event now opens a tenant-scoped settlement hold and appends an immutable `opened` audit event. Release requires a bounded reason, is exposed only to the separate finance-worker role, appends an immutable `released` event, locks the order first, and immediately retries settlement if the remaining gates are clear.
+- The hold lifecycle is not yet connected to a live bank/PSP reconciliation adapter or chargeback source; those sources must be verified before they can open or release real-money holds.
