@@ -125,3 +125,12 @@ Use observed pilot data to tune reminder intervals and the 24-hour decision wind
 - This calculation helper is not, by itself, an order/payment implementation. The public product projection must supply the server-approved, versioned product rate; the server must recalculate and snapshot the amount at order creation. A browser-provided rate or amount is never authoritative.
 - The current public storefront still contains the legacy direct-settlement order-intent journey. It must not be presented as the new deposit checkout until the server-side order, payment-reporting, reconciliation, seller-acceptance, notification, refund, and private-contact gates are implemented and tested.
 - No live bank account/card details, payment instructions, or claim of verified payment should be displayed until the account and reconciliation procedure are approved and configured.
+
+
+### Bank-transfer reconciliation guard
+
+- The buyer's transfer declaration is not payment proof. Only an independently sourced bank observation may be matched.
+- A match requires exact minor-unit amount, the RINOVYX destination-account identifier, and the order transfer reference. The bank transaction ID must not already have been consumed by another order.
+- Persist bank transaction consumption with a database uniqueness constraint and the order/payment state change in one transaction. The pure matcher is not a substitute for this transactional database guard.
+- Do not collect or persist full card numbers, CVVs, PINs, passwords, or unneeded bank statement data. Keep only the minimum bank transaction reference and audit metadata needed for reconciliation.
+- Until a trusted bank feed or controlled statement reconciliation is available, do not expose an automated "payment verified" path to buyers or sellers.
