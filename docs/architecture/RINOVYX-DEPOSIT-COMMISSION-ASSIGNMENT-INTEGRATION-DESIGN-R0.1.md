@@ -1,0 +1,108 @@
+# RINOVYX V1 Deposit and Private Commission Assignment — Technical Integration Design
+
+- Revision: R0.1
+- Governing commercial policy: `docs/product/RINOVYX-BUYER-DEPOSIT-AND-SELLER-DIRECT-BALANCE-POLICY-R0.6.md`
+- Status: DESIGN APPROVED FOR PRIVATE IMPLEMENTATION PLANNING; NO FINANCIAL RUNTIME ACTIVATION
+- Production financial execution: DISABLED
+- Merge, live migration, real-money use and deployment: NOT AUTHORIZED
+
+## 1. Product contract
+
+Buyer-visible flow:
+- show gross order total;
+- show the due-now amount only as «بیعانه»;
+- show the remainder due directly to the seller at delivery/collection;
+- show truthful payment recipient/instructions and material deposit/refund/fulfilment terms;
+- never expose the private seller-to-RINOVYX commission rate, calculation or negotiation unless legally required.
+
+Private seller/RINOVYX flow:
+- seller authorizes collection of the seller's order deposit through the designated channel/account;
+- seller separately directs/assigns that deposit to satisfy the seller's commission obligation to RINOVYX;
+- RINOVYX retains it as commission only under legally approved assignment/setoff and accounting treatment.
+
+The buyer pays the remaining balance directly to the seller at delivery. RINOVYX does not receive or settle that balance.
+
+## 2. Existing implementation audit
+
+The current private order MVP is not a payment checkout:
+- migration 026 stores subtotal and total as equal and constrains total to equal subtotal; it has no deposit, commission, seller-direct remainder, payment-recipient or deposit-condition snapshots;
+- `src/api/rinovyx-order-router.ts` creates draft orders from store product IDs/prices and confirms item snapshots, but does not calculate or persist a deposit split;
+- `docs/architecture/RINOVYX-ORDER-MANAGEMENT-MVP-CONTRACT.md` explicitly excludes payment collection and commission;
+- migration 030 and the legacy commission/settlement router use commission assessments and daily seller statements/payment submissions, with campaign-linked assessment assumptions. That model is not the R0.6 deposit assignment model;
+- tenant-facing legacy payment verification/rejection routes are disabled. Do not bypass those guards or reuse seller settlement verification as buyer deposit verification.
+
+Therefore the R0.6 model is documented, not implemented in the current order/payment runtime. No production checkout or financial path may be represented as ready.
+
+## 3. Target order snapshot
+
+Add a forward-only, reviewed schema extension (do not edit historical migration 026) with immutable confirmed-order snapshot fields:
+- `gross_total_minor_units`;
+- `deposit_minor_units`;
+- `seller_direct_balance_minor_units`;
+- `currency_code` and `currency_minor_unit_exponent`;
+- `deposit_label = 'buyer_deposit'` (internal enum, not buyer-facing commission);
+- `deposit_terms_version` and `buyer_terms_snapshot/reference`;
+- `commission_policy_version`, `category_id`, `commission_rate_bps`, `commission_basis_minor_units`, `commission_minor_units`;
+- seller authorization/assignment agreement ID and version;
+- storefront attribution reference and immutable attribution snapshot;
+- calculation/rounding version and snapshot timestamp.
+
+Database invariant: `gross_total = deposit + seller_direct_balance` for the defined price basis. Tax, shipping, discounts and any other components must be explicitly assigned to the basis before the invariant is enabled; never silently omit or double-count them. All amounts use integer minor units and one explicit currency.
+
+Do not store a bank account number or IBAN in the order snapshot. Store only an approved payment-instruction version/reference; sensitive account details belong in a private operational secret/configuration channel.
+
+## 4. Separate payment and accounting facts
+
+Represent distinct append-only state machines/events:
+1. buyer deposit obligation created;
+2. buyer deposit submission received (unverified evidence);
+3. deposit manually verified against actual bank activity by an authorized platform finance actor;
+4. seller authorization/commission assignment validated for this order;
+5. commission obligation satisfied/set off against the deposit under the approved contract;
+6. seller-direct remainder reported received by seller at delivery (seller-reported, not bank-verified by RINOVYX);
+7. cancellation/refund/dispute/chargeback and linked adjustments.
+
+Do not collapse submission and verification. Do not allow the buyer, seller or tenant membership to self-verify a bank receipt. Platform finance authorization must be a separate platform-level security boundary, not a tenant role. Audit actor, timestamp, amount, currency, order, evidence reference and decision.
+
+Ledger semantics must distinguish deposit legal characterization (seller deposit), deposit receipt/collection authority, seller commission payable/obligation and commission setoff/recognition. Never infer platform revenue solely from money arriving in the designated account. Do not create a seller payout/payable for the seller-direct remainder.
+
+## 5. Buyer and seller surfaces
+
+Buyer-facing DTOs must be allow-listed and must not serialize internal commission fields. Buyer UI gets only order total, «بیعانه», remaining amount, payment instructions/recipient, approved deposit/refund terms and fulfilment details. Never expose seller commission rate, commission basis, assignment reference, internal finance notes or verification actor.
+
+Seller panel may show the seller's own commission terms, deposit allocation/setoff and order-level reconciliation, protected by seller/tenant authorization. Platform finance screens are separately privileged.
+
+## 6. Required policy gates and fail-closed behavior
+
+- No checkout activation until legal/tax/accounting approval validates seller collection authorization, deposit assignment/setoff, recipient disclosure, refundability, invoicing and revenue recognition.
+- No real-money operation until category commission schedule and terms versions are approved.
+- Missing seller authorization, policy version, attribution, category, currency, deposit terms or arithmetic consistency blocks confirmation/payment.
+- No flat commission fallback, no campaign-only requirement unless the approved attribution model requires it, and no default 5% rate.
+- No bank API/feed, payment gateway, automatic matching, automated payout, auto-refund, automatic suspension or reactivation in V1.
+- Keep production financial execution disabled.
+
+## 7. Required test matrix before implementation can be called complete
+
+- gross total equals deposit plus direct remainder; reject negative, overflow, currency mismatch and rounding drift;
+- immutable snapshots survive product price/name/category/policy changes;
+- missing/expired seller assignment, category rate, attribution or terms fails closed;
+- buyer DTO and notifications never leak private commission fields;
+- deposit submission does not mark verified or commission satisfied;
+- only platform finance actor can manually verify against recorded bank evidence;
+- seller-reported remainder receipt is never represented as bank-verified;
+- idempotent duplicate submissions and conflicting idempotency reuse;
+- partial, duplicate, excessive, reversed, pending and wrong-currency deposits remain unresolved;
+- cancellation, failed fulfilment, return, refund and chargeback create linked adjustments without rewriting source events;
+- RLS, tenant isolation, platform finance boundary and append-only audit tests;
+- existing legacy campaign-based settlement paths remain disabled for this V1 flow.
+
+## 8. Delivery sequence
+
+1. Obtain legal/tax/accounting sign-off and finalize buyer deposit terms plus seller assignment agreement.
+2. Implement a new isolated order-finance domain and forward-only migration; do not mutate migration 026 or repurpose legacy settlement tables.
+3. Add allow-listed buyer and seller DTOs and separate platform finance verification operations.
+4. Add unit, API, database/RLS, idempotency and end-to-end tests from Section 7.
+5. Keep all financial routes disabled behind a default-off feature flag until private staging verification and explicit Founder approval.
+6. Only after separate approval consider merge, live migration, deployment or real-money activation.
+
+This design is not evidence that these steps have been implemented.
