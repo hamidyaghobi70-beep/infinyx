@@ -153,6 +153,13 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(normalizedGuard).toContain("rejected.event_type = 'seller_rejected'");
     expect(normalizedGuard).toContain("or ( select event.event_type");
     expect(normalizedGuard).toContain("is distinct from 'deposit_verified'");
+
+    const recognitionGuard = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.validate_rinovyx_deposit_ledger_event()'::regprocedure) AS definition"
+    );
+    const normalizedRecognitionGuard = recognitionGuard.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(normalizedRecognitionGuard).toContain("public.rinovyx_public_order_cases buyer_case");
+    expect(normalizedRecognitionGuard).toContain("buyer_case.state in ('open', 'responded')");
   });
 
   it("exposes published contract text read-only and does not let the app publish terms", async () => {
