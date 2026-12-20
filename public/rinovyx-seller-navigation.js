@@ -99,7 +99,7 @@
   depositTermsSection.id = "seller-deposit-terms";
   depositTermsSection.setAttribute("aria-labelledby", "seller-deposit-terms-title");
   const depositTermsHead = create("div", "section-head");
-  const depositTermsTitle = create("h2", "", "قرارداد همکاری و کارمزد سفارش");
+  const depositTermsTitle = create("h2", "", "شرایط بیعانه و کمیسیون فروشنده");
   depositTermsTitle.id = "seller-deposit-terms-title";
   depositTermsHead.append(depositTermsTitle, create("span", "", "بیعانه خرید و کمیسیون ثابت ۷٪"));
   const depositTermsPanel = create("article", "panel seller-deposit-terms-panel");
@@ -113,7 +113,7 @@
   const depositTermsButton = create("button", "action-button", "پذیرش الکترونیکی قرارداد");
   depositTermsButton.type = "button";
   depositTermsButton.disabled = true;
-  const depositTermsGate = create("p", "mvp-hint", "ثبت پذیرش تا تکمیل احراز هویت معتبر، تأیید شماره همراه با OTP و انتشار نسخه حقوقی نهایی غیرفعال است. مشاهده این پیش‌نویس به معنی پذیرش قرارداد نیست.");
+  const depositTermsGate = create("p", "mvp-hint", "پذیرش قرارداد مستقل پس از تکمیل احراز هویت معتبر، تأیید شماره همراه با OTP و انتشار نسخه حقوقی نهایی فعال می‌شود. مشاهده این پیش‌نویس به معنی پذیرش قرارداد نیست.");
   depositTermsAcceptance.append(depositTermsButton, depositTermsGate);
   depositTermsPanel.append(depositTermsIntro, depositTermsStatus, depositTermsBody, depositTermsAcceptance);
   depositTermsSection.append(depositTermsHead, depositTermsPanel);
