@@ -14,6 +14,8 @@ on:
       - feat/rinovyx-marketing-intelligence-20261215
       - integration/rinovyx-v1-staging-*
       - integration/rinovyx-v1-staged-*
+      - integration/rinovyx-v1-staged-*
+      - integration/rinovyx-review-*
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-premium-dashboard-skin
       - feature/rinovyx-v0.1-product-completion
