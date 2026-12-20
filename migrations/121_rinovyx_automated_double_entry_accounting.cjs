@@ -78,10 +78,26 @@ exports.up = pgm => pgm.sql(`
     FOREIGN KEY (tenant_id, order_id)
       REFERENCES public.orders(tenant_id, order_id) ON DELETE RESTRICT,
     UNIQUE (tenant_id, order_id, hold_code, source_ref),
+    UNIQUE (tenant_id, order_id, hold_id),
     CHECK (
       (released_at IS NULL AND release_reason IS NULL)
       OR (released_at IS NOT NULL AND length(release_reason) BETWEEN 1 AND 500)
     )
+  );
+
+  CREATE TABLE public.rinovyx_financial_settlement_hold_events (
+    event_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id text NOT NULL,
+    order_id uuid NOT NULL,
+    hold_id uuid NOT NULL,
+    event_type varchar(16) NOT NULL CHECK (event_type IN ('opened','released')),
+    actor_role text NOT NULL,
+    reason text NOT NULL CHECK (length(reason) BETWEEN 1 AND 500),
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    FOREIGN KEY (tenant_id, order_id, hold_id)
+      REFERENCES public.rinovyx_financial_settlement_holds(tenant_id, order_id, hold_id)
+      ON DELETE RESTRICT,
+    UNIQUE (tenant_id, hold_id, event_type)
   );
 
   CREATE TABLE public.rinovyx_financial_outbox (
@@ -124,6 +140,32 @@ exports.up = pgm => pgm.sql(`
   CREATE TRIGGER rinovyx_financial_lines_immutable
     BEFORE UPDATE OR DELETE ON public.rinovyx_financial_journal_lines
     FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_financial_evidence_mutation();
+
+  CREATE FUNCTION public.record_rinovyx_financial_settlement_hold_event()
+  RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, public
+  SET row_security = off
+  AS $function$
+  BEGIN
+    IF TG_OP = 'INSERT' THEN
+      INSERT INTO public.rinovyx_financial_settlement_hold_events(
+        tenant_id, order_id, hold_id, event_type, actor_role, reason
+      ) VALUES (NEW.tenant_id, NEW.order_id, NEW.hold_id, 'opened', session_user, NEW.hold_code);
+    ELSIF TG_OP = 'UPDATE' AND OLD.released_at IS NULL AND NEW.released_at IS NOT NULL THEN
+      INSERT INTO public.rinovyx_financial_settlement_hold_events(
+        tenant_id, order_id, hold_id, event_type, actor_role, reason
+      ) VALUES (NEW.tenant_id, NEW.order_id, NEW.hold_id, 'released', session_user, NEW.release_reason);
+    END IF;
+    RETURN NEW;
+  END;
+  $function$;
+
+  CREATE TRIGGER rinovyx_financial_hold_opened_audit
+    AFTER INSERT ON public.rinovyx_financial_settlement_holds
+    FOR EACH ROW EXECUTE FUNCTION public.record_rinovyx_financial_settlement_hold_event();
+  CREATE TRIGGER rinovyx_financial_hold_released_audit
+    AFTER UPDATE OF released_at ON public.rinovyx_financial_settlement_holds
+    FOR EACH ROW EXECUTE FUNCTION public.record_rinovyx_financial_settlement_hold_event();
 
   CREATE FUNCTION public.validate_rinovyx_financial_journal_batch_balance()
   RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
@@ -280,7 +322,7 @@ exports.up = pgm => pgm.sql(`
     original_settlement_batch uuid;
     reversal_batch uuid;
   BEGIN
-    IF NEW.event_type NOT IN ('deposit_verified','refund_initiated','refund_completed') THEN
+    IF NEW.event_type NOT IN ('deposit_verified','refund_initiated','refund_completed','reconciliation_exception') THEN
       RETURN NEW;
     END IF;
 
@@ -293,7 +335,12 @@ exports.up = pgm => pgm.sql(`
         USING ERRCODE = '23514';
     END IF;
 
-    IF NEW.event_type = 'deposit_verified' THEN
+    IF NEW.event_type = 'reconciliation_exception' THEN
+      INSERT INTO public.rinovyx_financial_settlement_holds(
+        tenant_id, order_id, hold_code, source_ref
+      ) VALUES (NEW.tenant_id, NEW.order_id, 'deposit_reconciliation', NEW.event_id::text)
+      ON CONFLICT (tenant_id, order_id, hold_code, source_ref) DO NOTHING;
+    ELSIF NEW.event_type = 'deposit_verified' THEN
       PERFORM public.rinovyx_post_financial_batch(
         NEW.tenant_id, NEW.order_id, NEW.event_id, 'deposit_received',
         snapshot_row.currency_code, snapshot_row.commission_policy_version,
@@ -434,7 +481,7 @@ exports.up = pgm => pgm.sql(`
       SELECT 1 FROM public.rinovyx_deposit_ledger_events refund_row
        WHERE refund_row.tenant_id = requested_tenant
          AND refund_row.order_id = requested_order
-         AND refund_row.event_type IN ('refund_initiated','refund_completed','reconciliation_exception')
+         AND refund_row.event_type IN ('refund_initiated','refund_completed')
     ) OR EXISTS (
       SELECT 1 FROM public.rinovyx_public_order_cases buyer_case
        WHERE buyer_case.tenant_id = requested_tenant
@@ -533,6 +580,33 @@ exports.up = pgm => pgm.sql(`
       END IF;
     END LOOP;
     RETURN processed;
+  END;
+  $function$;
+
+  CREATE FUNCTION public.rinovyx_release_financial_settlement_hold(
+    requested_tenant text,
+    requested_order uuid,
+    requested_hold_code text,
+    requested_source_ref text,
+    requested_reason text
+  ) RETURNS boolean
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, public
+  SET row_security = off
+  AS $function$
+  DECLARE released_id uuid;
+  BEGIN
+    IF requested_reason IS NULL OR length(requested_reason) NOT BETWEEN 1 AND 500 THEN
+      RAISE EXCEPTION 'A bounded financial hold release reason is required'
+        USING ERRCODE = '22023';
+    END IF;
+    UPDATE public.rinovyx_financial_settlement_holds
+       SET released_at = clock_timestamp(), release_reason = requested_reason
+     WHERE tenant_id = requested_tenant AND order_id = requested_order
+       AND hold_code = requested_hold_code AND source_ref = requested_source_ref
+       AND released_at IS NULL
+    RETURNING hold_id INTO released_id;
+    RETURN released_id IS NOT NULL;
   END;
   $function$;
 
