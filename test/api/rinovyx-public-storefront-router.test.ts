@@ -326,6 +326,44 @@ describe("RINOVYX public storefront host routing", () => {
     );
   });
 
+  it("returns a server-calculated deposit quote without creating an order", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const quote = {
+      productTotalMinorUnits: 1000000,
+      depositMinorUnits: 80000,
+      sellerRemainingMinorUnits: 920000,
+      currencyCode: "IRR",
+      currencyMinorUnitExponent: 0,
+      ratePolicyVersion: "pilot-2026-12-v3",
+      depositLines: [{
+        productId: "00000000-0000-4000-8000-000000000002",
+        productName: "Product",
+        quantity: 1,
+        lineTotalMinorUnits: 1000000,
+        rateBps: 800,
+        depositMinorUnits: 80000,
+        sellerRemainingMinorUnits: 920000
+      }]
+    };
+    const query = vi.fn().mockResolvedValue({ rows: [{ quote }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/deposit-quote")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({ items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }] });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ quote });
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_quote_public_storefront_deposit");
+    expect(query.mock.calls[0]?.[1]).toEqual([
+      "atelier",
+      JSON.stringify([{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }])
+    ]);
+  });
+
   it("maps an invalid, expired or already-consumed seller referral proof to a safe denial", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const databaseError = Object.assign(new Error("seller referral proof rejected"), { code: "42501" });
