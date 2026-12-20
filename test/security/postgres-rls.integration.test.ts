@@ -1710,7 +1710,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(cancelled.status).toBe(200);
   });
 
-  it("allows public storefront intents but confirms only one against the final stock unit", async () => {
+  it("keeps public deposit orders blocked until seller terms are published and accepted", async () => {
     const slug = `intent-race-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
@@ -1806,7 +1806,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
           address: "خیابان نمونه، پلاک ۱۲",
           items: [{ productId, quantity: 1 }],
           idempotencyKey: `public-intent-race-${suffix}-000001`,
-          termsVersion: "storefront-direct-settlement-v1",
+          termsVersion: "storefront-deposit-v1",
           termsAccepted: true,
           shareContactWithSeller: true,
           attributionProof
@@ -1817,42 +1817,24 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         submitIntent("1", proofs[0]!),
         submitIntent("2", proofs[1]!)
       ]);
-      expect(intents.map(result => result.status)).toEqual([201, 201]);
-      const orderIds = intents.map(result => result.body.orderId as string);
-      expect(orderIds.every(orderId => typeof orderId === "string")).toBe(true);
+      expect(intents.map(result => result.status)).toEqual([409, 409]);
+      expect(intents.map(result => result.body.error)).toEqual([
+        "seller_deposit_terms_not_accepted",
+        "seller_deposit_terms_not_accepted"
+      ]);
 
-      const confirmations = await Promise.all(orderIds.map(orderId =>
-        request(sellerApp).post(`/store/orders/${orderId}/confirm`)
-          .query({ tenantId: tenantA }).send({ confirmSubtotalOnly: true })
-      ));
-      expect(confirmations.map(result => result.status).sort()).toEqual([200, 409]);
-      expect(confirmations.find(result => result.status === 409)?.body).toEqual({ error: "insufficient_stock" });
-      expect(confirmations.find(result => result.status === 200)?.body).toEqual({ status: "confirmed" });
+      const orders = await adminPool.query<{ count: string }>(
+        `SELECT count(*)::text AS count
+           FROM orders
+          WHERE tenant_id = $1 AND order_origin = 'storefront'
+            AND customer_id IN (
+              SELECT customer_id FROM customers
+               WHERE tenant_id = $1 AND source = 'website'
+            )`,
+        [tenantA]
+      );
+      expect(orders.rows[0]?.count).toBe("0");
 
-      const stock = await adminPool.query<{ stock_quantity: number }>(
-        "SELECT stock_quantity FROM products WHERE tenant_id = $1 AND product_id = $2::uuid",
-        [tenantA, productId]
-      );
-      expect(stock.rows).toEqual([{ stock_quantity: 0 }]);
-      const reservations = await adminPool.query<{ count: string }>(
-        `SELECT count(*)::text AS count
-           FROM rinovyx_order_stock_reservations
-          WHERE tenant_id = $1 AND product_id = $2::uuid AND released_at IS NULL`,
-        [tenantA, productId]
-      );
-      expect(reservations.rows[0]?.count).toBe("1");
-      const events = await adminPool.query<{ count: string }>(
-        `SELECT count(*)::text AS count
-           FROM rinovyx_inventory_events
-          WHERE tenant_id = $1 AND product_id = $2::uuid AND reason = 'order_reservation'`,
-        [tenantA, productId]
-      );
-      expect(events.rows[0]?.count).toBe("1");
-      const snapshots = await adminPool.query<{ count: string }>(
-        "SELECT count(*)::text AS count FROM rinovyx_order_financial_snapshots WHERE tenant_id = $1 AND order_id = ANY($2::uuid[])",
-        [tenantA, orderIds]
-      );
-      expect(snapshots.rows[0]?.count).toBe("1");
     } finally {
       await core.stop();
       if (previousDomain === undefined) delete process.env.RINOVYX_BASE_DOMAIN;
