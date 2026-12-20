@@ -607,6 +607,15 @@ export function createRinovyxOrderRouter(
           if (!orderStateTransitionCapability) return "core_unavailable" as const;
           let stateTransitioned = false;
           if (action === "confirm") {
+            let sellerReceivingDetailsSnapshot: {
+              receiving_method: "cash_on_handoff" | "card_to_card" | "iban_transfer";
+              account_holder_name_ciphertext: string | null;
+              card_number_ciphertext: string | null;
+              iban_ciphertext: string | null;
+              card_last_four: string | null;
+              iban_last_four: string | null;
+              version: string;
+            } | null = null;
             const locked = await tx.query<{
               status: OrderStatus; subtotal_minor_units: string; total_minor_units: string;
               currency_code: string; currency_minor_unit_exponent: number; order_origin: string | null;
@@ -651,6 +660,26 @@ export function createRinovyxOrderRouter(
                   return "deposit_payment_not_verified" as const;
                 }
               }
+              const receivingDetails = await tx.query<{
+                receiving_method: "cash_on_handoff" | "card_to_card" | "iban_transfer";
+                account_holder_name_ciphertext: string | null;
+                card_number_ciphertext: string | null;
+                iban_ciphertext: string | null;
+                card_last_four: string | null;
+                iban_last_four: string | null;
+                version: string;
+              }>(
+                `SELECT receiving_method, account_holder_name_ciphertext,
+                        card_number_ciphertext, iban_ciphertext, card_last_four,
+                        iban_last_four, version::text
+                   FROM public.rinovyx_seller_receiving_details
+                  WHERE tenant_id = $1
+                  FOR SHARE`,
+                [tenantId]
+              );
+              sellerReceivingDetailsSnapshot = receivingDetails[0] ?? null;
+              if (!sellerReceivingDetailsSnapshot) return "seller_receiving_details_required" as const;
+
               const body = request.body && typeof request.body === "object" && !Array.isArray(request.body)
                 ? request.body as Record<string, unknown> : null;
               if (!body || Object.keys(body).length !== 1 || body.confirmSubtotalOnly !== true) {
@@ -665,6 +694,21 @@ export function createRinovyxOrderRouter(
             if (!orderInventoryCapability) return "inventory_core_unavailable" as const;
             const reservation = await orderInventoryCapability.reserveOrderInventory(tx, principal, orderId);
             if (reservation !== "reserved") return reservation;
+            if (order.order_origin === "storefront") {
+              const receiving = sellerReceivingDetailsSnapshot;
+              if (!receiving) return "seller_receiving_details_required" as const;
+              await tx.query(
+                `INSERT INTO public.rinovyx_order_seller_receiving_snapshots (
+                   tenant_id, order_id, receiving_method, account_holder_name_ciphertext,
+                   card_number_ciphertext, iban_ciphertext, card_last_four, iban_last_four,
+                   source_settings_version, snapshotted_by_user_id, snapshotted_at
+                 ) VALUES ($1,$2::uuid,$3,$4,$5,$6,$7,$8,$9::bigint,$10,clock_timestamp())`,
+                [tenantId, orderId, receiving.receiving_method,
+                  receiving.account_holder_name_ciphertext, receiving.card_number_ciphertext,
+                  receiving.iban_ciphertext, receiving.card_last_four, receiving.iban_last_four,
+                  receiving.version, principal.userId]
+              );
+            }
             // Migration 047 validates the immutable snapshot while the order is still draft,
             // then its confirmation trigger requires that snapshot before the state transition.
             const financialSnapshotId = randomUUID();
@@ -743,6 +787,7 @@ export function createRinovyxOrderRouter(
         else if (result === "insufficient_stock") response.status(409).json({ error: "insufficient_stock" });
         else if (result === "financial_scope_ack_required") response.status(409).json({ error: "financial_scope_ack_required" });
         else if (result === "deposit_payment_not_verified") response.status(409).json({ error: "deposit_payment_not_verified" });
+        else if (result === "seller_receiving_details_required") response.status(409).json({ error: "seller_receiving_details_required" });
         else if (result === "not_transitionable") response.status(409).json({ error: "order_transition_not_allowed" });
         else if (result === "core_unavailable") response.status(503).json({ error: "order_core_unavailable" });
         else if (result === "inventory_core_unavailable") response.status(503).json({ error: "order_inventory_capability_unavailable" });
