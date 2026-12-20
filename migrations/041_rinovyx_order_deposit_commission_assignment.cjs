@@ -57,7 +57,7 @@ exports.up = (pgm) => {
       rate_bps integer NOT NULL,
       status text NOT NULL DEFAULT 'approved',
       approval_document_sha256 char(64) NOT NULL,
-      approved_by_user_id uuid NOT NULL,
+      approved_by_user_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
       approved_at timestamptz NOT NULL,
       effective_from timestamptz NOT NULL,
       effective_until timestamptz,
@@ -255,7 +255,7 @@ exports.up = (pgm) => {
       currency_code varchar(3) NOT NULL,
       payment_reference varchar(160),
       evidence_note varchar(500),
-      submitted_by_user_id uuid NOT NULL,
+      submitted_by_user_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
       submitted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       idempotency_key varchar(200) NOT NULL,
       CONSTRAINT rinovyx_deposit_submission_order_fk
@@ -303,7 +303,7 @@ exports.up = (pgm) => {
       event_type text NOT NULL,
       amount_minor_units bigint NOT NULL,
       currency_code varchar(3) NOT NULL,
-      actor_user_id uuid,
+      actor_user_id uuid REFERENCES users(id) ON DELETE RESTRICT,
       evidence_reference varchar(200),
       idempotency_key varchar(200) NOT NULL,
       metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -324,6 +324,10 @@ exports.up = (pgm) => {
       CONSTRAINT rinovyx_order_finance_event_amount CHECK (amount_minor_units <> 0),
       CONSTRAINT rinovyx_order_finance_event_currency CHECK (currency_code ~ '^[A-Z]{3}$'),
       CONSTRAINT rinovyx_order_finance_event_metadata CHECK (jsonb_typeof(metadata) = 'object'),
+      CONSTRAINT rinovyx_order_finance_event_verification_reference CHECK (
+        event_type <> 'deposit_manually_verified'
+        OR (evidence_reference IS NOT NULL AND evidence_reference <> '')
+      ),
       CONSTRAINT rinovyx_order_finance_event_positive_amount CHECK (
         event_type NOT IN (
           'deposit_obligation_created','deposit_submission_recorded',
