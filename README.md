@@ -2,6 +2,10 @@
 
 INFINYX is the repository and technical platform foundation. **RINOVYX** is the commerce product being built in this repository. The canonical product spelling is always `RINOVYX`; do not create a second repository for it.
 
+## RINOVYX long-term ecosystem vision
+
+The founder-approved [RINOVYX Master Ecosystem Roadmap](docs/product/RINOVYX-MASTER-ECOSYSTEM-ROADMAP.md) defines the ten permanent product pillars and the staged path toward a globally ready business-growth ecosystem. All ten pillars are strategic commitments; staged delivery does not mean any pillar is dropped. This roadmap does not override the current V1 product, finance, security, or release gates.
+
 ## Current RINOVYX V1 source of truth
 
 Read these references first for product, finance, category, assistant and fulfilment decisions:
