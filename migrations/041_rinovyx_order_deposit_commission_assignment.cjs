@@ -864,6 +864,165 @@ exports.up = (pgm) => {
     END;
     $function$;
 
+    CREATE FUNCTION public.record_rinovyx_seller_direct_balance_received(
+      p_tenant_id text,
+      p_order_id uuid,
+      p_actor_user_id uuid,
+      p_idempotency_key text
+    )
+    RETURNS jsonb
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    DECLARE
+      order_row record;
+    BEGIN
+      IF p_tenant_id IS NULL
+         OR p_order_id IS NULL
+         OR p_actor_user_id IS NULL
+         OR NULLIF(current_setting('app.tenant_id', true), '') IS DISTINCT FROM p_tenant_id
+         OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id THEN
+        RAISE EXCEPTION 'Invalid tenant seller balance report context' USING ERRCODE = '42501';
+      END IF;
+      IF p_idempotency_key IS NULL
+         OR length(p_idempotency_key) < 8
+         OR length(p_idempotency_key) > 200
+         OR p_idempotency_key !~ '^[A-Za-z0-9._:-]+
+      public.rinovyx_commission_policy_rates,
+      public.rinovyx_buyer_deposit_terms TO infinyx_platform_finance_executor;
+    GRANT SELECT (tenant_id, order_id, status) ON public.orders TO infinyx_platform_finance_executor;
+    GRANT SELECT (tenant_id, user_id, role) ON public.tenant_memberships TO infinyx_platform_finance_executor;
+    GRANT SELECT ON public.rinovyx_order_finance_snapshots,
+      public.rinovyx_order_finance_category_allocations,
+      public.rinovyx_order_deposit_submissions,
+      public.rinovyx_order_finance_events TO infinyx_platform_finance_executor;
+    GRANT INSERT ON public.rinovyx_order_finance_events TO infinyx_platform_finance_executor;
+    GRANT INSERT (event_id, event_type, outcome, correlation_id, actor_user_id,
+      tenant_id, resource_type, resource_id, reason_code, occurred_at)
+      ON public.security_audit_events TO infinyx_platform_finance_executor;
+
+    GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.guard_rinovyx_seller_authorization_mutation() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.reject_rinovyx_commission_policy_mutation() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.reject_rinovyx_buyer_terms_mutation() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.validate_rinovyx_order_finance_snapshot() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.reject_rinovyx_order_finance_snapshot_mutation() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.validate_rinovyx_order_finance_category_allocation() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.reject_rinovyx_order_finance_category_allocation_mutation() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.validate_rinovyx_order_finance_allocation_totals() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.validate_rinovyx_deposit_submission() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.reject_rinovyx_deposit_submission_mutation() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.validate_rinovyx_order_finance_event() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.reject_rinovyx_order_finance_event_mutation() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.platform_list_order_deposit_submissions(uuid) OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.record_rinovyx_seller_direct_balance_received(text, uuid, uuid, text) OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.platform_verify_order_deposit(uuid, uuid, text) OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.platform_reject_order_deposit(uuid, uuid, text) OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.platform_record_authorization_denial(uuid, text, text) OWNER TO infinyx_platform_finance_executor;
+    REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+
+    REVOKE ALL ON FUNCTION public.guard_rinovyx_seller_authorization_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.reject_rinovyx_commission_policy_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.reject_rinovyx_buyer_terms_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.validate_rinovyx_order_finance_snapshot() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.reject_rinovyx_order_finance_snapshot_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.validate_rinovyx_order_finance_category_allocation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.reject_rinovyx_order_finance_category_allocation_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.validate_rinovyx_order_finance_allocation_totals() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.validate_rinovyx_deposit_submission() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.reject_rinovyx_deposit_submission_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.validate_rinovyx_order_finance_event() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.reject_rinovyx_order_finance_event_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.platform_list_order_deposit_submissions(uuid) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.record_rinovyx_seller_direct_balance_received(text, uuid, uuid, text) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.platform_verify_order_deposit(uuid, uuid, text) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.platform_reject_order_deposit(uuid, uuid, text) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.platform_record_authorization_denial(uuid, text, text) FROM PUBLIC;
+
+    GRANT EXECUTE ON FUNCTION public.platform_list_order_deposit_submissions(uuid) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.record_rinovyx_seller_direct_balance_received(text, uuid, uuid, text) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.platform_verify_order_deposit(uuid, uuid, text) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.platform_reject_order_deposit(uuid, uuid, text) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.platform_record_authorization_denial(uuid, text, text) TO infinyx_app;
+
+    CREATE UNIQUE INDEX rinovyx_commission_setoff_once_per_order
+      ON rinovyx_order_finance_events(tenant_id, order_id)
+      WHERE event_type = 'seller_commission_setoff_recorded';
+    CREATE UNIQUE INDEX rinovyx_deposit_verified_once_per_order
+      ON rinovyx_order_finance_events(tenant_id, order_id)
+      WHERE event_type = 'deposit_manually_verified';
+    CREATE UNIQUE INDEX rinovyx_deposit_verified_bank_reference_unique
+      ON rinovyx_order_finance_events(evidence_reference)
+      WHERE event_type = 'deposit_manually_verified' AND evidence_reference IS NOT NULL;
+    CREATE INDEX rinovyx_order_finance_category_allocations_order_idx
+      ON rinovyx_order_finance_category_allocations(tenant_id, order_id, category_id);
+    CREATE INDEX rinovyx_order_finance_events_order_idx
+      ON rinovyx_order_finance_events(tenant_id, order_id, occurred_at, finance_event_id);
+    CREATE INDEX rinovyx_order_finance_events_submission_idx
+      ON rinovyx_order_finance_events(tenant_id, order_id, (metadata->>'depositSubmissionId'));
+    CREATE INDEX rinovyx_deposit_submissions_order_idx
+      ON rinovyx_order_deposit_submissions(tenant_id, order_id, submitted_at);
+  `);
+};
+
+exports.down = () => {
+  throw new Error(
+    'Migration 041 is forward-only: rolling back would remove immutable order finance snapshots, deposit evidence and financial audit events. Use a separately reviewed forward corrective migration.'
+  );
+};
+ THEN
+        RAISE EXCEPTION 'Invalid seller balance report idempotency key' USING ERRCODE = '22023';
+      END IF;
+      IF NOT EXISTS (
+        SELECT 1 FROM public.tenant_memberships m
+         WHERE m.tenant_id = p_tenant_id
+           AND m.user_id = p_actor_user_id::text
+           AND m.role IN ('owner','admin','manager','editor')
+      ) OR NOT EXISTS (
+        SELECT 1 FROM public.user_account_security s
+         WHERE s.user_id = p_actor_user_id AND s.status = 'active'
+      ) THEN
+        RETURN jsonb_build_object('kind', 'not_authorized');
+      END IF;
+
+      PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended('rinovyx-seller-direct-balance:' || p_tenant_id || ':' || p_order_id::text, 0)
+      );
+
+      SELECT o.status, f.seller_direct_balance_minor_units, f.currency_code
+        INTO order_row
+        FROM public.orders o
+        JOIN public.rinovyx_order_finance_snapshots f
+          ON f.tenant_id = o.tenant_id AND f.order_id = o.order_id
+       WHERE o.tenant_id = p_tenant_id AND o.order_id = p_order_id;
+      IF NOT FOUND THEN
+        RETURN jsonb_build_object('kind', 'not_found');
+      END IF;
+      IF order_row.status <> 'fulfilled' THEN
+        RETURN jsonb_build_object('kind', 'not_fulfilled');
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM public.rinovyx_order_finance_events e
+         WHERE e.tenant_id = p_tenant_id AND e.order_id = p_order_id
+           AND e.event_type = 'seller_direct_balance_reported_received'
+      ) THEN
+        RETURN jsonb_build_object('kind', 'already_reported');
+      END IF;
+
+      INSERT INTO public.rinovyx_order_finance_events
+        (finance_event_id, tenant_id, order_id, event_type, amount_minor_units,
+         currency_code, actor_user_id, evidence_reference, idempotency_key, metadata)
+      VALUES
+        (gen_random_uuid(), p_tenant_id, p_order_id, 'seller_direct_balance_reported_received',
+         order_row.seller_direct_balance_minor_units, order_row.currency_code,
+         p_actor_user_id, NULL, 'seller-direct-balance:' || p_idempotency_key,
+         jsonb_build_object('receiptStatus', 'seller_reported', 'reportedBySeller', true));
+
+      RETURN jsonb_build_object('kind', 'recorded', 'evidenceStatus', 'seller_reported');
+    END;
+    $function$;
+
     GRANT SELECT ON public.rinovyx_seller_commission_authorizations,
       public.rinovyx_commission_policy_rates,
       public.rinovyx_buyer_deposit_terms TO infinyx_platform_finance_executor;
