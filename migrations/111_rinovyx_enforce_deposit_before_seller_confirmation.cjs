@@ -30,7 +30,7 @@ exports.up = pgm => {
               AND event.order_id = NEW.order_id
               AND event.event_type IN (
                 'payment_reported', 'deposit_verified', 'reconciliation_exception',
-                'refund_initiated', 'refund_completed'
+                'refund_initiated', 'refund_completed', 'seller_rejected'
               )
             ORDER BY event.created_at DESC, event.event_id DESC
             LIMIT 1
