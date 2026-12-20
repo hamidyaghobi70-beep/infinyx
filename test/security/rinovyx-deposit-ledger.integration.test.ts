@@ -82,20 +82,29 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     }
   });
 
-  it("exposes the deposit order-intent function to the app but keeps seller contract publication closed", async () => {
+  it("exposes the deposit order and quote functions to the app but keeps seller contract publication closed", async () => {
     const fn = await admin.query<{
+      proname: string;
       security_definer: boolean;
       can_execute: boolean;
     }>(
-      `SELECT p.prosecdef AS security_definer,
+      `SELECT p.proname,
+              p.prosecdef AS security_definer,
               has_function_privilege($1, p.oid, 'EXECUTE') AS can_execute
          FROM pg_proc p
          JOIN pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname = 'public'
-          AND p.proname = 'rinovyx_submit_encrypted_deposit_order_intent'`,
+          AND p.proname IN (
+            'rinovyx_submit_encrypted_deposit_order_intent',
+            'rinovyx_quote_public_storefront_deposit'
+          )
+        ORDER BY p.proname`,
       [role]
     );
-    expect(fn.rows).toEqual([{ security_definer: true, can_execute: true }]);
+    expect(fn.rows).toEqual([
+      { proname: "rinovyx_quote_public_storefront_deposit", security_definer: true, can_execute: true },
+      { proname: "rinovyx_submit_encrypted_deposit_order_intent", security_definer: true, can_execute: true }
+    ]);
 
     const published = await admin.query<{ count: string }>(
       "SELECT count(*)::text AS count FROM public.rinovyx_deposit_contract_versions"
