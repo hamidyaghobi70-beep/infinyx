@@ -95,14 +95,43 @@
     nav.append(settingsLink);
   }
 
+  const depositTermsSection = create("section", "seller-deposit-terms");
+  depositTermsSection.id = "seller-deposit-terms";
+  depositTermsSection.setAttribute("aria-labelledby", "seller-deposit-terms-title");
+  const depositTermsHead = create("div", "section-head");
+  const depositTermsTitle = create("h2", "", "قرارداد همکاری و بیعانه");
+  depositTermsTitle.id = "seller-deposit-terms-title";
+  depositTermsHead.append(depositTermsTitle, create("span", "", "کمیسیون ثابت ۷٪ برای همه کالاها"));
+  const depositTermsPanel = create("article", "panel seller-deposit-terms-panel");
+  const depositTermsIntro = create("p", "panel-sub", "رینوویکس پنل فروشندگی، ویترین، زیرساخت سفارش و دستیار هوش مصنوعی بازاریابی را بدون اشتراک ماهانه در اختیار فروشنده می‌گذارد. در برابر این خدمات، کمیسیون ثابت ۷٪ از فروش موفق دریافت می‌شود.");
+  const depositTermsStatus = create("p", "form-status", "برای مشاهده نسخه قرارداد، ابتدا یک فروشگاه انتخاب کنید.");
+  depositTermsStatus.id = "seller-deposit-terms-status";
+  depositTermsStatus.setAttribute("role", "status");
+  const depositTermsBody = create("pre", "seller-deposit-terms-body", "");
+  depositTermsBody.id = "seller-deposit-terms-body";
+  const depositTermsAcceptance = create("div", "seller-deposit-terms-acceptance");
+  const depositTermsButton = create("button", "action-button", "پذیرش الکترونیکی قرارداد");
+  depositTermsButton.type = "button";
+  depositTermsButton.disabled = true;
+  const depositTermsGate = create("p", "mvp-hint", "ثبت پذیرش تا تکمیل احراز هویت معتبر، تأیید شماره همراه با OTP و انتشار نسخه حقوقی نهایی غیرفعال است. مشاهده این پیش‌نویس به معنی پذیرش قرارداد نیست.");
+  depositTermsAcceptance.append(depositTermsButton, depositTermsGate);
+  depositTermsPanel.append(depositTermsIntro, depositTermsStatus, depositTermsBody, depositTermsAcceptance);
+  depositTermsSection.append(depositTermsHead, depositTermsPanel);
+  const commissionSection = document.getElementById("commission-workflow");
+  if (commissionSection?.parentNode) commissionSection.insertAdjacentElement("afterend", depositTermsSection);
+  else if (main) main.append(depositTermsSection);
+  const depositTermsLink = create("a");
+  depositTermsLink.href = "#seller-deposit-terms";
+  depositTermsLink.append(create("span", "nav-icon", "٪"), document.createTextNode("قرارداد و بیعانه"));
   const groups = [
     { title: "نمای کلی", links: ["#overview"] },
     { title: "مدیریت فروشگاه", links: ["#storefront-management", "#product-workflow", "#order-workflow", "#customer-workflow", "#followup-workflow"] },
     { title: "رشد کسب‌وکار", links: ["#marketing-agent", "#growth-engine"] },
-    { title: "مالی", links: ["#commission-workflow"] },
+    { title: "مالی", links: ["#commission-workflow", "#seller-deposit-terms"] },
     { title: "حساب و دسترسی", links: ["#seller-account-settings"] }
   ];
   const existing = new Map(Array.from(nav.querySelectorAll("a[href^='#']")).map(link => [link.getAttribute("href"), link]));
+  existing.set("#seller-deposit-terms", depositTermsLink);
   for (const link of existing.values()) link.remove();
   for (const group of groups) {
     const links = group.links.map(href => existing.get(href)).filter(Boolean);
@@ -243,6 +272,24 @@
     }
 
     activeTenantId = tenantId;
+    depositTermsBody.textContent = "";
+    setStatus(depositTermsStatus, "در حال دریافت نسخه جاری قرارداد…");
+    void settingsRequest(tenantPath("/commission/policy")).then(result => {
+      if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
+      const policy = result?.policy;
+      if (!policy || typeof policy.termsText !== "string" || policy.version !== "rinovyx-flat-7-percent-v1") {
+        throw new Error("commission_policy_unavailable");
+      }
+      depositTermsBody.textContent = policy.termsText;
+      setStatus(depositTermsStatus, policy.acceptedAt
+        ? "پذیرش سیاست کمیسیون ۷٪ برای این فروشگاه ثبت شده است. پذیرش مستقل قرارداد بیعانه همچنان جداگانه لازم است."
+        : "نسخه ۷٪ بارگذاری شد؛ پذیرش سیاست کمیسیون و قرارداد بیعانه باید جداگانه ثبت شوند.");
+    }).catch(error => {
+      if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
+      setStatus(depositTermsStatus, error?.message === "session_required"
+        ? "برای مشاهده قرارداد، وارد حساب فروشندگی شوید."
+        : "نسخه جاری قرارداد دریافت نشد؛ بعداً دوباره تلاش کنید.", "error");
+    });
     const canManageSettings = hasWorkspaceCapability("canManageStoreSettings");
     const canReadMembers = hasWorkspaceCapability("canReadMembers");
     const canManageMembers = hasWorkspaceCapability("canManageMembers");
