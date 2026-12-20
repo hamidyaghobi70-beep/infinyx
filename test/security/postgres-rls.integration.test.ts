@@ -1825,12 +1825,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
       const orders = await adminPool.query<{ count: string }>(
         `SELECT count(*)::text AS count
-           FROM orders
-          WHERE tenant_id = $1 AND order_origin = 'storefront'
-            AND customer_id IN (
-              SELECT customer_id FROM customers
-               WHERE tenant_id = $1 AND source = 'website'
-            )`,
+           FROM rinovyx_public_storefront_order_intents
+          WHERE tenant_id = $1 AND idempotency_key LIKE 'public-intent-race-%'`,
         [tenantA]
       );
       expect(orders.rows[0]?.count).toBe("0");
