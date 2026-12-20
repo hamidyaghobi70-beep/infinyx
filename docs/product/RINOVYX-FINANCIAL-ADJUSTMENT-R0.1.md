@@ -1,3 +1,5 @@
+> **HISTORICAL TECHNICAL DESIGN — NOT THE CURRENT V1 REFUND WORKFLOW (2026-12-20).** This PR #152 artifact posts commission credits against legacy seller commission assessments; it does not initiate or verify buyer deposit refunds. Current V1 uses a buyer-paid refundable 7% deposit, with settlement held through the seller delivery notice and 2-hour buyer objection window. Full/partial returns, deposit refunds and commission reversals must follow separately versioned rules; do not infer pro-rata treatment from this document. See the current-model contract and canonical decision register.
+
 # RINOVYX Financial Adjustment Runtime R0.1
 
 - Document ID: RINOVYX-FINANCIAL-ADJUSTMENT-001
