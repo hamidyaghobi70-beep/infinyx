@@ -72,6 +72,7 @@ describe("RINOVYX two-hour delivery confirmation policy", () => {
 
   it("rejects invalid timestamps and invalid state transitions", () => {
     expect(() => createRinovyxDeliveryNoticeWindow(new Date(Number.NaN))).toThrow(TypeError);
+    expect(() => createRinovyxDeliveryNoticeWindow(new Date(8_640_000_000_000_000))).toThrow(RangeError);
     expect(() => decideRinovyxDeliveryBuyerResponse({
       state: "buyer_confirmed", action: "confirm_receipt",
       now: noticedAt, deadlineAt: new Date(window.deadlineAtEpochMs)
