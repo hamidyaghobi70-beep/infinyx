@@ -34,6 +34,23 @@ exports.up = pgm => {
         )
       );
 
+    -- Normalize supported legacy product taxonomy codes. Historical order-item
+    -- snapshots are deliberately not rewritten.
+    UPDATE public.products
+    SET category_code = CASE
+      WHEN category_code IN ('apparel', 'bags_shoes') THEN 'apparel_bags_shoes'
+      WHEN category_code = 'decor_handicrafts_art' THEN 'handicrafts_art'
+      WHEN category_code = 'cosmetics_personal_care' THEN 'beauty_personal_care'
+      WHEN category_code = 'home_kitchen' THEN 'home_kitchen_decor'
+      WHEN category_code = 'food_home_made' THEN 'food_grocery'
+      WHEN category_code = 'books_stationery_cultural' THEN 'books_stationery'
+      ELSE category_code
+    END
+    WHERE category_code IN (
+      'apparel', 'bags_shoes', 'decor_handicrafts_art', 'cosmetics_personal_care',
+      'home_kitchen', 'food_home_made', 'books_stationery_cultural'
+    );
+
     ALTER TABLE public.order_items
       DROP CONSTRAINT order_items_commission_category_check;
     ALTER TABLE public.order_items
