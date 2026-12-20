@@ -124,7 +124,7 @@ exports.up = pgm => pgm.sql(`
     ) VALUES (
       gen_random_uuid(), credential_row.tenant_id, credential_row.order_id,
       new_declaration_id, 'payment_reported',
-      'buyer-payment-reported:' || requested_idempotency_key,
+      'buyer-payment-reported:' || md5(credential_row.order_id::text || ':' || requested_idempotency_key),
       expected_amount, requested_destination_account_ref,
       requested_transfer_reference, 'buyer', now_at
     );
