@@ -479,7 +479,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           <form class="rina-chat-form" id="seller-assistant-form">
             <label class="wide" for="seller-assistant-input">سؤالت رو اینجا بنویس</label>
             <textarea id="seller-assistant-input" name="message" rows="3" maxlength="4000" required placeholder="مثلاً چطور محصول جدید اضافه کنم یا موجودی رو اصلاح کنم؟"></textarea>
-            <div class="rina-chat-actions"><span class="form-status" id="seller-assistant-status" role="status"></span><button class="action-button" id="seller-assistant-send" type="submit">بفرست</button></div>
+            <div class="rina-chat-actions"><span class="form-status" id="seller-assistant-status" role="status"></span><button class="action-button" id="seller-assistant-send" type="submit" disabled>بفرست</button></div>
           </form>
           <p class="mvp-hint">در نسخه اول، دستیار راهنمایی می‌کند و اطلاعات فروشگاه را می‌خواند؛ تغییر قیمت، موجودی، انتشار، سفارش یا اطلاعات مالی فقط از مسیرهای اصلی پنل و با تأیید خودت انجام می‌شود.</p>
         </article>
@@ -495,7 +495,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           <form class="rina-chat-form" id="rina-chat-form">
             <label class="wide" for="rina-chat-input">پیامت به رینا</label>
             <textarea id="rina-chat-input" name="message" rows="3" maxlength="4000" required placeholder="مثلاً برای معرفی این محصول در اینستاگرام چه پیشنهادی داری؟"></textarea>
-            <div class="rina-chat-actions"><span class="form-status" id="rina-chat-status" role="status"></span><button class="action-button" id="rina-chat-send" type="submit">ارسال به رینا</button></div>
+            <div class="rina-chat-actions"><span class="form-status" id="rina-chat-status" role="status"></span><button class="action-button" id="rina-chat-send" type="submit" disabled>ارسال به رینا</button></div>
           </form>
           <p class="mvp-hint">رینا فقط پیشنهاد و پیش‌نویس آماده می‌کند؛ انتشار، بفرست، تبلیغ پولی و تغییر قیمت یا موجودی خودکار انجام نمی‌شود. اگر موتور هوش مصنوعی امن و بدون هزینه فعال نباشد، رینا صادقانه اعلام می‌کند که فعلاً در دسترس نیست.</p>
         </article>
@@ -1196,6 +1196,8 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     $("followup-form").querySelector('button[type="submit"]').disabled=!selectedTenantId||!hasSelectedCapability("canManageFollowUps")||customers.length===0;
     $("order-submit").disabled=!selectedTenantId||!hasSelectedCapability("canCreateOrders")||!currencyReady||products.length===0;
     $("marketing-generate").disabled=!selectedTenantId||!hasSelectedCapability("canManageMarketing")||products.length===0;
+    $("seller-assistant-send").disabled=!selectedTenantId||!hasSelectedCapability("canReadMarketing");
+    $("rina-chat-send").disabled=!selectedTenantId||!hasSelectedCapability("canManageMarketing");
     $("currency-hint").textContent=currencyReady?"ارز فروشگاه: "+storeCurrencyCode+". دقت اعشاری مطابق استاندارد همان ارز کنترل می‌شود.":"برای ثبت محصول و سفارش، ابتدا باید ارز فروشگاه تعیین شود؛ ارز پیش‌فرض حدس زده نمی‌شود.";
   }
   async function bindCreateForm(formId,statusId,path,buildBody) {
