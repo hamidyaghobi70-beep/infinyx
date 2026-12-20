@@ -2,7 +2,7 @@
 
 # RINOVYX V1 — Three Product Areas and Assistant Boundaries
 
-Status: implementation contract for the V1 continuation. This document does not authorize provider credentials, paid usage, production deployment, migration execution, public activation, or merge.
+Status: SUPERSEDED — historical design only; not the current V1 implementation contract. This document does not authorize provider credentials, paid usage, production deployment, migration execution, public activation, or merge.
 
 ## Product structure
 
