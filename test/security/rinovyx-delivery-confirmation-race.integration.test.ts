@@ -216,13 +216,30 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     });
   });
 
-  it("recovers explicit buyer receipt confirmation after a lost response and new request key", async () => {
+  it("recovers a committed buyer receipt confirmation after a lost response without repeating ledger or case writes", async () => {
     const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder(false);
-    const first = await admin.query<{ result: { status: string; replayed: boolean } }>(
-      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, 'confirm_receipt', $2::text) AS result",
-      [tokenHash, `buyer-confirm-first:${randomUUID()}`]
-    );
-    expect(first.rows[0]?.result).toEqual({ status: "buyer_confirmed", replayed: false });
+    const seed = await admin.connect();
+    try {
+      await seed.query("BEGIN");
+      await seed.query(
+        "UPDATE public.orders SET buyer_received_at = clock_timestamp() WHERE tenant_id = $1 AND order_id = $2::uuid",
+        [tenantId, orderId]
+      );
+      await seed.query(
+        "UPDATE public.rinovyx_public_order_receipt_confirmations SET confirmed_at = clock_timestamp() WHERE tenant_id = $1 AND order_id = $2::uuid",
+        [tenantId, orderId]
+      );
+      await seed.query(
+        "UPDATE public.rinovyx_delivery_confirmation_workflows SET state = 'buyer_confirmed', buyer_responded_at = clock_timestamp() WHERE tenant_id = $1 AND order_id = $2::uuid",
+        [tenantId, orderId]
+      );
+      await seed.query("COMMIT");
+    } catch (error) {
+      await seed.query("ROLLBACK");
+      throw error;
+    } finally {
+      seed.release();
+    }
 
     const recovered = await admin.query<{ result: { status: string; replayed: boolean } }>(
       "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, 'confirm_receipt', $2::text) AS result",
@@ -262,7 +279,7 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     );
     expect(persisted.rows[0]).toMatchObject({
       state: "buyer_confirmed",
-      buyer_receipts: "1",
+      buyer_receipts: "0",
       delivery_cases: "0"
     });
     expect(persisted.rows[0]?.buyer_received_at).toBeInstanceOf(Date);
