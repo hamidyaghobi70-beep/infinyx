@@ -17,15 +17,32 @@ describe("RINOVYX append-only deposit ledger reducer", () => {
     expect(state.verifiedDepositMinorUnits).toBe("80000");
     expect(state.recognizedPlatformShareMinorUnits).toBe("0");
     expect(state.deliveredAt).toBeNull();
+    expect(state.buyerReceivedAt).toBeNull();
   });
 
-  it("recognizes the platform share only after delivery", () => {
+  it("recognizes the platform share only after delivery and buyer receipt confirmation", () => {
     const events: RinovyxDepositLedgerEvent[] = [
       verified,
       { type: "order_delivered", eventId: "e2", idempotencyKey: "i2", orderId: "o1", occurredAt: "2026-12-20T11:00:00.000Z" },
-      { type: "platform_share_recognized", eventId: "e3", idempotencyKey: "i3", orderId: "o1", amountMinorUnits: "80000", occurredAt: "2026-12-20T11:01:00.000Z" }
+      { type: "buyer_receipt_confirmed", eventId: "e3", idempotencyKey: "i3", orderId: "o1", occurredAt: "2026-12-20T11:00:30.000Z" },
+      { type: "platform_share_recognized", eventId: "e4", idempotencyKey: "i4", orderId: "o1", amountMinorUnits: "80000", occurredAt: "2026-12-20T11:01:00.000Z" }
     ];
     expect(reduceRinovyxDepositLedger("o1", events).recognizedPlatformShareMinorUnits).toBe("80000");
+  });
+
+  it("does not recognize commission after delivery until the buyer confirms receipt", () => {
+    const delivered: RinovyxDepositLedgerEvent[] = [
+      verified,
+      { type: "order_delivered", eventId: "e2", idempotencyKey: "i2", orderId: "o1", occurredAt: "2026-12-20T11:00:00.000Z" }
+    ];
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      ...delivered,
+      { type: "platform_share_recognized", eventId: "e3", idempotencyKey: "i3", orderId: "o1", amountMinorUnits: "80000", occurredAt: "2026-12-20T11:01:00.000Z" }
+    ])).toThrow(new RinovyxDepositLedgerError("platform_share_before_buyer_receipt"));
+    expect(reduceRinovyxDepositLedger("o1", [
+      ...delivered,
+      { type: "buyer_receipt_confirmed", eventId: "e3", idempotencyKey: "i3", orderId: "o1", occurredAt: "2026-12-20T11:00:30.000Z" }
+    ]).buyerReceivedAt).toBe("2026-12-20T11:00:30.000Z");
   });
 
   it("requires an initiated refund and matches its reference and amount", () => {
@@ -61,9 +78,10 @@ describe("RINOVYX append-only deposit ledger reducer", () => {
     const events: RinovyxDepositLedgerEvent[] = [
       verified,
       { type: "order_delivered", eventId: "e2", idempotencyKey: "i2", orderId: "o1", occurredAt: "2026-12-20T11:00:00.000Z" },
-      { type: "platform_share_recognized", eventId: "e3", idempotencyKey: "i3", orderId: "o1", amountMinorUnits: "80000", occurredAt: "2026-12-20T11:01:00.000Z" },
-      { type: "refund_initiated", eventId: "e4", idempotencyKey: "i4", orderId: "o1", amountMinorUnits: "20000", refundReference: "r2", occurredAt: "2026-12-20T12:00:00.000Z" },
-      { type: "refund_completed", eventId: "e5", idempotencyKey: "i5", orderId: "o1", amountMinorUnits: "20000", refundReference: "r2", occurredAt: "2026-12-20T12:10:00.000Z" }
+      { type: "buyer_receipt_confirmed", eventId: "e3", idempotencyKey: "i3", orderId: "o1", occurredAt: "2026-12-20T11:00:30.000Z" },
+      { type: "platform_share_recognized", eventId: "e4", idempotencyKey: "i4", orderId: "o1", amountMinorUnits: "80000", occurredAt: "2026-12-20T11:01:00.000Z" },
+      { type: "refund_initiated", eventId: "e5", idempotencyKey: "i5", orderId: "o1", amountMinorUnits: "20000", refundReference: "r2", occurredAt: "2026-12-20T12:00:00.000Z" },
+      { type: "refund_completed", eventId: "e6", idempotencyKey: "i6", orderId: "o1", amountMinorUnits: "20000", refundReference: "r2", occurredAt: "2026-12-20T12:10:00.000Z" }
     ];
     expect(reduceRinovyxDepositLedger("o1", events).recognizedPlatformShareMinorUnits).toBe("60000");
   });
