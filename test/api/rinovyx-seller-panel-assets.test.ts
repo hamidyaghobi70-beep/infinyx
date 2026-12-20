@@ -107,21 +107,24 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).not.toContain('value="tools_equipment_parts"');
   });
 
-  it("exposes Rina as the V1 marketing assistant and submits drafts with a seller goal and an idempotency key", async () => {
+  it("exposes Rina as the V1 marketing assistant with chat and product-copy tools", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
     expect(page.text).toContain("رینا؛ دستیار بازاریابی محصول");
-    expect(page.text).toContain('name="sellerGoal"');
-    expect(page.text).toContain('value="awareness"');
-    expect(page.text).toContain('value="consideration"');
-    expect(page.text).toContain('value="purchase_intent"');
-    expect(page.text).toContain('headers["Idempotency-Key"] = idempotencyKey');
+    expect(page.text).toContain('id="rina-chat-form"');
+    expect(page.text).toContain('id="rina-chat-input"');
+    expect(page.text).toContain('id="marketing-agent-form"');
+    expect(page.text).toContain('name="productId"');
+    expect(page.text).toContain('name="channel"');
+    expect(page.text).toContain('id="marketing-generate"');
+    expect(page.text).toContain('api("/marketing/agent/conversation?tenantId="');
+    expect(page.text).toContain('api("/marketing/agent/draft?tenantId="');
     expect(page.text).toContain("globalThis.crypto.randomUUID()");
     expect(page.text).toContain("pendingMarketingRequest.fingerprint");
     expect(page.text).toContain("activeMarketingRequest");
     expect(page.text).toContain("pendingMarketingRequest===activeMarketingRequest");
     expect(page.text).toContain("const currentFormData=new FormData(form)");
     expect(page.text).toContain("currentFingerprint!==requestFingerprint");
-    expect(page.text).toContain("مشخصات محصول یا هدف تغییر کرد");
+    expect(page.text).toContain("مشخصات محصول یا کانال تغییر کرد");
   });
 });
