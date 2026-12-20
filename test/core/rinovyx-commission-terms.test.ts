@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   RINOVYX_COMMISSION_POLICY_V3_TERMS,
   RINOVYX_COMMISSION_POLICY_V3_TERMS_DIGEST,
-  RINOVYX_COMMISSION_POLICY_V3_VERSION
+  RINOVYX_COMMISSION_POLICY_V3_VERSION,
+  RINOVYX_COMMISSION_POLICY_V4_TERMS,
+  RINOVYX_COMMISSION_POLICY_V4_TERMS_DIGEST,
+  RINOVYX_COMMISSION_POLICY_V4_VERSION
 } from "../../src/core/rinovyx-commission-terms.js";
 
 describe("RINOVYX direct-settlement V1 commission policy", () => {
@@ -29,5 +32,24 @@ describe("RINOVYX direct-settlement V1 commission policy", () => {
     for (const rate of ["۱۱٫۹٪", "۱۰٫۹٪", "۸٫۹٪", "۸٫۵٪", "۷٫۵٪", "۷٪", "۵٫۹٪", "۶٫۵٪"]) {
       expect(RINOVYX_COMMISSION_POLICY_V3_TERMS).toContain(rate);
     }
+  });
+});
+
+describe("RINOVYX V1 flat 7% deposit commission policy", () => {
+  it("binds the exact flat-rate seller terms to their SHA-256 fingerprint", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V4_VERSION).toBe("rinovyx-flat-7-percent-v1");
+    expect(RINOVYX_COMMISSION_POLICY_V4_TERMS_DIGEST).toBe(
+      createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V4_TERMS, "utf8").digest("hex")
+    );
+    expect(RINOVYX_COMMISSION_POLICY_V4_TERMS_DIGEST).toBe(
+      "d3721f1a85762b9dff8a14e7991d0f5d36b12b6a3b32710e6a9ea8584e297634"
+    );
+  });
+
+  it("sets one 7% rate for every seller and product category", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V4_TERMS).toContain("تمام فروشندگان، تمام کالاها و تمام دسته‌بندی‌ها دقیقاً ۷٪");
+    expect(RINOVYX_COMMISSION_POLICY_V4_TERMS).toContain("هزینه ارسال و مالیات جداگانه جزو مبلغ مبنا نیستند");
+    expect(RINOVYX_COMMISSION_POLICY_V4_TERMS).toContain("کل همان بیعانه به‌عنوان تسویه کمیسیون ۷٪");
+    expect(RINOVYX_COMMISSION_POLICY_V4_TERMS).toContain("کل بیعانه به خریدار بازگردانده می‌شود");
   });
 });
