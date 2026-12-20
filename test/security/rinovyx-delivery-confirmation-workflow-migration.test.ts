@@ -40,6 +40,7 @@ describe("RINOVYX persisted delivery confirmation workflow migration 116", () =>
     expect(sql).toContain("requested_action = 'object_delivery'");
     expect(sql).toContain("late_objection");
     expect(sql).toContain("rinovyx_submit_buyer_order_case");
+    expect(sql).toContain("set_config('app.tenant_id', token_row.tenant_id, true)");
   });
 
   it("never fabricates buyer consent during auto-confirmation and blocks storefront share release", () => {
