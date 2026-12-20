@@ -74,7 +74,8 @@ async function markNotificationRead(id,button){
     button.disabled=false;
   }finally{notificationBusy=false}
 }
-\nfunction node(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=String(value);return n}
+
+function node(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=String(value);return n}
 function setStatus(id,value,kind=""){const n=$(id);n.textContent=value;n.dataset.kind=kind}
 function label(value){const key=String(value??"");return labels[key]||key||"—"}
 function date(value){if(!value)return"—";const d=new Date(value);return Number.isNaN(d.getTime())?"—":new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short",timeZone:"UTC"}).format(d)}
