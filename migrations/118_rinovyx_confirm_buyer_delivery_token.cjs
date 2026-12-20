@@ -72,7 +72,7 @@ exports.up = pgm => pgm.sql(`
     IF FOUND THEN
       IF prior_event.order_id <> token_row.order_id
          OR (requested_action = 'confirm_receipt' AND prior_event.status NOT IN ('buyer_confirmed','auto_confirmed'))
-         OR (requested_action = 'object_delivery' AND prior_event.status NOT IN ('buyer_objection','late_objection')) THEN
+         OR (requested_action = 'object_delivery' AND prior_event.status NOT IN ('objection_open','late_objection')) THEN
         RAISE EXCEPTION 'Buyer response idempotency key was reused' USING ERRCODE = '23505';
       END IF;
       RETURN jsonb_build_object('status',prior_event.status,'replayed',true);
