@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { RINOVYX_COMMISSION_POLICY_V3_TERMS, RINOVYX_COMMISSION_POLICY_V3_TERMS_DIGEST, RINOVYX_COMMISSION_POLICY_V3_VERSION } from "../core/rinovyx-commission-terms.js";
+import { RINOVYX_COMMISSION_POLICY_V4_TERMS, RINOVYX_COMMISSION_POLICY_V4_TERMS_DIGEST, RINOVYX_COMMISSION_POLICY_V4_VERSION } from "../core/rinovyx-commission-terms.js";
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
@@ -120,7 +120,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       }
     }).then(result => {
       if (!result) { response.status(404).json({ error: "commission_policy_unavailable" }); return; }
-      if (result.policy.terms_digest !== RINOVYX_COMMISSION_POLICY_V3_TERMS_DIGEST) {
+      if (result.policy.terms_digest !== RINOVYX_COMMISSION_POLICY_V4_TERMS_DIGEST) {
         response.status(409).json({ error: "commission_policy_terms_digest_mismatch" }); return;
       }
       response.status(200).json({
@@ -131,7 +131,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           effectiveAt: result.policy.effective_at instanceof Date
             ? result.policy.effective_at.toISOString() : new Date(result.policy.effective_at).toISOString(),
           basis: "کمیسیون از قیمت ثبت‌شده کالا پیش از تخفیف فروشگاه محاسبه می‌شود؛ تخفیف فروشگاه نرخ یا مبلغ مبنای کمیسیون را کاهش نمی‌دهد. مالیات و هزینه ارسال جداگانه در مبنا نیستند.",
-          termsText: RINOVYX_COMMISSION_POLICY_V3_TERMS,
+          termsText: RINOVYX_COMMISSION_POLICY_V4_TERMS,
           rates: result.rates.map(item => ({ categoryCode: item.category_code, ratePercent: item.rate_bps / 100 })),
           acceptedAt: result.acceptance === null ? null :
             result.acceptance.accepted_at instanceof Date
@@ -149,8 +149,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     if (!tenantId) return;
     const body = bodyObject(request);
     if (!body || Object.keys(body).length !== 2 ||
-        body.policyVersion !== RINOVYX_COMMISSION_POLICY_V3_VERSION ||
-        body.termsDigest !== RINOVYX_COMMISSION_POLICY_V3_TERMS_DIGEST ||
+        body.policyVersion !== RINOVYX_COMMISSION_POLICY_V4_VERSION ||
+        body.termsDigest !== RINOVYX_COMMISSION_POLICY_V4_TERMS_DIGEST ||
         typeof body.termsDigest !== "string" || !/^[a-f0-9]{64}$/u.test(body.termsDigest) ||
         !UUID.test(principal.userId)) {
       response.status(400).json({ error: "invalid_commission_policy_acceptance" });
