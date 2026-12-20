@@ -205,6 +205,7 @@ exports.up = pgm => pgm.sql(\`
     prior_event record;
   BEGIN
     IF requested_token_hash IS NULL OR octet_length(requested_token_hash) <> 32
+       OR requested_action IS NULL
        OR requested_action NOT IN ('confirm_receipt','object_delivery')
        OR requested_idempotency_key IS NULL
        OR requested_idempotency_key !~ '^[A-Za-z0-9._:-]{16,96}$' THEN
@@ -242,7 +243,8 @@ exports.up = pgm => pgm.sql(\`
      WHERE tenant_id = token_row.tenant_id
        AND idempotency_key = requested_idempotency_key;
     IF FOUND THEN
-      IF prior_event.order_id <> token_row.order_id THEN
+      IF prior_event.order_id <> token_row.order_id
+         OR prior_event.status NOT IN ('buyer_confirmed','buyer_objection','auto_confirmed','late_objection') THEN
         RAISE EXCEPTION 'Buyer response idempotency key was reused' USING ERRCODE = '23505';
       END IF;
       RETURN jsonb_build_object('status',prior_event.status,'replayed',true);
