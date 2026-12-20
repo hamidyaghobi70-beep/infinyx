@@ -27,6 +27,8 @@ export type RinovyxDepositOrderEvent =
   | "payment_reported"
   | "payment_verified"
   | "payment_verification_failed"
+  | "payment_verified_after_reconciliation"
+  | "payment_reconciliation_cleared_unpaid"
   | "seller_accepted"
   | "seller_rejected"
   | "preparation_started"
@@ -69,6 +71,16 @@ export function transitionRinovyxDepositOrder(
     case "payment_verification_failed":
       if (orderStatus === "awaiting_deposit_verification" && paymentStatus === "payment_reported") {
         return { orderStatus, paymentStatus: "reconciliation_exception" };
+      }
+      break;
+    case "payment_verified_after_reconciliation":
+      if (orderStatus === "awaiting_deposit_verification" && paymentStatus === "reconciliation_exception") {
+        return { orderStatus: "confirmed", paymentStatus: "deposit_verified" };
+      }
+      break;
+    case "payment_reconciliation_cleared_unpaid":
+      if (orderStatus === "awaiting_deposit_verification" && paymentStatus === "reconciliation_exception") {
+        return { orderStatus, paymentStatus: "deposit_due" };
       }
       break;
     case "seller_accepted":
