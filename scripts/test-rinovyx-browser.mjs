@@ -1260,6 +1260,7 @@ try {
     const catalogueRequests = [];
     const buyerRequests = [];
     const productId = "00000000-0000-4000-8000-000000000002";
+    await page.route("**/api/public/marketplace/config", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ baseDomain: "rinovyx.test" }) }));
     await page.route("**/api/public/marketplace/catalogue**", async route => {
       catalogueRequests.push({ url: route.request().url(), headers: route.request().headers() });
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
@@ -1294,6 +1295,10 @@ try {
     assert.equal(await page.locator("#marketplace-products").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length), 1,
       "mobile marketplace must keep one product per feed row");
     assert.equal(catalogueRequests.length, 1);
+    assert.equal(await page.locator("#marketplace-products .product").first().locator("a.more").getAttribute("href"),
+      "https://atelier.rinovyx.test/products/" + productId, "product discovery must use the configured marketplace domain");
+    assert.equal(await page.locator("#marketplace-shops .shop").first().getAttribute("href"),
+      "https://atelier.rinovyx.test", "shop discovery must use the configured marketplace domain");
     assert.equal(new URL(catalogueRequests[0].url).searchParams.get("limit"), "12");
     assert.equal(await page.locator("html").getAttribute("lang"), "fa");
     assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
@@ -1303,6 +1308,8 @@ try {
     assert.equal(buyerRequests.length, 1);
     assert.equal(buyerRequests[0].method, "POST");
     assert.equal(buyerRequests[0].body.message, "یک شمع معطر می‌خوام");
+    assert.equal(await page.locator("#buyer-chat-products a.more").getAttribute("href"),
+      "https://atelier.rinovyx.test/products/" + productId, "buyer-assistant recommendations must use the configured marketplace domain");
     assert.equal(Object.hasOwn(buyerRequests[0].body, "tenantId"), false,
       "buyer assistant requests must not accept or send a tenant selector");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -1339,6 +1346,7 @@ try {
       categoryCode: "handicrafts_art", priceMinorUnits: "1000",
       currencyCode: "EUR", currencyMinorUnitExponent: 2
     });
+    await page.route("**/api/public/marketplace/config", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ baseDomain: "rinovyx.test" }) }));
     await page.route("**/api/public/marketplace/catalogue**", async route => {
       const url = new URL(route.request().url());
       const offset = Number(url.searchParams.get("offset") ?? "0");
@@ -1358,7 +1366,7 @@ try {
     await page.waitForFunction(() => document.querySelectorAll("#marketplace-shops .shop").length === 3);
     assert.deepEqual(catalogueOffsets, [0, 12], "browser pagination must request the first and second product pages exactly once");
     assert.deepEqual(await page.locator("#marketplace-shops .shop").evaluateAll(links => links.map(link => link.getAttribute("href"))), [
-      "https://seller-a.rinovyx.ir", "https://seller-b.rinovyx.ir", "https://seller-c.rinovyx.ir"
+      "https://seller-a.rinovyx.test", "https://seller-b.rinovyx.test", "https://seller-c.rinovyx.test"
     ], "shops from the first page must remain visible and duplicate shops must not be repeated");
     await context.close();
   }
