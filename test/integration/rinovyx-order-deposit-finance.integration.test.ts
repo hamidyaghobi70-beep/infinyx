@@ -292,13 +292,14 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
       .post(`/finance/order-deposit-submissions/${submissionId}/verify`)
       .send({ bankTransactionReference: "BANK-STATEMENT-ROW-987" });
     expect(verified.status).toBe(200);
-    expect(verified.body).toMatchObject({ verified: true, idempotent: false, orderId });
+    expect(verified.body).toMatchObject({ verified: true, idempotent: false, orderId, commissionSetoffRecorded: true });
 
     const retry = await request(financeApp)
       .post(`/finance/order-deposit-submissions/${submissionId}/verify`)
       .send({ bankTransactionReference: "BANK-STATEMENT-ROW-987" });
     expect(retry.status).toBe(200);
     expect(retry.body.idempotent).toBe(true);
+    expect(retry.body.commissionSetoffRecorded).toBe(true);
 
     const duplicateReference = await request(financeApp)
       .post(`/finance/order-deposit-submissions/${duplicateSubmissionId}/verify`)
@@ -336,7 +337,7 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
       [tenantId, orderId]
     );
-    expect(events.rows).toHaveLength(2);
+    expect(events.rows).toHaveLength(3);
     const verifiedEvent = events.rows.find(event => event.event_type === "deposit_manually_verified");
     const rejectedEvent = events.rows.find(event => event.event_type === "deposit_manually_rejected");
     expect(verifiedEvent).toMatchObject({
@@ -356,6 +357,19 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
       depositSubmissionId: duplicateSubmissionId,
       reason: "Duplicate deposit evidence after the order deposit was verified"
     });
-    expect(events.rows.some(event => event.event_type === "seller_commission_setoff_recorded")).toBe(false);
+    const setoffEvent = events.rows.find(event => event.event_type === "seller_commission_setoff_recorded");
+    expect(setoffEvent).toMatchObject({
+      amount_minor_units: "1000",
+      actor_user_id: financeUserId
+    });
+    expect(setoffEvent?.metadata).toMatchObject({
+      depositSubmissionId: submissionId,
+      sellerAuthorizationId: "seller-agreement-001",
+      sellerAuthorizationVersion: "v1",
+      commissionPolicyVersion: "category-policy-v1",
+      categoryId: "home_goods",
+      commissionRateBps: 1000,
+      commissionBasisMinorUnits: "10000"
+    });
   });
 });
