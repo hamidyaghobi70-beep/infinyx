@@ -282,7 +282,7 @@
       }
       depositTermsBody.textContent = policy.termsText;
       setStatus(depositTermsStatus, policy.acceptedAt
-        ? "پذیرش سیاست کمیسیون ۷٪ برای این فروشگاه ثبت شده است. پذیرش مستقل قرارداد کارمزد خدمات همچنان جداگانه لازم است."
+        ? "پذیرش سیاست کارمزد خدمات ۷٪ برای این فروشگاه ثبت شده است. پذیرش مستقل قرارداد کارمزد خدمات همچنان جداگانه لازم است."
         : "نسخه ۷٪ بارگذاری شد؛ پذیرش سیاست کارمزد خدمات و قرارداد همکاری باید جداگانه ثبت شوند.");
     }).catch(error => {
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
