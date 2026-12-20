@@ -9,7 +9,7 @@
   var pagination=document.getElementById("marketplace-pagination");
   if(!form||!input||!products||!shops||!status||!categories||!pagination)return;
   var timer=null,requestNumber=0,offset=0,limit=12,selectedCategory="",loading=false,activeController=null;
-  var total=0;
+  var total=0,renderedStores=new Set();
   var feedObserver=typeof IntersectionObserver==="function"?new IntersectionObserver(function(entries){
     if(entries.some(function(entry){return entry.isIntersecting;})&&!loading&&offset+limit<total){offset+=limit;load(true);}
   },{rootMargin:"900px 0px"}):null;
@@ -67,8 +67,11 @@
     pagination.hidden=offset+limit>=total;
   }
   function render(data,append){
-    if(!append)products.replaceChildren();
-    shops.replaceChildren();
+    if(!append){
+      products.replaceChildren();
+      shops.replaceChildren();
+      renderedStores.clear();
+    }
     total=Number.isSafeInteger(data.total)&&data.total>=0?data.total:0;
     renderCategories(data.categories);
     var stores=new Map();
@@ -104,7 +107,10 @@
         body.appendChild(link);
       }
       card.appendChild(photo);card.appendChild(body);products.appendChild(card);
-      if(item.storeSlug&&!stores.has(item.storeSlug))stores.set(item.storeSlug,item.storeName||"فروشگاه");
+      if(validStore&&!renderedStores.has(item.storeSlug)){
+        renderedStores.add(item.storeSlug);
+        stores.set(item.storeSlug,item.storeName||"فروشگاه");
+      }
     });
     if(!append&&(!data.items||data.items.length===0))products.appendChild(node("p","store","هنوز جنسی برای نمایش نداریم؛ یه وقت دیگه هم سر بزن!"));
     stores.forEach(function(name,slug){
@@ -117,7 +123,7 @@
       label.appendChild(node("small","","یه فروشگاه از بازارچه"));
       card.appendChild(label);shops.appendChild(card);
     });
-    if(stores.size===0)shops.appendChild(node("p","store","به‌زودی فروشگاه‌های بیشتری اینجا می‌بینی."));
+    if(!append&&renderedStores.size===0)shops.appendChild(node("p","store","به‌زودی فروشگاه‌های بیشتری اینجا می‌بینی."));
     var received=Array.isArray(data.items)?data.items.length:0;
     status.textContent=total?"تا الان "+Math.min(offset+received,total)+" تا از "+total+" محصول بازارچه رو دیدی":"";
     renderPagination();
