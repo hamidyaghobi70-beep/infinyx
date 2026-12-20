@@ -5,7 +5,7 @@ exports.shorthands = undefined;
  * processing. Auto-confirmation is operational only: it never impersonates a
  * buyer or satisfies the buyer_receipt_confirmed ledger prerequisite.
  */
-exports.up = pgm => pgm.sql(\`
+exports.up = pgm => pgm.sql(`
   CREATE TABLE public.rinovyx_delivery_confirmation_workflows (
     tenant_id text NOT NULL,
     order_id uuid NOT NULL,
@@ -445,7 +445,7 @@ exports.up = pgm => pgm.sql(\`
 
   COMMENT ON TABLE public.rinovyx_delivery_confirmation_workflows IS
     'Persisted two-hour buyer response workflow. Auto-confirmation is operational only and never substitutes for explicit buyer confirmation.';
-\`);
+`);
 
 exports.down = () => {
   throw new Error('Migration 116 is forward-only to preserve delivery notices, buyer objections, and financial control evidence.');
