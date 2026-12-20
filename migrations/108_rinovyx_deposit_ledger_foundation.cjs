@@ -677,9 +677,9 @@ exports.up = pgm => {
     GRANT SELECT, INSERT ON public.rinovyx_deposit_order_snapshots TO infinyx_app;
     GRANT SELECT, INSERT ON public.rinovyx_deposit_order_item_snapshots TO infinyx_app;
     GRANT SELECT, INSERT ON public.rinovyx_deposit_payment_declarations TO infinyx_app;
-    GRANT SELECT, INSERT ON public.rinovyx_deposit_ledger_events TO infinyx_app;
+    GRANT SELECT ON public.rinovyx_deposit_ledger_events TO infinyx_app;
 
-    REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
       ON public.rinovyx_deposit_order_snapshots FROM infinyx_app;
     REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
       ON public.rinovyx_deposit_order_item_snapshots FROM infinyx_app;
@@ -687,6 +687,9 @@ exports.up = pgm => {
       ON public.rinovyx_deposit_payment_declarations FROM infinyx_app;
     REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
       ON public.rinovyx_deposit_ledger_events FROM infinyx_app;
+
+    COMMENT ON TABLE public.rinovyx_deposit_ledger_events IS
+      'Append-only deposit evidence. Direct application INSERT is intentionally revoked so buyer-facing application sessions cannot fabricate bank verification; narrowly authorized append functions must be added before live payment verification is enabled.';
 
     REVOKE ALL ON FUNCTION public.validate_rinovyx_deposit_order_snapshot() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.reject_rinovyx_deposit_snapshot_mutation() FROM PUBLIC;
