@@ -291,6 +291,10 @@ exports.up = pgm => pgm.sql(`
       RETURN jsonb_build_object('status','delivery_notice_not_recorded');
     END IF;
 
+    -- The public buyer endpoint has no authenticated tenant transaction.
+    -- Bind ledger trigger validation to the tenant proven by the bearer token.
+    PERFORM set_config('app.tenant_id', token_row.tenant_id, true);
+
     IF workflow_row.state = 'awaiting_buyer' AND now_at >= workflow_row.deadline_at THEN
       response_window_elapsed := true;
       IF requested_action = 'object_delivery' THEN
