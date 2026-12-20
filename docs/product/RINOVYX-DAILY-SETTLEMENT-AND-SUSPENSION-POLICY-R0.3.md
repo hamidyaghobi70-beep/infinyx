@@ -1,3 +1,11 @@
+# SUPERSEDED — RINOVYX Daily Commission Collection and Manual Finance Review Policy
+
+This document is retained as historical revision R0.3 only. It is superseded by **RINOVYX V1 Manual Payment, Commission and Seller Settlement Policy R0.4**.
+
+Do not use R0.3 as the controlling V1 payment-flow specification. In particular, its earlier assumption that the seller receives the buyer's payment directly is no longer the Founder-directed V1 operating design. R0.4 defines the manual receiving-account, manual verification, segregated ledger and manual seller-settlement model.
+
+Historical content below is retained for audit/history and is not an authorization for financial execution.
+
 # RINOVYX — Daily Commission Collection and Manual Finance Review Policy
 
 - Document ID: RINOVYX-SETTLEMENT-POLICY-001
