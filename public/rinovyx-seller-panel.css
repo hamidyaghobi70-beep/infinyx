@@ -340,3 +340,22 @@ body{background:radial-gradient(ellipse at 92% -10%,rgba(135,76,255,.34),transpa
 input:focus,select:focus,textarea:focus{border-color:#16dcf5!important;box-shadow:0 0 0 3px rgba(22,220,245,.13)!important}
 .form-status[data-kind="success"]{color:#75efbd!important}.form-status[data-kind="error"]{color:#ff8e9c!important}
 @media(max-width:760px){.sidebar{background:linear-gradient(100deg,rgba(24,12,58,.98),rgba(9,22,55,.98));box-shadow:0 8px 26px rgba(4,0,24,.22)}.brand .logo img{width:40px;height:40px}.seller-nav-group a.active{box-shadow:inset 0 -2px #ff4fb8}}
+
+
+/* RINOVYX V1 — seller commission and deposit agreement */
+.seller-deposit-terms{scroll-margin-top:96px}
+.seller-deposit-terms-panel{display:grid;gap:14px}
+.seller-deposit-terms-body{
+  display:block;max-height:620px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;
+  padding:18px;border:1px solid rgba(22,220,245,.22);border-radius:13px;
+  background:rgba(9,7,35,.66);color:#f7f0ff;font:inherit;font-size:12px;line-height:2.05;
+}
+.seller-deposit-terms-acceptance{
+  display:grid;gap:9px;padding-top:13px;border-top:1px solid rgba(190,155,255,.2);
+}
+.seller-deposit-terms-acceptance .action-button{justify-self:start}
+.seller-deposit-terms-acceptance .action-button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:640px){
+  .seller-deposit-terms-body{max-height:480px;padding:13px;font-size:11px}
+  .seller-deposit-terms-acceptance .action-button{width:100%}
+}
