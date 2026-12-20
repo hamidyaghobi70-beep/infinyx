@@ -150,8 +150,8 @@
   const receivingPanel = create("article", "panel");
   receivingPanel.append(create("p", "panel-sub",
     "در نسخه اول، خریدار ۷٪ بیعانه را به رینوویکس می‌پردازد و ۹۳٪ باقی‌مانده را مستقیماً هنگام تحویل به فروشنده پرداخت می‌کند. این بخش فقط روش دریافت مستقیم فروشنده را ثبت می‌کند؛ کیف پول یا انتقال بانکی خودکار وجود ندارد."));
-  const receivingForm = create("form", "mvp-form");
-  receivingForm.id = "seller-receiving-details-form";
+  const receivingSettingsForm = create("form", "mvp-form");
+  receivingSettingsForm.id = "seller-receiving-details-form";
   const methodLabel = create("label", "", "روش دریافت");
   const methodSelect = create("select");
   methodSelect.name = "method";
@@ -194,8 +194,8 @@
   receivingStatus.id = "seller-receiving-details-status";
   receivingStatus.setAttribute("role", "status");
   receivingActions.append(receivingSave, receivingStatus);
-  receivingForm.append(methodLabel, holderLabel, cardLabel, ibanLabel, receivingHint, receivingActions);
-  receivingPanel.append(receivingForm);
+  receivingSettingsForm.append(methodLabel, holderLabel, cardLabel, ibanLabel, receivingHint, receivingActions);
+  receivingPanel.append(receivingSettingsForm);
   receivingSection.append(receivingHead, receivingPanel);
   const termsSection = document.getElementById("seller-deposit-terms");
   if (termsSection?.parentNode) termsSection.insertAdjacentElement("afterend", receivingSection);
