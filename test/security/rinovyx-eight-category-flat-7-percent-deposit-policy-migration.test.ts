@@ -28,6 +28,25 @@ describe("RINOVYX eight-category flat 7% deposit policy migration", () => {
     expect(migration).not.toMatch(/'rinovyx-flat-7-percent-eight-categories-v1', '[a-z_]+', (?!700)\d+/);
   });
 
+  it("maps supported legacy product categories without rewriting historical orders", () => {
+    expect(migration).toContain("UPDATE public.products");
+    for (const [legacy, canonical] of [
+      ["apparel", "apparel_bags_shoes"],
+      ["bags_shoes", "apparel_bags_shoes"],
+      ["decor_handicrafts_art", "handicrafts_art"],
+      ["cosmetics_personal_care", "beauty_personal_care"],
+      ["home_kitchen", "home_kitchen_decor"],
+      ["food_home_made", "food_grocery"],
+      ["books_stationery_cultural", "books_stationery"]
+    ]) {
+      expect(migration).toContain(`WHEN category_code = '${legacy}' THEN '${canonical}'`);
+    }
+    expect(migration).toContain("'furniture_large_appliances'");
+    expect(migration).toContain("'tools_equipment_parts'");
+    expect(migration).toContain("'mobile_computer_electronics'");
+    expect(migration).not.toMatch(/UPDATE public\\.order_items|DELETE FROM public\\.order_items/);
+  });
+
   it("keeps historical policy and order-item category codes compatible", () => {
     expect(migration).toContain("ALTER TABLE public.order_items");
     expect(migration).toContain("'food_home_made'");
