@@ -175,6 +175,8 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const normalizedRecognitionGuard = recognitionGuard.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedRecognitionGuard).toContain("public.rinovyx_public_order_cases buyer_case");
     expect(normalizedRecognitionGuard).toContain("buyer_case.state in ('open', 'responded')");
+    expect(normalizedRecognitionGuard).toContain("from public.orders");
+    expect(normalizedRecognitionGuard).toContain("for update");
   });
 
   it("exposes published contract text read-only and does not let the app publish terms", async () => {
