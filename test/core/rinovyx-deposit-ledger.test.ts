@@ -57,6 +57,17 @@ describe("RINOVYX append-only deposit ledger reducer", () => {
     ])).toThrow(RinovyxDepositLedgerError);
   });
 
+  it("reduces recognized platform share when a later customer refund completes", () => {
+    const events: RinovyxDepositLedgerEvent[] = [
+      verified,
+      { type: "order_delivered", eventId: "e2", idempotencyKey: "i2", orderId: "o1", occurredAt: "2026-12-20T11:00:00.000Z" },
+      { type: "platform_share_recognized", eventId: "e3", idempotencyKey: "i3", orderId: "o1", amountMinorUnits: "80000", occurredAt: "2026-12-20T11:01:00.000Z" },
+      { type: "refund_initiated", eventId: "e4", idempotencyKey: "i4", orderId: "o1", amountMinorUnits: "20000", refundReference: "r2", occurredAt: "2026-12-20T12:00:00.000Z" },
+      { type: "refund_completed", eventId: "e5", idempotencyKey: "i5", orderId: "o1", amountMinorUnits: "20000", refundReference: "r2", occurredAt: "2026-12-20T12:10:00.000Z" }
+    ];
+    expect(reduceRinovyxDepositLedger("o1", events).recognizedPlatformShareMinorUnits).toBe("60000");
+  });
+
   it("rejects over-refunds, duplicate bank transactions, and duplicate idempotency keys", () => {
     expect(() => reduceRinovyxDepositLedger("o1", [
       verified,
