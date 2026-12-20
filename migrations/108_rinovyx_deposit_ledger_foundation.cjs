@@ -772,8 +772,13 @@ exports.up = pgm => {
                   AND completed.event_type = 'refund_completed'
                   AND completed.refund_reference = rinovyx_deposit_ledger_events.refund_reference
              )
+        ) OR EXISTS (
+          SELECT 1 FROM public.rinovyx_public_order_cases buyer_case
+           WHERE buyer_case.tenant_id = NEW.tenant_id
+             AND buyer_case.order_id = NEW.order_id
+             AND buyer_case.state IN ('open', 'responded')
         ) THEN
-          RAISE EXCEPTION 'Platform share recognition requires buyer-confirmed delivery and no pending refund' USING ERRCODE = '23514';
+          RAISE EXCEPTION 'Platform share recognition requires buyer-confirmed delivery, no pending refund, and no open buyer case' USING ERRCODE = '23514';
         END IF;
         SELECT COALESCE(sum(amount_minor_units), 0) INTO completed_amount
           FROM public.rinovyx_deposit_ledger_events
