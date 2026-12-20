@@ -32,7 +32,7 @@ function isPositiveMinorUnitAmount(value: string): boolean {
 }
 
 function normalizeReference(value: string): string {
-  return value.replace(/[\\s-]/gu, "").toLocaleUpperCase("en-US");
+  return value.replace(/[\s-]/gu, "").toLocaleUpperCase("en-US");
 }
 
 /**
