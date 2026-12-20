@@ -161,6 +161,7 @@ async function newPage(workspaceResponse) {
   const apiState = {
     csrfToken: "browser-test-csrf",
     sessionRequests: 0,
+    logoutRequests: [],
     rejectNextStoreWriteAsUnauthenticated: false,
     holdNextProfilePatch: false,
     profilePatchStarted,
@@ -184,6 +185,14 @@ async function newPage(workspaceResponse) {
     apiState.sessionRequests++;
     await route.fulfill({ status: 200, contentType: "application/json",
       body: JSON.stringify({ authenticated: true, csrfToken: apiState.csrfToken }) });
+  });
+  await page.route("**/auth/logout", async route => {
+    const request = route.request();
+    apiState.logoutRequests.push({
+      method: request.method(),
+      csrf: request.headers()["x-infinyx-csrf"] ?? ""
+    });
+    await route.fulfill({ status: 204, body: "" });
   });
   await page.route("**/api/platform/finance/**", async route => {
     const request = route.request();
@@ -470,6 +479,26 @@ async function newPage(workspaceResponse) {
 }
 
 try {
+  // Authenticated seller workspace exposes logout and sends the BFF CSRF token before clearing local UI state.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-logout", name: "فروشگاه خروج", role: "owner" }
+    ] } });
+    await test.page.goto(origin);
+    await test.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    assert.equal(await test.page.locator("#auth-entry").isHidden(), true);
+    assert.equal(await test.page.locator("#logout-action").isVisible(), true);
+    await test.page.locator("#logout-action").click();
+    await test.page.getByText("از حساب خارج شدید", { exact: true }).waitFor();
+    assert.deepEqual(test.apiState.logoutRequests, [{
+      method: "POST",
+      csrf: test.apiState.csrfToken
+    }]);
+    assert.equal(await test.page.locator("#logout-action").isHidden(), true);
+    assert.equal(await test.page.locator("#auth-entry").isVisible(), true);
+    await test.context.close();
+  }
+
   // Multiple workspaces require an explicit choice; no dashboard request occurs before selection.
   {
     const test = await newPage({ status: 200, body: { workspaces: [
