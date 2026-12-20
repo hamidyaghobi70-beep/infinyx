@@ -100,9 +100,9 @@ exports.up = pgm => {
         END IF;
 
         line_total := product_row.price_minor_units::numeric * item_quantity::numeric;
-        line_deposit := floor(
-          (line_total * product_row.rate_bps::numeric + 5000) / 10000
-        )::bigint;
+        line_deposit := public.rinovyx_calculate_deposit_minor_units(
+          line_total::bigint, product_row.rate_bps
+        );
         IF line_total > 9223372036854775807
            OR line_deposit < 1
            OR line_deposit::numeric >= line_total THEN
