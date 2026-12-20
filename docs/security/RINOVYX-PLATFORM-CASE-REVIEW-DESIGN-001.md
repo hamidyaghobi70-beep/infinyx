@@ -14,9 +14,9 @@ The case schema stores structured case type/reason/state, seller and buyer respo
 
 Introduce one read-only platform permission:
 
-- Permission: `platform.customer_case.read`
+- Permission: `platform.customer.case.read`
 - Role: `platform_case_reviewer`
-- Grant: only `platform.customer_case.read`; no finance, access-management, seller, tenant, refund, settlement, or ledger permission.
+- Grant: only `platform.customer.case.read`; no finance, access-management, seller, tenant, refund, settlement, or ledger permission.
 
 This capability is for viewing a bounded queue and individual case history so authorized platform staff can inspect and escalate cases. It is not a decision, adjudication, resolution, refund, reversal, or funds-release capability.
 
