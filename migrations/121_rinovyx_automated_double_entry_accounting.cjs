@@ -588,8 +588,8 @@ exports.up = pgm => pgm.sql(`
     FROM infinyx_app;
   REVOKE INSERT, DELETE, TRUNCATE, REFERENCES, TRIGGER
     ON public.rinovyx_financial_outbox FROM infinyx_app;
-  GRANT UPDATE (attempts, available_at, processed_at, last_error_code)
-    ON public.rinovyx_financial_outbox TO infinyx_app;
+  -- Outbox delivery metadata is not writable by the application role.
+  -- A dedicated dispatcher role/function must be introduced with the provider adapter.
 
   REVOKE ALL ON FUNCTION public.reject_rinovyx_financial_evidence_mutation() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.validate_rinovyx_financial_journal_batch_balance() FROM PUBLIC;
