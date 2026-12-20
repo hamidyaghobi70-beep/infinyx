@@ -1284,6 +1284,41 @@ try {
     await context.close();
   }
 
+  // Marketplace pagination: real Chromium verifies shop retention and deduplication across product pages.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    const catalogueOffsets = [];
+    const product = (storeSlug, index) => ({
+      productId: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+      storeSlug, storeName: storeSlug.toUpperCase(), name: `محصول ${index}`,
+      categoryCode: "handicrafts_art", priceMinorUnits: "1000",
+      currencyCode: "EUR", currencyMinorUnitExponent: 2
+    });
+    await page.route("**/api/public/marketplace/catalogue**", async route => {
+      const url = new URL(route.request().url());
+      const offset = Number(url.searchParams.get("offset") ?? "0");
+      catalogueOffsets.push(offset);
+      const items = offset === 0
+        ? Array.from({ length: 12 }, (_, index) => product(index < 6 ? "seller-a" : "seller-b", index + 1))
+        : Array.from({ length: 12 }, (_, index) => product(index < 6 ? "seller-b" : "seller-c", index + 13));
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        items, total: 24, limit: 12, offset, categories: ["handicrafts_art"]
+      }) });
+    });
+    await page.route("**/api/public/marketplace/stores/**/image", route => route.fulfill({ status: 404, body: "" }));
+    await page.goto(origin + "/marketplace");
+    await page.locator("#marketplace-products .product").nth(11).waitFor();
+    await page.locator("#marketplace-pagination").scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => document.querySelectorAll("#marketplace-products .product").length === 24);
+    await page.waitForFunction(() => document.querySelectorAll("#marketplace-shops .shop").length === 3);
+    assert.deepEqual(catalogueOffsets, [0, 12], "browser pagination must request the first and second product pages exactly once");
+    assert.deepEqual(await page.locator("#marketplace-shops .shop").evaluateAll(links => links.map(link => link.getAttribute("href"))), [
+      "https://seller-a.rinovyx.ir", "https://seller-b.rinovyx.ir", "https://seller-c.rinovyx.ir"
+    ], "shops from the first page must remain visible and duplicate shops must not be repeated");
+    await context.close();
+  }
+
   // Seller assistant is read-only; Rina conversation produces a draft-only response.
   {
     const test = await newPage({ status: 200, body: { workspaces: [
