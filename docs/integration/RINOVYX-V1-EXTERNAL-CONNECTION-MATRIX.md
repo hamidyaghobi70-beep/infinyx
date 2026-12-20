@@ -33,6 +33,16 @@ A green unit/CI run proves code behavior in its test environment. It does not pr
 | Hosting / ingress / secrets / observability | Server supports explicit private-staging mode and validates required settings. | Private runtime, persistent `/data`, secret manager, HTTPS ingress, health probes, log/metric/alert routing, backup/restore and rollback. | Not provisioned or verified. Private staging requires `NODE_ENV=staging`, `RINOVYX_DEPLOYMENT_ENV=private-staging`, `HOST=0.0.0.0`, authenticated API enabled, persistent audit DB path and PostgreSQL TLS CA/server name. |
 | CI / browser acceptance | Cross-platform Node 22/24 CI, PostgreSQL RLS, historical migration upgrade, Keycloak interoperability, dependency audit and Chromium RTL E2E. | Branch protection / required checks and a protected staging environment. | Previous exact-head code candidate `1988c7d1ad32d19f25f358d3a0b9a3bf83a442e0` passed Push/PR CI, Core Engine and Browser E2E. Migration 128 and its API/PG tests are newer; their exact-head workflows must pass before this matrix is marked green. The separate Workers Build check is outside RINOVYX scope and is not a release gate. |
 
+## Buyer deposit receipt evidence upload — founder decision (2026-12-21)
+
+The V1 buyer checkout must include an optional/required-at-declaration **«بارگذاری و ارسال رسید واریز»** control for JPEG/PNG/WebP or PDF evidence (maximum 5 MiB), linked to the order-bound buyer credential and migration-128 deposit declaration. The UI must show upload progress and an explicit pending-finance-review state.
+
+This is a distinct buyer-to-RINOVYX deposit-evidence workflow. Do not revive migrations 072/073 or the retired buyer-to-seller receipt API. Reuse the existing server-mediated private S3-compatible storage pattern: opaque server-generated object keys, private bucket only, file-signature and size validation, SHA-256 digest, post-upload HEAD verification, private metadata, and no signed URLs/object keys exposed to the browser. Finance reads require authorization, fresh MFA and audit events. Evidence must not enter GitHub, public storefront payloads, logs or analytics.
+
+**Critical invariant:** receipt upload and transfer-reference entry record evidence only; they never create `deposit_verified`, post the deposit-received journal or release funds. Verification remains gated by trusted bank evidence or the two-person maker/checker manual bank-attestation path. Missing, malformed, mismatched, duplicate or suspicious evidence remains pending/rejected and cannot unlock fulfillment or settlement.
+
+Implementation, forward-only migration, API/UI, finance review and acceptance tests are tracked in Issue #348. Existing private bucket availability on the Neon staging branch has been observed, but provider-backed upload/download behavior, runtime credentials, service wiring and application-level database schema are not yet verified. No receipt-upload feature is implemented or activated by this documentation decision.
+
 ## Dependency and execution boundaries
 
 - **Unified engineering ownership:** Core Engine, order state machine, inventory semantics, delivery confirmation/objection, payment/deposit, commission, settlement, refund, financial ledger, seller panel, marketplace, identity, storage, assistants, deployment and observability are all within this assembly scope.
