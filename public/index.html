@@ -728,8 +728,6 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       storeProfile=profileResponse.store??null;
       commissionPolicy=policyResponse.policy??null;
       renderMvpData();
-      void loadCommissionStatements(tenantId,generation);
-      void loadCommissionReceivables(tenantId,generation);
     } catch {
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
       products=[];customers=[];followUps=[];orders=[];storefront=null;storeProfile=null;commissionPolicy=null;renderMvpData();
