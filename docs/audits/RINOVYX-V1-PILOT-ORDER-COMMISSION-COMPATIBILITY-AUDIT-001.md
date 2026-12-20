@@ -1,5 +1,8 @@
 # RINOVYX V1 Pilot — Order and Commission Compatibility Audit
 
+> **HISTORICAL AUDIT — SUPERSEDED PAYMENT MODEL (2026-12-20).** This audit describes the earlier direct-settlement/seller-remittance model. Use the current deposit contract and order-deposit flow for V1; do not treat the old audit's commission assessment or payment evidence paths as operative.
+
+
 - Status: ENGINEERING AUDIT — DRAFT, NOT A PRODUCTION CONTRACT
 - Reviewed branch: `integration/rinovyx-v1-pilot-product-and-agent-20261212`
 - Reviewed PR: #201
