@@ -65,6 +65,12 @@ try {
   );
   await pool.query(tableRevoke.rows[0].statement);
 
+  const workerFunctionRevoke = await pool.query(
+    "SELECT format('REVOKE EXECUTE ON FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(integer) FROM %I', $1::text) AS statement",
+    [role]
+  );
+  await pool.query(workerFunctionRevoke.rows[0].statement);
+
   const dropRole = await pool.query(
     "SELECT format('DROP ROLE IF EXISTS %I', $1::text) AS statement",
     [role]
