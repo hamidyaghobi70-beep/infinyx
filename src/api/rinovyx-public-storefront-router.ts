@@ -434,9 +434,12 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       delete deliveryResponseKeys[action];
       var labels={buyer_confirmed:"دریافت سفارش با موفقیت تأیید شد.",objection_open:"اعتراض ثبت شد و بررسی سفارش در جریان است.",late_objection:"اعتراض دیرهنگام ثبت و برای بررسی نگهداری شد.",auto_confirmed:"مهلت پاسخ پایان یافته است؛ این ثبت خودکار به معنی رضایت خریدار یا آزادسازی وجه نیست."};
       deliveryResponseMessage.textContent=labels[result.data.status]||"پاسخ ثبت شد: "+result.data.status;
-      if(result.data.status==="buyer_confirmed"||result.data.status==="objection_open"||result.data.status==="late_objection"||result.data.status==="auto_confirmed"){
+      if(result.data.status==="buyer_confirmed"||result.data.status==="objection_open"||result.data.status==="late_objection"){
         document.getElementById("delivery-confirm-action").disabled=true;
         document.getElementById("delivery-object-action").disabled=true;
+      }else if(result.data.status==="auto_confirmed"){
+        // Keep the late-objection path available after operational auto-confirmation.
+        document.getElementById("delivery-confirm-action").disabled=true;
       }
     }).catch(function(){
       deliveryResponseMessage.textContent="ارتباط برقرار نشد؛ می‌توانی با همان کد دوباره تلاش کنی.";
