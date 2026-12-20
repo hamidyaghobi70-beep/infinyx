@@ -747,15 +747,17 @@ export function createRinovyxOrderRouter(
                 [tenantId, orderId]
               );
               if (depositSnapshot[0]) {
-                const verifiedDeposit = await tx.query<{ event_id: string }>(
-                  `SELECT event_id::text AS event_id
+                const latestDepositEvent = await tx.query<{ event_type: string }>(
+                  `SELECT event_type
                      FROM rinovyx_deposit_ledger_events
                     WHERE tenant_id = $1 AND order_id = $2::uuid
-                      AND event_type = 'deposit_verified'
+                    ORDER BY created_at DESC, event_id DESC
                     LIMIT 1`,
                   [tenantId, orderId]
                 );
-                if (!verifiedDeposit[0]) return "deposit_payment_not_verified" as const;
+                if (latestDepositEvent[0]?.event_type !== "deposit_verified") {
+                  return "deposit_payment_not_verified" as const;
+                }
               }
               const body = request.body && typeof request.body === "object" && !Array.isArray(request.body)
                 ? request.body as Record<string, unknown> : null;
