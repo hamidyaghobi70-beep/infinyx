@@ -1,0 +1,172 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Pool } from "pg";
+
+const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
+const postgresDescribe = describe.skipIf(!databaseUrl);
+
+postgresDescribe("RINOVYX automated double-entry accounting", () => {
+  let admin: Pool;
+  let app: Pool;
+  let role: string;
+
+  beforeAll(async () => {
+    admin = new Pool({ connectionString: databaseUrl, ssl: false });
+    role = `rinovyx_accounting_test_${randomUUID().replaceAll("-", "")}`;
+    const password = randomBytes(32).toString("hex");
+    await admin.query(
+      `CREATE ROLE ${role} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`
+    );
+    await admin.query("GRANT USAGE ON SCHEMA public TO " + role);
+    await admin.query("GRANT infinyx_app TO " + role);
+
+    const appUrl = new URL(databaseUrl!);
+    appUrl.username = role;
+    appUrl.password = password;
+    app = new Pool({ connectionString: appUrl.toString(), ssl: false });
+  }, 30_000);
+
+  afterAll(async () => {
+    await app?.end();
+    if (admin) {
+      if (role) {
+        await admin.query("REVOKE infinyx_app FROM " + role);
+        await admin.query("DROP OWNED BY " + role);
+        await admin.query("DROP ROLE " + role);
+      }
+      await admin.end();
+    }
+  });
+
+  it("forces tenant isolation and denies direct application writes to journal evidence", async () => {
+    const tables = [
+      "rinovyx_financial_accounts",
+      "rinovyx_financial_journal_batches",
+      "rinovyx_financial_journal_lines",
+      "rinovyx_financial_settlement_holds",
+      "rinovyx_financial_outbox"
+    ];
+    const result = await admin.query<{
+      table_name: string;
+      rls_enabled: boolean;
+      rls_forced: boolean;
+      can_select: boolean;
+      can_insert: boolean;
+      can_update: boolean;
+      can_delete: boolean;
+    }>(
+      `SELECT c.relname AS table_name,
+              c.relrowsecurity AS rls_enabled,
+              c.relforcerowsecurity AS rls_forced,
+              has_table_privilege($1, c.oid, 'SELECT') AS can_select,
+              has_table_privilege($1, c.oid, 'INSERT') AS can_insert,
+              has_table_privilege($1, c.oid, 'UPDATE') AS can_update,
+              has_table_privilege($1, c.oid, 'DELETE') AS can_delete
+         FROM pg_class c
+        WHERE c.relnamespace = 'public'::regnamespace
+          AND c.relname = ANY($2::text[])
+        ORDER BY c.relname`,
+      [role, tables]
+    );
+
+    expect(result.rows).toHaveLength(tables.length);
+    for (const row of result.rows) {
+      expect(row).toMatchObject({
+        rls_enabled: true,
+        rls_forced: true,
+        can_select: true,
+        can_insert: false,
+        can_delete: false
+      });
+      if (row.table_name === "rinovyx_financial_outbox") {
+        expect(row.can_update).toBe(true);
+      } else {
+        expect(row.can_update).toBe(false);
+      }
+    }
+  });
+
+  it("exposes only the bounded recovery command and keeps journal internals private", async () => {
+    const functions = await admin.query<{
+      proname: string;
+      security_definer: boolean;
+      can_execute: boolean;
+    }>(
+      `SELECT p.proname,
+              p.prosecdef AS security_definer,
+              has_function_privilege($1, p.oid, 'EXECUTE') AS can_execute
+         FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public'
+          AND p.proname IN (
+            'rinovyx_try_settle_commission',
+            'rinovyx_process_pending_commission_settlements',
+            'rinovyx_post_financial_batch',
+            'rinovyx_post_deposit_ledger_accounting'
+          )
+        ORDER BY p.proname`,
+      [role]
+    );
+    expect(functions).toEqual([
+      { proname: "rinovyx_post_deposit_ledger_accounting", security_definer: true, can_execute: false },
+      { proname: "rinovyx_post_financial_batch", security_definer: true, can_execute: false },
+      { proname: "rinovyx_process_pending_commission_settlements", security_definer: true, can_execute: true },
+      { proname: "rinovyx_try_settle_commission", security_definer: true, can_execute: false }
+    ]);
+  });
+
+  it("keeps every committed journal batch balanced per currency", async () => {
+    const result = await admin.query<{
+      batch_id: string;
+      debit_total: string;
+      credit_total: string;
+      line_count: number;
+    }>(
+      `SELECT batch.batch_id::text,
+              COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'debit'), 0)::text AS debit_total,
+              COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'credit'), 0)::text AS credit_total,
+              count(line.line_id)::integer AS line_count
+         FROM public.rinovyx_financial_journal_batches batch
+         LEFT JOIN public.rinovyx_financial_journal_lines line
+           ON line.tenant_id = batch.tenant_id
+          AND line.batch_id = batch.batch_id
+          AND line.currency_code = batch.currency_code
+        GROUP BY batch.batch_id
+       HAVING count(line.line_id) < 2
+           OR COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'debit'), 0)
+              <> COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'credit'), 0)`
+    );
+    expect(result.rows).toEqual([]);
+  });
+
+  it("serializes accounting from the persisted delivery state and preserves the 7/93 custody boundary", async () => {
+    const settlement = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.rinovyx_try_settle_commission(text, uuid)'::regprocedure) AS definition"
+    );
+    const sql = settlement.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(sql).toContain("for update");
+    expect(sql).toContain("workflow_row.state not in ('buyer_confirmed','auto_confirmed')");
+    expect(sql).toContain("workflow_row.deadline_at > clock_timestamp()");
+    expect(sql).toContain("event_type = 'deposit_verified'");
+    expect(sql).toContain("event_type = 'delivered'");
+    expect(sql).toContain("event_type = 'seller_accepted'");
+    expect(sql).toContain("rinovyx_financial_settlement_holds");
+    expect(sql).toContain("commission_settlement");
+    expect(sql).not.toContain("seller_remaining_minor_units");
+
+    const trigger = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.rinovyx_settle_after_delivery_transition()'::regprocedure) AS definition"
+    );
+    const triggerSql = trigger.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(triggerSql).toContain("new.state in ('buyer_confirmed','auto_confirmed')");
+
+    const journal = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.rinovyx_post_deposit_ledger_accounting()'::regprocedure) AS definition"
+    );
+    const journalSql = journal.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(journalSql).toContain("deposit_received");
+    expect(journalSql).toContain("refund_obligation");
+    expect(journalSql).toContain("commission_reversal");
+    expect(journalSql).toContain("refund_completed");
+  });
+});
