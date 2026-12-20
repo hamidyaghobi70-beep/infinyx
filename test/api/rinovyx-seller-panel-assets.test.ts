@@ -86,6 +86,25 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain("۹۳٪ باقی‌مانده مستقیم با فروشنده تسویه می‌شود");
   });
 
+  it("exposes the three required V1 assistants and exactly eight product categories", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('href="#seller-assistant"');
+    expect(page.text).toContain('id="seller-assistant"');
+    expect(page.text).toContain('id="seller-assistant-form"');
+    expect(page.text).toContain('assistantRole: "seller"');
+    expect(page.text).toContain('id="marketing-agent"');
+    expect(page.text).toContain('href="#marketing-agent"');
+    expect(page.text).toContain('id="buyer-assistant"');
+    for (const code of [
+      "apparel_bags_shoes", "jewelry_accessories", "home_kitchen_decor",
+      "handicrafts_art", "beauty_personal_care", "food_grocery",
+      "toys_children", "books_stationery"
+    ]) expect(page.text).toContain(code);
+    expect(page.text).not.toContain('value="mobile_computer_electronics"');
+    expect(page.text).not.toContain('value="tools_equipment_parts"');
+  });
+
   it("exposes Rina as the V1 marketing assistant and submits drafts with a seller goal and an idempotency key", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
