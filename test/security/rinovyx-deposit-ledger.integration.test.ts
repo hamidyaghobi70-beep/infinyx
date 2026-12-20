@@ -44,7 +44,9 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       "rinovyx_deposit_order_snapshots",
       "rinovyx_deposit_order_item_snapshots",
       "rinovyx_deposit_payment_declarations",
-      "rinovyx_deposit_ledger_events"
+      "rinovyx_deposit_ledger_events",
+      "rinovyx_delivery_confirmation_workflows",
+      "rinovyx_delivery_confirmation_events"
     ];
     const result = await admin.query<{
       table_name: string;
@@ -96,13 +98,19 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
         WHERE n.nspname = 'public'
           AND p.proname IN (
             'rinovyx_submit_encrypted_deposit_order_intent',
-            'rinovyx_quote_public_storefront_deposit'
+            'rinovyx_quote_public_storefront_deposit',
+            'rinovyx_record_delivery_notice',
+            'rinovyx_submit_buyer_delivery_response',
+            'rinovyx_auto_confirm_expired_delivery_windows'
           )
         ORDER BY p.proname`,
       [role]
     );
     expect(fn.rows).toEqual([
+      { proname: "rinovyx_auto_confirm_expired_delivery_windows", security_definer: true, can_execute: true },
       { proname: "rinovyx_quote_public_storefront_deposit", security_definer: true, can_execute: true },
+      { proname: "rinovyx_record_delivery_notice", security_definer: true, can_execute: true },
+      { proname: "rinovyx_submit_buyer_delivery_response", security_definer: true, can_execute: true },
       { proname: "rinovyx_submit_encrypted_deposit_order_intent", security_definer: true, can_execute: true }
     ]);
     const helperPrivilege = await admin.query<{ can_execute: boolean }>(
@@ -205,6 +213,42 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const normalizedBuyerCaseFunction = buyerCaseFunction.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedBuyerCaseFunction).toContain("for share of confirmation, orders");
     expect(normalizedBuyerCaseFunction).toContain("insert into public.rinovyx_public_order_cases");
+  });
+
+  it("enforces explicit buyer delivery confirmation before storefront share recognition", async () => {
+    const trigger = await admin.query<{ tgname: string; table_name: string }>(
+      `SELECT tgname, tgrelid::regclass::text AS table_name
+         FROM pg_trigger
+        WHERE NOT tgisinternal
+          AND tgname = 'rinovyx_delivery_confirmation_financial_gate'`
+    );
+    expect(trigger.rows).toEqual([{
+      tgname: "rinovyx_delivery_confirmation_financial_gate",
+      table_name: "rinovyx_deposit_ledger_events"
+    }]);
+
+    const financialGuard = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.guard_rinovyx_delivery_confirmation_financial_release()'::regprocedure) AS definition"
+    );
+    const normalizedFinancialGuard = financialGuard.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(normalizedFinancialGuard).toContain("target_order_origin <> 'storefront'");
+    expect(normalizedFinancialGuard).toContain("workflow_state is distinct from 'buyer_confirmed'");
+
+    const deadlineWorker = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.rinovyx_auto_confirm_expired_delivery_windows(integer)'::regprocedure) AS definition"
+    );
+    const normalizedWorker = deadlineWorker.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(normalizedWorker).toContain("for update of orders skip locked");
+    expect(normalizedWorker).toContain("'auto_confirmed', 'system'");
+    expect(normalizedWorker).not.toContain("'buyer_receipt_confirmed'");
+
+    const buyerResponse = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.rinovyx_submit_buyer_delivery_response(bytea,text,text)'::regprocedure) AS definition"
+    );
+    const normalizedBuyerResponse = buyerResponse.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(normalizedBuyerResponse).toContain("rinovyx_submit_buyer_order_case");
+    expect(normalizedBuyerResponse).toContain("late_objection");
+    expect(normalizedBuyerResponse).toContain("for update");
   });
 
   it("exposes published contract text read-only and does not let the app publish terms", async () => {
