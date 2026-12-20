@@ -219,12 +219,11 @@ exports.up = pgm => {
       CONSTRAINT rinovyx_deposit_item_snapshot_amounts_check
         CHECK (
           line_total_minor_units > 1
-          AND deposit_minor_units > 0
+          AND deposit_minor_units >= 0
           AND seller_remaining_minor_units > 0
           AND line_total_minor_units::numeric =
             deposit_minor_units::numeric + seller_remaining_minor_units::numeric
-          AND deposit_minor_units::numeric =
-            floor((line_total_minor_units::numeric * rate_bps::numeric + 5000) / 10000)
+          AND rate_bps = 700
         )
     );
 
@@ -297,7 +296,16 @@ exports.up = pgm => {
       IF item_count < 1 OR snapshot_item_count <> item_count
          OR product_total <> NEW.product_total_minor_units::numeric
          OR deposit_total <> NEW.deposit_minor_units::numeric
-         OR seller_remaining_total <> NEW.seller_remaining_minor_units::numeric THEN
+         OR seller_remaining_total <> NEW.seller_remaining_minor_units::numeric
+         OR NEW.deposit_minor_units::numeric <> floor((NEW.product_total_minor_units::numeric * 700 + 5000) / 10000)
+         OR NEW.seller_remaining_minor_units::numeric <> NEW.product_total_minor_units::numeric - NEW.deposit_minor_units::numeric
+         OR EXISTS (
+           SELECT 1 FROM public.rinovyx_deposit_order_item_snapshots item_rate
+            WHERE item_rate.tenant_id = NEW.tenant_id
+              AND item_rate.order_id = NEW.order_id
+              AND item_rate.snapshot_id = NEW.snapshot_id
+              AND item_rate.rate_bps <> 700
+         ) THEN
         RAISE EXCEPTION 'Deposit order snapshot does not reconcile to every order item' USING ERRCODE = '23514';
       END IF;
 
