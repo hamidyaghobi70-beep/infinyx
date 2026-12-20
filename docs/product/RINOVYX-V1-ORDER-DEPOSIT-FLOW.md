@@ -154,3 +154,11 @@ Use observed pilot data to tune reminder intervals and the 24-hour decision wind
 - Database uniqueness protects idempotency keys, bank transaction IDs, one payment report per declaration, one verified payment per order, one seller decision, one delivery, and one platform-share recognition. A seller rejection cannot commit unless a full-deposit refund obligation is appended in the same transaction. RLS is enabled and forced for all new tables; the application role can read/append but cannot update or delete financial evidence.
 - Deposit snapshots must match the existing immutable order-item category/rate snapshots and the seller's accepted policy version. Platform share recognition is permitted only after delivery and after pending refunds are resolved; later completed refunds reduce the net recognized share in the event-derived balance.
 - Migration 108 is committed as a code change only. It has not been executed against Neon, staging, or production. API orchestration, bank-source ingestion, seller agreement acceptance, customer-facing checkout, notification delivery and actual refund execution remain separate implementation gates.
+
+
+### Financial meaning of the buyer deposit
+
+- The buyer deposit is the agreed RINOVYX platform share for that order, collected by RINOVYX under its separate seller agreement. It is not seller money, not a seller settlement balance, and is never remitted to the seller.
+- The seller's remaining product amount is paid directly by the buyer to the seller at handover, after the buyer has had the agreed opportunity to inspect the product. RINOVYX does not collect or route that remainder.
+- The refund events record the limited cases in which RINOVYX must return its own collected share because the transaction is not completed or a refund is otherwise due under the published terms and applicable law. The word "محفوظ" in the checkout reassurance is a customer-protection commitment, not a claim that the deposit is held in escrow for the seller.
+- The final seller agreement, refund policy, customer wording and accounting treatment must be reviewed together before activation; the database model does not by itself establish legal ownership or regulatory classification.
