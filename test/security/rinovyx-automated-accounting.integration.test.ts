@@ -147,6 +147,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     expect(sql).toContain("for update");
     expect(sql).toContain("workflow_row.state not in ('buyer_confirmed','auto_confirmed')");
     expect(sql).toContain("workflow_row.deadline_at > clock_timestamp()");
+    expect(sql).toContain("event_type = 'buyer_receipt_confirmed'");
     expect(sql).toContain("event_type = 'deposit_verified'");
     expect(sql).toContain("event_type = 'delivered'");
     expect(sql).toContain("event_type = 'seller_accepted'");
