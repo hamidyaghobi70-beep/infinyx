@@ -358,6 +358,11 @@
     if (!tenantId || !profileForm) {
       activeTenantId = null;
       clearProfileFields();
+      receivingForm?.reset();
+      receivingForm?.querySelectorAll("input,select").forEach(control => { control.disabled = true; });
+      const receivingSave = receivingForm?.querySelector('button[type="submit"]');
+      if (receivingSave) receivingSave.disabled = true;
+      setStatus(receivingStatus, "برای مشاهده روش دریافت، ابتدا یک فروشگاه انتخاب کنید.");
       setStatus(profileStatus, "برای مشاهده تنظیمات، ابتدا یک فروشگاه انتخاب کنید.");
       setStatus(membersStatus, "");
       membersList?.replaceChildren(create("div", "empty", "برای مشاهده اعضا، ابتدا یک فروشگاه انتخاب کنید."));
