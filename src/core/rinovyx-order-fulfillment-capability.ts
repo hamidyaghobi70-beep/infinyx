@@ -40,7 +40,7 @@ const NEXT: Readonly<Record<RinovyxFulfillmentStatus, "preparing" | "dispatched"
   completed: null
 };
 
-export function createRinovyxOrderFulfillmentCapability(stateTransitionCapability: RinovyxOrderStateTransitionCapabilityPort): {
+export function createRinovyxOrderFulfillmentCapability(_stateTransitionCapability: RinovyxOrderStateTransitionCapabilityPort): {
   readonly module: CoreModule;
   readonly port: RinovyxOrderFulfillmentCapabilityPort;
 } {
