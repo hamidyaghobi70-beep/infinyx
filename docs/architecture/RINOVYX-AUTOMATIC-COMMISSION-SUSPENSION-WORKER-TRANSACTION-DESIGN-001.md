@@ -1,5 +1,8 @@
 # RINOVYX Automatic Commission Suspension — Worker Transaction Design
 
+> **NOT IN V1 — HISTORICAL DESIGN ONLY (2026-12-20).** This worker design depends on the superseded seller-paid commission and 24-hour overdue suspension model. V1 does not run an automatic commission suspension worker. Do not provision roles, grants, schedules or workers from this design.
+
+
 - Document ID: RINOVYX-WORKER-TX-DESIGN-001
 - Revision: 0.2.0
 - Status: DRAFT — NOT APPROVED
