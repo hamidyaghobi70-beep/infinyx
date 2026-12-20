@@ -313,9 +313,11 @@ describe("RINOVYX public storefront host routing", () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
     const attributionProof = "A".repeat(43);
-    const query = vi.fn().mockResolvedValue({
-      rows: [{ result: { orderId, replayed: false, productTotalMinorUnits: 1000000, depositMinorUnits: 70000, sellerRemainingMinorUnits: 930000, currencyCode: "IRR", currencyMinorUnitExponent: 0, ratePolicyVersion: "rinovyx-flat-7-percent-eight-categories-v1", depositLines: [{ productId: "00000000-0000-4000-8000-000000000002", productName: "Product", quantity: 1, lineTotalMinorUnits: 1000000, rateBps: 700, depositMinorUnits: 70000, sellerRemainingMinorUnits: 930000 }] } }]
-    });
+    const query = vi.fn()
+      .mockResolvedValueOnce({
+        rows: [{ result: { orderId, replayed: false, productTotalMinorUnits: 1000000, depositMinorUnits: 70000, sellerRemainingMinorUnits: 930000, currencyCode: "IRR", currencyMinorUnitExponent: 0, ratePolicyVersion: "rinovyx-flat-7-percent-eight-categories-v1", depositLines: [{ productId: "00000000-0000-4000-8000-000000000002", productName: "Product", quantity: 1, lineTotalMinorUnits: 1000000, rateBps: 700, depositMinorUnits: 70000, sellerRemainingMinorUnits: 930000 }] } }]
+      })
+      .mockResolvedValueOnce({ rows: [{ issued: true }] });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
@@ -357,9 +359,17 @@ describe("RINOVYX public storefront host routing", () => {
         depositMinorUnits: 70000,
         sellerRemainingMinorUnits: 930000
       }],
+      deliveryConfirmationToken: expect.stringMatching(/^[a-f0-9]{64}$/u),
       replayed: false
     });
-    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[1]?.[0]).toContain("rinovyx_issue_buyer_delivery_confirmation");
+    expect(query.mock.calls[1]?.[1]?.[0]).toBe(orderId);
+    expect(query.mock.calls[1]?.[1]?.[1]).toBe("order-intent-key-000001");
+    expect(query.mock.calls[1]?.[1]?.[2]).toEqual(
+      createHash("sha256").update(response.body.deliveryConfirmationToken, "utf8").digest()
+    );
+    expect(query.mock.calls[1]?.[1]).not.toContain(response.body.deliveryConfirmationToken);
     expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_encrypted_deposit_order_intent");
     expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
     expect(query.mock.calls[0]?.[1]?.[1]).toMatch(/^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$/u);
@@ -573,9 +583,11 @@ describe("RINOVYX public storefront host routing", () => {
   it("returns the original order id for an idempotent replay", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
-    const query = vi.fn().mockResolvedValue({
-      rows: [{ result: { orderId, replayed: true, productTotalMinorUnits: 1000000, depositMinorUnits: 70000, sellerRemainingMinorUnits: 930000, currencyCode: "IRR", currencyMinorUnitExponent: 0, ratePolicyVersion: "rinovyx-flat-7-percent-eight-categories-v1", depositLines: [{ productId: "00000000-0000-4000-8000-000000000002", productName: "Product", quantity: 1, lineTotalMinorUnits: 1000000, rateBps: 700, depositMinorUnits: 70000, sellerRemainingMinorUnits: 930000 }] } }]
-    });
+    const query = vi.fn()
+      .mockResolvedValueOnce({
+        rows: [{ result: { orderId, replayed: true, productTotalMinorUnits: 1000000, depositMinorUnits: 70000, sellerRemainingMinorUnits: 930000, currencyCode: "IRR", currencyMinorUnitExponent: 0, ratePolicyVersion: "rinovyx-flat-7-percent-eight-categories-v1", depositLines: [{ productId: "00000000-0000-4000-8000-000000000002", productName: "Product", quantity: 1, lineTotalMinorUnits: 1000000, rateBps: 700, depositMinorUnits: 70000, sellerRemainingMinorUnits: 930000 }] } }]
+      })
+      .mockResolvedValueOnce({ rows: [{ issued: true }] });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
@@ -594,7 +606,10 @@ describe("RINOVYX public storefront host routing", () => {
       attributionProof: "A".repeat(43)
       });
     expect(response.status, JSON.stringify({ body: response.body, queryCalls: query.mock.calls.length })).toBe(200);
-    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[1]?.[0]).toContain("rinovyx_issue_buyer_delivery_confirmation");
+    expect(query.mock.calls[1]?.[1]?.[0]).toBe(orderId);
+    expect(response.body.deliveryConfirmationToken).toMatch(/^[a-f0-9]{64}$/u);
     expect(response.body.replayed).toBe(true);
     expect(response.body.orderId).toBe(orderId);
   });
