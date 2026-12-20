@@ -353,8 +353,8 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         return;
       }
       var quote=result.data.quote;
-      quotePanel.textContent="نرخ ثابت رینوویکس: ۷٪. "+
-        "بیعانه ثبت سفارش: "+formatQuoteAmount(quote.depositMinorUnits,quote.currencyCode)+
+      quotePanel.textContent="بیعانه ثبت سفارش برابر ۷٪ مبلغ کالاهاست. "+
+        "مبلغ بیعانه: "+formatQuoteAmount(quote.depositMinorUnits,quote.currencyCode)+
         "؛ باقی مبلغ هنگام تحویل: "+formatQuoteAmount(quote.sellerRemainingMinorUnits,quote.currencyCode)+
         "؛ مبلغ کل کالا: "+formatQuoteAmount(quote.productTotalMinorUnits,quote.currencyCode)+".";
     }).catch(function(){
@@ -435,7 +435,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
           return;
         }
         pendingIdempotencyKey=null;
-        var currencyLabel=result.data.currencyCode==="IRR"?"ریال":result.data.currencyCode; orderMessage.textContent="درخواست سفارش ثبت شد؛ پرداخت واقعی هنوز فعال نشده است. کد پیگیری: "+result.data.orderId+". نرخ ثابت رینوویکس: ۷٪. مبلغ کل کالا: "+Number(result.data.productTotalMinorUnits).toLocaleString("fa-IR")+" "+currencyLabel+"؛ بیعانه ثبت سفارش: "+Number(result.data.depositMinorUnits).toLocaleString("fa-IR")+" "+currencyLabel+"؛ باقی مبلغ که هنگام تحویل مستقیم به فروشنده پرداخت می‌شود: "+Number(result.data.sellerRemainingMinorUnits).toLocaleString("fa-IR")+" "+currencyLabel+". فعلاً هیچ وجهی واریز نکنید.";
+        var currencyLabel=result.data.currencyCode==="IRR"?"ریال":result.data.currencyCode; orderMessage.textContent="درخواست سفارش ثبت شد؛ پرداخت واقعی هنوز فعال نشده است. کد پیگیری: "+result.data.orderId+". مبلغ کل کالا: "+Number(result.data.productTotalMinorUnits).toLocaleString("fa-IR")+" "+currencyLabel+"؛ بیعانه ثبت سفارش: "+Number(result.data.depositMinorUnits).toLocaleString("fa-IR")+" "+currencyLabel+"؛ باقی مبلغ که هنگام تحویل مستقیم به فروشنده پرداخت می‌شود: "+Number(result.data.sellerRemainingMinorUnits).toLocaleString("fa-IR")+" "+currencyLabel+". فعلاً هیچ وجهی واریز نکنید.";
         orderForm.reset();
         Array.prototype.forEach.call(document.querySelectorAll(".order-product"),function(input){input.checked=false;});
         Array.prototype.forEach.call(document.querySelectorAll(".order-quantity"),function(input){input.value="1";});
