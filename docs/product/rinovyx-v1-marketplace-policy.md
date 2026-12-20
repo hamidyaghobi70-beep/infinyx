@@ -1,3 +1,5 @@
+> **SUPERSEDED FOR THE CURRENT V1 MONEY FLOW (2026-12-20).** This policy predates the founder-approved refundable 7% buyer-deposit model. Its statements that commission rates are undecided, buyer/seller settlement is wholly direct, or RINOVYX never receives buyer funds are no longer operative. Current V1 uses one flat 7% rate across eight categories: buyer pays a refundable 7% deposit to RINOVYX; after successful completion it settles the seller's 7% commission; the remaining 93% is paid directly to the seller. A valid seller delivery notice starts a 2-hour buyer confirmation/objection window, and a timely objection holds settlement. Statutory consumer rights remain independent. Use `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md` and the canonical decision register. This file is historical only; do not implement conflicting financial or checkout rules.
+
 # RINOVYX V1 Marketplace and Commission Policy
 
 Status: product direction for V1; implementation and legal review required before production.
