@@ -95,6 +95,12 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
+  // V1 keeps Rina's product-copy generation, not a separate campaign-management suite.
+  router.use((request: Request, response: Response, next) => {
+    if (!request.path.startsWith("/marketing/campaigns")) { next(); return; }
+    if (!getAuthenticatedPrincipal(request)) { response.status(401).json({ error: "unauthorized" }); return; }
+    response.status(410).json({ error: "campaign_management_not_in_v1" });
+  });
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
 
