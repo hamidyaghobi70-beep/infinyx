@@ -327,7 +327,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
           return;
         }
         pendingIdempotencyKey=null;
-        orderMessage.textContent="سفارش در وضعیت انتظار پرداخت ثبت شد. کد پیگیری: "+result.data.orderId+". مبلغ کل کالا: "+Number(result.data.productTotalMinorUnits).toLocaleString("fa-IR")+" "+result.data.currencyCode+"؛ بیعانه ثبت سفارش: "+Number(result.data.depositMinorUnits).toLocaleString("fa-IR")+" "+result.data.currencyCode+"؛ باقی مبلغ برای پرداخت مستقیم به فروشنده هنگام تحویل: "+Number(result.data.sellerRemainingMinorUnits).toLocaleString("fa-IR")+" "+result.data.currencyCode+". فعلاً وجهی واریز نکنید؛ اطلاعات پرداخت پس از فعال‌شدن مسیر تأییدشده نمایش داده می‌شود.";
+        orderMessage.textContent="سفارش و محاسبه مبلغ ثبت شد، اما پرداخت هنوز فعال نیست. کد پیگیری: "+result.data.orderId+". مبلغ کل کالا: "+Number(result.data.productTotalMinorUnits).toLocaleString("fa-IR")+" "+result.data.currencyCode+"؛ بیعانه ثبت سفارش: "+Number(result.data.depositMinorUnits).toLocaleString("fa-IR")+" "+result.data.currencyCode+"؛ باقی مبلغ که هنگام تحویل مستقیم به فروشنده پرداخت می‌شود: "+Number(result.data.sellerRemainingMinorUnits).toLocaleString("fa-IR")+" "+result.data.currencyCode+". فعلاً هیچ وجهی واریز نکنید.";
         orderForm.reset();
       }).catch(function(){
         orderMessage.textContent="ارتباط برقرار نشد. دوباره تلاش کنید؛ ثبت تکراری با همان کلید جلوگیری می‌شود.";
@@ -723,7 +723,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       const orderOutcome = outcome as { orderId: string; replayed: boolean; productTotalMinorUnits: number; depositMinorUnits: number; sellerRemainingMinorUnits: number; currencyCode: string; currencyMinorUnitExponent: number; ratePolicyVersion: string; depositLines: unknown[] };
       response.status(orderOutcome.replayed ? 200 : 201).json({
         orderId: orderOutcome.orderId,
-        status: "deposit_due",
+        status: "payment_not_enabled",
         paymentRequiredThroughRinovyx: true,
         buyerPaysSellerDirectly: false,
         productTotalMinorUnits: orderOutcome.productTotalMinorUnits,
