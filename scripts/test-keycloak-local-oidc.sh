@@ -223,15 +223,20 @@ const user = {
   email: "infinyx-synthetic-user@example.test",
   enabled: true,
   emailVerified: true,
+  totp: true,
   credentials: [
     { type: "password", value: process.env.USER_PASSWORD, temporary: false },
     {
       type: "otp",
-      value: process.env.INFINYX_KEYCLOAK_OTP_SECRET,
       userLabel: "INFINYX disposable TOTP",
-      digits: 6,
-      period: 30,
-      algorithm: "HmacSHA1"
+      secretData: JSON.stringify({ value: process.env.INFINYX_KEYCLOAK_OTP_SECRET }),
+      credentialData: JSON.stringify({
+        digits: 6,
+        counter: 0,
+        period: 30,
+        algorithm: "HmacSHA1",
+        subType: "totp"
+      })
     }
   ]
 };
