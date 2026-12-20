@@ -1,9 +1,11 @@
+> **SUPERSEDED — HISTORICAL POLICY ONLY (2026-12-20).** The rolling 24-hour seller commission remittance and suspension model below is not the approved V1 money flow. V1 now collects a 7% buyer order deposit to RINOVYX, pays the remaining merchandise amount directly to the seller, and retains the deposit as the same 7% commission only after successful delivery and buyer receipt confirmation. Failed orders require a full deposit refund. No automatic suspension is authorized by the current deposit model. See `docs/product/RINOVYX-V1-ORDER-DEPOSIT-FLOW.md`.
+
 # RINOVYX — Daily Settlement & Merchant Suspension Policy
 
 - Document ID: RINOVYX-SETTLEMENT-POLICY-001
 - Revision: R0.2
 - Supersedes: R0.1
-- Status: FOUNDER-DIRECTED PRODUCT POLICY — DEC-FIN-09 CONTROLS V0.1; CONTRACT / LEGAL / ACCOUNTING REVIEW REQUIRED
+- Status: SUPERSEDED — HISTORICAL POLICY; DO NOT USE FOR CURRENT V1 DEPOSIT ORDERS
 - Time zone: Asia/Tehran
 - Runtime status: PRIVATE MVP PARTIALLY IMPLEMENTED — MANUAL ROUTES, POSTGRESQL RLS, LEDGER AND INTEGRATION TESTS; PRIVATE STAGING NOT PROVISIONED
 - Financial execution: NOT AUTHORIZED
