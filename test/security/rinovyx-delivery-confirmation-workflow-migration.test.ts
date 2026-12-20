@@ -29,6 +29,8 @@ describe("RINOVYX persisted delivery confirmation workflow migration 116", () =>
     expect(sql).toContain("order_row.order_origin <> 'storefront'");
     expect(sql).toContain("order_row.fulfillment_status <> 'dispatched'");
     expect(sql).toContain("event_type = 'seller_accepted'");
+    expect(sql).toContain("membership.internal_user_id = actor_key");
+    expect(sql).toContain("membership.status = 'active'");
     expect(sql).toContain("token.expires_at > now_at");
     expect(sql).toContain("FOR UPDATE");
   });
