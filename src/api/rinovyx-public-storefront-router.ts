@@ -942,9 +942,21 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       }
       const orderRecord = outcome as Record<string, unknown>;
       const depositLines = sanitizePublicDepositLines(orderRecord.depositLines);
+      if (!depositLines || typeof orderRecord.orderId !== "string" ||
+          typeof orderRecord.replayed !== "boolean" ||
+          !Number.isSafeInteger(orderRecord.productTotalMinorUnits) ||
+          !Number.isSafeInteger(orderRecord.depositMinorUnits) ||
+          !Number.isSafeInteger(orderRecord.sellerRemainingMinorUnits) ||
+          typeof orderRecord.currencyCode !== "string" || !/^[A-Z]{3}$/u.test(orderRecord.currencyCode) ||
+          !Number.isSafeInteger(orderRecord.currencyMinorUnitExponent) ||
+          (orderRecord.currencyMinorUnitExponent as number) < 0 ||
+          (orderRecord.currencyMinorUnitExponent as number) > 3 ||
+          typeof orderRecord.ratePolicyVersion !== "string") {
+        response.status(503).json({ error: "order_intent_unavailable" }); return;
+      }
       const deliveryConfirmationToken = createBuyerDeliveryConfirmationToken(
-        orderRecord.orderId as string,
-        value.idempotencyKey
+        orderRecord.orderId,
+        idempotencyKey
       );
       const deliveryConfirmationTokenHash = createHash("sha256")
         .update(deliveryConfirmationToken, "utf8")
@@ -958,18 +970,6 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       if (tokenIssueResult.rows[0]?.issued !== true) {
         response.status(503).json({ error: "delivery_confirmation_credential_unavailable" });
         return;
-      }
-      if (!depositLines || typeof orderRecord.orderId !== "string" ||
-          typeof orderRecord.replayed !== "boolean" ||
-          !Number.isSafeInteger(orderRecord.productTotalMinorUnits) ||
-          !Number.isSafeInteger(orderRecord.depositMinorUnits) ||
-          !Number.isSafeInteger(orderRecord.sellerRemainingMinorUnits) ||
-          typeof orderRecord.currencyCode !== "string" || !/^[A-Z]{3}$/u.test(orderRecord.currencyCode) ||
-          !Number.isSafeInteger(orderRecord.currencyMinorUnitExponent) ||
-          (orderRecord.currencyMinorUnitExponent as number) < 0 ||
-          (orderRecord.currencyMinorUnitExponent as number) > 3 ||
-          typeof orderRecord.ratePolicyVersion !== "string") {
-        response.status(503).json({ error: "order_intent_unavailable" }); return;
       }
       response.status(orderRecord.replayed ? 200 : 201).json({
         orderId: orderRecord.orderId,
