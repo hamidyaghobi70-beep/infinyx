@@ -553,7 +553,8 @@ describe("RINOVYX public storefront host routing", () => {
         shareContactWithSeller: true,
       attributionProof: "A".repeat(43)
       });
-    expect(response.status).toBe(200);
+    expect(response.status, JSON.stringify({ body: response.body, queryCalls: query.mock.calls.length })).toBe(200);
+    expect(query).toHaveBeenCalledTimes(1);
     expect(response.body.replayed).toBe(true);
     expect(response.body.orderId).toBe(orderId);
   });
