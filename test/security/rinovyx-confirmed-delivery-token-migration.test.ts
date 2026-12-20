@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const migration = readFileSync(
-  new URL("../../migrations/119_rinovyx_buyer_delivery_response_recovery.cjs", import.meta.url),
+  new URL("../../migrations/120_rinovyx_buyer_delivery_response_recovery.cjs", import.meta.url),
   "utf8"
 );
 
