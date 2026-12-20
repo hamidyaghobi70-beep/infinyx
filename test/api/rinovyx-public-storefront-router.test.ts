@@ -681,7 +681,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("disables the legacy buyer order status token flow under direct-settlement V1", async () => {
+  it("disables the legacy buyer order status token flow under deposit V1", async () => {
     const query = vi.fn();
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
