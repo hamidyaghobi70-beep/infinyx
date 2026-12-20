@@ -1,4 +1,7 @@
 # RINOVYX — DEC-FIN-09 Commission Due, Overdue Review and Store Restriction Policy
+
+> **SUPERSEDED FOR V1 (2026-12-20).** This policy concerns overdue seller-paid commission. Under the approved V1 model, the buyer's 7% deposit settles the seller's 7% commission after successful delivery and buyer receipt confirmation. No 24-hour overdue commission process or automatic suspension applies.
+
 **ID:** RINOVYX-DEC-FIN-09 | **Revision:** R0.1.0  
 **Status:** FOUNDER APPROVED — POLICY ONLY — IMPLEMENTATION NOT AUTHORIZED  
 **Scope:** V0.1 commercial policy and operational architecture proposal.
