@@ -1,6 +1,6 @@
 # RINOVYX Commission Dispute Workflow R0.1
 
-> **HISTORICAL / SUPERSEDED FOR V1 (2026-12-20).** This workflow attaches disputes to a seller commission assessment. Current V1 disputes attach to the buyer order and refundable deposit; an unsuccessful order receives a full deposit refund and no commission is recognized. Do not use this old assessment-linked workflow for V1.
+> **HISTORICAL / SUPERSEDED FOR CURRENT V1 (2026-12-20).** This workflow attaches disputes to a legacy seller commission assessment. Current V1 objections/disputes attach to the buyer order and refundable deposit. A valid seller delivery notice starts a 2-hour buyer confirmation/objection window; a timely objection holds deposit release and commission settlement until authorized resolution. Unsuccessful orders require a full deposit refund and no commission is recognized. Do not use this old assessment-linked workflow as the current buyer dispute state machine. See the current-model contract and Issue #338.
 
 
 - Document ID: RINOVYX-COMMISSION-DISPUTE-001
