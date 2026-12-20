@@ -145,7 +145,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const guard = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.require_verified_deposit_before_storefront_confirmation()'::regprocedure) AS definition"
     );
-    const normalizedGuard = guard.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const normalizedGuard = guard.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     // Seller rejection is terminal even if an earlier deposit_verified event exists.
     // Keep this explicit OR branch: NOT EXISTS here would accidentally make
     // rejected orders bypass the database-level confirmation guard.
