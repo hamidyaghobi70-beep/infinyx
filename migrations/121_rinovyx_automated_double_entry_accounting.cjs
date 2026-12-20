@@ -297,7 +297,7 @@ exports.up = pgm => pgm.sql(`
         snapshot_row.currency_code, snapshot_row.commission_policy_version,
         '1100', 'Bank and payment clearing', 'asset',
         '2100', 'Buyer deposit liability', 'liability',
-        NEW.amount_minor_units
+        NEW.amount_minor_units, NULL
       );
     ELSIF NEW.event_type = 'refund_initiated' THEN
       IF NEW.amount_minor_units <> (
@@ -330,7 +330,7 @@ exports.up = pgm => pgm.sql(`
           snapshot_row.currency_code, snapshot_row.commission_policy_version,
           '2100', 'Buyer deposit liability', 'liability',
           '2200', 'Buyer refund payable', 'liability',
-          NEW.amount_minor_units
+          NEW.amount_minor_units, NULL
         );
       END IF;
     ELSIF NEW.event_type = 'refund_completed' THEN
@@ -1047,7 +1047,7 @@ exports.down = () => {
       snapshot_row.commission_policy_version,
       '2100', 'Buyer deposit liability', 'liability',
       '4100', 'Seller commission revenue', 'revenue',
-      snapshot_row.deposit_minor_units
+      snapshot_row.deposit_minor_units, NULL
     );
 
     IF settlement_batch IS NULL THEN
