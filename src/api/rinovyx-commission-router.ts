@@ -94,14 +94,14 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         reason.length < 5 || reason.length > 500 || CONTROL.test(reason)) {
       response.status(400).json({ error: "invalid_commission_rate_rule" }); return;
     }
-    if (!RINOVYX_V1_CATEGORY_COMMISSION_POLICY_READY) {
-      response.status(409).json({ error: "commission_policy_not_ready" }); return;
-    }
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "commission.manage", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        if (!RINOVYX_V1_CATEGORY_COMMISSION_POLICY_READY) {
+          return { kind: "policy_not_ready" as const };
+        }
         await tx.query(
           "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
           ["rinovyx-commission-rate:" + tenantId]
@@ -126,9 +126,14 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           actorUserId: principal.userId, tenantId,
           resourceType: "rinovyx.commission_rate_rule", resourceId: rateRuleId
         }, tx);
-        return inserted[0];
+        return { kind: "ready" as const, rule: inserted[0] };
       }
-    }).then(rule => response.status(201).json({ rule }))
+    }).then(result => {
+      if (result.kind === "policy_not_ready") {
+        response.status(409).json({ error: "commission_policy_not_ready" }); return;
+      }
+      response.status(201).json({ rule: result.rule });
+    })
       .catch(error => fail(response, error));
   });
 
@@ -178,14 +183,14 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       response.status(400).json({ error: "seller_payment_confirmation_required" }); return;
     }
 
-    if (!RINOVYX_V1_CATEGORY_COMMISSION_POLICY_READY) {
-      response.status(409).json({ error: "commission_policy_not_ready" }); return;
-    }
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "commission.manage", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        if (!RINOVYX_V1_CATEGORY_COMMISSION_POLICY_READY) {
+          return { kind: "policy_not_ready" as const };
+        }
         const orders = await tx.query<OrderAssessmentRow>(
           `SELECT order_id::text AS order_id, campaign_id::text AS campaign_id, status,
                   currency_code, currency_minor_unit_exponent,
@@ -285,6 +290,9 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         return { kind: "created" as const, assessment: inserted[0] };
       }
     }).then(result => {
+      if (result.kind === "policy_not_ready") {
+        response.status(409).json({ error: "commission_policy_not_ready" }); return;
+      }
       if (result.kind === "not_found") { response.status(404).json({ error: "order_not_found" }); return; }
       if (result.kind === "not_eligible") { response.status(409).json({ error: "order_not_eligible_for_commission" }); return; }
       if (result.kind === "settlement_closed") { response.status(409).json({ error: "settlement_already_closed" }); return; }
