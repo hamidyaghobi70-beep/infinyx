@@ -1359,7 +1359,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       const safetyHeading=document.createElement("b");safetyHeading.textContent="ملاحظات پیش از انتشار";
       const safetyBody=document.createElement("span");safetyBody.textContent=draft.safetyNotes.join("\n");
       safetyMain.append(safetyHeading,safetyBody);safety.append(safetyMain);output.append(safety);
-      setFormStatus("marketing-status","سه پیش‌نویس ساخته شد. هیچ کمپین، پیام یا محتوایی ذخیره یا منتشر نشده است.","success");
+      setFormStatus("marketing-status","سه پیش‌نویس ساخته شد. هیچ کمپین یا پیامی منتشر یا ارسال نشده؛ نتیجه برای جلوگیری از تولید تکراری با همان شناسه درخواست، در سوابق امن سامانه نگهداری می‌شود.","success");
     }catch(error){
       const reason=error instanceof Error?error.message:"";
       const message=reason==="secure_idempotency_unavailable"?"مرورگر شناسه امن لازم برای ثبت درخواست را پشتیبانی نمی‌کند.":
