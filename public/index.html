@@ -515,7 +515,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             <p class="form-status" id="marketing-save-status" role="status"></p>
           </article>
         </div>
-        <div class="footnote">ذخیره کمپین فقط یک پیش‌نویس با کد منبع قابل رهگیری ایجاد می‌کند. انتشار محتوا، بفرست و هزینه تبلیغات از این بخش انجام نمی‌شود.</div>
+        <div class="footnote">این متن‌ها فقط پیش‌نویس‌اند؛ هیچ کمپین، پیام یا محتوایی خودکار منتشر یا ارسال نمی‌شود. متن را بررسی کن و خودت در کانال‌های کسب‌وکارت به اشتراک بگذار.</div>
         <article class="panel" style="margin-top:14px" hidden>
           <div class="section-head"><h3>عملکرد کمپین‌ها</h3><button class="retry-button" id="marketing-performance-refresh" type="button" disabled>به‌روزرسانی گزارش</button></div>
           <div class="panel-sub">فرصت‌های خرید و فروش، مشتریان و سفارش‌های منتسب از طریق کد کمپین</div>
@@ -1358,11 +1358,11 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       const currentFingerprint=JSON.stringify({
         tenantId:selectedTenantId,
         productId:String(currentFormData.get("productId")||""),
-        channel:String(currentFormData.get("channel")||"instagram"),
+        channel:String(currentFormData.get("channel")||"instagram")
       });
       if(currentFingerprint!==requestFingerprint){
         if(pendingMarketingRequest===activeMarketingRequest)pendingMarketingRequest=null;
-        setFormStatus("marketing-status","مشخصات محصول یا هدف تغییر کرد؛ برای دریافت متن متناسب، دوباره تولید را بزنید.","error");
+        setFormStatus("marketing-status","مشخصات محصول یا کانال تغییر کرد؛ برای دریافت متن متناسب، دوباره تولید را بزنید.","error");
         return;
       }
       const draft=result.draft;
@@ -2150,7 +2150,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     rinaConversationId = globalThis.crypto.randomUUID();
     try { sessionStorage.setItem("rinovyx:rina:conversation:" + selectedTenantId, rinaConversationId); } catch {}
     $("rina-chat-messages").textContent = "";
-    rinaAppendMessage("assistant", "گفت‌وگوی جدید شروع شد. دوست داری روی کدام محصول یا هدف بازاریابی کار کنیم؟");
+    rinaAppendMessage("assistant", "گفت‌وگوی جدید شروع شد. دوست داری متن معرفی کدام محصول را آماده کنیم؟");
     setFormStatus("rina-chat-status", "");
   });
   $("rina-chat-form").addEventListener("submit", async event => {
