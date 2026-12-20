@@ -1,7 +1,7 @@
 exports.shorthands = undefined;
 
 exports.up = (pgm) => {
-  pgm.sql(\`
+  pgm.sql(`
     CREATE TABLE rinovyx_seller_commission_authorizations (
       tenant_id text NOT NULL REFERENCES tenants(id) ON DELETE RESTRICT,
       seller_authorization_id varchar(120) NOT NULL,
@@ -820,7 +820,7 @@ exports.up = (pgm) => {
       ON rinovyx_order_finance_events(tenant_id, order_id, (metadata->>'depositSubmissionId'));
     CREATE INDEX rinovyx_deposit_submissions_order_idx
       ON rinovyx_order_deposit_submissions(tenant_id, order_id, submitted_at);
-  \`);
+  `);
 };
 
 exports.down = () => {
