@@ -5,6 +5,7 @@ import { createRinovyxSellerStoreCapability } from "./core/rinovyx-seller-store-
 import { createRinovyxOrderReadCapability } from "./core/rinovyx-order-read-capability.js";
 import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fulfillment-capability.js";
+import { createRinovyxDeliveryDeadlineWorkerModule } from "./core/rinovyx-delivery-deadline-worker.js";
 import { createRinovyxOrderInventoryCapability } from "./core/rinovyx-order-inventory-capability.js";
 import { createRinovyxOrderStateTransitionCapability } from "./core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxMarketingAgentCapability } from "./core/rinovyx-marketing-agent-capability.js";
@@ -120,7 +121,8 @@ try {
       orderInventoryCapability.module,
       orderStateTransitionCapability.module,
       marketingAgentCapability.module,
-      ...(rinaConversationCapability ? [rinaConversationCapability.module] : [])
+      ...(rinaConversationCapability ? [rinaConversationCapability.module] : []),
+      createRinovyxDeliveryDeadlineWorkerModule(pool, logger)
     ];
     for (const module of rinovyxCoreModules) {
       core.register(module);
