@@ -5,12 +5,16 @@ import {
 } from "../../src/core/rinovyx-product-categories.js";
 
 describe("RINOVYX V1 pilot product categories", () => {
-  it("exposes exactly the four founder-approved pilot categories", () => {
+  it("exposes exactly the eight founder-approved V1 categories", () => {
     expect(RINOVYX_PRODUCT_CATEGORY_CODES).toEqual([
-      "home_kitchen",
-      "bags_shoes",
-      "apparel",
-      "cosmetics_personal_care"
+      "apparel_bags_shoes",
+      "jewelry_accessories",
+      "home_kitchen_decor",
+      "handicrafts_art",
+      "beauty_personal_care",
+      "food_grocery",
+      "toys_children",
+      "books_stationery"
     ]);
   });
 
@@ -20,8 +24,10 @@ describe("RINOVYX V1 pilot product categories", () => {
     }
 
     for (const code of [
-      "jewelry_accessories",
+      "apparel",
+      "bags_shoes",
       "decor_handicrafts_art",
+      "home_kitchen",
       "furniture_large_appliances",
       "toys_children",
       "books_stationery_cultural",
