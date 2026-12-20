@@ -38,7 +38,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     }
   });
 
-  it("forces tenant RLS and grants the app append/read access only", async () => {
+  it("forces tenant RLS and keeps all deposit evidence writes behind trusted database functions", async () => {
     const tables = [
       "rinovyx_store_deposit_terms_acceptances",
       "rinovyx_deposit_order_snapshots",
@@ -78,7 +78,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
         can_update: false,
         can_delete: false
       });
-      expect(row.can_insert).toBe(row.table_name !== "rinovyx_deposit_ledger_events");
+      expect(row.can_insert).toBe(false);
     }
   });
 
