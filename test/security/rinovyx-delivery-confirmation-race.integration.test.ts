@@ -288,7 +288,7 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     expect(persisted.rows[0]?.confirmed_at).toBeInstanceOf(Date);
   });
 
-  it("blocks platform-share recognition after operational auto-confirmation", async () => {
+  it("keeps timeout settlement fail-closed when deposit evidence is incomplete", async () => {
     const { tenantId, orderId } = await createExpiredDispatchedOrder();
     await admin.query(
       `UPDATE public.rinovyx_delivery_confirmation_workflows
@@ -307,8 +307,8 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
             amount_minor_units, actor_type, occurred_at)
          VALUES ($1::uuid, $2, $3::uuid, 'platform_share_recognized',
                  $4, 1, 'system', clock_timestamp())`,
-        [randomUUID(), tenantId, orderId, `auto-release-blocked:${randomUUID()}`]
-      )).rejects.toThrow(/held until explicit buyer delivery confirmation/u);
+        [randomUUID(), tenantId, orderId, `auto-release-incomplete:${randomUUID()}`]
+      )).rejects.toThrow(/immutable order deposit snapshot/u);
     } finally {
       await tx.query("ROLLBACK").catch(() => undefined);
       tx.release();
