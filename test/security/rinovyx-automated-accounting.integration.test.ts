@@ -105,7 +105,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
         ORDER BY p.proname`,
       [role]
     );
-    expect(functions).toEqual([
+    expect(functions.rows).toEqual([
       { proname: "rinovyx_post_deposit_ledger_accounting", security_definer: true, can_execute: false },
       { proname: "rinovyx_post_financial_batch", security_definer: true, can_execute: false },
       { proname: "rinovyx_process_pending_commission_settlements", security_definer: true, can_execute: false },
@@ -157,7 +157,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
       `INSERT INTO public.orders
          (order_id, tenant_id, currency_code, currency_minor_unit_exponent,
           subtotal_minor_units, total_minor_units)
-       VALUES ($1::uuid, $2, 'USD', 2, 10000, 10000)`,
+       VALUES ($1::uuid, $2, 'USD', 2, 0, 0)`,
       [orderId, tenantId]
     );
 
@@ -216,7 +216,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
       `INSERT INTO public.orders
          (order_id, tenant_id, currency_code, currency_minor_unit_exponent,
           subtotal_minor_units, total_minor_units)
-       VALUES ($1::uuid, $2, 'USD', 2, 10000, 10000)`,
+       VALUES ($1::uuid, $2, 'USD', 2, 0, 0)`,
       [orderId, tenantId]
     );
     await admin.query(
