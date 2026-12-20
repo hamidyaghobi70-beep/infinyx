@@ -134,3 +134,13 @@ Use observed pilot data to tune reminder intervals and the 24-hour decision wind
 - Persist bank transaction consumption with a database uniqueness constraint and the order/payment state change in one transaction. The pure matcher is not a substitute for this transactional database guard.
 - Do not collect or persist full card numbers, CVVs, PINs, passwords, or unneeded bank statement data. Keep only the minimum bank transaction reference and audit metadata needed for reconciliation.
 - Until a trusted bank feed or controlled statement reconciliation is available, do not expose an automated "payment verified" path to buyers or sellers.
+
+
+### Append-only deposit ledger domain guard
+
+- `src/core/rinovyx-deposit-ledger.ts` reduces an ordered, append-only event stream into a per-order financial snapshot.
+- Bank-verified deposit, refund initiation, refund completion, delivery, and platform-share recognition are distinct events. A buyer declaration or uploaded receipt cannot create a `deposit_verified` event.
+- A refund must be initiated before completion, and completion must match the exact refund reference and amount. Total refunds cannot exceed the verified deposit.
+- The platform share is not recognized by this reducer until delivery is recorded; it is reduced by completed refunds and can be recognized only once.
+- Duplicate event IDs, idempotency keys, and bank transaction IDs are rejected in the domain stream. The persistence layer must still enforce database uniqueness and append-only permissions transactionally; an in-memory reducer cannot prevent concurrent duplicate writes.
+- This is a domain invariant layer only. It does not move money, query a bank, execute refunds, or establish that the account/refund policy is legally or operationally approved.
