@@ -40,6 +40,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
 
   it("forces tenant RLS and grants the app append/read access only", async () => {
     const tables = [
+      "rinovyx_store_deposit_terms_acceptances",
       "rinovyx_deposit_order_snapshots",
       "rinovyx_deposit_order_item_snapshots",
       "rinovyx_deposit_payment_declarations",
