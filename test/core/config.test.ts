@@ -24,7 +24,8 @@ function privateRuntimeEnvironment() {
     API_AUDIENCE: "https://rinovyx-api.private",
     SESSION_ENCRYPTION_KEY_BASE64: testKey,
     TRANSACTION_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 8).toString("base64"),
-    RATE_LIMIT_HASH_KEY_BASE64: Buffer.alloc(32, 9).toString("base64")
+    RATE_LIMIT_HASH_KEY_BASE64: Buffer.alloc(32, 9).toString("base64"),
+    RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY: Buffer.alloc(32, 10).toString("base64")
   };
 }
 
@@ -169,12 +170,20 @@ describe("Private Alpha runtime configuration", () => {
       ...privateRuntimeEnvironment(),
       RATE_LIMIT_HASH_KEY_BASE64: Buffer.alloc(16, 1).toString("base64")
     })).toThrow();
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY: "not-a-key"
+    })).toThrow();
   });
 
-  it("requires independent session, transaction and rate-limit keys", () => {
+  it("requires independent session, transaction, rate-limit and buyer-contact keys", () => {
     expect(() => loadConfig({
       ...privateRuntimeEnvironment(),
       TRANSACTION_ENCRYPTION_KEY_BASE64: testKey
+    })).toThrow();
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY: testKey
     })).toThrow();
   });
 
