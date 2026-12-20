@@ -49,9 +49,11 @@ The operative V1 model is a **buyer-paid 7% deposit that settles the seller's 7%
 - The seller submits a delivery notice; that notice alone does not establish successful delivery.
 - The buyer has **2 hours** from the valid delivery notice to confirm receipt or file an objection.
 - A timely objection pauses deposit release and commission settlement until the case is resolved.
-- If no objection is filed within the 2-hour window, the order may proceed to the successful-completion state under the accepted seller terms and applicable law; only then may the deposit be applied to the seller commission.
+- If the buyer does not respond within the 2-hour window, the system may mark the workflow `auto_confirmed` for operational tracking only. Silence is not buyer consent, does not prove receipt, does not satisfy successful-delivery confirmation, and must never release the buyer's deposit or recognize the seller commission. The deposit remains a refundable buyer liability until the buyer explicitly confirms receipt and all other financial-release prerequisites pass.
 - This operational objection window does not shorten, waive or replace any statutory withdrawal, return, warranty or consumer-protection right. Those rights must be handled independently.
 - The delivery notice timestamp, deadline, buyer confirmation/objection and resolution must be recorded as auditable, idempotent events. The deadline must be computed server-side from the persisted valid notice timestamp, not from client clocks.
+
+**Founder clarification — 2026-12-20 (supersedes the prior no-objection settlement wording):** The buyer's explicit confirmation is required before the 7% deposit can be applied to the seller commission. The two-hour deadline is an operational response window, not a deemed-acceptance or financial-release mechanism. A timely or late objection must remain available for case handling, and statutory consumer rights remain independent of this workflow.
 
 ### Sales attribution window
 
