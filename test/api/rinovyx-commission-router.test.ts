@@ -40,12 +40,12 @@ describe("RINOVYX commission API boundary", () => {
     expect(unavailable.body).toEqual({ error: "tenant_service_unavailable" });
   });
 
-  it("keeps policy acceptance as a separate acknowledgement from the unpublished deposit contract", async () => {
+  it("keeps policy acceptance as a separate acknowledgement from the unpublished service-fee contract", async () => {
     const unauthenticated = express();
     unauthenticated.use(express.json());
     unauthenticated.use(createRinovyxCommissionRouter(unavailablePool as never));
     const denied = await request(unauthenticated).post("/commission/policy/accept")
-      .query({ tenantId: "tenant-a" }).send({ policyVersion: "rinovyx-flat-7-percent-v1" });
+      .query({ tenantId: "tenant-a" }).send({ policyVersion: "rinovyx-service-fee-7-percent-v1" });
     expect(denied.status).toBe(401);
   });
 
@@ -57,7 +57,7 @@ describe("RINOVYX commission API boundary", () => {
     expect(response.status).toBe(401);
   });
 
-  it("disables all legacy seller-paid commission and daily settlement routes in the buyer-deposit model", async () => {
+  it("disables all legacy seller-paid commission and daily settlement routes in the buyer-paid service-fee model", async () => {
     const app = await authenticatedApp();
     const requests = [
       request(app).get("/commission/statements").query({ tenantId: "tenant-a" }),
