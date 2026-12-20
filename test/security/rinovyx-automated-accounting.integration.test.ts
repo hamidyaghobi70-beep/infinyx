@@ -266,7 +266,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     const holdRelease = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_release_financial_settlement_hold(text,uuid,text,text,text)'::regprocedure) AS definition"
     );
-    const holdReleaseSql = holdRelease.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const holdReleaseSql = holdRelease.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(holdReleaseSql).toContain("for update");
     expect(holdReleaseSql).toContain("rinovyx_try_settle_commission");
 
