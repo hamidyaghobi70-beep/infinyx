@@ -11,6 +11,18 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain('src="/rinovyx-seller-navigation.js"');
   });
 
+  it("provides an authenticated logout control wired to the OIDC BFF CSRF boundary", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('id="auth-entry"');
+    expect(page.text).toContain('id="logout-action" type="button" hidden');
+    expect(page.text).toContain('fetch("/auth/session"');
+    expect(page.text).toContain('fetch("/auth/logout"');
+    expect(page.text).toContain('"x-infinyx-csrf": csrfToken');
+    expect(page.text).toContain('authenticated = true');
+    expect(page.text).toContain('authenticated = false');
+  });
+
   it("serves the official RINOVYX logo as a same-origin WebP asset", async () => {
     const response = await request(app).get("/assets/rinovyx-official-logo.webp");
     expect(response.status).toBe(200);
