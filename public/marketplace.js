@@ -219,7 +219,7 @@
             buyerProducts.appendChild(card);
           });
         }
-        buyerHistory.push({role:"user",content:message},{role:"assistant",content:data.reply});
+        buyerHistory.push({role:"user",content:message});
         buyerHistory=buyerHistory.slice(-8);
         buyerInput.value="";
         buyerStatus.textContent=data.catalogueSearched
