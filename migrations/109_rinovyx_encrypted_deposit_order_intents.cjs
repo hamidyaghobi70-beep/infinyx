@@ -85,6 +85,9 @@ exports.up = pgm => {
       order_deposit numeric := 0;
       line_total_numeric numeric;
       line_deposit_minor_units bigint;
+      cumulative_order_subtotal numeric := 0;
+      cumulative_deposit_minor_units bigint := 0;
+      allocated_deposit_minor_units bigint := 0;
       order_item_identifier uuid;
       snapshot_identifier uuid := gen_random_uuid();
       seller_acceptance record;
@@ -244,16 +247,14 @@ exports.up = pgm => {
           RAISE EXCEPTION 'Requested product is unavailable' USING ERRCODE = 'P0002';
         END IF;
         line_total_numeric := product_row.price_minor_units::numeric * item_quantity::numeric;
-        line_deposit_minor_units := public.rinovyx_calculate_deposit_minor_units(
-          line_total_numeric::bigint, product_row.rate_bps
-        );
-        IF line_deposit_minor_units < 1
-           OR line_deposit_minor_units::numeric >= line_total_numeric THEN
-          RAISE EXCEPTION 'Product price and agreed deposit rate produce an invalid deposit amount'
-            USING ERRCODE = '22003';
+        IF product_row.rate_bps <> 700 THEN
+          RAISE EXCEPTION 'V1 storefront orders require the unified 7 percent rate' USING ERRCODE = '23514';
         END IF;
         order_subtotal := order_subtotal + line_total_numeric;
-        order_deposit := order_deposit + line_deposit_minor_units::numeric;
+        IF order_subtotal > 9223372036854775807 THEN
+          RAISE EXCEPTION 'Deposit order subtotal exceeds supported bounds' USING ERRCODE = '22003';
+        END IF;
+        order_deposit := public.rinovyx_calculate_deposit_minor_units(order_subtotal::bigint, 700);
       END LOOP;
 
       IF order_subtotal > 9223372036854775807
@@ -346,9 +347,16 @@ exports.up = pgm => {
         END IF;
 
         line_total_numeric := product_row.price_minor_units::numeric * item_quantity::numeric;
-        line_deposit_minor_units := floor(
-          (line_total_numeric * product_row.rate_bps::numeric + 5000) / 10000
-        )::bigint;
+        IF product_row.rate_bps <> 700 THEN
+          RAISE EXCEPTION 'V1 storefront orders require the unified 7 percent rate' USING ERRCODE = '23514';
+        END IF;
+        cumulative_order_subtotal := cumulative_order_subtotal + line_total_numeric;
+        cumulative_deposit_minor_units := public.rinovyx_calculate_deposit_minor_units(cumulative_order_subtotal::bigint, 700);
+        line_deposit_minor_units := cumulative_deposit_minor_units - allocated_deposit_minor_units;
+        allocated_deposit_minor_units := cumulative_deposit_minor_units;
+        IF line_deposit_minor_units < 0 OR line_deposit_minor_units::numeric >= line_total_numeric THEN
+          RAISE EXCEPTION 'Allocated line deposit is outside supported bounds' USING ERRCODE = '22003';
+        END IF;
         order_item_identifier := gen_random_uuid();
 
         INSERT INTO public.order_items
