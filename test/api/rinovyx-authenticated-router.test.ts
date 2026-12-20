@@ -57,7 +57,6 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/store/customers/:customerId", methods: ["patch"] },
       { path: "/store/customers/:customerId/convert", methods: ["post"] },
       { path: "/store/customers/:customerId/archive", methods: ["patch"] },
-      { path: "/marketing/agent/recovery/suggest", methods: ["post"] },
       { path: "/store/follow-ups", methods: ["get"] },
       { path: "/store/follow-ups", methods: ["post"] },
       { path: "/store/follow-ups/:followUpId", methods: ["patch"] },
