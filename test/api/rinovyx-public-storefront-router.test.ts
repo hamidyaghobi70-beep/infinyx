@@ -373,7 +373,7 @@ describe("RINOVYX public storefront host routing", () => {
       orderId,
       status: "payment_not_enabled",
       paymentRequiredThroughRinovyx: true,
-      buyerPaysSellerDirectly: false,
+      buyerPaysSellerDirectly: true,
       productTotalMinorUnits: 1000000,
       depositMinorUnits: 70000,
       sellerRemainingMinorUnits: 930000,
