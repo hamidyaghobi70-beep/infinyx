@@ -2,7 +2,7 @@
 
 **Status:** Founder-approved visual identity standard  
 **Brand:** RINOVYX  
-**Brand owner:** Hamidreza Yaghobi Takan Tappeh  
+**Brand owner:** Founder (identity details are maintained outside this public repository)  
 **Primary brand slogan:** The Future Is Here
 
 ## 1. Authoritative logo reference
@@ -44,7 +44,7 @@ Where a use case cannot accommodate the full logo, do not invent a substitute. E
 
 ## 6. Master asset preservation
 
-The original founder-approved image must be retained as the master asset and backed up independently. This document records the identity rules; it does not itself contain or replace the original image file. Do not claim the binary master asset is stored in the repository unless its upload is separately verified.
+The repository currently contains a candidate asset at `public/assets/rinovyx-official-logo.webp`. Its presence is verified, but the file must not be declared the exact founder-approved master until it has been visually compared with the original approved reference and confirmed by the founder. Retain the original source independently. This document records the identity rules; it does not itself contain or replace the original image file.
 
 ## 7. Governing principle
 
