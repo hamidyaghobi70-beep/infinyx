@@ -750,6 +750,14 @@ exports.up = pgm => {
           RAISE EXCEPTION 'Buyer receipt confirmation requires a delivered order and may be recorded only once' USING ERRCODE = '23514';
         END IF;
       ELSIF NEW.event_type = 'platform_share_recognized' THEN
+        -- Serialize recognition with buyer case creation, which takes FOR SHARE
+        -- on the same order row before inserting an open case.
+        PERFORM 1 FROM public.orders
+         WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+         FOR UPDATE;
+        IF NOT FOUND THEN
+          RAISE EXCEPTION 'Platform share recognition requires an existing order' USING ERRCODE = '23514';
+        END IF;
         IF NOT EXISTS (
           SELECT 1 FROM public.rinovyx_deposit_ledger_events
            WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
