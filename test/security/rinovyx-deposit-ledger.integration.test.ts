@@ -216,6 +216,22 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(normalizedBuyerCaseFunction).toContain("insert into public.rinovyx_public_order_cases");
   });
 
+  it("serializes concurrent seller delivery-notice replays before workflow insertion", async () => {
+    const notice = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.rinovyx_record_delivery_notice(uuid,text)'::regprocedure) AS definition"
+    );
+    const normalized = notice.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const orderRead = normalized.indexOf("from public.orders");
+    const orderLock = normalized.indexOf("for update", orderRead);
+    const replayCheck = normalized.indexOf("select event_type, order_id into existing_event", orderLock);
+    const workflowInsert = normalized.indexOf("insert into public.rinovyx_delivery_confirmation_workflows", replayCheck);
+    expect(orderRead).toBeGreaterThan(-1);
+    expect(orderLock).toBeGreaterThan(orderRead);
+    expect(replayCheck).toBeGreaterThan(orderLock);
+    expect(workflowInsert).toBeGreaterThan(replayCheck);
+    expect(normalized).toContain("jsonb_build_object('status','awaiting_buyer','replayed',true)");
+  });
+
   it("keeps delivery confirmation event history append-only", async () => {
     const triggers = await admin.query<{ tgname: string; table_name: string }>(
       `SELECT tgname, tgrelid::regclass::text AS table_name
