@@ -269,7 +269,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         <a href="#followup-workflow"><span class="nav-icon">◷</span>پیگیری‌ها</a>
         <a href="#marketing-agent"><span class="nav-icon">✦</span>رینا؛ بازاریابی</a>
         <a href="#growth-engine"><span class="nav-icon">↗</span>رشد و معرفی فروشگاه</a>
-        <a href="#commission-workflow"><span class="nav-icon">٪</span>صورتحساب پورسانت</a>
+        <a href="#commission-workflow"><span class="nav-icon">٪</span>سیاست مالی و بیعانه</a>
       </nav>
       <div class="side-note"><b>پنل فروشگاهت فروشگاه</b><p>پس از اتصال امن حساب و انتخاب فروشگاه، اطلاعات واقعی همین‌جا نمایش داده می‌شود.</p></div>
     </aside>
@@ -1171,40 +1171,13 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/fulfillment/advance?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","تغییر مرحله آماده‌سازی یا ارسال انجام نشد.","error");}
       }});
-      if(hasSelectedCapability("canRecordOrderPaymentReceipt") && item.orderOrigin==="storefront" && item.status==="fulfilled" && item.paymentReceiptRecorded!==true)actions.push({label:"ثبت گزارش دریافت وجه",run:async()=>{
-        const confirmed=window.confirm("آیا مبلغ این سفارش را طبق توافق مستقیم از خریدار دریافت کرده‌ای؟ این ثبت فقط اعلام خودته و رینوویکس پرداخت بانکی رو مستقلاً راستی‌آزمایی نمی‌کنه. این گزارش مالی قابل حذف یا ویرایش نیست.");
-        if(!confirmed)return;
-        try{
-          await api("/store/orders/"+encodeURIComponent(item.orderId)+"/payment-receipt?tenantId="+encodeURIComponent(selectedTenantId),"POST",{idempotencyKey:"rinovyx-seller-receipt-"+item.orderId});
-          if(hasSelectedCapability("canManageCommissions")){
-            try {
-              await api("/commission/orders/"+encodeURIComponent(item.orderId)+"/assess?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});
-              setFormStatus("order-status","گزارش دریافت وجه و محاسبه پورسانت ثبت شد. گزارش فروشنده تأیید مستقل بانکی نیست.","success");
-            } catch {
-              setFormStatus("order-status","گزارش دریافت وجه ثبت شد؛ محاسبه پورسانت هنوز کامل نشده و می‌توانی از گزینهٔ محاسبه دوباره استفاده کنی.","error");
-            }
-          } else {
-            setFormStatus("order-status","گزارش دریافت وجه فروشنده ثبت شد؛ محاسبه پورسانت در انتظار دسترسی مجاز است.","success");
-          }
-          await loadDashboard(selectedTenantId);
-        }catch{setFormStatus("order-status","ثبت گزارش دریافت وجه انجام نشد. وضعیت سفارش و مجوز را بررسی کن.","error");}
-      }});
-      if(hasSelectedCapability("canManageCommissions") && item.orderOrigin==="storefront" && item.status==="fulfilled" && item.paymentReceiptRecorded===true)actions.push({label:"محاسبه پورسانت این فروش",run:async()=>{
-        try{
-          await api("/commission/orders/"+encodeURIComponent(item.orderId)+"/assess?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});
-          await loadDashboard(selectedTenantId);
-          await loadCommissionStatements(selectedTenantId,requestGeneration);
-          await loadCommissionReceivables(selectedTenantId,requestGeneration);
-          setFormStatus("order-status","محاسبه پورسانت ثبت شد یا قبلاً به‌صورت امن ثبت شده بود.","success");
-        }catch{setFormStatus("order-status","محاسبه پورسانت انجام نشد؛ شرایط کمیسیون، گزارش دریافت وجه و وضعیت سفارش را بررسی کن.","error");}
-      }});
       if(canReadOrders && item.orderOrigin==="storefront")actions.push({label:"پرونده‌های خریدار",run:async()=>{await loadOrderCases(item.orderId);}});
       if(hasSelectedCapability("canReadBuyerContact") && item.orderOrigin==="storefront")actions.push({label:"اطلاعات ارسال",run:async()=>{await loadOrderShippingDetails(item.orderId);}});
       if(canCancelOrders && (item.status==="draft"||item.status==="confirmed"))actions.push({label:"لغو سفارش",run:async()=>{
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/cancel?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","لغو سفارش انجام نشد.","error");}
       }});
-      makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+" · مرحله ارسال: "+({not_started:"شروع نشده",preparing:"در حال آماده‌سازی",dispatched:"ارسال شده",completed:"تحویل تکمیل شده"}[fulfillment]||fulfillment)+(item.orderOrigin==="storefront"?" · درخواست از ویترین عمومی · "+(item.paymentReceiptRecorded?"گزارش دریافت وجه فروشنده ثبت شده":"گزارش دریافت وجه فروشنده ثبت نشده"):""),actions);
+      makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+" · مرحله ارسال: "+({not_started:"شروع نشده",preparing:"در حال آماده‌سازی",dispatched:"ارسال شده",completed:"تحویل تکمیل شده"}[fulfillment]||fulfillment)+(item.orderOrigin==="storefront"?" · درخواست از ویترین عمومی":"")),actions);
     });
     const policyRates=$("commission-policy-rates");policyRates.textContent="";
     const categoryNames={home_kitchen:"خانه و آشپزخانه",bags_shoes:"کیف و کفش",apparel:"شلوار، پیراهن و پوشاک",cosmetics_personal_care:"لوازم پوستی و زیبایی"};
