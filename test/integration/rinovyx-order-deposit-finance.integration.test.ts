@@ -21,6 +21,7 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
   let tenantId: string;
   let sellerUserId: string;
   let financeUserId: string;
+  let reviewerUserId: string;
   let ownerUserId: string;
   let buyerUserId: string;
   let productId: string;
@@ -28,6 +29,7 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
   let submissionId: string;
   let duplicateSubmissionId: string;
   let financeApp: express.Express;
+  let reviewApp: express.Express;
 
   beforeAll(async () => {
     adminPool = new Pool({ connectionString: databaseUrl, ssl: false });
@@ -38,6 +40,7 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
     tenantId = `deposit-${randomUUID()}`;
     sellerUserId = randomUUID();
     financeUserId = randomUUID();
+    reviewerUserId = randomUUID();
     ownerUserId = randomUUID();
     buyerUserId = randomUUID();
     productId = randomUUID();
@@ -65,8 +68,8 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
       [tenantId]
     );
     await adminPool.query(
-      "INSERT INTO users (id) VALUES ($1), ($2), ($3), ($4)",
-      [sellerUserId, financeUserId, ownerUserId, buyerUserId]
+      "INSERT INTO users (id) VALUES ($1), ($2), ($3), ($4), ($5)",
+      [sellerUserId, financeUserId, reviewerUserId, ownerUserId, buyerUserId]
     );
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
@@ -87,6 +90,16 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
       `INSERT INTO platform_staff_role_assignments (user_id, role_key, assigned_by_user_id)
        VALUES ($1, 'platform_finance_verifier', $2)`,
       [financeUserId, ownerUserId]
+    );
+
+    await adminPool.query(
+      "INSERT INTO platform_staff_accounts (user_id, created_by_user_id) VALUES ($1, $2)",
+      [reviewerUserId, ownerUserId]
+    );
+    await adminPool.query(
+      `INSERT INTO platform_staff_role_assignments (user_id, role_key, assigned_by_user_id)
+       VALUES ($1, 'platform_finance_reviewer', $2)`,
+      [reviewerUserId, ownerUserId]
     );
 
     const tenantUrl = new URL(databaseUrl!);
@@ -205,6 +218,33 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
       requiredAmr: "otp",
       maxAgeSeconds: 300
     }, () => nowForSession));
+
+    const reviewSession = markVerifiedWebSession({
+      userId: reviewerUserId,
+      issuer: "https://issuer.rinovyx.deposit.integration.test",
+      subject: "rinovyx-deposit-finance-reviewer",
+      idleExpiresAt: new Date(nowForSession.getTime() + 60_000),
+      absoluteExpiresAt: new Date(nowForSession.getTime() + 300_000),
+      mfaAssurance: {
+        authTime: Math.floor(nowForSession.getTime() / 1000),
+        acr: "urn:rinovyx:loa:2",
+        amr: ["pwd", "otp"]
+      }
+    });
+    const reviewPrincipal = createWebSessionAuthenticatedPrincipal(
+      reviewSession, "infinyx-api", nowForSession
+    );
+    reviewApp = express();
+    reviewApp.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = reviewPrincipal;
+      next();
+    });
+    reviewApp.use(express.json());
+    reviewApp.use(createPlatformFinanceRouter(financePool, {
+      requiredAcr: "urn:rinovyx:loa:2",
+      requiredAmr: "otp",
+      maxAgeSeconds: 300
+    }, () => nowForSession));
   }, 30_000);
 
   afterAll(async () => {
@@ -276,6 +316,16 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
     expect(remaining.status).toBe(200);
     expect(remaining.body.submissions).toHaveLength(1);
 
+    const rejected = await request(reviewApp)
+      .post(`/finance/order-deposit-submissions/${duplicateSubmissionId}/reject`)
+      .send({ reason: "Duplicate deposit evidence after the order deposit was verified" });
+    expect(rejected.status).toBe(200);
+    expect(rejected.body.rejected).toBe(true);
+
+    const finalQueue = await request(financeApp).get("/finance/order-deposit-submissions");
+    expect(finalQueue.status).toBe(200);
+    expect(finalQueue.body.submissions).toHaveLength(0);
+
     const events = await adminPool.query<{
       event_type: string; amount_minor_units: string; evidence_reference: string;
       actor_user_id: string; metadata: Record<string, unknown>;
@@ -286,16 +336,25 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
       [tenantId, orderId]
     );
-    expect(events.rows).toHaveLength(1);
-    expect(events.rows[0]).toMatchObject({
-      event_type: "deposit_manually_verified",
+    expect(events.rows).toHaveLength(2);
+    const verifiedEvent = events.rows.find(event => event.event_type === "deposit_manually_verified");
+    const rejectedEvent = events.rows.find(event => event.event_type === "deposit_manually_rejected");
+    expect(verifiedEvent).toMatchObject({
       amount_minor_units: "1000",
       evidence_reference: "BANK-STATEMENT-ROW-987",
       actor_user_id: financeUserId
     });
-    expect(events.rows[0]?.metadata).toMatchObject({
+    expect(verifiedEvent?.metadata).toMatchObject({
       depositSubmissionId: submissionId,
       verificationMethod: "manual_bank_activity_review"
+    });
+    expect(rejectedEvent).toMatchObject({
+      amount_minor_units: "1000",
+      actor_user_id: reviewerUserId
+    });
+    expect(rejectedEvent?.metadata).toMatchObject({
+      depositSubmissionId: duplicateSubmissionId,
+      reason: "Duplicate deposit evidence after the order deposit was verified"
     });
     expect(events.rows.some(event => event.event_type === "seller_commission_setoff_recorded")).toBe(false);
   });
