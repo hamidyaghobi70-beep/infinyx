@@ -55,6 +55,8 @@ export function createPostgresRinovyxRinaConversationStore(input: {
   readonly principal: AuthenticatedPrincipal;
   readonly auditSink: PostgresSecurityAuditSink;
   readonly correlationId: string;
+  /** Permission used to persist this user's own chat history. Seller assistant uses read-only business access. */
+  readonly conversationPermission?: "marketing.read" | "marketing.manage";
 }): RinovyxRinaConversationStore {
   if (!input?.pool || !input.principal || !input.auditSink ||
       typeof input.correlationId !== "string" || input.correlationId.length < 1) {
@@ -110,7 +112,7 @@ export function createPostgresRinovyxRinaConversationStore(input: {
       if (Buffer.byteLength(serialized, "utf8") > MAX_SERIALIZED_BYTES) {
         throw new RangeError("Rina conversation history exceeds the storage limit.");
       }
-      return authorize(change.tenantId, "marketing.manage", async transaction => {
+      return authorize(change.tenantId, input.conversationPermission ?? "marketing.manage", async transaction => {
         const rows = await transaction.query<{ revision: number }>(
           `INSERT INTO public.rinovyx_rina_conversations
              (tenant_id, user_id, conversation_id, revision, messages)
