@@ -122,8 +122,8 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       "rinovyx_deposit_bank_transaction_unique",
       "rinovyx_deposit_one_delivery_per_order",
       "rinovyx_deposit_one_report_event_per_declaration",
-      "rinovyx_deposit_one_share_recognition_per_order",
       "rinovyx_deposit_one_seller_decision_per_order",
+      "rinovyx_deposit_one_share_recognition_per_order",
       "rinovyx_deposit_one_verified_payment_per_order"
     ]);
 
