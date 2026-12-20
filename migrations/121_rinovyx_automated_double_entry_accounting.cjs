@@ -32,7 +32,12 @@ exports.up = pgm => pgm.sql(`
       'deposit_received','commission_settlement','refund_obligation',
       'refund_completed','commission_reversal'
     )),
-    currency_code varchar(3) NOT NULL CHECK (currency_code ~ '^[A-Z]{3}
+    currency_code varchar(3) NOT NULL CHECK (currency_code ~ '^[A-Z]{3}$'),
+    policy_version varchar(64) NOT NULL,
+    reversal_of_batch_id uuid,
+    posted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    FOREIGN KEY (tenant_id, order_id)
       REFERENCES public.orders(tenant_id, order_id) ON DELETE RESTRICT,
     UNIQUE (tenant_id, source_event_id, source_operation),
     UNIQUE (tenant_id, order_id, source_operation),
