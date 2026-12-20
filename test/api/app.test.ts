@@ -117,7 +117,8 @@ describe("HTTP foundation", () => {
     expect(script.headers["x-content-type-options"]).toBe("nosniff");
     expect(() => new Script(script.text)).not.toThrow();
     expect(script.text).toContain("/api/public/marketplace/catalogue");
-    expect(script.text).toContain(".rinovyx.ir/products/");
+    expect(script.text).toContain("marketplaceBaseDomain");
+    expect(script.text).not.toContain(".rinovyx.ir/products/");
     expect(script.text).not.toContain("#product-");
   });
 
