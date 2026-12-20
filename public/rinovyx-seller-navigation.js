@@ -419,7 +419,6 @@
       publicBusinessEmail: valueOf(profileForm, "publicBusinessEmail") || null,
       publicBusinessPhone: valueOf(profileForm, "publicBusinessPhone") || null,
       websiteUrl: valueOf(profileForm, "websiteUrl") || null,
-      currencyCode: valueOf(profileForm, "currencyCode").toUpperCase(),
       timezone: valueOf(profileForm, "timezone")
     };
     try {
