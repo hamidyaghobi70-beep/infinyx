@@ -25,7 +25,8 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
   let buyerUserId: string;
   let productId: string;
   let orderId: string;
-  let submissionId: string;\n  let duplicateSubmissionId: string;
+  let submissionId: string;
+  let duplicateSubmissionId: string;
   let financeApp: express.Express;
 
   beforeAll(async () => {
@@ -41,7 +42,8 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
     buyerUserId = randomUUID();
     productId = randomUUID();
     orderId = randomUUID();
-    submissionId = randomUUID();\n    duplicateSubmissionId = randomUUID();
+    submissionId = randomUUID();
+    duplicateSubmissionId = randomUUID();
 
     await adminPool.query(
       `CREATE ROLE ${tenantRole} LOGIN PASSWORD '${tenantPassword}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`
