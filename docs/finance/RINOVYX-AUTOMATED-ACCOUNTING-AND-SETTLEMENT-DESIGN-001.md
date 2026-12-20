@@ -7,16 +7,17 @@
 
 ## Implementation status — 2026-12-21
 
-The integration branch contains the accounting foundation and a forward-only attempt to align commission recognition with the founder-approved two-hour no-objection rule:
-- Migration 121 adds tenant/currency-scoped double-entry accounts, journal batches and lines, balanced-batch enforcement, append-only evidence, settlement holds and a durable outbox.
-- Migration 122 enables only a full-deposit post-settlement refund with a linked commission-reversal journal; partial post-settlement refunds remain blocked.
-- Migration 124 updates both independent database gates: the delivery financial-release guard and the deposit-ledger validator. A storefront commission-recognition event may now follow explicit buyer receipt confirmation OR a persisted `auto_confirmed` workflow whose deadline is at or before the event timestamp. Auto-confirmation is not written as buyer receipt evidence and does not waive statutory remedies.
-- Migration 125 closes a PostgreSQL three-valued-logic gap in the delivery financial-release guard: a missing workflow row or NULL deadline now fails closed, and explicit receipt evidence still requires a persisted `buyer_confirmed` workflow.
-- The settlement function appends one idempotent `platform_share_recognized` ledger event for the immutable deposit amount after its existing eligibility checks. An existing commission-settlement batch is checked before appending, preventing duplicate recognition on retries.
-- The separate Core recovery worker remains opt-in through `RINOVYX_FINANCIAL_WORKER_DATABASE_URL` and requires a distinct login restricted to the dedicated `rinovyx_financial_worker` role. The ordinary app role cannot execute cross-tenant recovery.
-- Exact-head CI for candidate `a69622b7a38bb4992b8c02a7a5dc346e022b8c40` completed: PostgreSQL RLS, historical migration upgrade, dependency security audit, Keycloak/PostgreSQL interoperability, Core verification across Ubuntu/macOS/Windows, and RINOVYX RTL Browser E2E all passed. The sole failed check is the unrelated Cloudflare Workers build and is not a RINOVYX release gate.
+The integration branch contains the accounting foundation, approved two-hour timeout settlement path, and the first buyer-authorized V1 card-to-card deposit declaration path:
 
-**Not yet accepted as operational:** despite the exact-head CI pass, the required positive PostgreSQL end-to-end fixture and deterministic worker-first/buyer-first *financial settlement* race tests for the new timeout settlement path have not yet been demonstrated. Existing delivery-race tests prove operational auto-confirmation and buyer-response serialization, and existing financial tests cover fail-closed incomplete evidence and SQL-definition assertions; neither proves successful end-to-end commission posting after timeout. Bank transaction ingestion/attestation, refund dispatch, provider unknown-outcome reconciliation, chargeback ingestion, outbox dispatch, governed objection resolution, statutory/partial-return policy, independent security/accounting review and provisioned private staging also remain blockers. No live-money operation, production migration, merge or deployment is enabled.
+- Migrations 121–127 provide tenant/currency-scoped double-entry journals, idempotent 7% commission recognition, settlement holds, a durable commission-settlement outbox, full-deposit post-settlement reversal, null-safe timeout guards, notification-writer least privilege, and tenant-scoped settlement context.
+- Migration 128 adds `rinovyx_submit_buyer_deposit_payment_declaration`. It validates the existing order-bound buyer bearer credential, derives tenant and exact 7% amount from the immutable order snapshot, stores an immutable declaration and appends `payment_reported` in one database transaction. It never writes `deposit_verified`; the buyer's transfer reference is an assertion, not bank evidence.
+- The public endpoint `POST /api/public/storefront/orders/deposit-payment-declaration` accepts only the bearer token, idempotency key and transfer reference. It does not accept an order ID, amount or destination account reference from the browser. The destination alias is server-configured through `RINOVYX_DEPOSIT_DESTINATION_ACCOUNT_REF`.
+- API, migration-source and live PostgreSQL integration tests have been added for the new declaration path. The exact-head CI and PostgreSQL results for the current candidate are pending; do not describe this change as verified until those runs complete.
+- The buyer-facing display of the approved RINOVYX card/IBAN and account-holder details is not yet configured. The internal destination alias is not itself a bank account number.
+- Finance review/MFA, trusted bank observation or controlled manual bank attestation, the narrowly authorized `deposit_verified` writer, refund dispatch/reconciliation and unknown-outcome recovery are still missing. The legacy `/finance/payment-submissions` route is not evidence that the new deposit ledger is verified.
+- The separate Core recovery worker remains opt-in through `RINOVYX_FINANCIAL_WORKER_DATABASE_URL` and requires a distinct login restricted to `rinovyx_financial_worker`. The ordinary app role cannot execute cross-tenant recovery.
+
+**Not accepted for live money:** no actual bank observation/attestation has been connected, no real payment has been processed, and no private staging acceptance or independent security/accounting review has been completed. Keep collection, refunds, public checkout activation, production migrations, merge and deployment disabled until the complete lifecycle and exact-head acceptance gates pass. The unrelated Cloudflare Workers check is outside RINOVYX scope and is not a release gate.
 
 ## 1. Product contract
 
@@ -35,7 +36,7 @@ The V1 commercial flow is:
 
 ## 2. Current implementation facts and blockers
 
-Migration 108 provides the append-only, order-scoped financial event history and immutable deposit snapshots. Migration 121 adds the separate balanced double-entry journal; Migration 122 adds the restricted full-refund reversal path; Migration 124 updates the two independent recognition guards for the approved timeout rule.
+Migration 108 provides the append-only, order-scoped financial event history and immutable deposit snapshots. Migration 121 adds the separate balanced double-entry journal; Migration 122 adds the restricted full-refund reversal path; Migration 124 updates the two independent recognition guards for the approved timeout rule. Migration 128 adds buyer-bound V1 card-to-card payment declaration only; it creates `payment_reported` and cannot verify bank settlement.
 
 Migration 116's deadline routine still closes the ordinary response window operationally by moving the workflow to `auto_confirmed`. Migration 124 permits financial recognition only when that persisted state and its deadline are valid. The worker polls the deadline/recovery routines; successful database transitions and financial postings remain atomic.
 
