@@ -162,3 +162,12 @@ Use observed pilot data to tune reminder intervals and the 24-hour decision wind
 - The seller's remaining product amount is paid directly by the buyer to the seller at handover, after the buyer has had the agreed opportunity to inspect the product. RINOVYX does not collect or route that remainder.
 - The refund events record the limited cases in which RINOVYX must return its own collected share because the transaction is not completed or a refund is otherwise due under the published terms and applicable law. The word "محفوظ" in the checkout reassurance is a customer-protection commitment, not a claim that the deposit is held in escrow for the seller.
 - The final seller agreement, refund policy, customer wording and accounting treatment must be reviewed together before activation; the database model does not by itself establish legal ownership or regulatory classification.
+
+
+### Seller deposit-contract acceptance gate
+
+- A deposit snapshot now requires a separate immutable seller acceptance for contract version `rinovyx-seller-deposit-v1`; the older direct-settlement commission acceptance alone is not sufficient.
+- The acceptance archives the exact contract text and its SHA-256 digest, the accepted commission-policy version and terms digest, the accepting seller owner/admin identity, a verified-phone digest, OTP event reference, identity-verification time, phone-verification time and acceptance time.
+- The database requires the accepting user to be the authenticated `app.user_id`, an active tenant owner/admin, and to have separately accepted the exact commission rate policy. The OTP event reference is single-use per tenant. The application must validate the referenced OTP and identity-verification evidence before inserting the acceptance.
+- Deposit snapshots reference the exact seller acceptance and policy version. A later order cannot rely on the legacy direct-settlement contract or on an acceptance by a user who is no longer an active tenant owner/admin.
+- This is a technical evidence gate, not a legally approved contract. The archived contract text and customer refund terms still require Iranian legal review before the gate is used in production.
