@@ -434,7 +434,7 @@ exports.up = pgm => pgm.sql(`
       SELECT 1 FROM public.rinovyx_deposit_ledger_events refund_row
        WHERE refund_row.tenant_id = requested_tenant
          AND refund_row.order_id = requested_order
-         AND refund_row.event_type IN ('refund_initiated','refund_completed')
+         AND refund_row.event_type IN ('refund_initiated','refund_completed','reconciliation_exception')
     ) OR EXISTS (
       SELECT 1 FROM public.rinovyx_public_order_cases buyer_case
        WHERE buyer_case.tenant_id = requested_tenant
