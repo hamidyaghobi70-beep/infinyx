@@ -77,6 +77,22 @@ WHERE :'reviewer_user_id'::uuid <> :'provisioner_user_id'::uuid
   AND NOT EXISTS (
     SELECT 1
     FROM public.platform_staff_role_assignments current_assignment
+    JOIN public.platform_role_permissions existing_permission
+      ON existing_permission.role_key = current_assignment.role_key
+    WHERE current_assignment.user_id = :'reviewer_user_id'::uuid
+      AND current_assignment.revoked_at IS NULL
+      AND existing_permission.permission_key IN (
+        'platform.finance.settlement.read',
+        'platform.finance.payment.read',
+        'platform.finance.payment.verify',
+        'platform.finance.payment.reject',
+        'platform.access.manage',
+        'platform.security.audit.read'
+      )
+  )
+  AND NOT EXISTS (
+    SELECT 1
+    FROM public.platform_staff_role_assignments current_assignment
     WHERE current_assignment.user_id = :'reviewer_user_id'::uuid
       AND current_assignment.role_key = 'platform_case_reviewer'
       AND current_assignment.revoked_at IS NULL
