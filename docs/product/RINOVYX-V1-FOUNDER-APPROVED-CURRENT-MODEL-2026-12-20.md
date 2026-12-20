@@ -27,6 +27,7 @@ Do not expose additional top-level categories in V1. Category-specific subcatego
 
 - The commission rate is **7% (700 basis points)** for every product, seller and one of the eight categories.
 - There are no category-specific exceptions or variable rates in V1.
+- Sales attribution window: **30 days** from a valid, auditable RINOVYX attribution event. A view or impression alone is not proof of a purchase and must not independently trigger commission attribution. The attribution evidence and timestamp must be recorded server-side; this rule does not change the flat 7% rate.
 - The rate and applicable policy version must be calculated server-side and snapshotted immutably on each order.
 - A future rate change requires a new explicit founder decision, a new policy version and prospective seller-term acceptance. It must not rewrite historical orders.
 
