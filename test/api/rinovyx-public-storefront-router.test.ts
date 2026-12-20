@@ -858,6 +858,21 @@ describe("RINOVYX public storefront host routing", () => {
     expect(JSON.stringify(query.mock.calls)).not.toContain(token);
   });
 
+  it("returns a retryable unavailable response when buyer delivery persistence fails", async () => {
+    const query = vi.fn().mockRejectedValue(new Error("private database connection detail"));
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .post("/api/public/storefront/orders/delivery-response")
+      .send({ token: "a".repeat(64), action: "confirm_receipt", idempotencyKey: "buyer-response-key-0002" });
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "delivery_response_unavailable" });
+    expect(response.text).not.toContain("private database connection detail");
+  });
+
   it("rejects malformed buyer delivery response bodies without database access", async () => {
     const query = vi.fn();
     const app = createApiApp({
