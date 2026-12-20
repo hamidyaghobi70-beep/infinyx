@@ -9,7 +9,6 @@ import { createRinovyxOrderInventoryCapability } from "./core/rinovyx-order-inve
 import { createRinovyxOrderPaymentReceiptCapability } from "./core/rinovyx-order-payment-receipt-capability.js";
 import { createRinovyxOrderStateTransitionCapability } from "./core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxMarketingAgentCapability } from "./core/rinovyx-marketing-agent-capability.js";
-import { createRinovyxMarketingAnalyticsCapability } from "./core/rinovyx-marketing-analytics-capability.js";
 import { createRinovyxMarketingRecoveryCapability } from "./core/rinovyx-marketing-recovery-capability.js";
 import { createRinovyxRinaConversationCapability } from "./core/rinovyx-rina-conversation-capability.js";
 import { createRinovyxOpenAiCompatibleRinaProvider } from "./core/rinovyx-rina-conversation-runtime.js";
@@ -58,7 +57,6 @@ try {
     const marketingAgentCapability = createRinovyxMarketingAgentCapability(
       RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER
     );
-    const marketingAnalyticsCapability = createRinovyxMarketingAnalyticsCapability();
     const marketingRecoveryCapability = createRinovyxMarketingRecoveryCapability();
     const rinaProvider = config.RINOVYX_RINA_CONVERSATION_ENABLED
       ? createRinovyxOpenAiCompatibleRinaProvider({
@@ -106,10 +104,8 @@ try {
       orderPaymentReceiptCapability: orderPaymentReceiptCapability.port,
       orderStateTransitionCapability: orderStateTransitionCapability.port,
       marketingAgentCapability: marketingAgentCapability.port,
-      marketingAnalyticsCapability: marketingAnalyticsCapability.port,
       marketingRecoveryCapability: marketingRecoveryCapability.port,
-      ...(rinaConversationCapability ? { rinaConversationCapability: rinaConversationCapability.port } : {}),
-      ...(rinaProvider ? { buyerAssistantProvider: rinaProvider } : {})
+      ...(rinaConversationCapability ? { rinaConversationCapability: rinaConversationCapability.port } : {})
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the
@@ -130,7 +126,6 @@ try {
       orderPaymentReceiptCapability.module,
       orderStateTransitionCapability.module,
       marketingAgentCapability.module,
-      marketingAnalyticsCapability.module,
       marketingRecoveryCapability.module,
       ...(rinaConversationCapability ? [rinaConversationCapability.module] : [])
     ];
