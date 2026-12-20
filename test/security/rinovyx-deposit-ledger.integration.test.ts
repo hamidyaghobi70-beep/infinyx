@@ -114,7 +114,8 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(triggers.rows.map(row => row.trigger_name)).toEqual(
       expect.arrayContaining([
         "rinovyx_deposit_ledger_event_validate",
-        "rinovyx_deposit_ledger_events_append_only"
+        "rinovyx_deposit_ledger_events_append_only",
+        "rinovyx_seller_rejection_requires_full_refund"
       ])
     );
   });
