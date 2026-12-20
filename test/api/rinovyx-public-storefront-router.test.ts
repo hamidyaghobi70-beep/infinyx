@@ -836,6 +836,35 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("uses isolated shared-store namespaces for public endpoint rate limits", async () => {
+    const namespaces: string[] = [];
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query: vi.fn() } as unknown as Pool, {
+        rateLimitStoreFactory: namespace => {
+          namespaces.push(namespace);
+          return {
+            localKeys: false,
+            init: vi.fn(),
+            increment: vi.fn().mockResolvedValue({ totalHits: 1, resetTime: new Date(Date.now() + 60_000) }),
+            decrement: vi.fn(),
+            resetKey: vi.fn()
+          } as never;
+        }
+      })
+    });
+
+    expect(app).toBeDefined();
+    expect(namespaces.sort()).toEqual([
+      "attribution-proof",
+      "deposit-quote",
+      "order-intent",
+      "order-status",
+      "product-image",
+      "receipt-confirmation",
+      "receipt-evidence"
+    ]);
+  });
+
   it("accepts a bounded buyer delivery response and passes only the token digest to SQL", async () => {
     const token = "a".repeat(64);
     const query = vi.fn().mockResolvedValue({
