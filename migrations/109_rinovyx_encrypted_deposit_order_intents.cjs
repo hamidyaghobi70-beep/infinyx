@@ -10,7 +10,8 @@ exports.up = pgm => {
   pgm.sql(`
     ALTER TABLE public.orders
       DROP CONSTRAINT IF EXISTS orders_storefront_buyer_terms_pair,
-      DROP CONSTRAINT IF EXISTS orders_storefront_contact_consent_pair;
+      DROP CONSTRAINT IF EXISTS orders_storefront_contact_consent_pair,
+      DROP CONSTRAINT IF EXISTS orders_shipping_details_consent_pair;
 
     ALTER TABLE public.orders
       ADD CONSTRAINT orders_storefront_buyer_terms_pair CHECK (
@@ -31,6 +32,13 @@ exports.up = pgm => {
         OR (buyer_terms_version IS DISTINCT FROM 'storefront-direct-settlement-v1'
           AND buyer_terms_version IS DISTINCT FROM 'storefront-deposit-v1'
           AND buyer_contact_shared_at IS NULL)
+      ),
+      ADD CONSTRAINT orders_shipping_details_consent_pair CHECK (
+        buyer_shipping_details_shared_at IS NULL OR (
+          order_origin = 'storefront'
+          AND buyer_terms_version IN ('storefront-direct-settlement-v1', 'storefront-deposit-v1')
+          AND buyer_terms_accepted_at IS NOT NULL
+        )
       );
 
     CREATE FUNCTION public.rinovyx_calculate_deposit_minor_units(
@@ -303,6 +311,9 @@ exports.up = pgm => {
         RAISE EXCEPTION 'Seller social referral proof is invalid or expired' USING ERRCODE = '42501';
       END IF;
       PERFORM set_config('app.rinovyx_attribution_proof_digest', requested_attribution_proof_digest, true);
+      -- Migration 100's BEFORE INSERT trigger records the buyer's explicit
+      -- shipping-details consent from this transaction-local ciphertext.
+      PERFORM set_config('app.rinovyx_buyer_address_ciphertext', buyer_address, true);
 
       INSERT INTO public.orders
         (order_id, tenant_id, customer_id, status, currency_code,
@@ -314,6 +325,7 @@ exports.up = pgm => {
          store_row.currency_code, store_row.currency_minor_unit_exponent,
          order_subtotal::bigint, order_subtotal::bigint, 'storefront', buyer_notes,
          buyer_terms_version, clock_timestamp(), NULL);
+      PERFORM set_config('app.rinovyx_buyer_address_ciphertext', '', true);
       PERFORM set_config('app.rinovyx_attribution_proof_digest', '', true);
 
       INSERT INTO public.rinovyx_deposit_order_snapshots
