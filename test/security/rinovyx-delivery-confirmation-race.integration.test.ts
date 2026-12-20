@@ -202,10 +202,7 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
               (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events event
                 WHERE event.tenant_id = workflow.tenant_id AND event.order_id = workflow.order_id
                   AND event.event_type = 'buyer_receipt_confirmed') AS buyer_receipts,
-              token.confirmed_at,
-              (SELECT count(*)::text FROM public.rinovyx_public_order_cases buyer_case
-                WHERE buyer_case.tenant_id = workflow.tenant_id AND buyer_case.order_id = workflow.order_id
-                  AND buyer_case.case_type = 'complaint' AND buyer_case.reason_code = 'delivery_issue') AS delivery_cases
+              token.confirmed_at
          FROM public.rinovyx_delivery_confirmation_workflows workflow
          JOIN public.rinovyx_public_order_receipt_confirmations token
            ON token.tenant_id = workflow.tenant_id AND token.order_id = workflow.order_id
@@ -251,7 +248,10 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
                 WHERE event.tenant_id = workflow.tenant_id AND event.order_id = workflow.order_id
                   AND event.event_type = 'buyer_receipt_confirmed') AS buyer_receipts,
               order_row.buyer_received_at,
-              token.confirmed_at
+              token.confirmed_at,
+              (SELECT count(*)::text FROM public.rinovyx_public_order_cases buyer_case
+                WHERE buyer_case.tenant_id = workflow.tenant_id AND buyer_case.order_id = workflow.order_id
+                  AND buyer_case.case_type = 'complaint' AND buyer_case.reason_code = 'delivery_issue') AS delivery_cases
          FROM public.rinovyx_delivery_confirmation_workflows workflow
          JOIN public.orders order_row
            ON order_row.tenant_id = workflow.tenant_id AND order_row.order_id = workflow.order_id
