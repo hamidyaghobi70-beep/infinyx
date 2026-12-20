@@ -1,3 +1,5 @@
+> **SUPERSEDED — DO NOT IMPLEMENT AS THE CURRENT V1 CONTRACT (2026-12-20).** This document contains earlier product limits, payment/receipt workflows, commission rules and settlement deadlines. The operative V1 scope is the founder-approved current-model contract and canonical decision register. Use `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`, `docs/audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md`, and `docs/rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md`. Preserve this document for historical context only; do not revive its 3/20-product limits, old checkout/receipt semantics, category rates or 24-hour seller commission workflow.
+
 # RINOVYX V1 — Complete Essential Scope
 
 Status: implementation contract for the private pilot. This document does not authorize production deployment, production database migrations, real payments, or outbound marketing.
