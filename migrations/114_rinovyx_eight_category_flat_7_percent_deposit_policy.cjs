@@ -70,7 +70,7 @@ exports.up = pgm => {
     VALUES (
       'rinovyx-flat-7-percent-eight-categories-v1',
       'RINOVYX V1 7 percent buyer deposit and seller commission — eight categories',
-      '04a190e74c3faa4204def0c3f1e4dd7f888a8873470020d69a181047de257ec7',
+      '5c6746121268a226fb34890be0fdf511fc96f367b9b184abb049c976f084b299',
       '2026-12-20T08:47:00Z'
     );
 
