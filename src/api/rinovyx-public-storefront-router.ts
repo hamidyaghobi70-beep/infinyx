@@ -21,6 +21,43 @@ interface PublicStorefrontRow {
   readonly storefront: Record<string, unknown> | null;
 }
 
+interface PublicDepositLine {
+  readonly productId: string;
+  readonly productName: string;
+  readonly quantity: number;
+  readonly lineTotalMinorUnits: number;
+  readonly depositMinorUnits: number;
+  readonly sellerRemainingMinorUnits: number;
+}
+
+function sanitizePublicDepositLines(value: unknown): PublicDepositLine[] | null {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 50) return null;
+  const lines: PublicDepositLine[] = [];
+  for (const candidate of value) {
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return null;
+    const line = candidate as Record<string, unknown>;
+    if (typeof line.productId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(line.productId) ||
+        typeof line.productName !== "string" || line.productName.length < 1 || line.productName.length > 160 ||
+        !Number.isSafeInteger(line.quantity) || (line.quantity as number) < 1 ||
+        !Number.isSafeInteger(line.lineTotalMinorUnits) || (line.lineTotalMinorUnits as number) < 2 ||
+        !Number.isSafeInteger(line.depositMinorUnits) || (line.depositMinorUnits as number) < 0 ||
+        !Number.isSafeInteger(line.sellerRemainingMinorUnits) || (line.sellerRemainingMinorUnits as number) < 1 ||
+        (line.lineTotalMinorUnits as number) !== (line.depositMinorUnits as number) + (line.sellerRemainingMinorUnits as number)) {
+      return null;
+    }
+    lines.push({
+      productId: line.productId,
+      productName: line.productName,
+      quantity: line.quantity as number,
+      lineTotalMinorUnits: line.lineTotalMinorUnits as number,
+      depositMinorUnits: line.depositMinorUnits as number,
+      sellerRemainingMinorUnits: line.sellerRemainingMinorUnits as number
+    });
+  }
+  return lines;
+}
+
 type PrivateReceiptStorage = ReturnType<typeof createPrivateObjectStorage>;
 interface PublicStorefrontRouterOptions {
   readonly receiptStorage?: PrivateReceiptStorage | null;
@@ -702,17 +739,29 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     ).then(result => {
       const rawQuote: unknown = result.rows[0]?.quote;
       const quote = typeof rawQuote === "string" ? JSON.parse(rawQuote) as unknown : rawQuote;
-      if (!quote || typeof quote !== "object" ||
-          !Number.isSafeInteger((quote as Record<string, unknown>).productTotalMinorUnits) ||
-          !Number.isSafeInteger((quote as Record<string, unknown>).depositMinorUnits) ||
-          !Number.isSafeInteger((quote as Record<string, unknown>).sellerRemainingMinorUnits) ||
-          typeof (quote as Record<string, unknown>).currencyCode !== "string" ||
-          !Number.isSafeInteger((quote as Record<string, unknown>).currencyMinorUnitExponent) ||
-          typeof (quote as Record<string, unknown>).ratePolicyVersion !== "string" ||
-          !Array.isArray((quote as Record<string, unknown>).depositLines)) {
+      if (!quote || typeof quote !== "object") {
         response.status(503).json({ error: "deposit_quote_unavailable" }); return;
       }
-      response.status(200).json({ quote });
+      const quoteRecord = quote as Record<string, unknown>;
+      const depositLines = sanitizePublicDepositLines(quoteRecord.depositLines);
+      if (!Number.isSafeInteger(quoteRecord.productTotalMinorUnits) ||
+          !Number.isSafeInteger(quoteRecord.depositMinorUnits) ||
+          !Number.isSafeInteger(quoteRecord.sellerRemainingMinorUnits) ||
+          typeof quoteRecord.currencyCode !== "string" || !/^[A-Z]{3}$/u.test(quoteRecord.currencyCode) ||
+          !Number.isSafeInteger(quoteRecord.currencyMinorUnitExponent) ||
+          (quoteRecord.currencyMinorUnitExponent as number) < 0 ||
+          (quoteRecord.currencyMinorUnitExponent as number) > 3 ||
+          typeof quoteRecord.ratePolicyVersion !== "string" || !depositLines) {
+        response.status(503).json({ error: "deposit_quote_unavailable" }); return;
+      }
+      response.status(200).json({ quote: {
+        productTotalMinorUnits: quoteRecord.productTotalMinorUnits,
+        depositMinorUnits: quoteRecord.depositMinorUnits,
+        sellerRemainingMinorUnits: quoteRecord.sellerRemainingMinorUnits,
+        currencyCode: quoteRecord.currencyCode,
+        currencyMinorUnitExponent: quoteRecord.currencyMinorUnitExponent,
+        depositLines
+      } });
     }).catch(error => {
       const code = error && typeof error === "object" && "code" in error
         ? String((error as { code: unknown }).code) : "";
@@ -860,20 +909,32 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         }
         response.status(503).json({ error: "order_intent_unavailable" }); return;
       }
-      const orderOutcome = outcome as { orderId: string; replayed: boolean; productTotalMinorUnits: number; depositMinorUnits: number; sellerRemainingMinorUnits: number; currencyCode: string; currencyMinorUnitExponent: number; ratePolicyVersion: string; depositLines: unknown[] };
-      response.status(orderOutcome.replayed ? 200 : 201).json({
-        orderId: orderOutcome.orderId,
+      const orderRecord = outcome as Record<string, unknown>;
+      const depositLines = sanitizePublicDepositLines(orderRecord.depositLines);
+      if (!depositLines || typeof orderRecord.orderId !== "string" ||
+          typeof orderRecord.replayed !== "boolean" ||
+          !Number.isSafeInteger(orderRecord.productTotalMinorUnits) ||
+          !Number.isSafeInteger(orderRecord.depositMinorUnits) ||
+          !Number.isSafeInteger(orderRecord.sellerRemainingMinorUnits) ||
+          typeof orderRecord.currencyCode !== "string" || !/^[A-Z]{3}$/u.test(orderRecord.currencyCode) ||
+          !Number.isSafeInteger(orderRecord.currencyMinorUnitExponent) ||
+          (orderRecord.currencyMinorUnitExponent as number) < 0 ||
+          (orderRecord.currencyMinorUnitExponent as number) > 3 ||
+          typeof orderRecord.ratePolicyVersion !== "string") {
+        response.status(503).json({ error: "order_intent_unavailable" }); return;
+      }
+      response.status(orderRecord.replayed ? 200 : 201).json({
+        orderId: orderRecord.orderId,
         status: "payment_not_enabled",
         paymentRequiredThroughRinovyx: true,
         buyerPaysSellerDirectly: false,
-        productTotalMinorUnits: orderOutcome.productTotalMinorUnits,
-        depositMinorUnits: orderOutcome.depositMinorUnits,
-        sellerRemainingMinorUnits: orderOutcome.sellerRemainingMinorUnits,
-        currencyCode: orderOutcome.currencyCode,
-        currencyMinorUnitExponent: orderOutcome.currencyMinorUnitExponent,
-        ratePolicyVersion: orderOutcome.ratePolicyVersion,
-        depositLines: orderOutcome.depositLines,
-        replayed: orderOutcome.replayed
+        productTotalMinorUnits: orderRecord.productTotalMinorUnits,
+        depositMinorUnits: orderRecord.depositMinorUnits,
+        sellerRemainingMinorUnits: orderRecord.sellerRemainingMinorUnits,
+        currencyCode: orderRecord.currencyCode,
+        currencyMinorUnitExponent: orderRecord.currencyMinorUnitExponent,
+        depositLines,
+        replayed: orderRecord.replayed
       });
     }).catch(error => {
       const code = error && typeof error === "object" && "code" in error
