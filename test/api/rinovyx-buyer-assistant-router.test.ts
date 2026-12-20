@@ -48,11 +48,11 @@ describe("RINOVYX public buyer assistant route", () => {
         rows: [{
           catalogue: {
             items: [
-        { productId: "11111111-1111-4111-8111-111111111111", name: "کیف چرمی", description: "چرم طبیعی", categoryCode: "bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم" },
-        { productId: "22222222-2222-4222-8222-222222222222", name: "کیف دستی", description: null, categoryCode: "bags_shoes", priceMinorUnits: "950000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "bag-house", storeName: "خانه کیف" }
+        { productId: "11111111-1111-4111-8111-111111111111", name: "کیف چرمی", description: "چرم طبیعی", categoryCode: "apparel_bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم" },
+        { productId: "22222222-2222-4222-8222-222222222222", name: "کیف دستی", description: null, categoryCode: "apparel_bags_shoes", priceMinorUnits: "950000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "bag-house", storeName: "خانه کیف" }
       ],
             total: 2,
-            categories: ["bags_shoes"],
+            categories: ["apparel_bags_shoes"],
             limit: 8,
             offset: 0
           }
@@ -75,8 +75,8 @@ describe("RINOVYX public buyer assistant route", () => {
       productsConsidered: 2,
       catalogueSearched: true,
       products: [
-        { productId: "11111111-1111-4111-8111-111111111111", name: "کیف چرمی", description: "چرم طبیعی", categoryCode: "bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم" },
-        { productId: "22222222-2222-4222-8222-222222222222", name: "کیف دستی", description: null, categoryCode: "bags_shoes", priceMinorUnits: "950000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "bag-house", storeName: "خانه کیف" }
+        { productId: "11111111-1111-4111-8111-111111111111", name: "کیف چرمی", description: "چرم طبیعی", categoryCode: "apparel_bags_shoes", priceMinorUnits: "1250000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "leather-shop", storeName: "فروشگاه چرم" },
+        { productId: "22222222-2222-4222-8222-222222222222", name: "کیف دستی", description: null, categoryCode: "apparel_bags_shoes", priceMinorUnits: "950000", currencyCode: "IRR", currencyMinorUnitExponent: 0, storeSlug: "bag-house", storeName: "خانه کیف" }
       ]
     });
     expect(pool.query).toHaveBeenCalledWith(
