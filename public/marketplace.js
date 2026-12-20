@@ -15,7 +15,7 @@
   },{rootMargin:"900px 0px"}):null;
   if(feedObserver)feedObserver.observe(pagination);
   else window.addEventListener("scroll",function(){
-    if(!loading&&offset+limit<total&&pagination.getBoundingClientRect().top<window.innerHeight+900){offset+=limit;load(true);}
+    if(!loading&&!paginationRetryRequired&&offset+limit<total&&pagination.getBoundingClientRect().top<window.innerHeight+900){offset+=limit;load(true);}
   },{passive:true});
   var categoryLabels={
     apparel_bags_shoes:"پوشاک، کیف و کفش",
