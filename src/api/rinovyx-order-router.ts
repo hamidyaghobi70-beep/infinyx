@@ -354,7 +354,9 @@ export function createRinovyxOrderRouter(
           return result;
         }
 
-        let attributedCampaignId: string | null = null;
+        // V1 may retain a lead's acquisition source on the customer record,
+        // but must not claim that a campaign/link caused a completed purchase.
+        // New orders therefore never inherit a campaign attribution.
         const stores = await tx.query<{ currency_code: string | null; currency_minor_unit_exponent: number | null }>(
           "SELECT currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1", [tenantId]
         );
@@ -362,13 +364,13 @@ export function createRinovyxOrderRouter(
         const exponent = stores[0]?.currency_minor_unit_exponent;
         if (!currencyCode || exponent === null || exponent === undefined) return "currency_required" as const;
         if (customerId !== null) {
-          const customers = await tx.query<{ customer_id: string; campaign_id: string | null }>(
-            "SELECT customer_id::text AS customer_id, campaign_id::text AS campaign_id FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid AND archived_at IS NULL",
+          const customers = await tx.query<{ customer_id: string }>(
+            "SELECT customer_id::text AS customer_id FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid AND archived_at IS NULL",
             [tenantId, customerId]
           );
           if (customers.length !== 1) return "customer_not_found" as const;
-          attributedCampaignId = customers[0]!.campaign_id;
         }
+        const attributedCampaignId: string | null = null;
         const products = await tx.query<ProductSnapshotRow>(
           `SELECT product_id::text AS product_id, name, sku, price_minor_units::text
              FROM products WHERE tenant_id = $1 AND archived_at IS NULL
