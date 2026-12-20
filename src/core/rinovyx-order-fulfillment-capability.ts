@@ -13,7 +13,7 @@ export type RinovyxFulfillmentAdvanceResult =
   | { readonly status: "order_not_confirmed" }
   | { readonly status: "terminal" }
   | { readonly status: "delivery_confirmation_required" }
-  | { readonly status: "advanced"; readonly fulfillmentStatus: Exclude<RinovyxFulfillmentStatus, "not_started"> };
+  | { readonly status: "advanced"; readonly fulfillmentStatus: "preparing" | "dispatched" };
 
 export interface RinovyxOrderFulfillmentCapabilityPort {
   advanceFulfillment(
