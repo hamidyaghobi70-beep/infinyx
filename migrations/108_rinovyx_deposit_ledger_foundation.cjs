@@ -263,7 +263,13 @@ exports.up = pgm => {
          WHERE accepted.tenant_id = NEW.tenant_id
            AND accepted.acceptance_id = NEW.seller_deposit_terms_acceptance_id
            AND accepted.accepted_rate_policy_version = NEW.commission_policy_version
-           AND accepted.contract_version = 'rinovyx-seller-deposit-v1'
+           AND accepted.contract_version = (
+             SELECT version.contract_version
+               FROM public.rinovyx_deposit_contract_versions version
+              WHERE version.active_from <= NEW.created_at
+              ORDER BY version.active_from DESC
+              LIMIT 1
+           )
            AND accepted.accepted_at <= NEW.created_at
            AND EXISTS (
              SELECT 1 FROM public.tenant_memberships membership
