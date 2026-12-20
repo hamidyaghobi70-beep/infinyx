@@ -1,6 +1,6 @@
 # RINOVYX V1 — Seller Direct Payment Details
 
-**Status:** Approved implementation contract; not a live payment or payout integration.
+**Status:** Implemented on the RINOVYX V1 integration branch; exact-head CI and security acceptance remain pending. This is not a live payment or payout integration.
 **Scope:** Seller-owned receiving instructions for the 93% remainder paid directly by the buyer at handoff.
 
 ## 1. Money-flow boundary
@@ -36,9 +36,12 @@ Account-holder name is a seller declaration, not verified KYC. Do not label it v
 ## 4. Buyer disclosure boundary
 
 - Do not expose seller bank details on public storefront pages, search results, product pages, or before a valid order exists.
-- When the mediated checkout/order journey is implemented, disclose the selected receiving instructions only within the matching buyer order context and only after the seller has accepted that order.
-- Buyer access must use the existing order-bound buyer credential or another reviewed order-bound authorization contract. Never accept a client-supplied tenant ID to retrieve seller bank details.
-- A seller changing bank details must not silently rewrite the instructions attached to an already accepted order. The order must retain an immutable snapshot/version of the receiving instructions shown to that buyer.
+- Seller receiving instructions are snapshotted in the same tenant transaction that confirms a storefront order. The snapshot records the selected method, ciphertext envelopes, masked suffixes, source settings version and accepting seller identity.
+- Snapshot rows are tenant-scoped, forced-RLS, append-only/immutable, and protected by a trigger against update or delete. A seller changing bank details later cannot rewrite an accepted order's instructions.
+- Buyer disclosure uses the existing 64-character order-bound delivery credential. The server hashes the supplied token, verifies the matching unexpired credential and accepted storefront order, and returns instructions only for that order. No client-supplied tenant or order ID is accepted.
+- The buyer's order page offers an explicit “show seller payment instructions” action. It loads the instructions through a rate-limited POST endpoint, never browser storage or a URL parameter. Responses use no-store/no-referrer headers.
+- Full bank values are decrypted only in the server process after token validation. The public storefront, catalogue, product page and unauthenticated order discovery never return seller bank details.
+- Cash instructions contain no bank fields. Card/IBAN instructions are returned only for the matching accepted order; the buyer pays the 93% directly to the seller at handoff, outside RINOVYX custody.
 
 ## 5. V1 UI and validation
 
@@ -52,8 +55,8 @@ Account-holder name is a seller declaration, not verified KYC. Do not label it v
 ## 6. Release gates
 
 - Dedicated encryption helper and key-operations runbook.
-- Forward-only tenant-scoped migration with forced RLS, least-privilege grants, and append-only change evidence or equivalent immutable audit.
-- API tests for auth, CSRF, tenant isolation, permission denial, malformed data, idempotency, encryption configuration failure and absence of plaintext responses/logging.
-- Browser tests for method-specific required fields, workspace switching, masked display and save failures.
-- Buyer-order disclosure/snapshot work is a separate dependency and must be completed before public checkout. Public checkout remains closed until its full security and financial acceptance gates pass.
+- Forward-only migrations 129–130 provide encrypted seller settings, forced tenant RLS, least-privilege grants, append-only change evidence, immutable accepted-order snapshots and order-token-bound buyer retrieval.
+- Seller API tests cover unauthenticated access and malformed payloads; encryption tests cover AES-GCM, normalization, checksum validation and fail-closed key handling. Buyer API tests cover token hashing, authenticated decryption, no-store responses and malformed-token rejection.
+- Exact-head CI, PostgreSQL migration-upgrade/RLS tests and RTL browser E2E must pass before this implementation is accepted. Additional independent security review and private-staging acceptance remain required.
+- The buyer-facing instruction panel is implemented, but real deposit collection, bank verification, refund execution/reconciliation, legal/accounting approval and production activation remain disabled.
 - No live payment, payout, migration to production, merge or deployment is authorized by this document.
