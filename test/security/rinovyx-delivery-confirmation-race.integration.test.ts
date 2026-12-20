@@ -202,7 +202,10 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
               (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events event
                 WHERE event.tenant_id = workflow.tenant_id AND event.order_id = workflow.order_id
                   AND event.event_type = 'buyer_receipt_confirmed') AS buyer_receipts,
-              token.confirmed_at
+              token.confirmed_at,
+              (SELECT count(*)::text FROM public.rinovyx_public_order_cases buyer_case
+                WHERE buyer_case.tenant_id = workflow.tenant_id AND buyer_case.order_id = workflow.order_id
+                  AND buyer_case.case_type = 'complaint' AND buyer_case.reason_code = 'delivery_issue') AS delivery_cases
          FROM public.rinovyx_delivery_confirmation_workflows workflow
          JOIN public.rinovyx_public_order_receipt_confirmations token
            ON token.tenant_id = workflow.tenant_id AND token.order_id = workflow.order_id
@@ -230,11 +233,18 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     );
     expect(recovered.rows[0]?.result).toEqual({ status: "buyer_confirmed", replayed: true });
 
+    const mismatchedAction = await admin.query<{ result: { status: string } }>(
+      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, 'object_delivery', $2::text) AS result",
+      [tokenHash, `buyer-objection-after-confirm:${randomUUID()}`]
+    );
+    expect(mismatchedAction.rows[0]?.result).toEqual({ status: "response_not_available" });
+
     const persisted = await admin.query<{
       state: string;
       buyer_receipts: string;
       buyer_received_at: Date | null;
       confirmed_at: Date | null;
+      delivery_cases: string;
     }>(
       `SELECT workflow.state,
               (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events event
@@ -252,7 +262,8 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     );
     expect(persisted.rows[0]).toMatchObject({
       state: "buyer_confirmed",
-      buyer_receipts: "1"
+      buyer_receipts: "1",
+      delivery_cases: "0"
     });
     expect(persisted.rows[0]?.buyer_received_at).toBeInstanceOf(Date);
     expect(persisted.rows[0]?.confirmed_at).toBeInstanceOf(Date);
