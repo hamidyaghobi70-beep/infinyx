@@ -131,7 +131,7 @@ describe("platform customer-case read-only review API", () => {
     expect(response.body).toEqual({ error: "platform_resource_not_found" });
     expect(client.query).toHaveBeenCalledWith(
       "SELECT public.platform_record_authorization_denial($1::uuid, $2, $3)",
-      [USER_ID, "platform.customer_case.read", "permission_missing"]
+      [USER_ID, "platform.customer.case.read", "permission_missing"]
     );
     expect(client.query).toHaveBeenCalledWith("COMMIT");
   });
