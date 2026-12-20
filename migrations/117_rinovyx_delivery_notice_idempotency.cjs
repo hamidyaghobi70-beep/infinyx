@@ -47,7 +47,18 @@ CREATE OR REPLACE FUNCTION public.rinovyx_record_delivery_notice(
       IF existing_event.order_id <> requested_order_id OR existing_event.event_type <> 'seller_notice' THEN
         RAISE EXCEPTION 'Delivery notice idempotency key was reused' USING ERRCODE = '23505';
       END IF;
-      RETURN jsonb_build_object('status','awaiting_buyer','replayed',true);
+      SELECT notice_at, deadline_at
+        INTO existing_workflow
+        FROM public.rinovyx_delivery_confirmation_workflows
+       WHERE tenant_id = tenant_key AND order_id = requested_order_id;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Delivery notice event has no workflow' USING ERRCODE = '23514';
+      END IF;
+      RETURN jsonb_build_object(
+        'status','notice_already_recorded','replayed',true,
+        'noticeAt',existing_workflow.notice_at,
+        'deadlineAt',existing_workflow.deadline_at
+      );
     END IF;
 
     SELECT status, fulfillment_status, order_origin
@@ -68,7 +79,18 @@ CREATE OR REPLACE FUNCTION public.rinovyx_record_delivery_notice(
       IF existing_event.order_id <> requested_order_id OR existing_event.event_type <> 'seller_notice' THEN
         RAISE EXCEPTION 'Delivery notice idempotency key was reused' USING ERRCODE = '23505';
       END IF;
-      RETURN jsonb_build_object('status','awaiting_buyer','replayed',true);
+      SELECT notice_at, deadline_at
+        INTO existing_workflow
+        FROM public.rinovyx_delivery_confirmation_workflows
+       WHERE tenant_id = tenant_key AND order_id = requested_order_id;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Delivery notice event has no workflow' USING ERRCODE = '23514';
+      END IF;
+      RETURN jsonb_build_object(
+        'status','notice_already_recorded','replayed',true,
+        'noticeAt',existing_workflow.notice_at,
+        'deadlineAt',existing_workflow.deadline_at
+      );
     END IF;
     -- A prior committed notice is a successful recovery outcome even if
     -- the original HTTP response was lost or the buyer credential later expired.
