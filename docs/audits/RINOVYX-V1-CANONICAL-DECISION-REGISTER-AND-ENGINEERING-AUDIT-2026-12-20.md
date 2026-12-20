@@ -104,7 +104,7 @@ V1 دقیقاً این هشت دسته‌بندی سطح‌بالا را نما�
 PR #337 در شاخه کاری فوق Draft و ادغام‌نشده است. آخرین CI مشاهده‌شده برای commit قبلی موفق بوده، اما بعد از هر commit جدید باید وضعیت run همان SHA بررسی شود.
 
 موارد باز:
-1. پیاده‌سازی server-side deadline دو ساعت، state transitions، اعتراض، dispute hold و idempotency.
+1. پیاده‌سازی server-side deadline دو ساعت، state transitions، اعتراض، dispute hold و idempotency — پیگیری در [Issue #338](https://github.com/hamidyaghobi70-beep/infinyx/issues/338).
 2. تعریف و نسخه‌گذاری تحویل جزئی، مرجوعی جزئی، لغو و حل اختلاف.
 3. تکمیل قرارداد فروشنده، احراز مستقل و phone OTP.
 4. checkout واقعی، refund واقعی و bank reconciliation؛ فعلاً خاموش.
@@ -121,6 +121,7 @@ PR #337 در شاخه کاری فوق Draft و ادغام‌نشده است. آ�
 - قراردادهای پیش‌نویس خریدار و فروشنده: `docs/legal/RINOVYX-V1-BUYER-DEPOSIT-TERMS-DRAFT.md`, `docs/legal/RINOVYX-V1-SELLER-DEPOSIT-TERMS-DRAFT.md`
 - Migration دسته‌ها و سیاست مالی: `migrations/114_rinovyx_eight_category_flat_7_percent_deposit_policy.cjs`
 - PR اجرایی: [#337](https://github.com/hamidyaghobi70-beep/infinyx/pull/337)
+- پیگیری اجرایی مهلت اعتراض دو ساعته: [Issue #338](https://github.com/hamidyaghobi70-beep/infinyx/issues/338)
 
 ## 11. قاعده نگهداری
 
