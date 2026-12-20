@@ -105,7 +105,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image");
     expect(response.text).toContain("product-image");
     expect(response.text).toContain("خرید مستقیم از فروشنده");
-    expect(response.text).toContain("RINOVYX هیچ وجهی دریافت یا پردازش نمی‌کند");
+    expect(response.text).toContain("ثبت سفارش و بیعانه");
     expect(response.text).toContain("تنظیمات حریم خصوصی");
     expect(response.text).toContain("موافقت با تحلیل بازدید");
     expect(response.text).toContain("عدم موافقت");
@@ -118,8 +118,8 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("نشانی تحویل فقط برای هماهنگی همین سفارش");
     expect(response.text).toContain("ثبت درخواست خرید");
     expect(response.text).toContain("shareContactWithSeller");
-    expect(response.text).toContain("فقط برای ارسال همین سفارش");
-    expect(response.text).toContain("ایمیل و یادداشت‌های خصوصی برای ارسال لازم نیستند");
+    expect(response.text).toContain("فقط برای هماهنگی همین سفارش");
+    expect(response.text).toContain("ایمیل و یادداشت‌های خصوصی اختیاری‌اند");
     expect(response.text).toContain("/api/public/storefront/attribution-proof");
     expect(response.text).toContain('id="checkout-section" hidden');
     expect(response.text).toContain('id="order-attribution-required"');
@@ -131,9 +131,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("ثبت سفارش و بیعانه");
     expect(response.text).toContain("مبلغ بیعانه بر اساس نرخ توافقی همین کالا محاسبه می‌شود");
     expect(response.text).toContain("مهلت تحویل حداکثر ۷۲ ساعت");
-    expect(response.text).toContain("هزینه و روش ارسال یا تحویل، روش و زمان پرداخت");
-    expect(response.text).toContain("پرداخت مستقیم بین شما و فروشنده و طبق توافق شما انجام می‌شود");
-    expect(response.text).not.toContain("هزینه ارسال با خریدار است");
+    expect(response.text).toContain("هزینه ارسال با خریدار است");
+    expect(response.text).toContain("باقی مبلغ کالا را هنگام تحویل، پس از بررسی کالا، مستقیم به فروشنده پرداخت می‌کنید");
+    expect(response.text).toContain("هزینه ارسال با خریدار است");
     expect(response.text).not.toContain("پرداخت فقط هنگام تحویل");
   });
 
