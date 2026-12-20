@@ -738,6 +738,13 @@ exports.up = pgm => {
       BEFORE UPDATE OR DELETE ON public.rinovyx_deposit_ledger_events
       FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_deposit_ledger_event_mutation();
 
+    ALTER TABLE public.rinovyx_store_deposit_terms_acceptances ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE public.rinovyx_store_deposit_terms_acceptances FORCE ROW LEVEL SECURITY;
+    CREATE POLICY rinovyx_deposit_terms_acceptances_tenant_scope
+      ON public.rinovyx_store_deposit_terms_acceptances
+      USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''))
+      WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''));
+
     ALTER TABLE public.rinovyx_deposit_order_snapshots ENABLE ROW LEVEL SECURITY;
     ALTER TABLE public.rinovyx_deposit_order_snapshots FORCE ROW LEVEL SECURITY;
     CREATE POLICY rinovyx_deposit_order_snapshots_tenant_scope
@@ -766,11 +773,13 @@ exports.up = pgm => {
       USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''))
       WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''));
 
+    REVOKE ALL ON public.rinovyx_store_deposit_terms_acceptances FROM PUBLIC;
     REVOKE ALL ON public.rinovyx_deposit_order_snapshots FROM PUBLIC;
     REVOKE ALL ON public.rinovyx_deposit_order_item_snapshots FROM PUBLIC;
     REVOKE ALL ON public.rinovyx_deposit_payment_declarations FROM PUBLIC;
     REVOKE ALL ON public.rinovyx_deposit_ledger_events FROM PUBLIC;
 
+    GRANT SELECT, INSERT ON public.rinovyx_store_deposit_terms_acceptances TO infinyx_app;
     GRANT SELECT, INSERT ON public.rinovyx_deposit_order_snapshots TO infinyx_app;
     GRANT SELECT, INSERT ON public.rinovyx_deposit_order_item_snapshots TO infinyx_app;
     GRANT SELECT, INSERT ON public.rinovyx_deposit_payment_declarations TO infinyx_app;
@@ -788,6 +797,8 @@ exports.up = pgm => {
     COMMENT ON TABLE public.rinovyx_deposit_ledger_events IS
       'Append-only deposit evidence. Direct application INSERT is intentionally revoked so buyer-facing application sessions cannot fabricate bank verification; narrowly authorized append functions must be added before live payment verification is enabled.';
 
+    REVOKE ALL ON FUNCTION public.validate_rinovyx_store_deposit_terms_acceptance() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.reject_rinovyx_store_deposit_terms_acceptance_mutation() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.validate_rinovyx_deposit_order_snapshot() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.reject_rinovyx_deposit_snapshot_mutation() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.validate_rinovyx_deposit_item_snapshot_totals() FROM PUBLIC;
