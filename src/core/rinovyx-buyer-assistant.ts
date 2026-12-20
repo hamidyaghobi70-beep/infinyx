@@ -4,7 +4,7 @@ import type {
 } from "./rinovyx-rina-conversation-runtime.js";
 
 export interface RinovyxBuyerAssistantHistoryMessage {
-  readonly role: "user" | "assistant";
+  readonly role: "user";
   readonly content: string;
 }
 
@@ -136,7 +136,7 @@ export function createRinovyxBuyerAssistant(
       if (!message || !validText(message, 1_200)) throw new TypeError("Buyer message is invalid.");
       const history = input.history ?? [];
       if (!Array.isArray(history) || history.length > 8 || history.some(item =>
-        !item || (item.role !== "user" && item.role !== "assistant") || !validText(item.content, 1_200)
+        !item || item.role !== "user" || !validText(item.content, 1_200)
       )) throw new TypeError("Buyer conversation history is invalid.");
 
       const messages: RinovyxRinaChatMessage[] = [
@@ -164,6 +164,17 @@ export function createRinovyxBuyerAssistant(
       const catalogue = await searchCatalogue(args);
       const products = catalogueProducts(catalogue);
       const productsConsidered = products.length;
+      const rawTotal = catalogue && typeof catalogue === "object" && !Array.isArray(catalogue)
+        ? (catalogue as Record<string, unknown>).total
+        : null;
+      const safeCatalogue = {
+        items: products,
+        total: typeof rawTotal === "number" && Number.isSafeInteger(rawTotal) && rawTotal >= products.length
+          ? Math.min(rawTotal, 1_000_000)
+          : products.length,
+        limit: 8,
+        offset: 0
+      };
       const followUp: RinovyxRinaChatMessage[] = [
         ...messages,
         first.message,
@@ -171,7 +182,7 @@ export function createRinovyxBuyerAssistant(
           role: "tool",
           tool_call_id: calls[0].id,
           name: "marketplace_search_products",
-          content: JSON.stringify(catalogue)
+          content: JSON.stringify(safeCatalogue)
         }
       ];
       if (Buffer.byteLength(JSON.stringify(followUp), "utf8") > 32 * 1024) {
