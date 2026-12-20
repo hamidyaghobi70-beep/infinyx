@@ -93,7 +93,7 @@ Implemented in source/CI:
 - Server-side order-intent and deposit quote calculation with aggregate half-up rounding and deterministic line allocation.
 - Encrypted buyer contact storage and immutable deposit snapshots.
 - Append-only deposit ledger with uniqueness, tenant RLS and database chronology guards.
-- Commission recognition is blocked until buyer confirmation or valid server-side expiry of the 2-hour objection window without a timely objection; any timely objection or other blocking case holds settlement. The 2-hour operational window does not waive statutory withdrawal/return rights.
+- Existing financial paths remain fail-closed unless their persisted prerequisites are met; the 2-hour no-objection expiry path is a policy contract only and is not yet implemented as a server-side deadline worker or complete order state machine.
 - Pure exact-match helper for comparing a buyer deposit declaration with a bank observation.
 - Public order intent remains fail-closed for actual payment; the API responds `payment_not_enabled`.
 
