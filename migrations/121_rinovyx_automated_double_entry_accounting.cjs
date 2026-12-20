@@ -603,13 +603,23 @@ exports.up = pgm => pgm.sql(`
       RAISE EXCEPTION 'A bounded financial hold release reason is required'
         USING ERRCODE = '22023';
     END IF;
+    PERFORM order_id FROM public.orders
+     WHERE tenant_id = requested_tenant AND order_id = requested_order
+     FOR UPDATE;
+    IF NOT FOUND THEN
+      RETURN false;
+    END IF;
     UPDATE public.rinovyx_financial_settlement_holds
        SET released_at = clock_timestamp(), release_reason = requested_reason
      WHERE tenant_id = requested_tenant AND order_id = requested_order
        AND hold_code = requested_hold_code AND source_ref = requested_source_ref
        AND released_at IS NULL
     RETURNING hold_id INTO released_id;
-    RETURN released_id IS NOT NULL;
+    IF released_id IS NULL THEN
+      RETURN false;
+    END IF;
+    PERFORM public.rinovyx_try_settle_commission(requested_tenant, requested_order);
+    RETURN true;
   END;
   $function$;
 
@@ -701,7 +711,8 @@ exports.up = pgm => pgm.sql(`
     ON public.rinovyx_financial_accounts,
        public.rinovyx_financial_journal_batches,
        public.rinovyx_financial_journal_lines,
-       public.rinovyx_financial_settlement_holds
+       public.rinovyx_financial_settlement_holds,
+       public.rinovyx_financial_settlement_hold_events
     FROM infinyx_app;
   REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
     ON public.rinovyx_financial_outbox FROM infinyx_app;
