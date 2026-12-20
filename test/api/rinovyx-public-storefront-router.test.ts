@@ -943,6 +943,27 @@ describe("RINOVYX public storefront host routing", () => {
   });
 
 
+  it("returns the configured storefront base domain only to the trusted marketplace host", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "staging.rinovyx.example";
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query: vi.fn() } as unknown as Pool)
+    });
+
+    const trusted = await request(app)
+      .get("/api/public/marketplace/config")
+      .set("Host", "staging.rinovyx.example");
+    const untrusted = await request(app)
+      .get("/api/public/marketplace/config")
+      .set("Host", "attacker.example")
+      .set("X-Forwarded-Host", "staging.rinovyx.example");
+
+    expect(trusted.status).toBe(200);
+    expect(trusted.body).toEqual({ baseDomain: "staging.rinovyx.example" });
+    expect(trusted.headers["cache-control"]).toBe("no-store");
+    expect(untrusted.status).toBe(404);
+    expect(untrusted.body).toEqual({ error: "marketplace_config_not_found" });
+  });
+
   it("returns a bounded cross-store public catalogue from the marketplace host", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const catalogue = {
