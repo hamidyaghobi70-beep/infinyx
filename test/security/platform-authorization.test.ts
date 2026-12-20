@@ -8,7 +8,7 @@ const USER_ID = "00000000-0000-4000-8000-000000000001";
 describe("platform authorization policy", () => {
   it("recognizes only the explicit platform permission vocabulary", () => {
     expect(isPlatformPermission("platform.finance.payment.verify")).toBe(true);
-    expect(isPlatformPermission("platform.customer_case.read")).toBe(true);
+    expect(isPlatformPermission("platform.customer.case.read")).toBe(true);
     expect(isPlatformPermission("commission.payment.verify")).toBe(false);
     expect(isPlatformPermission("platform.superuser")).toBe(false);
   });
@@ -60,15 +60,15 @@ describe("platform authorization policy", () => {
     const result = await authorizePlatformPermission(
       { query } as unknown as Pick<PoolClient, "query">,
       principal,
-      "platform.customer_case.read"
+      "platform.customer.case.read"
     );
     expect(result).toEqual({
       allowed: true,
-      permission: "platform.customer_case.read"
+      permission: "platform.customer.case.read"
     });
     expect(query).toHaveBeenCalledTimes(1);
     expect(query.mock.calls[0]?.[0]).toContain("platform_check_permission");
-    expect(query.mock.calls[0]?.[1]).toEqual([USER_ID, "platform.customer_case.read"]);
+    expect(query.mock.calls[0]?.[1]).toEqual([USER_ID, "platform.customer.case.read"]);
   });
 
   it("distinguishes inactive staff from a missing permission", async () => {
