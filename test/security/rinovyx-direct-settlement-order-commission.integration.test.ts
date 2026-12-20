@@ -110,9 +110,9 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     const contractSnapshot = ("TEST-ONLY published deposit terms; never use outside this isolated integration test. ").repeat(20);
     const contractHash = createHash("sha256").update(contractSnapshot, "utf8").digest("hex");
     await admin.query(
-      \`INSERT INTO rinovyx_deposit_contract_versions
+      `INSERT INTO rinovyx_deposit_contract_versions
          (contract_version, contract_snapshot, contract_sha256, active_from)
-       VALUES ($1, $2, $3, clock_timestamp() - interval '1 minute')\`,
+       VALUES ($1, $2, $3, clock_timestamp() - interval '1 minute')`,
       [contractVersion, contractSnapshot, contractHash]
     );
     const depositAcceptanceClient = await admin.connect();
@@ -121,13 +121,13 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       await depositAcceptanceClient.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
       await depositAcceptanceClient.query("SELECT set_config('app.user_id', $1, true)", [userId]);
       await depositAcceptanceClient.query(
-        \`INSERT INTO rinovyx_store_deposit_terms_acceptances
+        `INSERT INTO rinovyx_store_deposit_terms_acceptances
            (acceptance_id, tenant_id, accepted_by_user_id, contract_version,
             contract_snapshot, contract_sha256, accepted_rate_policy_version,
             accepted_rate_terms_digest, verified_phone_sha256, otp_event_id,
             identity_verification_ref, identity_verified_at, phone_verified_at)
          VALUES ($1::uuid, $2, $3::uuid, $4, $5, $6, 'pilot-2026-12-v3',
-                 $7, $8, $9, $10, clock_timestamp(), clock_timestamp())\`,
+                 $7, $8, $9, $10, clock_timestamp(), clock_timestamp())`,
         [
           randomUUID(), tenantId, userId, contractVersion, contractSnapshot, contractHash,
           termsDigest, createHash("sha256").update("+989120000001").digest("hex"),
