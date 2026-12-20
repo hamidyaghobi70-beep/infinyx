@@ -1565,6 +1565,32 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const quickstart = $("seller-quickstart");
     if (quickstart) quickstart.hidden = name === "متصل";
   };
+  function clearTenantAssistantUi() {
+    $("seller-assistant-messages").textContent = "";
+    sellerAssistantAppend("assistant", "سلام! برای کار با فروشگاهت چه کمکی از دستم برمیاد؟");
+    $("seller-assistant-input").value = "";
+    $("seller-assistant-input").disabled = false;
+    $("seller-assistant-send").disabled = true;
+    setFormStatus("seller-assistant-status", "");
+    $("seller-reply-form").reset();
+    $("seller-reply-output").hidden = true;
+    $("seller-reply-draft").textContent = "";
+    $("seller-reply-action").textContent = "";
+    $("seller-reply-safety").textContent = "";
+    $("seller-reply-submit").disabled = true;
+    setFormStatus("seller-reply-status", "");
+    $("rina-chat-messages").textContent = "";
+    rinaAppendMessage("assistant", "سلام! دوست داری متن معرفی کدام محصول را آماده کنیم؟");
+    $("rina-chat-input").value = "";
+    $("rina-chat-input").disabled = false;
+    $("rina-chat-send").disabled = true;
+    setFormStatus("rina-chat-status", "");
+    sellerAssistantConversationId = null;
+    sellerAssistantConversationTenantId = null;
+    rinaConversationId = null;
+    rinaConversationTenantId = null;
+  }
+
   const clearDashboard = () => {
     products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; storeProfile=null; commissionPolicy=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceCapabilities=null;
     ["leads","customers","products","followups"].forEach(id => $("metric-"+id).textContent = "—");
@@ -1756,7 +1782,9 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
 
   async function loadDashboard(tenantId) {
     const generation = ++requestGeneration;
+    const tenantChanged = selectedTenantId !== tenantId;
     selectedTenantId = tenantId;
+    if (tenantChanged) clearTenantAssistantUi();
     clearDashboard();
     selectedWorkspaceCapabilities = workspaces.find(item => item.tenantId === tenantId)?.capabilities ?? null;
     setState("در حال بارگذاری داشبورد", "دریافت اطلاعات فروشگاه", "داده‌ها با مجوز گزارش‌خوانی و در محدوده فروشگاه انتخاب‌شده دریافت می‌شوند.");
@@ -1847,6 +1875,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   }
   function signedOut() {
     requestGeneration++; selectedTenantId = null; csrfToken = null; authenticated = false; storeCurrencyCode = null; $("workspace-onboarding").hidden = true;
+    clearTenantAssistantUi();
     $("seller-quickstart").hidden = false;
     $("seller-quickstart-action").href = "/auth/login";
     clearDashboard();
@@ -1862,6 +1891,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   async function loadWorkspaces() {
     const generation = ++requestGeneration;
     selectedTenantId = null;
+    clearTenantAssistantUi();
     workspaces = [];
     $("workspace-onboarding").hidden = true;
     select.disabled = true;
@@ -2036,6 +2066,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const message = input.value.trim();
     if (!message || message.length > 4000) return;
     const tenantId = selectedTenantId;
+    const generation = requestGeneration;
     const conversationId = sellerAssistantConversationForTenant(tenantId);
     const send = $("seller-assistant-send");
     sellerAssistantSending = true;
@@ -2050,6 +2081,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       const result = await api("/marketing/agent/conversation?tenantId=" + encodeURIComponent(tenantId), "POST", {
         conversationId, message, assistantRole: "seller"
       }, globalThis.crypto.randomUUID());
+      if (generation !== requestGeneration || tenantId !== selectedTenantId) return;
       pending.remove();
       if (result.status === "completed" && typeof result.reply === "string") {
         sellerAssistantAppend("assistant", result.reply);
@@ -2059,6 +2091,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         sellerAssistantAppend("assistant", "فعلاً نتونستم پاسخ رو کامل کنم. لطفاً بعداً دوباره تلاش کن.");
       }
     } catch (error) {
+      if (generation !== requestGeneration || tenantId !== selectedTenantId) return;
       pending.remove();
       const reason = error instanceof Error ? error.message : "";
       const messageFa = reason === "rina_conversation_unavailable" || reason === "marketing_agent_unavailable"
@@ -2072,7 +2105,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       sellerAssistantSending = false;
       send.disabled = !selectedTenantId || !hasSelectedCapability("canReadMarketing");
       input.disabled = false;
-      input.focus();
+      if (generation === requestGeneration && tenantId === selectedTenantId) input.focus();
     }
   });
   let sellerReplySending = false;
@@ -2174,6 +2207,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const message = input.value.trim();
     if (!message || message.length > 4000) return;
     const tenantId = selectedTenantId;
+    const generation = requestGeneration;
     const conversationId = rinaConversationForTenant(tenantId);
     const send = $("rina-chat-send");
     rinaSending = true;
@@ -2189,6 +2223,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         conversationId,
         message
       }, globalThis.crypto.randomUUID());
+      if (generation !== requestGeneration || tenantId !== selectedTenantId) return;
       pending.remove();
       if (result.status === "completed" && typeof result.reply === "string") {
         rinaAppendMessage("assistant", result.reply);
@@ -2198,6 +2233,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         rinaAppendMessage("assistant", "رینا فعلاً نتونست پاسخ رو کامل کنه. لطفاً بعداً دوباره تلاش کن.");
       }
     } catch (error) {
+      if (generation !== requestGeneration || tenantId !== selectedTenantId) return;
       pending.remove();
       const reason = error instanceof Error ? error.message : "";
       const messageFa = reason === "rina_conversation_unavailable" || reason === "marketing_agent_unavailable"
@@ -2211,7 +2247,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       rinaSending = false;
       send.disabled = !selectedTenantId || !hasSelectedCapability("canManageMarketing");
       input.disabled = false;
-      input.focus();
+      if (generation === requestGeneration && tenantId === selectedTenantId) input.focus();
     }
   });
   $("logout-action").addEventListener("click", async () => {
