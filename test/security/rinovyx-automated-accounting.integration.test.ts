@@ -251,7 +251,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     const reversal = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_post_financial_batch(text,uuid,uuid,text,text,text,text,text,text,text,text,text,bigint,uuid)'::regprocedure) AS definition"
     );
-    const reversalSql = reversal.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const reversalSql = reversal.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(reversalSql).toContain("requested_operation = 'commission_reversal'");
     expect(reversalSql).toContain("requested_reversal_batch is distinct from original_settlement_batch");
     expect(reversalSql).toContain("reversal_of_batch_id");
