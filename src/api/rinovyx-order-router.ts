@@ -751,6 +751,10 @@ export function createRinovyxOrderRouter(
                   `SELECT event_type
                      FROM rinovyx_deposit_ledger_events
                     WHERE tenant_id = $1 AND order_id = $2::uuid
+                      AND event_type IN (
+                        'payment_reported', 'deposit_verified', 'reconciliation_exception',
+                        'refund_initiated', 'refund_completed'
+                      )
                     ORDER BY created_at DESC, event_id DESC
                     LIMIT 1`,
                   [tenantId, orderId]
