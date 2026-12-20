@@ -15,6 +15,7 @@ describe("RINOVYX accepted-order seller receiving snapshot migration", () => {
     expect(migration).toContain("iban_ciphertext text");
     expect(migration).toContain("source_settings_version bigint");
     expect(migration).toContain("rinovyx_order_seller_receiving_snapshot_immutable");
+    expect(migration).toContain("BEFORE TRUNCATE ON public.rinovyx_order_seller_receiving_snapshots");
     expect(migration).toContain("Accepted-order seller receiving instructions are immutable");
     expect(migration).toContain("Refusing to remove accepted-order seller receiving snapshots");
     expect(migration).not.toMatch(/\\b(card_number|iban|account_holder_name)\\s+text\\b/u);
