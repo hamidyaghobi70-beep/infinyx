@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import {
+  reduceRinovyxDepositLedger,
+  RinovyxDepositLedgerError,
+  type RinovyxDepositLedgerEvent
+} from "../../src/core/rinovyx-deposit-ledger.js";
+
+const verified: RinovyxDepositLedgerEvent = {
+  type: "deposit_verified", eventId: "e1", idempotencyKey: "i1",
+  orderId: "o1", amountMinorUnits: "80000", bankTransactionId: "bank-1",
+  occurredAt: "2026-12-20T10:00:00.000Z"
+};
+
+describe("RINOVYX append-only deposit ledger reducer", () => {
+  it("keeps a verified deposit as a distinct balance until delivery and recognition", () => {
+    const state = reduceRinovyxDepositLedger("o1", [verified]);
+    expect(state.verifiedDepositMinorUnits).toBe("80000");
+    expect(state.recognizedPlatformShareMinorUnits).toBe("0");
+    expect(state.deliveredAt).toBeNull();
+  });
+
+  it("recognizes the platform share only after delivery", () => {
+    const events: RinovyxDepositLedgerEvent[] = [
+      verified,
+      { type: "order_delivered", eventId: "e2", idempotencyKey: "i2", orderId: "o1", occurredAt: "2026-12-20T11:00:00.000Z" },
+      { type: "platform_share_recognized", eventId: "e3", idempotencyKey: "i3", orderId: "o1", amountMinorUnits: "80000", occurredAt: "2026-12-20T11:01:00.000Z" }
+    ];
+    expect(reduceRinovyxDepositLedger("o1", events).recognizedPlatformShareMinorUnits).toBe("80000");
+  });
+
+  it("requires an initiated refund and matches its reference and amount", () => {
+    const events: RinovyxDepositLedgerEvent[] = [
+      verified,
+      { type: "refund_initiated", eventId: "e2", idempotencyKey: "i2", orderId: "o1", amountMinorUnits: "80000", refundReference: "refund-1", occurredAt: "2026-12-20T10:10:00.000Z" },
+      { type: "refund_completed", eventId: "e3", idempotencyKey: "i3", orderId: "o1", amountMinorUnits: "80000", refundReference: "refund-1", occurredAt: "2026-12-20T10:20:00.000Z" }
+    ];
+    const state = reduceRinovyxDepositLedger("o1", events);
+    expect(state.refundCompletedMinorUnits).toBe("80000");
+    expect(state.pendingRefundMinorUnits).toBe("0");
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      verified,
+      { ...events[1]!, eventId: "x2", idempotencyKey: "x2" },
+      { ...events[2]!, eventId: "x3", idempotencyKey: "x3", refundReference: "wrong" }
+    ])).toThrow(RinovyxDepositLedgerError);
+  });
+
+  it("does not recognize a refunded deposit as platform share", () => {
+    const events: RinovyxDepositLedgerEvent[] = [
+      verified,
+      { type: "refund_initiated", eventId: "e2", idempotencyKey: "i2", orderId: "o1", amountMinorUnits: "80000", refundReference: "r1", occurredAt: "2026-12-20T10:10:00.000Z" },
+      { type: "refund_completed", eventId: "e3", idempotencyKey: "i3", orderId: "o1", amountMinorUnits: "80000", refundReference: "r1", occurredAt: "2026-12-20T10:20:00.000Z" },
+      { type: "order_delivered", eventId: "e4", idempotencyKey: "i4", orderId: "o1", occurredAt: "2026-12-20T11:00:00.000Z" }
+    ];
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      ...events,
+      { type: "platform_share_recognized", eventId: "e5", idempotencyKey: "i5", orderId: "o1", amountMinorUnits: "80000", occurredAt: "2026-12-20T11:01:00.000Z" }
+    ])).toThrow(RinovyxDepositLedgerError);
+  });
+
+  it("rejects over-refunds, duplicate bank transactions, and duplicate idempotency keys", () => {
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      verified,
+      { type: "refund_initiated", eventId: "e2", idempotencyKey: "i2", orderId: "o1", amountMinorUnits: "80001", refundReference: "r1", occurredAt: "2026-12-20T10:10:00.000Z" }
+    ])).toThrow(RinovyxDepositLedgerError);
+
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      verified,
+      { ...verified, eventId: "e2", idempotencyKey: "i2" }
+    ])).toThrow(RinovyxDepositLedgerError);
+
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      verified,
+      { type: "order_delivered", eventId: "e2", idempotencyKey: "i1", orderId: "o1", occurredAt: "2026-12-20T11:00:00.000Z" }
+    ])).toThrow(RinovyxDepositLedgerError);
+  });
+
+  it("rejects events for a different order and delivery before payment verification", () => {
+    expect(() => reduceRinovyxDepositLedger("o1", [{ ...verified, orderId: "o2" }]))
+      .toThrow(RinovyxDepositLedgerError);
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      { type: "order_delivered", eventId: "e1", idempotencyKey: "i1", orderId: "o1", occurredAt: "2026-12-20T11:00:00.000Z" }
+    ])).toThrow(RinovyxDepositLedgerError);
+  });
+});
