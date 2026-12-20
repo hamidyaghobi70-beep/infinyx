@@ -1,3 +1,5 @@
+> **FUTURE PRODUCT ROADMAP — NOT PART OF THE CURRENT RINOVYX V1 ASSISTANT SCOPE (2026-12-20).** Current V1 requires exactly three independent assistant roles: seller assistant, buyer assistant and marketing assistant (Rina). Additional character companions, including Ario as a separate user-facing assistant, are not part of V1 and must not be added without a separate Founder decision. This roadmap is retained for later product exploration only.
+
 # RINOVYX Character Universe — Generational Expansion
 
 ## Product direction
