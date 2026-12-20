@@ -19,7 +19,7 @@ afterEach(() => {
 
 describe("RINOVYX seller receiving details encryption", () => {
   it("normalizes Persian and Arabic digits and validates Iranian identifiers", () => {
-    expect(normalizeIranianBankIdentifier("۶۰۳۷-۹۹۷۸ ۲۸۸۵۲۸۹۱")).toBe("6037999309248265");
+    expect(normalizeIranianBankIdentifier("۶۰۳۷-۹۹۳۰ ۹۲۴۸۲۶۵")).toBe("6037999309248265");
     expect(isValidIranianCardNumber("6037999309248265")).toBe(true);
     expect(isValidIranianCardNumber("0000000000000000")).toBe(false);
     expect(isValidIranianIban("IR17017000000000000000000000")).toBe(true);
@@ -51,7 +51,7 @@ describe("RINOVYX seller receiving details encryption", () => {
     });
     expect(encrypted.cardNumberCiphertext).toMatch(/^v1\./u);
     expect(encrypted.cardNumberCiphertext).not.toContain("6037999309248265");
-    expect(encrypted.cardLastFour).toBe("2891");
+    expect(encrypted.cardLastFour).toBe("8265");
     expect(decryptSellerBankField(encrypted.cardNumberCiphertext!, "cardNumber")).toBe("6037999309248265");
     expect(decryptSellerBankField(encrypted.accountHolderNameCiphertext!, "accountHolderName")).toBe("Seller Name");
     expect(() => decryptSellerBankField(encrypted.cardNumberCiphertext!, "iban")).toThrow();
