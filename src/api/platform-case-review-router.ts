@@ -5,7 +5,7 @@ import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { authorizePlatformPermission } from "../security/platform-authorization.js";
 
 const CASE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-const CASE_REVIEW_PERMISSION = "platform.customer_case.read" as const;
+const CASE_REVIEW_PERMISSION = "platform.customer.case.read" as const;
 
 async function executePlatformCaseRead<T>(
   pool: Pool,
