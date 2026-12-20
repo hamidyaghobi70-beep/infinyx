@@ -90,12 +90,14 @@ exports.up = pgm => pgm.sql(`
     -- Recover a committed terminal outcome even if the buyer lost the
     -- page-local idempotency key after the HTTP response was lost.
     -- The bearer token is still required and is never returned or persisted here.
-    IF workflow_row.state = 'buyer_confirmed' THEN
+    IF workflow_row.state = 'buyer_confirmed' AND requested_action = 'confirm_receipt' THEN
       IF token_row.confirmed_at IS NULL THEN
         RAISE EXCEPTION 'Buyer-confirmed workflow is missing its credential confirmation stamp'
           USING ERRCODE = '23514';
       END IF;
       RETURN jsonb_build_object('status','buyer_confirmed','replayed',true);
+    ELSIF workflow_row.state = 'buyer_confirmed' THEN
+      RETURN jsonb_build_object('status','response_not_available');
     ELSIF workflow_row.state = 'objection_open' AND requested_action = 'object_delivery' THEN
       RETURN jsonb_build_object('status','objection_open','replayed',true);
     ELSIF workflow_row.state = 'late_objection' AND requested_action = 'object_delivery' THEN
