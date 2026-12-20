@@ -131,8 +131,10 @@ export function createRinovyxOrderFulfillmentCapability(_stateTransitionCapabili
         return { status: "unavailable" };
       }
       const status = (result as Record<string, unknown>).status;
-      if (!["awaiting_buyer", "not_found", "not_dispatched", "seller_acceptance_required",
-        "buyer_credential_unavailable", "unauthorized", "notice_already_recorded"].includes(status)) {
+      if (typeof status !== "string" || !new Set([
+        "awaiting_buyer", "not_found", "not_dispatched", "seller_acceptance_required",
+        "buyer_credential_unavailable", "unauthorized", "notice_already_recorded"
+      ]).has(status)) {
         return { status: "unavailable" };
       }
       return result as RinovyxDeliveryNoticeResult;
