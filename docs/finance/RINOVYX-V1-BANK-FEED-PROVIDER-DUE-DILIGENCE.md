@@ -1,59 +1,86 @@
-# RINOVYX V1 — Bank Feed Provider Due Diligence
-**Revision:** 0.1.0  
-**Status:** NO PROVIDER APPROVED — AUTOMATED SETTLEMENT BLOCKED  
-**Research date:** 2026-12-13
+# RINOVYX V1 — Bank Feed and Refund Provider Due Diligence
 
-## 1. Current implementation
+**Revision:** 0.2.0  
+**Status:** NO PROVIDER APPROVED — REAL-MONEY CHECKOUT BLOCKED  
+**Updated:** 2026-12-20
 
-- Seller commission submissions are recorded separately from buyer-to-seller payments.
-- The commission assessment engine records the platform's receivable in the commission ledger.
-- A pure reconciliation matcher compares a seller submission with a normalized bank transaction using platform-account identity, exact amount, IRR currency, reference/trace data, transaction identity and authenticity status.
-- Ambiguous, duplicate, partial, mismatched or unverified events fail closed.
-- The matcher is not a bank connection. No live bank account, statement feed, webhook, bank credential or automatic settlement verification is connected.
+## 1. Current V1 money flow
 
-## 2. Candidate provider: BPay (بانکی‌پی) — unverified
+RINOVYX V1 no longer uses the earlier model in which the seller independently remitted commission after receiving the buyer's full payment.
 
-Public documentation inspected:
+- Buyer pays a 7% order deposit to the designated RINOVYX account.
+- The seller receives the remaining merchandise amount directly from the buyer.
+- In a successful transaction, the deposit is retained as settlement of the seller's 7% commission.
+- If the transaction is unsuccessful, the full deposit is refunded to the buyer.
+- The deposit is a refundable liability until delivery and buyer receipt confirmation establish success.
+- The account is expected to be in the founder's legal name and reserved exclusively for RINOVYX operations. It is not to be represented as a corporate account unless a legal entity and account structure are actually established.
+
+## 2. Current implementation
+
+- `src/core/rinovyx-deposit-transfer.ts` contains a pure exact-match helper for a buyer declaration against an independently obtained bank observation.
+- The helper checks destination account identity, exact positive amount, normalized transfer reference, stable bank transaction ID and prior transaction consumption.
+- The helper does not authenticate a bank/provider, establish account ownership, persist bank events, confirm a deposit or move money.
+- The deposit ledger and order-intent paths exist, but real payment remains fail-closed. No live bank account, statement feed, webhook, credential, certificate or refund connection is active.
+- No bank transaction has been queried or verified during this work.
+
+## 3. Bank Melli / BAM due diligence
+
+A public search of Bank Melli developer material previously did not locate an official public specification for continuous statement or transaction-feed access. This does not prove that no private/contractual API exists. Bank Melli must confirm directly:
+
+1. Whether an official read-only statement API or authorized provider feed exists for the exact account product.
+2. Whether the service supports a natural-person account holder using the account exclusively for a platform operation.
+3. Whether a digital signature certificate, branch authorization, contract or separate merchant registration is required.
+4. Whether incoming deposits and outgoing refunds are both visible with immutable transaction IDs, exact IRR amounts, trace/reference data, timestamps, reversal/correction status and pagination.
+5. Whether the bank provides a sandbox or test statement and documented webhook signature/replay protection.
+6. Whether BAM itself provides an official export or API that may lawfully be automated. Do not infer API access from successful BAM login.
+7. Whether automated collection and refund transfers for this business purpose are permitted on the account.
+
+Do not scrape private BAM application endpoints, reverse-engineer mobile APIs, reuse application session tokens, automate a consumer login, or store online-banking passwords.
+
+## 4. Candidate provider: BPay (بانکی‌پی) — unverified
+
+Previously inspected public documentation:
 
 - API documentation: https://bpey.ir/docs
 - Banking services: https://bpey.ir/services/web-services
 
-The provider's documentation lists a `GET /v1/transactions` transaction-report endpoint and describes API-key authentication, registration/verification, Sandbox access and a separate Production credential. Its service page claims broad bank coverage, but the public material inspected does not identify Bank Melli by name or establish coverage for a personal Bank Melli account.
+The public material described a transaction-report endpoint, API-key authentication, onboarding/verification, Sandbox access and separate Production credentials. It did not establish Bank Melli coverage for the founder's specific account, natural-person eligibility, complete incoming/outgoing transaction coverage, refund support, pricing, regulatory authorization or production service terms.
 
-The provider also states that the service is limited to businesses holding permits from competent authorities. RINOVYX is not currently a registered legal entity, and the user's eligibility as a natural-person business/account holder has not been confirmed. Public pricing, Bank Melli account eligibility, transaction-feed completeness, settlement identifiers, reversal handling and production service terms were not verified.
+The provider also indicated permit requirements for businesses. RINOVYX's eligibility as an unincorporated/natural-person platform operator has not been confirmed.
 
-**Decision:** BPay is only a vendor-due-diligence candidate. Do not create an account, transmit bank credentials, connect a live account or rely on its self-described regulatory status until the provider supplies written answers and its authorization is independently verified.
+**Decision:** BPay remains only a due-diligence candidate. Do not register, pay, submit bank credentials, connect a live account or rely on provider claims until Bank Melli coverage, legal eligibility, regulatory status, security controls, pricing and refund support are confirmed in writing.
 
-## 3. Bank Melli account data
+## 5. Mandatory bank/provider capabilities
 
-A search of public Bank Melli developer material did not locate an official public API specification for continuous account-statement or transaction-feed access. This is not proof that no private/contractual API exists; the bank must confirm availability directly.
+A provider may be considered only if it can supply:
 
-An unofficial GitHub project documents private BAAM application endpoints and explicitly disclaims official affiliation. Those reverse-engineered endpoints are not acceptable for RINOVYX: they may change without notice, may violate service terms, and would require handling personal banking credentials or session tokens. Do not scrape BAAM, automate its private APIs, reuse app tokens, or store online-banking credentials.
+- Authenticated, read-only incoming transaction data for the exact RINOVYX destination account.
+- Stable unique transaction IDs and provider event IDs.
+- Exact IRR amount, destination account identity, transfer reference/trace, settlement timestamp and reversal status.
+- Complete pagination and documented latency, correction and outage behavior.
+- Webhook signatures or equivalent authenticated polling, replay protection, idempotency and audit history.
+- No requirement to disclose the account holder's online-banking password or reusable session token.
+- A documented Sandbox with deterministic fixtures for duplicate, delayed, reversed, partial and mismatched transactions.
+- An authorized outgoing refund capability or a separately approved bank transfer workflow with independently verifiable completion.
+- Written confirmation of legal eligibility, account coverage, data processing, incident notification, fees and termination terms.
 
-## 4. Mandatory vendor/bank questions
+## 6. Reconciliation and refund acceptance rules
 
-Before choosing any provider, obtain written answers for:
+- Match only the exact RINOVYX account, exact 7% order deposit, IRR currency, exact order reference and unique bank transaction identity.
+- Amount/date-only matching is prohibited.
+- A bank transaction may fund one order only. Replayed provider events must be idempotent.
+- Reversed, duplicated, partial, delayed, stale, mismatched or unauthenticated observations remain unverified and create an exception.
+- A buyer receipt image or self-reported transfer reference never verifies payment.
+- An unsuccessful order creates a full refund obligation. The obligation closes only after the trusted source confirms the outgoing refund.
+- A post-success refund requires a separate commission-reversal workflow; it must not be improvised by editing the original ledger.
+- No automatic seller suspension is authorized.
 
-1. Does the provider support Bank Melli specifically, and which account products: personal, business, or both?
-2. Is the service legally available to a natural-person business, or does it require a registered company and specific business permits?
-3. Does the API provide complete incoming transaction records with immutable unique transaction IDs, exact IRR amounts, timestamps, trace/reference identifiers, reversals and pagination?
-4. What is the data freshness/latency and how are delayed, reversed, corrected or duplicated transactions represented?
-5. Can the provider prove account ownership/authorization without collecting the account holder's online-banking password?
-6. What webhook signature, replay protection, IP controls, audit records and sandbox test data are available?
-7. What are all onboarding, monthly, per-request and settlement fees, minimums and termination terms?
-8. What regulatory authorization, data-processing agreement, security certifications and incident-notification obligations apply?
-9. Can the bank/provider confirm that automated read access is permitted for this specific platform commission-reconciliation purpose?
+## 7. Required approvals before onboarding or live connection
 
-## 5. V1 automation safety requirements
+1. Written Bank Melli confirmation of permitted account use and official feed/refund access.
+2. Legal and accounting review of founder-owned account use, customer-fund holding, tax treatment and consumer refund obligations.
+3. Provider due diligence and a written contract, if a third-party provider is selected.
+4. Founder approval of the provider, any onboarding fee, any paid service, bank connection and production credentials.
+5. Security review, Sandbox integration, PostgreSQL idempotency/RLS tests and staging reconciliation/refund acceptance.
 
-- Only an authenticated provider feed or independently verified statement source may enter the reconciliation pipeline.
-- Match exact platform account, exact amount, IRR, unique transaction ID and seller-submitted reference; never match by amount alone.
-- Persist provider transaction IDs with a uniqueness constraint and immutable payload hash to prevent replay/double posting.
-- A single exact match may transition a commission payment submission to verified and append one corresponding ledger entry in the same database transaction.
-- Duplicate, ambiguous, reversed, partial, stale or mismatched transactions remain unverified and create an exception event. They must not create revenue or trigger automatic suspension.
-- No buyer-to-seller payment is ever reconciled through RINOVYX. Only seller-to-RINOVYX commission receipts are in scope.
-- Do not activate any provider adapter until the provider is selected, contracted, tested in Sandbox, security-reviewed and explicitly approved by the Founder.
-
-## 6. Current blocker
-
-**NO-GO for automated real-money commission verification.** The code can safely compare normalized transactions, but no verified source of Bank Melli transaction data has been selected or connected. Provider onboarding and legal eligibility are unresolved. No real transaction was queried or verified during this work.
+**Current decision: NO-GO.** No provider is approved and no real-money checkout or refund execution is active.
