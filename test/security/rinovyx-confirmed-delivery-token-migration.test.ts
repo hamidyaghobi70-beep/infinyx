@@ -1,0 +1,31 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const migration = readFileSync(
+  new URL("../../migrations/118_rinovyx_confirm_buyer_delivery_token.cjs", import.meta.url),
+  "utf8"
+);
+
+describe("RINOVYX explicit buyer confirmation credential state", () => {
+  it("checks a matching idempotency replay before rejecting a confirmed credential", () => {
+    const replay = migration.indexOf("RETURN jsonb_build_object('status',prior_event.status,'replayed',true)");
+    const confirmedGuard = migration.indexOf("IF token_row.confirmed_at IS NOT NULL THEN");
+    expect(replay).toBeGreaterThan(-1);
+    expect(confirmedGuard).toBeGreaterThan(replay);
+  });
+
+  it("marks the credential confirmed only in the explicit buyer-confirmation branch", () => {
+    expect(migration).toContain("IF next_state IN ('objection_open','late_objection')");
+    expect(migration).toContain("ELSIF next_state = 'buyer_confirmed' THEN");
+    expect(migration).toContain("SET confirmed_at = now_at");
+    expect(migration).toContain("AND confirmed_at IS NULL");
+    expect(migration).toContain("buyer_receipt_confirmed");
+    expect(migration).not.toContain("SET confirmed_at = now_at\n       WHERE tenant_id");
+  });
+
+  it("keeps auto-confirmation operational and preserves the existing function grant", () => {
+    expect(migration).toContain("'auto_confirmed','system'");
+    expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_submit_buyer_delivery_response(bytea, text, text) TO infinyx_app");
+    expect(migration).toContain("forward-only");
+  });
+});
