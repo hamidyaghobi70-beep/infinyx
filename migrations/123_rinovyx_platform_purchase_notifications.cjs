@@ -95,6 +95,9 @@ exports.up = pgm => {
         REFERENCES public.rinovyx_deposit_ledger_events(event_id) ON DELETE RESTRICT,
       recipient_user_id uuid NOT NULL
         REFERENCES public.platform_staff_accounts(user_id) ON DELETE RESTRICT,
+      notification_type varchar(64) NOT NULL DEFAULT 'rinovyx.deposit.verified'
+        CHECK (notification_type = 'rinovyx.deposit.verified'),
+      schema_version smallint NOT NULL DEFAULT 1 CHECK (schema_version = 1),
       tenant_id text NOT NULL,
       order_id uuid NOT NULL,
       deposit_amount_minor_units bigint NOT NULL CHECK (deposit_amount_minor_units > 0),
@@ -150,8 +153,9 @@ exports.up = pgm => {
       ON public.rinovyx_platform_purchase_notifications
       TO infinyx_platform_notification_writer;
 
-    GRANT SELECT (notification_id, source_event_id, recipient_user_id, tenant_id,
-      order_id, deposit_amount_minor_units, currency_code, verified_at, created_at, read_at)
+    GRANT SELECT (notification_id, source_event_id, recipient_user_id, notification_type,
+      schema_version, tenant_id, order_id, deposit_amount_minor_units, currency_code,
+      verified_at, created_at, read_at)
       ON public.rinovyx_platform_purchase_notifications
       TO infinyx_platform_notification_reader;
     GRANT UPDATE (read_at)
@@ -276,6 +280,8 @@ exports.up = pgm => {
         jsonb_build_object(
           'notificationId', selected.notification_id,
           'sourceEventId', selected.source_event_id,
+          'type', selected.notification_type,
+          'schemaVersion', selected.schema_version,
           'tenantId', selected.tenant_id,
           'orderId', selected.order_id,
           'depositAmountMinorUnits', selected.deposit_amount_minor_units,
@@ -287,8 +293,9 @@ exports.up = pgm => {
       ), '[]'::jsonb)
         INTO notifications
         FROM (
-          SELECT notification_id, source_event_id, tenant_id, order_id,
-                 deposit_amount_minor_units, currency_code, verified_at, created_at, read_at
+          SELECT notification_id, source_event_id, notification_type, schema_version,
+                 tenant_id, order_id, deposit_amount_minor_units, currency_code,
+                 verified_at, created_at, read_at
             FROM public.rinovyx_platform_purchase_notifications
            WHERE recipient_user_id = p_actor_user_id
            ORDER BY created_at DESC, notification_id DESC
