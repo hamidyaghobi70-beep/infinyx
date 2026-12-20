@@ -221,7 +221,7 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
     }
   });
 
-  it("requires approved seller authority, category rate and buyer terms before a finance snapshot can exist", async () => {
+  it("persists a validated finance snapshot and denies direct application-role access", async () => {
     const count = await adminPool.query<{ count: string }>(
       `SELECT count(*)::text AS count FROM rinovyx_order_finance_snapshots
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
