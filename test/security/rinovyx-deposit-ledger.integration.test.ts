@@ -142,14 +142,14 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const quoteFunction = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_quote_public_storefront_deposit(text,jsonb)'::regprocedure) AS definition"
     );
-    const normalizedQuoteFunction = quoteFunction.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const normalizedQuoteFunction = quoteFunction.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedQuoteFunction).toContain("floor((cumulative_product_total * 700 + 5000) / 10000)");
     expect(normalizedQuoteFunction).toContain("deposit_total < 1");
 
     const orderFunction = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_submit_encrypted_deposit_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure) AS definition"
     );
-    const normalizedOrderFunction = orderFunction.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const normalizedOrderFunction = orderFunction.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedOrderFunction).toContain("floor((cumulative_order_subtotal * 700 + 5000) / 10000)");
   });
 
