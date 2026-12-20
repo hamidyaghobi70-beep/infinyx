@@ -89,7 +89,7 @@ function parseProductArguments(value: unknown): { productId: string } | null {
  */
 export function createRinovyxRinaToolRegistry(
   port: RinovyxRinaCatalogPort,
-  options: { readonly timeoutMs?: number } = {}
+  options: { readonly timeoutMs?: number; readonly mode?: "marketing" | "seller" } = {}
 ) {
   const configuredTimeout = options.timeoutMs ?? RINOVYX_RINA_TOOL_TIMEOUT_MS;
   const timeoutMs = Number.isSafeInteger(configuredTimeout)
@@ -139,7 +139,7 @@ export function createRinovyxRinaToolRegistry(
           })
         })
       })
-    ]),
+    ].filter(definition => options.mode !== "seller" || definition.function.name !== "marketing_create_draft")),
     async executeTurn(calls: readonly RinovyxRinaToolCall[]): Promise<readonly RinovyxRinaToolResult[]> {
       if (!Array.isArray(calls) || calls.length > RINOVYX_RINA_TOOL_MAX_CALLS_PER_TURN) {
         return Object.freeze([{ name: "catalog.search", ok: false, error: "invalid_arguments" }]);
@@ -174,6 +174,10 @@ export function createRinovyxRinaToolRegistry(
             name = "catalog.search";
             result = await withToolTimeout(() => port.search(args), timeoutMs);
           } else if (call.name === "marketing_create_draft") {
+            if (options.mode === "seller") {
+              results.push({ name: "marketing.create_draft", ok: false, error: "invalid_arguments" });
+              continue;
+            }
             const args = parseMarketingDraftArguments(call.arguments);
             if (!args) { results.push({ name: "marketing.create_draft", ok: false, error: "invalid_arguments" }); continue; }
             name = "marketing.create_draft";
