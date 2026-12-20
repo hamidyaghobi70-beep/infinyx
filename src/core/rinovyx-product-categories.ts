@@ -1,7 +1,9 @@
 /**
  * Canonical RINOVYX V1 product categories for the 10-store pilot.
  * Keep this allow-list aligned with seller UI labels, public marketplace
- * projection and the versioned flat 7% commission policy.
+ * projection and the versioned flat 7% commission policy. Migration 114 maps
+ * supported legacy product codes to these canonical codes; order snapshots
+ * intentionally retain their historical category values.
  */
 export const RINOVYX_PRODUCT_CATEGORY_CODES = [
   "apparel_bags_shoes",
