@@ -75,6 +75,30 @@ export function decryptBuyerContactField(envelope: string | null, purpose: Buyer
   return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf8");
 }
 
+/**
+ * Deterministic bearer credential for one order-intent idempotency key.
+ * HKDF domain separation prevents key reuse with contact encryption/digests.
+ * The raw token is reproducible for safe idempotent retries; only its SHA-256
+ * digest is persisted by the delivery-confirmation database function.
+ */
+export function createBuyerDeliveryConfirmationToken(orderId: string, idempotencyKey: string): string {
+  if (typeof orderId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(orderId) ||
+      typeof idempotencyKey !== "string" ||
+      !/^[A-Za-z0-9._:-]{16,128}$/u.test(idempotencyKey)) {
+    throw new TypeError("Invalid buyer delivery confirmation token input.");
+  }
+  const key = loadKey();
+  const derivedKey = Buffer.from(hkdfSync(
+    "sha256", key, Buffer.alloc(0), "RINOVYX_BUYER_DELIVERY_CONFIRMATION_TOKEN_V1", 32
+  ));
+  return createHmac("sha256", derivedKey)
+    .update(orderId.toLowerCase(), "utf8")
+    .update("\\0", "utf8")
+    .update(idempotencyKey, "utf8")
+    .digest("hex");
+}
+
 export interface BuyerContactFields {
   readonly name: string;
   readonly email: string | null;
