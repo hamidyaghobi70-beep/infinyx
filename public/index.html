@@ -1148,6 +1148,14 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/fulfillment/advance?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","تغییر مرحله آماده‌سازی یا ارسال انجام نشد.","error");}
       }});
+      if(canUpdateOrders&&item.orderOrigin==="storefront"&&fulfillment==="dispatched")actions.push({label:"اعلام تحویل به خریدار",run:async()=>{
+        try{
+          const result=await api("/store/orders/"+encodeURIComponent(item.orderId)+"/delivery-notice?tenantId="+encodeURIComponent(selectedTenantId),"POST",{idempotencyKey:"delivery-notice:"+crypto.randomUUID()});
+          await loadDashboard(selectedTenantId);
+          const deadline=typeof result.deadlineAt==="string"?new Date(result.deadlineAt):null;
+          setFormStatus("order-status",deadline&&!Number.isNaN(deadline.getTime())?"اعلام تحویل ثبت شد؛ مهلت پاسخ خریدار تا "+deadline.toLocaleString("fa-IR")+" است.":"اعلام تحویل ثبت شد؛ مهلت پاسخ خریدار دو ساعت است.","success");
+        }catch{setFormStatus("order-status","ثبت اعلام تحویل انجام نشد؛ وضعیت سفارش و دسترسی را بررسی کنید.","error");}
+      }});
       if(canReadOrders && item.orderOrigin==="storefront")actions.push({label:"پرونده‌های خریدار",run:async()=>{await loadOrderCases(item.orderId);}});
       if(hasSelectedCapability("canReadBuyerContact") && item.orderOrigin==="storefront")actions.push({label:"اطلاعات ارسال",run:async()=>{await loadOrderShippingDetails(item.orderId);}});
       if(canCancelOrders && (item.status==="draft"||item.status==="confirmed") && fulfillment!=="dispatched")actions.push({label:"لغو سفارش",run:async()=>{
