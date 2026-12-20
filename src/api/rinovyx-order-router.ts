@@ -753,7 +753,7 @@ export function createRinovyxOrderRouter(
                     WHERE tenant_id = $1 AND order_id = $2::uuid
                       AND event_type IN (
                         'payment_reported', 'deposit_verified', 'reconciliation_exception',
-                        'refund_initiated', 'refund_completed'
+                        'refund_initiated', 'refund_completed', 'seller_rejected'
                       )
                     ORDER BY created_at DESC, event_id DESC
                     LIMIT 1`,
