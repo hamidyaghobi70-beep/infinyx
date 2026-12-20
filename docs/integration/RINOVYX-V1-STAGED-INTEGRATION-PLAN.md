@@ -60,13 +60,14 @@ See [RINOVYX V1 External Connection & Readiness Matrix](RINOVYX-V1-EXTERNAL-CONN
 
 ## Exact-head verification — 2026-12-20
 
-- Current assembly head reviewed: `470d69a2bc8282e2bd9dc22a27e8699e3c724ddd`.
-- Full pull-request CI passed: run `50628612775` (9/9 jobs), including PostgreSQL RLS, historical migration upgrade, Keycloak/BFF interoperability, dependency audit and Node 22/24 cross-platform verification.
-- RINOVYX RTL Browser E2E passed: run `50628612984`.
-- Core Engine v1 cross-platform workflow passed: run `50628612879`.
-- Push CI run `50628607275` was cancelled during a redundant push-triggered Keycloak job; the complete pull-request CI run above is the accepted exact-head result. Push Browser E2E `50628607323` and Core Engine v1 `50628607264` also passed.
-- The new `src/core/rinovyx-delivery-confirmation-policy.ts` currently contains pure two-hour policy logic and unit tests only. It is **not yet wired** to seller delivery-notice persistence, buyer token issuance/response, deadline processing, order completion or financial settlement holds. Existing fulfilment can still transition a dispatched order to completed. Issue #338 remains a release blocker; do not describe the 2-hour workflow as integrated.
-- The current exact head is CI-green, not end-to-end accepted or production-ready. Live staging provisioning, external providers and the complete buyer/seller/financial lifecycle remain unverified.
+- Last fully code/test-verified head before the dedicated buyer-contact key hardening: `bed0a47a64cd29048b9711dfd5d6546bfc36625b`.
+- On that head, pull-request CI passed 9/9 jobs (run `50630244599`), Core Engine v1 passed on Ubuntu/Windows/macOS (run `50630244758`), and RINOVYX RTL Browser E2E passed (run `50630244610`).
+- The RLS integration test explicitly verifies that seller fulfilment advances only through `preparing` and `dispatched`; the next advance returns 409 `delivery_confirmation_required`, and the legacy `/fulfill` endpoint returns 409 `delivery_confirmation_workflow_not_available`.
+- Seller UI removes the direct completion action and prevents cancellation after dispatch. The Core fulfilment result type exposes only non-terminal seller steps.
+- CI concurrency now distinguishes Push and Pull Request events so the two verification runs cannot cancel one another.
+- New configuration hardening on head `ff7c90d1869e6cea7126ef7dd083ef9289b9f1c9` adds a required, canonical base64 32-byte `RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY` for authenticated runtime, checks it is independent from session/transaction/rate-limit keys, and documents it in `.env.example`. Its fresh CI run must pass before this configuration change is accepted.
+- The two-hour delivery policy remains **not integrated**: there is no persisted seller notice/deadline, buyer credential/API, deadline worker, objection case hold, authorized resolution or settlement gate. The fail-closed guard is a safety barrier, not a completed delivery workflow. Issue #338 remains a release blocker.
+- Live staging provisioning, external identity/provider credentials, bank/PSP, object storage, DNS/TLS/ingress and the complete buyer/seller/financial lifecycle remain unverified. No merge or deployment has been performed.
 
 ## Release rule
 
