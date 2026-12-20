@@ -147,7 +147,11 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('submitDeliveryResponse("object_delivery")');
     expect(response.text).toContain('else if(result.data.status==="auto_confirmed")');
     expect(response.text).toContain('Keep the late-objection path available after operational auto-confirmation.');
-    expect(response.text).toContain('activeDeliveryToken=typeof result.data.deliveryConfirmationToken==="string"?result.data.deliveryConfirmationToken:null');
+    expect(response.text).toContain('id="delivery-token-recovery"');
+    expect(response.text).toContain('id="delivery-token-load-action"');
+    expect(response.text).toContain('function activateDeliveryToken(token)');
+    expect(response.text).toContain('activateDeliveryToken(result.data.deliveryConfirmationToken)');
+    expect(response.text).toContain('کدی را که هنگام ثبت سفارش دریافت کردی دوباره وارد کن');
     expect(response.text).toContain("بیعانه ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست.");
     expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید.");
     expect(response.text).toContain("خریدار از زمان ثبت معتبر آن ۲ ساعت فرصت دارد دریافت را تأیید یا اعتراض ثبت کند.");
