@@ -352,7 +352,8 @@ exports.up = (pgm) => {
       order_status text;
     BEGIN
       SELECT deposit_minor_units, seller_direct_balance_minor_units, currency_code,
-             seller_authorization_id, seller_authorization_version
+             seller_authorization_id, seller_authorization_version, snapshotted_at,
+             commission_policy_version, category_id, commission_rate_bps, commission_basis_minor_units
         INTO snapshot_row
         FROM rinovyx_order_finance_snapshots
        WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id;
@@ -387,14 +388,17 @@ exports.up = (pgm) => {
         ) THEN
           RAISE EXCEPTION 'Commission setoff requires a manually verified deposit';
         END IF;
-        SELECT status, revoked_at INTO authorization_row
+        SELECT status, signed_at, effective_from, effective_until, revoked_at INTO authorization_row
           FROM rinovyx_seller_commission_authorizations
          WHERE tenant_id = NEW.tenant_id
            AND seller_authorization_id = snapshot_row.seller_authorization_id
            AND seller_authorization_version = snapshot_row.seller_authorization_version;
-        IF NOT FOUND OR authorization_row.status <> 'active'
-           OR authorization_row.revoked_at IS NOT NULL THEN
-          RAISE EXCEPTION 'Active seller authorization is required for commission setoff';
+        IF NOT FOUND
+           OR authorization_row.signed_at > snapshot_row.snapshotted_at
+           OR authorization_row.effective_from > snapshot_row.snapshotted_at
+           OR (authorization_row.effective_until IS NOT NULL AND authorization_row.effective_until <= snapshot_row.snapshotted_at)
+           OR (authorization_row.revoked_at IS NOT NULL AND authorization_row.revoked_at <= snapshot_row.snapshotted_at) THEN
+          RAISE EXCEPTION 'Seller authorization must have been valid when the order snapshot was created';
         END IF;
       END IF;
       RETURN NEW;
@@ -583,7 +587,16 @@ exports.up = (pgm) => {
          AND e.event_type IN ('deposit_manually_verified','deposit_manually_rejected')
        LIMIT 1;
       IF prior_event = 'deposit_manually_verified' THEN
-        RETURN jsonb_build_object('kind', 'already_verified', 'orderId', submission_row.order_id);
+        RETURN jsonb_build_object(
+          'kind', 'already_verified',
+          'orderId', submission_row.order_id,
+          'commissionSetoffRecorded', EXISTS (
+            SELECT 1 FROM public.rinovyx_order_finance_events e
+             WHERE e.tenant_id = submission_row.tenant_id
+               AND e.order_id = submission_row.order_id
+               AND e.event_type = 'seller_commission_setoff_recorded'
+          )
+        );
       ELSIF prior_event = 'deposit_manually_rejected' THEN
         RETURN jsonb_build_object('kind', 'not_verifiable');
       END IF;
@@ -622,15 +635,47 @@ exports.up = (pgm) => {
            'verificationMethod', 'manual_bank_activity_review'
          ));
 
+      SELECT seller_authorization_id, seller_authorization_version,
+             commission_policy_version, category_id, commission_rate_bps,
+             commission_basis_minor_units
+        INTO STRICT submission_row
+        FROM public.rinovyx_order_finance_snapshots
+       WHERE tenant_id = submission_row.tenant_id AND order_id = submission_row.order_id;
+
+      INSERT INTO public.rinovyx_order_finance_events
+        (finance_event_id, tenant_id, order_id, event_type, amount_minor_units,
+         currency_code, actor_user_id, evidence_reference, idempotency_key, metadata)
+      VALUES
+        (gen_random_uuid(), submission_row.tenant_id, submission_row.order_id,
+         'seller_commission_setoff_recorded', submission_row.amount_minor_units,
+         submission_row.currency_code, p_actor_user_id, NULL,
+         'deposit-commission-setoff:' || p_deposit_submission_id::text,
+         jsonb_build_object(
+           'depositSubmissionId', p_deposit_submission_id::text,
+           'sellerAuthorizationId', submission_row.seller_authorization_id,
+           'sellerAuthorizationVersion', submission_row.seller_authorization_version,
+           'commissionPolicyVersion', submission_row.commission_policy_version,
+           'categoryId', submission_row.category_id,
+           'commissionRateBps', submission_row.commission_rate_bps,
+           'commissionBasisMinorUnits', submission_row.commission_basis_minor_units::text
+         ));
+
       INSERT INTO public.security_audit_events
         (event_id, event_type, outcome, correlation_id, actor_user_id, tenant_id,
          resource_type, resource_id, occurred_at)
       VALUES
         (gen_random_uuid(), 'privileged.action', 'succeeded', gen_random_uuid(),
          p_actor_user_id, NULL, 'platform.finance.order_deposit_verification',
-         p_deposit_submission_id::text, clock_timestamp());
+         p_deposit_submission_id::text, clock_timestamp()),
+        (gen_random_uuid(), 'privileged.action', 'succeeded', gen_random_uuid(),
+         p_actor_user_id, NULL, 'platform.finance.seller_commission_setoff',
+         submission_row.order_id::text, clock_timestamp());
 
-      RETURN jsonb_build_object('kind', 'verified', 'orderId', submission_row.order_id);
+      RETURN jsonb_build_object(
+        'kind', 'verified',
+        'orderId', submission_row.order_id,
+        'commissionSetoffRecorded', true
+      );
     END;
     $function$;
 
