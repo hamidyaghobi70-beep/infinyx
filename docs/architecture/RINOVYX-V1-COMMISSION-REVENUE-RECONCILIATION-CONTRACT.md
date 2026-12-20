@@ -4,6 +4,10 @@
 **Status:** CURRENT ENGINEERING CONTRACT — LIVE BANK FEED, REFUND EXECUTION AND BUYER RECEIPT OWNERSHIP NOT IMPLEMENTED  
 **Decision date:** 2026-12-20
 
+> **SUPERSEDED BY FOUNDER DECISION — 2026-12-20.** This historical contract describes a buyer deposit that is later set off against seller commission. That model is no longer the V1 model. The current model is a buyer-paid **RINOVYX order-service fee** equal to 7% of the merchandise basis, paid to RINOVYX and retained as RINOVYX service revenue only after a successful order. The remaining 93% is settled directly between buyer and seller. On an unsuccessful order, RINOVYX refunds the fee it received and the seller refunds any amount received directly. Do not implement the deposit/set-off treatment below for V1. See `docs/finance/RINOVYX-V1-BUYER-PAID-ORDER-SERVICE-FEE-DECISION-2026-12-20.md`.
+
+**Historical record only — not the operative V1 financial contract.**
+
 ## 1. Approved money-flow boundary
 
 This contract supersedes the earlier seller-remitted commission model. RINOVYX V1 uses one buyer deposit to settle the seller's one 7% commission:
