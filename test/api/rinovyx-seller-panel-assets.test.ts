@@ -55,6 +55,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(navigation.text).toContain('settingsRequest(tenantPath("/commission/policy"))');
     expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-v1"');
     expect(navigation.text).toContain("کمیسیون ثابت ۷٪ برای همه کالاها");
+    expect(navigation.text).toContain("متن زیر پیش‌نمایش سیاست مالی نسخه ۷٪ است؛ قرارداد حقوقی نهایی و پذیرش مستقل");
     expect(navigation.text).toContain("ثبت پذیرش تا تکمیل احراز هویت معتبر");
     expect(navigation.text).toContain("depositTermsButton.disabled = true");
     expect(navigation.text).toContain("مشاهده این پیش‌نویس به معنی پذیرش قرارداد نیست");
