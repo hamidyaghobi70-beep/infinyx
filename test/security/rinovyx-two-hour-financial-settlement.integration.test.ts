@@ -37,7 +37,8 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
 
   async function createEligibleFinancialOrder(
     noticeAgeHours: number,
-    withActiveHold = false
+    withActiveHold = false,
+    withoutVerifiedDeposit = false
   ): Promise<{ tenantId: string; orderId: string; tokenHash: Buffer }> {
     const now = Date.now();
     const tenantId = `rinovyx-timeout-${randomUUID()}`;
@@ -193,6 +194,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     try {
       await evidence.query("BEGIN");
       await evidence.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      if (!withoutVerifiedDeposit) {
       await evidence.query(
         `INSERT INTO public.rinovyx_deposit_payment_declarations
            (declaration_id, tenant_id, order_id, idempotency_key, amount_minor_units,
@@ -284,6 +286,14 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
           [tenantId, orderId, `fixture-hold:${orderId}`]
         );
       }
+      } else {
+        await evidence.query(
+          `INSERT INTO public.rinovyx_public_order_receipt_confirmations
+             (confirmation_id, tenant_id, order_id, token_hash, expires_at)
+           VALUES ($1::uuid, $2, $3::uuid, $4, clock_timestamp() + interval '180 days')`,
+          [randomUUID(), tenantId, orderId, tokenHash]
+        );
+      }
       await evidence.query("COMMIT");
     } catch (error) {
       await evidence.query("ROLLBACK");
@@ -294,6 +304,68 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
 
     return { tenantId, orderId, tokenHash };
   }
+
+  it("accepts an order-bound buyer card-transfer declaration once without treating it as bank verification", async () => {
+    const { tenantId, orderId, tokenHash } = await createEligibleFinancialOrder(3, false, true);
+    const idempotencyKey = `buyer-deposit-declaration:${randomUUID()}`;
+    const destinationAccountRef = "rinovyx-test-account";
+    const transferReference = `bank-ref-${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+
+    const submitted = await appPool.query<{ result: {
+      status: string; declarationId: string; amountMinorUnits: number;
+    } }>(
+      `SELECT public.rinovyx_submit_buyer_deposit_payment_declaration(
+         $1::bytea, $2::text, $3::text, $4::text
+       ) AS result`,
+      [tokenHash, idempotencyKey, destinationAccountRef, transferReference]
+    );
+    expect(submitted.rows[0]?.result.status).toBe("submitted");
+    expect(submitted.rows[0]?.result.amountMinorUnits).toBe(depositMinorUnits);
+    const declarationId = submitted.rows[0]!.result.declarationId;
+
+    const replay = await appPool.query<{ result: {
+      status: string; declarationId: string; amountMinorUnits: number;
+    } }>(
+      `SELECT public.rinovyx_submit_buyer_deposit_payment_declaration(
+         $1::bytea, $2::text, $3::text, $4::text
+       ) AS result`,
+      [tokenHash, idempotencyKey, destinationAccountRef, transferReference]
+    );
+    expect(replay.rows[0]?.result).toEqual({
+      status: "replayed",
+      declarationId,
+      amountMinorUnits: depositMinorUnits
+    });
+
+    const invalidCredential = await appPool.query<{ result: { status: string } }>(
+      `SELECT public.rinovyx_submit_buyer_deposit_payment_declaration(
+         $1::bytea, $2::text, $3::text, $4::text
+       ) AS result`,
+      [randomBytes(32), `buyer-deposit-invalid:${randomUUID()}`, destinationAccountRef, transferReference]
+    );
+    expect(invalidCredential.rows[0]?.result).toEqual({ status: "credential_unavailable" });
+
+    const persisted = await admin.query<{
+      declarations: string; reported: string; verified: string; amount: string;
+    }>(
+      `SELECT
+         (SELECT count(*)::text FROM public.rinovyx_deposit_payment_declarations
+           WHERE tenant_id = $1 AND order_id = $2::uuid) AS declarations,
+         (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = $1 AND order_id = $2::uuid AND event_type = 'payment_reported') AS reported,
+         (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = $1 AND order_id = $2::uuid AND event_type = 'deposit_verified') AS verified,
+         (SELECT amount_minor_units::text FROM public.rinovyx_deposit_payment_declarations
+           WHERE tenant_id = $1 AND order_id = $2::uuid AND declaration_id = $3::uuid) AS amount`,
+      [tenantId, orderId, declarationId]
+    );
+    expect(persisted.rows[0]).toEqual({
+      declarations: "1",
+      reported: "1",
+      verified: "0",
+      amount: String(depositMinorUnits)
+    });
+  }, 30_000);
 
   it("settles the exact verified deposit after timeout with one balanced journal and one outbox event", async () => {
     const { tenantId, orderId } = await createEligibleFinancialOrder(3);
