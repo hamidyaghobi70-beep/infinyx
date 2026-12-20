@@ -11,6 +11,19 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain('src="/rinovyx-seller-navigation.js"');
   });
 
+  it("renders the marketplace entry at the bottom of the seller panel", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    const card = page.text.indexOf('id="seller-marketplace-entry"');
+    const footer = page.text.indexOf('<footer class="footer">');
+    expect(card).toBeGreaterThan(-1);
+    expect(footer).toBeGreaterThan(card);
+    expect(page.text).toContain('href="/marketplace" aria-label="ورود به بازارچه رینوویکس"');
+    expect(page.text).toContain("بازارچه رینوویکس");
+    expect(page.text).toContain("کسب‌وکارهای دوست‌داشتنی، کنار هم.");
+    expect(page.text).toContain('src="/assets/rinovyx-official-logo.webp"');
+  });
+
   it("serves the official RINOVYX logo as a same-origin WebP asset", async () => {
     const response = await request(app).get("/assets/rinovyx-official-logo.webp");
     expect(response.status).toBe(200);
