@@ -190,10 +190,10 @@
   const receivingActions = create("div", "wide");
   const receivingSave = create("button", "action-button", "ذخیره روش دریافت");
   receivingSave.type = "submit";
-  const receivingStatus = create("p", "form-status", "برای مشاهده وضعیت، ابتدا یک فروشگاه انتخاب کنید.");
-  receivingStatus.id = "seller-receiving-details-status";
-  receivingStatus.setAttribute("role", "status");
-  receivingActions.append(receivingSave, receivingStatus);
+  const receivingStatusNode = create("p", "form-status", "برای مشاهده وضعیت، ابتدا یک فروشگاه انتخاب کنید.");
+  receivingStatusNode.id = "seller-receiving-details-status";
+  receivingStatusNode.setAttribute("role", "status");
+  receivingActions.append(receivingSave, receivingStatusNode);
   receivingSettingsForm.append(methodLabel, holderLabel, cardLabel, ibanLabel, receivingHint, receivingActions);
   receivingPanel.append(receivingSettingsForm);
   receivingSection.append(receivingHead, receivingPanel);
