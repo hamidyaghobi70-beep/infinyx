@@ -1,3 +1,6 @@
+> **SUPERSEDED — DO NOT USE FOR RINOVYX V1.**  
+> This historical revision is retained for audit only. Revision [R0.3](RINOVYX-DAILY-SETTLEMENT-AND-SUSPENSION-POLICY-R0.3.md) is the controlling V1 policy. In particular, R0.2's automatic suspension and flat 5% default provisions are not authorized for V1/V0.1.
+
 # RINOVYX — Daily Settlement & Merchant Suspension Policy
 
 - Document ID: RINOVYX-SETTLEMENT-POLICY-001
