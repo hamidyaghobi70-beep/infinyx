@@ -7,12 +7,35 @@ const postgresDescribe = describe.skipIf(!databaseUrl);
 
 postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race", () => {
   let admin: Pool;
+  let runtime: Pool;
+  let runtimeRole: string;
+  let runtimePassword: string;
 
-  beforeAll(() => {
-    admin = new Pool({ connectionString: databaseUrl, ssl: false, max: 4 });
+  beforeAll(async () => {
+    admin = new Pool({ connectionString: databaseUrl, ssl: false, max: 6 });
+    runtimeRole = `rinovyx_delivery_race_${randomUUID().replaceAll("-", "")}`;
+    runtimePassword = randomBytes(32).toString("hex");
+    await admin.query(`CREATE ROLE ${runtimeRole} LOGIN INHERIT PASSWORD '${runtimePassword}'`);
+    await admin.query(`GRANT infinyx_app TO ${runtimeRole}`);
+    await admin.query(`GRANT INSERT ON public.orders TO ${runtimeRole}`);
+    await admin.query(`GRANT SELECT ON public.customers TO ${runtimeRole}`);
+    runtime = new Pool({
+      connectionString: databaseUrl,
+      user: runtimeRole,
+      password: runtimePassword,
+      ssl: false,
+      max: 2
+    });
   });
 
   afterAll(async () => {
+    await runtime?.end();
+    if (runtimeRole) {
+      await admin.query(`REVOKE infinyx_app FROM ${runtimeRole}`);
+      await admin.query(`REVOKE INSERT ON public.orders FROM ${runtimeRole}`);
+      await admin.query(`REVOKE SELECT ON public.customers FROM ${runtimeRole}`);
+      await admin.query(`DROP ROLE ${runtimeRole}`);
+    }
     await admin?.end();
   });
 
@@ -30,29 +53,38 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     const noticeAt = new Date("2000-01-01T00:00:00.000Z");
     const deadlineAt = new Date(noticeAt.getTime() + 2 * 60 * 60 * 1000);
 
-    const setup = await admin.connect();
+    await admin.query("BEGIN");
     try {
-      await setup.query("BEGIN");
-      await setup.query(
+      await admin.query(
         `INSERT INTO public.tenants
            (id, name, currency_code, currency_minor_unit_exponent,
             storefront_slug, storefront_status, storefront_published_at)
          VALUES ($1, 'Delivery race fixture', 'USD', 2, $2, 'published', clock_timestamp())`,
         [tenantId, storeSlug]
       );
-      await setup.query("INSERT INTO public.users (id) VALUES ($1)", [sellerUserId]);
-      await setup.query(
+      await admin.query("INSERT INTO public.users (id) VALUES ($1)", [sellerUserId]);
+      await admin.query(
         `INSERT INTO public.rinovyx_growth_links
            (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id)
          VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid)`,
         [linkId, tenantId, linkCode, sellerUserId]
       );
-      await setup.query(
+      await admin.query(
         `INSERT INTO public.customers
            (customer_id, tenant_id, record_type, name, source)
          VALUES ($1::uuid, $2, 'customer', 'Delivery race buyer', 'manual')`,
         [customerId, tenantId]
       );
+      await admin.query("COMMIT");
+    } catch (error) {
+      await admin.query("ROLLBACK");
+      throw error;
+    }
+
+    const setup = await runtime.connect();
+    try {
+      await setup.query("BEGIN");
+      await setup.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
       const proof = await setup.query<{ issued: boolean }>(
         "SELECT public.rinovyx_issue_storefront_attribution_proof($1, $2, $3) AS issued",
         [storeSlug, linkCode, proofDigest]
@@ -60,7 +92,6 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
       if (proof.rows[0]?.issued !== true) {
         throw new Error("Could not issue the trusted seller-social attribution proof for the race fixture.");
       }
-      await setup.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
       await setup.query("SELECT set_config('app.rinovyx_attribution_proof_digest', $1, true)", [proofDigest]);
       await setup.query(
         `INSERT INTO public.orders
