@@ -1,8 +1,10 @@
+> **FUTURE-RELEASE DESIGN — NOT AN ACTIVE V1 ACCESS POLICY (2026-12-20).** V1 does not require paid subscriptions or paid entitlements. All approved V1 assistants and seller-panel basics remain within the free V1 scope, subject to authentication, role, tenant, privacy and safety permissions. This matrix is a historical architecture proposal for a possible future subscription system; it must not be used to deny or gate V1 features by paid plan.
+
 # RINOVYX — Route-to-Feature Entitlement Matrix
 
 **Document ID:** RINOVYX-ROUTE-FEATURE-ENTITLEMENT-MATRIX-001  
 **Revision:** R0.3.0  
-**Status:** DRAFT — CURRENT FOUNDER-APPROVED CATALOG — NOT APPROVED FOR PUBLICATION OR ACTIVATION  
+**Status:** FUTURE-RELEASE DESIGN — NOT PART OF V1 — NOT APPROVED FOR PUBLICATION OR ACTIVATION  
 **Parent:** RINOVYX-HYBRID-REVENUE-ARCH-001 R0.1.0  
 **Target branch:** `feature/rinovyx-hybrid-revenue-architecture`  
 **Evidence baseline:** PR #177 head `3fd97adf45833a66cd4d04c3548276d29749da97`  
