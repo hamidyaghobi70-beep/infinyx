@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 const migration = require("../../migrations/123_rinovyx_platform_purchase_notifications.cjs");
+const conflictKeyMigration = require("../../migrations/126_rinovyx_platform_notification_conflict_key_read.cjs");
 
 describe("RINOVYX platform purchase notifications migration 123", () => {
   function sqlText(): string {
@@ -70,5 +71,17 @@ describe("RINOVYX platform purchase notifications migration 123", () => {
     expect(sql).toContain("'platform.purchase.notification.read'");
     expect(sql).toContain("CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial");
     expect(() => migration.down({ sql: () => undefined })).toThrow(/forward-only/);
+  });
+
+  it("grants the notification writer only the idempotency conflict-key SELECT required by ON CONFLICT", () => {
+    const statements: string[] = [];
+    conflictKeyMigration.up({ sql: (statement: string) => statements.push(statement) });
+    const sql = statements.join("\\n");
+    expect(sql).toContain("GRANT SELECT (source_event_id, recipient_user_id)");
+    expect(sql).toContain("TO infinyx_platform_notification_writer");
+    expect(sql).toContain("REVOKE SELECT ON public.rinovyx_platform_purchase_notifications");
+    expect(sql).toContain("FROM PUBLIC, infinyx_app");
+    expect(sql).not.toContain("GRANT SELECT ON public.rinovyx_platform_purchase_notifications");
+    expect(() => conflictKeyMigration.down({ sql: () => undefined })).toThrow(/forward-only/);
   });
 });
