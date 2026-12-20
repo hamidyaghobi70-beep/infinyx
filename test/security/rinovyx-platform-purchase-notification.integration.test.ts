@@ -124,11 +124,12 @@ postgresDescribe("RINOVYX platform purchase notification PostgreSQL boundary", (
     const unauthorized = await admin.connect();
     try {
       await unauthorized.query("BEGIN");
-      await unauthorized.query("SELECT set_config('app.user_id', $1, true)", [randomUUID()]);
+      const unauthorizedActor = randomUUID();
+      await unauthorized.query("SELECT set_config('app.user_id', $1, true)", [unauthorizedActor]);
       await unauthorized.query("SET LOCAL ROLE infinyx_app");
       await expect(unauthorized.query(
         "SELECT public.platform_list_purchase_notifications($1::uuid, 20, $2::uuid)",
-        [randomUUID(), randomUUID()]
+        [unauthorizedActor, randomUUID()]
       )).rejects.toMatchObject({ code: "42501" });
       await unauthorized.query("ROLLBACK");
     } finally {
