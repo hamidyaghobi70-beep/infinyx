@@ -1,12 +1,13 @@
 const BASIS_POINTS_DENOMINATOR = 10_000n;
-const MAX_RATE_BASIS_POINTS = 9_999;
+const V1_RATE_BASIS_POINTS = 700;
 
 /**
  * Calculate the buyer-facing order deposit using integer minor currency units.
  *
- * Rates are stored as basis points (800 = 8%). The deposit is rounded
- * half-up to the nearest minor currency unit so the calculation is stable
- * across runtimes and never depends on floating-point arithmetic.
+ * V1 uses one immutable rate: 700 basis points (7%). The amount is rounded
+ * half-up to the nearest minor currency unit. Multi-line orders must calculate
+ * the rate once on the aggregate merchandise subtotal and allocate the result
+ * cumulatively in the database; this helper is for a single amount only.
  */
 export function calculateRinovyxDeposit(
   productPriceMinorUnits: string,
@@ -20,9 +21,8 @@ export function calculateRinovyxDeposit(
     throw new RangeError("Product price must be a positive minor-unit integer.");
   }
   if (!Number.isSafeInteger(rateBasisPoints) ||
-      rateBasisPoints < 1 ||
-      rateBasisPoints > MAX_RATE_BASIS_POINTS) {
-    throw new RangeError("Deposit rate must be between 1 and 9999 basis points.");
+      rateBasisPoints !== V1_RATE_BASIS_POINTS) {
+    throw new RangeError("RINOVYX V1 deposit rate must be exactly 700 basis points (7%).");
   }
 
   const price = BigInt(productPriceMinorUnits);
