@@ -876,15 +876,50 @@ describe("RINOVYX public storefront host routing", () => {
 
     const response = await request(app)
       .post("/api/public/storefront/orders/delivery-response")
-      .send({ token, action: "object_delivery", idempotencyKey: "buyer-response-key-0001" });
+      .send({ token, action: "object_delivery", idempotencyKey: "buyer-response-key-0001", buyerConfirmsDirectRemainderPayment: false });
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: "objection_open", replayed: false });
     expect(query).toHaveBeenCalledWith(
-      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, $2::text, $3::text) AS result",
-      [createHash("sha256").update(token, "utf8").digest(), "object_delivery", "buyer-response-key-0001"]
+      "SELECT public.rinovyx_submit_buyer_delivery_response_with_payment_attestation($1::bytea, $2::text, $3::text, $4::boolean) AS result",
+      [createHash("sha256").update(token, "utf8").digest(), "object_delivery", "buyer-response-key-0001", false]
     );
     expect(JSON.stringify(query.mock.calls)).not.toContain(token);
+  });
+
+  it("requires an explicit buyer attestation for the 93% direct seller payment", async () => {
+    const token = "b".repeat(64);
+    const query = vi.fn().mockResolvedValue({
+      rows: [{ result: { status: "buyer_confirmed", replayed: false } }]
+    });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders/delivery-response")
+      .send({
+        token, action: "confirm_receipt", idempotencyKey: "buyer-payment-attest-0001",
+        buyerConfirmsDirectRemainderPayment: true
+      });
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe("buyer_confirmed");
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_submit_buyer_delivery_response_with_payment_attestation($1::bytea, $2::text, $3::text, $4::boolean) AS result",
+      [createHash("sha256").update(token, "utf8").digest(), "confirm_receipt", "buyer-payment-attest-0001", true]
+    );
+    expect(JSON.stringify(query.mock.calls)).not.toContain(token);
+  });
+
+  it("rejects a receipt confirmation without the direct-payment attestation before database access", async () => {
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders/delivery-response")
+      .send({ token: "c".repeat(64), action: "confirm_receipt", idempotencyKey: "buyer-payment-attest-0002" });
+    expect(response.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
   });
 
   it("returns a retryable unavailable response when buyer delivery persistence fails", async () => {
@@ -895,7 +930,7 @@ describe("RINOVYX public storefront host routing", () => {
 
     const response = await request(app)
       .post("/api/public/storefront/orders/delivery-response")
-      .send({ token: "a".repeat(64), action: "confirm_receipt", idempotencyKey: "buyer-response-key-0002" });
+      .send({ token: "a".repeat(64), action: "confirm_receipt", idempotencyKey: "buyer-response-key-0002", buyerConfirmsDirectRemainderPayment: true });
 
     expect(response.status).toBe(503);
     expect(response.body).toEqual({ error: "delivery_response_unavailable" });
