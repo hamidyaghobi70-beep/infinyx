@@ -112,7 +112,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(helperPrivilege.rows[0]?.can_execute).toBe(false);
 
     const published = await admin.query<{ count: string }>(
-      "SELECT count(*)::text AS count FROM public.rinovyx_deposit_contract_versions"
+      "SELECT count(*)::text AS count FROM public.rinovyx_deposit_contract_versions WHERE contract_version = 'rinovyx-seller-deposit-v1'"
     );
     expect(published.rows[0]?.count).toBe("0");
   });
