@@ -206,7 +206,11 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       .split("elsif new.event_type = 'refund_initiated' then")[1]
       ?.split("elsif new.event_type = 'refund_completed' then")[0] ?? "";
     expect(refundGuard).toContain("event_type = 'platform_share_recognized'");
-    expect(refundGuard).toContain("commission reversal workflow");
+    expect(refundGuard).toContain("rinovyx_financial_journal_batches");
+    expect(refundGuard).toContain("source_operation = 'commission_settlement'");
+    expect(refundGuard).toContain("new.amount_minor_units <> expected_amount");
+    expect(refundGuard).toContain("post-settlement refunds must reverse the full deposit and commission");
+    expect(refundGuard).not.toContain("commission reversal workflow, which is not enabled");
 
     const buyerCaseFunction = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_submit_buyer_order_case(bytea,text,text)'::regprocedure) AS definition"
