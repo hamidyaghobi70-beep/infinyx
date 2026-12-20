@@ -58,6 +58,16 @@ See [RINOVYX V1 External Connection & Readiness Matrix](RINOVYX-V1-EXTERNAL-CONN
 4. Port PR #332's six review migrations (105–110) into the current 105–114 sequence only after dependency, function-replacement, permission and historical-upgrade analysis; assign new ordered migration IDs and add PostgreSQL upgrade, rollback-safety, RLS and financial regression coverage.
 5. Keep live payment, refund, settlement, public checkout activation and production release blocked until legal/banking approval, full Core and financial acceptance, staging acceptance and explicit founder authorization.
 
+## Exact-head verification — 2026-12-20
+
+- Current assembly head reviewed: `470d69a2bc8282e2bd9dc22a27e8699e3c724ddd`.
+- Full pull-request CI passed: run `50628612775` (9/9 jobs), including PostgreSQL RLS, historical migration upgrade, Keycloak/BFF interoperability, dependency audit and Node 22/24 cross-platform verification.
+- RINOVYX RTL Browser E2E passed: run `50628612984`.
+- Core Engine v1 cross-platform workflow passed: run `50628612879`.
+- Push CI run `50628607275` was cancelled during a redundant push-triggered Keycloak job; the complete pull-request CI run above is the accepted exact-head result. Push Browser E2E `50628607323` and Core Engine v1 `50628607264` also passed.
+- The new `src/core/rinovyx-delivery-confirmation-policy.ts` currently contains pure two-hour policy logic and unit tests only. It is **not yet wired** to seller delivery-notice persistence, buyer token issuance/response, deadline processing, order completion or financial settlement holds. Existing fulfilment can still transition a dispatched order to completed. Issue #338 remains a release blocker; do not describe the 2-hour workflow as integrated.
+- The current exact head is CI-green, not end-to-end accepted or production-ready. Live staging provisioning, external providers and the complete buyer/seller/financial lifecycle remain unverified.
+
 ## Release rule
 
 This branch is an integration candidate only. No claim of full integration or production readiness is permitted until all applicable gates above have test evidence and the exact candidate SHA has passed CI and independent review.
