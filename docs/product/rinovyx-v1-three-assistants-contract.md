@@ -1,3 +1,5 @@
+> **SUPERSEDED FOR V1 — HISTORICAL DESIGN ONLY (2026-12-20).** The three-assistant product design below was replaced by the single Rina product-marketing assistant. V1 must not expose separate buyer, seller, sales, analytics, acquisition-recovery, support, design or research assistants. Manual store/order/customer/follow-up tools remain ordinary seller-panel capabilities, not additional AI agents. The authoritative scope is `docs/product/RINOVYX-SMART-MARKETING-AGENT-STRATEGY-ENGINE-CONTRACT.md`.
+
 # RINOVYX V1 — Three Product Areas and Assistant Boundaries
 
 Status: implementation contract for the V1 continuation. This document does not authorize provider credentials, paid usage, production deployment, migration execution, public activation, or merge.
