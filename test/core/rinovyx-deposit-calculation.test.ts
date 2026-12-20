@@ -33,6 +33,6 @@ describe("calculateRinovyxDeposit", () => {
   });
 
   it("rejects deposits that round below one minor unit", () => {
-    expect(() => calculateRinovyxDeposit("1", 1)).toThrow(RangeError);
+    expect(() => calculateRinovyxDeposit("1", 700)).toThrow(RangeError);
   });
 });
