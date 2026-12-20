@@ -25,7 +25,7 @@ See [RINOVYX V1 External Connection & Readiness Matrix](RINOVYX-V1-EXTERNAL-CONN
 5. The production-readiness register marks real environment provisioning and several operational gates as partial/blocked.
 6. Seller panel PR #238 is based on a substantially divergent older lineage. Comparing its head with the current assembly base reports a divergence (50 commits ahead / 2,214 behind at the time checked). It must not be merged wholesale. A direct file comparison confirms the current branch already contains byte-identical `rinovyx-workspace-router.ts`, `tenant-router.ts`, `workspace-directory.ts`, and migration `094_latest_membership_generation_authorization.cjs` from PR #238. The current branch also has newer tenant-transaction error handling and an additional buyer-shipping-details permission. The old PR's orange seller CSS is not transplanted over the current purple/cyan design; only compatible interaction safeguards are retained.
 7. Marketplace PR #333 and pagination PR #342 have been developed on the current V1 lineage; PR #342 is the current assembly base.
-8. The current candidate has a single ordered migration sequence through 118, including marketplace, deposit-policy and connected buyer delivery-confirmation workflow work. Reviews PR #332 remains a separate source of review/trust changes; inspect its exact migration dependencies and port compatible changes into the existing sequence rather than merging its conflicting historical migration prefix.
+8. The current candidate has a single ordered migration sequence through 119, including marketplace, deposit-policy and connected buyer delivery-confirmation workflow work. Reviews PR #332 remains a separate source of review/trust changes; inspect its exact migration dependencies and port compatible changes into the existing sequence rather than merging its conflicting historical migration prefix.
 9. OIDC PR #143 is still draft, but several OIDC BFF/session source files are byte-identical between its head and the current assembly base. Its remaining integration changes must be reviewed by file and by ownership; do not assume the whole PR is missing or merge it wholesale.
 
 ## Staged completion and integration gates
@@ -55,16 +55,20 @@ See [RINOVYX V1 External Connection & Readiness Matrix](RINOVYX-V1-EXTERNAL-CONN
 1. Reconcile seller-panel, assistant, Core Engine and financial/order changes from PRs #238 and #337 file-by-file; preserve the current candidate's canonical contracts and port only compatible changes with tests.
 2. Build one browser acceptance path across authenticated seller workspace, store publication, public marketplace and buyer discovery.
 3. Complete secret-safe staging provisioning and validate PostgreSQL, OIDC, wildcard DNS/TLS, private object storage and observability against the external connection matrix.
-4. Port PR #332's six review migrations (105–110) into the current 105–118 sequence only after dependency, function-replacement, permission and historical-upgrade analysis; assign new ordered migration IDs and add PostgreSQL upgrade, rollback-safety, RLS and financial regression coverage.
+4. Port PR #332's six review migrations (105–110) into the current 105–119 sequence only after dependency, function-replacement, permission and historical-upgrade analysis; assign new ordered migration IDs and add PostgreSQL upgrade, rollback-safety, RLS and financial regression coverage.
 5. Keep live payment, refund, settlement, public checkout activation and production release blocked until legal/banking approval, full Core and financial acceptance, staging acceptance and explicit founder authorization.
 
 ## Exact-head verification — 2026-12-20
+
+- Latest implementation head: pending final CI result; current platform case-review implementation spans migrations 119, platform authorization, the new read-only API router, tests, and the 115-migration CI gate.
 
 - Previously verified baseline: `4ff456da516fc06bb52f90a0e55a0a7488fd7809` passed PR CI 9/9, Core Engine 3/3 and RTL Browser E2E 1/1.
 - Latest code/test candidate: `5d942cb7deb4b36d6c81b07c629798e38d89c30e`; documentation and CI-gate follow-up commits are on its branch descendants.
 - Migration 118 now stamps the buyer credential's `confirmed_at` only for explicit buyer confirmation. It permits a same-key replay before rejecting a confirmed token and fixes objection replay state matching (`objection_open`).
 - The first upgrade run exposed a stale CI expectation (113 records versus 114 actual migrations); the CI workflow count was corrected to 114 in `c5762314865eab428a38eea3d2c9c5708e262dfa`.
-- Exact-head push and pull-request CI for the updated code and corrected 114-migration gate are running; no green result is claimed yet.
+- Migration 119 adds a dedicated `platform_case_reviewer` role and `platform.customer_case.read` permission, with a separate BYPASSRLS SECURITY DEFINER executor restricted to case/event read columns and audit inserts. It exposes audited queue/detail reads only; it has no case mutation, adjudication, refund, ledger or settlement capability.
+- Added `src/api/platform-case-review-router.ts` and mounted it under the authenticated `/api/platform` boundary. The API validates bounded pagination/UUIDs before DB access, rejects unauthorized staff with the platform denial audit, and reads only through the dedicated database functions. Unit/API and migration-boundary tests were added.
+- The historical migration CI gate is now updated from 114 to 115 current migration records (36 → 115); exact-head validation for this implementation is pending.
 - The previous exact-head validation block below is historical evidence only.
 
 - Fully verified code/test head: `f4cda8fbaf284777e7fa028ca456380330415a6e`.
