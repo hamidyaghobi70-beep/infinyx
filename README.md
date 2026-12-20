@@ -56,6 +56,14 @@ Copy `.env.example` to `.env` only for local configuration. Never commit credent
 - CI success is evidence for the exact tested commit only; it is not permission to merge or deploy.
 - Never run a production migration, enable real-money payment, merge, release or deploy without the founder's explicit approval.
 
+## Architecture and security references
+
+- [Architecture overview](docs/architecture/overview.md)
+- [Module boundaries](docs/architecture/module-boundaries.md)
+- [Security baseline](docs/security/security-baseline.md)
+- [Policy cancellation and runtime containment](docs/security/policy-cancellation-runtime-containment.md)
+- [Private Alpha v0.1.0 scope and restrictions](docs/releases/private-alpha-v0.1.0.md)
+
 ## Platform security and deployment limitations
 
 RINOVYX V1 is under active development and is not approved for production financial operations. A successful CI run validates only the tested commit; it does not establish legal, banking, operational or production readiness.
