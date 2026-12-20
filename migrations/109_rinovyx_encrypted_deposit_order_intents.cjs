@@ -39,11 +39,14 @@ exports.up = pgm => {
       buyer_email text,
       buyer_phone text,
       buyer_notes text,
+      buyer_address text,
+      buyer_postal_code text,
       requested_items jsonb,
       request_idempotency_key text,
       request_digest text,
       buyer_terms_version text,
-      contact_sharing_accepted boolean
+      contact_sharing_accepted boolean,
+      requested_attribution_proof_digest text
     )
     RETURNS jsonb
     LANGUAGE plpgsql
@@ -77,6 +80,12 @@ exports.up = pgm => {
          OR (buyer_email IS NOT NULL AND buyer_email !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$')
          OR (buyer_phone IS NOT NULL AND buyer_phone !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$')
          OR (buyer_notes IS NOT NULL AND buyer_notes !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$')
+         OR buyer_address IS NULL
+         OR buyer_address !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$'
+         OR (buyer_postal_code IS NOT NULL AND
+             buyer_postal_code !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$')
+         OR requested_attribution_proof_digest IS NULL
+         OR requested_attribution_proof_digest !~ '^[a-f0-9]{64}$'
          OR request_idempotency_key IS NULL
          OR request_idempotency_key !~ '^[A-Za-z0-9._:-]{16,128}$'
          OR request_digest IS NULL OR request_digest !~ '^[a-f0-9]{64}$'
@@ -236,6 +245,8 @@ exports.up = pgm => {
       PERFORM set_config('app.rinovyx_buyer_email_ciphertext', COALESCE(buyer_email, ''), true);
       PERFORM set_config('app.rinovyx_buyer_phone_ciphertext', COALESCE(buyer_phone, ''), true);
       PERFORM set_config('app.rinovyx_buyer_notes_ciphertext', COALESCE(buyer_notes, ''), true);
+      PERFORM set_config('app.rinovyx_buyer_address_ciphertext', buyer_address, true);
+      PERFORM set_config('app.rinovyx_buyer_postal_code_ciphertext', COALESCE(buyer_postal_code, ''), true);
       INSERT INTO public.customers
         (customer_id, tenant_id, record_type, name, email, phone, source, notes)
       VALUES
@@ -245,6 +256,26 @@ exports.up = pgm => {
       PERFORM set_config('app.rinovyx_buyer_email_ciphertext', '', true);
       PERFORM set_config('app.rinovyx_buyer_phone_ciphertext', '', true);
       PERFORM set_config('app.rinovyx_buyer_notes_ciphertext', '', true);
+      PERFORM set_config('app.rinovyx_buyer_address_ciphertext', '', true);
+      PERFORM set_config('app.rinovyx_buyer_postal_code_ciphertext', '', true);
+
+      IF NOT EXISTS (
+        SELECT 1
+          FROM public.rinovyx_storefront_attribution_proofs proof
+          JOIN public.rinovyx_growth_links growth_link
+            ON growth_link.tenant_id = proof.tenant_id
+           AND growth_link.link_id = proof.link_id
+         WHERE proof.proof_digest_hex = requested_attribution_proof_digest
+           AND proof.tenant_id = store_row.id
+           AND proof.consumed_at IS NULL
+           AND proof.expires_at > clock_timestamp()
+           AND growth_link.disabled_at IS NULL
+           AND (growth_link.expires_at IS NULL OR growth_link.expires_at > clock_timestamp())
+           AND growth_link.channel IN ('seller_social','customer_referral','seller_referral','partner','offline_qr')
+      ) THEN
+        RAISE EXCEPTION 'Seller social referral proof is invalid or expired' USING ERRCODE = '42501';
+      END IF;
+      PERFORM set_config('app.rinovyx_attribution_proof_digest', requested_attribution_proof_digest, true);
 
       INSERT INTO public.orders
         (order_id, tenant_id, customer_id, status, currency_code,
@@ -256,6 +287,7 @@ exports.up = pgm => {
          store_row.currency_code, store_row.currency_minor_unit_exponent,
          order_subtotal::bigint, order_subtotal::bigint, 'storefront', buyer_notes,
          buyer_terms_version, clock_timestamp(), NULL);
+      PERFORM set_config('app.rinovyx_attribution_proof_digest', '', true);
 
       INSERT INTO public.rinovyx_deposit_order_snapshots
         (snapshot_id, tenant_id, order_id, currency_code,
@@ -354,19 +386,19 @@ exports.up = pgm => {
     END;
     $function$;
     REVOKE ALL ON FUNCTION public.rinovyx_submit_direct_settlement_order_intent(
-      text, text, text, text, text, jsonb, text, text, text, boolean
+      text, text, text, text, text, text, text, jsonb, text, text, text, boolean, text
     ) FROM PUBLIC, infinyx_app;
 
 
     REVOKE ALL ON FUNCTION public.rinovyx_submit_encrypted_deposit_order_intent(
-      text, text, text, text, text, jsonb, text, text, text, boolean
+      text, text, text, text, text, text, text, jsonb, text, text, text, boolean, text
     ) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION public.rinovyx_submit_encrypted_deposit_order_intent(
-      text, text, text, text, text, jsonb, text, text, text, boolean
+      text, text, text, text, text, text, text, jsonb, text, text, text, boolean, text
     ) TO infinyx_app;
 
     COMMENT ON FUNCTION public.rinovyx_submit_encrypted_deposit_order_intent(
-      text, text, text, text, text, jsonb, text, text, text, boolean
+      text, text, text, text, text, text, text, jsonb, text, text, text, boolean, text
     ) IS 'Creates a draft storefront order and immutable RINOVYX deposit snapshots; payment verification and seller notification are separate gates.';
   `);
 };
