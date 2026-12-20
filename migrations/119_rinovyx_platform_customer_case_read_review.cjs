@@ -32,7 +32,7 @@ exports.up = pgm => {
     INSERT INTO public.platform_roles (role_key, description)
     VALUES ('platform_case_reviewer', 'Read-only access to structured customer case records and event history');
     INSERT INTO public.platform_role_permissions (role_key, permission_key)
-    VALUES ('platform_case_reviewer', 'platform.customer_case.read');
+    VALUES ('platform_case_reviewer', 'platform.customer.case.read');
 
     DO $role$
     BEGIN
@@ -78,7 +78,7 @@ exports.up = pgm => {
            'platform.finance.payment.reject',
            'platform.access.manage',
            'platform.security.audit.read',
-           'platform.customer_case.read'
+           'platform.customer.case.read'
          )
          OR p_reason_code NOT IN ('account_inactive', 'permission_missing', 'policy_rejected') THEN
         RAISE EXCEPTION 'Invalid platform authorization denial audit record' USING ERRCODE = '22023';
@@ -122,7 +122,7 @@ exports.up = pgm => {
             WHERE staff.user_id = p_actor_user_id
               AND staff.status = 'active'
               AND account.status = 'active'
-              AND permission.permission_key = 'platform.customer_case.read'
+              AND permission.permission_key = 'platform.customer.case.read'
          ) THEN
         RAISE EXCEPTION 'Platform customer case read denied or invalid request' USING ERRCODE = '42501';
       END IF;
@@ -190,7 +190,7 @@ exports.up = pgm => {
             WHERE staff.user_id = p_actor_user_id
               AND staff.status = 'active'
               AND account.status = 'active'
-              AND permission.permission_key = 'platform.customer_case.read'
+              AND permission.permission_key = 'platform.customer.case.read'
          ) THEN
         RAISE EXCEPTION 'Platform customer case read denied or invalid request' USING ERRCODE = '42501';
       END IF;
