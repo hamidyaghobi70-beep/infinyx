@@ -2,6 +2,7 @@ export interface DepositAllocationInput {
   readonly orderTotalMinorUnits: string;
   readonly commissionBasisMinorUnits: string;
   readonly commissionRateBps: number;
+  readonly categoryId: string;
   readonly currencyCode: string;
   readonly currencyMinorUnitExponent: number;
   readonly sellerAuthorizationId: string;
@@ -16,6 +17,7 @@ export interface DepositAllocation {
   readonly sellerDirectBalanceMinorUnits: string;
   readonly commissionBasisMinorUnits: string;
   readonly commissionRateBps: number;
+  readonly categoryId: string;
   readonly currencyCode: string;
   readonly currencyMinorUnitExponent: number;
   readonly sellerAuthorizationId: string;
@@ -57,6 +59,7 @@ export function calculateDepositAllocation(input: DepositAllocationInput): Depos
     throw new TypeError("invalid_currency");
   }
   for (const [value, code] of [
+    [input.categoryId, "missing_category_id"],
     [input.sellerAuthorizationId, "missing_seller_authorization"],
     [input.sellerAuthorizationVersion, "missing_seller_authorization_version"],
     [input.commissionPolicyVersion, "missing_commission_policy_version"],
@@ -82,6 +85,7 @@ export function calculateDepositAllocation(input: DepositAllocationInput): Depos
     sellerDirectBalanceMinorUnits: remainder.toString(),
     commissionBasisMinorUnits: basis.toString(),
     commissionRateBps: input.commissionRateBps,
+    categoryId: input.categoryId,
     currencyCode: input.currencyCode,
     currencyMinorUnitExponent: input.currencyMinorUnitExponent,
     sellerAuthorizationId: input.sellerAuthorizationId,
