@@ -108,7 +108,7 @@ describe("RINOVYX Core order-fulfillment capability", () => {
     expect(db.calls.filter(call => call.sql.includes("INSERT INTO rinovyx_order_fulfillment_events"))).toHaveLength(2);
     expect(db.calls.filter(call => call.sql.includes("FROM orders") && call.sql.includes("FOR UPDATE")))
       .toHaveLength(3);
-    expect(db.releaseCount).toBe(3);
+    expect(db.releaseCount).toBe(4);
 
     await core.stop();
     await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
