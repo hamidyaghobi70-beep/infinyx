@@ -17,6 +17,15 @@ function isRinovyxBaseHost(request: Request, configuredDomain: string | undefine
   return host.toLowerCase().split(":")[0] === configuredDomain.toLowerCase();
 }
 
+function isValidPublicBaseDomain(value: string | undefined): value is string {
+  if (typeof value !== "string" || value.length < 1 || value.length > 253) return false;
+  const labels = value.toLowerCase().split(".");
+  return labels.length >= 2 && labels.every(label =>
+    label.length >= 1 && label.length <= 63 &&
+    /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u.test(label)
+  );
+}
+
 interface PublicStorefrontRow {
   readonly storefront: Record<string, unknown> | null;
 }
@@ -1181,6 +1190,19 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       }
       response.status(200).json({ orderId, status: "buyer_receipt_confirmed" });
     }).catch(() => response.status(409).json({ error: "receipt_confirmation_not_ready" }));
+  });
+
+  // Public storefront host configuration is deliberately limited to the configured
+  // base domain; clients never guess production domains or trust forwarded hosts.
+  router.get("/api/public/marketplace/config", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    const baseDomain = process.env.RINOVYX_BASE_DOMAIN?.toLowerCase();
+    if (!isValidPublicBaseDomain(baseDomain) || !isRinovyxBaseHost(request, baseDomain)) {
+      response.status(404).json({ error: "marketplace_config_not_found" });
+      return;
+    }
+    response.status(200).json({ baseDomain });
   });
 
   // Cross-store public catalogue. This endpoint exposes only fields returned by the
