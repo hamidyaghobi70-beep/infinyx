@@ -13,6 +13,7 @@ exports.up = pgm => {
       contract_sha256 varchar(64) NOT NULL,
       active_from timestamptz NOT NULL,
       created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+      CONSTRAINT rinovyx_deposit_contract_active_from_unique UNIQUE (active_from),
       CONSTRAINT rinovyx_deposit_contract_version_shape
         CHECK (contract_version ~ '^[a-z0-9][a-z0-9._-]{0,63}$'),
       CONSTRAINT rinovyx_deposit_contract_snapshot_check
