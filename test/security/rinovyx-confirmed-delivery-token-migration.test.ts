@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const migration = readFileSync(
-  new URL("../../migrations/118_rinovyx_confirm_buyer_delivery_token.cjs", import.meta.url),
+  new URL("../../migrations/119_rinovyx_buyer_delivery_response_recovery.cjs", import.meta.url),
   "utf8"
 );
 
@@ -14,6 +14,22 @@ describe("RINOVYX explicit buyer confirmation credential state", () => {
     expect(confirmedGuard).toBeGreaterThan(replay);
     expect(migration).toContain("requested_action = 'object_delivery' AND prior_event.status NOT IN ('objection_open','late_objection')");
     expect(migration).not.toContain("prior_event.status NOT IN ('buyer_objection','late_objection')");
+  });
+
+  it("recovers terminal buyer outcomes with a new request key after page state is lost", () => {
+    const replay = migration.indexOf("RETURN jsonb_build_object('status',prior_event.status,'replayed',true)");
+    const workflowLock = migration.indexOf("FROM public.rinovyx_delivery_confirmation_workflows");
+    const terminalRecovery = migration.indexOf("IF workflow_row.state = 'buyer_confirmed' THEN");
+    const confirmedGuard = migration.indexOf("IF token_row.confirmed_at IS NOT NULL THEN");
+    expect(replay).toBeGreaterThan(-1);
+    expect(workflowLock).toBeGreaterThan(replay);
+    expect(terminalRecovery).toBeGreaterThan(workflowLock);
+    expect(confirmedGuard).toBeGreaterThan(terminalRecovery);
+    expect(migration).toContain("RETURN jsonb_build_object('status','buyer_confirmed','replayed',true)");
+    expect(migration).toContain("RETURN jsonb_build_object('status','objection_open','replayed',true)");
+    expect(migration).toContain("RETURN jsonb_build_object('status','late_objection','replayed',true)");
+    expect(migration).toContain("RETURN jsonb_build_object('status','auto_confirmed','replayed',true)");
+    expect(migration).toContain("Buyer-confirmed workflow is missing its credential confirmation stamp");
   });
 
   it("marks the credential confirmed only in the explicit buyer-confirmation branch", () => {
