@@ -41,7 +41,7 @@ exports.up = pgm => {
       END IF;
       IF EXISTS (
         SELECT 1 FROM jsonb_array_elements(requested_items) AS requested(value)
-         GROUP BY requested.value ->> 'productId'
+         GROUP BY (requested.value ->> 'productId')::uuid
         HAVING count(*) > 1
       ) THEN
         RAISE EXCEPTION 'Duplicate product in deposit quote' USING ERRCODE = '22023';
@@ -84,7 +84,7 @@ exports.up = pgm => {
           USING ERRCODE = '23514';
       END IF;
 
-      FOR item IN SELECT value FROM jsonb_array_elements(requested_items) ORDER BY value ->> 'productId'
+      FOR item IN SELECT value FROM jsonb_array_elements(requested_items) ORDER BY (value ->> 'productId')::uuid
       LOOP
         IF jsonb_typeof(item) IS DISTINCT FROM 'object' THEN
           RAISE EXCEPTION 'Deposit quote item must be an object' USING ERRCODE = '22023';
