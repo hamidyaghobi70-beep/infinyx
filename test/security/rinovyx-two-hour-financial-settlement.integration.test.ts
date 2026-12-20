@@ -47,7 +47,6 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     const bankSettledAt = new Date(now - 6 * 60 * 60 * 1000);
     const confirmedAt = new Date(now - 5 * 60 * 60 * 1000);
     const sellerAcceptedAt = new Date(now - 4 * 60 * 60 * 1000);
-    const dispatchedAt = new Date(now - 3.5 * 60 * 60 * 1000);
     const noticeAt = new Date(now - noticeAgeHours * 60 * 60 * 1000);
     const deadlineAt = new Date(noticeAt.getTime() + 2 * 60 * 60 * 1000);
 
