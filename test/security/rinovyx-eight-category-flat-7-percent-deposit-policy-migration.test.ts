@@ -20,7 +20,7 @@ const categories = [
 describe("RINOVYX eight-category flat 7% deposit policy migration", () => {
   it("publishes exactly eight V1 category rates at 700 basis points", () => {
     expect(migration).toContain("'rinovyx-flat-7-percent-eight-categories-v1'");
-    expect(migration).toContain("'04a190e74c3faa4204def0c3f1e4dd7f888a8873470020d69a181047de257ec7'");
+    expect(migration).toContain("'5c6746121268a226fb34890be0fdf511fc96f367b9b184abb049c976f084b299'");
     for (const category of categories) {
       expect(migration).toContain(`('rinovyx-flat-7-percent-eight-categories-v1', '${category}', 700)`);
     }
