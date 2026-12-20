@@ -38,7 +38,7 @@ describe("RINOVYX buyer direct-remainder payment attestation migration 121", () 
     expect(sql).toContain("buyer_attests_direct_remainder_payment is distinct from true");
     expect(sql).toContain("public.rinovyx_submit_buyer_delivery_response(");
     expect(sql).toContain("workflow_state is distinct from 'buyer_confirmed'");
-    expect(sql).toContain("outcome->>'status' <> 'buyer_confirmed'");
+    expect(sql).toContain("outcome is null or outcome->>'status' is distinct from 'buyer_confirmed'");
     expect(sql).toContain("on conflict (tenant_id, order_id) do nothing");
     expect(sql).toContain("revoke all on function public.rinovyx_submit_buyer_delivery_response(bytea,text,text) from public, infinyx_app");
     expect(sql).toContain("grant execute on function public.rinovyx_submit_buyer_delivery_response_with_payment_attestation(bytea,text,text,boolean) to infinyx_app");
