@@ -105,7 +105,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           policy_version: string; title: string; terms_digest: string; effective_at: Date | string;
         }>(
           "SELECT policy_version, title, terms_digest, effective_at FROM rinovyx_commission_policy_versions WHERE policy_version = $1 AND effective_at <= now()",
-          ["pilot-2026-12-v3"]
+          [RINOVYX_COMMISSION_POLICY_V4_VERSION]
         );
         if (!policies[0]) return null;
         const rates = await transaction.query<{ category_code: string; rate_bps: number }>(
