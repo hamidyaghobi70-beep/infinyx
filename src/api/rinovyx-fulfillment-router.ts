@@ -160,6 +160,7 @@ export function createRinovyxFulfillmentRouter(
       else if (result.status === "not_dispatched") response.status(409).json({ error: "order_not_dispatched" });
       else if (result.status === "seller_acceptance_required") response.status(409).json({ error: "seller_acceptance_required" });
       else if (result.status === "buyer_credential_unavailable") response.status(409).json({ error: "buyer_delivery_credential_unavailable" });
+      else if (result.status === "unauthorized") response.status(403).json({ error: "delivery_notice_not_authorized" });
       else if (result.status === "notice_already_recorded") response.status(409).json({ error: "delivery_notice_already_recorded" });
       else response.status(503).json({ error: "delivery_notice_unavailable" });
     }).catch(error => fail(response, error));
