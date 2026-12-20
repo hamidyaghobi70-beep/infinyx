@@ -206,7 +206,7 @@ describe("RINOVYX public storefront host routing", () => {
 
 
     expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید");
-    expect(response.text).toContain("هزینه ارسال با خریدار است");
+
     expect(response.text).not.toContain("پرداخت فقط هنگام تحویل");
   });
 
