@@ -5,6 +5,9 @@
 - Scope: bind seller-owned referral evidence to a public storefront order without relying on seller-entered CRM claims or analytics consent.
 - Safety: this document does not enable storefront publishing, checkout, payments, contact disclosure, migrations, or deployment.
 
+> **CURRENT V1 POLICY RECONCILIATION — 2026-12-20.** The 30-minute, single-use proof token described in this specification is a short-lived order-intent security credential; it is not the founder-approved 30-day attribution eligibility window. The 30-day policy is recorded in the current-model contract. The current public order-intent route's requirement for proof on every order also needs reconciliation with this specification's unknown-provenance fallback. Track both discrepancies in [Issue #340](https://github.com/hamidyaghobi70-beep/infinyx/issues/340). Buyer/seller contact disclosure is a separate, unapproved decision tracked in [Issue #339](https://github.com/hamidyaghobi70-beep/infinyx/issues/339).
+
+
 ## 1. Existing behavior and defect
 
 The current system has three separate pieces:
