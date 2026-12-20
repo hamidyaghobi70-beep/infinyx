@@ -135,7 +135,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
     expect(response.text).toContain("storefront-deposit-v1");
     expect(response.text).toContain("ثبت سفارش و کارمزد خدمات");
-    expect(response.text).toContain("کارمزد خدمات رینوویکس با نرخ ثابت ۷٪ محاسبه می‌شود");
+    expect(response.text).toContain("کارمزد خدمات ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست");
     expect(response.text).toContain("مهلت تحویل حداکثر ۷۲ ساعت");
     expect(response.text).toContain("هزینه ارسال با خریدار است");
     expect(response.text).toContain("باقی مبلغ کالا را هنگام تحویل، پس از بررسی کالا، مستقیم به فروشنده پرداخت می‌کنید");
