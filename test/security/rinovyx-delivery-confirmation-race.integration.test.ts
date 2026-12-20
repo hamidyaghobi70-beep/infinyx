@@ -29,41 +29,15 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
       [tenantId]
     );
 
-    const setup = await admin.connect();
-    try {
-      await setup.query("BEGIN");
-      await setup.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
-      await setup.query(
-        `INSERT INTO public.orders
-           (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
-            subtotal_minor_units, total_minor_units, order_origin)
-         VALUES ($1::uuid, $2, 'draft', 'USD', 2, 0, 0, 'storefront')`,
-        [orderId, tenantId]
-      );
-      await setup.query(
-        `INSERT INTO public.rinovyx_order_financial_snapshots
-           (snapshot_id, tenant_id, order_id, currency_code, currency_minor_unit_exponent,
-            merchandise_subtotal_minor_units, discount_minor_units, tax_minor_units,
-            shipping_minor_units, other_charge_minor_units, payable_total_minor_units,
-            calculation_version)
-         VALUES ($1::uuid, $2, $3::uuid, 'USD', 2, 0, 0, 0, 0, 0, 0,
-                 'legacy-subtotal-only-v1')`,
-        [randomUUID(), tenantId, orderId]
-      );
-      await setup.query(
-        `UPDATE public.orders
-            SET status = 'confirmed', confirmed_at = clock_timestamp(),
-                fulfillment_status = 'dispatched'
-          WHERE tenant_id = $1 AND order_id = $2::uuid`,
-        [tenantId, orderId]
-      );
-      await setup.query("COMMIT");
-    } catch (error) {
-      await setup.query("ROLLBACK");
-      throw error;
-    } finally {
-      setup.release();
-    }
+    await admin.query(
+      `INSERT INTO public.orders
+         (order_id, tenant_id, status, confirmed_at, currency_code,
+          currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
+          order_origin, fulfillment_status)
+       VALUES ($1::uuid, $2, 'confirmed', clock_timestamp(), 'USD', 2, 0, 0,
+               'storefront', 'dispatched')`,
+      [orderId, tenantId]
+    );
 
     await admin.query(
       `INSERT INTO public.rinovyx_public_order_receipt_confirmations
