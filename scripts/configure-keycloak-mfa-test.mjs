@@ -86,7 +86,7 @@ async function addLevel(parentAlias, alias, level, maxAge, factorProvider, facto
   const factor = await addExecution(levelFlow, factorProvider, 1);
   await configureExecution(factor, `${alias} ${factorReference} AMR`, {
     "default.reference.value": factorReference,
-    "default.reference.maxAge": String(maxAge)
+    "default.reference.maxAge": factorReference === "otp" ? "300" : String(maxAge)
   });
 }
 
