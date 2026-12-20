@@ -308,7 +308,6 @@ describe("RINOVYX public storefront host routing", () => {
       sellerRemainingMinorUnits: 930000,
       currencyCode: "IRR",
       currencyMinorUnitExponent: 0,
-      ratePolicyVersion: "rinovyx-flat-7-percent-v1",
       depositLines: [],
       replayed: false
     });
@@ -332,7 +331,7 @@ describe("RINOVYX public storefront host routing", () => {
 
   it("returns a server-calculated deposit quote without creating an order", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
-    const quote = {
+    const rawQuote = {
       productTotalMinorUnits: 1000000,
       depositMinorUnits: 70000,
       sellerRemainingMinorUnits: 930000,
@@ -349,7 +348,22 @@ describe("RINOVYX public storefront host routing", () => {
         sellerRemainingMinorUnits: 930000
       }]
     };
-    const query = vi.fn().mockResolvedValue({ rows: [{ quote }] });
+    const quote = {
+      productTotalMinorUnits: 1000000,
+      depositMinorUnits: 70000,
+      sellerRemainingMinorUnits: 930000,
+      currencyCode: "IRR",
+      currencyMinorUnitExponent: 0,
+      depositLines: [{
+        productId: "00000000-0000-4000-8000-000000000002",
+        productName: "Product",
+        quantity: 1,
+        lineTotalMinorUnits: 1000000,
+        depositMinorUnits: 70000,
+        sellerRemainingMinorUnits: 930000
+      }]
+    };
+    const query = vi.fn().mockResolvedValue({ rows: [{ quote: rawQuote }] });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
