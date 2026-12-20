@@ -12,6 +12,8 @@ describe("RINOVYX explicit buyer confirmation credential state", () => {
     const confirmedGuard = migration.indexOf("IF token_row.confirmed_at IS NOT NULL THEN");
     expect(replay).toBeGreaterThan(-1);
     expect(confirmedGuard).toBeGreaterThan(replay);
+    expect(migration).toContain("requested_action = 'object_delivery' AND prior_event.status NOT IN ('objection_open','late_objection')");
+    expect(migration).not.toContain("prior_event.status NOT IN ('buyer_objection','late_objection')");
   });
 
   it("marks the credential confirmed only in the explicit buyer-confirmation branch", () => {
