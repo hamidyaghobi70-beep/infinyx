@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import express from "express";
 import { Pool } from "pg";
@@ -25,6 +25,8 @@ const environment = {
   publicOrigin: process.env.INFINYX_KEYCLOAK_PUBLIC_ORIGIN,
   username: process.env.INFINYX_KEYCLOAK_USERNAME,
   password: process.env.INFINYX_KEYCLOAK_PASSWORD,
+  otpSecret: process.env.INFINYX_KEYCLOAK_OTP_SECRET,
+  mfaRequiredAcr: process.env.INFINYX_KEYCLOAK_MFA_REQUIRED_ACR,
   databaseUrl: process.env.DATABASE_URL
 };
 
@@ -53,6 +55,37 @@ function attributes(tag: string): Map<string, string> {
     result.set(match[1]!.toLowerCase(), decodeHtml(match[2] ?? match[3] ?? match[4] ?? ""));
   }
   return result;
+}
+
+
+function decodeBase32(value: string): Buffer {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = 0, accumulator = 0;
+  const bytes: number[] = [];
+  for (const character of value.toUpperCase().replace(/=+$/u, "")) {
+    const digit = alphabet.indexOf(character);
+    if (digit < 0) throw new Error("Invalid disposable TOTP secret.");
+    accumulator = (accumulator << 5) | digit;
+    bits += 5;
+    if (bits >= 8) {
+      bytes.push((accumulator >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+  }
+  return Buffer.from(bytes);
+}
+
+function currentTotp(secret: string, timestamp = Date.now()): string {
+  const counter = BigInt(Math.floor(timestamp / 30_000));
+  const message = Buffer.alloc(8);
+  message.writeBigUInt64BE(counter);
+  const digest = createHmac("sha1", decodeBase32(secret)).update(message).digest();
+  const offset = digest[digest.length - 1]! & 15;
+  const binary = ((digest[offset]! & 127) << 24) |
+    ((digest[offset + 1]! & 255) << 16) |
+    ((digest[offset + 2]! & 255) << 8) |
+    (digest[offset + 3]! & 255);
+  return String(binary % 1_000_000).padStart(6, "0");
 }
 
 describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
@@ -140,32 +173,64 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
     const configuration: OidcBffConfiguration = {
       issuer: environment.issuer!, clientId: environment.clientId!,
       clientSecret: environment.clientSecret!, redirectUri: environment.redirectUri!,
-      publicOrigin: environment.publicOrigin!
+      publicOrigin: environment.publicOrigin!,
+      platformFinanceMfaPolicy: {
+        requiredAcr: environment.mfaRequiredAcr!,
+        requiredAmr: "otp",
+        maxAgeSeconds: 300
+      }
     };
     const pool = new Pool({ connectionString: environment.databaseUrl, ssl: false, max: 4 });
     const userId = randomUUID();
     let server: Server | undefined;
-    const completeProviderLogin = async (url: URL) => {
-      const page = await fetch(url, { redirect: "manual" });
-      expect(page.status).toBe(200);
-      const cookies = setCookies(page);
-      const html = await page.text();
-      const tag = html.match(/<form\b[^>]*>/iu)?.[0];
-      expect(tag).toBeTruthy();
-      const action = new URL(attributes(tag!).get("action")!, page.url || url.href);
-      const data = new URLSearchParams();
-      for (const match of html.matchAll(/<input\b[^>]*>/giu)) {
-        const input = attributes(match[0]);
-        const name = input.get("name");
-        if (name && input.get("type") === "hidden") data.set(name, input.get("value") ?? "");
+    const completeProviderLogin = async (url: URL, requireOtp = false, rejectFirstOtp = false) => {
+      let page = await fetch(url, { redirect: "manual" });
+      let cookies = setCookies(page);
+      let otpSeen = false;
+      let rejectedOtp = false;
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        expect(page.status).toBe(200);
+        const html = await page.text();
+        const tag = html.match(/<form\b[^>]*>/iu)?.[0];
+        expect(tag).toBeTruthy();
+        const action = new URL(attributes(tag!).get("action")!, page.url || url.href);
+        const data = new URLSearchParams();
+        for (const match of html.matchAll(/<input\b[^>]*>/giu)) {
+          const input = attributes(match[0]);
+          const name = input.get("name");
+          if (name && input.get("type") === "hidden") data.set(name, input.get("value") ?? "");
+        }
+        data.set("username", environment.username!);
+        data.set("password", environment.password!);
+        const hasOtp = /name=["']otp["']/iu.test(html);
+        if (hasOtp) {
+          otpSeen = true;
+          const validOtp = currentTotp(environment.otpSecret!);
+          const invalidOtp = String((Number(validOtp) + 1) % 1_000_000).padStart(6, "0");
+          data.set("otp", rejectFirstOtp && !rejectedOtp ? invalidOtp : validOtp);
+        }
+        const response = await fetch(action, {
+          method: "POST", redirect: "manual",
+          headers: { "content-type": "application/x-www-form-urlencoded", ...(cookies.length ? { cookie: cookies.join("; ") } : {}) },
+          body: data.toString()
+        });
+        if (hasOtp && rejectFirstOtp && !rejectedOtp) {
+          expect(response.status).toBe(200);
+          const rejectedHtml = await response.text();
+          expect(rejectedHtml).toMatch(/name=["']otp["']/iu);
+          rejectedOtp = true;
+          page = response;
+          cookies = [...new Set([...cookies, ...setCookies(response)])];
+          continue;
+        }
+        if ([302, 303].includes(response.status)) {
+          if (requireOtp) expect(otpSeen, "Keycloak must issue a real OTP challenge for LoA 2").toBe(true);
+          return response;
+        }
+        page = response;
+        cookies = [...new Set([...cookies, ...setCookies(response)])];
       }
-      data.set("username", environment.username!);
-      data.set("password", environment.password!);
-      return fetch(action, {
-        method: "POST", redirect: "manual",
-        headers: { "content-type": "application/x-www-form-urlencoded", ...(cookies.length ? { cookie: cookies.join("; ") } : {}) },
-        body: data.toString()
-      });
+      throw new Error("Keycloak login did not complete within the bounded form exchange.");
     };
     try {
       const client = await discoverOidcClient(configuration);
@@ -248,7 +313,45 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       const session = await sessionResponse.json() as { authenticated: boolean; userId?: string; csrfToken?: string };
       expect(session).toMatchObject({ authenticated: true, userId });
       expect(typeof session.csrfToken).toBe("string");
-      const anonymousProtected = await fetch(`${base}/api/protected-test`);
+
+      const stepUpStart = await fetch(\`\${base}/auth/login?step_up=platform-finance\`, {
+        redirect: "manual",
+        headers: { cookie: sessionCookie! }
+      });
+      expect(stepUpStart.status).toBe(302);
+      const stepUpAuthorization = new URL(stepUpStart.headers.get("location")!);
+      expect(stepUpAuthorization.searchParams.get("acr_values")).toBe(environment.mfaRequiredAcr);
+      expect(stepUpAuthorization.searchParams.get("prompt")).toBe("login");
+      expect(stepUpAuthorization.searchParams.get("max_age")).toBe("0");
+      const stepUpTransactionCookie = setCookies(stepUpStart)
+        .find(value => value.startsWith("__Host-infinyx_oidc_tx="));
+      expect(stepUpTransactionCookie).toBeTruthy();
+      const stepUpProviderResponse = await completeProviderLogin(stepUpAuthorization, true, true);
+      expect([302, 303]).toContain(stepUpProviderResponse.status);
+      const stepUpCallback = new URL(stepUpProviderResponse.headers.get("location")!);
+      expect(stepUpCallback.origin + stepUpCallback.pathname).toBe(configuration.redirectUri);
+      const stepUpCompleted = await fetch(\`\${base}/auth/callback\${stepUpCallback.search}\`, {
+        redirect: "manual",
+        headers: { cookie: [sessionCookie!, stepUpTransactionCookie!].join("; ") }
+      });
+      expect(stepUpCompleted.status).toBe(303);
+      const upgradedSessionCookie = setCookies(stepUpCompleted)
+        .find(value => value.startsWith("__Host-infinyx_session="));
+      expect(upgradedSessionCookie).toBe(sessionCookie);
+      const sessionIdForMfa = upgradedSessionCookie!.slice(upgradedSessionCookie!.indexOf("=") + 1);
+      const mfaSessionRow = await pool.query<{ encrypted_token_bundle: Buffer }>(
+        "SELECT encrypted_token_bundle FROM web_sessions WHERE session_id_hash = $1",
+        [hashOpaqueSecret(sessionIdForMfa)]
+      );
+      expect(mfaSessionRow.rows).toHaveLength(1);
+      const upgradedBundle = decryptSessionTokenBundle(mfaSessionRow.rows[0]!.encrypted_token_bundle, sessionEncryptionKey);
+      expect(upgradedBundle.mfaAssurance).toMatchObject({
+        acr: environment.mfaRequiredAcr,
+        amr: expect.arrayContaining(["pwd", "otp"])
+      });
+      expect(upgradedBundle.mfaAssurance?.authTime).toBeGreaterThan(Math.floor(Date.now() / 1000) - 300);
+
+      const anonymousProtected = await fetch(\`\${base}/api/protected-test\`);
       expect(anonymousProtected.status).toBe(401);
       const protectedResponse = await fetch(`${base}/api/protected-test`, { headers: { cookie: sessionCookie! } });
       expect(protectedResponse.status).toBe(200);
