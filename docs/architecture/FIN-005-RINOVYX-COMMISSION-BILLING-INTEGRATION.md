@@ -1,6 +1,6 @@
 # FIN-005 — Commission Billing Integration
 
-> **SUPERSEDED FOR V1 (2026-12-20).** This draft describes seller-paid commission billing after a sale. V1 instead collects a 7% buyer deposit to RINOVYX and applies it to the seller's 7% commission only after delivery and buyer receipt confirmation. Do not implement seller remittance, invoicing or payment-attempt flows from this design for V1.
+> **SUPERSEDED FOR CURRENT V1 (2026-12-20).** This draft describes seller-paid commission billing after a sale. Current V1 instead collects a refundable buyer deposit equal to 7% of the merchandise basis and applies it to the seller's flat 7% commission only after buyer confirmation or expiry of the seller-notice 2-hour objection window without a timely objection, subject to applicable law. A timely objection pauses settlement. Do not implement seller remittance, invoicing or payment-attempt flows from this design for V1; use the current V1 commission-reconciliation contract.
 
 **ID:** RINOVYX-FIN-005 | **Revision:** R0.1.0 | **Status:** DRAFT — DESIGN ONLY — RELEASE HOLD
 
