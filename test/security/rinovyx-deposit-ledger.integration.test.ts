@@ -45,6 +45,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       "rinovyx_deposit_order_item_snapshots",
       "rinovyx_deposit_payment_declarations",
       "rinovyx_deposit_ledger_events",
+      "rinovyx_public_order_receipt_confirmations",
       "rinovyx_delivery_confirmation_workflows",
       "rinovyx_delivery_confirmation_events"
     ];
@@ -213,6 +214,23 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const normalizedBuyerCaseFunction = buyerCaseFunction.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedBuyerCaseFunction).toContain("for share of confirmation, orders");
     expect(normalizedBuyerCaseFunction).toContain("insert into public.rinovyx_public_order_cases");
+  });
+
+  it("keeps delivery confirmation event history append-only", async () => {
+    const triggers = await admin.query<{ tgname: string; table_name: string }>(
+      `SELECT tgname, tgrelid::regclass::text AS table_name
+         FROM pg_trigger
+        WHERE NOT tgisinternal
+          AND tgname IN (
+            'rinovyx_delivery_confirmation_events_no_update_delete',
+            'rinovyx_delivery_confirmation_events_no_truncate'
+          )
+        ORDER BY tgname`
+    );
+    expect(triggers.rows).toEqual([
+      { tgname: "rinovyx_delivery_confirmation_events_no_truncate", table_name: "rinovyx_delivery_confirmation_events" },
+      { tgname: "rinovyx_delivery_confirmation_events_no_update_delete", table_name: "rinovyx_delivery_confirmation_events" }
+    ]);
   });
 
   it("enforces explicit buyer delivery confirmation before storefront share recognition", async () => {
