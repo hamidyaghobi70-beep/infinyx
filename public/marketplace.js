@@ -286,7 +286,7 @@
     .then(function(response){if(!response.ok)throw new Error("marketplace config unavailable");return response.json();})
     .then(function(config){
       if(!config||typeof config.baseDomain!=="string"||config.baseDomain.length>253||
-         !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(config.baseDomain))
+         !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(config.baseDomain))
         throw new Error("invalid marketplace base domain");
       marketplaceBaseDomain=config.baseDomain.toLowerCase();
       load();
