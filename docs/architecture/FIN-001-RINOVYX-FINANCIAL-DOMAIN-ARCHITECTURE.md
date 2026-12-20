@@ -1,3 +1,5 @@
+> **CURRENT V1 POLICY OVERRIDE (2026-12-20).** This is a general financial-domain architecture, not the current commercial offer. RINOVYX V1 is commission-only: no mandatory seller subscription or paid plan catalog. Commission is a flat 7% for all eight categories and is funded by the buyer-paid refundable 7% deposit; the deposit remains a liability until buyer confirmation or the seller-notice 2-hour objection window expires without a timely objection, subject to applicable law. Subscription billing is future-release design only. AI usage/cost and ledger/security/recovery patterns remain relevant, but provider activation is gated by independent budgets and reconciliation for all three assistants. See the current-model contract and canonical decision register.
+
 # FIN-001 — Financial Domain Architecture
 **ID:** RINOVYX-FIN-001 | **Revision:** R0.1.0 | **Status:** DRAFT — DESIGN ONLY — RELEASE HOLD
 
