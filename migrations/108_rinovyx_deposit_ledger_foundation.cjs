@@ -123,7 +123,6 @@ exports.up = pgm => {
          OR NOT EXISTS (
            SELECT 1 FROM public.rinovyx_store_commission_policy_acceptances accepted
             WHERE accepted.tenant_id = NEW.tenant_id
-              AND accepted.accepted_by_user_id = NEW.accepted_by_user_id
               AND accepted.policy_version = NEW.accepted_rate_policy_version
               AND accepted.presented_terms_digest = policy_digest
          ) THEN
