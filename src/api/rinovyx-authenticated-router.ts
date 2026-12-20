@@ -29,7 +29,6 @@ import type { RinovyxOrderFulfillmentCapabilityPort } from "../core/rinovyx-orde
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../core/rinovyx-order-payment-receipt-capability.js";
 import type { RinovyxOrderStateTransitionCapabilityPort } from "../core/rinovyx-order-state-transition-capability.js";
 import type { RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
-import type { RinovyxMarketingRecoveryCapabilityPort } from "../core/rinovyx-marketing-recovery-capability.js";
 import type { RinovyxRinaConversationCapabilityPort } from "../core/rinovyx-rina-conversation-capability.js";
 
 /**
@@ -51,7 +50,6 @@ export function createRinovyxAuthenticatedApiRouter(
   orderFulfillmentCapability?: RinovyxOrderFulfillmentCapabilityPort,
   orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort,
   marketingAgentCapability?: RinovyxMarketingAgentCapabilityPort,
-  marketingRecoveryCapability?: RinovyxMarketingRecoveryCapabilityPort,
   orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort,
   orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort,
   rinaConversationCapability?: RinovyxRinaConversationCapabilityPort
@@ -71,7 +69,7 @@ export function createRinovyxAuthenticatedApiRouter(
   router.use(createRinovyxInventoryRouter(pool));
   router.use(createRinovyxFulfillmentRouter(pool, orderReadCapability, orderFulfillmentCapability));
   router.use(createRinovyxCustomerRouter(pool));
-  router.use(createRinovyxFollowUpRouter(pool, marketingRecoveryCapability));
+  router.use(createRinovyxFollowUpRouter(pool));
   router.use(createRinovyxOrderRouter(
     pool, orderReadCapability, orderDraftCapability, orderInventoryCapability,
     orderPaymentReceiptCapability, orderStateTransitionCapability
