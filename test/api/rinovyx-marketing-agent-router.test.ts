@@ -433,6 +433,13 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(response.status).toBe(400);
   });
 
+  it("keeps campaign-to-order performance attribution disabled in V1", async () => {
+    const app = await createApp(unavailablePool);
+    const response = await request(app).get("/marketing/agent/performance").query({ tenantId });
+    expect(response.status).toBe(410);
+    expect(response.body).toEqual({ error: "marketing_performance_not_in_v1" });
+  });
+
   it("generates a local-only marketing draft for an authorized tenant and persists its audit event", async () => {
     const { pool, statements } = createMarketingPool("manager");
     const app = await createApp(pool);
