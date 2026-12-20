@@ -67,3 +67,18 @@ Do not store application encryption keys, bank details, database URLs, or passwo
 6. Verify real application flows (database transaction, private upload/download, authenticated seller settings and buyer order access) before calling the environment operational.
 
 **Safety:** This inventory is read-only. It does not create credentials, change Neon configuration, apply migrations, deploy an application, or enable financial transactions.
+
+
+## 3A. Current integration-branch migration verification (2026-12-21)
+
+The integration branch `integration/rinovyx-v1-staged-assembly-20261220` contains **126 migration source files**, with numeric prefixes spanning `001` through `130`. The highest prefix is not the file count; the current source inventory was counted directly from the branch tree.
+
+- `npm run db:migrate:check` validates filename format, unique prefixes, strictly increasing prefixes, and JavaScript syntax. It does not connect to Neon or apply SQL.
+- `.github/workflows/ci.yml` contains a PostgreSQL historical-upgrade job. Its baseline is 36 historical migrations and its current expected ledger count is 126, matching the current branch's 126 source files. This job uses an ephemeral GitHub Actions PostgreSQL service; it is not a Neon deployment.
+- `.github/workflows/rinovyx-neon-migration-validation.yml` on the default branch is still tied to a pinned historical checkout, a fixed historical Neon endpoint, and a 36-record ledger expectation. It must not be used for the current integration branch.
+- `.github/workflows/rinovyx-free-neon-staging-migrations.yml` on the integration branch is also stale: it is gated to the older branch `integration/rinovyx-v1-staging-complete-20261214` and asserts 95 migrations. It is not a valid workflow for this integration branch.
+- The current integration branch does not contain a current, branch-scoped Neon migration workflow. The repository CI is the correct next gate before any disposable-Neon rehearsal.
+
+**Correction to interpretation:** migration `130` is the highest numbered migration, not the total number of migration files. The verified source count is 126; the existing CI expectation of 126 is correct and should not be changed merely because the highest prefix is 130.
+
+No Neon branch was modified and no application migration was applied during this verification.
