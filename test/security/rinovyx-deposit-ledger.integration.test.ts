@@ -229,7 +229,9 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(orderLock).toBeGreaterThan(orderRead);
     expect(replayCheck).toBeGreaterThan(orderLock);
     expect(workflowInsert).toBeGreaterThan(replayCheck);
-    expect(normalized).toContain("jsonb_build_object('status','awaiting_buyer','replayed',true)");
+    expect(normalized).toContain("'status','notice_already_recorded','replayed',true");
+    expect(normalized).toContain("'noticeat',existing_workflow.notice_at");
+    expect(normalized).toContain("'deadlineat',existing_workflow.deadline_at");
   });
 
   it("keeps delivery confirmation event history append-only", async () => {
