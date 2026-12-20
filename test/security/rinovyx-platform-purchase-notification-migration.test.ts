@@ -1,0 +1,72 @@
+import { createRequire } from "node:module";
+import { describe, expect, it } from "vitest";
+
+const require = createRequire(import.meta.url);
+const migration = require("../../migrations/123_rinovyx_platform_purchase_notifications.cjs");
+
+describe("RINOVYX platform purchase notifications migration 123", () => {
+  function sqlText(): string {
+    const statements: string[] = [];
+    migration.up({ sql: (statement: string) => statements.push(statement) });
+    return statements.join("\\n");
+  }
+
+  it("creates recipient-scoped durable notifications only from trusted verified-deposit events", () => {
+    const sql = sqlText();
+    expect(sql).toContain("AFTER INSERT ON public.rinovyx_deposit_ledger_events");
+    expect(sql).toContain("WHEN (NEW.event_type = 'deposit_verified')");
+    expect(sql).toContain("NEW.event_id");
+    expect(sql).toContain("NEW.amount_minor_units");
+    expect(sql).toContain("UNIQUE (source_event_id, recipient_user_id)");
+    expect(sql).toContain("ON CONFLICT (source_event_id, recipient_user_id) DO NOTHING");
+    expect(sql).toContain("snapshot.deposit_minor_units <> NEW.amount_minor_units");
+    expect(sql).not.toContain("payment_reported')\n      EXECUTE FUNCTION public.create_rinovyx_platform_purchase_notifications");
+  });
+
+  it("resolves active recipients only from platform role permissions, never request-supplied IDs", () => {
+    const sql = sqlText();
+    expect(sql).toContain("'platform.purchase.notification.read'");
+    expect(sql).toContain("staff.status = 'active'");
+    expect(sql).toContain("account.status = 'active'");
+    expect(sql).toContain("assignment.revoked_at IS NULL");
+    expect(sql).toContain("platform_finance_viewer");
+    expect(sql).toContain("platform_finance_verifier");
+    expect(sql).toContain("platform_finance_reviewer");
+    expect(sql).not.toContain("p_recipient_user_id");
+  });
+
+  it("isolates writer and reader capabilities and denies direct application table access", () => {
+    const sql = sqlText();
+    expect(sql).toContain("CREATE ROLE infinyx_platform_notification_writer NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS");
+    expect(sql).toContain("CREATE ROLE infinyx_platform_notification_reader NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS");
+    expect(sql).toContain("ENABLE ROW LEVEL SECURITY");
+    expect(sql).toContain("FORCE ROW LEVEL SECURITY");
+    expect(sql).toContain("REVOKE ALL ON public.rinovyx_platform_purchase_notifications FROM PUBLIC, infinyx_app");
+    expect(sql).toContain("GRANT INSERT (notification_id, source_event_id, recipient_user_id");
+    expect(sql).toContain("GRANT UPDATE (read_at)");
+    expect(sql).not.toContain("GRANT SELECT ON public.rinovyx_platform_purchase_notifications TO infinyx_app");
+    expect(sql).not.toContain("GRANT UPDATE ON public.rinovyx_platform_purchase_notifications TO infinyx_app");
+  });
+
+  it("provides bounded audited read and recipient-only read-state functions", () => {
+    const sql = sqlText();
+    expect(sql).toContain("p_limit < 1 OR p_limit > 100");
+    expect(sql).toContain("WHERE recipient_user_id = p_actor_user_id");
+    expect(sql).toContain("platform_list_purchase_notifications");
+    expect(sql).toContain("platform_mark_purchase_notification_read");
+    expect(sql).toContain("INSERT INTO public.security_audit_events");
+    expect(sql).toContain("platform.purchase_notifications.queue");
+    expect(sql).toContain("platform.purchase_notification.read");
+    expect(sql).toContain("ALTER FUNCTION public.platform_list_purchase_notifications(uuid, integer, uuid) OWNER TO infinyx_platform_notification_reader");
+    expect(sql).toContain("ALTER FUNCTION public.platform_mark_purchase_notification_read(uuid, uuid, uuid) OWNER TO infinyx_platform_notification_reader");
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.platform_list_purchase_notifications(uuid, integer, uuid) TO infinyx_app");
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.platform_mark_purchase_notification_read(uuid, uuid, uuid) TO infinyx_app");
+  });
+
+  it("extends denial auditing for the explicit permission and is forward-only", () => {
+    const sql = sqlText();
+    expect(sql).toContain("'platform.purchase.notification.read'");
+    expect(sql).toContain("CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial");
+    expect(() => migration.down({ sql: () => undefined })).toThrow(/forward-only/);
+  });
+});
