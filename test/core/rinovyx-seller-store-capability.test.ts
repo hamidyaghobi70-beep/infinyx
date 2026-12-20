@@ -215,11 +215,17 @@ describe("RINOVYX Core seller-store capability", () => {
     await expect(
       withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
         capability.port.updateProfile(transaction, principal, [
-          { field: "currencyCode", value: "IRR" },
-          { field: "currencyMinorUnitExponent", value: 4 }
+          { field: "currencyCode", value: "EUR" } as never
         ])
       )
-    ).rejects.toThrow("Store currency exponent is invalid.");
+    ).rejects.toThrow("Store profile update contains an unsupported or duplicate field.");
+    await expect(
+      withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+        capability.port.updateProfile(transaction, principal, [
+          { field: "currencyMinorUnitExponent", value: 2 } as never
+        ])
+      )
+    ).rejects.toThrow("Store profile update contains an unsupported or duplicate field.");
     expect(db.calls.filter(call => call.sql.includes("UPDATE tenants SET"))).toHaveLength(1);
 
     await core.stop();
