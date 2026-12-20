@@ -24,6 +24,7 @@ describe("RINOVYX seller receiving details migration", () => {
     expect(migration).toContain("rinovyx_seller_receiving_tenant_scope");
     expect(migration).toContain("rinovyx_seller_receiving_events_tenant_scope");
     expect(migration).toContain("rinovyx_seller_receiving_events_append_only");
+    expect(migration).toContain("BEFORE TRUNCATE ON public.rinovyx_seller_receiving_detail_events");
     expect(migration).toContain("Seller receiving-detail audit evidence is append-only");
   });
 
