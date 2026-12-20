@@ -186,33 +186,46 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder();
     await admin.query("SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100)");
     const first = await admin.query<{ result: { status: string; replayed: boolean } }>(
-      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, 'confirm_receipt', $2::text) AS result",
+      "SELECT public.rinovyx_submit_buyer_delivery_response_with_payment_attestation($1::bytea, 'confirm_receipt', $2::text, true) AS result",
       [tokenHash, `buyer-auto-first:${randomUUID()}`]
     );
     expect(first.rows[0]?.result).toEqual({ status: "auto_confirmed", replayed: true });
 
     const recovered = await admin.query<{ result: { status: string; replayed: boolean } }>(
-      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, 'confirm_receipt', $2::text) AS result",
+      "SELECT public.rinovyx_submit_buyer_delivery_response_with_payment_attestation($1::bytea, 'confirm_receipt', $2::text, true) AS result",
       [tokenHash, `buyer-auto-retry:${randomUUID()}`]
     );
     expect(recovered.rows[0]?.result).toEqual({ status: "auto_confirmed", replayed: true });
 
-    const persisted = await admin.query<{ state: string; buyer_receipts: string; confirmed_at: Date | null }>(
+    const persisted = await admin.query<{
+      state: string;
+      buyer_receipts: string;
+      confirmed_at: Date | null;
+      payment_reported_at: Date | null;
+      attestation_count: string;
+    }>(
       `SELECT workflow.state,
               (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events event
                 WHERE event.tenant_id = workflow.tenant_id AND event.order_id = workflow.order_id
                   AND event.event_type = 'buyer_receipt_confirmed') AS buyer_receipts,
-              token.confirmed_at
+              token.confirmed_at,
+              order_row.buyer_payment_reported_at AS payment_reported_at,
+              (SELECT count(*)::text FROM public.rinovyx_buyer_payment_attestations attestation
+                WHERE attestation.tenant_id = workflow.tenant_id AND attestation.order_id = workflow.order_id) AS attestation_count
          FROM public.rinovyx_delivery_confirmation_workflows workflow
          JOIN public.rinovyx_public_order_receipt_confirmations token
            ON token.tenant_id = workflow.tenant_id AND token.order_id = workflow.order_id
+         JOIN public.orders order_row
+           ON order_row.tenant_id = workflow.tenant_id AND order_row.order_id = workflow.order_id
         WHERE workflow.tenant_id = $1 AND workflow.order_id = $2::uuid`,
       [tenantId, orderId]
     );
     expect(persisted.rows[0]).toMatchObject({
       state: "auto_confirmed",
       buyer_receipts: "0",
-      confirmed_at: null
+      confirmed_at: null,
+      payment_reported_at: null,
+      attestation_count: "0"
     });
   });
 
