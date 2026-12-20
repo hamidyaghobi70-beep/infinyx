@@ -14,11 +14,11 @@ describe("RINOVYX platform customer-case read capability migration 119", () => {
   it("adds a dedicated read-only role and one permission without expanding existing roles", () => {
     const sql = sqlText();
     expect(sql).toContain("platform_case_reviewer");
-    expect(sql).toContain("platform.customer_case.read");
+    expect(sql).toContain("platform.customer.case.read");
     expect(sql).toContain("CREATE ROLE infinyx_platform_case_reader NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS");
     expect(sql).toContain("REVOKE CREATE ON SCHEMA public FROM infinyx_platform_case_reader");
-    expect(sql).not.toContain("platform_finance_viewer', 'platform.customer_case.read");
-    expect(sql).not.toContain("platform_access_admin', 'platform.customer_case.read");
+    expect(sql).not.toContain("platform_finance_viewer', 'platform.customer.case.read");
+    expect(sql).not.toContain("platform_access_admin', 'platform.customer.case.read");
   });
 
   it("uses SECURITY DEFINER read functions with explicit column grants and same-transaction audit writes", () => {
@@ -52,7 +52,7 @@ describe("RINOVYX platform customer-case read capability migration 119", () => {
 
   it("extends authorization-denial auditing for the new permission and is forward-only", () => {
     const sql = sqlText();
-    expect(sql).toContain("'platform.customer_case.read'");
+    expect(sql).toContain("'platform.customer.case.read'");
     expect(sql).toContain("CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial");
     expect(() => migration.down({ sql: () => undefined })).toThrow(/forward-only/);
   });
