@@ -102,7 +102,7 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             name: "محصول آزمایشی",
             description: productDescription,
             sku: "RINA-001",
-            category_code: "cosmetics_personal_care",
+            category_code: "beauty_personal_care",
             price_minor_units: "1250000",
             currency_code: "IRR",
             stock_quantity: 4,
@@ -121,7 +121,7 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             website_url: "https://shop.rinovyx.ir/",
             product_name: "محصول آزمایشی",
             product_description: productDescription,
-            category_code: "cosmetics_personal_care",
+            category_code: "beauty_personal_care",
             price_minor_units: "1250000",
             currency_code: "IRR",
             product_updated_at: "2026-12-15T00:00:00.000Z"
@@ -245,8 +245,8 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(response.body.products[0]).toMatchObject({
       productId,
       name: "محصول آزمایشی",
-      categoryCode: "cosmetics_personal_care",
-      category: "آرایشی و مراقبت شخصی",
+      categoryCode: "beauty_personal_care",
+      category: "زیبایی و مراقبت شخصی",
       currencyCode: "IRR",
       availabilityStatus: "active"
     });
@@ -269,7 +269,7 @@ describe("RINOVYX marketing agent API boundary", () => {
         productId,
         name: "محصول آزمایشی",
         sku: "RINA-001",
-        categoryCode: "cosmetics_personal_care",
+        categoryCode: "beauty_personal_care",
         priceMinorUnits: "1250000",
         currencyCode: "IRR",
         stockQuantity: 4
