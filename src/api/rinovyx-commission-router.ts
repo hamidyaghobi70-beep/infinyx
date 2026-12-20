@@ -88,6 +88,24 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
+  // V1 settles the seller's 7% commission from the buyer's verified deposit.
+  // Legacy seller-remittance, daily settlement and manual payment-review routes
+  // must not create a second commission payment obligation.
+  router.use((request: Request, response: Response, next) => {
+    const path = request.path;
+    const disabled =
+      (request.method === "POST" && (
+        path === "/commission/rates" ||
+        /^\\/commission\\/orders\\/[^/]+\\/assess$/u.test(path) ||
+        path === "/commission/settlements/close" ||
+        /^\\/commission\\/statements\\/[^/]+\\/payment-submissions$/u.test(path) ||
+        /^\\/commission\\/payment-submissions\\/[^/]+\\/(?:verify|reject)$/u.test(path)
+      )) ||
+      (request.method === "GET" && (path === "/commission/statements" || path === "/commission/receivables"));
+    if (!disabled) { next(); return; }
+    if (!getAuthenticatedPrincipal(request)) { response.status(401).json({ error: "unauthorized" }); return; }
+    response.status(410).json({ error: "seller_commission_remittance_not_in_v1" });
+  });
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
 
