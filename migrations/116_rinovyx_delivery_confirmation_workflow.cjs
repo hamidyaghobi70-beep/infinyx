@@ -198,10 +198,10 @@ exports.up = pgm => pgm.sql(\`
   DECLARE
     token_row record;
     workflow_row record;
-    order_tenant text;
+    order_row record;
     now_at timestamptz := clock_timestamp();
     next_state text;
-    case_identifier uuid;
+    case_result jsonb;
     prior_event record;
   BEGIN
     IF requested_token_hash IS NULL OR octet_length(requested_token_hash) <> 32
@@ -214,25 +214,38 @@ exports.up = pgm => pgm.sql(\`
     SELECT tenant_id, order_id, expires_at, confirmed_at
       INTO token_row
       FROM public.rinovyx_public_order_receipt_confirmations
+     WHERE token_hash = requested_token_hash;
+    IF NOT FOUND OR token_row.expires_at <= now_at OR token_row.confirmed_at IS NOT NULL THEN
+      RETURN jsonb_build_object('status','credential_unavailable');
+    END IF;
+
+    SELECT status, fulfillment_status, order_origin
+      INTO order_row
+      FROM public.orders
+     WHERE tenant_id = token_row.tenant_id AND order_id = token_row.order_id
+     FOR UPDATE;
+    IF NOT FOUND OR order_row.order_origin <> 'storefront' THEN
+      RETURN jsonb_build_object('status','credential_unavailable');
+    END IF;
+
+    SELECT tenant_id, order_id, expires_at, confirmed_at
+      INTO token_row
+      FROM public.rinovyx_public_order_receipt_confirmations
      WHERE token_hash = requested_token_hash
      FOR UPDATE;
     IF NOT FOUND OR token_row.expires_at <= now_at OR token_row.confirmed_at IS NOT NULL THEN
       RETURN jsonb_build_object('status','credential_unavailable');
     END IF;
 
-    SELECT event_type AS status INTO prior_event
+    SELECT event_type AS status, order_id INTO prior_event
       FROM public.rinovyx_delivery_confirmation_events
      WHERE tenant_id = token_row.tenant_id
        AND idempotency_key = requested_idempotency_key;
     IF FOUND THEN
+      IF prior_event.order_id <> token_row.order_id THEN
+        RAISE EXCEPTION 'Buyer response idempotency key was reused' USING ERRCODE = '23505';
+      END IF;
       RETURN jsonb_build_object('status',prior_event.status,'replayed',true);
-    END IF;
-
-    PERFORM 1 FROM public.orders
-     WHERE tenant_id = token_row.tenant_id AND order_id = token_row.order_id
-     FOR UPDATE;
-    IF NOT FOUND THEN
-      RETURN jsonb_build_object('status','credential_unavailable');
     END IF;
 
     SELECT * INTO workflow_row
@@ -260,35 +273,12 @@ exports.up = pgm => pgm.sql(\`
     END IF;
 
     IF next_state IN ('objection_open','late_objection') THEN
-      INSERT INTO public.rinovyx_public_order_cases (
-        case_id, tenant_id, order_id, case_type, reason_code, submitted_at, updated_at
-      ) VALUES (
-        gen_random_uuid(), token_row.tenant_id, token_row.order_id,
-        'complaint','delivery_issue',now_at,now_at
-      )
-      ON CONFLICT (tenant_id, order_id, case_type)
-        WHERE state IN ('open','responded')
-      DO NOTHING
-      RETURNING case_id INTO case_identifier;
-
-      IF case_identifier IS NULL THEN
-        SELECT case_id INTO case_identifier
-          FROM public.rinovyx_public_order_cases
-         WHERE tenant_id = token_row.tenant_id AND order_id = token_row.order_id
-           AND case_type = 'complaint' AND state IN ('open','responded')
-         ORDER BY submitted_at LIMIT 1;
-      END IF;
-
-      IF case_identifier IS NULL THEN
+      SELECT public.rinovyx_submit_buyer_order_case(
+        requested_token_hash, 'complaint', 'delivery_issue'
+      ) INTO case_result;
+      IF case_result IS NULL OR case_result ? 'error' THEN
         RAISE EXCEPTION 'Buyer delivery objection could not create a case' USING ERRCODE = '23514';
       END IF;
-
-      INSERT INTO public.rinovyx_public_order_case_events (
-        event_id, tenant_id, case_id, actor_kind, event_code, occurred_at
-      ) VALUES (
-        gen_random_uuid(), token_row.tenant_id, case_identifier,
-        'buyer','case_submitted',now_at
-      );
     ELSIF next_state = 'buyer_confirmed' THEN
       UPDATE public.orders
          SET buyer_received_at = now_at, updated_at = now_at
@@ -398,14 +388,19 @@ exports.up = pgm => pgm.sql(\`
   AS $function$
   DECLARE
     workflow_state text;
+    target_order_origin text;
   BEGIN
     IF NEW.event_type <> 'platform_share_recognized' THEN
       RETURN NEW;
     END IF;
 
-    PERFORM 1 FROM public.orders
+    SELECT order_origin INTO target_order_origin
+      FROM public.orders
      WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
      FOR UPDATE;
+    IF NOT FOUND OR target_order_origin <> 'storefront' THEN
+      RETURN NEW;
+    END IF;
 
     SELECT state INTO workflow_state
       FROM public.rinovyx_delivery_confirmation_workflows
