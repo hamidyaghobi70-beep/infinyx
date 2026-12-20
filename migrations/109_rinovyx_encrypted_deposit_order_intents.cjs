@@ -219,7 +219,7 @@ exports.up = pgm => {
       END IF;
       accepted_policy_version := seller_acceptance.accepted_rate_policy_version;
 
-      FOR item IN SELECT value FROM jsonb_array_elements(requested_items)
+      FOR item IN SELECT value FROM jsonb_array_elements(requested_items) ORDER BY value ->> 'productId'
       LOOP
         IF jsonb_typeof(item) IS DISTINCT FROM 'object' THEN
           RAISE EXCEPTION 'Order intent item must be an object' USING ERRCODE = '22023';
@@ -330,7 +330,7 @@ exports.up = pgm => {
          accepted_policy_version, seller_acceptance.acceptance_id,
          'basis-points-half-up-v1');
 
-      FOR item IN SELECT value FROM jsonb_array_elements(requested_items)
+      FOR item IN SELECT value FROM jsonb_array_elements(requested_items) ORDER BY value ->> 'productId'
       LOOP
         item_quantity := (item ->> 'quantity')::integer;
         SELECT p.product_id, p.name, p.sku, p.price_minor_units,
