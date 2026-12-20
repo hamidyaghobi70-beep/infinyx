@@ -207,14 +207,24 @@ exports.up = pgm => {
         'submittedAt', cases.submitted_at,
         'updatedAt', cases.updated_at,
         'closedAt', cases.closed_at,
+        'historyTruncated', (
+          SELECT count(*) > 500
+            FROM public.rinovyx_public_order_case_events events
+           WHERE events.tenant_id = cases.tenant_id AND events.case_id = cases.case_id
+        ),
         'history', COALESCE((
           SELECT jsonb_agg(jsonb_build_object(
-            'actor', events.actor_kind,
-            'event', events.event_code,
-            'occurredAt', events.occurred_at
-          ) ORDER BY events.occurred_at, events.event_id)
-          FROM public.rinovyx_public_order_case_events events
-          WHERE events.tenant_id = cases.tenant_id AND events.case_id = cases.case_id
+            'actor', bounded_events.actor_kind,
+            'event', bounded_events.event_code,
+            'occurredAt', bounded_events.occurred_at
+          ) ORDER BY bounded_events.occurred_at, bounded_events.event_id)
+          FROM (
+            SELECT event_id, actor_kind, event_code, occurred_at
+              FROM public.rinovyx_public_order_case_events events
+             WHERE events.tenant_id = cases.tenant_id AND events.case_id = cases.case_id
+             ORDER BY events.occurred_at DESC, events.event_id DESC
+             LIMIT 500
+          ) bounded_events
         ), '[]'::jsonb)
       )
         INTO result
