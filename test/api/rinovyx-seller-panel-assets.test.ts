@@ -142,7 +142,7 @@ describe("RINOVYX seller panel presentation assets", () => {
       currencyCode: "EUR", currencyMinorUnitExponent: 2
     });
     const page = (items: any[]) => ({ total: 36, items, categories: [] });
-    const settle = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
+    const settle = async () => { for (let index = 0; index < 10; index++) await Promise.resolve(); };
 
     queue.push({ ok: true, data: page([product("store-a", "01"), product("store-b", "02")]) });
     new Script(response.text).runInNewContext(context);
