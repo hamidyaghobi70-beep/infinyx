@@ -362,6 +362,13 @@ exports.up = pgm => pgm.sql(`
        AND workflow_row.deadline_at > clock_timestamp() THEN
       RETURN false;
     END IF;
+    IF workflow_row.state = 'buyer_confirmed' AND NOT EXISTS (
+      SELECT 1 FROM public.rinovyx_deposit_ledger_events
+       WHERE tenant_id = requested_tenant AND order_id = requested_order
+         AND event_type = 'buyer_receipt_confirmed'
+    ) THEN
+      RETURN false;
+    END IF;
 
     SELECT deposit_minor_units, currency_code, commission_policy_version
       INTO snapshot_row
