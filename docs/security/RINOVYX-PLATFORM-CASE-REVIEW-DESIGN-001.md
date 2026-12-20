@@ -43,7 +43,7 @@ The response may include only:
 - case type, structured reason code, current case state;
 - buyer/seller response codes;
 - submission/update/closure timestamps;
-- event actor kind, event code, and event timestamp.
+- event actor kind, event code, and event timestamp (latest 500 events, returned chronologically, with an explicit truncation indicator).
 
 Do not expose buyer contact details, addresses, free-text content, bearer tokens, payment evidence, credentials, or unrelated order/customer records. Validate UUIDs and bounded pagination input before acquiring a database connection. A missing case must not disclose whether another tenant's resource exists.
 
