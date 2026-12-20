@@ -64,9 +64,7 @@ export type RinovyxSellerStoreProfileUpdateField =
   | "publicBusinessEmail"
   | "publicBusinessPhone"
   | "websiteUrl"
-  | "timezone"
-  | "currencyCode"
-  | "currencyMinorUnitExponent";
+  | "timezone";
 
 export interface RinovyxSellerStoreProfileUpdate {
   readonly field: RinovyxSellerStoreProfileUpdateField;
@@ -213,9 +211,7 @@ export function createRinovyxSellerStoreCapability(): {
         publicBusinessEmail: "public_business_email",
         publicBusinessPhone: "public_business_phone",
         websiteUrl: "website_url",
-        timezone: "timezone",
-        currencyCode: "currency_code",
-        currencyMinorUnitExponent: "currency_minor_unit_exponent"
+        timezone: "timezone"
       };
       const maximums: Partial<Record<RinovyxSellerStoreProfileUpdateField, number>> = {
         name: 160, businessDescription: 500, publicBusinessEmail: 254,
@@ -232,28 +228,18 @@ export function createRinovyxSellerStoreCapability(): {
         if (!Object.hasOwn(columns, field) || seen.has(field)) {
           throw new TypeError("Store profile update contains an unsupported or duplicate field.");
         }
-        if (field === "currencyMinorUnitExponent") {
-          if (typeof update.value !== "number" || !Number.isInteger(update.value) ||
-              update.value < 0 || update.value > 3) {
-            throw new TypeError("Store currency exponent is invalid.");
-          }
-        } else {
-          const maximum = maximums[field]!;
-          if (update.value !== null &&
-              (typeof update.value !== "string" || update.value.length > maximum)) {
-            throw new TypeError("Store profile field value is invalid.");
-          }
-          if (field === "name" &&
-              (typeof update.value !== "string" || update.value.trim().length === 0)) {
-            throw new TypeError("Store name is invalid.");
-          }
+        const maximum = maximums[field]!;
+        if (update.value !== null &&
+            (typeof update.value !== "string" || update.value.length > maximum)) {
+          throw new TypeError("Store profile field value is invalid.");
+        }
+        if (field === "name" &&
+            (typeof update.value !== "string" || update.value.trim().length === 0)) {
+          throw new TypeError("Store name is invalid.");
         }
         seen.add(field);
         values.push(update.value);
         assignments.push(columns[field] + " = $" + values.length);
-      }
-      if (seen.has("currencyCode") !== seen.has("currencyMinorUnitExponent")) {
-        throw new TypeError("Store currency code and precision must be updated together.");
       }
       values.push(context.tenantId);
       const rows = await transaction.query<{ id: string }>(
