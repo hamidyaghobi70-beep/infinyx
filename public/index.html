@@ -402,7 +402,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       <section id="product-workflow" aria-labelledby="product-workflow-title">
         <div class="section-head"><h2 id="product-workflow-title">مدیریت محصولات</h2><span>ثبت و مشاهده محصولات فروشگاه</span></div>
         <div class="mvp-grid"><article class="panel"><h3>افزودن محصول</h3><div class="panel-sub">قیمت با ارز فروشگاه و بدون گرد کردن ثبت می‌شود.</div>
-          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><label>دسته‌بندی<select name="categoryCode" required><option value="">انتخاب دسته‌بندی</option><option value="home_kitchen">خانه و آشپزخانه</option><option value="bags_shoes">کیف و کفش</option><option value="apparel">شلوار، پیراهن و پوشاک</option><option value="cosmetics_personal_care">لوازم پوستی و زیبایی</option></select></label><label>موجودی (اختیاری)<input name="stockQuantity" type="number" min="0" max="2147483647" step="1" placeholder="خالی = بدون کنترل تعداد"></label><p class="mvp-hint wide">نرخ کمیسیون هر دسته در بخش صورتحساب نمایش داده می‌شود. موجودی صفر، محصول را ناموجود می‌کند؛ خالی گذاشتن موجودی یعنی کنترل تعداد غیرفعال است.</p><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
+          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><label>دسته‌بندی<select name="categoryCode" required><option value="">انتخاب دسته‌بندی</option><option value="home_kitchen">خانه و آشپزخانه</option><option value="bags_shoes">کیف و کفش</option><option value="apparel">شلوار، پیراهن و پوشاک</option><option value="cosmetics_personal_care">لوازم پوستی و زیبایی</option></select></label><label>موجودی (اختیاری)<input name="stockQuantity" type="number" min="0" max="2147483647" step="1" placeholder="خالی = بدون کنترل تعداد"></label><p class="mvp-hint wide">کارمزد خدمات ثبت سفارش رینوویکس با نرخ ثابت ۷٪ در بخش سیاست مالی نمایش داده می‌شود. موجودی صفر، محصول را ناموجود می‌کند؛ خالی گذاشتن موجودی یعنی کنترل تعداد غیرفعال است.</p><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
         </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">حداکثر ۱۰۰ محصول فعال</div><div class="mvp-list" id="product-list"></div></article></div>
       </section>
       <section id="customer-workflow" aria-labelledby="customer-workflow-title">
@@ -441,13 +441,13 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         <article class="panel">
           <div class="panel-sub">کارمزد خدمات ثبت سفارش رینوویکس برای همه فروشگاه‌ها و کالاها ۷٪ است. خریدار این مبلغ را شفاف به رینوویکس می‌پردازد؛ ۹۳٪ باقی‌مانده مستقیم با فروشنده تسویه می‌شود و فروشنده کمیسیون جداگانه‌ای نمی‌پردازد.</div>
           <article class="panel" style="margin-top:14px">
-            <h3>شرایط و نرخ کمیسیون فروشگاه</h3>
+            <h3>شرایط کارمزد خدمات رینوویکس</h3>
             <p class="panel-sub" id="commission-policy-basis">نرخ ثابت و یکسان همه دسته‌ها: ۷٪ (۷۰۰ واحد پایه).</p>
             <div class="mvp-list" id="commission-policy-rates"></div>
-            <div class="panel-sub" id="commission-policy-terms" style="white-space:pre-wrap;max-height:420px;overflow:auto" aria-label="متن کامل شرایط کمیسیون"></div>
-            <label class="mvp-hint" style="display:block"><input type="checkbox" id="commission-policy-confirm" style="width:auto;vertical-align:middle"> متن کامل شرایط کمیسیون و نرخ‌ها را مطالعه کردم و نسخه نمایش‌داده‌شده را می‌پذیرم.</label>
+            <div class="panel-sub" id="commission-policy-terms" style="white-space:pre-wrap;max-height:420px;overflow:auto" aria-label="متن کامل شرایط کارمزد خدمات"></div>
+            <label class="mvp-hint" style="display:block"><input type="checkbox" id="commission-policy-confirm" style="width:auto;vertical-align:middle"> متن کامل شرایط کارمزد خدمات و نرخ آن را مطالعه کردم و نسخه نمایش‌داده‌شده را می‌پذیرم.</label>
             <p class="form-status" id="commission-policy-status" role="status"></p>
-            <button class="action-button" type="button" id="commission-policy-accept" disabled>پذیرش سیاست کمیسیون ۷٪</button>
+            <button class="action-button" type="button" id="commission-policy-accept" disabled>پذیرش شرایط کارمزد خدمات ۷٪</button>
           </article>
           <h3>کارمزد خدمات ثبت سفارش رینوویکس</h3>
           <p class="panel-sub">خریدار ۷٪ مبلغ مبنا را به‌عنوان کارمزد خدمات ثبت سفارش به رینوویکس می‌پردازد و ۹۳٪ باقی‌مانده را مستقیم با فروشنده تسویه می‌کند. کارمزد تا تکمیل موفق سفارش قابل‌استرداد است؛ در سفارش ناموفق، رینوویکس کارمزد دریافتی خود را کامل برمی‌گرداند.</p>
@@ -765,7 +765,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         const currency=String(item.currency_code||"");
         const order=String(item.order_id||"");
         makeRow(list,"پورسانت ثبت‌شده",
-          "سفارش "+(order?order.slice(0,8):"—")+" · مبلغ کمیسیون "+amount+" "+currency+
+          "سفارش "+(order?order.slice(0,8):"—")+" · مبلغ کارمزد خدمات "+amount+" "+currency+
           " · ثبت گزارش فروشنده: "+dateText(item.seller_receipt_recorded_at)+
           " · وضعیت ثبت قدیمی: "+dateText(item.due_at),[]);
       });
@@ -1145,10 +1145,10 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       $("commission-policy-basis").textContent=commissionPolicy.basis+" نسخه: "+commissionPolicy.version;
       $("commission-policy-terms").textContent=typeof commissionPolicy.termsText==="string"?commissionPolicy.termsText:"متن رسمی شرایط در دسترس نیست.";
       $("commission-policy-confirm").checked=false;
-      $("commission-policy-accept").textContent=commissionPolicy.acceptedAt?"شرایط کمیسیون پذیرفته شده است":"پذیرش شرایط کمیسیون";
+      $("commission-policy-accept").textContent=commissionPolicy.acceptedAt?"شرایط کارمزد خدمات پذیرفته شده است":"پذیرش شرایط کارمزد خدمات";
       $("commission-policy-accept").disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||Boolean(commissionPolicy.acceptedAt)||!commissionPolicy.termsText||!$("commission-policy-confirm").checked;
     }else{
-      $("commission-policy-basis").textContent="اطلاعات شرایط کمیسیون هنوز از سرور دریافت نشده است.";
+      $("commission-policy-basis").textContent="اطلاعات شرایط کارمزد خدمات هنوز از سرور دریافت نشده است.";
       $("commission-policy-terms").textContent="";
       $("commission-policy-confirm").checked=false;
       $("commission-policy-accept").disabled=true;
@@ -1211,7 +1211,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     try{
       await api("/commission/policy/accept?tenantId="+encodeURIComponent(selectedTenantId),"POST",{policyVersion:commissionPolicy.version,termsDigest:commissionPolicy.termsDigest});
       await loadDashboard(selectedTenantId);
-      setFormStatus("commission-policy-status","پذیرش شرایط کمیسیون با موفقیت ثبت شد.","success");
+      setFormStatus("commission-policy-status","پذیرش شرایط کارمزد خدمات با موفقیت ثبت شد.","success");
     }catch{setFormStatus("commission-policy-status","پذیرش ثبت نشد؛ شرایط و دسترسی را بررسی کنید.","error");}
     finally{button.disabled=!selectedTenantId||!commissionPolicy||!hasSelectedCapability("canManageStoreSettings")||Boolean(commissionPolicy?.acceptedAt);}
   });
@@ -1272,7 +1272,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     try{await api("/store/storefront/publish?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);setFormStatus("storefront-status","فروشگاه منتشر شد.","success");}
     catch(error){
       const reason=error instanceof Error?error.message:"";
-      const messages={store_currency_required:"ابتدا ارز فروشگاه را تعیین کنید.",commission_policy_acceptance_required:"ابتدا شرایط کمیسیون را مشاهده و بپذیرید.",active_products_required:"حداقل یک محصول فعال لازم است.",product_categories_required:"دسته‌بندی همه محصولات فعال را مشخص کنید.",storefront_slug_required:"ابتدا نشانی فروشگاه را ذخیره کنید."};
+      const messages={store_currency_required:"ابتدا ارز فروشگاه را تعیین کنید.",commission_policy_acceptance_required:"ابتدا شرایط کارمزد خدمات را مشاهده و بپذیرید.",active_products_required:"حداقل یک محصول فعال لازم است.",product_categories_required:"دسته‌بندی همه محصولات فعال را مشخص کنید.",storefront_slug_required:"ابتدا نشانی فروشگاه را ذخیره کنید."};
       setFormStatus("storefront-status",messages[reason]||"انتشار فروشگاهم انجام نشد؛ پیش‌نیازها و دسترسی را بررسی کنید.","error");
     }finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||!storefront?.slug||storefront?.status!=="draft";}
   });
@@ -2053,7 +2053,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       "workspace-onboarding": ["ساخت پنل فروشگاهت", "پنل فروشگاهت همان محیط مدیریتی فروشگاه شماست. نام فروشگاه، منطقه زمانی و کد ارز را با دقت وارد کنید؛ انتخاب ارز ممکن است بعد از ثبت داده‌های مالی قابل تغییر نباشد.", ["نام قابل‌شناسایی برای فروشگاه وارد کنید.", "منطقه زمانی محل فعالیت را انتخاب کنید.", "کد سه‌حرفی ارز معتبر ISO 4217 را وارد و سپس ایجاد فروشگاه را انتخاب کنید."]],
       "storefront-management": ["تنظیم و انتشار فروشگاهم", "ابتدا یک نشانی کوتاه و انگلیسی برای فروشگاه انتخاب کن. بعد از انتشار، لینک فروشگاه را در کانال‌های واقعی کسب‌وکارت به اشتراک بگذار. کارمزد خدمات ثبت سفارش ۷٪ است، اما دریافت وجه هنوز فعال نیست؛ از خریدار درخواست واریز نکن.", ["نامک را با حروف کوچک لاتین، عدد و خط تیره بنویس.", "شرایط کارمزد خدمات و تنظیمات لازم را تکمیل کن.", "محصولات فعال و دسته‌بندی آن‌ها را بازبینی کن.", "از بخش رشد، لینک اصلی فروشگاه با کانال شبکه‌های اجتماعی فروشنده بساز و همان لینک را در بیو و استوری منتشر کن."]],
       customers: ["شاخص‌های اصلی", "این کارت‌ها تعداد فرصت‌های فروش، مشتریان، محصولات و پیگیری‌ها را از داده‌های واقعی پنل فروشگاهت خلاصه می‌کنند. خط تیره یعنی داده هنوز بارگذاری نشده است."],
-      "acquisition-performance": ["آمار جذب اولیه", "این بخش فقط تعداد بازدیدها، معرفی‌ها و ثبت‌نام‌های ثبت‌شده را نشان می‌دهد؛ منبع جذب اثبات خرید یا دلیل دریافت کمیسیون نیست و هیچ پاداشی محاسبه یا پرداخت نمی‌شود."],
+      "acquisition-performance": ["آمار جذب اولیه", "این بخش فقط تعداد بازدیدها، معرفی‌ها و ثبت‌نام‌های ثبت‌شده را نشان می‌دهد؛ منبع جذب اثبات خرید یا دلیل شناسایی درآمد خدمات نیست و هیچ پاداشی محاسبه یا پرداخت نمی‌شود."],
       orders: ["وضعیت سفارش‌ها", "وضعیت‌ها تعداد سفارش‌ها را بر اساس مرحله ثبت‌شده نشان می‌دهند. مبلغ ثبت‌شده به‌تنهایی به معنی پرداخت قطعی یا درآمد دریافت‌شده نیست."],
       followups: ["پیگیری‌های مشتریان", "این قسمت کارهای نزدیک و سررسیدگذشته را برای برنامه‌ریزی روزانه نمایش می‌دهد. ثبت پیگیری به معنی بفرست خودکار نیست."],
       "product-workflow": ["مدیریت محصولات", "برای افزودن کالا، نام، قیمت و دسته‌بندی را وارد کنید. شناسه کالا و موجودی در صورت نیاز قابل ثبت‌اند. در حال حاضر بارگذاری تصویر محصول از مسیر امن API فعال نشده؛ بنابراین این پنل نباید کنترل بارگذاری غیرعملیاتی نمایش دهد.", ["نام محصول را واضح و قابل جست‌وجو بنویسید.", "قیمت را با ارز انتخاب‌شده فروشگاه وارد کنید.", "دسته‌بندی درست را انتخاب کنید و موجودی را فقط در صورت کنترل تعداد ثبت کنید.", "پس از ثبت، محصول را در فهرست محصولات بازبینی کنید."]],
