@@ -703,6 +703,13 @@ exports.up = (pgm) => {
 
       IF EXISTS (
         SELECT 1 FROM public.rinovyx_order_finance_events e
+         WHERE e.event_type = 'deposit_manually_verified'
+           AND e.evidence_reference = btrim(p_bank_transaction_reference)
+      ) THEN
+        RETURN jsonb_build_object('kind', 'duplicate_bank_reference');
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM public.rinovyx_order_finance_events e
          WHERE e.tenant_id = submission_row.tenant_id
            AND e.order_id = submission_row.order_id
            AND e.event_type = 'deposit_manually_verified'
@@ -710,13 +717,6 @@ exports.up = (pgm) => {
         RETURN jsonb_build_object('kind', 'deposit_already_verified_for_order');
       END IF;
 
-      IF EXISTS (
-        SELECT 1 FROM public.rinovyx_order_finance_events e
-         WHERE e.event_type = 'deposit_manually_verified'
-           AND e.evidence_reference = btrim(p_bank_transaction_reference)
-      ) THEN
-        RETURN jsonb_build_object('kind', 'duplicate_bank_reference');
-      END IF;
       IF submission_row.submitted_by_user_id = p_actor_user_id
          OR submission_row.status <> 'confirmed' THEN
         RETURN jsonb_build_object('kind', 'not_verifiable');
