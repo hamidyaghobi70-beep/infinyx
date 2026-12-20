@@ -286,6 +286,8 @@ export function createPlatformFinanceRouter(
         response.status(404).json({ error: "deposit_submission_not_found" });
       } else if (result.kind === "not_verifiable") {
         response.status(409).json({ error: "deposit_submission_not_verifiable" });
+      } else if (result.kind === "duplicate_bank_reference") {
+        response.status(409).json({ error: "bank_transaction_reference_already_used" });
       } else {
         response.status(200).json({
           verified: true,
