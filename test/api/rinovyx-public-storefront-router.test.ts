@@ -110,6 +110,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('id="deposit-quote"');
     expect(response.text).toContain("بیعانه ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست.");
     expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید.");
+    expect(response.text).toContain("خریدار از زمان ثبت معتبر آن ۲ ساعت فرصت دارد دریافت را تأیید یا اعتراض ثبت کند.");
+    expect(response.text).toContain("حقوق قانونی انصراف، مرجوعی و ضمانت مستقل از این مهلت باقی می‌مانند.");
+    expect(response.text).toContain("اعتراض به‌موقع، آزادسازی بیعانه و منظورکردن آن بابت کمیسیون را تا تعیین تکلیف متوقف می‌کند.");
     expect(response.text).not.toContain("نرخ ثابت رینوویکس: ۷٪.");
     expect(response.text).toContain("خرید این محصول");
     expect(response.text).toContain("تنظیمات حریم خصوصی");
@@ -275,7 +278,7 @@ describe("RINOVYX public storefront host routing", () => {
     const orderId = "00000000-0000-4000-8000-000000000099";
     const attributionProof = "A".repeat(43);
     const query = vi.fn().mockResolvedValue({
-      rows: [{ result: { orderId, replayed: false, productTotalMinorUnits: 1000000, depositMinorUnits: 70000, sellerRemainingMinorUnits: 930000, currencyCode: "IRR", currencyMinorUnitExponent: 0, ratePolicyVersion: "rinovyx-service-fee-7-percent-v1", depositLines: [{ productId: "00000000-0000-4000-8000-000000000002", productName: "Product", quantity: 1, lineTotalMinorUnits: 1000000, rateBps: 700, depositMinorUnits: 70000, sellerRemainingMinorUnits: 930000 }] } }]
+      rows: [{ result: { orderId, replayed: false, productTotalMinorUnits: 1000000, depositMinorUnits: 70000, sellerRemainingMinorUnits: 930000, currencyCode: "IRR", currencyMinorUnitExponent: 0, ratePolicyVersion: "rinovyx-flat-7-percent-eight-categories-v1", depositLines: [{ productId: "00000000-0000-4000-8000-000000000002", productName: "Product", quantity: 1, lineTotalMinorUnits: 1000000, rateBps: 700, depositMinorUnits: 70000, sellerRemainingMinorUnits: 930000 }] } }]
     });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
@@ -346,7 +349,7 @@ describe("RINOVYX public storefront host routing", () => {
       sellerRemainingMinorUnits: 930000,
       currencyCode: "IRR",
       currencyMinorUnitExponent: 0,
-      ratePolicyVersion: "rinovyx-service-fee-7-percent-v1",
+      ratePolicyVersion: "rinovyx-flat-7-percent-eight-categories-v1",
       depositLines: [{
         productId: "00000000-0000-4000-8000-000000000002",
         productName: "Product",
@@ -535,7 +538,7 @@ describe("RINOVYX public storefront host routing", () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
     const query = vi.fn().mockResolvedValue({
-      rows: [{ result: { orderId, replayed: true, productTotalMinorUnits: 1000000, depositMinorUnits: 70000, sellerRemainingMinorUnits: 930000, currencyCode: "IRR", currencyMinorUnitExponent: 0, ratePolicyVersion: "rinovyx-service-fee-7-percent-v1", depositLines: [{ productId: "00000000-0000-4000-8000-000000000002", productName: "Product", quantity: 1, lineTotalMinorUnits: 1000000, rateBps: 700, depositMinorUnits: 70000, sellerRemainingMinorUnits: 930000 }] } }]
+      rows: [{ result: { orderId, replayed: true, productTotalMinorUnits: 1000000, depositMinorUnits: 70000, sellerRemainingMinorUnits: 930000, currencyCode: "IRR", currencyMinorUnitExponent: 0, ratePolicyVersion: "rinovyx-flat-7-percent-eight-categories-v1", depositLines: [{ productId: "00000000-0000-4000-8000-000000000002", productName: "Product", quantity: 1, lineTotalMinorUnits: 1000000, rateBps: 700, depositMinorUnits: 70000, sellerRemainingMinorUnits: 930000 }] } }]
     });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
