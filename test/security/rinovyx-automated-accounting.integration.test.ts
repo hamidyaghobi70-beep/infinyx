@@ -157,7 +157,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
          $1::text, $2::uuid, $3::uuid, 'deposit_received',
          'USD', 'rinovyx-flat-7-percent-eight-categories-v1',
          '1100', 'Bank and payment clearing', 'asset',
-         '2100', 'Buyer deposit liability', 'liability', 700
+         '2100', 'Buyer deposit liability', 'liability', 700, NULL::uuid
        )::text AS batch_id`,
       [tenantId, orderId, sourceEventId]
     );
@@ -168,7 +168,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
          $1::text, $2::uuid, $3::uuid, 'deposit_received',
          'USD', 'rinovyx-flat-7-percent-eight-categories-v1',
          '1100', 'Bank and payment clearing', 'asset',
-         '2100', 'Buyer deposit liability', 'liability', 700
+         '2100', 'Buyer deposit liability', 'liability', 700, NULL::uuid
        )::text AS batch_id`,
       [tenantId, orderId, randomUUID()]
     );
