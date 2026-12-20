@@ -19,7 +19,7 @@ const postgresDescribe = describe.skipIf(!databaseUrl);
 const priorBaseDomain = process.env.RINOVYX_BASE_DOMAIN;
 const priorEncryptionKey = process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
 
-postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL acceptance", () => {
+postgresDescribe("RINOVYX V1 deposit order PostgreSQL acceptance", () => {
   const admin = new Pool({ connectionString: databaseUrl, max: 4 });
   let appPool: Pool | null = null;
   let appRoleName: string | null = null;
@@ -40,7 +40,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     else process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = priorEncryptionKey;
   });
 
-  it("records a public intent, seller confirms, fulfils, attests direct payment and assesses V3 commission", async () => {
+  it("records an encrypted deposit order and prevents seller confirmation or duplicate commission before verified payment", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = Buffer.alloc(32, 0x5a).toString("base64");
     const tenantId = `direct-e2e-${randomUUID()}`;
@@ -258,7 +258,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
         address: "خیابان نمونه، پلاک ۱۲",
         items: [{ productId, quantity: 1 }],
         idempotencyKey: `direct-e2e-${randomUUID()}`,
-        termsVersion: "storefront-direct-settlement-v1",
+        termsVersion: "storefront-deposit-v1",
         termsAccepted: true,
         shareContactWithSeller: true,
         attributionProof: proofResponse.body.proof
@@ -266,9 +266,9 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
 
     expect(intent.status, JSON.stringify(intent.body)).toBe(201);
     expect(intent.body).toMatchObject({
-      status: "submitted_to_seller",
-      buyerPaysSellerDirectly: true,
-      paymentRequiredThroughRinovyx: false
+      status: "payment_not_enabled",
+      buyerPaysSellerDirectly: false,
+      paymentRequiredThroughRinovyx: true
     });
     const orderId = String(intent.body.orderId);
 
@@ -350,7 +350,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
         address: "خیابان نمونه، پلاک ۱۲",
         items: [{ productId, quantity: 1 }],
         idempotencyKey: `direct-referral-e2e-${randomUUID()}`,
-        termsVersion: "storefront-direct-settlement-v1",
+        termsVersion: "storefront-deposit-v1",
         termsAccepted: true,
         shareContactWithSeller: true,
         attributionProof: issuedProof.body.proof
@@ -396,7 +396,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
         address: "خیابان نمونه، پلاک ۱۲",
         items: [{ productId, quantity: 1 }],
         idempotencyKey: `direct-referral-replay-${randomUUID()}`,
-        termsVersion: "storefront-direct-settlement-v1",
+        termsVersion: "storefront-deposit-v1",
         termsAccepted: true,
         shareContactWithSeller: true,
         attributionProof: issuedProof.body.proof
