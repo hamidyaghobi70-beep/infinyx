@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   BuyerContactEncryptionConfigurationError,
   createBuyerContactRequestDigest,
+  createBuyerDeliveryConfirmationToken,
   decryptBuyerContactField,
   encryptBuyerContact,
   encryptBuyerContactField
@@ -51,6 +52,16 @@ describe("RINOVYX buyer contact encryption", () => {
     expect(() => encryptBuyerContactField("buyer", "name")).toThrow(BuyerContactEncryptionConfigurationError);
     process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = "not-a-key";
     expect(() => encryptBuyerContactField("buyer", "name")).toThrow(BuyerContactEncryptionConfigurationError);
+  });
+
+  it("derives a stable, order-bound delivery token from the server secret", () => {
+    process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = testKey;
+    const token = createBuyerDeliveryConfirmationToken("00000000-0000-4000-8000-000000000001", "order-intent-key-000001");
+    expect(token).toMatch(/^[a-f0-9]{64}$/u);
+    expect(createBuyerDeliveryConfirmationToken("00000000-0000-4000-8000-000000000001", "order-intent-key-000001")).toBe(token);
+    expect(createBuyerDeliveryConfirmationToken("00000000-0000-4000-8000-000000000002", "order-intent-key-000001")).not.toBe(token);
+    expect(createBuyerDeliveryConfirmationToken("00000000-0000-4000-8000-000000000001", "order-intent-key-000002")).not.toBe(token);
+    expect(() => createBuyerDeliveryConfirmationToken("not-a-uuid", "order-intent-key-000001")).toThrow(TypeError);
   });
 
   it("uses a keyed stable digest for idempotency without storing a plain contact hash", () => {
