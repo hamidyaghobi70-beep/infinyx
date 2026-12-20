@@ -118,7 +118,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('name="phone"');
     expect(response.text).toContain('name="address"');
     expect(response.text).toContain('name="postalCode"');
-    expect(response.text).toContain("نشانی تحویل فقط برای هماهنگی همین سفارش");
+    expect(response.text).toContain("اطلاعات تماس و نشانی من فقط برای هماهنگی همین سفارش استفاده شود");
     expect(response.text).toContain("ثبت سفارش و بیعانه");
     expect(response.text).toContain("shareContactWithSeller");
     expect(response.text).toContain("فقط برای هماهنگی همین سفارش");
@@ -383,7 +383,7 @@ describe("RINOVYX public storefront host routing", () => {
         address: "خیابان نمونه، پلاک ۱۲",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
         idempotencyKey: "order-intent-key-000011",
-        termsVersion: "storefront-direct-settlement-v1",
+        termsVersion: "storefront-deposit-v1",
         termsAccepted: true,
         shareContactWithSeller: true,
         attributionProof: "A".repeat(43)
@@ -408,7 +408,7 @@ describe("RINOVYX public storefront host routing", () => {
         address: "خیابان نمونه، پلاک ۱۲",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
         idempotencyKey: "order-intent-key-000004",
-        termsVersion: "storefront-direct-settlement-v1",
+        termsVersion: "storefront-deposit-v1",
         termsAccepted: true,
         shareContactWithSeller: true,
       attributionProof: "A".repeat(43)
@@ -430,7 +430,7 @@ describe("RINOVYX public storefront host routing", () => {
       address: "خیابان نمونه، پلاک ۱۲",
       items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
       idempotencyKey: "order-intent-key-000010",
-      termsVersion: "storefront-direct-settlement-v1",
+      termsVersion: "storefront-deposit-v1",
       termsAccepted: true,
       shareContactWithSeller: true
     };
@@ -473,7 +473,7 @@ describe("RINOVYX public storefront host routing", () => {
       name: "Buyer",
       items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
       idempotencyKey: "order-intent-key-000007",
-      termsVersion: "storefront-direct-settlement-v1",
+      termsVersion: "storefront-deposit-v1",
       termsAccepted: true,
       shareContactWithSeller: true,
       attributionProof: "A".repeat(43)
@@ -492,7 +492,7 @@ describe("RINOVYX public storefront host routing", () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
     const query = vi.fn().mockResolvedValue({
-      rows: [{ result: { orderId, replayed: true } }]
+      rows: [{ result: { orderId, replayed: true, productTotalMinorUnits: 1000000, depositMinorUnits: 80000, sellerRemainingMinorUnits: 920000, currencyCode: "IRR", currencyMinorUnitExponent: 0, ratePolicyVersion: "pilot-2026-12-v3", depositLines: [] } }]
     });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
@@ -506,7 +506,7 @@ describe("RINOVYX public storefront host routing", () => {
         address: "خیابان نمونه، پلاک ۱۲",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
         idempotencyKey: "order-intent-key-000003",
-        termsVersion: "storefront-direct-settlement-v1",
+        termsVersion: "storefront-deposit-v1",
         termsAccepted: true,
         shareContactWithSeller: true,
       attributionProof: "A".repeat(43)
@@ -516,7 +516,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.body.orderId).toBe(orderId);
   });
 
-  it("requires explicit direct-settlement and seller contact-sharing consent", async () => {
+  it("requires explicit deposit terms and seller contact-sharing consent", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const query = vi.fn();
     const app = createApiApp({
@@ -531,7 +531,7 @@ describe("RINOVYX public storefront host routing", () => {
         address: "خیابان نمونه، پلاک ۱۲",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
         idempotencyKey: "order-intent-key-000002",
-        termsVersion: "storefront-direct-settlement-v1",
+        termsVersion: "storefront-deposit-v1",
         termsAccepted: true,
         shareContactWithSeller: false,
         attributionProof: "A".repeat(43)
