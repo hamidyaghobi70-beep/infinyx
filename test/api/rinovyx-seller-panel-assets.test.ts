@@ -95,7 +95,9 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain('assistantRole: "seller"');
     expect(page.text).toContain('id="marketing-agent"');
     expect(page.text).toContain('href="#marketing-agent"');
-    expect(page.text).toContain('id="buyer-assistant"');
+    const marketplace = await request(app).get("/marketplace");
+    expect(marketplace.status).toBe(200);
+    expect(marketplace.text).toContain('id="buyer-assistant"');
     for (const code of [
       "apparel_bags_shoes", "jewelry_accessories", "home_kitchen_decor",
       "handicrafts_art", "beauty_personal_care", "food_grocery",
