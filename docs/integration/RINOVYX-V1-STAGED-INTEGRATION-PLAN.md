@@ -60,15 +60,15 @@ See [RINOVYX V1 External Connection & Readiness Matrix](RINOVYX-V1-EXTERNAL-CONN
 
 ## Exact-head verification — 2026-12-20
 
-- Fully verified code/test head: `5c0f59824b0bcfa951f076cabd6ab92407bbbbe8`.
-- Full pull-request CI passed: run `50630968744` (9/9 jobs), including PostgreSQL RLS integration, historical migration upgrade, Keycloak/PostgreSQL BFF interoperability, dependency audit and Node 22/24 cross-platform verification.
-- Core Engine v1 passed on Ubuntu, Windows and macOS: run `50630968791` (3/3 jobs).
-- RINOVYX RTL Browser E2E passed: run `50630968726`.
-- The CI concurrency group now distinguishes Push and Pull Request events, preventing cross-event cancellation.
-- Authenticated runtime now requires a dedicated canonical base64 32-byte `RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY`, validates that it is distinct from session, transaction and rate-limit keys, and documents it in `.env.example`. The disposable Keycloak integration script generates a fresh ephemeral buyer-contact key.
-- PostgreSQL RLS tests now verify seller fulfilment can reach `preparing` and `dispatched`, but direct completion returns 409 `delivery_confirmation_required`; the legacy `/fulfill` endpoint also returns 409 until the replacement flow exists.
-- Seller UI removes the direct completion action and prevents cancellation after dispatch. The Core fulfilment result type exposes only non-terminal seller steps.
-- The two-hour delivery policy remains **not integrated**: there is no persisted seller notice/deadline, buyer credential/API, deadline worker, objection case hold, authorized resolution or settlement gate. The fail-closed guard is a safety barrier, not a completed delivery workflow. Issue #338 remains a release blocker.
+- Fully verified code/test head: `f4cda8fbaf284777e7fa028ca456380330415a6e`.
+- Full pull-request CI passed: run `50631469590` (9/9 jobs), including PostgreSQL RLS integration, historical migration upgrade, Keycloak/PostgreSQL BFF interoperability, dependency audit and Node 22/24 cross-platform verification.
+- Core Engine v1 passed on Ubuntu, Windows and macOS: run `50631469542` (3/3 jobs).
+- RINOVYX RTL Browser E2E passed: run `50631469567`.
+- CI concurrency distinguishes Push and Pull Request events, preventing cross-event cancellation.
+- Authenticated runtime requires a dedicated canonical base64 32-byte `RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY`, validates it is distinct from session, transaction and rate-limit keys, and documents it in `.env.example`. The disposable Keycloak integration script generates a fresh ephemeral buyer-contact key.
+- Core fulfilment and the legacy `/fulfill` endpoint fail closed after seller dispatch. RLS tests verify the 409 delivery-confirmation gate; the seller UI removes direct completion and prevents cancellation after dispatch.
+- A deterministic order-bound buyer delivery credential helper now exists with HKDF domain separation and unit tests. It is **not yet issued by the public order-intent route or persisted in the receipt-token table**; buyer delivery response APIs are not active.
+- The two-hour delivery policy remains **not integrated**: persisted seller notice/deadline, buyer credential issuance/response, deadline worker, objection case hold, authorized resolution and settlement gate are outstanding. The fail-closed guard is a safety barrier, not a completed delivery workflow. Issue #338 remains a release blocker.
 - Live staging provisioning, external identity/provider credentials, bank/PSP, object storage, DNS/TLS/ingress and the complete buyer/seller/financial lifecycle remain unverified. No merge or deployment has been performed.
 
 ## Release rule
