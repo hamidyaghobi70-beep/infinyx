@@ -1,9 +1,9 @@
 # RINOVYX Smart Marketing Agent — Strategy Engine Contract
 
-Status: implementation contract for the V1 local-first agent.
-Scope: one shared, tenant-isolated product-marketing agent. This document does not authorize publishing, paid media, external AI, new seller-panel fields, migrations, or deployment.
+Status: implementation contract for the Rina marketing assistant only; not the complete V1 assistant inventory.
+Scope: one shared, tenant-isolated product-marketing assistant. This document does not authorize publishing, paid media, external AI, new seller-panel fields, migrations, or deployment.
 
-**V1 implementation boundary:** the only exposed assistant is Rina's product-copy workflow. Sections describing advanced strategy, multi-channel campaign planning, analytics, performance scoring, or recovery are future design notes only and must not be surfaced in the V1 product.
+> **SCOPE CLARIFICATION — 2026-12-20:** This document governs only assistant #3, Rina. It does not supersede or exclude the mandatory seller assistant and buyer assistant. All three are required in V1 as defined in `docs/product/rinovyx-v1-three-assistants-contract.md` and `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`. The restrictions on automatic publishing, unsolicited messaging and advanced campaign automation remain in force.
 
 ## Product objective
 
