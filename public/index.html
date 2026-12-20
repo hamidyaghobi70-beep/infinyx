@@ -496,7 +496,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           </article>
           <article class="panel">
             <h3>متن‌های پیشنهادی رینا</h3><div class="panel-sub">پیش‌نویس‌ها از موتور قواعد محلی ساخته می‌شوند؛ هر متن را جداگانه کپی و بازبینی کنید.</div>
-            <div id="marketing-plan-output" class="mvp-list"><div class="empty"><strong>هنوز متنی تولید نشده است</strong><span>یک محصول انتخاب و دکمه تولید را بزنید.</span></div></div>
+            <div id="marketing-draft-output" class="mvp-list"><div class="empty"><strong>هنوز متنی تولید نشده است</strong><span>یک محصول انتخاب و دکمه تولید را بزنید.</span></div></div>
             <p class="form-status" id="marketing-save-status" role="status"></p>
           </article>
         </div>
@@ -616,7 +616,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   let storefront = null;
   let storeProfile = null;
   let commissionPolicy = null;
-  let currentMarketingPlan = null;
+  let currentMarketingDraft = null;
   let pendingMarketingRequest = null;
   let activeCommissionSubmission = null;
 
@@ -1297,7 +1297,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const tenantId=selectedTenantId;
     const generation=requestGeneration;
     button.disabled=true;
-    $("marketing-plan-output").textContent="";
+    $("marketing-draft-output").textContent="";
     setFormStatus("marketing-status","در حال ساخت سه متن پیشنهادی با موتور محلی…");
     setFormStatus("marketing-save-status","");
     try{
@@ -1332,7 +1332,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         draft.variants.some(item=>typeof item!=="string")||typeof draft.callToAction!=="string"||
         !Array.isArray(draft.missingInformation)||!Array.isArray(draft.safetyNotes))throw new Error("invalid_draft");
       if(pendingMarketingRequest===activeMarketingRequest)pendingMarketingRequest=null;
-      const output=$("marketing-plan-output");
+      const output=$("marketing-draft-output");
       draft.variants.forEach((variant,index)=>{
         const row=document.createElement("div");row.className="mvp-row";
         const main=document.createElement("div");main.className="mvp-row-main";
@@ -1411,14 +1411,14 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     setFormStatus("agent-recovery-status","");
   });
 
-  const resetMarketingPlan=()=>{
-    $("marketing-plan-output").textContent="";
-    showEmpty($("marketing-plan-output"),"متنی برای محصول انتخاب‌شده نداریم","برای ساخت سه متن جدید، دکمه تولید را بزنید.");
+  const resetMarketingDraft=()=>{
+    $("marketing-draft-output").textContent="";
+    showEmpty($("marketing-draft-output"),"متنی برای محصول انتخاب‌شده نداریم","برای ساخت سه متن جدید، دکمه تولید را بزنید.");
     setFormStatus("marketing-status","");
     setFormStatus("marketing-save-status","");
   };
-  $("marketing-product-select").addEventListener("change",resetMarketingPlan);
-  $("marketing-agent-form").elements.channel.addEventListener("change",resetMarketingPlan);
+  $("marketing-product-select").addEventListener("change",resetMarketingDraft);
+  $("marketing-agent-form").elements.channel.addEventListener("change",resetMarketingDraft);
   function formatMarketingMinor(value,exponent){
     try{
       const minor=BigInt(value);
@@ -1534,9 +1534,9 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     ["product-status","customer-status","followup-status","order-status","order-case-status","store-profile-status"].forEach(id => setFormStatus(id, ""));
     if($("order-case-panel"))$("order-case-panel").hidden=true;
     renderMvpData();
-    currentMarketingPlan=null;
-    $("marketing-plan-output").textContent="";
-    showEmpty($("marketing-plan-output"),"هنوز متنی تولید نشده است","یک محصول انتخاب و سه متن پیشنهادی را تولید کنید.");
+    currentMarketingDraft=null;
+    $("marketing-draft-output").textContent="";
+    showEmpty($("marketing-draft-output"),"هنوز متنی تولید نشده است","یک محصول انتخاب و سه متن پیشنهادی را تولید کنید.");
     setFormStatus("marketing-status","");
     setFormStatus("marketing-save-status","");
     $("marketing-performance-list").textContent="";
