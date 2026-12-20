@@ -15,7 +15,6 @@ import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../core/rinovyx-order-payment-receipt-capability.js";
 import type { RinovyxOrderStateTransitionCapabilityPort } from "../core/rinovyx-order-state-transition-capability.js";
 import type { RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
-import type { RinovyxMarketingRecoveryCapabilityPort } from "../core/rinovyx-marketing-recovery-capability.js";
 import type { RinovyxRinaConversationCapabilityPort } from "../core/rinovyx-rina-conversation-capability.js";
 
 export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router" | "agenticPublicApi"> & {
@@ -37,8 +36,6 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
   readonly orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort;
   /** Core-lifecycle-owned Smart Marketing Agent execution capability. */
   readonly marketingAgentCapability?: RinovyxMarketingAgentCapabilityPort;
-  /** Core-lifecycle-owned deterministic acquisition follow-up suggestion capability. */
-  readonly marketingRecoveryCapability?: RinovyxMarketingRecoveryCapabilityPort;
   /** Core-lifecycle-owned Rina multi-turn conversation capability. */
   readonly rinaConversationCapability?: RinovyxRinaConversationCapabilityPort;
 };
@@ -65,7 +62,6 @@ export async function createRinovyxAuthenticatedApiApp(
     options.orderFulfillmentCapability,
     options.orderInventoryCapability,
     options.marketingAgentCapability,
-    options.marketingRecoveryCapability,
     options.orderPaymentReceiptCapability,
     options.orderStateTransitionCapability,
     options.rinaConversationCapability
