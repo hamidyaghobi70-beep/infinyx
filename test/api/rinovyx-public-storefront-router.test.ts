@@ -269,7 +269,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("records a consented deposit order intent with server-calculated immutable deposit amounts", async () => {
+  it("records a consented service-fee order intent with server-calculated immutable fee amounts", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
     const attributionProof = "A".repeat(43);
@@ -337,7 +337,7 @@ describe("RINOVYX public storefront host routing", () => {
     );
   });
 
-  it("returns a server-calculated deposit quote without creating an order", async () => {
+  it("returns a server-calculated service-fee quote without creating an order", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const rawQuote = {
       productTotalMinorUnits: 1000000,
@@ -559,7 +559,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.body.orderId).toBe(orderId);
   });
 
-  it("requires explicit deposit terms and seller contact-sharing consent", async () => {
+  it("requires explicit service-fee terms and seller contact-sharing consent", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const query = vi.fn();
     const app = createApiApp({
@@ -724,7 +724,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("disables the legacy buyer order status token flow under deposit V1", async () => {
+  it("disables the legacy buyer order status token flow under service-fee V1", async () => {
     const query = vi.fn();
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
