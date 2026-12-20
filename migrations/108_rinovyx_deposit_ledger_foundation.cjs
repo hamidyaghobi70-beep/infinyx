@@ -286,6 +286,7 @@ exports.up = pgm => {
       idempotency_key varchar(128) NOT NULL,
       amount_minor_units bigint,
       bank_transaction_id varchar(128),
+      bank_settled_at timestamptz,
       destination_account_ref varchar(64),
       transfer_reference varchar(96),
       refund_reference varchar(96),
@@ -412,6 +413,8 @@ exports.up = pgm => {
       ELSIF NEW.event_type = 'deposit_verified' THEN
         IF NEW.amount_minor_units <> expected_amount
            OR NEW.bank_transaction_id IS NULL
+           OR NEW.bank_settled_at IS NULL
+           OR NEW.bank_settled_at > clock_timestamp() + interval '5 minutes'
            OR NEW.destination_account_ref IS DISTINCT FROM declaration_row.destination_account_ref
            OR upper(regexp_replace(NEW.transfer_reference, '[[:space:]-]', '', 'g'))
               IS DISTINCT FROM upper(regexp_replace(declaration_row.transfer_reference, '[[:space:]-]', '', 'g'))
@@ -639,10 +642,13 @@ exports.down = () => {
       CONSTRAINT rinovyx_deposit_ledger_bank_evidence_shape_check CHECK (
         (event_type = 'deposit_verified'
           AND bank_transaction_id IS NOT NULL
+          AND bank_settled_at IS NOT NULL
           AND destination_account_ref IS NOT NULL
           AND transfer_reference IS NOT NULL)
         OR
-        (event_type <> 'deposit_verified' AND bank_transaction_id IS NULL)
+        (event_type <> 'deposit_verified'
+          AND bank_transaction_id IS NULL
+          AND bank_settled_at IS NULL)
       ),
       CONSTRAINT rinovyx_deposit_ledger_transfer_fields_shape_check CHECK (
         (event_type IN ('payment_reported', 'deposit_verified')
