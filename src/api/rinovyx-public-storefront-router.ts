@@ -414,7 +414,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
   var activeDeliveryToken=null;
   function activateDeliveryToken(token){
     activeDeliveryToken=typeof token==="string"?token.trim():"";
-    var valid=activeDeliveryToken.length>=32&&activeDeliveryToken.length<=256;
+    var valid=/^[a-f0-9]{64}$/.test(activeDeliveryToken);
     if(!valid)activeDeliveryToken=null;
     document.getElementById("delivery-confirm-action").disabled=!valid;
     document.getElementById("delivery-object-action").disabled=!valid;
