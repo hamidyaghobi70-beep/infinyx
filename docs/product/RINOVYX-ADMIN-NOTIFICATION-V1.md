@@ -1,6 +1,6 @@
 # RINOVYX V1 — Verified Purchase Admin Notifications
 
-**Status:** Backend and initial in-app notification views committed; exact-head CI/PostgreSQL/browser validation pending.  
+**Status:** Backend and finance-workspace notification UI committed; exact-head CI/PostgreSQL/browser validation pending.  
 **Related:** Issue #346; PR #343  
 **Scope:** Internal platform/admin notification only. No UI mockup is required for the initial engineering stage.
 
@@ -56,7 +56,8 @@ Do not store or expose full payer card numbers, bank credentials, raw receipt co
 3. **Committed:** authenticated platform API supports bounded newest-first feed, unread count, and recipient-only mark-as-read, with no-store headers and audit records.
 4. **Committed:** API tests, migration-boundary tests, PostgreSQL authorization/role tests, and CI migration-upgrade count update are included.
 5. **Pending validation:** exact-head CI, PostgreSQL migration application, and runtime integration results must complete successfully before calling this feature verified.
-6. **Deferred by product scope:** no notification UI mockup, bell, email, SMS, push, or external provider is included now. Keep PR #343 Draft; no merge or deployment.
+6. **Committed UI:** the platform finance workspace displays the verified-purchase feed, unread count, manual refresh, and recipient-only mark-as-read; it refreshes every 30 seconds while open. The customer-case review page remains strictly read-only. No mockup was used.
+7. **Deferred:** no email, SMS, push, external provider, or payment gateway is included in V1. Keep PR #343 Draft; no merge or deployment.
 
 ## Acceptance criteria
 
