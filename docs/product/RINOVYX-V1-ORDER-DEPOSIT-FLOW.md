@@ -44,7 +44,7 @@
 
 1. Buyer browses the store/product. Seller's phone number and address are hidden before the seller accepts the paid order.
 2. Buyer presses the explicit **«خرید»** action. No order is created merely by viewing a product.
-3. System calculates and displays the deposit for the selected product before payment. Directly below the amount, show this exact buyer-facing reassurance: **«مبلغ بیعانه نزد RINOVYX محفوظ است. در صورت لغو معامله و انجام‌نشدن خرید، مبلغ بیعانه به خریدار مسترد می‌شود.»** The displayed amount must be the actual calculated deposit, not a placeholder.
+3. System calculates and displays the deposit for the selected product before payment. The buyer-facing explanation must state plainly that the deposit is RINOVYX's agreed share for that order, is paid to RINOVYX, and is not seller money or an escrow balance held for the seller. If cancellation or non-completion creates a refund obligation under the published terms or applicable law, RINOVYX refunds the amount through the stated refund process. The displayed amount and recipient must be explicit before payment.
 4. Buyer transfers the deposit to the designated RINOVYX Bank Melli account/card and submits the transfer reference/evidence.
 5. The payment is reconciled/verified. Until then, the purchase intent is not a confirmed paid order.
 6. Once payment is verified, create the order, record the buyer/store/product/time/payment event, and notify the seller.
@@ -173,7 +173,7 @@ Use observed pilot data to tune reminder intervals and the 24-hour decision wind
 
 - The buyer deposit is the agreed RINOVYX platform share for that order, collected by RINOVYX under its separate seller agreement. It is not seller money, not a seller settlement balance, and is never remitted to the seller.
 - The seller's remaining product amount is paid directly by the buyer to the seller at handover, after the buyer has had the agreed opportunity to inspect the product. RINOVYX does not collect or route that remainder.
-- The refund events record the limited cases in which RINOVYX must return its own collected share because the transaction is not completed or a refund is otherwise due under the published terms and applicable law. The word "محفوظ" in the checkout reassurance is a customer-protection commitment, not a claim that the deposit is held in escrow for the seller.
+- Refund events record cases in which RINOVYX must return its own collected share because the transaction is not completed or a refund is otherwise due under the published terms and applicable law. The deposit is RINOVYX's share, not seller proceeds and not escrow or a trust balance held for the seller.
 - The final seller agreement, refund policy, customer wording and accounting treatment must be reviewed together before activation; the database model does not by itself establish legal ownership or regulatory classification.
 
 
