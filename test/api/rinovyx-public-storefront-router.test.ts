@@ -925,6 +925,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(namespaces.sort()).toEqual([
       "attribution-proof",
       "buyer-deposit-declaration",
+      "buyer-payment-instructions",
       "deposit-quote",
       "order-intent",
       "order-status",
