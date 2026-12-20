@@ -9,9 +9,9 @@
   var pagination=document.getElementById("marketplace-pagination");
   if(!form||!input||!products||!shops||!status||!categories||!pagination)return;
   var timer=null,requestNumber=0,offset=0,limit=12,selectedCategory="",loading=false,activeController=null;
-  var total=0,renderedStores=new Set();
+  var total=0,renderedStores=new Set(),paginationRetryRequired=false;
   var feedObserver=typeof IntersectionObserver==="function"?new IntersectionObserver(function(entries){
-    if(entries.some(function(entry){return entry.isIntersecting;})&&!loading&&offset+limit<total){offset+=limit;load(true);}
+    if(entries.some(function(entry){return entry.isIntersecting;})&&!loading&&!paginationRetryRequired&&offset+limit<total){offset+=limit;load(true);}
   },{rootMargin:"900px 0px"}):null;
   if(feedObserver)feedObserver.observe(pagination);
   else window.addEventListener("scroll",function(){
@@ -63,6 +63,7 @@
     });
   }
   function renderPagination(){
+    paginationRetryRequired=false;
     pagination.replaceChildren();
     pagination.hidden=offset+limit>=total;
   }
@@ -151,9 +152,26 @@
       .then(function(data){if(current===requestNumber)render(data,!!append);})
       .catch(function(error){
         if(current===requestNumber&&!(error&&error.name==="AbortError")){
-          if(!append)products.replaceChildren(node("p","store","الان بازارچه لود نشد؛ یه کم دیگه دوباره امتحان کن."));
-          shops.replaceChildren(node("p","store","فعلاً فروشگاه‌ها باز نمی‌شن؛ بعداً دوباره سر بزن."));
-          categories.replaceChildren();pagination.hidden=true;status.textContent="";
+          if(append){
+            offset=Math.max(0,offset-limit);
+            paginationRetryRequired=true;
+            pagination.replaceChildren();
+            pagination.hidden=false;
+            var retry=node("button","page-button","بارگذاری دوباره محصولات");
+            retry.type="button";
+            retry.addEventListener("click",function(){
+              if(loading||!paginationRetryRequired)return;
+              paginationRetryRequired=false;
+              offset+=limit;
+              load(true);
+            });
+            pagination.appendChild(retry);
+            status.textContent="بارگذاری محصولات بیشتر انجام نشد؛ برای تلاش دوباره دکمه را بزن.";
+          }else{
+            products.replaceChildren(node("p","store","الان بازارچه لود نشد؛ یه کم دیگه دوباره امتحان کن."));
+            shops.replaceChildren(node("p","store","فعلاً فروشگاه‌ها باز نمی‌شن؛ بعداً دوباره سر بزن."));
+            categories.replaceChildren();pagination.hidden=true;status.textContent="";
+          }
         }
       }).finally(function(){
         if(current===requestNumber){
