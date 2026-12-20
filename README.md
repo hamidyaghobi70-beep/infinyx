@@ -21,7 +21,7 @@ When an older document conflicts with these current references, treat it as hist
 ## RINOVYX V1 — approved product baseline
 
 - Launch objective: the ten-store pilot (`مسیر ۱۰ فروشگاه`) with small, home-based and online sellers.
-- Seller panel and basic storefront are free in V1; the marketplace revenue model is a flat **7% commission**.
+- Seller panel, store creation and basic storefront are free in V1; there is no mandatory seller subscription or paid plan in V1. Marketplace revenue is a flat **7% commission**.
 - Exactly eight top-level product categories are enabled; all use the same 7% rate.
 - Buyer pays a 7% refundable deposit when initiating purchase. It remains a liability until successful completion; after success it settles the seller's 7% commission. The remaining 93% is paid directly to the seller.
 - Seller delivery notice starts a **2-hour buyer confirmation/objection window**. A seller notice alone is not proof of successful delivery. A timely objection pauses deposit release. Statutory consumer rights remain separate.
