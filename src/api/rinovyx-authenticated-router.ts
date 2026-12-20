@@ -21,6 +21,7 @@ import { createRinovyxAdjustmentRouter } from "./rinovyx-adjustment-router.js";
 import { createTenantRouter } from "./tenant-router.js";
 import { createRinovyxWorkspaceRouter } from "./rinovyx-workspace-router.js";
 import { createPlatformFinanceRouter } from "./platform-finance-router.js";
+import { createPlatformCaseReviewRouter } from "./platform-case-review-router.js";
 import type { PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
 import type { RinovyxSellerStoreCapabilityPort } from "../core/rinovyx-seller-store-capability.js";
 import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
@@ -58,6 +59,7 @@ export function createRinovyxAuthenticatedApiRouter(
   }
   const router = Router();
   router.use("/platform", createPlatformFinanceRouter(pool, mfaPolicy));
+  router.use("/platform", createPlatformCaseReviewRouter(pool));
   // Companion turns are authenticated and CSRF-protected by the parent /api boundary.
   router.use(createRinovyxCompanionRouter(companionRateLimitStore));
   router.use(createTenantRouter(pool));
