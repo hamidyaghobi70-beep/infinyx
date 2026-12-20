@@ -794,13 +794,13 @@ exports.up = pgm => {
     GRANT SELECT, INSERT ON public.rinovyx_deposit_payment_declarations TO infinyx_app;
     GRANT SELECT ON public.rinovyx_deposit_ledger_events TO infinyx_app;
 
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+    REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
       ON public.rinovyx_deposit_order_snapshots FROM infinyx_app;
     REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
       ON public.rinovyx_deposit_order_item_snapshots FROM infinyx_app;
     REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
       ON public.rinovyx_deposit_payment_declarations FROM infinyx_app;
-    REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
       ON public.rinovyx_deposit_ledger_events FROM infinyx_app;
 
     COMMENT ON TABLE public.rinovyx_deposit_ledger_events IS
