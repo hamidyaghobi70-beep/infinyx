@@ -1,6 +1,7 @@
 export interface RinovyxDepositTransferDeclaration {
   readonly orderId: string;
   readonly amountMinorUnits: string;
+  readonly currencyCode: string;
   readonly destinationAccountId: string;
   readonly transferReference: string;
 }
@@ -9,9 +10,11 @@ export interface RinovyxBankTransferObservation {
   /** Stable identifier supplied by the bank statement/API, never by the buyer. */
   readonly bankTransactionId: string;
   readonly amountMinorUnits: string;
+  readonly currencyCode: string;
   readonly destinationAccountId: string;
   readonly transferReference: string;
   readonly settledAt: string;
+  readonly status: "settled" | "pending" | "reversed";
 }
 
 export type RinovyxDepositTransferMatch =
@@ -22,6 +25,8 @@ export type RinovyxDepositTransferMatch =
         | "invalid_declaration"
         | "invalid_bank_observation"
         | "amount_mismatch"
+        | "currency_mismatch"
+        | "bank_transaction_not_settled"
         | "destination_mismatch"
         | "reference_mismatch"
         | "bank_transaction_already_consumed";
@@ -47,6 +52,7 @@ export function matchRinovyxDepositTransfer(
 ): RinovyxDepositTransferMatch {
   if (!declaration.orderId.trim() ||
       !isPositiveMinorUnitAmount(declaration.amountMinorUnits) ||
+      declaration.currencyCode !== "IRR" ||
       !declaration.destinationAccountId.trim() ||
       !normalizeReference(declaration.transferReference)) {
     return { matched: false, reason: "invalid_declaration" };
@@ -55,14 +61,22 @@ export function matchRinovyxDepositTransfer(
   const settledAt = new Date(bank.settledAt);
   if (!bank.bankTransactionId.trim() ||
       !isPositiveMinorUnitAmount(bank.amountMinorUnits) ||
+      bank.currencyCode !== "IRR" ||
       !bank.destinationAccountId.trim() ||
       !normalizeReference(bank.transferReference) ||
-      !Number.isFinite(settledAt.getTime())) {
+      !Number.isFinite(settledAt.getTime()) ||
+      !["settled", "pending", "reversed"].includes(bank.status)) {
     return { matched: false, reason: "invalid_bank_observation" };
   }
 
   if (consumedBankTransactionIds.has(bank.bankTransactionId)) {
     return { matched: false, reason: "bank_transaction_already_consumed" };
+  }
+  if (bank.status !== "settled") {
+    return { matched: false, reason: "bank_transaction_not_settled" };
+  }
+  if (declaration.currencyCode !== bank.currencyCode) {
+    return { matched: false, reason: "currency_mismatch" };
   }
   if (declaration.amountMinorUnits !== bank.amountMinorUnits) {
     return { matched: false, reason: "amount_mismatch" };
