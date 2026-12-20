@@ -46,6 +46,21 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).not.toContain("innerHTML");
   });
 
+  it("renders the versioned 7% seller agreement in the financial section without pretending it was accepted", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    const navigation = await request(app).get("/rinovyx-seller-navigation.js");
+    expect(navigation.status).toBe(200);
+    expect(navigation.text).toContain('id = "seller-deposit-terms"');
+    expect(navigation.text).toContain('settingsRequest(tenantPath("/commission/policy"))');
+    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-v1"');
+    expect(navigation.text).toContain("کمیسیون ثابت ۷٪ برای همه کالاها");
+    expect(navigation.text).toContain("ثبت پذیرش تا تکمیل احراز هویت معتبر");
+    expect(navigation.text).toContain("depositTermsButton.disabled = true");
+    expect(navigation.text).toContain("مشاهده این پیش‌نویس به معنی پذیرش قرارداد نیست");
+    expect(navigation.text).not.toContain('depositTermsButton.disabled = false');
+  });
+
   it("renders a consent-gated shipping-details action for seller-managed storefront orders", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
