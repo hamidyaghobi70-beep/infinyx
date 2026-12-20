@@ -5,15 +5,17 @@
 **Target:** `integration/rinovyx-v1-staged-assembly-20261220`  
 **Related:** Founder-approved current model; Issue #338; migrations 108 and 116–120.
 
-## Implementation status — 2026-12-20
+## Implementation status — 2026-12-21
 
-The design is now partially implemented on the integration branch:
-- Migration 121 adds tenant/currency-scoped double-entry accounts, journal batches and lines, balanced-batch enforcement, append-only evidence, settlement holds and a durable outbox. Verified deposit events post the deposit asset/liability entry; the delivery transition trigger posts the one-time 7% commission settlement after buyer confirmation or the valid two-hour no-objection timeout.
-- Migration 122 updates the legacy deposit-ledger validator so a full-deposit refund can proceed after a commission-settlement journal exists. The Migration-121 accounting trigger then posts the linked commission-reversal journal and refund payable. Partial refunds remain blocked.
-- A separate Core recovery worker is implemented but remains opt-in through `RINOVYX_FINANCIAL_WORKER_DATABASE_URL`; it requires a distinct login that is a member of the dedicated NOLOGIN `rinovyx_financial_worker` role. The ordinary app role cannot execute cross-tenant recovery.
-- Exact-head CI/PostgreSQL evidence for these latest changes is pending. No live-money operation is enabled.
+The integration branch contains the accounting foundation and a forward-only attempt to align commission recognition with the founder-approved two-hour no-objection rule:
+- Migration 121 adds tenant/currency-scoped double-entry accounts, journal batches and lines, balanced-batch enforcement, append-only evidence, settlement holds and a durable outbox.
+- Migration 122 enables only a full-deposit post-settlement refund with a linked commission-reversal journal; partial post-settlement refunds remain blocked.
+- Migration 124 updates both independent database gates: the delivery financial-release guard and the deposit-ledger validator. A storefront commission-recognition event may now follow explicit buyer receipt confirmation OR a persisted `auto_confirmed` workflow whose deadline is at or before the event timestamp. Auto-confirmation is not written as buyer receipt evidence and does not waive statutory remedies.
+- The settlement function appends one idempotent `platform_share_recognized` ledger event for the immutable deposit amount after its existing eligibility checks. An existing commission-settlement batch is checked before appending, preventing duplicate recognition on retries.
+- The separate Core recovery worker remains opt-in through `RINOVYX_FINANCIAL_WORKER_DATABASE_URL` and requires a distinct login restricted to the dedicated `rinovyx_financial_worker` role. The ordinary app role cannot execute cross-tenant recovery.
+- The first exact-head historical-upgrade run exposed a stale expected migration count (119 expected, 120 actually applied). The CI assertion has been corrected to 120; validation of that correction and the full exact-head suite is pending.
 
-Still not implemented or verified: bank/PSP adapters, refund dispatch, provider unknown-outcome reconciliation, chargeback ingestion, outbox dispatch, governed objection resolution, statutory/partial-return policy, independent security/accounting review and provisioned private staging. The outbox is durable evidence/queueing, not a payment provider. No real money has moved.
+**Not yet accepted as operational:** the required positive PostgreSQL end-to-end fixture and deterministic worker-first/buyer-first race tests for the new timeout settlement path have not yet been demonstrated on the exact candidate. Bank transaction ingestion/attestation, refund dispatch, provider unknown-outcome reconciliation, chargeback ingestion, outbox dispatch, governed objection resolution, statutory/partial-return policy, independent security/accounting review and provisioned private staging also remain blockers. No live-money operation, production migration, merge or deployment is enabled.
 
 ## 1. Product contract
 
@@ -32,14 +34,13 @@ The V1 commercial flow is:
 
 ## 2. Current implementation facts and blockers
 
-Migration 108 currently provides an append-only, order-scoped financial event history and immutable deposit snapshots. It is not yet a complete double-entry accounting journal.
+Migration 108 provides the append-only, order-scoped financial event history and immutable deposit snapshots. Migration 121 adds the separate balanced double-entry journal; Migration 122 adds the restricted full-refund reversal path; Migration 124 updates the two independent recognition guards for the approved timeout rule.
 
-The current validator explicitly rejects `refund_initiated` after `platform_share_recognized`, because there is no commission-reversal lifecycle. Migration 116's deadline routine changes the workflow to `auto_confirmed` and appends an operational event; it does not post a financial settlement. Its financial guard still requires `buyer_confirmed`. The current worker polls the deadline function every 30 seconds.
+Migration 116's deadline routine still closes the ordinary response window operationally by moving the workflow to `auto_confirmed`. Migration 124 permits financial recognition only when that persisted state and its deadline are valid. The worker polls the deadline/recovery routines; successful database transitions and financial postings remain atomic.
 
 Therefore:
-- Do not relax the financial guard by itself.
-- Do not treat `auto_confirmed` as a buyer statement or bank observation.
-- Do not enable live-money settlement until posting, refund/reversal, reconciliation, dispute holds, and race tests are complete.
+- Do not treat `auto_confirmed` as a buyer statement, proof of actual receipt, or bank observation.
+- Do not enable live-money settlement until the positive PostgreSQL timeout fixture, pre-deadline rejection, timely objection, race serialization, duplicate retry, full-refund reversal, provider reconciliation and independent reviews pass.
 - Do not merge the child payment-attestation PR as-is: its explicit-attestation gate conflicts with the approved two-hour no-objection settlement rule. A buyer's direct-payment assertion is not bank verification and is not required for RINOVYX to settle its own deposit/commission obligation.
 
 ## 3. Accounting model: immutable, balanced journal
