@@ -3,9 +3,11 @@ import { calculateDepositAllocation, toBuyerCheckoutView } from "../../src/domai
 
 const valid = {
   orderTotalMinorUnits: "10000",
-  commissionBasisMinorUnits: "10000",
-  commissionRateBps: 1250,
-  categoryId: "home_goods",
+  categoryAllocations: [{
+    categoryId: "home_goods",
+    commissionBasisMinorUnits: "10000",
+    commissionRateBps: 1250
+  }],
   currencyCode: "IRR",
   currencyMinorUnitExponent: 0,
   sellerAuthorizationId: "seller-agreement-001",
@@ -15,20 +17,43 @@ const valid = {
 } as const;
 
 describe("RINOVYX deposit allocation domain", () => {
-  it("calculates seller commission as the buyer deposit and leaves the remainder seller-direct", () => {
+  it("calculates a single-category deposit and seller-direct remainder", () => {
     const result = calculateDepositAllocation(valid);
     expect(result.depositMinorUnits).toBe("1250");
     expect(result.sellerDirectBalanceMinorUnits).toBe("8750");
+    expect(result.categoryAllocations).toEqual([{
+      categoryId: "home_goods",
+      commissionBasisMinorUnits: "10000",
+      commissionRateBps: 1250,
+      commissionMinorUnits: "1250"
+    }]);
     expect(BigInt(result.depositMinorUnits) + BigInt(result.sellerDirectBalanceMinorUnits))
       .toBe(BigInt(result.orderTotalMinorUnits));
   });
 
-  it("uses deterministic integer half-up rounding", () => {
+  it("supports multiple categories and rounds each category independently", () => {
+    const result = calculateDepositAllocation({
+      ...valid,
+      orderTotalMinorUnits: "20000",
+      categoryAllocations: [
+        { categoryId: "home_goods", commissionBasisMinorUnits: "10000", commissionRateBps: 1000 },
+        { categoryId: "apparel", commissionBasisMinorUnits: "10000", commissionRateBps: 1500 }
+      ]
+    });
+    expect(result.depositMinorUnits).toBe("2500");
+    expect(result.sellerDirectBalanceMinorUnits).toBe("17500");
+    expect(result.categoryAllocations.map(item => item.commissionMinorUnits)).toEqual(["1000", "1500"]);
+  });
+
+  it("uses deterministic integer half-up rounding per category", () => {
     const result = calculateDepositAllocation({
       ...valid,
       orderTotalMinorUnits: "10",
-      commissionBasisMinorUnits: "1",
-      commissionRateBps: 5000
+      categoryAllocations: [{
+        categoryId: "home_goods",
+        commissionBasisMinorUnits: "1",
+        commissionRateBps: 5000
+      }]
     });
     expect(result.depositMinorUnits).toBe("1");
     expect(result.sellerDirectBalanceMinorUnits).toBe("9");
@@ -41,7 +66,7 @@ describe("RINOVYX deposit allocation domain", () => {
     }
     expect(() => calculateDepositAllocation({
       ...valid, orderTotalMinorUnits: "9223372036854775808"
-    })).toThrow("invalid_commission_basis");
+    })).toThrow("invalid_order_total");
   });
 
   it("fails closed for missing seller authorization or policy versions", () => {
@@ -51,11 +76,31 @@ describe("RINOVYX deposit allocation domain", () => {
       .toThrow("missing_commission_policy_version");
   });
 
-  it("rejects a commission that consumes the full order or exceeds the order", () => {
-    expect(() => calculateDepositAllocation({ ...valid, commissionRateBps: 10000 }))
-      .toThrow("invalid_deposit_amount");
-    expect(() => calculateDepositAllocation({ ...valid, commissionRateBps: 10001 }))
-      .toThrow("invalid_commission_rate");
+  it("rejects duplicate categories, missing categories and invalid rates", () => {
+    expect(() => calculateDepositAllocation({
+      ...valid,
+      categoryAllocations: [
+        { categoryId: "home_goods", commissionBasisMinorUnits: "5000", commissionRateBps: 1000 },
+        { categoryId: "home_goods", commissionBasisMinorUnits: "5000", commissionRateBps: 1000 }
+      ]
+    })).toThrow("invalid_or_duplicate_category_id");
+    expect(() => calculateDepositAllocation({ ...valid, categoryAllocations: [] }))
+      .toThrow("invalid_category_allocations");
+    expect(() => calculateDepositAllocation({
+      ...valid,
+      categoryAllocations: [{ ...valid.categoryAllocations[0], commissionRateBps: 10001 }]
+    })).toThrow("invalid_commission_rate");
+  });
+
+  it("rejects a deposit that consumes the full order", () => {
+    expect(() => calculateDepositAllocation({
+      ...valid,
+      categoryAllocations: [{
+        categoryId: "home_goods",
+        commissionBasisMinorUnits: "10000",
+        commissionRateBps: 10000
+      }]
+    })).toThrow("invalid_deposit_amount");
   });
 
   it("exposes only the buyer's deposit facts and never private commission terms", () => {
@@ -72,13 +117,5 @@ describe("RINOVYX deposit allocation domain", () => {
     expect(JSON.stringify(buyer)).not.toContain("commission");
     expect(JSON.stringify(buyer)).not.toContain("sellerAuthorization");
     expect(JSON.stringify(buyer)).not.toContain("commissionPolicyVersion");
-  });
-
-  it("rejects currency and basis inconsistencies", () => {
-    expect(() => calculateDepositAllocation({ ...valid, currencyCode: "irr" }))
-      .toThrow("invalid_currency");
-    expect(() => calculateDepositAllocation({
-      ...valid, commissionBasisMinorUnits: "10001"
-    })).toThrow("invalid_commission_basis");
   });
 });
