@@ -727,11 +727,15 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
           typeof item.productId !== "string" ||
           !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(item.productId) ||
           typeof item.quantity !== "number" || !Number.isSafeInteger(item.quantity) ||
-          item.quantity < 1 || item.quantity > 9999 || seen.has(item.productId)) {
+          item.quantity < 1 || item.quantity > 9999) {
         response.status(400).json({ error: "invalid_deposit_quote_items" }); return;
       }
-      seen.add(item.productId);
-      items.push({ productId: item.productId, quantity: item.quantity });
+      const normalizedProductId = item.productId.toLowerCase();
+      if (seen.has(normalizedProductId)) {
+        response.status(400).json({ error: "invalid_deposit_quote_items" }); return;
+      }
+      seen.add(normalizedProductId);
+      items.push({ productId: normalizedProductId, quantity: item.quantity });
     }
     void pool.query<{ quote: Record<string, unknown> }>(
       "SELECT public.rinovyx_quote_public_storefront_deposit($1, $2::jsonb) AS quote",
@@ -835,11 +839,15 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
           typeof item.productId !== "string" ||
           !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(item.productId) ||
           typeof item.quantity !== "number" || !Number.isSafeInteger(item.quantity) ||
-          item.quantity < 1 || item.quantity > 9999 || seenProducts.has(item.productId)) {
+          item.quantity < 1 || item.quantity > 9999) {
         response.status(400).json({ error: "invalid_order_intent_items" }); return;
       }
-      seenProducts.add(item.productId);
-      items.push({ productId: item.productId, quantity: item.quantity });
+      const normalizedProductId = item.productId.toLowerCase();
+      if (seenProducts.has(normalizedProductId)) {
+        response.status(400).json({ error: "invalid_order_intent_items" }); return;
+      }
+      seenProducts.add(normalizedProductId);
+      items.push({ productId: normalizedProductId, quantity: item.quantity });
     }
 
     if (typeof value.attributionProof !== "string" || !/^[A-Za-z0-9_-]{43}$/u.test(value.attributionProof)) {
