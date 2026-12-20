@@ -530,7 +530,7 @@ describe("RINOVYX Order API boundary", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
   });
 
-  it("disables the legacy seller payment attestation route in the buyer-deposit model", async () => {
+  it("disables the legacy seller payment attestation route in the buyer-paid service-fee model", async () => {
     const { pool, calls } = createSellerPaymentAttestationPool();
     const app = await appWithPool(pool);
     const response = await request(app)
