@@ -1177,7 +1177,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/cancel?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","لغو سفارش انجام نشد.","error");}
       }});
-      makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+" · مرحله ارسال: "+({not_started:"شروع نشده",preparing:"در حال آماده‌سازی",dispatched:"ارسال شده",completed:"تحویل تکمیل شده"}[fulfillment]||fulfillment)+(item.orderOrigin==="storefront"?" · درخواست از ویترین عمومی":"")),actions);
+      makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+" · مرحله ارسال: "+({not_started:"شروع نشده",preparing:"در حال آماده‌سازی",dispatched:"ارسال شده",completed:"تحویل تکمیل شده"}[fulfillment]||fulfillment)+(item.orderOrigin==="storefront"?" · درخواست از ویترین عمومی":""),actions);
     });
     const policyRates=$("commission-policy-rates");policyRates.textContent="";
     const categoryNames={home_kitchen:"خانه و آشپزخانه",bags_shoes:"کیف و کفش",apparel:"شلوار، پیراهن و پوشاک",cosmetics_personal_care:"لوازم پوستی و زیبایی"};
