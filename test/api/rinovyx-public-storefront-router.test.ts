@@ -104,7 +104,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("هر ویترین، یه کشف تازه");
     expect(response.text).toContain("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image");
     expect(response.text).toContain("product-image");
-    expect(response.text).toContain("خرید مستقیم از فروشنده");
+    expect(response.text).toContain("انتخاب برای خرید");
     expect(response.text).toContain("ثبت سفارش و بیعانه");
     expect(response.text).toContain("تنظیمات حریم خصوصی");
     expect(response.text).toContain("موافقت با تحلیل بازدید");
@@ -116,7 +116,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('name="address"');
     expect(response.text).toContain('name="postalCode"');
     expect(response.text).toContain("نشانی تحویل فقط برای هماهنگی همین سفارش");
-    expect(response.text).toContain("ثبت درخواست خرید");
+    expect(response.text).toContain("ثبت سفارش و بیعانه");
     expect(response.text).toContain("shareContactWithSeller");
     expect(response.text).toContain("فقط برای هماهنگی همین سفارش");
     expect(response.text).toContain("ایمیل و یادداشت‌های خصوصی اختیاری‌اند");
