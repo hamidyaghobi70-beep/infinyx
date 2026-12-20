@@ -121,6 +121,56 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   });
 
 
+  it("keeps accepted-order seller receiving snapshots forced to tenant RLS and immutable app grants", async () => {
+    const privileges = await adminPool.query<{
+      rls_enabled: boolean;
+      rls_forced: boolean;
+      can_select: boolean;
+      can_insert: boolean;
+      can_update: boolean;
+      can_delete: boolean;
+      can_read_instructions: boolean;
+    }>(
+      `SELECT relation.relrowsecurity AS rls_enabled,
+              relation.relforcerowsecurity AS rls_forced,
+              has_table_privilege('infinyx_app', relation.oid, 'SELECT') AS can_select,
+              has_table_privilege('infinyx_app', relation.oid, 'INSERT') AS can_insert,
+              has_table_privilege('infinyx_app', relation.oid, 'UPDATE') AS can_update,
+              has_table_privilege('infinyx_app', relation.oid, 'DELETE') AS can_delete,
+              has_function_privilege(
+                'infinyx_app',
+                'public.rinovyx_get_buyer_seller_receiving_instructions(bytea)',
+                'EXECUTE'
+              ) AS can_read_instructions
+         FROM pg_class relation
+        WHERE relation.oid = 'public.rinovyx_order_seller_receiving_snapshots'::regclass`
+    );
+    expect(privileges.rows).toEqual([{
+      rls_enabled: true,
+      rls_forced: true,
+      can_select: true,
+      can_insert: true,
+      can_update: false,
+      can_delete: false,
+      can_read_instructions: true
+    }]);
+
+    const policy = await adminPool.query<{
+      using_expression: string | null;
+      check_expression: string | null;
+    }>(
+      `SELECT qual AS using_expression, with_check AS check_expression
+         FROM pg_policies
+        WHERE schemaname = 'public'
+          AND tablename = 'rinovyx_order_seller_receiving_snapshots'
+          AND policyname = 'rinovyx_order_seller_receiving_snapshot_tenant_scope'`
+    );
+    expect(policy.rows).toHaveLength(1);
+    expect(policy.rows[0]!.using_expression).toContain("app.tenant_id");
+    expect(policy.rows[0]!.check_expression).toContain("app.tenant_id");
+  });
+
+
   it("uploads, verifies, replaces and serves private product images only through the tenant API", async () => {
     const productId = randomUUID();
     const imageOtherTenantId = `tenant-private-image-${randomUUID()}`;
