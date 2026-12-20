@@ -94,6 +94,71 @@ postgresDescribe("RINOVYX platform customer-case review PostgreSQL boundary", ()
     });
   });
 
+  it("returns an authorized read and commits its audit event atomically with the database function", async () => {
+    const actor = randomUUID();
+    const provisioner = randomUUID();
+    await admin.query("INSERT INTO public.users (id) VALUES ($1), ($2)", [actor, provisioner]);
+    await admin.query("INSERT INTO public.user_account_security (user_id) VALUES ($1), ($2)", [actor, provisioner]);
+    await admin.query(
+      "INSERT INTO public.platform_staff_accounts (user_id, created_by_user_id) VALUES ($1, $2)",
+      [actor, provisioner]
+    );
+    await admin.query(
+      "INSERT INTO public.platform_staff_role_assignments (user_id, role_key, assigned_by_user_id) VALUES ($1, 'platform_case_reviewer', $2)",
+      [actor, provisioner]
+    );
+
+    const rollbackCorrelation = randomUUID();
+    const client = await admin.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT set_config('app.user_id', $1, true)", [actor]);
+      await client.query("SET LOCAL ROLE infinyx_app");
+      const rolledBackRead = await client.query<{ result: { cases: unknown[] } }>(
+        "SELECT public.platform_list_customer_cases($1::uuid, 10, $2::uuid) AS result",
+        [actor, rollbackCorrelation]
+      );
+      expect(rolledBackRead.rows[0]?.result.cases).toEqual([]);
+      await client.query("ROLLBACK");
+    } finally {
+      client.release();
+    }
+
+    const rolledBackAudit = await admin.query(
+      "SELECT 1 FROM public.security_audit_events WHERE correlation_id = $1",
+      [rollbackCorrelation]
+    );
+    expect(rolledBackAudit.rowCount).toBe(0);
+
+    const committedCorrelation = randomUUID();
+    const committedClient = await admin.connect();
+    try {
+      await committedClient.query("BEGIN");
+      await committedClient.query("SELECT set_config('app.user_id', $1, true)", [actor]);
+      await committedClient.query("SET LOCAL ROLE infinyx_app");
+      const committedRead = await committedClient.query<{ result: { cases: unknown[] } }>(
+        "SELECT public.platform_list_customer_cases($1::uuid, 10, $2::uuid) AS result",
+        [actor, committedCorrelation]
+      );
+      expect(committedRead.rows[0]?.result.cases).toEqual([]);
+      await committedClient.query("COMMIT");
+    } finally {
+      committedClient.release();
+    }
+
+    const committedAudit = await admin.query<{
+      actor_user_id: string; resource_type: string; resource_id: string;
+    }>(
+      "SELECT actor_user_id::text, resource_type, resource_id FROM public.security_audit_events WHERE correlation_id = $1",
+      [committedCorrelation]
+    );
+    expect(committedAudit.rows).toEqual([{
+      actor_user_id: actor,
+      resource_type: "platform.customer_case.queue",
+      resource_id: "queue"
+    }]);
+  });
+
   it("rejects direct function execution without an active platform reviewer assignment", async () => {
     const actor = randomUUID();
     const client = await admin.connect();
