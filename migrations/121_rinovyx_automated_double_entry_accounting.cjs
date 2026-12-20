@@ -739,6 +739,7 @@ exports.up = pgm => pgm.sql(`
   $role$;
   ALTER ROLE rinovyx_financial_worker
     NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+  GRANT USAGE ON SCHEMA public TO rinovyx_financial_worker;
   GRANT EXECUTE ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer)
     TO rinovyx_financial_worker;
   GRANT EXECUTE ON FUNCTION public.rinovyx_release_financial_settlement_hold(text,uuid,text,text,text)
