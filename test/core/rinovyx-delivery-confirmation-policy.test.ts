@@ -13,8 +13,8 @@ describe("RINOVYX two-hour delivery confirmation policy", () => {
 
   it("calculates exactly two elapsed hours from the server notice timestamp", () => {
     expect(window.noticedAtEpochMs).toBe(noticedAt.getTime());
-    expect(new Date(window.deadlineAtEpochMs)EpochMs).toBe(new Date("2026-12-20T12:00:00.000Z").getTime());
-    expect(new Date(window.deadlineAtEpochMs)EpochMs - window.noticedAtEpochMs)
+    expect(window.deadlineAtEpochMs).toBe(new Date("2026-12-20T12:00:00.000Z").getTime());
+    expect(window.deadlineAtEpochMs - window.noticedAtEpochMs)
       .toBe(RINOVYX_BUYER_DELIVERY_RESPONSE_WINDOW_MS);
   });
 
@@ -29,7 +29,7 @@ describe("RINOVYX two-hour delivery confirmation policy", () => {
   it("accepts buyer confirmation strictly before the deadline", () => {
     expect(decideRinovyxDeliveryBuyerResponse({
       state: "awaiting_buyer", action: "confirm_receipt",
-      now: new Date("2026-12-20T11:59:59.999Z"), deadlineAt: new Date(new Date(window.deadlineAtEpochMs)EpochMs)
+      now: new Date("2026-12-20T11:59:59.999Z"), deadlineAt: new Date(window.deadlineAtEpochMs)
     })).toEqual({ kind: "buyer_confirmed", nextState: "buyer_confirmed" });
   });
 
