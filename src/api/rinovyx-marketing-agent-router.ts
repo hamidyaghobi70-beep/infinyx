@@ -603,7 +603,16 @@ export function createRinovyxMarketingAgentRouter(
           }, tx);
         }
       });
-      response.status(200).json({ draft });
+      // Expose only product-copy fields. Internal campaign intelligence, strategy,
+      // quality internals and attribution metadata are not part of the V1 assistant.
+      response.status(200).json({
+        draft: {
+          variants: draft.variants,
+          callToAction: draft.callToAction,
+          missingInformation: draft.missingInformation,
+          safetyNotes: draft.safetyNotes
+        }
+      });
     }).catch(error => fail(response, error));
   });
 
