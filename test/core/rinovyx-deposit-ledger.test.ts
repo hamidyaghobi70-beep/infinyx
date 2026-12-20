@@ -15,6 +15,7 @@ describe("RINOVYX append-only deposit ledger reducer", () => {
   it("keeps a verified deposit as a distinct balance until delivery and recognition", () => {
     const state = reduceRinovyxDepositLedger("o1", [verified]);
     expect(state.verifiedDepositMinorUnits).toBe("80000");
+    expect(state.depositVerifiedAt).toBe("2026-12-20T10:00:00.000Z");
     expect(state.recognizedPlatformShareMinorUnits).toBe("0");
     expect(state.deliveredAt).toBeNull();
     expect(state.buyerReceivedAt).toBeNull();
@@ -28,6 +29,13 @@ describe("RINOVYX append-only deposit ledger reducer", () => {
       { type: "platform_share_recognized", eventId: "e4", idempotencyKey: "i4", orderId: "o1", amountMinorUnits: "80000", occurredAt: "2026-12-20T11:01:00.000Z" }
     ];
     expect(reduceRinovyxDepositLedger("o1", events).recognizedPlatformShareMinorUnits).toBe("80000");
+  });
+
+  it("rejects delivery timestamped before independent deposit verification", () => {
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      verified,
+      { type: "order_delivered", eventId: "e2", idempotencyKey: "i2", orderId: "o1", occurredAt: "2026-12-20T09:59:59.000Z" }
+    ])).toThrow(new RinovyxDepositLedgerError("delivery_before_verified_deposit"));
   });
 
   it("does not recognize commission after delivery until the buyer confirms receipt", () => {
