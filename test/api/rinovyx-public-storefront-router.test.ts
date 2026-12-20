@@ -108,11 +108,11 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
     expect(response.text).toContain("storefront-direct-settlement-v1");
     expect(response.text).toContain("هیچ وجهی دریافت یا پردازش نمی‌کند");
-    expect(response.text).toContain("هزینه ارسال با خریدار است");
-    expect(response.text).toContain("مبلغ کالا را هنگام تحویل گرفتن محصول، مستقیم به فروشنده می‌پردازید");
-    expect(response.text).toContain("اگر فروشنده تحویل حضوری داشته باشد");
-    expect(response.text).toContain("شرایط تحویل را پیش از ارسال");
-    expect(response.text).toContain("پرداخت فقط هنگام تحویل و مستقیم به فروشنده انجام می‌شود");
+    expect(response.text).toContain("هیچ روش پرداخت یا تحویلی از طرف RINOVYX تحمیل نمی‌شود");
+    expect(response.text).toContain("روش و زمان پرداخت و شیوه تحویل مستقیماً با فروشنده توافق می‌کنید");
+    expect(response.text).toContain("اگر فروشنده دریافت حضوری را ارائه کند");
+    expect(response.text).toContain("شرایط نهایی شامل مبلغ کالا، هزینه‌های احتمالی، روش و زمان پرداخت");
+    expect(response.text).toContain("پرداخت کالا مستقیماً به فروشنده انجام می‌شود");
   });
 
   it("HTML-escapes seller-controlled storefront and product content before rendering", async () => {
