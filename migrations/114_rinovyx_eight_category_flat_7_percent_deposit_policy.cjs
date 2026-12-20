@@ -40,7 +40,6 @@ exports.up = pgm => {
     SET category_code = CASE
       WHEN category_code = 'apparel' THEN 'apparel_bags_shoes'
       WHEN category_code = 'bags_shoes' THEN 'apparel_bags_shoes'
-      WHEN category_code = 'decor_handicrafts_art' THEN 'handicrafts_art'
       WHEN category_code = 'cosmetics_personal_care' THEN 'beauty_personal_care'
       WHEN category_code = 'home_kitchen' THEN 'home_kitchen_decor'
       WHEN category_code = 'food_home_made' THEN 'food_grocery'
@@ -48,7 +47,7 @@ exports.up = pgm => {
       ELSE category_code
     END
     WHERE category_code IN (
-      'apparel', 'bags_shoes', 'decor_handicrafts_art', 'cosmetics_personal_care',
+      'apparel', 'bags_shoes', 'cosmetics_personal_care',
       'home_kitchen', 'food_home_made', 'books_stationery_cultural'
     );
 
