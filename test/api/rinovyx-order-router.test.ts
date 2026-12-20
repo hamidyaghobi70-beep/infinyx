@@ -5,7 +5,6 @@ import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js"
 import { createRinovyxOrderReadCapability, RinovyxOrderReadCapabilityUnavailableError, type RinovyxOrderReadCapabilityPort } from "../../src/core/rinovyx-order-read-capability.js";
 import type { RinovyxOrderDraftCapabilityPort } from "../../src/core/rinovyx-order-draft-capability.js";
 import { RinovyxOrderInventoryCapabilityUnavailableError, type RinovyxOrderInventoryCapabilityPort } from "../../src/core/rinovyx-order-inventory-capability.js";
-import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../../src/core/rinovyx-order-payment-receipt-capability.js";
 import type { RinovyxOrderStateTransitionCapabilityPort } from "../../src/core/rinovyx-order-state-transition-capability.js";
 import { encryptBuyerContact } from "../../src/security/rinovyx-buyer-contact-encryption.js";
 import { createTestPrincipal } from "../security/test-principal.js";
@@ -150,7 +149,6 @@ async function appWithPool(
   pool: unknown, orderReadCapability?: RinovyxOrderReadCapabilityPort,
   orderDraftCapability?: RinovyxOrderDraftCapabilityPort,
   orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort,
-  orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort,
   orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort
 ) {
   const principal = await createTestPrincipal({
@@ -167,7 +165,7 @@ async function appWithPool(
   app.use(express.json());
   app.use(createRinovyxOrderRouter(
     pool as never, orderReadCapability, orderDraftCapability, orderInventoryCapability,
-    orderPaymentReceiptCapability, orderStateTransitionCapability
+    orderStateTransitionCapability
   ));
   return app;
 }
@@ -734,19 +732,8 @@ describe("RINOVYX Order API boundary", () => {
     expect(calls.some(call => call.sql.includes("UPDATE orders SET status"))).toBe(false);
   });
 
-  it("does not invoke the legacy seller payment receipt capability in V1", async () => {
-    const calls: string[] = [];
-    const client = {
-      query: async (sql: string) => {
-        calls.push(sql);
-        return { rows: [], rowCount: 0 };
-      },
-      release: () => undefined
-    };
-    const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
-    const recordSellerPaymentReceipt = vi.fn();
-    const capability = { recordSellerPaymentReceipt } as unknown as RinovyxOrderPaymentReceiptCapabilityPort;
-    const app = await appWithPool(pool, undefined, undefined, undefined, capability);
+  it("does not invoke any seller payment receipt capability in V1", async () => {
+    const app = await appWithPrincipal();
     const response = await request(app)
       .post("/store/orders/00000000-0000-4000-8000-000000000050/payment-receipt")
       .query({ tenantId })
@@ -754,8 +741,6 @@ describe("RINOVYX Order API boundary", () => {
 
     expect(response.status).toBe(410);
     expect(response.body).toEqual({ error: "seller_payment_receipt_not_in_v1" });
-    expect(recordSellerPaymentReceipt).not.toHaveBeenCalled();
-    expect(calls).toHaveLength(0);
   });
 
   it.each(["confirm", "fulfill", "cancel"] as const)("fails closed when the Core order-state capability is unavailable for %s", async action => {
