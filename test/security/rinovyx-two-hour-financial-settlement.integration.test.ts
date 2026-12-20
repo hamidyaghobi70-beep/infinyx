@@ -30,6 +30,9 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     const sellerUserId = randomUUID();
     const customerId = randomUUID();
     const productId = randomUUID();
+    const linkId = randomUUID();
+    const linkCode = randomBytes(8).toString("hex").toUpperCase();
+    const attributionProofDigest = randomBytes(32).toString("hex");
     const orderId = randomUUID();
     const orderItemId = randomUUID();
     const financialSnapshotId = randomUUID();
@@ -67,7 +70,11 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
          VALUES ($1, $2, $3::uuid, 'owner', 'active')`,
         [tenantId, sellerUserId, sellerUserId]
       );
+      await seed.query("INSERT INTO public.rinovyx_growth_links (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id) VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid)", [linkId, tenantId, linkCode, sellerUserId]);
+      const proof = await seed.query<{ issued: boolean }>("SELECT public.rinovyx_issue_storefront_attribution_proof($1, $2, $3) AS issued", [storeSlug, linkCode, attributionProofDigest]);
+      if (proof.rows[0]?.issued !== true) throw new Error("Could not issue the trusted seller-social attribution proof for the timeout fixture.");
       await seed.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+
       await seed.query("SELECT set_config('app.user_id', $1, true)", [sellerUserId]);
 
       await seed.query(
@@ -113,6 +120,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
                  'apparel_bags_shoes', 'active', 5)`,
         [productId, tenantId, `sku-${randomUUID().slice(0, 8)}`, productTotalMinorUnits]
       );
+      await seed.query("SELECT set_config('app.rinovyx_attribution_proof_digest', $1, true)", [attributionProofDigest]);
       await seed.query(
         `INSERT INTO public.orders
            (order_id, tenant_id, customer_id, status, currency_code,
@@ -122,6 +130,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
                  'storefront', 'storefront-deposit-v1', clock_timestamp())`,
         [orderId, tenantId, customerId, productTotalMinorUnits]
       );
+      await seed.query("SELECT set_config('app.rinovyx_attribution_proof_digest', '', true)");
       await seed.query(
         `INSERT INTO public.order_items
            (order_item_id, tenant_id, order_id, product_id, product_name_snapshot,
