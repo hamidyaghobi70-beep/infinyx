@@ -41,6 +41,18 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).toContain("color:#08090a!important");
   });
 
+  it("serves marketplace client code that preserves discovered shops across paginated results", async () => {
+    const response = await request(app).get("/marketplace.js");
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("javascript");
+    expect(() => new Script(response.text)).not.toThrow();
+    expect(response.text).toContain("var total=0,renderedStores=new Set()");
+    expect(response.text).toContain("shops.replaceChildren();");
+    expect(response.text).toContain("renderedStores.clear();");
+    expect(response.text).toContain("!renderedStores.has(item.storeSlug)");
+    expect(response.text).toContain("if(!append&&renderedStores.size===0)");
+  });
+
   it("serves accessible grouped seller navigation and valid JavaScript", async () => {
     const response = await request(app).get("/rinovyx-seller-navigation.js");
     expect(response.status).toBe(200);
