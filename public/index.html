@@ -1174,7 +1174,14 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           await loadDashboard(selectedTenantId);
           const deadline=typeof result.deadlineAt==="string"?new Date(result.deadlineAt):null;
           setFormStatus("order-status",deadline&&!Number.isNaN(deadline.getTime())?"اعلام تحویل ثبت شد؛ مهلت پاسخ خریدار تا "+deadline.toLocaleString("fa-IR")+" است.":"اعلام تحویل ثبت شد؛ مهلت پاسخ خریدار دو ساعت است.","success");
-        }catch{setFormStatus("order-status","ثبت اعلام تحویل انجام نشد؛ وضعیت سفارش و دسترسی را بررسی کنید.","error");}
+        }catch(error){
+          if(error&&error.message==="delivery_notice_already_recorded"){
+            try{await loadDashboard(selectedTenantId);setFormStatus("order-status","اعلام تحویل قبلاً ثبت شده؛ وضعیت سفارش به‌روز شد.","success");}
+            catch{setFormStatus("order-status","اعلام تحویل قبلاً ثبت شده است؛ برای دیدن آخرین وضعیت، سفارش‌ها را تازه‌سازی کنید.","success");}
+            return;
+          }
+          setFormStatus("order-status","ثبت اعلام تحویل انجام نشد؛ وضعیت سفارش و دسترسی را بررسی کنید.","error");
+        }
       }});
       if(canReadOrders && item.orderOrigin==="storefront")actions.push({label:"پرونده‌های خریدار",run:async()=>{await loadOrderCases(item.orderId);}});
       if(hasSelectedCapability("canReadBuyerContact") && item.orderOrigin==="storefront")actions.push({label:"اطلاعات ارسال",run:async()=>{await loadOrderShippingDetails(item.orderId);}});
