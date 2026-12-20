@@ -1091,7 +1091,7 @@ try {
     await test.context.close();
   }
 
-  // Seller assistant send access follows the explicit read capability, not broad role labels.
+  // Assistant send controls follow explicit workspace capabilities, not broad role labels.
   {
     const manager = await newPage({ status: 200, body: { workspaces: [
       { tenantId: "tenant-manager", name: "فروشگاه مدیر", role: "manager" }
@@ -1105,6 +1105,8 @@ try {
     assert.equal(await manager.page.locator("#followup-list").getByRole("button").count(), 0);
     assert.equal(await manager.page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).count(), 1);
     assert.equal(await manager.page.locator("#seller-assistant-send").isDisabled(), false);
+    assert.equal(await manager.page.locator("#rina-chat-send").isDisabled(), false);
+    assert.equal(await manager.page.locator("#sales-suggest-button").count(), 0);
     await manager.context.close();
 
     const editor = await newPage({ status: 200, body: { workspaces: [
@@ -1118,8 +1120,18 @@ try {
     await editor.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.equal(await editor.page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).count(), 1);
     assert.equal(await editor.page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).count(), 0);
-    assert.equal(await editor.page.locator("#seller-assistant-send").isDisabled(), true);
+    assert.equal(await editor.page.locator("#seller-assistant-send").isDisabled(), false);
+    assert.equal(await editor.page.locator("#rina-chat-send").isDisabled(), false);
     await editor.context.close();
+
+    const restricted = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-restricted", name: "فروشگاه محدود", role: "manager", capabilities: { canReadMarketing: false, canManageMarketing: false } }
+    ] } });
+    await restricted.page.goto(origin);
+    await restricted.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    assert.equal(await restricted.page.locator("#seller-assistant-send").isDisabled(), true);
+    assert.equal(await restricted.page.locator("#rina-chat-send").isDisabled(), true);
+    await restricted.context.close();
   }
 
   // Ario and Rina companion chat uses the authenticated session bootstrap, CSRF, and safe text rendering.
