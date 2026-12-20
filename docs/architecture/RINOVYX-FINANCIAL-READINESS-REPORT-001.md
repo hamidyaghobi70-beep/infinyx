@@ -1,3 +1,5 @@
+> **HISTORICAL READINESS SNAPSHOT — POLICY BASELINE SUPERSEDED FOR CURRENT V1 (2026-12-20).** This report records an earlier source audit, including campaign-attributed commission, subscription and 24-hour enforcement assumptions. Its technical observations may remain useful as historical evidence, but its commercial-policy conclusions must not override the current founder-approved flat 7% refundable-deposit model, 2-hour delivery objection window and commission-only V1 launch. See the current-model contract and canonical decision register before implementing any item.
+
 # RINOVYX Financial Readiness Report
 **ID:** RINOVYX-FIN-READINESS-001 | **Revision:** R0.1.0 | **Status:** DRAFT — EVIDENCE-BASED — RELEASE HOLD
 **Scope:** Subscription, AI usage/cost, commission, payment, ledger integrity, tenant isolation and operational recovery.
