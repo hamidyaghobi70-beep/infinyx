@@ -1,3 +1,5 @@
+> **ARCHIVED / SUPERSEDED FOR THE CURRENT V1 MODEL (2026-12-20).** This audit describes the 2026-12-19 direct-settlement / seller-reported-sale model and its then-current assumptions. Do not use it as the operative V1 contract. The current model is defined by `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md` and `docs/audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md`. In particular, the current 50-product default / reviewed path up to 100, flat 7% buyer-paid refundable deposit, 2-hour buyer objection window, eight categories and three assistants supersede conflicting statements below. This file is retained as historical audit evidence only.
+
 # RINOVYX V1 — Scope Inventory and Version Boundary
 
 - Repository: `hamidyaghobi70-beep/infinyx`
