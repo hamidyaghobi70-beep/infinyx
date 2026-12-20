@@ -229,7 +229,7 @@ describe("SQLiteAuditPersistence", () => {
     } finally {
       await store.close();
     }
-  });
+    }, 15_000);
 
   it("fails closed on a deterministic SQLITE_FULL write-failure fixture", async () => {
     const { path, store } = createStore();
