@@ -12,7 +12,6 @@ import {
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
-import { getCurrencyMetadata } from "../money/iso4217.js";
 import { getActiveProductLimit } from "../subscriptions/product-capacity.js";
 import { isValidRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
@@ -421,7 +420,7 @@ export function createRinovyxStoreRouter(
 
     const allowed = new Set([
       "name", "businessDescription", "publicBusinessEmail",
-      "publicBusinessPhone", "websiteUrl", "timezone", "currencyCode"
+      "publicBusinessPhone", "websiteUrl", "timezone"
     ]);
     const keys = Object.keys(body);
     if (keys.length === 0 || keys.some(key => !allowed.has(key))) {
@@ -474,20 +473,6 @@ export function createRinovyxStoreRouter(
           return;
         }
         updates.push({ column: "timezone", value });
-      } else if (key === "currencyCode") {
-        const value = optionalText(raw, 3);
-        if (value === undefined || value === null) {
-          response.status(400).json({ error: "invalid_store_currency" });
-          return;
-        }
-        try {
-          const currency = getCurrencyMetadata(value.toUpperCase());
-          updates.push({ column: "currency_code", value: currency.code });
-          updates.push({ column: "currency_minor_unit_exponent", value: currency.minorUnitExponent });
-        } catch {
-          response.status(400).json({ error: "invalid_store_currency" });
-          return;
-        }
       }
     }
 
