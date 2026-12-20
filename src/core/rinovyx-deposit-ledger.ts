@@ -1,3 +1,9 @@
+/**
+ * Legacy deposit event names are retained for database compatibility. Under the
+ * current V1 decision these events track the buyer-paid RINOVYX order-service fee;
+ * the platform-share recognition event represents RINOVYX service-fee revenue,
+ * not a set-off against a seller commission.
+ */
 export type RinovyxDepositLedgerEvent =
   | {
       readonly type: "deposit_verified";
