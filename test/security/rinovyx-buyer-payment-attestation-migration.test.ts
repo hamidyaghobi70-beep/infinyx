@@ -22,6 +22,8 @@ describe("RINOVYX buyer direct-remainder payment attestation migration 121", () 
     expect(sql).toContain("unique (tenant_id, order_id)");
     expect(sql).toContain("unique (tenant_id, idempotency_key)");
     expect(sql).toContain("octet_length(token_hash) = 32");
+    expect(sql).toContain("attested_amount_minor_units bigint not null check (attested_amount_minor_units > 0)");
+    expect(sql).toContain("snapshot.seller_remaining_minor_units");
   });
 
   it("forces tenant RLS and keeps attestation rows inaccessible to the application role", () => {
