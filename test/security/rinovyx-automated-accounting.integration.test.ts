@@ -78,11 +78,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
         can_insert: false,
         can_delete: false
       });
-      if (row.table_name === "rinovyx_financial_outbox") {
-        expect(row.can_update).toBe(true);
-      } else {
-        expect(row.can_update).toBe(false);
-      }
+      expect(row.can_update).toBe(false);
     }
   });
 
