@@ -24,9 +24,21 @@ exports.up = pgm => {
          OR to_regclass('public.platform_staff_accounts') IS NULL
          OR to_regclass('public.platform_staff_role_assignments') IS NULL
          OR to_regclass('public.platform_role_permissions') IS NULL
+         OR to_regclass('public.platform_roles') IS NULL
          OR to_regclass('public.user_account_security') IS NULL
-         OR to_regclass('public.security_audit_events') IS NULL THEN
+         OR to_regclass('public.security_audit_events') IS NULL
+         OR to_regprocedure('public.platform_record_authorization_denial(uuid,text,text)') IS NULL THEN
         RAISE EXCEPTION 'Required RINOVYX deposit, platform authorization, or audit foundation is missing';
+      END IF;
+      IF (
+        SELECT count(*) FROM public.platform_roles
+         WHERE role_key IN (
+           'platform_finance_viewer',
+           'platform_finance_verifier',
+           'platform_finance_reviewer'
+         )
+      ) <> 3 THEN
+        RAISE EXCEPTION 'Expected finance platform roles are missing; refusing to install notifications without recipients';
       END IF;
     END;
     $preflight$;
