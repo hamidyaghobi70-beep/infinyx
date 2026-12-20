@@ -19,10 +19,10 @@ afterEach(() => {
 
 describe("RINOVYX seller receiving details encryption", () => {
   it("normalizes Persian and Arabic digits and validates Iranian identifiers", () => {
-    expect(normalizeIranianBankIdentifier("۶۰۳۷-۹۹۳۰ ۹۲۴۸۲۶۵")).toBe("6037999309248265");
+    expect(normalizeIranianBankIdentifier("۶۰۳۷-۹۹۹۳ ۰۹۲۴۸۲۶۵")).toBe("6037999309248265");
     expect(isValidIranianCardNumber("6037999309248265")).toBe(true);
     expect(isValidIranianCardNumber("0000000000000000")).toBe(false);
-    expect(isValidIranianIban("IR17017000000000000000000000")).toBe(true);
+    expect(isValidIranianIban("IR060170000000000000000000")).toBe(true);
     expect(isValidIranianIban("IR000000000000000000000000")).toBe(false);
   });
 
@@ -35,11 +35,11 @@ describe("RINOVYX seller receiving details encryption", () => {
     }).accountHolderName).toBe("Seller Name");
     expect(normalizeAndValidateSellerReceivingDetails({
       method: "iban_transfer", accountHolderName: "Seller Name", cardNumber: null,
-      iban: "IR17017000000000000000000000"
-    }).iban).toBe("IR17017000000000000000000000");
+      iban: "IR060170000000000000000000"
+    }).iban).toBe("IR060170000000000000000000");
     expect(() => normalizeAndValidateSellerReceivingDetails({
       method: "card_to_card", accountHolderName: "Seller", cardNumber: "6037999309248265",
-      iban: "IR17017000000000000000000000"
+      iban: "IR060170000000000000000000"
     })).toThrow();
   });
 
