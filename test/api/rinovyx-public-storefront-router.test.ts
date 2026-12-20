@@ -140,6 +140,12 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("ثبت سفارش و بیعانه");
     expect(response.text).toContain("/api/public/storefront/deposit-quote");
     expect(response.text).toContain('id="deposit-quote"');
+    expect(response.text).toContain('id="delivery-response-panel"');
+    expect(response.text).toContain('id="delivery-response-token"');
+    expect(response.text).toContain('/api/public/storefront/orders/delivery-response');
+    expect(response.text).toContain('submitDeliveryResponse("confirm_receipt")');
+    expect(response.text).toContain('submitDeliveryResponse("object_delivery")');
+    expect(response.text).toContain('activeDeliveryToken=result.data.deliveryConfirmationToken');
     expect(response.text).toContain("بیعانه ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست.");
     expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید.");
     expect(response.text).toContain("خریدار از زمان ثبت معتبر آن ۲ ساعت فرصت دارد دریافت را تأیید یا اعتراض ثبت کند.");
