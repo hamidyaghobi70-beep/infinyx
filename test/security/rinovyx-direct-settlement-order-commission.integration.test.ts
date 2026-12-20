@@ -312,6 +312,7 @@ postgresDescribe("RINOVYX V1 deposit order PostgreSQL acceptance", () => {
       buyer_notes: string | null;
       buyer_name_ciphertext: string;
       buyer_phone_ciphertext: string | null;
+      shipping_consent_at: Date | string | null;
       customer_name: string;
       customer_email: string | null;
       customer_phone: string | null;
@@ -319,6 +320,7 @@ postgresDescribe("RINOVYX V1 deposit order PostgreSQL acceptance", () => {
       `SELECT private_contact.buyer_name, private_contact.buyer_email,
               private_contact.buyer_phone, private_contact.buyer_notes,
               private_contact.buyer_name_ciphertext, private_contact.buyer_phone_ciphertext,
+              orders.buyer_shipping_details_shared_at AS shipping_consent_at,
               customer.name AS customer_name, customer.email AS customer_email,
               customer.phone AS customer_phone
          FROM orders
@@ -342,6 +344,7 @@ postgresDescribe("RINOVYX V1 deposit order PostgreSQL acceptance", () => {
     expect(storedContact.rows[0]!.buyer_name_ciphertext).toMatch(/^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$/u);
     expect(storedContact.rows[0]!.buyer_name_ciphertext).not.toContain("Synthetic Buyer");
     expect(storedContact.rows[0]!.buyer_phone_ciphertext).toMatch(/^v1[.]/u);
+    expect(storedContact.rows[0]!.shipping_consent_at).not.toBeNull();
 
     const sellerContactBeforeConfirmation = await request(app)
       .get(`/store/orders/${orderId}/buyer-contact`)
