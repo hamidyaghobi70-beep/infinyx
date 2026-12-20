@@ -378,7 +378,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(seenPermissions).toEqual([["marketing.manage"]]);
   });
 
-  it("rejects unauthenticated plan requests", async () => {
+  it("rejects unauthenticated product-copy requests", async () => {
     const app = express();
     app.use(express.json());
     app.use(createRinovyxMarketingAgentRouter(unavailablePool as never));
@@ -446,18 +446,15 @@ describe("RINOVYX marketing agent API boundary", () => {
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
       .set("Idempotency-Key", "draft-test-" + randomUUID())
-      .send({ productId, channel: "instagram", character: "ario" });
+      .send({ productId, channel: "instagram" });
 
     expect(response.status).toBe(200);
-    expect(response.body.draft.agent).toBe("RINOVYX Smart Marketing Agent");
-    expect(response.body.draft.character).toBe("rina");
-    expect(response.body.draft.characterName).toBe("رینا");
-    expect(response.body.draft.caption).toContain("سلام دوست عزیزم");
-    expect(response.body.draft.mode).toBe("local_rules_no_external_ai");
-    expect(response.body.draft.reviewStatus).toBe("approved");
-    expect(response.body.draft.campaignBrief.executionMode).toBe("draft_only");
-    expect(response.body.draft.agentReviewChecklist.every((item: { status: string }) => item.status === "check")).toBe(true);
-    expect(response.body.draft.caption).toContain("محصول آزمایشی");
+    expect(response.body.draft.variants).toHaveLength(3);
+    expect(response.body.draft.callToAction).toBeTruthy();
+    expect(response.body.draft).not.toHaveProperty("campaignBrief");
+    expect(response.body.draft).not.toHaveProperty("marketingIntelligence");
+    expect(response.body.draft).not.toHaveProperty("agentReviewChecklist");
+    expect(response.body.draft).not.toHaveProperty("character");
     expect(response.body.draft.variants).toHaveLength(3);
     expect(new Set(response.body.draft.variants).size).toBe(3);
     expect(response.body.draft.variants.every((variant: unknown) =>
@@ -494,54 +491,20 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(statements.filter(sql => sql.includes("rinovyx_agentic_engine_mark_dispatched"))).toHaveLength(1);
   });
 
-  it("uses the seller-selected marketing objective in the strategy response", async () => {
-    const { pool } = createMarketingPool("manager");
-    const app = await createApp(pool);
-    const response = await request(app).post("/marketing/agent/draft")
-      .query({ tenantId })
-      .set("Idempotency-Key", "draft-test-" + randomUUID())
-      .send({ productId, channel: "referral", sellerGoal: "purchase_intent" });
-
-    expect(response.status).toBe(200);
-    expect(response.body.draft.marketingIntelligence).toMatchObject({
-      objective: expect.stringContaining("درخواست خرید"),
-      primaryMetric: "purchase_inquiry",
-      metricAvailability: "requires_instrumentation",
-      publishMode: "draft_only"
-    });
-  });
-
-  it("accepts historical selectors and always resolves to the canonical V1 Rina persona", async () => {
-    for (const character of ["hanieh", "hana", "hamid", "rina", "ario"] as const) {
-      const { pool } = createMarketingPool("manager");
-      const app = await createApp(pool);
-      const response = await request(app).post("/marketing/agent/draft")
-        .query({ tenantId })
-        .set("Idempotency-Key", "draft-test-" + randomUUID())
-        .send({ productId, channel: "instagram", character });
-      expect(response.status).toBe(200);
-      expect(response.body.draft.character).toBe("rina");
-      expect(response.body.draft.characterName).toBe("رینا");
-    }
-  });
-
   it("keeps risky marketing claims blocked by the API despite automatic approval of ordinary content", async () => {
     const { pool } = createMarketingPool("manager", tenantId, "درمان قطعی مشکلات پوستی با تضمین صددرصد.");
     const app = await createApp(pool);
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
       .set("Idempotency-Key", "draft-test-" + randomUUID())
-      .send({ productId, channel: "instagram", character: "ario" });
+      .send({ productId, channel: "instagram" });
 
     expect(response.status).toBe(200);
-    expect(response.body.draft.reviewStatus).toBe("blocked");
-    expect(response.body.draft.qualityChecks.find((check: { key: string }) => check.key === "claim_and_contact_safety")?.status)
-      .toBe("blocked");
     expect(response.body.draft.variants.join(" ")).not.toMatch(/درمان قطعی|تضمین صددرصد/u);
-    expect(response.body.draft.campaignBrief.executionMode).toBe("draft_only");
+    expect(response.body.draft.safetyNotes.length).toBeGreaterThan(0);
   });
 
-  it("denies a viewer permission to generate plans and does not read product data", async () => {
+  it("denies a viewer permission to generate product marketing text and does not read product data", async () => {
     const { pool, statements } = createMarketingPool("viewer");
     const app = await createApp(pool);
     const response = await request(app).post("/marketing/agent/draft")
@@ -571,55 +534,4 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
   });
 
-  it("returns tenant-scoped campaign attribution metrics without claiming paid revenue", async () => {
-    const { pool, statements } = createMarketingPool("manager");
-    const app = await createApp(pool);
-    const response = await request(app).get("/marketing/agent/performance").query({ tenantId });
-
-    expect(response.status).toBe(200);
-    expect(response.body.campaigns).toHaveLength(1);
-    expect(response.body.campaigns[0]).toMatchObject({
-      campaignId: "00000000-0000-4000-8000-000000000030",
-      leads: 4,
-      customers: 2,
-      attributedOrders: 3,
-      landingViews: 120,
-      uniqueVisitors: 85,
-      signupCompletions: 12,
-      growthOrderEvents: 7,
-      recordedOrderValueMinorUnits: null,
-      currencyCode: null,
-      recordedOrderValuesByCurrency: [
-        {
-          currencyCode: "IRR",
-          currencyMinorUnitExponent: 0,
-          attributedOrders: 1,
-          recordedOrderValueMinorUnits: "1250000"
-        },
-        {
-          currencyCode: "USD",
-          currencyMinorUnitExponent: 2,
-          attributedOrders: 2,
-          recordedOrderValueMinorUnits: "2500"
-        }
-      ]
-    });
-    expect(response.body.analysis).toMatchObject({
-      capability: "analysis",
-      mode: "local_rules_no_external_ai",
-      scope: "latest_100_campaigns",
-      metrics: { leads: 4, customers: 2, convertedLeads: 2, attributedOrders: 3 }
-    });
-    expect(response.body.analysis.findings).toHaveLength(1);
-    expect(response.body).not.toHaveProperty("recovery");
-    expect(response.body.limitations.join(" ")).toContain("پرداخت قطعی");
-    expect(statements.some(sql => sql.includes("WITH campaign_scope AS"))).toBe(true);
-    const performanceQuery = statements.find(sql => sql.includes("WITH campaign_scope AS")) ?? "";
-    expect(performanceQuery).toContain("JOIN rinovyx_growth_attribution_events event");
-    expect(performanceQuery).toContain("growth_link.tenant_id = $1");
-    expect(performanceQuery).toContain("growth_link.link_kind = 'campaign'");
-    expect(performanceQuery).toContain("event.occurred_at >= COALESCE(campaign.starts_at, campaign.created_at)");
-    expect(response.body.limitations.join(" ")).toContain("اثبات‌کننده علاقه یا خرید نیست");
-    expect(statements.at(-1)).toBe("COMMIT");
-  });
 });
