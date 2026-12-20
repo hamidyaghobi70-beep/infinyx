@@ -250,6 +250,25 @@ describe("RINOVYX seller fulfilment API", () => {
     expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
   });
 
+  it("maps an already-recorded delivery notice to a recoverable conflict", async () => {
+    const { pool } = createFulfillmentPool();
+    const recordDeliveryNotice = vi.fn(async () => ({
+      status: "notice_already_recorded" as const,
+      replayed: true,
+      noticeAt: "2026-12-20T18:00:00.000Z",
+      deadlineAt: "2026-12-20T20:00:00.000Z"
+    }));
+    const capability = { recordDeliveryNotice } as unknown as RinovyxOrderFulfillmentCapabilityPort;
+    const app = await authenticatedApp(pool, undefined, capability);
+    const response = await request(app)
+      .post("/store/orders/00000000-0000-4000-8000-000000000050/delivery-notice")
+      .query({ tenantId: "tenant-a" })
+      .send({ idempotencyKey: "delivery-notice-key-0002" });
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "delivery_notice_already_recorded" });
+    expect(recordDeliveryNotice).toHaveBeenCalledOnce();
+  });
+
   it("fails closed when the lifecycle-owned Core capability is unavailable for a delivery notice", async () => {
     const { pool, calls } = createFulfillmentPool();
     const app = await authenticatedApp(pool);
