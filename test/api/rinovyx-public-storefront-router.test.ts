@@ -344,9 +344,9 @@ describe("RINOVYX public storefront host routing", () => {
         productName: "Product",
         quantity: 1,
         lineTotalMinorUnits: 1000000,
-        rateBps: 800,
+        rateBps: 700,
         depositMinorUnits: 70000,
-        sellerRemainingMinorUnits: 920000
+        sellerRemainingMinorUnits: 930000
       }]
     };
     const query = vi.fn().mockResolvedValue({ rows: [{ quote }] });
