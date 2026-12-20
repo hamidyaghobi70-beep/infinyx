@@ -705,7 +705,14 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       }
       if (!outcome || typeof outcome !== "object" ||
           typeof (outcome as Record<string, unknown>).orderId !== "string" ||
-          typeof (outcome as Record<string, unknown>).replayed !== "boolean") {
+          typeof (outcome as Record<string, unknown>).replayed !== "boolean" ||
+          !Number.isSafeInteger((outcome as Record<string, unknown>).productTotalMinorUnits) ||
+          !Number.isSafeInteger((outcome as Record<string, unknown>).depositMinorUnits) ||
+          !Number.isSafeInteger((outcome as Record<string, unknown>).sellerRemainingMinorUnits) ||
+          typeof (outcome as Record<string, unknown>).currencyCode !== "string" ||
+          !Number.isSafeInteger((outcome as Record<string, unknown>).currencyMinorUnitExponent) ||
+          typeof (outcome as Record<string, unknown>).ratePolicyVersion !== "string" ||
+          !Array.isArray((outcome as Record<string, unknown>).depositLines)) {
         if (process.env.NODE_ENV === "test") {
           console.error("RINOVYX order-intent returned an invalid database result", {
             rowCount: result.rowCount, rawOutcome
@@ -713,7 +720,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         }
         response.status(503).json({ error: "order_intent_unavailable" }); return;
       }
-      const orderOutcome = outcome as { orderId: string; replayed: boolean; productTotalMinorUnits?: number; depositMinorUnits?: number; sellerRemainingMinorUnits?: number; currencyCode?: string; currencyMinorUnitExponent?: number; ratePolicyVersion?: string; depositLines?: unknown[] };
+      const orderOutcome = outcome as { orderId: string; replayed: boolean; productTotalMinorUnits: number; depositMinorUnits: number; sellerRemainingMinorUnits: number; currencyCode: string; currencyMinorUnitExponent: number; ratePolicyVersion: string; depositLines: unknown[] };
       response.status(orderOutcome.replayed ? 200 : 201).json({
         orderId: orderOutcome.orderId,
         status: "deposit_due",
