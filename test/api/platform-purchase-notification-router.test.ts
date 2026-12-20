@@ -57,6 +57,8 @@ describe("platform verified-purchase notification API", () => {
     const notification = {
       notificationId: NOTIFICATION_ID,
       sourceEventId: "10000000-0000-4000-8000-000000000098",
+      type: "rinovyx.deposit.verified",
+      schemaVersion: 1,
       tenantId: "tenant-a",
       orderId: "10000000-0000-4000-8000-000000000002",
       depositAmountMinorUnits: 70000,
