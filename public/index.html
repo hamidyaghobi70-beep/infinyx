@@ -1196,7 +1196,6 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     $("followup-form").querySelector('button[type="submit"]').disabled=!selectedTenantId||!hasSelectedCapability("canManageFollowUps")||customers.length===0;
     $("order-submit").disabled=!selectedTenantId||!hasSelectedCapability("canCreateOrders")||!currencyReady||products.length===0;
     $("marketing-generate").disabled=!selectedTenantId||!hasSelectedCapability("canManageMarketing")||products.length===0;
-    $("sales-suggest-button").disabled=!selectedTenantId||!hasSelectedCapability("canSuggestSalesReplies")||products.length===0;
     $("currency-hint").textContent=currencyReady?"ارز فروشگاه: "+storeCurrencyCode+". دقت اعشاری مطابق استاندارد همان ارز کنترل می‌شود.":"برای ثبت محصول و سفارش، ابتدا باید ارز فروشگاه تعیین شود؛ ارز پیش‌فرض حدس زده نمی‌شود.";
   }
   async function bindCreateForm(formId,statusId,path,buildBody) {
