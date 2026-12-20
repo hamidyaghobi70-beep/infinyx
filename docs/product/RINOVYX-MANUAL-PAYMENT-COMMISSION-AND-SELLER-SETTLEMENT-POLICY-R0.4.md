@@ -1,3 +1,16 @@
+# SUPERSEDED — RINOVYX V1 Manual Payment, Commission and Seller Settlement Policy R0.4
+
+This historical revision is superseded by **RINOVYX V1 Buyer Deposit and Direct Seller Balance Policy R0.5**.
+
+R0.4 incorrectly described the Founder-designated account as receiving the full buyer order amount and the Founder manually paying the seller. That is not the Founder-confirmed V1 model.
+
+The controlling R0.5 split-payment flow is:
+- buyer pays the displayed RINOVYX commission/deposit to the RINOVYX receiving account;
+- buyer pays the remaining order balance directly to the seller;
+- RINOVYX does not receive or forward the seller-direct balance.
+
+Retained below for historical audit only; not a current operating instruction.
+
 # RINOVYX V1 — Manual Payment, Commission and Seller Settlement Policy
 
 - Document ID: RINOVYX-FINANCE-POLICY-001
