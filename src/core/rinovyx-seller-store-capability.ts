@@ -68,7 +68,7 @@ export type RinovyxSellerStoreProfileUpdateField =
 
 export interface RinovyxSellerStoreProfileUpdate {
   readonly field: RinovyxSellerStoreProfileUpdateField;
-  readonly value: string | number | null;
+  readonly value: string | null;
 }
 
 export interface RinovyxStorefrontRecord {
