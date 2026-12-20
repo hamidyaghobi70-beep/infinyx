@@ -84,6 +84,7 @@ export function createPlatformCaseReviewRouter(pool: Pool): Router {
   // Case metadata is sensitive operational data; never permit intermediary/browser caching.
   router.use((_request: Request, response: Response, next): void => {
     response.set("Cache-Control", "no-store");
+    response.set("X-Content-Type-Options", "nosniff");
     next();
   });
 
