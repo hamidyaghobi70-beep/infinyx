@@ -143,7 +143,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     const settlement = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_try_settle_commission(text, uuid)'::regprocedure) AS definition"
     );
-    const sql = settlement.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const sql = settlement.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(sql).toContain("for update");
     expect(sql).toContain("workflow_row.state not in ('buyer_confirmed','auto_confirmed')");
     expect(sql).toContain("workflow_row.deadline_at > clock_timestamp()");
@@ -157,13 +157,13 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     const trigger = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_settle_after_delivery_transition()'::regprocedure) AS definition"
     );
-    const triggerSql = trigger.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const triggerSql = trigger.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(triggerSql).toContain("new.state in ('buyer_confirmed','auto_confirmed')");
 
     const journal = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_post_deposit_ledger_accounting()'::regprocedure) AS definition"
     );
-    const journalSql = journal.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const journalSql = journal.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(journalSql).toContain("deposit_received");
     expect(journalSql).toContain("refund_obligation");
     expect(journalSql).toContain("commission_reversal");
