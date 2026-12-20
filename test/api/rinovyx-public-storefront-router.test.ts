@@ -141,6 +141,14 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("/api/public/storefront/deposit-quote");
     expect(response.text).toContain('id="deposit-quote"');
     expect(response.text).toContain('id="delivery-response-panel"');
+    const checkoutStart = response.text.indexOf('id="checkout-section"');
+    const checkoutEnd = response.text.indexOf("</section>", checkoutStart);
+    const deliveryPanelStart = response.text.indexOf('id="delivery-response-panel"');
+    expect(deliveryPanelStart).toBeGreaterThan(checkoutEnd);
+    expect(response.text).toContain("پنل ورود کد امن و کارگر پایان مهلت فعال‌اند");
+    expect(response.text).not.toContain("رابط مستقل پاسخ خریدار هنوز متصل نشده‌اند");
+    expect(response.text).not.toContain("مهلت تحویل حداکثر ۷۲ ساعت");
+    expect(response.text).not.toContain("هزینه ارسال با خریدار است");
     expect(response.text).toContain('id="delivery-response-token"');
     expect(response.text).toContain('/api/public/storefront/orders/delivery-response');
     expect(response.text).toContain('submitDeliveryResponse("confirm_receipt")');
@@ -164,7 +172,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("حقوق قانونی انصراف، مرجوعی و ضمانت مستقل از این مهلت باقی می‌مانند.");
     expect(response.text).toContain("اعتراض به‌موقع، آزادسازی بیعانه و منظورکردن آن بابت کمیسیون را تا تعیین تکلیف متوقف می‌کند.");
     expect(response.text).toContain("ثبت اعلام تحویل فروشنده، مهلت دوساعته، API تأیید/اعتراض خریدار و کارگر ثبت خودکار پایان مهلت در هسته فعال‌اند");
-    expect(response.text).toContain("اعلان خودکار به خریدار و رابط مستقل پاسخ خریدار هنوز متصل نشده‌اند");
+
     expect(response.text).toContain("ثبت خودکار پایان مهلت رضایت خریدار محسوب نمی‌شود");
     expect(response.text).toContain("این وضعیت جایگزین رضایت صریح خریدار نیست و به‌تنهایی سفارش را از نظر مالی تکمیل یا سهم پلتفرم را آزاد نمی‌کند");
     expect(response.text).toContain("زمان تحویل، هزینه ارسال و نحوه تبادل اطلاعات تماس نیز هنوز نهایی نشده‌اند");
@@ -195,8 +203,8 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("storefront-deposit-v1");
     expect(response.text).toContain("ثبت سفارش و بیعانه");
     expect(response.text).toContain("بیعانه ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست");
-    expect(response.text).toContain("مهلت تحویل حداکثر ۷۲ ساعت");
-    expect(response.text).toContain("هزینه ارسال با خریدار است");
+
+
     expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید");
     expect(response.text).toContain("هزینه ارسال با خریدار است");
     expect(response.text).not.toContain("پرداخت فقط هنگام تحویل");
