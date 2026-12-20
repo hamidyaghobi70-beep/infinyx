@@ -317,6 +317,11 @@ describe("HTTP foundation", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.text).toContain("امور مالی مستقل پلتفرم");
     expect(response.text).toContain("PLATFORM FINANCE");
+    expect(response.text).toContain('id="notification-list"');
+    expect(response.text).toContain('id="notification-count"');
+    expect(response.text).toContain("/api/platform/purchase-notifications?limit=20");
+    expect(response.text).toContain("/api/platform/purchase-notifications/");
+    expect(response.text).toContain("},30000);");
     expect(response.headers["x-powered-by"]).toBeUndefined();
   });
 
