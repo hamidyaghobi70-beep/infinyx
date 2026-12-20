@@ -38,6 +38,44 @@ describe("platform finance API boundary", () => {
     expect(pool.connect).not.toHaveBeenCalled();
   });
 
+  it("rejects unauthenticated order-deposit queue reads before acquiring a database connection", async () => {
+    const pool = {
+      connect: vi.fn(),
+      query: vi.fn()
+    };
+    const app = express();
+    app.use(express.json());
+    app.use(createPlatformFinanceRouter(pool as never));
+
+    const response = await request(app).get("/finance/order-deposit-submissions");
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "unauthorized" });
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
+  it("validates manual deposit verification references before acquiring a database connection", async () => {
+    const pool = {
+      connect: vi.fn(),
+      query: vi.fn()
+    };
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = { userId: "not-a-trusted-principal" };
+      next();
+    });
+    app.use(express.json());
+    app.use(createPlatformFinanceRouter(pool as never));
+
+    const response = await request(app)
+      .post("/finance/order-deposit-submissions/10000000-0000-4000-8000-000000000098/verify")
+      .send({ bankTransactionReference: " " });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_bank_transaction_reference" });
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
   it("rejects financial mutations without fresh MFA before acquiring a database connection", async () => {
     const now = new Date("2026-12-07T10:00:00.000Z");
     const session = markVerifiedWebSession({
