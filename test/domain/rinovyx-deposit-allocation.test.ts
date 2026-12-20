@@ -5,6 +5,7 @@ const valid = {
   orderTotalMinorUnits: "10000",
   commissionBasisMinorUnits: "10000",
   commissionRateBps: 1250,
+  categoryId: "home_goods",
   currencyCode: "IRR",
   currencyMinorUnitExponent: 0,
   sellerAuthorizationId: "seller-agreement-001",
