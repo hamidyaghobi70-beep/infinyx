@@ -1,0 +1,121 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Pool } from "pg";
+
+const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
+const postgresDescribe = describe.skipIf(!databaseUrl);
+
+postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
+  let admin: Pool;
+  let app: Pool;
+  let role: string;
+
+  beforeAll(async () => {
+    admin = new Pool({ connectionString: databaseUrl, ssl: false });
+    role = `rinovyx_deposit_test_${randomUUID().replaceAll("-", "")}`;
+    const password = randomBytes(32).toString("hex");
+    await admin.query(
+      `CREATE ROLE ${role} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`
+    );
+    await admin.query("GRANT USAGE ON SCHEMA public TO " + role);
+    await admin.query("GRANT infinyx_app TO " + role);
+
+    const appUrl = new URL(databaseUrl!);
+    appUrl.username = role;
+    appUrl.password = password;
+    app = new Pool({ connectionString: appUrl.toString(), ssl: false });
+  }, 30_000);
+
+  afterAll(async () => {
+    await app?.end();
+    if (admin) {
+      if (role) {
+        await admin.query(`REVOKE infinyx_app FROM ${role}`);
+        await admin.query(`DROP OWNED BY ${role}`);
+        await admin.query(`DROP ROLE ${role}`);
+      }
+      await admin.end();
+    }
+  });
+
+  it("forces tenant RLS and grants the app append/read access only", async () => {
+    const tables = [
+      "rinovyx_deposit_order_snapshots",
+      "rinovyx_deposit_order_item_snapshots",
+      "rinovyx_deposit_payment_declarations",
+      "rinovyx_deposit_ledger_events"
+    ];
+    const result = await admin.query<{
+      table_name: string;
+      rls_enabled: boolean;
+      rls_forced: boolean;
+      can_select: boolean;
+      can_insert: boolean;
+      can_update: boolean;
+      can_delete: boolean;
+    }>(
+      `SELECT c.relname AS table_name,
+              c.relrowsecurity AS rls_enabled,
+              c.relforcerowsecurity AS rls_forced,
+              has_table_privilege($1, c.oid, 'SELECT') AS can_select,
+              has_table_privilege($1, c.oid, 'INSERT') AS can_insert,
+              has_table_privilege($1, c.oid, 'UPDATE') AS can_update,
+              has_table_privilege($1, c.oid, 'DELETE') AS can_delete
+         FROM pg_class c
+        WHERE c.relnamespace = 'public'::regnamespace
+          AND c.relname = ANY($2::text[])
+        ORDER BY c.relname`,
+      [role, tables]
+    );
+
+    expect(result.rows).toHaveLength(tables.length);
+    for (const row of result.rows) {
+      expect(row).toMatchObject({
+        rls_enabled: true,
+        rls_forced: true,
+        can_select: true,
+        can_insert: true,
+        can_update: false,
+        can_delete: false
+      });
+    }
+  });
+
+  it("installs database-enforced append-only and uniqueness guards", async () => {
+    const result = await admin.query<{ indexname: string }>(
+      `SELECT indexname
+         FROM pg_indexes
+        WHERE schemaname = 'public'
+          AND indexname = ANY($1::text[])`,
+      [[
+        "rinovyx_deposit_bank_transaction_unique",
+        "rinovyx_deposit_one_verified_payment_per_order",
+        "rinovyx_deposit_one_seller_decision_per_order",
+        "rinovyx_deposit_one_delivery_per_order",
+        "rinovyx_deposit_one_share_recognition_per_order",
+        "rinovyx_deposit_one_report_event_per_declaration"
+      ]]
+    );
+    expect(result.rows.map(row => row.indexname).sort()).toEqual([
+      "rinovyx_deposit_bank_transaction_unique",
+      "rinovyx_deposit_one_delivery_per_order",
+      "rinovyx_deposit_one_report_event_per_declaration",
+      "rinovyx_deposit_one_share_recognition_per_order",
+      "rinovyx_deposit_one_seller_decision_per_order",
+      "rinovyx_deposit_one_verified_payment_per_order"
+    ]);
+
+    const triggers = await admin.query<{ trigger_name: string }>(
+      `SELECT trigger_name
+         FROM information_schema.triggers
+        WHERE event_object_schema = 'public'
+          AND event_object_table = 'rinovyx_deposit_ledger_events'`
+    );
+    expect(triggers.rows.map(row => row.trigger_name)).toEqual(
+      expect.arrayContaining([
+        "rinovyx_deposit_ledger_event_validate",
+        "rinovyx_deposit_ledger_events_append_only"
+      ])
+    );
+  });
+});
