@@ -297,6 +297,8 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       "SELECT pg_get_functiondef('public.rinovyx_try_settle_commission(text,uuid)'::regprocedure) AS definition"
     );
     const normalizedSettlement = settlement.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
+    expect(normalizedSettlement).toContain("set_config('app.tenant_id', requested_tenant, true)");
+    expect(normalizedSettlement).toContain("coalesce(previous_tenant_context, '')");
     expect(normalizedSettlement).toContain("'platform_share_recognized'");
     expect(normalizedSettlement).toContain("'platform-share-recognized:' || requested_order::text");
     expect(normalizedSettlement).toContain("source_operation = 'commission_settlement'");
