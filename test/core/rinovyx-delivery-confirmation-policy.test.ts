@@ -13,8 +13,8 @@ describe("RINOVYX two-hour delivery confirmation policy", () => {
 
   it("calculates exactly two elapsed hours from the server notice timestamp", () => {
     expect(window.noticedAtEpochMs).toBe(noticedAt.getTime());
-    expect(window.deadlineAtEpochMs).toBe(new Date("2026-12-20T12:00:00.000Z").getTime());
-    expect(window.deadlineAtEpochMs - window.noticedAtEpochMs)
+    expect(new Date(window.deadlineAtEpochMs)EpochMs).toBe(new Date("2026-12-20T12:00:00.000Z").getTime());
+    expect(new Date(window.deadlineAtEpochMs)EpochMs - window.noticedAtEpochMs)
       .toBe(RINOVYX_BUYER_DELIVERY_RESPONSE_WINDOW_MS);
   });
 
@@ -29,21 +29,21 @@ describe("RINOVYX two-hour delivery confirmation policy", () => {
   it("accepts buyer confirmation strictly before the deadline", () => {
     expect(decideRinovyxDeliveryBuyerResponse({
       state: "awaiting_buyer", action: "confirm_receipt",
-      now: new Date("2026-12-20T11:59:59.999Z"), deadlineAt: new Date(window.deadlineAtEpochMs)
+      now: new Date("2026-12-20T11:59:59.999Z"), deadlineAt: new Date(new Date(window.deadlineAtEpochMs)EpochMs)
     })).toEqual({ kind: "buyer_confirmed", nextState: "buyer_confirmed" });
   });
 
   it("places a financial hold for an objection submitted before the deadline", () => {
     expect(decideRinovyxDeliveryBuyerResponse({
       state: "awaiting_buyer", action: "object_delivery",
-      now: new Date("2026-12-20T11:59:59.999Z"), deadlineAt: window.deadlineAt
+      now: new Date("2026-12-20T11:59:59.999Z"), deadlineAt: new Date(window.deadlineAtEpochMs)
     })).toEqual({ kind: "objection_open", nextState: "objection_open", financialHold: true });
   });
 
   it("closes the operational response window at the exact deadline", () => {
     expect(decideRinovyxDeliveryBuyerResponse({
       state: "awaiting_buyer", action: "object_delivery",
-      now: window.deadlineAt, deadlineAt: window.deadlineAt
+      now: new Date(window.deadlineAtEpochMs), deadlineAt: new Date(window.deadlineAtEpochMs)
     })).toEqual({ kind: "window_closed", nextState: "auto_confirmed" });
   });
 
@@ -51,7 +51,7 @@ describe("RINOVYX two-hour delivery confirmation policy", () => {
     expect(recordRinovyxLateDeliveryObjection({
       state: "auto_confirmed",
       now: new Date("2026-12-20T12:05:00.000Z"),
-      deadlineAt: window.deadlineAt
+      deadlineAt: new Date(window.deadlineAtEpochMs)
     })).toEqual({ kind: "late_objection", nextState: "late_objection", financialHold: true });
   });
 
@@ -65,10 +65,10 @@ describe("RINOVYX two-hour delivery confirmation policy", () => {
     expect(() => createRinovyxDeliveryNoticeWindow(new Date(Number.NaN))).toThrow(TypeError);
     expect(() => decideRinovyxDeliveryBuyerResponse({
       state: "buyer_confirmed", action: "confirm_receipt",
-      now: noticedAt, deadlineAt: window.deadlineAt
+      now: noticedAt, deadlineAt: new Date(window.deadlineAtEpochMs)
     })).toThrow();
     expect(() => recordRinovyxLateDeliveryObjection({
-      state: "auto_confirmed", now: noticedAt, deadlineAt: window.deadlineAt
+      state: "auto_confirmed", now: noticedAt, deadlineAt: new Date(window.deadlineAtEpochMs)
     })).toThrow();
   });
 });
