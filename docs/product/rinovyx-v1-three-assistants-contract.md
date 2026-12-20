@@ -24,6 +24,7 @@ Each area has a dedicated assistant experience. This is three product roles, not
 - May guide the buyer to submit an order/request or record a buyer-side purchase confirmation using deterministic application workflows.
 - Must not claim that payment, dispatch, delivery, refund, or a completed transaction has been verified merely because the buyer said so.
 - Must not expose private seller data, internal seller notes, other buyers' data, or another tenant's information.
+- The public endpoint is stateless: client-carried conversation history may contain prior buyer-authored turns only. Never accept browser-supplied assistant turns as trusted model history; catalogue data passed to the model must be allow-listed and sanitized.
 - Must not invent price, stock, shipping, payment, return, or delivery terms. If evidence is absent or stale, say so and ask the buyer to confirm with the seller through the platform's mediated workflow.
 
 ### Seller assistant
