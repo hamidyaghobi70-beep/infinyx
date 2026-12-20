@@ -273,7 +273,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
            (event_id, tenant_id, order_id, event_type, actor_type,
             actor_user_id, idempotency_key, details, occurred_at)
          VALUES ($1::uuid, $2, $3::uuid, 'seller_notice', 'seller',
-                 $4::uuid, $5, jsonb_build_object('deadlineAt', $6), $7)`,
+                 $4::uuid, $5, jsonb_build_object('deadlineAt', $6::timestamptz), $7)`,
         [randomUUID(), tenantId, orderId, sellerUserId, `seller-notice:${orderId}`, deadlineAt.toISOString(), noticeAt]
       );
       if (withActiveHold) {
