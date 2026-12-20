@@ -88,7 +88,7 @@ exports.up = (pgm) => {
       terms_version varchar(80) PRIMARY KEY,
       status text NOT NULL DEFAULT 'approved',
       terms_document_sha256 char(64) NOT NULL,
-      approved_by_user_id uuid NOT NULL,
+      approved_by_user_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
       approved_at timestamptz NOT NULL,
       effective_from timestamptz NOT NULL,
       effective_until timestamptz,
