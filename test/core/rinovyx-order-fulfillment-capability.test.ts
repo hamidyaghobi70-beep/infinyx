@@ -98,21 +98,17 @@ describe("RINOVYX Core order-fulfillment capability", () => {
       capability.port.advanceFulfillment(tx, principal, orderId, "Dispatched")
     );
     const third = await withTenantTransaction(db.pool, principal, "tenant-a", tx =>
-      capability.port.advanceFulfillment(tx, principal, orderId, "Completed")
-    );
-    const terminal = await withTenantTransaction(db.pool, principal, "tenant-a", tx =>
-      capability.port.advanceFulfillment(tx, principal, orderId, null)
+      capability.port.advanceFulfillment(tx, principal, orderId, "Delivery notice")
     );
 
     expect(first).toEqual({ status: "advanced", fulfillmentStatus: "preparing" });
     expect(second).toEqual({ status: "advanced", fulfillmentStatus: "dispatched" });
-    expect(third).toEqual({ status: "advanced", fulfillmentStatus: "completed" });
-    expect(terminal).toEqual({ status: "terminal" });
-    expect(db.state).toEqual({ status: "fulfilled", fulfillmentStatus: "completed" });
-    expect(db.calls.filter(call => call.sql.includes("INSERT INTO rinovyx_order_fulfillment_events"))).toHaveLength(3);
+    expect(third).toEqual({ status: "delivery_confirmation_required" });
+    expect(db.state).toEqual({ status: "confirmed", fulfillmentStatus: "dispatched" });
+    expect(db.calls.filter(call => call.sql.includes("INSERT INTO rinovyx_order_fulfillment_events"))).toHaveLength(2);
     expect(db.calls.filter(call => call.sql.includes("FROM orders") && call.sql.includes("FOR UPDATE")))
-      .toHaveLength(5);
-    expect(db.releaseCount).toBe(5);
+      .toHaveLength(3);
+    expect(db.releaseCount).toBe(3);
 
     await core.stop();
     await expect(withTenantTransaction(db.pool, principal, "tenant-a", tx =>
