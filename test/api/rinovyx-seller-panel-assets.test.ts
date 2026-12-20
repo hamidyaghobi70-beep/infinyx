@@ -9,6 +9,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.status).toBe(200);
     expect(page.text).toContain('href="/rinovyx-seller-panel.css"');
     expect(page.text).toContain('src="/rinovyx-seller-navigation.js"');
+    expect(page.text).toContain('src="/assets/rinovyx-official-logo.webp" alt="" width="43" height="43"');
   });
 
   it("renders the marketplace entry at the bottom of the seller panel", async () => {
