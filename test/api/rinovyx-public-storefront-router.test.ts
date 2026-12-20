@@ -390,6 +390,25 @@ describe("RINOVYX public storefront host routing", () => {
     ]);
   });
 
+  it("rejects duplicate product UUIDs regardless of hexadecimal case before querying the database", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/deposit-quote")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({ items: [
+        { productId: "00000000-0000-4000-8000-000000000002", quantity: 1 },
+        { productId: "00000000-0000-4000-8000-000000000002".toUpperCase(), quantity: 2 }
+      ] });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_deposit_quote_items" });
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("maps an invalid, expired or already-consumed seller referral proof to a safe denial", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const databaseError = Object.assign(new Error("seller referral proof rejected"), { code: "42501" });
