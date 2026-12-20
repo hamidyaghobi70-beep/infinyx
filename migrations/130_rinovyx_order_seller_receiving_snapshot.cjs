@@ -61,6 +61,10 @@ exports.up = pgm => pgm.sql(`
     BEFORE UPDATE OR DELETE ON public.rinovyx_order_seller_receiving_snapshots
     FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_order_seller_receiving_snapshot_mutation();
 
+  CREATE TRIGGER rinovyx_order_seller_receiving_snapshot_no_truncate
+    BEFORE TRUNCATE ON public.rinovyx_order_seller_receiving_snapshots
+    FOR EACH STATEMENT EXECUTE FUNCTION public.reject_rinovyx_order_seller_receiving_snapshot_mutation();
+
   REVOKE ALL ON TABLE public.rinovyx_order_seller_receiving_snapshots FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.reject_rinovyx_order_seller_receiving_snapshot_mutation() FROM PUBLIC, infinyx_app;
   ALTER TABLE public.rinovyx_order_seller_receiving_snapshots ENABLE ROW LEVEL SECURITY;
