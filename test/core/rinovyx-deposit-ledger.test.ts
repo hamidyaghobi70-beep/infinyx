@@ -79,16 +79,30 @@ describe("RINOVYX append-only deposit ledger reducer", () => {
     ])).toThrow(RinovyxDepositLedgerError);
   });
 
-  it("reduces recognized platform share when a later customer refund completes", () => {
+  it("blocks post-recognition refunds until the commission-reversal workflow exists", () => {
     const events: RinovyxDepositLedgerEvent[] = [
       verified,
       { type: "order_delivered", eventId: "e2", idempotencyKey: "i2", orderId: "o1", occurredAt: "2026-12-20T11:00:00.000Z" },
       { type: "buyer_receipt_confirmed", eventId: "e3", idempotencyKey: "i3", orderId: "o1", occurredAt: "2026-12-20T11:00:30.000Z" },
-      { type: "platform_share_recognized", eventId: "e4", idempotencyKey: "i4", orderId: "o1", amountMinorUnits: "80000", occurredAt: "2026-12-20T11:01:00.000Z" },
-      { type: "refund_initiated", eventId: "e5", idempotencyKey: "i5", orderId: "o1", amountMinorUnits: "20000", refundReference: "r2", occurredAt: "2026-12-20T12:00:00.000Z" },
-      { type: "refund_completed", eventId: "e6", idempotencyKey: "i6", orderId: "o1", amountMinorUnits: "20000", refundReference: "r2", occurredAt: "2026-12-20T12:10:00.000Z" }
+      { type: "platform_share_recognized", eventId: "e4", idempotencyKey: "i4", orderId: "o1", amountMinorUnits: "80000", occurredAt: "2026-12-20T11:01:00.000Z" }
     ];
-    expect(reduceRinovyxDepositLedger("o1", events).recognizedPlatformShareMinorUnits).toBe("60000");
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      ...events,
+      { type: "refund_initiated", eventId: "e5", idempotencyKey: "i5", orderId: "o1", amountMinorUnits: "20000", refundReference: "r2", occurredAt: "2026-12-20T12:00:00.000Z" }
+    ])).toThrow(new RinovyxDepositLedgerError("refund_after_platform_share_requires_reversal"));
+  });
+
+  it("does not recognize platform share while a refund is still pending", () => {
+    const events: RinovyxDepositLedgerEvent[] = [
+      verified,
+      { type: "order_delivered", eventId: "e2", idempotencyKey: "i2", orderId: "o1", occurredAt: "2026-12-20T11:00:00.000Z" },
+      { type: "buyer_receipt_confirmed", eventId: "e3", idempotencyKey: "i3", orderId: "o1", occurredAt: "2026-12-20T11:00:30.000Z" },
+      { type: "refund_initiated", eventId: "e4", idempotencyKey: "i4", orderId: "o1", amountMinorUnits: "20000", refundReference: "r2", occurredAt: "2026-12-20T11:00:45.000Z" }
+    ];
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      ...events,
+      { type: "platform_share_recognized", eventId: "e5", idempotencyKey: "i5", orderId: "o1", amountMinorUnits: "80000", occurredAt: "2026-12-20T11:01:00.000Z" }
+    ])).toThrow(new RinovyxDepositLedgerError("refund_in_progress"));
   });
 
   it("rejects over-refunds, duplicate bank transactions, and duplicate idempotency keys", () => {
