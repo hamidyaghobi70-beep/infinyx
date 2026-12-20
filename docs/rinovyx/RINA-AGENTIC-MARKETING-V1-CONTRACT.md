@@ -1,3 +1,5 @@
+> **HISTORICAL / SCOPE SUPERSEDED FOR CURRENT V1 (2026-12-20).** This document's broad agentic, research, campaign-planning and multi-step capability set is not the approved initial V1 scope. The current V1 marketing assistant is Rina, limited to verified product titles/descriptions and simple share-ready marketing copy. Advanced campaign planning, external research, autonomous actions, advanced image generation/editing and complex orchestration are deferred. The three mandatory assistants remain seller, buyer and Rina; this document covers only the Rina role and cannot be used to remove or defer the other two. See `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md` and `docs/product/rinovyx-v1-three-assistants-contract.md`.
+
 # Rina V1 Agentic Marketing Contract
 
 Status: implementation contract for RM10; this document does not claim that the capabilities below are already implemented.
