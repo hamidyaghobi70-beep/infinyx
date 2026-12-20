@@ -17,6 +17,8 @@ describe("RINOVYX platform purchase notifications migration 123", () => {
     expect(sql).toContain("WHEN (NEW.event_type = 'deposit_verified')");
     expect(sql).toContain("NEW.event_id");
     expect(sql).toContain("NEW.amount_minor_units");
+    expect(sql).toContain("notification_type varchar(64) NOT NULL DEFAULT 'rinovyx.deposit.verified'");
+    expect(sql).toContain("schema_version smallint NOT NULL DEFAULT 1");
     expect(sql).toContain("UNIQUE (source_event_id, recipient_user_id)");
     expect(sql).toContain("ON CONFLICT (source_event_id, recipient_user_id) DO NOTHING");
     expect(sql).toContain("snapshot.deposit_minor_units <> NEW.amount_minor_units");
