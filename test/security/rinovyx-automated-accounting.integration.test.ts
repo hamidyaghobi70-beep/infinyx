@@ -44,6 +44,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
       "rinovyx_financial_journal_batches",
       "rinovyx_financial_journal_lines",
       "rinovyx_financial_settlement_holds",
+      "rinovyx_financial_settlement_hold_events",
       "rinovyx_financial_outbox"
     ];
     const result = await admin.query<{
@@ -97,6 +98,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
           AND p.proname IN (
             'rinovyx_try_settle_commission',
             'rinovyx_process_pending_commission_settlements',
+            'rinovyx_release_financial_settlement_hold',
             'rinovyx_post_financial_batch',
             'rinovyx_post_deposit_ledger_accounting'
           )
@@ -107,6 +109,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
       { proname: "rinovyx_post_deposit_ledger_accounting", security_definer: true, can_execute: false },
       { proname: "rinovyx_post_financial_batch", security_definer: true, can_execute: false },
       { proname: "rinovyx_process_pending_commission_settlements", security_definer: true, can_execute: false },
+      { proname: "rinovyx_release_financial_settlement_hold", security_definer: true, can_execute: false },
       { proname: "rinovyx_try_settle_commission", security_definer: true, can_execute: false }
     ]);
 
@@ -115,11 +118,14 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
       rolsuper: boolean;
       rolbypassrls: boolean;
       worker_execute: boolean;
+      hold_release_execute: boolean;
       app_is_member: boolean;
     }>(
       `SELECT worker.rolcanlogin, worker.rolsuper, worker.rolbypassrls,
               has_function_privilege('rinovyx_financial_worker',
                 'public.rinovyx_process_pending_commission_settlements(integer)', 'EXECUTE') AS worker_execute,
+              has_function_privilege('rinovyx_financial_worker',
+                'public.rinovyx_release_financial_settlement_hold(text,uuid,text,text,text)', 'EXECUTE') AS hold_release_execute,
               pg_has_role($1, 'rinovyx_financial_worker', 'MEMBER') AS app_is_member
          FROM pg_catalog.pg_roles worker
         WHERE worker.rolname = 'rinovyx_financial_worker'`,
@@ -130,6 +136,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
       rolsuper: false,
       rolbypassrls: false,
       worker_execute: true,
+      hold_release_execute: true,
       app_is_member: false
     }]);
   });
@@ -238,6 +245,30 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     );
     const triggerSql = trigger.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(triggerSql).toContain("new.state in ('buyer_confirmed','auto_confirmed')");
+
+    const holdTriggers = await admin.query<{ tgname: string; table_name: string }>(
+      `SELECT tgname, tgrelid::regclass::text AS table_name
+         FROM pg_trigger
+        WHERE NOT tgisinternal
+          AND tgname IN (
+            'rinovyx_financial_hold_opened_audit',
+            'rinovyx_financial_hold_released_audit',
+            'rinovyx_financial_hold_events_immutable'
+          )
+        ORDER BY tgname`
+    );
+    expect(holdTriggers.rows).toEqual([
+      { tgname: "rinovyx_financial_hold_events_immutable", table_name: "rinovyx_financial_settlement_hold_events" },
+      { tgname: "rinovyx_financial_hold_opened_audit", table_name: "rinovyx_financial_settlement_holds" },
+      { tgname: "rinovyx_financial_hold_released_audit", table_name: "rinovyx_financial_settlement_holds" }
+    ]);
+
+    const holdRelease = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.rinovyx_release_financial_settlement_hold(text,uuid,text,text,text)'::regprocedure) AS definition"
+    );
+    const holdReleaseSql = holdRelease.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(holdReleaseSql).toContain("for update");
+    expect(holdReleaseSql).toContain("rinovyx_try_settle_commission");
 
     const journal = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_post_deposit_ledger_accounting()'::regprocedure) AS definition"
