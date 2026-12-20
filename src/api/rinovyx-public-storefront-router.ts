@@ -114,6 +114,13 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     legacyHeaders: false,
     handler: (_request, response) => response.status(429).json({ error: "order_intent_rate_limited" })
   });
+  const depositQuoteRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 40,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_request, response) => response.status(429).json({ error: "deposit_quote_rate_limited" })
+  });
   const publicProductImageRateLimit = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 120,
@@ -637,7 +644,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     }).catch(() => response.status(503).json({ error: "attribution_unavailable" }));
   });
 
-  router.post("/api/public/storefront/deposit-quote", orderIntentRateLimit, (request: Request, response: Response): void => {
+  router.post("/api/public/storefront/deposit-quote", depositQuoteRateLimit, (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Referrer-Policy", "no-referrer");
     response.setHeader("X-Content-Type-Options", "nosniff");
