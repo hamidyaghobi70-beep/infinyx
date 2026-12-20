@@ -346,9 +346,13 @@ exports.up = (pgm) => {
 
     CREATE FUNCTION validate_rinovyx_order_finance_event()
     RETURNS trigger LANGUAGE plpgsql AS $function$
-    DECLARE snapshot_row record;
+    DECLARE
+      snapshot_row record;
+      authorization_row record;
+      order_status text;
     BEGIN
-      SELECT deposit_minor_units, seller_direct_balance_minor_units, currency_code
+      SELECT deposit_minor_units, seller_direct_balance_minor_units, currency_code,
+             seller_authorization_id, seller_authorization_version
         INTO snapshot_row
         FROM rinovyx_order_finance_snapshots
        WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id;
@@ -365,9 +369,33 @@ exports.up = (pgm) => {
       ) AND NEW.amount_minor_units::numeric <> snapshot_row.deposit_minor_units::numeric THEN
         RAISE EXCEPTION 'Deposit finance event amount must match the order deposit';
       END IF;
-      IF NEW.event_type = 'seller_direct_balance_reported_received'
-         AND NEW.amount_minor_units::numeric <> snapshot_row.seller_direct_balance_minor_units::numeric THEN
-        RAISE EXCEPTION 'Seller direct balance report must match the order remainder';
+      IF NEW.event_type = 'seller_direct_balance_reported_received' THEN
+        IF NEW.amount_minor_units::numeric <> snapshot_row.seller_direct_balance_minor_units::numeric THEN
+          RAISE EXCEPTION 'Seller direct balance report must match the order remainder';
+        END IF;
+        SELECT status INTO order_status FROM orders
+         WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id;
+        IF order_status <> 'fulfilled' THEN
+          RAISE EXCEPTION 'Seller direct balance receipt can only be reported after fulfilment';
+        END IF;
+      END IF;
+      IF NEW.event_type = 'seller_commission_setoff_recorded' THEN
+        IF NOT EXISTS (
+          SELECT 1 FROM rinovyx_order_finance_events e
+           WHERE e.tenant_id = NEW.tenant_id AND e.order_id = NEW.order_id
+             AND e.event_type = 'deposit_manually_verified'
+        ) THEN
+          RAISE EXCEPTION 'Commission setoff requires a manually verified deposit';
+        END IF;
+        SELECT status, revoked_at INTO authorization_row
+          FROM rinovyx_seller_commission_authorizations
+         WHERE tenant_id = NEW.tenant_id
+           AND seller_authorization_id = snapshot_row.seller_authorization_id
+           AND seller_authorization_version = snapshot_row.seller_authorization_version;
+        IF NOT FOUND OR authorization_row.status <> 'active'
+           OR authorization_row.revoked_at IS NOT NULL THEN
+          RAISE EXCEPTION 'Active seller authorization is required for commission setoff';
+        END IF;
       END IF;
       RETURN NEW;
     END;
@@ -731,6 +759,12 @@ exports.up = (pgm) => {
     GRANT EXECUTE ON FUNCTION public.platform_reject_order_deposit(uuid, uuid, text) TO infinyx_app;
     GRANT EXECUTE ON FUNCTION public.platform_record_authorization_denial(uuid, text, text) TO infinyx_app;
 
+    CREATE UNIQUE INDEX rinovyx_commission_setoff_once_per_order
+      ON rinovyx_order_finance_events(tenant_id, order_id)
+      WHERE event_type = 'seller_commission_setoff_recorded';
+    CREATE UNIQUE INDEX rinovyx_deposit_verified_once_per_order
+      ON rinovyx_order_finance_events(tenant_id, order_id)
+      WHERE event_type = 'deposit_manually_verified';
     CREATE UNIQUE INDEX rinovyx_deposit_verified_bank_reference_unique
       ON rinovyx_order_finance_events(evidence_reference)
       WHERE event_type = 'deposit_manually_verified' AND evidence_reference IS NOT NULL;
