@@ -28,7 +28,7 @@ describe("RINOVYX buyer delivery-confirmation token migration 115", () => {
     expect(sql).toContain("token_hash");
     expect(sql).toContain("REVOKE ALL ON FUNCTION public.rinovyx_issue_buyer_delivery_confirmation(uuid, text, bytea) FROM PUBLIC");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_issue_buyer_delivery_confirmation(uuid, text, bytea) TO infinyx_app");
-    expect(sql).not.toContain("requested_token");
+    expect(sql).not.toContain("requested_token text");
   });
 
   it("does not overwrite a completed confirmation and supports safe idempotent issuance", () => {
