@@ -1232,7 +1232,7 @@ try {
     await page.goto(origin + "/marketplace");
     await page.getByRole("heading", { name: "بازارچه دوست‌داشتنی رینوویکس" }).waitFor();
     await page.getByText("اینجا ویترین کسب‌وکارهای کوچک و خانگی کنار هم دیده می‌شن؛ هر غرفه با سلیقه و داستان خودش. با گشت‌وگذار توی این بازارچه، از سازنده‌ها و فروشنده‌های مستقل حمایت کن.", { exact: true }).waitFor();
-    await page.getByRole("heading", { name: "بگو چی می‌خوای، با هم پیداش می‌کنیم!" }).waitFor();
+    await page.getByRole("heading", { name: "دستیار هوشمند خریدار" }).waitFor();
     await page.getByRole("heading", { name: "شمع دست‌ساز" }).waitFor();
     assert.equal(await page.locator("#marketplace-products .product").count(), 6);
     assert.equal(await page.locator("#marketplace-products").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length), 1,
