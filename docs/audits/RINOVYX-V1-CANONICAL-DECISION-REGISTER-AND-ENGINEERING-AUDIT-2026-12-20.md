@@ -119,6 +119,8 @@ PR #337 در شاخه کاری فوق Draft و ادغام‌نشده است. آ�
 - مدل جاری محصول/مالی/دستیارها: `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`
 - این ثبت تصمیم و ممیزی: `docs/audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md`
 - قرارداد سه دستیار: `docs/product/rinovyx-v1-three-assistants-contract.md`
+- قرارداد فنی تطبیق بیعانه/بانک/کمیسیون: `docs/architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md`
+- سند مادر نیازمندی‌ها و تصمیم‌ها: `docs/rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md`
 - قراردادهای پیش‌نویس خریدار و فروشنده: `docs/legal/RINOVYX-V1-BUYER-DEPOSIT-TERMS-DRAFT.md`, `docs/legal/RINOVYX-V1-SELLER-DEPOSIT-TERMS-DRAFT.md`
 - Migration دسته‌ها و سیاست مالی: `migrations/114_rinovyx_eight_category_flat_7_percent_deposit_policy.cjs`
 - PR اجرایی: [#337](https://github.com/hamidyaghobi70-beep/infinyx/pull/337)
