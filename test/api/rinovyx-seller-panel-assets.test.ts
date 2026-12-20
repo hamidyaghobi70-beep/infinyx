@@ -221,6 +221,16 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).not.toContain("innerHTML");
   });
 
+  it("keeps the fixed store currency out of profile update requests", async () => {
+    const response = await request(app).get("/rinovyx-seller-navigation.js");
+    expect(response.status).toBe(200);
+    const profileBody = response.text.match(/const body = \{([\s\S]*?)\n    \};/);
+    expect(profileBody).not.toBeNull();
+    expect(profileBody?.[1]).not.toContain("currencyCode");
+    expect(response.text).toContain("currencyField.readOnly = true");
+    expect(response.text).toContain("currencyCode: store.currencyCode");
+  });
+
   it("connects dispatched storefront orders to the persisted two-hour buyer delivery workflow", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
