@@ -73,7 +73,7 @@ The three assistants may share one provider adapter, runtime, model configuratio
 - Persian-only user experience and right-to-left layout.
 - Keep the existing approved RINOVYX brand/logo assets; do not replace them with demo artwork.
 - Keep the initial seller catalogue limit at 50 products, with a reviewed path up to 100 for eligible stores; do not silently make catalogues unlimited.
-- Keep AI usage bounded and cost-accounted. Do not enable a paid or remote provider merely because an assistant route exists.
+- Keep AI usage bounded and cost-accounted. Seller assistant and Rina currently share the conversation usage class; the anonymous buyer assistant currently has a request-rate limit but not a durable token-cost reservation. Do not enable a paid or remote provider in production until each assistant has its own budget reservation and cost reconciliation.
 - Do not activate real-money checkout until buyer ownership, seller agreement acceptance, trusted bank verification, refund execution, reconciliation, legal/accounting review and end-to-end staging tests pass.
 - Do not run a production migration, merge, release or deploy as part of this implementation branch without the required explicit approval.
 
