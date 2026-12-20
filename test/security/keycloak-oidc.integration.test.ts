@@ -217,7 +217,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       router.use(createRinovyxStoreRouter(pool));
       router.use(createRinovyxCustomerRouter(pool));
       router.use(createRinovyxFollowUpRouter(pool));
-      router.use(createRinovyxOrderRouter(pool, undefined, undefined, orderInventoryCapability.port, undefined, orderStateTransitionCapability.port));
+      router.use(createRinovyxOrderRouter(pool, undefined, undefined, orderInventoryCapability.port, orderStateTransitionCapability.port));
       router.use(createRinovyxAuthenticatedApiRouter(
         pool, undefined, undefined, undefined, undefined, undefined,
         orderFulfillmentCapability.port,
