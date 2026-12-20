@@ -896,6 +896,7 @@ exports.up = (pgm) => {
         SELECT 1 FROM public.tenant_memberships m
          WHERE m.tenant_id = p_tenant_id
            AND m.user_id = p_actor_user_id::text
+           AND m.status = 'active'
            AND m.role IN ('owner','admin','manager','editor')
       ) OR NOT EXISTS (
         SELECT 1 FROM public.user_account_security s
@@ -945,7 +946,7 @@ exports.up = (pgm) => {
       public.rinovyx_commission_policy_rates,
       public.rinovyx_buyer_deposit_terms TO infinyx_platform_finance_executor;
     GRANT SELECT (tenant_id, order_id, status) ON public.orders TO infinyx_platform_finance_executor;
-    GRANT SELECT (tenant_id, user_id, role) ON public.tenant_memberships TO infinyx_platform_finance_executor;
+    GRANT SELECT (tenant_id, user_id, role, status) ON public.tenant_memberships TO infinyx_platform_finance_executor;
     GRANT SELECT ON public.rinovyx_order_finance_snapshots,
       public.rinovyx_order_finance_category_allocations,
       public.rinovyx_order_deposit_submissions,
