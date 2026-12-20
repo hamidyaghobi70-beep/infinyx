@@ -278,7 +278,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       <header class="topbar">
         <div class="crumb">RINOVYX <span aria-hidden="true">/</span> پنل فروشگاهت <span aria-hidden="true">/</span> داشبورد</div>
         <div class="top-actions">
-          <a class="auth-entry" id="auth-entry" href="/auth/login"><span class="auth-entry-icon" aria-hidden="true">↗</span><span>بیا فروشگاهتو بساز</span></a>
+          <a class="auth-entry" id="auth-entry" href="/auth/login"><span class="auth-entry-icon" aria-hidden="true">↗</span><span>بیا فروشگاهتو بساز</span></a><button class="auth-entry" id="logout-action" type="button" hidden>خروج از حساب</button>
           <span class="mode" id="connection-state" role="status"><i aria-hidden="true"></i>در حال بررسی نشست امن</span><label class="workspace-control" for="workspace-select">فروشگاه <select id="workspace-select" disabled><option value="">در حال بارگذاری…</option></select></label><button class="retry-button" id="retry-load" type="button">تلاش دوباره</button>
           <div class="profile"><span class="avatar" aria-hidden="true">R</span><span>حساب فروشگاه</span></div>
         </div>
@@ -619,6 +619,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   let selectedTenantId = null;
   let requestGeneration = 0;
   let csrfToken = null;
+  let authenticated = false;
   let selectedWorkspaceCapabilities = null;
   const hasSelectedCapability = name => selectedWorkspaceCapabilities?.[name] === true;
   let storeCurrencyCode = null;
@@ -1529,7 +1530,9 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     message.textContent = detail;
     notice.hidden = false;
     const authEntry = $("auth-entry");
-    if (authEntry) authEntry.hidden = name === "متصل";
+    if (authEntry) authEntry.hidden = authenticated;
+    const logoutAction = $("logout-action");
+    if (logoutAction) logoutAction.hidden = !authenticated;
     const quickstart = $("seller-quickstart");
     if (quickstart) quickstart.hidden = name === "متصل";
   };
@@ -1814,7 +1817,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     }
   }
   function signedOut() {
-    requestGeneration++; selectedTenantId = null; csrfToken = null; storeCurrencyCode = null; $("workspace-onboarding").hidden = true;
+    requestGeneration++; selectedTenantId = null; csrfToken = null; authenticated = false; storeCurrencyCode = null; $("workspace-onboarding").hidden = true;
     $("seller-quickstart").hidden = false;
     $("seller-quickstart-action").href = "/auth/login";
     clearDashboard();
@@ -1842,6 +1845,14 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     clearDashboard();
     setState("در حال بررسی نشست", "در حال دریافت فروشگاه‌های مجاز", "فهرست فقط بر اساس عضویت‌های فعال حساب احراز هویت‌شده تهیه می‌شود.");
     try {
+      const sessionResponse = await fetch("/auth/session", {
+        method: "GET", credentials: "same-origin", cache: "no-store",
+        headers: { "Accept": "application/json" }
+      });
+      const session = await sessionResponse.json().catch(() => ({}));
+      if (!sessionResponse.ok || session.authenticated !== true || typeof session.csrfToken !== "string") return signedOut();
+      csrfToken = session.csrfToken;
+      authenticated = true;
       const response = await fetch("/api/workspaces", {
         method: "GET", credentials: "same-origin", cache: "no-store",
         headers: { "Accept": "application/json" }
@@ -2119,6 +2130,31 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       send.disabled = !selectedTenantId || !hasSelectedCapability("canManageMarketing");
       input.disabled = false;
       input.focus();
+    }
+  });
+  $("logout-action").addEventListener("click", async () => {
+    const button = $("logout-action");
+    if (!authenticated || button.disabled) return;
+    button.disabled = true;
+    try {
+      if (!csrfToken) {
+        const sessionResponse = await fetch("/auth/session", { method: "GET", credentials: "same-origin", cache: "no-store", headers: { "Accept": "application/json" } });
+        const session = await sessionResponse.json().catch(() => ({}));
+        if (!sessionResponse.ok || session.authenticated !== true || typeof session.csrfToken !== "string") return signedOut();
+        csrfToken = session.csrfToken;
+      }
+      const response = await fetch("/auth/logout", {
+        method: "POST", credentials: "same-origin", cache: "no-store",
+        headers: { "Accept": "application/json", "x-infinyx-csrf": csrfToken }
+      });
+      if (response.status === 401) return signedOut();
+      if (!response.ok) throw new Error("logout_failed");
+      signedOut();
+      setState("خروج انجام شد", "از حساب خارج شدید", "برای ورود دوباره، از دکمه ورود استفاده کنید.");
+    } catch {
+      setState("خروج انجام نشد", "ارتباط با سرویس خروج برقرار نشد", "نشست شما را تغییر‌یافته فرض نمی‌کنیم؛ اتصال را بررسی و دوباره تلاش کنید.");
+    } finally {
+      button.disabled = false;
     }
   });
   $("retry-load").addEventListener("click", () => loadWorkspaces());
