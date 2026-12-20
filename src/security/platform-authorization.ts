@@ -11,7 +11,8 @@ export const PLATFORM_PERMISSIONS = [
   "platform.finance.payment.reject",
   "platform.access.manage",
   "platform.security.audit.read",
-  "platform.customer.case.read"
+  "platform.customer.case.read",
+  "platform.purchase.notification.read"
 ] as const;
 
 export type PlatformPermission = (typeof PLATFORM_PERMISSIONS)[number];
