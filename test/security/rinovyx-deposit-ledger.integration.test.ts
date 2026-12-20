@@ -309,6 +309,18 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(normalizedBuyerResponse).toContain("for update");
   });
 
+  it("makes the storefront financial-release guard fail closed when the delivery workflow is missing", async () => {
+    const guard = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.guard_rinovyx_delivery_confirmation_financial_release()'::regprocedure) AS definition"
+    );
+    const normalized = guard.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(normalized).toContain("workflow_state is distinct from 'buyer_confirmed'");
+    expect(normalized).toContain("workflow_state is distinct from 'auto_confirmed'");
+    expect(normalized).toContain("workflow_deadline is null");
+    expect(normalized).toContain("workflow_deadline > new.occurred_at");
+    expect(normalized).toContain("raise exception");
+  });
+
   it("installs the explicit buyer-confirmation credential and idempotent replay ordering", async () => {
     const buyerResponse = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_submit_buyer_delivery_response(bytea,text,text)'::regprocedure) AS definition"
