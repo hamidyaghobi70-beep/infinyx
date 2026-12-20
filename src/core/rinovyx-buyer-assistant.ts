@@ -158,7 +158,7 @@ export function createRinovyxBuyerAssistant(
       const calls = first.message.tool_calls ?? [];
       if (calls.length === 0) {
         const reply = typeof first.message.content === "string" ? first.message.content.normalize("NFC").trim() : "";
-        if (!reply || reply.length > 3_000) throw new Error("Buyer assistant returned an invalid reply.");
+        if (!reply || !validText(reply, 3_000)) throw new Error("Buyer assistant returned an invalid reply.");
         return { reply, productsConsidered: 0, catalogueSearched: false, products: [] };
       }
       if (calls.length !== 1 || calls[0]?.type !== "function" ||
@@ -200,7 +200,7 @@ export function createRinovyxBuyerAssistant(
         signal: AbortSignal.timeout(25_000)
       });
       const reply = typeof second.message.content === "string" ? second.message.content.normalize("NFC").trim() : "";
-      if (!reply || reply.length > 3_000 || (second.message.tool_calls?.length ?? 0) > 0) {
+      if (!reply || !validText(reply, 3_000) || (second.message.tool_calls?.length ?? 0) > 0) {
         throw new Error("Buyer assistant returned an invalid final reply.");
       }
       return { reply, productsConsidered, catalogueSearched: true, products };
