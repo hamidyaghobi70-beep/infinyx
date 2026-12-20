@@ -13,8 +13,6 @@ import { createRinovyxFulfillmentRouter } from "./rinovyx-fulfillment-router.js"
 import { createRinovyxFollowUpRouter } from "./rinovyx-follow-up-router.js";
 import { createRinovyxMarketingRouter } from "./rinovyx-marketing-router.js";
 import { createRinovyxMarketingAgentRouter } from "./rinovyx-marketing-agent-router.js";
-import { createRinovyxAnalyticsAgentRouter } from "./rinovyx-analytics-agent-router.js";
-import { createRinovyxSalesAssistantRouter } from "./rinovyx-sales-assistant-router.js";
 import { createRinovyxCommissionRouter } from "./rinovyx-commission-router.js";
 import { createRinovyxSuspensionRouter } from "./rinovyx-suspension-router.js";
 import { createRinovyxDisputeRouter } from "./rinovyx-dispute-router.js";
@@ -31,7 +29,6 @@ import type { RinovyxOrderFulfillmentCapabilityPort } from "../core/rinovyx-orde
 import type { RinovyxOrderPaymentReceiptCapabilityPort } from "../core/rinovyx-order-payment-receipt-capability.js";
 import type { RinovyxOrderStateTransitionCapabilityPort } from "../core/rinovyx-order-state-transition-capability.js";
 import type { RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
-import type { RinovyxMarketingAnalyticsCapabilityPort } from "../core/rinovyx-marketing-analytics-capability.js";
 import type { RinovyxMarketingRecoveryCapabilityPort } from "../core/rinovyx-marketing-recovery-capability.js";
 import type { RinovyxRinaConversationCapabilityPort } from "../core/rinovyx-rina-conversation-capability.js";
 
@@ -54,7 +51,6 @@ export function createRinovyxAuthenticatedApiRouter(
   orderFulfillmentCapability?: RinovyxOrderFulfillmentCapabilityPort,
   orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort,
   marketingAgentCapability?: RinovyxMarketingAgentCapabilityPort,
-  marketingAnalyticsCapability?: RinovyxMarketingAnalyticsCapabilityPort,
   marketingRecoveryCapability?: RinovyxMarketingRecoveryCapabilityPort,
   orderPaymentReceiptCapability?: RinovyxOrderPaymentReceiptCapabilityPort,
   orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort,
@@ -83,8 +79,6 @@ export function createRinovyxAuthenticatedApiRouter(
   router.use(createRinovyxOrderCaseRouter(pool));
   router.use(createRinovyxMarketingRouter(pool));
   router.use(createRinovyxMarketingAgentRouter(pool, marketingAgentCapability, rinaConversationCapability));
-  router.use(createRinovyxAnalyticsAgentRouter(pool, marketingAnalyticsCapability));
-  router.use(createRinovyxSalesAssistantRouter(pool));
   router.use(createRinovyxCommissionRouter(pool));
   router.use(createRinovyxSuspensionRouter(pool));
   router.use(createRinovyxDisputeRouter(pool));
