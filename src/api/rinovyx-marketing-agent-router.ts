@@ -613,6 +613,12 @@ export function createRinovyxMarketingAgentRouter(
   });
 
 
+  // V1 deliberately excludes campaign-to-order attribution and performance claims.
+  router.get("/marketing/agent/performance", (request: Request, response: Response): void => {
+    if (!getAuthenticatedPrincipal(request)) { response.status(401).json({ error: "unauthorized" }); return; }
+    response.status(410).json({ error: "marketing_performance_not_in_v1" });
+  });
+
   router.get("/marketing/agent/performance", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
