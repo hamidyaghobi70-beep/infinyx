@@ -738,6 +738,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       response.status(400).json({ error: "invalid_deposit_quote" });
       return;
     }
+    const idempotencyKey = value.idempotencyKey as string;
     const items: Array<{ productId: string; quantity: number }> = [];
     const seen = new Set<string>();
     for (const candidate of (body as { items: unknown[] }).items) {
@@ -913,7 +914,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       [
         slug, encryptedContact.name, encryptedContact.email, encryptedContact.phone, encryptedContact.notes,
         encryptedContact.address, encryptedContact.postalCode, JSON.stringify(items),
-        value.idempotencyKey, requestDigest, value.termsVersion,
+        idempotencyKey, requestDigest, value.termsVersion,
         value.shareContactWithSeller, attributionProofDigest
       ]
     ).then(async result => {
@@ -952,7 +953,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         `SELECT public.rinovyx_issue_buyer_delivery_confirmation(
           $1::uuid, $2::text, $3::bytea
         ) AS issued`,
-        [orderRecord.orderId, value.idempotencyKey, deliveryConfirmationTokenHash]
+        [orderRecord.orderId, idempotencyKey, deliveryConfirmationTokenHash]
       );
       if (tokenIssueResult.rows[0]?.issued !== true) {
         response.status(503).json({ error: "delivery_confirmation_credential_unavailable" });
