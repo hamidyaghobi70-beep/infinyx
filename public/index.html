@@ -1226,7 +1226,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     $("order-submit").disabled=!selectedTenantId||!hasSelectedCapability("canCreateOrders")||!currencyReady||products.length===0;
     $("marketing-generate").disabled=!selectedTenantId||!hasSelectedCapability("canManageMarketing")||products.length===0;
     $("seller-assistant-send").disabled=!selectedTenantId||!hasSelectedCapability("canReadMarketing");
-    setOptions($("seller-reply-product"), products, products.length ? "محصول را انتخاب کن" : "ابتدا محصول ثبت کن", item => item.name);
+    setOptions($("seller-reply-product"), products.map(item => ({ id: item.productId, name: item.name })), products.length ? "محصول را انتخاب کن" : "ابتدا محصول ثبت کن", item => item.name);
     $("seller-reply-submit").disabled=!selectedTenantId||!hasSelectedCapability("canSuggestSalesReplies")||products.length===0;
     $("rina-chat-send").disabled=!selectedTenantId||!hasSelectedCapability("canManageMarketing");
     $("currency-hint").textContent=currencyReady?"ارز فروشگاه: "+storeCurrencyCode+". دقت اعشاری مطابق استاندارد همان ارز کنترل می‌شود.":"برای ثبت محصول و سفارش، ابتدا باید ارز فروشگاه تعیین شود؛ ارز پیش‌فرض حدس زده نمی‌شود.";
