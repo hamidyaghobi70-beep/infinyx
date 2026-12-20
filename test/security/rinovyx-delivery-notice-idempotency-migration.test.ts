@@ -21,7 +21,7 @@ describe("RINOVYX delivery notice idempotency migration 117", () => {
     expect(workflowInsert).toBeGreaterThan(replayCheck);
     expect(sql).toContain("existing_event.order_id <> requested_order_id");
     expect(sql).toContain("existing_event.event_type <> 'seller_notice'");
-    expect(sql).toContain("jsonb_build_object('status','awaiting_buyer','replayed',true)");
+    expect(sql).toContain("'status','notice_already_recorded','replayed',true");
   });
 
   it("returns the existing notice as a recoverable result before requiring a still-live buyer credential", () => {
