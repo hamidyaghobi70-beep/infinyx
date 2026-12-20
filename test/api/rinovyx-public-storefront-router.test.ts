@@ -148,6 +148,11 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('else if(result.data.status==="auto_confirmed")');
     expect(response.text).toContain('Keep the late-objection path available after operational auto-confirmation.');
     expect(response.text).toContain('id="delivery-token-recovery"');
+    expect(response.text).toContain('type="password" dir="ltr" autocomplete="off"');
+    expect(response.text).toContain('id="delivery-token-load-action"');
+    expect(response.text).toContain('function activateDeliveryToken(token)');
+    expect(response.text).not.toContain('localStorage.setItem("deliveryConfirmationToken"');
+    expect(response.text).not.toContain('sessionStorage.setItem("deliveryConfirmationToken"');
     expect(response.text).toContain('id="delivery-token-load-action"');
     expect(response.text).toContain('function activateDeliveryToken(token)');
     expect(response.text).toContain('activateDeliveryToken(result.data.deliveryConfirmationToken)');
