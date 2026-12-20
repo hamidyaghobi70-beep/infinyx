@@ -52,6 +52,7 @@ export type RinovyxDepositLedgerEvent =
 export interface RinovyxDepositLedgerSnapshot {
   readonly orderId: string;
   readonly verifiedDepositMinorUnits: string | null;
+  readonly depositVerifiedAt: string | null;
   readonly refundInitiatedMinorUnits: string;
   readonly refundCompletedMinorUnits: string;
   readonly pendingRefundMinorUnits: string;
@@ -92,6 +93,7 @@ export class RinovyxDepositLedgerError extends Error {
 const EMPTY_SNAPSHOT = (orderId: string): RinovyxDepositLedgerSnapshot => ({
   orderId,
   verifiedDepositMinorUnits: null,
+  depositVerifiedAt: null,
   refundInitiatedMinorUnits: "0",
   refundCompletedMinorUnits: "0",
   pendingRefundMinorUnits: "0",
@@ -165,7 +167,11 @@ export function reduceRinovyxDepositLedger(
           throw new RinovyxDepositLedgerError("duplicate_bank_transaction");
         }
         bankTransactionIds.add(event.bankTransactionId);
-        snapshot = { ...snapshot, verifiedDepositMinorUnits: event.amountMinorUnits };
+        snapshot = {
+          ...snapshot,
+          verifiedDepositMinorUnits: event.amountMinorUnits,
+          depositVerifiedAt: event.occurredAt
+        };
         break;
       }
       case "refund_initiated": {
@@ -205,7 +211,8 @@ export function reduceRinovyxDepositLedger(
         break;
       }
       case "order_delivered": {
-        if (snapshot.verifiedDepositMinorUnits === null) {
+        if (snapshot.verifiedDepositMinorUnits === null || snapshot.depositVerifiedAt === null ||
+            new Date(event.occurredAt).getTime() < new Date(snapshot.depositVerifiedAt).getTime()) {
           throw new RinovyxDepositLedgerError("delivery_before_verified_deposit");
         }
         if (snapshot.deliveredAt !== null) throw new RinovyxDepositLedgerError("order_already_delivered");
