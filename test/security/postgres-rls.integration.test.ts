@@ -2661,7 +2661,9 @@ const fixtureClient = await adminPool.connect();
       assessment_count: 0,
       commission_ledger_count: 0
     });
- it("anchors suspension to the latest unpaid statement and enforces the full 24 hours", async () => {
+  });
+
+  it("anchors suspension to the latest unpaid statement and enforces the full 24 hours", async () => {
     const suspensionTenant = `suspension-${randomUUID()}`;
     await adminPool.query(
       "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, 'USD', 2)",
