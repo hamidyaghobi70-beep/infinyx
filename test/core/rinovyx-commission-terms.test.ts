@@ -6,7 +6,10 @@ import {
   RINOVYX_COMMISSION_POLICY_V3_VERSION,
   RINOVYX_COMMISSION_POLICY_V4_TERMS,
   RINOVYX_COMMISSION_POLICY_V4_TERMS_DIGEST,
-  RINOVYX_COMMISSION_POLICY_V4_VERSION
+  RINOVYX_COMMISSION_POLICY_V4_VERSION,
+  RINOVYX_COMMISSION_POLICY_V6_TERMS,
+  RINOVYX_COMMISSION_POLICY_V6_TERMS_DIGEST,
+  RINOVYX_COMMISSION_POLICY_V6_VERSION
 } from "../../src/core/rinovyx-commission-terms.js";
 
 describe("RINOVYX direct-settlement V1 commission policy", () => {
@@ -51,5 +54,30 @@ describe("RINOVYX V1 flat 7% deposit commission policy", () => {
     expect(RINOVYX_COMMISSION_POLICY_V4_TERMS).toContain("هزینه ارسال و مالیات جداگانه جزو مبلغ مبنا نیستند");
     expect(RINOVYX_COMMISSION_POLICY_V4_TERMS).toContain("کل همان بیعانه به‌عنوان تسویه کمیسیون ۷٪");
     expect(RINOVYX_COMMISSION_POLICY_V4_TERMS).toContain("کل بیعانه به خریدار بازگردانده می‌شود");
+  });
+});
+
+describe("RINOVYX V1 eight-category buyer deposit policy", () => {
+  it("binds the published seller-facing terms to the exact SHA-256 digest", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V6_VERSION).toBe("rinovyx-flat-7-percent-eight-categories-v1");
+    expect(RINOVYX_COMMISSION_POLICY_V6_TERMS_DIGEST).toBe(
+      createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V6_TERMS, "utf8").digest("hex")
+    );
+    expect(RINOVYX_COMMISSION_POLICY_V6_TERMS_DIGEST).toBe(
+      "04a190e74c3faa4204def0c3f1e4dd7f888a8873470020d69a181047de257ec7"
+    );
+  });
+
+  it("documents all eight categories at one rate and the refundable deposit offset", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V6_TERMS).toContain("دقیقاً ۷٪");
+    expect(RINOVYX_COMMISSION_POLICY_V6_TERMS).toContain("کل همین بیعانه به‌عنوان تسویه کمیسیون ۷٪");
+    expect(RINOVYX_COMMISSION_POLICY_V6_TERMS).toContain("بیعانه بدهی قابل‌استرداد RINOVYX به خریدار");
+    expect(RINOVYX_COMMISSION_POLICY_V6_TERMS).toContain("خریدار باقی ۹۳٪ مبلغ کالا را مستقیماً با فروشنده تسویه می‌کند");
+    expect(RINOVYX_COMMISSION_POLICY_V6_TERMS).toContain("فروشنده به‌تنهایی نمی‌تواند تحویل موفق را تأیید کند");
+    for (const label of [
+      "پوشاک، کیف و کفش", "زیورآلات و اکسسوری", "خانه، آشپزخانه و دکوراسیون",
+      "صنایع‌دستی و محصولات هنری", "زیبایی و مراقبت شخصی", "خوراکی و محصولات غذایی",
+      "کودک، اسباب‌بازی و سرگرمی", "کتاب، نوشت‌افزار و لوازم تحریر"
+    ]) expect(RINOVYX_COMMISSION_POLICY_V6_TERMS).toContain(label);
   });
 });
