@@ -51,7 +51,7 @@ exports.up = pgm => {
       identity_verification_ref varchar(128) NOT NULL,
       identity_verified_at timestamptz NOT NULL,
       phone_verified_at timestamptz NOT NULL,
-      accepted_at timestamptz NOT NULL,
+      accepted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       CONSTRAINT rinovyx_deposit_terms_acceptance_tenant_unique
         UNIQUE (tenant_id, acceptance_id),
@@ -75,7 +75,11 @@ exports.up = pgm => {
         CHECK (
           otp_event_id ~ '^[A-Za-z0-9._:-]{8,128}
       CONSTRAINT rinovyx_deposit_terms_acceptance_time_check
-        CHECK (identity_verified_at <= accepted_at AND phone_verified_at <= accepted_at)
+        CHECK (
+          identity_verified_at <= accepted_at
+          AND phone_verified_at <= accepted_at
+          AND phone_verified_at >= accepted_at - interval '10 minutes'
+        )
     );
 
     CREATE FUNCTION public.validate_rinovyx_store_deposit_terms_acceptance()
@@ -88,6 +92,7 @@ exports.up = pgm => {
       canonical_contract record;
       current_contract_version text;
     BEGIN
+      NEW.accepted_at := clock_timestamp();
       IF current_setting('app.tenant_id', true) IS DISTINCT FROM NEW.tenant_id
          OR current_setting('app.user_id', true) IS DISTINCT FROM NEW.accepted_by_user_id::text THEN
         RAISE EXCEPTION 'Seller deposit terms acceptance identity context mismatch' USING ERRCODE = '42501';
