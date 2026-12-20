@@ -78,11 +78,15 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       expect(row).toMatchObject({
         rls_enabled: true,
         rls_forced: true,
-        can_select: true,
         can_update: false,
         can_delete: false
       });
       expect(row.can_insert).toBe(false);
+      if (row.table_name === "rinovyx_buyer_payment_attestations") {
+        expect(row.can_select).toBe(false);
+      } else {
+        expect(row.can_select).toBe(true);
+      }
     }
   });
 
