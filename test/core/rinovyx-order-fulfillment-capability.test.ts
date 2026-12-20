@@ -24,7 +24,16 @@ const principal = await createTestPrincipal({
 });
 const orderId = "00000000-0000-4000-8000-000000000050";
 
-function database(initialStatus = "confirmed", initialFulfillment = "not_started", orderExists = true) {
+function database(
+  initialStatus = "confirmed",
+  initialFulfillment = "not_started",
+  orderExists = true,
+  deliveryNoticeResult: unknown = {
+    status: "awaiting_buyer", replayed: false,
+    noticeAt: "2026-12-20T18:00:00.000Z",
+    deadlineAt: "2026-12-20T20:00:00.000Z"
+  }
+) {
   const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
   let releaseCount = 0;
   const state = { status: initialStatus, fulfillmentStatus: initialFulfillment };
@@ -38,11 +47,7 @@ function database(initialStatus = "confirmed", initialFulfillment = "not_started
         } as Row], rowCount: 1 };
       }
       if (sql.includes("rinovyx_record_delivery_notice")) {
-        return { rows: [{ result: {
-          status: "awaiting_buyer", replayed: false,
-          noticeAt: "2026-12-20T18:00:00.000Z",
-          deadlineAt: "2026-12-20T20:00:00.000Z"
-        } } as Row], rowCount: 1 };
+        return { rows: [{ result: deliveryNoticeResult } as Row], rowCount: 1 };
       }
       if (sql.includes("FROM orders") && sql.includes("FOR UPDATE")) {
         return orderExists
@@ -180,6 +185,32 @@ describe("RINOVYX Core order-fulfillment capability", () => {
     expect(unconfirmed).toEqual({ status: "order_not_confirmed" });
     expect(unconfirmedDb.calls.some(call => call.sql.includes("UPDATE orders"))).toBe(false);
     expect(unconfirmedDb.calls.some(call => call.sql.includes("INSERT INTO rinovyx_order_fulfillment_events"))).toBe(false);
+    await core.stop();
+  });
+
+  it("fails closed when the delivery-notice database result has an invalid shape", async () => {
+    const core = new CoreEngine();
+    const inventory = createRinovyxOrderInventoryCapability();
+    const stateTransition = createRinovyxOrderStateTransitionCapability();
+    const capability = createRinovyxOrderFulfillmentCapability(stateTransition.port);
+    registerModules(core, inventory, stateTransition, capability);
+    await core.initialize();
+    await core.start();
+
+    const malformedResults: unknown[] = [
+      { status: "awaiting_buyer", replayed: "yes" },
+      { status: "awaiting_buyer", noticeAt: "not-a-date" },
+      { status: "not_found", deadlineAt: "2026-12-20T20:00:00.000Z" },
+      { status: "not_found", unexpected: true },
+      null
+    ];
+    for (const malformed of malformedResults) {
+      const db = database("confirmed", "not_started", true, malformed);
+      const result = await withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+        capability.port.recordDeliveryNotice(tx, principal, orderId, "delivery-notice-key-0001")
+      );
+      expect(result).toEqual({ status: "unavailable" });
+    }
     await core.stop();
   });
 
