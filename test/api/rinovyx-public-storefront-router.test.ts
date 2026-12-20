@@ -106,6 +106,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("product-image");
     expect(response.text).toContain("انتخاب برای خرید");
     expect(response.text).toContain("ثبت سفارش و بیعانه");
+    expect(response.text).toContain("/api/public/storefront/deposit-quote");
+    expect(response.text).toContain('id="deposit-quote"');
+    expect(response.text).toContain("نرخ توافقی:");
     expect(response.text).toContain("تنظیمات حریم خصوصی");
     expect(response.text).toContain("موافقت با تحلیل بازدید");
     expect(response.text).toContain("عدم موافقت");
