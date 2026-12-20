@@ -1,0 +1,140 @@
+# RINOVYX Automated Accounting & Deposit Settlement Design
+
+**Status:** Engineering design / implementation gate — not a live-money authorization  
+**Date:** 2026-12-20  
+**Target:** `integration/rinovyx-v1-staged-assembly-20261220`  
+**Related:** Founder-approved current model; Issue #338; migrations 108 and 116–120.
+
+## 1. Product contract
+
+Routine accounting and settlement are automatic. People do not calculate commissions, post routine journal entries, release deposits, reconcile ordinary payments, or retry failed background work manually. Human intervention is reserved for genuine exceptions: disputes, fraud signals, legal review, provider/bank ambiguity, and operational incidents.
+
+The V1 commercial flow is:
+
+- Buyer pays a 7% deposit to the designated RINOVYX collection account.
+- The remaining 93% is paid directly by the buyer to the seller at handoff. RINOVYX does not receive, hold, or settle that remainder.
+- The deposit remains a refundable buyer liability until the successful-completion condition is met.
+- The deposit is then applied to settle the seller's 7% commission. RINOVYX must not charge a second 7% commission for the same order.
+- A valid seller delivery notice starts a server-timestamped two-hour buyer response window.
+- A timely buyer objection blocks ordinary settlement and opens the case workflow.
+- If neither confirmation nor objection is recorded by the deadline, the system closes the ordinary response window and automatically applies the deposit to the seller's 7% commission.
+- Statutory withdrawal, return, warranty, chargeback, and consumer-protection rights remain available. Silence is not proof of actual receipt and does not waive those rights.
+
+## 2. Current implementation facts and blockers
+
+Migration 108 currently provides an append-only, order-scoped financial event history and immutable deposit snapshots. It is not yet a complete double-entry accounting journal.
+
+The current validator explicitly rejects `refund_initiated` after `platform_share_recognized`, because there is no commission-reversal lifecycle. Migration 116's deadline routine changes the workflow to `auto_confirmed` and appends an operational event; it does not post a financial settlement. Its financial guard still requires `buyer_confirmed`. The current worker polls the deadline function every 30 seconds.
+
+Therefore:
+- Do not relax the financial guard by itself.
+- Do not treat `auto_confirmed` as a buyer statement or bank observation.
+- Do not enable live-money settlement until posting, refund/reversal, reconciliation, dispute holds, and race tests are complete.
+- Do not merge the child payment-attestation PR as-is: its explicit-attestation gate conflicts with the approved two-hour no-objection settlement rule. A buyer's direct-payment assertion is not bank verification and is not required for RINOVYX to settle its own deposit/commission obligation.
+
+## 3. Accounting model: immutable, balanced journal
+
+Keep the existing operational deposit events as business evidence. Add a separate, append-only accounting journal; do not overload operational events as debit/credit entries.
+
+### 3.1 Minimum journal records
+
+- **Account catalog:** versioned account codes and account type (asset, liability, equity, revenue, contra-revenue, expense); no user-defined posting to protected control accounts.
+- **Journal batch:** immutable batch ID, tenant, order, currency, source event, posting type, policy version, idempotency key, effective timestamp, created timestamp, and correlation ID.
+- **Journal lines:** immutable account, currency, debit minor units, credit minor units, and order/source references. Exactly one side is non-zero per line.
+- **Unique posting source:** one journal batch per source event + posting type; unique idempotency key. A retry returns the prior posting result and never creates another batch.
+- **Provider observations/reconciliation:** immutable external transaction ID, amount, currency, destination account reference, provider status, settlement timestamp, source payload digest, and reconciliation outcome. Never trust a buyer-submitted payment declaration as bank verification.
+- **Outbox/job records:** durable work state, attempt count, next retry time, last safe error code, and completion reference. External calls must use stable provider idempotency keys.
+
+Every posted batch must balance per currency: total debits = total credits. Amounts are integer minor units. No floating-point money arithmetic, silent FX conversion, mutation/deletion, or cross-currency balancing.
+
+### 3.2 Required posting patterns
+
+The final chart of accounts and tax treatment require accounting/legal review. The following are the control-accounting shape, not a declaration of final statutory account names:
+
+| Business event | Debit | Credit |
+|---|---|---|
+| Verified deposit received | Bank / PSP clearing asset | Buyer deposit liability |
+| Successful explicit confirmation or eligible two-hour timeout | Buyer deposit liability | Seller commission revenue |
+| Refund before commission recognition | Buyer deposit liability | Bank / PSP refund-clearing asset |
+| Valid post-recognition refund/reversal | Commission reversal (contra-revenue) | Buyer refund payable / bank clearing, according to provider execution |
+| Refund paid by provider | Buyer refund payable | Bank / PSP clearing asset |
+
+The 93% paid directly to the seller is outside RINOVYX's custody and must not be recorded as RINOVYX cash received or as a RINOVYX payout. A buyer's optional declaration about that direct payment is evidence of the buyer's statement only.
+
+## 4. Automatic settlement command
+
+The deadline worker must call one database-owned settlement command, not update workflow state alone.
+
+Within one transaction, the command must:
+
+1. Lock the order row first; use the same lock order as buyer responses and case creation.
+2. Lock and verify the delivery workflow and immutable deposit snapshot.
+3. Re-check the authoritative server deadline and current state.
+4. Require a verified deposit for the exact snapshot amount and currency, accepted seller terms/policy version, valid seller delivery notice, and an eligible order.
+5. Reject settlement if a timely objection, cancellation, seller rejection, open qualifying case, pending refund, chargeback/hold, or other policy-defined blocker exists.
+6. Confirm no prior settlement journal batch or `platform_share_recognized` event exists.
+7. Append the timeout event and platform-share recognition evidence, and post one balanced journal batch from the immutable snapshot.
+8. Mark the workflow settled/closed using a distinct financial state; do not mislabel it as buyer-confirmed.
+9. Write an outbox notification/audit record in the same transaction.
+10. Commit all effects atomically. If any step fails, none of the settlement effects may commit.
+
+A buyer response that acquires the order lock before the deadline worker and is timestamped before the deadline must win and create the objection hold. If the worker acquires the lock after the deadline, a response received after the deadline is a late objection and must enter the post-settlement/exception policy; it must not rewrite history or erase the already-posted journal.
+
+Multiple worker replicas use bounded batches and `FOR UPDATE SKIP LOCKED`. Retries must be safe after process crash, database disconnect, transaction timeout, and lost response.
+
+## 5. Refund and commission-reversal lifecycle
+
+A lawful post-settlement remedy cannot be implemented by deleting or editing the original recognition entry.
+
+Add compensating, append-only evidence:
+- a separately authorized dispute/case resolution;
+- a refund/reversal obligation linked to the original order, settlement batch, and amount;
+- a balanced commission-reversal journal batch, limited to the recognized amount and never duplicated;
+- a provider refund request with stable idempotency key;
+- an immutable provider success/failure/unknown observation;
+- reconciliation and retry handling for unknown outcomes;
+- a final refund-completed event only after trusted provider/bank confirmation.
+
+The system must distinguish **refund requested**, **refund pending**, **refund failed**, **refund outcome unknown**, and **refund completed**. An unknown provider result must not trigger a second payment request with a new key. Reconciliation must resolve it first.
+
+Late objections and statutory claims must be accepted into a case workflow even after timeout settlement. A late claim may place a policy-defined hold on further related activity, but it must not silently reverse the original posting. The authorized resolution determines whether a compensating reversal/refund is due.
+
+Partial delivery, partial return, partial refund, chargeback allocation, and any non-full reversal need explicit versioned rules before activation. Do not invent pro-rata calculations.
+
+## 6. Automation, observability, and recovery
+
+- Durable jobs/outbox: no in-memory-only financial work.
+- Retry classification: transient errors retry with bounded exponential backoff; permanent validation/policy failures go to an exception queue; unknown provider outcomes reconcile before retry.
+- Idempotency: unique business source + operation + provider key; replay returns the prior result.
+- Reconciliation: compare internal verified deposits/refunds against trusted bank/PSP statements and flag amount, currency, reference, duplicate, timing, and missing-record mismatches.
+- Monitoring: overdue eligible settlements, oldest pending refund, provider unknown outcomes, unbalanced journal attempts, retry exhaustion, reconciliation exceptions, and outbox lag.
+- Audit: actor/system identity, policy version, source event, immutable snapshot, timestamps, decision reason, and correlation ID.
+- Security: tenant isolation, least-privilege SECURITY DEFINER functions, fixed search_path, RLS/FORCE RLS where applicable, no direct app writes to journal tables, and no secret/PII in logs.
+- Recovery: restart-safe workers, replay-safe commands, backup/restore drills, and a reconciliation job that detects missing or duplicate effects without mutating historical entries.
+
+## 7. Required forward-only migration and test gates
+
+Implement the schema and state-machine changes in forward-only migrations. Preserve migrations 108 and 115–120 as historical evidence; do not rewrite them. Reconcile or supersede migration 121 from the child PR before choosing the next migration number.
+
+Required automated evidence:
+- migration from the historical baseline and a second idempotent migration check;
+- balanced journal invariant, per-currency;
+- tenant isolation and denied direct application writes;
+- immutable journal/event rows and policy snapshots;
+- verified deposit exact amount/currency/account matching;
+- one-time settlement and commission recognition;
+- worker retry/restart/lost-response idempotency;
+- buyer objection vs deadline worker in both lock interleavings on live PostgreSQL;
+- open case, pending refund, cancellation, rejection, and invalid delivery notice block settlement;
+- pre-settlement full refund;
+- post-settlement commission reversal and refund, including provider failure and unknown outcome;
+- duplicate provider webhook/statement reconciliation;
+- late objection after settlement preserves the original journal and enters the approved remedy path;
+- API/Core/browser end-to-end coverage;
+- independent security review and accounting/legal acceptance before live-money activation.
+
+## 8. Release gates
+
+This design does not authorize live payments, production migrations, merge, or deployment. Keep the integration PR Draft. Keep checkout and money movement disabled until the complete lifecycle is implemented, staging provider/bank connections are verified, all tests pass on the exact candidate SHA, and the required accounting/legal and independent security reviews are recorded.
+
+Cloudflare is outside the RINOVYX engineering scope and must not be used or changed as part of this work.
