@@ -1091,7 +1091,7 @@ try {
     await test.context.close();
   }
 
-  // Manager and editor affordances follow the exact operation permissions, not broad role labels.
+  // Seller assistant send access follows the explicit read capability, not broad role labels.
   {
     const manager = await newPage({ status: 200, body: { workspaces: [
       { tenantId: "tenant-manager", name: "فروشگاه مدیر", role: "manager" }
@@ -1104,7 +1104,7 @@ try {
     await manager.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.equal(await manager.page.locator("#followup-list").getByRole("button").count(), 0);
     assert.equal(await manager.page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).count(), 1);
-    assert.equal(await manager.page.locator("#sales-suggest-button").isDisabled(), false);
+    assert.equal(await manager.page.locator("#seller-assistant-send").isDisabled(), false);
     await manager.context.close();
 
     const editor = await newPage({ status: 200, body: { workspaces: [
@@ -1118,7 +1118,7 @@ try {
     await editor.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.equal(await editor.page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).count(), 1);
     assert.equal(await editor.page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).count(), 0);
-    assert.equal(await editor.page.locator("#sales-suggest-button").isDisabled(), true);
+    assert.equal(await editor.page.locator("#seller-assistant-send").isDisabled(), true);
     await editor.context.close();
   }
 
