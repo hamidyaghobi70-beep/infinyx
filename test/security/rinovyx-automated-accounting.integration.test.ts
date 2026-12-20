@@ -199,6 +199,52 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     ]);
   });
 
+  it("audits hold opening and releases before retrying eligible settlement", async () => {
+    const tenantId = `accounting-hold-${randomUUID()}`;
+    const orderId = randomUUID();
+    const sourceRef = randomUUID();
+    await admin.query(
+      `INSERT INTO public.tenants
+         (id, name, currency_code, currency_minor_unit_exponent)
+       VALUES ($1, 'Accounting hold fixture', 'USD', 2)`,
+      [tenantId]
+    );
+    await admin.query(
+      `INSERT INTO public.orders
+         (order_id, tenant_id, currency_code, currency_minor_unit_exponent,
+          subtotal_minor_units, total_minor_units)
+       VALUES ($1::uuid, $2, 'USD', 2, 10000, 10000)`,
+      [orderId, tenantId]
+    );
+    await admin.query(
+      `INSERT INTO public.rinovyx_financial_settlement_holds
+         (tenant_id, order_id, hold_code, source_ref)
+       VALUES ($1, $2::uuid, 'manual_review', $3)`,
+      [tenantId, orderId, sourceRef]
+    );
+
+    const released = await admin.query<{ released: boolean }>(
+      `SELECT public.rinovyx_release_financial_settlement_hold(
+         $1::text, $2::uuid, 'manual_review', $3::text,
+         'Reconciliation independently completed'
+       ) AS released`,
+      [tenantId, orderId, sourceRef]
+    );
+    expect(released.rows[0]?.released).toBe(true);
+
+    const events = await admin.query<{ event_type: string; reason: string }>(
+      `SELECT event_type, reason
+         FROM public.rinovyx_financial_settlement_hold_events
+        WHERE tenant_id = $1 AND order_id = $2::uuid
+        ORDER BY created_at, event_type`,
+      [tenantId, orderId]
+    );
+    expect(events.rows).toEqual([
+      { event_type: "opened", reason: "manual_review" },
+      { event_type: "released", reason: "Reconciliation independently completed" }
+    ]);
+  });
+
   it("keeps every committed journal batch balanced per currency", async () => {
     const result = await admin.query<{
       batch_id: string;
