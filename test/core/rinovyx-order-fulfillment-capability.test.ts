@@ -188,6 +188,32 @@ describe("RINOVYX Core order-fulfillment capability", () => {
     await core.stop();
   });
 
+  it("preserves timestamps when the database reports an already-recorded delivery notice", async () => {
+    const core = new CoreEngine();
+    const inventory = createRinovyxOrderInventoryCapability();
+    const stateTransition = createRinovyxOrderStateTransitionCapability();
+    const capability = createRinovyxOrderFulfillmentCapability(stateTransition.port);
+    registerModules(core, inventory, stateTransition, capability);
+    await core.initialize();
+    await core.start();
+    const db = database("confirmed", "dispatched", true, {
+      status: "notice_already_recorded",
+      replayed: true,
+      noticeAt: "2026-12-20T18:00:00.000Z",
+      deadlineAt: "2026-12-20T20:00:00.000Z"
+    });
+    const result = await withTenantTransaction(db.pool, principal, "tenant-a", tx =>
+      capability.port.recordDeliveryNotice(tx, principal, orderId, "delivery-notice-key-0002")
+    );
+    expect(result).toEqual({
+      status: "notice_already_recorded",
+      replayed: true,
+      noticeAt: "2026-12-20T18:00:00.000Z",
+      deadlineAt: "2026-12-20T20:00:00.000Z"
+    });
+    await core.stop();
+  });
+
   it("fails closed when the delivery-notice database result has an invalid shape", async () => {
     const core = new CoreEngine();
     const inventory = createRinovyxOrderInventoryCapability();
