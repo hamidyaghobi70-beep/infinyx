@@ -120,7 +120,8 @@ export function createPlatformPurchaseNotificationRouter(pool: Pool): Router {
       return;
     }
     const body: unknown = request.body;
-    if (body && typeof body === "object" && !Array.isArray(body) && Object.keys(body).length > 0) {
+    if (body !== undefined && body !== null &&
+        (typeof body !== "object" || Array.isArray(body) || Object.keys(body).length > 0)) {
       response.status(400).json({ error: "notification_read_body_must_be_empty" });
       return;
     }
