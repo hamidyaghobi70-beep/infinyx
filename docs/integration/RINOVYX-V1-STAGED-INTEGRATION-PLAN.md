@@ -13,7 +13,7 @@ See [RINOVYX V1 External Connection & Readiness Matrix](RINOVYX-V1-EXTERNAL-CONN
 - Complete and validate each component before connecting it to the next.
 - Integrate only on this assembly branch until the complete candidate passes the required gates.
 - Do not merge to `main`, deploy, or run production migrations as part of this work.
-- Do not modify Core Engine, order-state, inventory, payment, commission, settlement, or other Core-owned business rules. Route those gaps to the Core owner for review.
+- Core Engine and all RINOVYX domains are in this assembly scope. Implement and integrate them on this branch with dependency-ordered changes, explicit ownership, regression tests, migration checks and independent review; do not bypass financial or security controls.
 - A green CI run or a source-level test is not evidence that external production credentials, providers, DNS, storage, or deployment configuration are live.
 
 ## Verified repository facts
@@ -25,18 +25,18 @@ See [RINOVYX V1 External Connection & Readiness Matrix](RINOVYX-V1-EXTERNAL-CONN
 5. The production-readiness register marks real environment provisioning and several operational gates as partial/blocked.
 6. Seller panel PR #238 is based on a substantially divergent older lineage. Comparing its head with the current assembly base reports a divergence (50 commits ahead / 2,214 behind at the time checked). It must not be merged wholesale. A direct file comparison confirms the current branch already contains byte-identical `rinovyx-workspace-router.ts`, `tenant-router.ts`, `workspace-directory.ts`, and migration `094_latest_membership_generation_authorization.cjs` from PR #238. The current branch also has newer tenant-transaction error handling and an additional buyer-shipping-details permission. The old PR's orange seller CSS is not transplanted over the current purple/cyan design; only compatible interaction safeguards are retained.
 7. Marketplace PR #333 and pagination PR #342 have been developed on the current V1 lineage; PR #342 is the current assembly base.
-8. Reviews PR #332 introduces migrations 105–110 while the marketplace lineage also uses migration 105. The migration sequence must be reconciled before those branches can be combined. Order/delivery/payment-attestation rules remain Core-owned and are not changed here.
+8. The current candidate has a single ordered migration sequence through 114, including marketplace and deposit-policy work. Reviews PR #332 remains a separate source of review/trust changes; inspect its exact migration dependencies and port compatible changes into the existing sequence rather than merging its conflicting historical migration prefix.
 9. OIDC PR #143 is still draft, but several OIDC BFF/session source files are byte-identical between its head and the current assembly base. Its remaining integration changes must be reviewed by file and by ownership; do not assume the whole PR is missing or merge it wholesale.
 
 ## Staged completion and integration gates
 
 | Stage | Component | Completion evidence required | State |
 |---|---|---|---|
-| 0 | Integration baseline and ownership boundary | Exact base SHA, branch isolation, dependency map, no Core edits | Started |
+| 0 | Integration baseline and ownership boundary | Exact base SHA, branch isolation, full-domain dependency map, no unreviewed cross-domain changes | Started |
 | 1 | Identity and account lifecycle | Staging OIDC provider/client, callback, login, session, CSRF, logout/revocation, recovery, tenant switch; real staging E2E | BFF login/session/logout code present; seller UI logout wired with CSRF and browser coverage added; exact-head CI and Browser E2E green; live environment unverified |
 | 2 | Seller workspace | Reconcile PR #238 changes against current API/UI; settings, member permissions, dashboard, customers, orders, reports; tenant-isolation and browser tests | Current base is newer than PR #238; selected safeguards ported (browser timezone default, safe role/status labels, Escape/focus behavior); remaining PR #238 changes require selective review |
 | 3 | Public marketplace | Catalogue, shop/product routes, search/filter/pagination, empty/error/retry states, responsive and accessibility checks | Existing candidate; revalidate after assembly |
-| 4 | Reviews and trust | Public/seller/moderation UI and safe API integration; migration numbering; independent review; Core-owned delivery/payment state changes excluded | Blocked on migration and Core review |
+| 4 | Reviews and trust | Public/seller/moderation UI and safe API integration; migration graph reconciliation; end-to-end moderation and trust tests | Blocked on migration and Core review |
 | 5 | Storage and media | Select approved private object-storage provider, configure secrets/bucket/policies, upload quarantine/scanning/access tests | Provider decision/configuration absent |
 | 6 | Assistants and growth | Verify real provider adapters, quotas, tenant scoping, failure behavior, and UI/API contracts | Partial; provider/runtime evidence required |
 | 7 | Runtime and operations | Staging DB, OIDC, encryption/rate-limit keys, HTTPS origin/callback, secrets, migrations, observability, backup/restore | Configuration and rehearsal unverified |
@@ -52,11 +52,11 @@ See [RINOVYX V1 External Connection & Readiness Matrix](RINOVYX-V1-EXTERNAL-CONN
 
 ## Immediate next actions
 
-1. Reconcile non-Core seller-panel and assistant/UI changes from PRs #238 and #337 file-by-file; do not merge divergent history or Core-owned business logic.
+1. Reconcile seller-panel, assistant, Core Engine and financial/order changes from PRs #238 and #337 file-by-file; do not merge divergent history or Core-owned business logic.
 2. Build one browser acceptance path across authenticated seller workspace, store publication, public marketplace and buyer discovery.
 3. Complete secret-safe staging provisioning and validate PostgreSQL, OIDC, wildcard DNS/TLS, private object storage and observability against the external connection matrix.
-4. Resolve migration numbering/dependency order with the responsible Core owner before including review/delivery migrations.
-5. Keep live payment, refund, settlement, public checkout activation and production release blocked until legal/banking approval, Core review, staging acceptance and explicit founder authorization.
+4. Reconcile review/trust migration dependencies against the candidate's existing migration sequence; run historical-upgrade and rollback-safety checks before integration.
+5. Keep live payment, refund, settlement, public checkout activation and production release blocked until legal/banking approval, full Core and financial acceptance, staging acceptance and explicit founder authorization.
 
 ## Release rule
 
