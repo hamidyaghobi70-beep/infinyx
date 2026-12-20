@@ -81,7 +81,7 @@ postgresDescribe("RINOVYX V1 deposit order PostgreSQL acceptance", () => {
          FROM rinovyx_commission_policy_versions policy
          JOIN rinovyx_commission_category_rates rate
            ON rate.policy_version = policy.policy_version
-        WHERE policy.policy_version = 'pilot-2026-12-v3'
+        WHERE policy.policy_version = 'rinovyx-flat-7-percent-v1'
           AND rate.category_code = 'apparel_bags_shoes'`
     );
     expect(policy.rows).toHaveLength(1);
@@ -95,7 +95,7 @@ postgresDescribe("RINOVYX V1 deposit order PostgreSQL acceptance", () => {
       await acceptanceClient.query(
         `INSERT INTO rinovyx_store_commission_policy_acceptances
            (acceptance_id, tenant_id, policy_version, accepted_by_user_id, presented_terms_digest)
-         VALUES ($1::uuid, $2, 'pilot-2026-12-v3', $3::uuid, $4)`,
+         VALUES ($1::uuid, $2, 'rinovyx-flat-7-percent-v1', $3::uuid, $4)`,
         [randomUUID(), tenantId, userId, termsDigest]
       );
       await acceptanceClient.query("COMMIT");
@@ -126,7 +126,7 @@ postgresDescribe("RINOVYX V1 deposit order PostgreSQL acceptance", () => {
             contract_snapshot, contract_sha256, accepted_rate_policy_version,
             accepted_rate_terms_digest, verified_phone_sha256, otp_event_id,
             identity_verification_ref, identity_verified_at, phone_verified_at)
-         VALUES ($1::uuid, $2, $3::uuid, $4, $5, $6, 'pilot-2026-12-v3',
+         VALUES ($1::uuid, $2, $3::uuid, $4, $5, $6, 'rinovyx-flat-7-percent-v1',
                  $7, $8, $9, $10, clock_timestamp(), clock_timestamp())`,
         [
           randomUUID(), tenantId, userId, contractVersion, contractSnapshot, contractHash,
