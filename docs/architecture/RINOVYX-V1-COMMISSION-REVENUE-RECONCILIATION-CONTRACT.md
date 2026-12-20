@@ -1,111 +1,107 @@
-# RINOVYX V1 — Commission Revenue and Bank Reconciliation Contract
-**Revision:** 0.1.0  
-**Status:** ENGINEERING CONTRACT — BANK ADAPTER AND PERSISTENCE NOT IMPLEMENTED  
-**Date:** 2026-12-13
+# RINOVYX V1 — Buyer Deposit Bank Reconciliation and Commission Settlement Contract
 
-## 1. Scope and money-flow boundary
+**Revision:** 0.2.0  
+**Status:** CURRENT ENGINEERING CONTRACT — LIVE BANK FEED, REFUND EXECUTION AND BUYER RECEIPT OWNERSHIP NOT IMPLEMENTED  
+**Decision date:** 2026-12-20
 
-This contract covers only commission owed by a seller to RINOVYX. It does not cover the buyer's purchase payment to the seller. Subscription receipts are a separate revenue class and must never be netted against commission.
+## 1. Approved money-flow boundary
 
-- Buyer pays seller directly, outside RINOVYX.
-- Seller records the sale and makes a seller attestation that buyer payment was received.
-- RINOVYX assesses its contractual commission receivable from the immutable order and accepted policy snapshot.
-- Seller separately transfers the commission amount to RINOVYX.
-- Only independently authenticated bank-feed evidence can establish that RINOVYX received the commission.
-- A seller-submitted payment reference or uploaded transfer screenshot is a claim/evidence submission, not bank verification.
+This contract supersedes the earlier seller-remitted commission model. RINOVYX V1 uses one buyer deposit to settle the seller's one 7% commission:
 
-## 2. Required state machine
+- Every seller, product and category uses the same commission rate: **7% (700 basis points)**.
+- The buyer deposit is **7% of the merchandise subtotal**. Separately stated shipping and tax are excluded.
+- The buyer pays that deposit to the designated RINOVYX account. The buyer-facing label is "order deposit"; it is not a separate buyer fee.
+- The remaining merchandise amount is paid by the buyer directly to the seller. RINOVYX does not receive or transfer that remainder.
+- Under the separate seller agreement, after a successful transaction RINOVYX retains the same deposit as settlement of its 7% seller commission. No second commission is charged to the seller.
+- The deposit is refundable and is not recognized as RINOVYX revenue before the success condition is met.
+- A failed or uncompleted order results in a full deposit refund and no earned commission.
 
-| Stage | Meaning | Financial treatment |
+The current bank account is expected to be held in the founder's legal name and reserved exclusively for RINOVYX operations. It must not be described as a corporate account or as belonging to a legal entity that has not been formed. Bank, legal, tax and accounting eligibility must be confirmed before real funds are accepted.
+
+## 2. Commission basis and rounding
+
+- Merchandise subtotal is the sum of immutable order-item prices multiplied by quantities, before any separately represented seller-funded discount.
+- Shipping and separately stated tax are excluded.
+- The deposit is calculated once against the complete order subtotal using integer minor units and half-up rounding.
+- Per-item deposit values are deterministic cumulative allocations; their sum must equal the order-level deposit exactly.
+- The order snapshots the 700-basis-point policy version, rate, merchandise subtotal, deposit and seller remainder. Historical snapshots are immutable.
+- V1 currently has no separate discount-price field in the deposit order contract. A seller must not represent a changed catalogue price as a discount while expecting the old price to remain the commission basis.
+
+## 3. Required transaction state machine
+
+| State/event | Meaning | Financial treatment |
 |---|---|---|
-| assessed | Eligible fulfilled order has an immutable commission assessment | Creates commission receivable; not cash received |
-| statement_closed | Daily statement has frozen the commission amount due | Receivable remains outstanding |
-| submitted_unverified | Seller submitted a payment reference and amount | Claim only; does not reduce receivable or mark paid |
-| matched_unposted | Trusted bank transaction matches the submission exactly | Candidate bank receipt; not yet posted |
-| verified_posted | Bank evidence and submission are atomically persisted and settlement_verified ledger entry is appended | Commission cash receipt is recognized |
-| exception | Missing, duplicate, mismatched, wrong-account, unverified or reused evidence | Remains outstanding; no automatic approval |
+| order_intent_created | Buyer submits order details and accepts buyer terms | No payment and no revenue |
+| deposit_declared | Buyer submits transfer reference/amount | Unverified claim only |
+| deposit_verified | Trusted bank evidence exactly matches the RINOVYX account and order declaration | Deposit liability is recorded; seller order may proceed |
+| seller_accepted / seller_rejected | Seller accepts or rejects the order | No commission recognition |
+| delivered | Seller delivery is recorded | Deposit remains refundable |
+| buyer_receipt_confirmed | Verified buyer confirms receipt after delivery | Still blocked if a cancellation, return or complaint case is open/responded |
+| platform_share_recognized | Delivery and buyer receipt are confirmed and no blocking case exists | Deposit is reclassified as settlement of the 7% seller commission |
+| refund_initiated / refund_completed | Deposit is returned for an unsuccessful order | Full refund obligation is tracked; no commission is earned |
 
-A daily statement is settled only after verified posted receipts reconcile to the exact amount due, net of separately approved immutable adjustments. The current V1 payment submission path accepts an exact outstanding amount; partial payment support remains unavailable unless separately specified and tested.
+A deposit declaration, uploaded receipt image, buyer assertion or seller assertion is not independent bank evidence. The order must not be sent to the seller as paid until the trusted bank verification path has committed the deposit event.
 
-## 3. Bank matching rules
+## 4. Bank-feed matching and trust requirements
 
-A trusted adapter must authenticate the bank/provider feed and establish the platform revenue account before the pure matcher is called. The matcher in src/domain/rinovyx-commission-reconciliation.ts is deliberately not a trust boundary.
+A trusted adapter must authenticate the Bank Melli/provider feed and bind it to the designated RINOVYX destination account before invoking the pure matcher in `src/core/rinovyx-deposit-transfer.ts`.
 
-A transaction can match only when all conditions hold:
-1. The submission is pending and belongs to the expected tenant/statement.
-2. Seller payment reference is present and exactly equals the bank transaction reference.
-3. Bank transaction is credited to the configured RINOVYX revenue account.
-4. Provider authenticity is verified by the trusted adapter.
-5. Currency is IRR and amount is an exact positive integer.
-6. Bank amount equals the statement's outstanding amount exactly.
-7. The bank transaction identifier has not already been allocated to another submission.
-8. The submission idempotency key and provider event identity have not been consumed with a different payload.
+A match requires all of the following:
 
-Never match on amount/date alone, approximate amount, seller name, customer purchase receipt, screenshot OCR, browser redirect or seller attestation. Duplicate references or ambiguous transactions are quarantined for investigation and remain unpaid.
+1. A verified provider observation, never a buyer-supplied bank transaction ID.
+2. The exact configured RINOVYX destination account.
+3. Exact positive IRR amount equal to the order's deposit.
+4. Exact normalized transfer reference associated with the order.
+5. A stable bank transaction ID and provider event identity.
+6. A valid provider settlement timestamp and a non-reversed/settled transaction state.
+7. Transactional uniqueness so one bank transaction cannot fund two orders.
+8. Idempotency and immutable payload fingerprints so retries cannot double-post or alter an earlier event.
 
-## 4. Atomic persistence requirements
+Amount/date-only matching, approximate matching, screenshot OCR, browser redirects, seller attestations and buyer-submitted references are not sufficient. Ambiguous, duplicated, delayed, reversed, partial, mismatched or unverified events remain unverified and are quarantined for exception handling.
 
-A future platform-only reconciliation command must, in one transaction:
-- lock the statement, payment submission and bank transaction identity;
-- re-check tenant, account, currency, amount, exact reference, provider authenticity and idempotency;
-- append immutable bank evidence with provider namespace, account reference, transaction ID, event fingerprint, amount, currency and provider timestamp;
-- transition the submission from submitted to verified;
-- append exactly one settlement_verified entry to rinovyx_financial_ledger, linked to the statement and submission;
-- update statement status only after recomputing verified receipts against amount due;
-- append immutable audit evidence with actor/service identity and correlation ID.
+The pure matcher is a deterministic comparison helper, not a bank adapter, authenticity verifier, persistence layer or payment confirmation service.
 
-Database constraints must prevent reuse of a bank transaction ID, reuse of a provider event ID, duplicate ledger posting, cross-tenant references and mutation/deletion of bank evidence or ledger entries. A failed or ambiguous provider response must remain UNKNOWN_OUTCOME; it must not be retried as a new logical payment.
+## 5. Refund and post-success rules
 
-## 5. Exceptions and recovery
+- If the seller rejects, cannot supply, fails to deliver, or the transaction otherwise does not complete, the entire deposit must be refunded.
+- Refund initiation and bank-confirmed refund completion must be separate immutable events with idempotent references.
+- A refund obligation remains open until the trusted bank source confirms the outgoing transfer.
+- A deposit must never be treated as earned commission merely because it was received.
+- After platform-share recognition, a return, chargeback or legally required refund requires a separately designed, versioned commission-reversal and buyer-refund workflow. Until that workflow is implemented and tested atomically, such events remain fail-closed; do not silently edit or delete the original ledger history.
+- Any open/responded cancellation, return or complaint case blocks commission recognition. The database must serialize case creation against recognition.
 
-- No exact reference: unmatched; do not mark paid.
-- More than one exact reference: ambiguous; quarantine.
-- Wrong platform account: mismatch; do not post.
-- Amount/currency mismatch: mismatch; do not post.
-- Unverified provider evidence: unverified; do not post.
-- Already allocated bank transaction: duplicate; do not post.
-- Conflicting payload under same idempotency key: reject and audit.
-- Reversal/chargeback: append a linked reversal/adjustment; never edit the original verified ledger entry.
-- Seller dispute: keep the receivable/statement disputed and preserve source evidence; no silent write-off.
-- Missing bank-feed coverage or provider outage: status remains submitted/unverified or UNKNOWN_OUTCOME.
+## 6. Account, legal and operational controls
 
-No automatic store suspension or growth restriction is permitted. Any 24-hour deadline is a read-only/manual review trigger under the Founder-approved policy, not an enforcement action.
+- The designated account is founder-owned but must be used exclusively for RINOVYX platform operations.
+- Do not commit account numbers, IBANs, credentials, certificates, session tokens or statement files containing personal data to the repository.
+- Obtain written Bank Melli confirmation that the account and the intended platform-deposit collection/read-only statement access are permitted for this purpose.
+- Obtain legal and accounting review of the natural-person account holder's role, customer-fund holding, refund obligations, tax treatment, consumer rights and disclosure language.
+- No automatic seller suspension or enforcement is authorized by this contract.
+- No production payment activation, bank credential use, bank connection, live transfer or real refund is authorized by this engineering contract.
 
-## 6. Current repository implementation status
+## 7. Current implementation status
 
-Implemented:
-- seller-side commission payment submission records seller-provided amount/reference as submitted;
-- tenant-facing verify/reject endpoints are disabled;
-- the legacy queue that treated buyer-to-seller payment attestations as finance review was retired;
-- pure deterministic bank-feed matching exists in src/domain/rinovyx-commission-reconciliation.ts, with tests for exact matching, missing/duplicate references, wrong account, unverified evidence, amount/currency mismatch and duplicate transaction allocation;
-- the commission ledger supports a settlement_verified entry type at schema level.
+Implemented in source/CI:
 
-Not implemented / not proven:
-- authenticated live bank-feed adapter for the actual RINOVYX revenue account;
-- platform-only reconciliation endpoint/service with verified bank event provenance;
-- immutable bank-event persistence and uniqueness constraints;
-- atomic transition of submitted payment, statement state and settlement_verified ledger entry;
-- end-to-end reconciliation and recovery tests against PostgreSQL and actual platform finance roles.
+- Unified immutable 7% policy for all supported categories.
+- Server-side order-intent and deposit quote calculation with aggregate half-up rounding and deterministic line allocation.
+- Encrypted buyer contact storage and immutable deposit snapshots.
+- Append-only deposit ledger with uniqueness, tenant RLS and database chronology guards.
+- Commission recognition blocked until delivery and buyer receipt confirmation, and while a blocking buyer case is open/responded.
+- Pure exact-match helper for comparing a buyer deposit declaration with a bank observation.
+- Public order intent remains fail-closed for actual payment; the API responds `payment_not_enabled`.
 
-The pure matcher must not be represented as completed bank verification or production reconciliation. The no-human-operations requirement means public financial activation is blocked until a supported automated bank feed exists or the Founder explicitly revises the operating model. No personal bank-account details or credentials may be committed to the repository.
+Not implemented or not proven:
 
-## 7. Acceptance tests required before commission-revenue activation
+- Official Bank Melli or approved provider feed for the actual designated account.
+- Trusted provider authentication, immutable bank-event ingestion and transactional bank transaction uniqueness.
+- A payment declaration/verification API and the authorized database append path for `deposit_verified`.
+- Automated refund execution and bank-confirmed refund evidence.
+- A verified buyer-to-order ownership channel (provider-backed OTP or an equivalent approved verification method).
+- An authenticated buyer receipt confirmation endpoint and narrowly scoped ledger append function.
+- A versioned post-recognition refund/commission reversal workflow.
+- Final legal/accounting/bank approval and staging end-to-end testing.
 
-- exact bank reference + account + IRR amount matches once;
-- amount mismatch, currency mismatch, wrong account, missing reference, duplicate reference and unverified feed never post;
-- the same transaction cannot satisfy two statements or tenants;
-- repeated delivery of the same provider event is idempotent;
-- same event ID with a changed payload is rejected and audited;
-- bank event, payment submission, statement and ledger posting commit atomically;
-- crash before commit produces no partial state; crash after commit replays the same outcome;
-- statement outstanding amount equals assessments minus verified receipts and approved adjustments;
-- append-only reversal handles a bank reversal without editing history;
-- tenant RLS, actual least-privilege platform finance role and no seller-side verification permission are proven;
-- no buyer-to-seller funds or subscription receipts enter the commission ledger.
+## 8. Activation gate
 
-## 8. Activation boundary
-
-**Commission revenue reconciliation: PARTIALLY IMPLEMENTED — NOT READY FOR LIVE BANK VERIFICATION.**  
-**Bank adapter/provider selection: NOT DONE.**  
-**Production finance role / database write path: NOT IMPLEMENTED.**  
-**Live bank connection or financial posting: NOT AUTHORIZED.**
+**NO-GO for real-money checkout.** Payment remains disabled until bank feed, verified buyer ownership, payment confirmation, refunds, receipt confirmation, dispute behavior, legal/accounting review and staging acceptance are complete. A passing source CI run does not authorize real payments.
