@@ -19,6 +19,9 @@ describe("RINOVYX persisted delivery confirmation workflow migration 116", () =>
     expect(sql).toContain("FORCE ROW LEVEL SECURITY");
     expect(sql).toContain("UNIQUE (tenant_id, idempotency_key)");
     expect(sql).toContain("REVOKE INSERT, UPDATE, DELETE, TRUNCATE");
+    expect(sql).toContain("ON public.rinovyx_public_order_receipt_confirmations FROM infinyx_app");
+    expect(sql).toContain("rinovyx_delivery_confirmation_events_no_update_delete");
+    expect(sql).toContain("rinovyx_delivery_confirmation_events_no_truncate");
   });
 
   it("requires a dispatched, seller-accepted storefront order and a valid buyer credential before notice", () => {
