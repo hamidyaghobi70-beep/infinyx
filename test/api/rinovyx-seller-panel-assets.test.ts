@@ -221,6 +221,13 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).not.toContain("innerHTML");
   });
 
+  it("does not offer seller-side order completion before buyer delivery confirmation", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain("منتظر اعلام تحویل و تأیید خریدار");
+    expect(page.text).not.toContain('dispatched:{value:"completed",label:"تکمیل سفارش"}');
+  });
+
   it("renders the versioned 7% seller agreement in the financial section without pretending it was accepted", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
