@@ -2,8 +2,10 @@ const BASIS_POINTS_DENOMINATOR = 10_000n;
 const V1_RATE_BASIS_POINTS = 700;
 
 /**
- * Calculate the buyer-facing order deposit using integer minor currency units.
+ * Calculate the buyer-paid RINOVYX order-service fee using integer minor currency units.
  *
+ * The legacy function name is retained for compatibility with the current database/API
+ * snapshot fields; buyer-facing terms call this amount a RINOVYX service fee, never a deposit.
  * V1 uses one immutable rate: 700 basis points (7%). The amount is rounded
  * half-up to the nearest minor currency unit. Multi-line orders must calculate
  * the rate once on the aggregate merchandise subtotal and allocate the result
