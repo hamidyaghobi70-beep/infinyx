@@ -33,6 +33,7 @@ describe("RINOVYX buyer direct-remainder payment attestation migration 121", () 
     expect(sql).toContain("nullif(current_setting('app.tenant_id', true), '')");
     expect(sql).toContain("revoke all on public.rinovyx_buyer_payment_attestations from public, infinyx_app");
     expect(sql).toContain("before update or delete on public.rinovyx_buyer_payment_attestations");
+    expect(sql).toContain("before truncate on public.rinovyx_buyer_payment_attestations");
   });
 
   it("requires explicit buyer attestation and reuses the current delivery state machine", () => {
