@@ -229,6 +229,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     expect(sql).toContain("event_type = 'delivered'");
     expect(sql).toContain("event_type = 'seller_accepted'");
     expect(sql).toContain("rinovyx_financial_settlement_holds");
+    expect(sql).toContain("reconciliation_exception");
     expect(sql).toContain("commission_settlement");
     expect(sql).not.toContain("seller_remaining_minor_units");
 
