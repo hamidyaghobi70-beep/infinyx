@@ -122,7 +122,7 @@ exports.up = pgm => {
           RAISE EXCEPTION 'Deposit quote subtotal is outside supported bounds' USING ERRCODE = '22003';
         END IF;
         cumulative_product_total := product_total;
-        cumulative_deposit := public.rinovyx_calculate_deposit_minor_units(cumulative_product_total::bigint, 700);
+        cumulative_deposit := floor((cumulative_product_total * 700 + 5000) / 10000)::bigint;
         line_deposit := cumulative_deposit - allocated_deposit;
         allocated_deposit := cumulative_deposit;
         deposit_total := cumulative_deposit;
@@ -131,6 +131,7 @@ exports.up = pgm => {
         END IF;
         IF product_total > 9223372036854775807
            OR deposit_total > 9223372036854775807
+           OR deposit_total < 1
            OR deposit_total >= product_total THEN
           RAISE EXCEPTION 'Deposit quote totals are outside supported bounds' USING ERRCODE = '22003';
         END IF;
