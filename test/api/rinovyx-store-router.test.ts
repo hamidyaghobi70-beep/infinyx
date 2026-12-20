@@ -783,14 +783,21 @@ describe("RINOVYX Store API boundary", () => {
     expect(response.body).toEqual({ error: "invalid_store_profile_fields" });
   });
 
-  it("rejects unsupported Store currency codes before database access", async () => {
+  it("rejects all Store currency changes until the approved currency-selection flow exists", async () => {
     const app = await authenticatedApp();
-    const response = await request(app)
+    const validCurrencyChange = await request(app)
       .patch("/store/profile")
       .query({ tenantId: "tenant-a" })
-      .send({ currencyCode: "XXX" });
-    expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: "invalid_store_currency" });
+      .send({ currencyCode: "EUR" });
+    expect(validCurrencyChange.status).toBe(400);
+    expect(validCurrencyChange.body).toEqual({ error: "invalid_store_profile_fields" });
+
+    const precisionChange = await request(app)
+      .patch("/store/profile")
+      .query({ tenantId: "tenant-a" })
+      .send({ currencyMinorUnitExponent: 2 });
+    expect(precisionChange.status).toBe(400);
+    expect(precisionChange.body).toEqual({ error: "invalid_store_profile_fields" });
   });
 
   it("validates public contact details and IANA timezone before database access", async () => {
