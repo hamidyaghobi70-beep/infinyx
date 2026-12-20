@@ -230,14 +230,14 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const financialGuard = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.guard_rinovyx_delivery_confirmation_financial_release()'::regprocedure) AS definition"
     );
-    const normalizedFinancialGuard = financialGuard.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const normalizedFinancialGuard = financialGuard.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedFinancialGuard).toContain("target_order_origin <> 'storefront'");
     expect(normalizedFinancialGuard).toContain("workflow_state is distinct from 'buyer_confirmed'");
 
     const deadlineWorker = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_auto_confirm_expired_delivery_windows(integer)'::regprocedure) AS definition"
     );
-    const normalizedWorker = deadlineWorker.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const normalizedWorker = deadlineWorker.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedWorker).toContain("for update of orders skip locked");
     expect(normalizedWorker).toContain("'auto_confirmed','system'");
     expect(normalizedWorker).not.toContain("'buyer_receipt_confirmed'");
@@ -245,7 +245,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const buyerResponse = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_submit_buyer_delivery_response(bytea,text,text)'::regprocedure) AS definition"
     );
-    const normalizedBuyerResponse = buyerResponse.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const normalizedBuyerResponse = buyerResponse.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedBuyerResponse).toContain("rinovyx_submit_buyer_order_case");
     expect(normalizedBuyerResponse).toContain("late_objection");
     expect(normalizedBuyerResponse).toContain("for update");
