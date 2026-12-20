@@ -208,7 +208,16 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     const products = selectedProductId
       ? allProducts.filter(product => product.productId === selectedProductId)
       : allProducts;
-    const categoryLabels: Record<string, string> = { home_kitchen: "خانه و آشپزخانه", bags_shoes: "کیف و کفش", apparel: "پوشاک", cosmetics_personal_care: "زیبایی و مراقبت شخصی" };
+    const categoryLabels: Record<string, string> = {
+      apparel_bags_shoes: "پوشاک، کیف و کفش",
+      jewelry_accessories: "زیورآلات و اکسسوری",
+      home_kitchen_decor: "خانه، آشپزخانه و دکوراسیون",
+      handicrafts_art: "صنایع‌دستی و محصولات هنری",
+      beauty_personal_care: "زیبایی و مراقبت شخصی",
+      food_grocery: "خوراکی و محصولات غذایی",
+      toys_children: "کودک، اسباب‌بازی و سرگرمی",
+      books_stationery: "کتاب، نوشت‌افزار و لوازم تحریر"
+    };
     const cards = products.map(product => {
       const minor = typeof product.priceMinorUnits === "string" ? BigInt(product.priceMinorUnits) : 0n;
       const exponent = typeof product.currencyMinorUnitExponent === "number" ? product.currencyMinorUnitExponent : 0;
