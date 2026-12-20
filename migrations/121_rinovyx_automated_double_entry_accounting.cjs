@@ -601,8 +601,8 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.validate_rinovyx_financial_outbox_transition() FROM PUBLIC;
 
-  GRANT EXECUTE ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer)
-    TO infinyx_app;
+  -- The cross-tenant recovery scan is deliberately not executable by the
+  -- application role. It requires a separately provisioned worker identity.
 
   COMMENT ON TABLE public.rinovyx_financial_journal_batches IS
     'Append-only double-entry accounting batches. A deferred constraint enforces balanced debit/credit totals in one currency.';
