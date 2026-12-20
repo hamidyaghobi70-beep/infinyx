@@ -327,7 +327,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
           return;
         }
         pendingIdempotencyKey=null;
-        orderMessage.textContent="سفارش با وضعیت انتظار پرداخت ثبت شد. کد پیگیری: "+result.data.orderId+". مبلغ بیعانه: "+Number(result.data.depositMinorUnits).toLocaleString("fa-IR")+" واحد خرد پول. باقی مبلغ کالا: "+Number(result.data.sellerRemainingMinorUnits).toLocaleString("fa-IR")+" واحد خرد پول. هنوز پرداختی انجام ندهید؛ اطلاعات پرداخت پس از فعال‌شدن مسیر تأییدشده نمایش داده می‌شود.";
+        orderMessage.textContent="سفارش در وضعیت انتظار پرداخت ثبت شد. کد پیگیری: "+result.data.orderId+". مبلغ کل کالا: "+Number(result.data.productTotalMinorUnits).toLocaleString("fa-IR")+" "+result.data.currencyCode+"؛ بیعانه ثبت سفارش: "+Number(result.data.depositMinorUnits).toLocaleString("fa-IR")+" "+result.data.currencyCode+"؛ باقی مبلغ برای پرداخت مستقیم به فروشنده هنگام تحویل: "+Number(result.data.sellerRemainingMinorUnits).toLocaleString("fa-IR")+" "+result.data.currencyCode+". فعلاً وجهی واریز نکنید؛ اطلاعات پرداخت پس از فعال‌شدن مسیر تأییدشده نمایش داده می‌شود.";
         orderForm.reset();
       }).catch(function(){
         orderMessage.textContent="ارتباط برقرار نشد. دوباره تلاش کنید؛ ثبت تکراری با همان کلید جلوگیری می‌شود.";
