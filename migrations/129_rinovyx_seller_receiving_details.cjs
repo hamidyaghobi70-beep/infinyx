@@ -73,6 +73,10 @@ exports.up = pgm => pgm.sql(`
     BEFORE UPDATE OR DELETE ON public.rinovyx_seller_receiving_detail_events
     FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_seller_receiving_event_mutation();
 
+  CREATE TRIGGER rinovyx_seller_receiving_events_no_truncate
+    BEFORE TRUNCATE ON public.rinovyx_seller_receiving_detail_events
+    FOR EACH STATEMENT EXECUTE FUNCTION public.reject_rinovyx_seller_receiving_event_mutation();
+
   REVOKE ALL ON TABLE public.rinovyx_seller_receiving_details FROM PUBLIC;
   REVOKE ALL ON TABLE public.rinovyx_seller_receiving_detail_events FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.reject_rinovyx_seller_receiving_event_mutation() FROM PUBLIC, infinyx_app;
