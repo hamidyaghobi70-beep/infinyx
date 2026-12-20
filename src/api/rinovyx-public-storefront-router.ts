@@ -1131,7 +1131,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       response.status(orderRecord.replayed ? 200 : 201).json({
         orderId: orderRecord.orderId,
         status: "payment_not_enabled",
-        paymentRequiredThroughRinovyx: true,
+        depositPaymentRequiredThroughRinovyx: true,
         buyerPaysSellerDirectly: true,
         productTotalMinorUnits: orderRecord.productTotalMinorUnits,
         depositMinorUnits: orderRecord.depositMinorUnits,
