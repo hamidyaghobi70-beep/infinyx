@@ -1,11 +1,28 @@
 # RINOVYX Founder Financial Decision Brief
 **ID:** RINOVYX-FOUNDER-FIN-DECISIONS-001 | **Revision:** R0.1.0
-**Status:** DRAFT — POLICY DECISIONS RECORDED — NOT APPROVED FOR IMPLEMENTATION
+**Status:** AMENDED — FOUNDER-APPROVED V1 FINANCIAL MODEL RECORDED 2026-12-20
 **Parent:** RINOVYX-FINANCIAL-IMPLEMENTATION-BACKLOG-001.md
 
 > This document proposes defaults for Founder review. No recommendation below is an approved commercial policy unless the Founder explicitly approves the exact decision. It does not authorize implementation, provider connection, paid testing, worker activation, billing, suspension, merge, release or deployment.
 
-## 1. Decisions requiring Founder disposition
+
+## 0. Founder-approved V1 amendment — 2026-12-20
+
+This amendment records the Founder-approved model and supersedes conflicting recommendations below for RINOVYX V1.
+
+1. **One flat commission rate:** exactly 7% for every seller and every product category. No category-based, per-store or individually negotiated V1 rate.
+2. **Buyer deposit collection:** the buyer pays a deposit equal to 7% of the merchandise subtotal to the designated RINOVYX operating account. The buyer-facing label is «بیعانه ثبت سفارش»; it is not presented as a separate buyer service fee.
+3. **Seller settlement:** the buyer pays the remaining merchandise amount directly to the seller. RINOVYX does not receive or transfer that remaining amount.
+4. **Commission settlement:** under the private seller–RINOVYX agreement, the buyer deposit is applied to settle the seller's 7% commission only after delivery and buyer receipt confirmation. No second commission payment is collected from the seller.
+5. **Unsuccessful order:** if the order is rejected, cancelled, not fulfilled, not delivered, or otherwise not completed, the entire deposit is refundable to the buyer and no final commission is earned.
+6. **Calculation basis:** merchandise subtotal before seller discounts; separately identified shipping and tax are excluded. Calculate 7% once on the complete order subtotal using half-up minor-unit rounding; allocate line amounts cumulatively so they sum exactly to the order deposit.
+7. **No mandatory V1 subscription:** the pilot is commission-only. No automatic subscription conversion or seller-paid remittance workflow.
+8. **Recognition gate:** deposit remains a refundable liability until delivery and buyer receipt confirmation, with no open/responded cancellation, return or complaint case. Receipt confirmation must be bound to the buyer through a verified order-specific channel.
+9. **No real-money activation yet:** legal review, buyer verification, independent bank verification, refund execution, seller contract acceptance and operational tests remain mandatory gates. The Founder-approved model does not itself authorize live payment, production migration, merge, release or deployment.
+
+Accordingly, DEC-FIN-01 (campaign-attributed eligibility), DEC-FIN-02 (net collected amount after discount), DEC-FIN-04 (per-store rate), and DEC-FIN-05 (subscription trial lifecycle) are superseded for V1. DEC-FIN-03 is retained only insofar as it is consistent with full deposit refund on unsuccessful orders and append-only financial adjustments. Technical AI quota and idempotency controls remain separate engineering controls, not subscription policy.
+
+## 1. Historical decisions and recommendations (superseded where conflicting)
 
 | ID | Recommended default | Why | Decision state |
 |---|---|---|---|
