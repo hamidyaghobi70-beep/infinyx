@@ -24,6 +24,18 @@ describe("RINOVYX delivery notice idempotency migration 117", () => {
     expect(sql).toContain("jsonb_build_object('status','awaiting_buyer','replayed',true)");
   });
 
+  it("returns the existing notice as a recoverable result before requiring a still-live buyer credential", () => {
+    const sql = sqlText();
+    const orderLock = sql.indexOf("FOR UPDATE");
+    const workflowLookup = sql.indexOf("SELECT state, notice_at, deadline_at", orderLock);
+    const buyerCredentialLookup = sql.indexOf("FROM public.rinovyx_public_order_receipt_confirmations token", orderLock);
+    expect(workflowLookup).toBeGreaterThan(orderLock);
+    expect(buyerCredentialLookup).toBeGreaterThan(workflowLookup);
+    expect(sql).toContain("'status','notice_already_recorded','replayed',true");
+    expect(sql).toContain("'noticeAt',existing_workflow.notice_at");
+    expect(sql).toContain("'deadlineAt',existing_workflow.deadline_at");
+  });
+
   it("keeps the existing app-role function boundary and refuses unsafe rollback", () => {
     const sql = sqlText();
     expect(sql).toContain("REVOKE ALL ON FUNCTION public.rinovyx_record_delivery_notice(uuid, text) FROM PUBLIC");
