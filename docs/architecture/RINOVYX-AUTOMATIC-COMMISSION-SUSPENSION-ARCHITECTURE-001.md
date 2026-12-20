@@ -1,5 +1,8 @@
 # RINOVYX Automatic Commission Suspension Architecture 001
 
+> **NOT IN V1 — HISTORICAL DESIGN ONLY (2026-12-20).** The 24-hour unpaid seller-commission suspension model is superseded by the buyer-deposit flow. V1 has no automatic commission suspension, overdue worker or seller-remittance timer. Do not activate this architecture.
+
+
 - Document ID: RINOVYX-AUTO-SUSPENSION-ARCH-001
 - Revision: 0.1.9
 - Status: DRAFT — NOT APPROVED
