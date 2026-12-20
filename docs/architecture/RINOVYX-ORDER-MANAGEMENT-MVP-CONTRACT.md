@@ -12,7 +12,7 @@ All routes require the authenticated API boundary and a tenant selector. Tenant 
 - `PATCH /store/orders/:orderId?tenantId=...` — edit a draft's customer, notes, and/or complete item set.
 - `POST /store/orders/:orderId/confirm` — confirm a non-empty draft and freeze its item snapshots and totals.
 - `POST /store/orders/:orderId/fulfill` — fulfill a confirmed order.
-- `POST /store/orders/:orderId/cancel` — cancel a draft or confirmed order. Terminal orders cannot transition again.
+- `POST /store/orders/:orderId/cancel` — cancel a draft or confirmed order. Terminal orders cannot transition again.\n- `POST /store/orders/:orderId/seller-direct-balance/received` — after fulfilment, record the seller's confirmation that the remaining balance was received directly. The response and event are explicitly `seller_reported`, not bank-verified; the operation is idempotent and tenant-authorized.
 
 ## Snapshot and amount rules
 - The Store's selected currency code and minor-unit exponent are copied into each Order.
@@ -56,3 +56,10 @@ The order-management MVP remains payment-neutral and does not implement checkout
 The future buyer flow shows «بیعانه» without exposing the private seller-to-RINOVYX commission agreement. The deposit is the seller's order deposit under buyer-seller terms; a separate seller agreement authorizes collection and assignment/setoff against the seller's RINOVYX commission obligation, subject to legal/tax/accounting approval. The buyer pays the remaining balance directly to the seller at delivery.
 
 No payment, commission, settlement or bank-verification behavior is added by this MVP contract. The R0.6 integration design is not implemented in the current router/schema. Do not reuse the campaign-based legacy daily-settlement flow as a substitute. Production financial execution remains disabled.
+
+
+## Seller-direct balance receipt record
+
+The seller may report receipt of the remaining balance only after the order is fulfilled. The finance event uses the immutable order finance snapshot amount and currency, records the authenticated seller actor, and is append-only. It does not verify a bank transaction, collect money for RINOVYX, or create platform revenue, custody, payable or payout. Buyer payment of the remainder remains directly between buyer and seller.
+
+The separate deposit/commission integration design governs the buyer deposit, manual bank verification and seller commission assignment/setoff. The current order router still does not create finance snapshots or expose a buyer checkout.
