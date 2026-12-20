@@ -1,6 +1,6 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
-let queue=[],selectedId=null,detailRequest=0;
+let queue=[],selectedId=null,detailRequest=0,queueRequest=0;
 const labels={
   complaint:"شکایت مشتری",delivery_issue:"مشکل در تحویل",open:"باز",responded:"پاسخ داده‌شده",
   closed:"بسته‌شده",buyer:"خریدار",seller:"فروشنده",platform:"پلتفرم",system:"سامانه",
@@ -75,12 +75,14 @@ async function loadDetail(id){
   }
 }
 async function loadQueue(){
+  const sequence=++queueRequest;
   selectedId=null;detailRequest++;$("detail").replaceChildren(node("div","empty","برای مشاهده جزئیات، یک پرونده را از صف انتخاب کنید."));
   setStatus("detail-status","");setStatus("queue-status","در حال دریافت صف…");$("queue").replaceChildren(node("div","empty","در حال دریافت صف پرونده‌ها…"));
   try{
-    const result=await api("?limit=50");queue=Array.isArray(result.cases)?result.cases:[];renderQueue();
+    const result=await api("?limit=50");if(sequence!==queueRequest)return;queue=Array.isArray(result.cases)?result.cases:[];renderQueue();
     setStatus("queue-status",queue.length+" پرونده دریافت شد.","success");
   }catch(error){
+    if(sequence!==queueRequest)return;
     queue=[];renderQueue();if(error.message==="session_required")return;
     setStatus("queue-status",error.status===404?"دسترسی مشاهده پرونده‌ها برای این حساب فعال نیست.":"صف پرونده‌ها در دسترس نیست؛ اتصال را بررسی کنید.","error");
   }
