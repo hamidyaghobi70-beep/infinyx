@@ -19,8 +19,8 @@ export type RinovyxDeliveryReviewState =
 export type RinovyxDeliveryBuyerAction = "confirm_receipt" | "object_delivery";
 
 export interface RinovyxDeliveryNoticeWindow {
-  readonly noticedAt: Date;
-  readonly deadlineAt: Date;
+  readonly noticedAtEpochMs: number;
+  readonly deadlineAtEpochMs: number;
 }
 
 export type RinovyxDeliveryResponseDecision =
@@ -38,10 +38,10 @@ function validDate(value: Date, label: string): void {
 /** Calculate the immutable two-hour deadline from a server-recorded notice. */
 export function createRinovyxDeliveryNoticeWindow(noticedAt: Date): RinovyxDeliveryNoticeWindow {
   validDate(noticedAt, "noticedAt");
-  const notice = new Date(noticedAt.getTime());
+  const noticedAtEpochMs = noticedAt.getTime();
   return Object.freeze({
-    noticedAt: notice,
-    deadlineAt: new Date(notice.getTime() + RINOVYX_BUYER_DELIVERY_RESPONSE_WINDOW_MS)
+    noticedAtEpochMs,
+    deadlineAtEpochMs: noticedAtEpochMs + RINOVYX_BUYER_DELIVERY_RESPONSE_WINDOW_MS
   });
 }
 
@@ -61,6 +61,9 @@ export function decideRinovyxDeliveryBuyerResponse(input: {
   if (input.state !== "awaiting_buyer") {
     throw new Error("A buyer response is only valid while delivery confirmation is pending.");
   }
+  if (input.action !== "confirm_receipt" && input.action !== "object_delivery") {
+    throw new TypeError("Unsupported buyer delivery action.");
+  }
   if (input.now.getTime() >= input.deadlineAt.getTime()) {
     return Object.freeze({
       kind: "window_closed",
@@ -73,7 +76,6 @@ export function decideRinovyxDeliveryBuyerResponse(input: {
   if (input.action === "object_delivery") {
     return Object.freeze({ kind: "objection_open", nextState: "objection_open", financialHold: true });
   }
-  throw new TypeError("Unsupported buyer delivery action.");
 }
 
 /** A late objection is preserved and held for policy review, never discarded. */
