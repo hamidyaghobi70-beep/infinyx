@@ -25,7 +25,7 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
   let buyerUserId: string;
   let productId: string;
   let orderId: string;
-  let submissionId: string;
+  let submissionId: string;\n  let duplicateSubmissionId: string;
   let financeApp: express.Express;
 
   beforeAll(async () => {
@@ -41,7 +41,7 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
     buyerUserId = randomUUID();
     productId = randomUUID();
     orderId = randomUUID();
-    submissionId = randomUUID();
+    submissionId = randomUUID();\n    duplicateSubmissionId = randomUUID();
 
     await adminPool.query(
       `CREATE ROLE ${tenantRole} LOGIN PASSWORD '${tenantPassword}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`
@@ -167,6 +167,15 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
       [submissionId, tenantId, orderId, buyerUserId]
     );
 
+    await adminPool.query(
+      `INSERT INTO rinovyx_order_deposit_submissions
+         (deposit_submission_id, tenant_id, order_id, amount_minor_units, currency_code,
+          payment_reference, evidence_note, submitted_by_user_id, idempotency_key)
+       VALUES ($1::uuid, $2, $3::uuid, 1000, 'IRR', 'BUYER-REFERENCE-002',
+               'Second unverified evidence item', $4::uuid, 'deposit-submit-integration-002')`,
+      [duplicateSubmissionId, tenantId, orderId, buyerUserId]
+    );
+
     const nowForSession = new Date();
     const session = markVerifiedWebSession({
       userId: financeUserId,
@@ -226,7 +235,7 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
   it("lists buyer deposit evidence and requires fresh MFA plus a separate bank reference to verify it", async () => {
     const queue = await request(financeApp).get("/finance/order-deposit-submissions");
     expect(queue.status).toBe(200);
-    expect(queue.body.submissions).toHaveLength(1);
+    expect(queue.body.submissions).toHaveLength(2);
     expect(queue.body.submissions[0]).toMatchObject({
       depositSubmissionId: submissionId,
       orderId,
@@ -247,9 +256,15 @@ postgresDescribe("RINOVYX order deposit finance on disposable PostgreSQL", () =>
     expect(retry.status).toBe(200);
     expect(retry.body.idempotent).toBe(true);
 
+    const duplicateReference = await request(financeApp)
+      .post(`/finance/order-deposit-submissions/${duplicateSubmissionId}/verify`)
+      .send({ bankTransactionReference: "BANK-STATEMENT-ROW-987" });
+    expect(duplicateReference.status).toBe(409);
+    expect(duplicateReference.body.error).toBe("bank_transaction_reference_already_used");
+
     const remaining = await request(financeApp).get("/finance/order-deposit-submissions");
     expect(remaining.status).toBe(200);
-    expect(remaining.body.submissions).toHaveLength(0);
+    expect(remaining.body.submissions).toHaveLength(1);
 
     const events = await adminPool.query<{
       event_type: string; amount_minor_units: string; evidence_reference: string;
