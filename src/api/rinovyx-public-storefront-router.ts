@@ -738,7 +738,6 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       response.status(400).json({ error: "invalid_deposit_quote" });
       return;
     }
-    const idempotencyKey = value.idempotencyKey as string;
     const items: Array<{ productId: string; quantity: number }> = [];
     const seen = new Set<string>();
     for (const candidate of (body as { items: unknown[] }).items) {
@@ -851,6 +850,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       return;
     }
 
+    const idempotencyKey = value.idempotencyKey as string;
     const items: Array<{ productId: string; quantity: number }> = [];
     const seenProducts = new Set<string>();
     for (const candidate of value.items) {
