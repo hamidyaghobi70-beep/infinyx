@@ -82,7 +82,6 @@ export function calculateDepositAllocation(input: DepositAllocationInput): Depos
 
   const seenCategories = new Set<string>();
   let totalDeposit = 0n;
-  let totalCommissionBasis = 0n;
   const allocations = input.categoryAllocations.map(component => {
     if (!VERSION.test(component.categoryId) || seenCategories.has(component.categoryId)) {
       throw new TypeError("invalid_or_duplicate_category_id");
@@ -104,7 +103,6 @@ export function calculateDepositAllocation(input: DepositAllocationInput): Depos
       throw new RangeError("invalid_category_commission_amount");
     }
     totalDeposit += commission;
-    totalCommissionBasis += basis;
     return Object.freeze({
       categoryId: component.categoryId,
       commissionBasisMinorUnits: basis.toString(),
