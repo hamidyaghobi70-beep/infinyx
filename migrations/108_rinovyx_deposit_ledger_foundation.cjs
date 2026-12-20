@@ -7,6 +7,96 @@ exports.shorthands = undefined;
  */
 exports.up = pgm => {
   pgm.sql(`
+    CREATE TABLE public.rinovyx_store_deposit_terms_acceptances (
+      acceptance_id uuid PRIMARY KEY,
+      tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE RESTRICT,
+      accepted_by_user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+      contract_version varchar(64) NOT NULL,
+      contract_snapshot text NOT NULL,
+      contract_sha256 varchar(64) NOT NULL,
+      accepted_rate_policy_version varchar(64) NOT NULL
+        REFERENCES public.rinovyx_commission_policy_versions(policy_version) ON DELETE RESTRICT,
+      accepted_rate_terms_digest varchar(64) NOT NULL,
+      verified_phone_sha256 varchar(64) NOT NULL,
+      otp_event_id varchar(128) NOT NULL,
+      identity_verified_at timestamptz NOT NULL,
+      phone_verified_at timestamptz NOT NULL,
+      accepted_at timestamptz NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+      CONSTRAINT rinovyx_deposit_terms_acceptance_tenant_unique
+        UNIQUE (tenant_id, acceptance_id),
+      CONSTRAINT rinovyx_deposit_terms_acceptance_version_unique
+        UNIQUE (tenant_id, accepted_by_user_id, contract_version, accepted_rate_policy_version),
+      CONSTRAINT rinovyx_deposit_terms_acceptance_contract_version_check
+        CHECK (contract_version ~ '^[a-z0-9][a-z0-9._-]{0,63}$'),
+      CONSTRAINT rinovyx_deposit_terms_acceptance_snapshot_check
+        CHECK (length(contract_snapshot) BETWEEN 1000 AND 100000),
+      CONSTRAINT rinovyx_deposit_terms_acceptance_hashes_check
+        CHECK (
+          contract_sha256 ~ '^[a-f0-9]{64}$'
+          AND accepted_rate_terms_digest ~ '^[a-f0-9]{64}$'
+          AND verified_phone_sha256 ~ '^[a-f0-9]{64}$'
+        ),
+      CONSTRAINT rinovyx_deposit_terms_acceptance_otp_check
+        CHECK (otp_event_id ~ '^[A-Za-z0-9._:-]{8,128}$'),
+      CONSTRAINT rinovyx_deposit_terms_acceptance_time_check
+        CHECK (identity_verified_at <= accepted_at AND phone_verified_at <= accepted_at)
+    );
+
+    CREATE FUNCTION public.validate_rinovyx_store_deposit_terms_acceptance()
+    RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    SET row_security = off
+    AS $function$
+    DECLARE
+      policy_digest text;
+    BEGIN
+      IF current_setting('app.tenant_id', true) IS DISTINCT FROM NEW.tenant_id
+         OR current_setting('app.user_id', true) IS DISTINCT FROM NEW.accepted_by_user_id::text THEN
+        RAISE EXCEPTION 'Seller deposit terms acceptance identity context mismatch' USING ERRCODE = '42501';
+      END IF;
+      IF NOT EXISTS (
+        SELECT 1 FROM public.tenant_memberships membership
+         WHERE membership.tenant_id = NEW.tenant_id
+           AND membership.internal_user_id = NEW.accepted_by_user_id
+           AND membership.status = 'active'
+           AND membership.role IN ('owner', 'admin')
+      ) THEN
+        RAISE EXCEPTION 'Only an active seller owner or admin may accept deposit terms' USING ERRCODE = '42501';
+      END IF;
+      SELECT terms_digest INTO policy_digest
+        FROM public.rinovyx_commission_policy_versions
+       WHERE policy_version = NEW.accepted_rate_policy_version;
+      IF policy_digest IS NULL OR policy_digest IS DISTINCT FROM NEW.accepted_rate_terms_digest
+         OR NOT EXISTS (
+           SELECT 1 FROM public.rinovyx_store_commission_policy_acceptances accepted
+            WHERE accepted.tenant_id = NEW.tenant_id
+              AND accepted.accepted_by_user_id = NEW.accepted_by_user_id
+              AND accepted.policy_version = NEW.accepted_rate_policy_version
+              AND accepted.presented_terms_digest = policy_digest
+         ) THEN
+        RAISE EXCEPTION 'Seller must separately accept the exact commission schedule before accepting deposit terms' USING ERRCODE = '23514';
+      END IF;
+      RETURN NEW;
+    END;
+    $function$;
+
+    CREATE FUNCTION public.reject_rinovyx_store_deposit_terms_acceptance_mutation()
+    RETURNS trigger LANGUAGE plpgsql
+    SET search_path = pg_catalog, public
+    AS $function$
+    BEGIN
+      RAISE EXCEPTION 'RINOVYX seller deposit terms acceptance evidence is immutable' USING ERRCODE = '23514';
+    END;
+    $function$;
+
+    CREATE TRIGGER rinovyx_deposit_terms_acceptance_validate
+      BEFORE INSERT ON public.rinovyx_store_deposit_terms_acceptances
+      FOR EACH ROW EXECUTE FUNCTION public.validate_rinovyx_store_deposit_terms_acceptance();
+    CREATE TRIGGER rinovyx_deposit_terms_acceptance_immutable
+      BEFORE UPDATE OR DELETE ON public.rinovyx_store_deposit_terms_acceptances
+      FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_store_deposit_terms_acceptance_mutation();
+
     CREATE TABLE public.rinovyx_deposit_order_snapshots (
       snapshot_id uuid PRIMARY KEY,
       tenant_id text NOT NULL,
@@ -17,11 +107,15 @@ exports.up = pgm => {
       deposit_minor_units bigint NOT NULL,
       seller_remaining_minor_units bigint NOT NULL,
       commission_policy_version varchar(64) NOT NULL,
+      seller_deposit_terms_acceptance_id uuid NOT NULL,
       calculation_version varchar(64) NOT NULL,
       created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       CONSTRAINT rinovyx_deposit_snapshot_order_fk
         FOREIGN KEY (tenant_id, order_id)
         REFERENCES public.orders(tenant_id, order_id) ON DELETE RESTRICT,
+      CONSTRAINT rinovyx_deposit_snapshot_terms_acceptance_fk
+        FOREIGN KEY (tenant_id, seller_deposit_terms_acceptance_id)
+        REFERENCES public.rinovyx_store_deposit_terms_acceptances(tenant_id, acceptance_id) ON DELETE RESTRICT,
       CONSTRAINT rinovyx_deposit_snapshot_order_unique UNIQUE (tenant_id, order_id),
       CONSTRAINT rinovyx_deposit_snapshot_identity_unique UNIQUE (tenant_id, snapshot_id),
       CONSTRAINT rinovyx_deposit_snapshot_currency_check
@@ -105,11 +199,14 @@ exports.up = pgm => {
       END IF;
       IF NOT EXISTS (
         SELECT 1
-          FROM public.rinovyx_store_commission_policy_acceptances accepted
+          FROM public.rinovyx_store_deposit_terms_acceptances accepted
          WHERE accepted.tenant_id = NEW.tenant_id
-           AND accepted.policy_version = NEW.commission_policy_version
+           AND accepted.acceptance_id = NEW.seller_deposit_terms_acceptance_id
+           AND accepted.accepted_rate_policy_version = NEW.commission_policy_version
+           AND accepted.contract_version = 'rinovyx-seller-deposit-v1'
+           AND accepted.accepted_at <= NEW.created_at
       ) THEN
-        RAISE EXCEPTION 'Seller has not accepted the deposit snapshot policy version' USING ERRCODE = '23514';
+        RAISE EXCEPTION 'Seller has not accepted the exact V1 deposit contract and rate schedule' USING ERRCODE = '23514';
       END IF;
 
       SELECT count(*), COALESCE(sum(line_total_minor_units::numeric), 0)
