@@ -634,8 +634,7 @@ exports.up = pgm => pgm.sql(`
   DO $role$
   BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_financial_worker') THEN
-      CREATE ROLE rinovyx_financial_worker
-        NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+      EXECUTE 'CREATE ROLE rinovyx_financial_worker NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE';
     END IF;
   END;
   $role$;
