@@ -118,7 +118,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     app.use(createRinovyxMarketingRouter(appPool));
     app.use(createRinovyxMarketingAgentRouter(appPool, marketingCapability.port));
     app.use(createRinovyxCustomerRouter(appPool));
-    app.use(createRinovyxOrderRouter(appPool, undefined, undefined, orderInventoryCapability.port, undefined, orderStateTransitionCapability.port));
+    app.use(createRinovyxOrderRouter(appPool, undefined, undefined, orderInventoryCapability.port, orderStateTransitionCapability.port));
     app.use(createRinovyxFulfillmentRouter(appPool, undefined, orderFulfillmentCapability.port));
 
     const ownerPrincipal = await createTestPrincipal({
@@ -133,7 +133,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       next();
     });
     ownerApp.use(express.json());
-    ownerApp.use(createRinovyxOrderRouter(appPool, undefined, undefined, orderInventoryCapability.port, undefined, orderStateTransitionCapability.port));
+    ownerApp.use(createRinovyxOrderRouter(appPool, undefined, undefined, orderInventoryCapability.port, orderStateTransitionCapability.port));
     ownerApp.use(createRinovyxFulfillmentRouter(appPool, undefined, orderFulfillmentCapability.port));
     ownerApp.use(createRinovyxCommissionRouter(appPool));
   }, 30_000);
