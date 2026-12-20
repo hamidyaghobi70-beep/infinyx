@@ -52,17 +52,6 @@ export function createRinovyxDeliveryDeadlineWorkerModule(
           logger.info({ processed }, "RINOVYX delivery response deadlines auto-confirmed");
         }
 
-        // Re-run eligible accounting settlements on every worker cycle. The
-        // workflow transition trigger posts immediately; this durable scan is
-        // the recovery path for transiently blocked or interrupted work.
-        const settlementResult = await pool.query<{ processed: number }>(
-          "SELECT public.rinovyx_process_pending_commission_settlements($1::integer) AS processed",
-          [batchSize]
-        );
-        const settlements = settlementResult.rows[0]?.processed ?? 0;
-        if (settlements > 0) {
-          logger.info({ settlements }, "RINOVYX automated commission settlements posted");
-        }
       } catch (error) {
         logger.error({ err: error }, "RINOVYX delivery deadline worker batch failed");
       } finally {
@@ -78,34 +67,20 @@ export function createRinovyxDeliveryDeadlineWorkerModule(
     version: "1.0.0",
     dependencies: ["rinovyx-postgres-pool"],
     initialize: async (_context: ModuleContext): Promise<void> => {
-      const result = await pool.query<{
-        available: boolean;
-        can_execute: boolean;
-        settlement_available: boolean;
-        settlement_can_execute: boolean;
-      }>(
+      const result = await pool.query<{ available: boolean; can_execute: boolean }>(
         `SELECT
            to_regprocedure('public.rinovyx_auto_confirm_expired_delivery_windows(integer)') IS NOT NULL AS available,
            has_function_privilege(
              current_user,
              'public.rinovyx_auto_confirm_expired_delivery_windows(integer)',
              'EXECUTE'
-           ) AS can_execute,
-           to_regprocedure('public.rinovyx_process_pending_commission_settlements(integer)') IS NOT NULL AS settlement_available,
-           has_function_privilege(
-             current_user,
-             'public.rinovyx_process_pending_commission_settlements(integer)',
-             'EXECUTE'
-           ) AS settlement_can_execute`
+           ) AS can_execute`
       );
       if (result.rows[0]?.available !== true) {
         throw new Error("RINOVYX delivery deadline worker migration is not installed.");
       }
       if (result.rows[0]?.can_execute !== true) {
         throw new Error("RINOVYX delivery deadline worker function is not executable by the database role.");
-      }
-      if (result.rows[0]?.settlement_available !== true || result.rows[0]?.settlement_can_execute !== true) {
-        throw new Error("RINOVYX automated accounting settlement function is unavailable to the database role.");
       }
     },
     start: async (_context: ModuleContext): Promise<void> => {
