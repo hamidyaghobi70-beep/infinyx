@@ -123,6 +123,21 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
               public.rinovyx_calculate_deposit_minor_units(101, 5000)::text AS half_up`
     );
     expect(result.rows[0]).toEqual({ seven_percent: "70000", half_up: "51" });
+
+    const allocation = await admin.query<{ first_line: string; second_line: string; total_deposit: string }>(
+      `SELECT floor((7::numeric * 700 + 5000) / 10000)::bigint::text AS first_line,
+              (floor((1000001::numeric * 700 + 5000) / 10000) -
+               floor((7::numeric * 700 + 5000) / 10000))::bigint::text AS second_line,
+              floor((1000001::numeric * 700 + 5000) / 10000)::bigint::text AS total_deposit`
+    );
+    expect(allocation.rows[0]).toEqual({ first_line: "0", second_line: "70000", total_deposit: "70000" });
+
+    const aggregateGuard = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.validate_rinovyx_deposit_order_snapshot()'::regprocedure) AS definition"
+    );
+    const normalizedAggregateGuard = aggregateGuard.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(normalizedAggregateGuard).toContain("new.product_total_minor_units::numeric * 700 + 5000");
+    expect(normalizedAggregateGuard).toContain("item_rate.rate_bps <> 700");
   });
 
   it("installs database guards for seller confirmation and duplicate commission on deposit orders", async () => {
