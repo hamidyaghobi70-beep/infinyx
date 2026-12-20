@@ -73,8 +73,10 @@ exports.up = pgm => {
         ),
       CONSTRAINT rinovyx_deposit_terms_acceptance_otp_check
         CHECK (
-          otp_event_id ~ '^[A-Za-z0-9._:-]{8,128}$'
-          AND identity_verification_ref ~ '^[A-Za-z0-9._:-]{8,128}$'
+          char_length(otp_event_id) BETWEEN 8 AND 128
+          AND otp_event_id !~ '[^A-Za-z0-9._:-]'
+          AND char_length(identity_verification_ref) BETWEEN 8 AND 128
+          AND identity_verification_ref !~ '[^A-Za-z0-9._:-]'
         ),
       CONSTRAINT rinovyx_deposit_terms_acceptance_time_check
         CHECK (
