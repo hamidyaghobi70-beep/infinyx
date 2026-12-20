@@ -21,6 +21,7 @@ CREATE OR REPLACE FUNCTION public.rinovyx_record_delivery_notice(
     actor_key uuid := NULLIF(current_setting('app.user_id', true), '')::uuid;
     order_row record;
     existing_event record;
+    existing_workflow record;
     now_at timestamptz := clock_timestamp();
     deadline timestamptz;
   BEGIN
@@ -69,6 +70,20 @@ CREATE OR REPLACE FUNCTION public.rinovyx_record_delivery_notice(
       END IF;
       RETURN jsonb_build_object('status','awaiting_buyer','replayed',true);
     END IF;
+    -- A prior committed notice is a successful recovery outcome even if
+    -- the original HTTP response was lost or the buyer credential later expired.
+    SELECT state, notice_at, deadline_at
+      INTO existing_workflow
+      FROM public.rinovyx_delivery_confirmation_workflows
+     WHERE tenant_id = tenant_key AND order_id = requested_order_id;
+    IF FOUND THEN
+      RETURN jsonb_build_object(
+        'status','notice_already_recorded','replayed',true,
+        'noticeAt',existing_workflow.notice_at,
+        'deadlineAt',existing_workflow.deadline_at
+      );
+    END IF;
+
     now_at := clock_timestamp();
     IF order_row.order_origin <> 'storefront'
        OR order_row.status <> 'confirmed'
@@ -88,13 +103,6 @@ CREATE OR REPLACE FUNCTION public.rinovyx_record_delivery_notice(
          AND token.expires_at > now_at AND token.confirmed_at IS NULL
     ) THEN
       RETURN jsonb_build_object('status','buyer_credential_unavailable');
-    END IF;
-
-    IF EXISTS (
-      SELECT 1 FROM public.rinovyx_delivery_confirmation_workflows
-       WHERE tenant_id = tenant_key AND order_id = requested_order_id
-    ) THEN
-      RETURN jsonb_build_object('status','notice_already_recorded','replayed',false);
     END IF;
 
     deadline := now_at + interval '2 hours';
