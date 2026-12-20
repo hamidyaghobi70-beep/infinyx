@@ -12,7 +12,8 @@ All routes require the authenticated API boundary and a tenant selector. Tenant 
 - `PATCH /store/orders/:orderId?tenantId=...` — edit a draft's customer, notes, and/or complete item set.
 - `POST /store/orders/:orderId/confirm` — confirm a non-empty draft and freeze its item snapshots and totals.
 - `POST /store/orders/:orderId/fulfill` — fulfill a confirmed order.
-- `POST /store/orders/:orderId/cancel` — cancel a draft or confirmed order. Terminal orders cannot transition again.\n- `POST /store/orders/:orderId/seller-direct-balance/received` — after fulfilment, record the seller's confirmation that the remaining balance was received directly. The response and event are explicitly `seller_reported`, not bank-verified; the operation is idempotent and tenant-authorized.
+- `POST /store/orders/:orderId/cancel` — cancel a draft or confirmed order. Terminal orders cannot transition again.
+- `POST /store/orders/:orderId/seller-direct-balance/received` — after fulfilment, record the seller's confirmation that the remaining balance was received directly. The response and event are explicitly `seller_reported`, not bank-verified; the operation is idempotent and tenant-authorized.
 
 ## Snapshot and amount rules
 - The Store's selected currency code and minor-unit exponent are copied into each Order.
