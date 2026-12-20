@@ -2626,7 +2626,7 @@ const fixtureClient = await adminPool.connect();
       [tenantA, orderId, fulfilledAt]
     );
 
-    const     const assessmentResponse = await request(app)
+    const assessmentResponse = await request(app)
       .post(`/api/commission/orders/${orderId}/assess`).query({ tenantId: tenantA })
       .send({ salePaymentConfirmed: true });
     expect(assessmentResponse.status, JSON.stringify(assessmentResponse.body)).toBe(409);
