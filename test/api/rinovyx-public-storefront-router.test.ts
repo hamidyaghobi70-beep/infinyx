@@ -70,7 +70,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(missing.text).toContain("در حال حاضر منتشر نشده");
   });
 
-  it("renders products with explicit direct buyer-to-seller payment disclosure", async () => {
+  it("renders products with refundable buyer-deposit and direct seller-settlement disclosure", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const storefront = {
       slug: "atelier",
@@ -105,10 +105,10 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image");
     expect(response.text).toContain("product-image");
     expect(response.text).toContain("انتخاب برای خرید");
-    expect(response.text).toContain("ثبت سفارش و کارمزد خدمات");
+    expect(response.text).toContain("ثبت سفارش و بیعانه");
     expect(response.text).toContain("/api/public/storefront/deposit-quote");
     expect(response.text).toContain('id="deposit-quote"');
-    expect(response.text).toContain("کارمزد خدمات ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست.");
+    expect(response.text).toContain("بیعانه ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست.");
     expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید.");
     expect(response.text).not.toContain("نرخ ثابت رینوویکس: ۷٪.");
     expect(response.text).toContain("خرید این محصول");
@@ -122,7 +122,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('name="address"');
     expect(response.text).toContain('name="postalCode"');
     expect(response.text).toContain("اطلاعات تماس و نشانی من فقط برای هماهنگی همین سفارش استفاده شود");
-    expect(response.text).toContain("ثبت سفارش و کارمزد خدمات");
+    expect(response.text).toContain("ثبت سفارش و بیعانه");
     expect(response.text).toContain("shareContactWithSeller");
     expect(response.text).toContain("فقط برای هماهنگی همین سفارش");
     expect(response.text).toContain("ایمیل و یادداشت‌های خصوصی اختیاری‌اند");
@@ -134,11 +134,11 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("required.hidden=!!proof");
     expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
     expect(response.text).toContain("storefront-deposit-v1");
-    expect(response.text).toContain("ثبت سفارش و کارمزد خدمات");
-    expect(response.text).toContain("کارمزد خدمات ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست");
+    expect(response.text).toContain("ثبت سفارش و بیعانه");
+    expect(response.text).toContain("بیعانه ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست");
     expect(response.text).toContain("مهلت تحویل حداکثر ۷۲ ساعت");
     expect(response.text).toContain("هزینه ارسال با خریدار است");
-    expect(response.text).toContain("باقی مبلغ کالا را هنگام تحویل، پس از بررسی کالا، مستقیم به فروشنده پرداخت می‌کنید");
+    expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید");
     expect(response.text).toContain("هزینه ارسال با خریدار است");
     expect(response.text).not.toContain("پرداخت فقط هنگام تحویل");
   });
@@ -270,7 +270,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("records a consented service-fee order intent with server-calculated immutable fee amounts", async () => {
+  it("records a consented deposit order intent with server-calculated immutable deposit amounts", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
     const attributionProof = "A".repeat(43);
@@ -338,7 +338,7 @@ describe("RINOVYX public storefront host routing", () => {
     );
   });
 
-  it("returns a server-calculated service-fee quote without creating an order", async () => {
+  it("returns a server-calculated deposit quote without creating an order", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const rawQuote = {
       productTotalMinorUnits: 1000000,
@@ -560,7 +560,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.body.orderId).toBe(orderId);
   });
 
-  it("requires explicit service-fee terms and seller contact-sharing consent", async () => {
+  it("requires explicit deposit terms and seller contact-sharing consent", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const query = vi.fn();
     const app = createApiApp({
