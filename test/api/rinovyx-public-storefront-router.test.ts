@@ -4,14 +4,17 @@ import request from "supertest";
 import type { Pool } from "pg";
 import { createRinovyxPublicStorefrontRouter } from "../../src/api/rinovyx-public-storefront-router.js";
 import { createApiApp } from "../../src/api/app.js";
+import { encryptSellerReceivingDetails } from "../../src/security/rinovyx-seller-bank-details-encryption.js";
 
 describe("RINOVYX public storefront host routing", () => {
   beforeEach(() => {
     process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = Buffer.alloc(32, 0x5a).toString("base64");
+    process.env.RINOVYX_SELLER_BANK_DETAILS_ENCRYPTION_KEY = Buffer.alloc(32, 0x33).toString("base64");
   });
 
   afterEach(() => {
     delete process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
+    delete process.env.RINOVYX_SELLER_BANK_DETAILS_ENCRYPTION_KEY;
     delete process.env.RINOVYX_BASE_DOMAIN;
     delete process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY;
     vi.restoreAllMocks();
@@ -47,6 +50,67 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(200);
     expect(response.text.match(/https:\/\/staging\.rinovyx\.example\/marketplace/gu)).toHaveLength(3);
     expect(response.text).not.toContain("https://rinovyx.ir/marketplace");
+  });
+
+  it("discloses encrypted seller receiving details only through the accepted buyer order token", async () => {
+    const token = "a".repeat(64);
+    const encrypted = encryptSellerReceivingDetails({
+      method: "card_to_card",
+      accountHolderName: "Seller Example",
+      cardNumber: "6037999309248265",
+      iban: null
+    });
+    const query = vi.fn().mockResolvedValue({
+      rows: [{
+        instructions: {
+          status: "available",
+          method: "card_to_card",
+          accountHolderNameCiphertext: encrypted.accountHolderNameCiphertext,
+          cardNumberCiphertext: encrypted.cardNumberCiphertext,
+          ibanCiphertext: null,
+          cardLastFour: encrypted.cardLastFour,
+          ibanLastFour: null,
+          sourceSettingsVersion: "1"
+        }
+      }]
+    });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .post("/api/public/storefront/orders/payment-instructions")
+      .send({ token });
+
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["referrer-policy"]).toBe("no-referrer");
+    expect(response.body).toEqual({
+      instructions: {
+        method: "card_to_card",
+        accountHolderName: "Seller Example",
+        cardNumber: "6037999309248265",
+        cardLastFour: "8265"
+      }
+    });
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_get_buyer_seller_receiving_instructions($1::bytea) AS instructions",
+      [createHash("sha256").update(token, "utf8").digest()]
+    );
+  });
+
+  it("rejects malformed buyer payment-instruction tokens before database access", async () => {
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders/payment-instructions")
+      .send({ token: "not-a-token" });
+
+    expect(response.status).toBe(400);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(query).not.toHaveBeenCalled();
   });
 
   it("renders a canonical product detail page only for a product in a published storefront", async () => {
