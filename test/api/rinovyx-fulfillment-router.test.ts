@@ -151,32 +151,27 @@ describe("RINOVYX seller fulfilment API", () => {
 
   it("advances a confirmed seller order through Core for preparation, dispatch and completion exactly once", async () => {
     const { pool, state } = createFulfillmentPool();
-    const next: Record<string, string | null> = {
-      not_started: "preparing", preparing: "dispatched", dispatched: "completed", completed: null
-    };
     const advanceFulfillment = vi.fn(async () => {
-      const following = next[state.fulfillmentStatus];
-      if (!following) return { status: "terminal" as const };
+      if (state.fulfillmentStatus === "dispatched") return { status: "delivery_confirmation_required" as const };
+      if (state.fulfillmentStatus === "completed") return { status: "terminal" as const };
+      const following = state.fulfillmentStatus === "not_started" ? "preparing" : "dispatched";
       state.fulfillmentStatus = following;
-      if (following === "completed") state.orderStatus = "fulfilled";
-      return { status: "advanced" as const, fulfillmentStatus: following as "preparing" | "dispatched" | "completed" };
+      return { status: "advanced" as const, fulfillmentStatus: following as "preparing" | "dispatched" };
     });
     const capability = { advanceFulfillment } as unknown as RinovyxOrderFulfillmentCapabilityPort;
     const app = await authenticatedApp(pool, undefined, capability);
     const url = "/store/orders/00000000-0000-4000-8000-000000000050/fulfillment/advance";
     const first = await request(app).post(url).query({ tenantId: "tenant-a" }).send({ note: "Preparing" });
     const second = await request(app).post(url).query({ tenantId: "tenant-a" }).send({ note: "Dispatched" });
-    const third = await request(app).post(url).query({ tenantId: "tenant-a" }).send({ note: "Completed" });
-    const replay = await request(app).post(url).query({ tenantId: "tenant-a" }).send({});
+    const third = await request(app).post(url).query({ tenantId: "tenant-a" }).send({ note: "Delivery notice" });
 
     expect(first.status).toBe(200);
     expect(first.body.fulfillmentStatus).toBe("preparing");
     expect(second.body.fulfillmentStatus).toBe("dispatched");
-    expect(third.body.fulfillmentStatus).toBe("completed");
-    expect(replay.status).toBe(409);
-    expect(replay.body).toEqual({ error: "fulfillment_already_completed" });
-    expect(state).toEqual({ orderStatus: "fulfilled", fulfillmentStatus: "completed" });
-    expect(advanceFulfillment).toHaveBeenCalledTimes(4);
+    expect(third.status).toBe(409);
+    expect(third.body).toEqual({ error: "delivery_confirmation_required" });
+    expect(state).toEqual({ orderStatus: "confirmed", fulfillmentStatus: "dispatched" });
+    expect(advanceFulfillment).toHaveBeenCalledTimes(3);
   });
 
 
