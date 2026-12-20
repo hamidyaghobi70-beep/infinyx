@@ -10,6 +10,7 @@ type PlatformFunctionResult = {
   readonly kind: string;
   readonly statementId?: string;
   readonly orderId?: string;
+  readonly commissionSetoffRecorded?: boolean;
 };
 
 async function withPlatformTransaction<T>(
@@ -294,7 +295,8 @@ export function createPlatformFinanceRouter(
         response.status(200).json({
           verified: true,
           idempotent: result.kind === "already_verified",
-          orderId: result.orderId
+          orderId: result.orderId,
+          commissionSetoffRecorded: result.commissionSetoffRecorded === true
         });
       }
     });
