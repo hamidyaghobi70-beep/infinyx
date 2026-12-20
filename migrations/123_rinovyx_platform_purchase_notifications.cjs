@@ -6,7 +6,7 @@ exports.shorthands = undefined;
  * No application session can write or directly read the notification table.
  */
 exports.up = pgm => {
-  pgm.sql(\`
+  pgm.sql(`
     DO $preflight$
     BEGIN
       IF to_regclass('public.rinovyx_platform_purchase_notifications') IS NOT NULL
@@ -40,6 +40,42 @@ exports.up = pgm => {
        'platform_finance_reviewer'
      )
     ON CONFLICT DO NOTHING;
+
+    CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial(
+      p_actor_user_id uuid,
+      p_permission text,
+      p_reason_code text
+    )
+    RETURNS void
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    BEGIN
+      IF p_actor_user_id IS NULL
+         OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id
+         OR p_permission NOT IN (
+           'platform.finance.settlement.read',
+           'platform.finance.payment.read',
+           'platform.finance.payment.verify',
+           'platform.finance.payment.reject',
+           'platform.access.manage',
+           'platform.security.audit.read',
+           'platform.customer.case.read',
+           'platform.purchase.notification.read'
+         )
+         OR p_reason_code NOT IN ('account_inactive', 'permission_missing', 'policy_rejected') THEN
+        RAISE EXCEPTION 'Invalid platform authorization denial audit record' USING ERRCODE = '22023';
+      END IF;
+      INSERT INTO public.security_audit_events
+        (event_id, event_type, outcome, correlation_id, actor_user_id, tenant_id,
+         resource_type, resource_id, reason_code, occurred_at)
+      VALUES
+        (gen_random_uuid(), 'authorization.denied', 'denied', gen_random_uuid(),
+         p_actor_user_id, NULL, 'platform.authorization',
+         p_permission, p_reason_code, clock_timestamp());
+    END;
+    $function$;
 
     CREATE TABLE public.rinovyx_platform_purchase_notifications (
       notification_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -328,7 +364,7 @@ exports.up = pgm => {
     REVOKE ALL ON FUNCTION public.platform_mark_purchase_notification_read(uuid, uuid, uuid) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION public.platform_list_purchase_notifications(uuid, integer, uuid) TO infinyx_app;
     GRANT EXECUTE ON FUNCTION public.platform_mark_purchase_notification_read(uuid, uuid, uuid) TO infinyx_app;
-  \`);
+  `);
 };
 
 exports.down = () => {
