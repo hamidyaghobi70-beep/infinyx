@@ -4,6 +4,10 @@
 **Integration base:** `fix/rinovyx-marketplace-shop-pagination-20261220` at `af68ae4c9370b4b6256765ff34da1c7b1322a38a`  
 **Assembly branch:** `integration/rinovyx-v1-staged-assembly-20261220`
 
+## External connection matrix
+
+See [RINOVYX V1 External Connection & Readiness Matrix](RINOVYX-V1-EXTERNAL-CONNECTION-MATRIX.md) for the concrete service-by-service wiring, required environment/secret references, owners, provisioning gates and staging acceptance order. It distinguishes code integration from a verified live provider.
+
 ## Execution contract
 
 - Complete and validate each component before connecting it to the next.
@@ -47,10 +51,11 @@
 
 ## Immediate next actions
 
-1. Inspect and reconcile the remaining PR #238 differences against the current assembly base; port only compatible seller-panel UI/API changes, not its old base history.
-2. Build a single browser acceptance path for authenticated seller workspace and public marketplace.
-3. Resolve migration numbering/dependency order with the responsible Core owner before including review/delivery migrations.
-4. Keep storage, external provider, and staging activation explicitly blocked until approved real credentials/configuration and security tests exist.
+1. Reconcile non-Core seller-panel and assistant/UI changes from PRs #238 and #337 file-by-file; do not merge divergent history or Core-owned business logic.
+2. Build one browser acceptance path across authenticated seller workspace, store publication, public marketplace and buyer discovery.
+3. Complete secret-safe staging provisioning and validate PostgreSQL, OIDC, wildcard DNS/TLS, private object storage and observability against the external connection matrix.
+4. Resolve migration numbering/dependency order with the responsible Core owner before including review/delivery migrations.
+5. Keep live payment, refund, settlement, public checkout activation and production release blocked until legal/banking approval, Core review, staging acceptance and explicit founder authorization.
 
 ## Release rule
 
