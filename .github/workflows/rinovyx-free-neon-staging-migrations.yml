@@ -85,8 +85,8 @@ jobs:
           import { Pool } from 'pg';
 
           const expected = readdirSync('migrations')
-            .filter((name) => /^\\d{3}_[a-z0-9_]+\\.cjs$/i.test(name))
-            .map((name) => name.replace(/\\.cjs$/, ''))
+            .filter((name) => /^[0-9]{3}_[a-z0-9_]+[.]cjs$/i.test(name))
+            .map((name) => name.slice(0, -4))
             .sort();
 
           if (expected.length !== 130 || new Set(expected).size !== expected.length) {
