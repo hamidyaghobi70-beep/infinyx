@@ -87,6 +87,7 @@ postgresDescribe("RINOVYX V1 deposit order PostgreSQL acceptance", () => {
     expect(policy.rows).toHaveLength(1);
     const termsDigest = policy.rows[0]!.terms_digest;
     const rateBps = Number(policy.rows[0]!.rate_bps);
+    expect(rateBps).toBe(700);
 
     const acceptanceClient = await admin.connect();
     try {
@@ -163,6 +164,16 @@ postgresDescribe("RINOVYX V1 deposit order PostgreSQL acceptance", () => {
       [tenantId, userId]
     );
     expect(acceptedDepositTerms.rows).toHaveLength(1);
+    const acceptedRatePolicy = await admin.query<{ accepted_rate_policy_version: string; rate_bps: number }>(
+      `SELECT acceptance.accepted_rate_policy_version, rate.rate_bps
+         FROM rinovyx_store_deposit_terms_acceptances acceptance
+         JOIN rinovyx_commission_category_rates rate
+           ON rate.policy_version = acceptance.accepted_rate_policy_version
+          AND rate.category_code = 'apparel_bags_shoes'
+        WHERE acceptance.tenant_id = $1 AND acceptance.accepted_by_user_id = $2::uuid`,
+      [tenantId, userId]
+    );
+    expect(acceptedRatePolicy.rows).toEqual([{ accepted_rate_policy_version: "rinovyx-flat-7-percent-v1", rate_bps: 700 }]);
 
     appRoleName = `rinovyx_direct_${randomUUID().replaceAll("-", "")}`;
     const appPassword = randomBytes(32).toString("hex");
