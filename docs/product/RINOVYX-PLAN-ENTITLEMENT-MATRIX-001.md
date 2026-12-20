@@ -1,8 +1,10 @@
+> **FUTURE-RELEASE DESIGN — NOT PART OF RINOVYX V1 (2026-12-20).** V1 is commission-only: seller panel, store creation and basic marketplace presence are free, with the approved flat 7% commission/deposit model. No paid subscription or plan entitlement is required or approved for V1. This draft is retained for possible later monetization research only; do not publish, activate, enforce or use it to restrict V1 sellers without a separate Founder decision.
+
 # RINOVYX — Plan Entitlement Matrix
 
 **Document ID:** RINOVYX-PLAN-ENTITLEMENT-MATRIX-001  
 **Revision:** R0.3.0  
-**Status:** DRAFT — CURRENT FOUNDER-APPROVED CATALOG — NOT APPROVED FOR PUBLICATION OR ACTIVATION  
+**Status:** FUTURE-RELEASE DESIGN — NOT APPROVED FOR RINOVYX V1 OR PUBLICATION  
 **Parent architecture:** RINOVYX-HYBRID-REVENUE-ARCH-001 R0.1.0  
 **Release:** HOLD
 
