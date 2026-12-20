@@ -1,5 +1,5 @@
 import { raw, Router, type Request, type Response } from "express";
-import { rateLimit } from "express-rate-limit";
+import { rateLimit, type Store } from "express-rate-limit";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
 import type { Pool } from "pg";
@@ -72,6 +72,8 @@ interface PublicStorefrontRouterOptions {
   readonly receiptStorage?: PrivateReceiptStorage | null;
   readonly productImageStorage?: PrivateReceiptStorage | null;
   readonly fetcher?: typeof fetch;
+  /** Shared persistent store factory; production composition supplies PostgreSQL-backed namespaces. */
+  readonly rateLimitStoreFactory?: (namespace: string) => Store;
 }
 
 function detectReceiptContentType(bytes: Buffer): string | null {
@@ -116,6 +118,10 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
   }
   const router = Router();
   const fetcher = options.fetcher ?? fetch;
+  const rateLimitStore = (namespace: string): { readonly store?: Store } => {
+    const store = options.rateLimitStoreFactory?.(namespace);
+    return store ? { store } : {};
+  };
   let receiptStorage = options.receiptStorage;
   if (receiptStorage === undefined) {
     const config = readPrivateObjectStorageConfig();
@@ -143,6 +149,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     windowMs: 15 * 60 * 1000,
     limit: 10,
     standardHeaders: true,
+    ...rateLimitStore("order-status"),
     legacyHeaders: false,
     handler: (_request, response) => response.status(429).json({ error: "order_status_rate_limited" })
   });
@@ -151,6 +158,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     limit: 5,
     standardHeaders: true,
     legacyHeaders: false,
+    ...rateLimitStore("receipt-confirmation"),
     handler: (_request, response) => response.status(429).json({ error: "receipt_confirmation_rate_limited" })
   });
   const orderIntentRateLimit = rateLimit({
@@ -158,6 +166,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     limit: 5,
     standardHeaders: true,
     legacyHeaders: false,
+    ...rateLimitStore("order-intent"),
     handler: (_request, response) => response.status(429).json({ error: "order_intent_rate_limited" })
   });
   const depositQuoteRateLimit = rateLimit({
@@ -165,6 +174,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     limit: 40,
     standardHeaders: true,
     legacyHeaders: false,
+    ...rateLimitStore("deposit-quote"),
     handler: (_request, response) => response.status(429).json({ error: "deposit_quote_rate_limited" })
   });
   const publicProductImageRateLimit = rateLimit({
@@ -172,6 +182,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     limit: 120,
     standardHeaders: true,
     legacyHeaders: false,
+    ...rateLimitStore("product-image"),
     handler: (_request, response) => response.status(429).json({ error: "product_image_rate_limited" })
   });
 
@@ -180,6 +191,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     limit: 20,
     standardHeaders: true,
     legacyHeaders: false,
+    ...rateLimitStore("attribution-proof"),
     handler: (_request, response) => response.status(429).json({ error: "attribution_proof_rate_limited" })
   });
   const receiptEvidenceRateLimit = rateLimit({
@@ -187,6 +199,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     limit: 5,
     standardHeaders: true,
     legacyHeaders: false,
+    ...rateLimitStore("receipt-evidence"),
     handler: (_request, response) => response.status(429).json({ error: "receipt_evidence_rate_limited" })
   });
 
