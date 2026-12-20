@@ -11,7 +11,7 @@ SET search_path = pg_catalog, public
 SET row_security = off
 AS $function$
 DECLARE
-  target_tenant_id uuid;
+  target_tenant_id text;
   issued boolean;
 BEGIN
   IF requested_order_id IS NULL
