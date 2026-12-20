@@ -59,6 +59,9 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(navigation.text).toContain("پذیرش قرارداد مستقل پس از تکمیل احراز هویت معتبر");
     expect(navigation.text).toContain("depositTermsButton.disabled = true");
     expect(navigation.text).toContain("مشاهده این پیش‌نویس به معنی پذیرش قرارداد نیست");
+    expect(navigation.text).toContain("شرایط بیعانه و کمیسیون فروشنده");
+    expect(navigation.text).not.toContain("کارمزد خدمات ثابت ۷٪");
+    expect(navigation.text).not.toContain("rinovyx-service-fee-7-percent-v1");
     expect(navigation.text).not.toContain('depositTermsButton.disabled = false');
   });
 
