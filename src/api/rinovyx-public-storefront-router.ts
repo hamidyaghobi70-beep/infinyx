@@ -323,7 +323,9 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         if(!result.ok){
           orderMessage.textContent=result.data.error==="order_intent_rate_limited"
             ?"تعداد درخواست‌ها بیش از حد مجاز است. کمی بعد دوباره تلاش کنید."
-            :"درخواست ثبت نشد. اطلاعات را بررسی و دوباره تلاش کنید.";
+            :result.data.error==="seller_deposit_terms_not_accepted"
+              ?"این فروشگاه هنوز قرارداد مالی رینوویکس را نپذیرفته است؛ فعلاً امکان ثبت سفارش وجود ندارد."
+              :"درخواست ثبت نشد. اطلاعات را بررسی و دوباره تلاش کنید.";
           return;
         }
         pendingIdempotencyKey=null;
