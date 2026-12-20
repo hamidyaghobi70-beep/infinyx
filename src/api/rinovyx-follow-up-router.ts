@@ -80,7 +80,6 @@ function fail(response: Response, error: unknown): void {
   if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
-  else if (error instanceof RinovyxMarketingRecoveryCapabilityUnavailableError) response.status(503).json({ error: "recovery_capability_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
 
