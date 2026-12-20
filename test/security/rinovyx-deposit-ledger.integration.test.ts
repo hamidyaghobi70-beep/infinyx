@@ -239,7 +239,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     );
     const normalizedWorker = deadlineWorker.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedWorker).toContain("for update of orders skip locked");
-    expect(normalizedWorker).toContain("'auto_confirmed', 'system'");
+    expect(normalizedWorker).toContain("'auto_confirmed','system'");
     expect(normalizedWorker).not.toContain("'buyer_receipt_confirmed'");
 
     const buyerResponse = await admin.query<{ definition: string }>(
