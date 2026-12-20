@@ -82,6 +82,7 @@ describe("platform customer-case read-only review API", () => {
       .get("/customer-cases?limit=25&tenantId=attacker-selected-tenant");
 
     expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.body).toEqual({ cases: [caseRecord] });
     expect(client.query).toHaveBeenCalledWith(
       "SELECT public.platform_list_customer_cases($1::uuid, $2::integer, $3::uuid) AS result",
