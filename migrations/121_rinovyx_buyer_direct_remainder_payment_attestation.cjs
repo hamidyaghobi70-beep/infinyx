@@ -58,6 +58,10 @@ exports.up = pgm => pgm.sql(`
     BEFORE UPDATE OR DELETE ON public.rinovyx_buyer_payment_attestations
     FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_buyer_payment_attestation_mutation();
 
+  CREATE TRIGGER rinovyx_buyer_payment_attestations_no_truncate
+    BEFORE TRUNCATE ON public.rinovyx_buyer_payment_attestations
+    FOR EACH STATEMENT EXECUTE FUNCTION public.reject_rinovyx_buyer_payment_attestation_mutation();
+
   CREATE FUNCTION public.rinovyx_submit_buyer_delivery_response_with_payment_attestation(
     requested_token_hash bytea,
     requested_action text,
