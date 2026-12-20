@@ -98,7 +98,6 @@ postgresDescribe("RINOVYX platform customer-case review PostgreSQL boundary", ()
     const actor = randomUUID();
     const provisioner = randomUUID();
     await admin.query("INSERT INTO public.users (id) VALUES ($1), ($2)", [actor, provisioner]);
-    await admin.query("INSERT INTO public.user_account_security (user_id) VALUES ($1), ($2)", [actor, provisioner]);
     await admin.query(
       "INSERT INTO public.platform_staff_accounts (user_id, created_by_user_id) VALUES ($1, $2)",
       [actor, provisioner]
