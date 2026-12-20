@@ -20,6 +20,9 @@ function createFulfillmentPool() {
       if (sql.includes("infinyx_get_current_tenant_membership")) {
         return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "owner", generation: 1, version: "1" }], rowCount: 1 };
       }
+      if (sql.includes("rinovyx_record_delivery_notice")) {
+        return { rows: [{ result: { status: "awaiting_buyer", replayed: false, deadlineAt: "2026-12-20T20:00:00.000Z" } }], rowCount: 1 };
+      }
       if (sql.includes("FROM orders") && sql.includes("FOR UPDATE")) {
         return { rows: [{ status: state.orderStatus, fulfillment_status: state.fulfillmentStatus }], rowCount: 1 };
       }
@@ -221,6 +224,32 @@ describe("RINOVYX seller fulfilment API", () => {
     expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
     expect(calls.some(call => call.sql.includes("FROM orders") && call.sql.includes("FOR UPDATE"))).toBe(false);
     expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
+  it("records a seller delivery notice only through the authorized tenant boundary", async () => {
+    const { pool, calls } = createFulfillmentPool();
+    const app = await authenticatedApp(pool);
+    const orderId = "00000000-0000-4000-8000-000000000050";
+    const response = await request(app)
+      .post(`/store/orders/${orderId}/delivery-notice`)
+      .query({ tenantId: "tenant-a" })
+      .send({ idempotencyKey: "delivery-notice-key-0001" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe("awaiting_buyer");
+    expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
+    const command = calls.find(call => call.sql.includes("rinovyx_record_delivery_notice"));
+    expect(command?.values).toEqual([orderId, "delivery-notice-key-0001"]);
+    expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
+  it("rejects malformed seller delivery notice requests before database access", async () => {
+    const app = await authenticatedApp();
+    const url = "/store/orders/00000000-0000-4000-8000-000000000050/delivery-notice";
+    const malformed = await request(app).post(url).query({ tenantId: "tenant-a" }).send({ idempotencyKey: "short" });
+    const extra = await request(app).post(url).query({ tenantId: "tenant-a" }).send({ idempotencyKey: "delivery-notice-key-0001", arbitrary: true });
+    expect(malformed.status).toBe(400);
+    expect(extra.status).toBe(400);
   });
 
   it("rejects unknown fields and unsafe notes", async () => {
