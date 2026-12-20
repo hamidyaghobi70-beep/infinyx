@@ -27,8 +27,9 @@ describe("RINOVYX accepted-order seller receiving snapshot migration", () => {
     expect(migration).toContain("rinovyx_order_seller_receiving_snapshot_tenant_scope");
     expect(migration).toContain("confirmation.token_hash = requested_token_hash");
     expect(migration).toContain("confirmation.expires_at > clock_timestamp()");
-    expect(migration).toContain("order_record.order_origin = 'storefront'");
-    expect(migration).toContain("order_record.status IN ('confirmed','fulfilled')");
+    expect(migration).toContain("PERFORM set_config('app.tenant_id', credential_row.tenant_id, true)");
+    expect(migration).toContain("order_row.order_origin <> 'storefront'");
+    expect(migration).toContain("order_row.status NOT IN ('confirmed','fulfilled')");
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_get_buyer_seller_receiving_instructions(bytea) FROM PUBLIC");
     expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_get_buyer_seller_receiving_instructions(bytea) TO infinyx_app");
   });
