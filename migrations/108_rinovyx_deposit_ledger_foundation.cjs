@@ -7,11 +7,39 @@ exports.shorthands = undefined;
  */
 exports.up = pgm => {
   pgm.sql(`
+    CREATE TABLE public.rinovyx_deposit_contract_versions (
+      contract_version varchar(64) PRIMARY KEY,
+      contract_snapshot text NOT NULL,
+      contract_sha256 varchar(64) NOT NULL,
+      active_from timestamptz NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+      CONSTRAINT rinovyx_deposit_contract_version_shape
+        CHECK (contract_version ~ '^[a-z0-9][a-z0-9._-]{0,63}$'),
+      CONSTRAINT rinovyx_deposit_contract_snapshot_check
+        CHECK (length(contract_snapshot) BETWEEN 1000 AND 100000),
+      CONSTRAINT rinovyx_deposit_contract_sha256_check
+        CHECK (contract_sha256 ~ '^[a-f0-9]{64}$')
+    );
+
+    CREATE FUNCTION public.reject_rinovyx_deposit_contract_version_mutation()
+    RETURNS trigger LANGUAGE plpgsql
+    SET search_path = pg_catalog, public
+    AS $function$
+    BEGIN
+      RAISE EXCEPTION 'Published RINOVYX deposit contract versions are immutable' USING ERRCODE = '23514';
+    END;
+    $function$;
+
+    CREATE TRIGGER rinovyx_deposit_contract_versions_immutable
+      BEFORE UPDATE OR DELETE ON public.rinovyx_deposit_contract_versions
+      FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_deposit_contract_version_mutation();
+
     CREATE TABLE public.rinovyx_store_deposit_terms_acceptances (
       acceptance_id uuid PRIMARY KEY,
       tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE RESTRICT,
       accepted_by_user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
-      contract_version varchar(64) NOT NULL,
+      contract_version varchar(64) NOT NULL
+        REFERENCES public.rinovyx_deposit_contract_versions(contract_version) ON DELETE RESTRICT,
       contract_snapshot text NOT NULL,
       contract_sha256 varchar(64) NOT NULL,
       accepted_rate_policy_version varchar(64) NOT NULL
@@ -56,6 +84,8 @@ exports.up = pgm => {
     AS $function$
     DECLARE
       policy_digest text;
+      canonical_contract record;
+      current_contract_version text;
     BEGIN
       IF current_setting('app.tenant_id', true) IS DISTINCT FROM NEW.tenant_id
          OR current_setting('app.user_id', true) IS DISTINCT FROM NEW.accepted_by_user_id::text THEN
@@ -69,6 +99,21 @@ exports.up = pgm => {
            AND membership.role IN ('owner', 'admin')
       ) THEN
         RAISE EXCEPTION 'Only an active seller owner or admin may accept deposit terms' USING ERRCODE = '42501';
+      END IF;
+      SELECT contract_version INTO current_contract_version
+        FROM public.rinovyx_deposit_contract_versions
+       WHERE active_from <= NEW.accepted_at
+       ORDER BY active_from DESC
+       LIMIT 1;
+      SELECT contract_snapshot, contract_sha256
+        INTO canonical_contract
+        FROM public.rinovyx_deposit_contract_versions
+       WHERE contract_version = NEW.contract_version;
+      IF current_contract_version IS NULL
+         OR current_contract_version IS DISTINCT FROM NEW.contract_version
+         OR canonical_contract.contract_snapshot IS DISTINCT FROM NEW.contract_snapshot
+         OR canonical_contract.contract_sha256 IS DISTINCT FROM NEW.contract_sha256 THEN
+        RAISE EXCEPTION 'Seller acceptance must archive the currently published exact contract text and digest' USING ERRCODE = '23514';
       END IF;
       SELECT terms_digest INTO policy_digest
         FROM public.rinovyx_commission_policy_versions
@@ -786,7 +831,9 @@ exports.up = pgm => {
       USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''))
       WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''));
 
+    REVOKE ALL ON public.rinovyx_deposit_contract_versions FROM PUBLIC;
     REVOKE ALL ON public.rinovyx_store_deposit_terms_acceptances FROM PUBLIC;
+    GRANT SELECT ON public.rinovyx_deposit_contract_versions TO infinyx_app;
     REVOKE ALL ON public.rinovyx_deposit_order_snapshots FROM PUBLIC;
     REVOKE ALL ON public.rinovyx_deposit_order_item_snapshots FROM PUBLIC;
     REVOKE ALL ON public.rinovyx_deposit_payment_declarations FROM PUBLIC;
@@ -810,6 +857,7 @@ exports.up = pgm => {
     COMMENT ON TABLE public.rinovyx_deposit_ledger_events IS
       'Append-only deposit evidence. Direct application INSERT is intentionally revoked so buyer-facing application sessions cannot fabricate bank verification; narrowly authorized append functions must be added before live payment verification is enabled.';
 
+    REVOKE ALL ON FUNCTION public.reject_rinovyx_deposit_contract_version_mutation() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.validate_rinovyx_store_deposit_terms_acceptance() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.reject_rinovyx_store_deposit_terms_acceptance_mutation() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.validate_rinovyx_deposit_order_snapshot() FROM PUBLIC;
