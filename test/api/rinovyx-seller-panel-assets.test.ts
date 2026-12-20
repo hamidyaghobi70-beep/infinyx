@@ -53,9 +53,9 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(navigation.status).toBe(200);
     expect(navigation.text).toContain('id = "seller-deposit-terms"');
     expect(navigation.text).toContain('settingsRequest(tenantPath("/commission/policy"))');
-    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-v1"');
+    expect(navigation.text).toContain('policy.version !== "rinovyx-service-fee-7-percent-v1"');
     expect(navigation.text).toContain("کارمزد خدمات ثابت ۷٪ برای همه کالاها");
-    expect(navigation.text).toContain("متن زیر پیش‌نمایش سیاست مالی نسخه ۷٪ است؛ قرارداد حقوقی نهایی و پذیرش مستقل");
+    expect(navigation.text).toContain("متن زیر پیش‌نمایش سیاست کارمزد خدمات ۷٪ است؛ قرارداد حقوقی نهایی و پذیرش مستقل");
     expect(navigation.text).toContain("ثبت پذیرش تا تکمیل احراز هویت معتبر");
     expect(navigation.text).toContain("depositTermsButton.disabled = true");
     expect(navigation.text).toContain("مشاهده این پیش‌نویس به معنی پذیرش قرارداد نیست");
@@ -77,24 +77,19 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain('$("order-shipping-list").textContent');
   });
 
-  it("shows the seller an explicit, unverified direct-payment attestation action for fulfilled storefront orders", async () => {
+  it("does not expose the retired seller-payment attestation route in the service-fee model", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
-    expect(page.text).toContain('hasSelectedCapability("canRecordOrderPaymentReceipt")');
-    expect(page.text).toContain('item.status==="fulfilled"');
-    expect(page.text).toContain('item.paymentReceiptRecorded!==true');
-    expect(page.text).toContain('"/payment-receipt?tenantId="');
-    expect(page.text).toContain('idempotencyKey:"rinovyx-seller-receipt-"+item.orderId');
-    expect(page.text).toContain("این ثبت فقط اعلام خودته و رینوویکس پرداخت بانکی رو مستقلاً راستی‌آزمایی نمی‌کنه.");
-    expect(page.text).toContain("گزارش دریافت وجه فروشنده ثبت شده");
-    expect(page.text).not.toContain("منتظر تأیید دریافت خریدار");
-    expect(page.text).not.toContain("ثبت سفارش عمومی فعلاً غیرفعال است");
+    expect(page.text).not.toContain('hasSelectedCapability("canRecordOrderPaymentReceipt")');
+    expect(page.text).not.toContain('"/payment-receipt?tenantId="');
+    expect(page.text).toContain("کارمزد خدمات ثبت سفارش رینوویکس");
+    expect(page.text).toContain("۹۳٪ باقی‌مانده مستقیم با فروشنده تسویه می‌شود");
   });
 
   it("exposes Rina as the V1 marketing assistant and submits drafts with a seller goal and an idempotency key", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
-    expect(page.text).toContain("رینا؛ عامل بازاریابی هوشمند RINOVYX");
+    expect(page.text).toContain("رینا؛ دستیار بازاریابی محصول");
     expect(page.text).toContain('name="sellerGoal"');
     expect(page.text).toContain('value="awareness"');
     expect(page.text).toContain('value="consideration"');
