@@ -24,6 +24,12 @@ import type {
   RinovyxStorefrontPublishResult
 } from "../core/rinovyx-seller-store-capability.js";
 import { RinovyxSellerStoreCapabilityUnavailableError } from "../core/rinovyx-seller-store-capability.js";
+import {
+  encryptSellerReceivingDetails,
+  normalizeAndValidateSellerReceivingDetails,
+  SellerBankDetailsEncryptionConfigurationError,
+  type SellerReceivingMethod
+} from "../security/rinovyx-seller-bank-details-encryption.js";
 
 interface StoreProfileRow {
   readonly id: string;
@@ -353,6 +359,147 @@ export function createRinovyxStoreRouter(
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
+
+  router.get("/store/receiving-details", (request: Request, response: ExpressResponse): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) {
+      response.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    const tenantId = readTenantSelector(request, response);
+    if (!tenantId) return;
+    const correlationId = randomUUID();
+
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "tenant.read", audit: { sink: auditSink, correlationId },
+      execute: async transaction => {
+        const rows = await transaction.query<{
+          receiving_method: SellerReceivingMethod;
+          card_last_four: string | null;
+          iban_last_four: string | null;
+          version: string;
+          changed_at: Date | string;
+        }>(
+          `SELECT receiving_method, card_last_four, iban_last_four, version::text, changed_at
+             FROM public.rinovyx_seller_receiving_details
+            WHERE tenant_id = $1`,
+          [tenantId]
+        );
+        const row = rows[0];
+        if (!row) return null;
+        return {
+          method: row.receiving_method,
+          cardLastFour: row.card_last_four,
+          ibanLastFour: row.iban_last_four,
+          version: row.version,
+          changedAt: toIsoString(row.changed_at)
+        };
+      }
+    }).then(details => {
+      response.status(200).json({ configured: Boolean(details), details });
+    }).catch(error => handleOperationError(response, error));
+  });
+
+  router.patch("/store/receiving-details", (request: Request, response: ExpressResponse): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) {
+      response.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    const tenantId = readTenantSelector(request, response);
+    if (!tenantId) return;
+    const body = readBody(request);
+    const allowed = new Set(["method", "accountHolderName", "cardNumber", "iban"]);
+    if (!body || Object.keys(body).length === 0 ||
+        Object.keys(body).some(key => !allowed.has(key)) ||
+        typeof body.method !== "string") {
+      response.status(400).json({ error: "invalid_receiving_details" });
+      return;
+    }
+
+    const method = body.method as SellerReceivingMethod;
+    const rawHolder = body.accountHolderName;
+    const rawCard = body.cardNumber;
+    const rawIban = body.iban;
+    if ((rawHolder !== undefined && rawHolder !== null && typeof rawHolder !== "string") ||
+        (rawCard !== undefined && rawCard !== null && typeof rawCard !== "string") ||
+        (rawIban !== undefined && rawIban !== null && typeof rawIban !== "string")) {
+      response.status(400).json({ error: "invalid_receiving_details" });
+      return;
+    }
+
+    try {
+      const normalized = normalizeAndValidateSellerReceivingDetails({
+        method,
+        accountHolderName: typeof rawHolder === "string" ? rawHolder : null,
+        cardNumber: typeof rawCard === "string" ? rawCard : null,
+        iban: typeof rawIban === "string" ? rawIban : null
+      });
+      const encrypted = encryptSellerReceivingDetails(normalized);
+      const correlationId = randomUUID();
+      const changedFields = [
+        "method",
+        ...(normalized.accountHolderName ? ["accountHolderName"] : []),
+        ...(normalized.cardNumber ? ["cardNumber"] : []),
+        ...(normalized.iban ? ["iban"] : [])
+      ];
+
+      void runAuthorizedTenantOperation({
+        pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+        permission: "tenant.settings.manage", audit: { sink: auditSink, correlationId },
+        execute: async transaction => {
+          const rows = await transaction.query<{ version: string; created: boolean }>(
+            `INSERT INTO public.rinovyx_seller_receiving_details (
+               tenant_id, receiving_method, account_holder_name_ciphertext,
+               card_number_ciphertext, iban_ciphertext, card_last_four,
+               iban_last_four, version, changed_by_user_id, changed_at
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,1,$8,clock_timestamp())
+             ON CONFLICT (tenant_id) DO UPDATE SET
+               receiving_method = EXCLUDED.receiving_method,
+               account_holder_name_ciphertext = EXCLUDED.account_holder_name_ciphertext,
+               card_number_ciphertext = EXCLUDED.card_number_ciphertext,
+               iban_ciphertext = EXCLUDED.iban_ciphertext,
+               card_last_four = EXCLUDED.card_last_four,
+               iban_last_four = EXCLUDED.iban_last_four,
+               version = public.rinovyx_seller_receiving_details.version + 1,
+               changed_by_user_id = EXCLUDED.changed_by_user_id,
+               changed_at = clock_timestamp()
+             RETURNING version::text, (xmax = 0) AS created`,
+            [tenantId, encrypted.method, encrypted.accountHolderNameCiphertext,
+              encrypted.cardNumberCiphertext, encrypted.ibanCiphertext,
+              encrypted.cardLastFour, encrypted.ibanLastFour, principal.userId]
+          );
+          const saved = rows[0];
+          if (!saved) throw new Error("Seller receiving details were not persisted.");
+          await transaction.query(
+            `INSERT INTO public.rinovyx_seller_receiving_detail_events
+              (event_id, tenant_id, actor_user_id, action_code, receiving_method, version, changed_fields)
+             VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+            [randomUUID(), tenantId, principal.userId, saved.created ? "created" : "updated",
+              encrypted.method, saved.version, changedFields]
+          );
+          return { version: saved.version };
+        }
+      }).then(result => {
+        response.status(200).json({
+          status: "saved",
+          version: result.version,
+          method: encrypted.method,
+          cardLastFour: encrypted.cardLastFour,
+          ibanLastFour: encrypted.ibanLastFour
+        });
+      }).catch(error => handleOperationError(response, error));
+    } catch (error) {
+      if (error instanceof SellerBankDetailsEncryptionConfigurationError) {
+        response.status(503).json({ error: "receiving_details_encryption_unavailable" });
+      } else if (error instanceof TypeError) {
+        response.status(400).json({ error: "invalid_receiving_details" });
+      } else {
+        response.status(400).json({ error: "invalid_receiving_details" });
+      }
+    }
+  });
 
   router.get("/store/profile", (request: Request, response: ExpressResponse): void => {
     const principal = getAuthenticatedPrincipal(request);
