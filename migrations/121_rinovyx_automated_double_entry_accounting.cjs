@@ -601,8 +601,20 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.validate_rinovyx_financial_outbox_transition() FROM PUBLIC;
 
-  -- The cross-tenant recovery scan is deliberately not executable by the
-  -- application role. It requires a separately provisioned worker identity.
+  -- The cross-tenant recovery scan is executable only by a dedicated,
+  -- non-login worker identity. Runtime credentials are provisioned separately.
+  DO $role$
+  BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_financial_worker') THEN
+      CREATE ROLE rinovyx_financial_worker
+        NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+    END IF;
+  END;
+  $role$;
+  ALTER ROLE rinovyx_financial_worker
+    NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+  GRANT EXECUTE ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer)
+    TO rinovyx_financial_worker;
 
   COMMENT ON TABLE public.rinovyx_financial_journal_batches IS
     'Append-only double-entry accounting batches. A deferred constraint enforces balanced debit/credit totals in one currency.';
