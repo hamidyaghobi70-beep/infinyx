@@ -295,6 +295,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain('id="seller-assistant-form"');
     expect(page.text).toContain('id="seller-reply-form"');
     expect(page.text).toContain('id="seller-reply-product"');
+    expect(page.text).toContain('products.map(item => ({ id: item.productId, name: item.name }))');
     expect(page.text).toContain('hasSelectedCapability("canSuggestSalesReplies")');
     expect(page.text).toContain('api("/marketing/agent/reply-suggestion?tenantId="');
     expect(page.text).toContain("suggestion.externalMessageSent !== false");
