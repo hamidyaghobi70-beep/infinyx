@@ -119,6 +119,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
       rolbypassrls: boolean;
       worker_execute: boolean;
       hold_release_execute: boolean;
+      schema_usage: boolean;
       app_is_member: boolean;
     }>(
       `SELECT worker.rolcanlogin, worker.rolsuper, worker.rolbypassrls,
@@ -126,6 +127,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
                 'public.rinovyx_process_pending_commission_settlements(integer)', 'EXECUTE') AS worker_execute,
               has_function_privilege('rinovyx_financial_worker',
                 'public.rinovyx_release_financial_settlement_hold(text,uuid,text,text,text)', 'EXECUTE') AS hold_release_execute,
+              has_schema_privilege('rinovyx_financial_worker', 'public', 'USAGE') AS schema_usage,
               pg_has_role($1, 'rinovyx_financial_worker', 'MEMBER') AS app_is_member
          FROM pg_catalog.pg_roles worker
         WHERE worker.rolname = 'rinovyx_financial_worker'`,
@@ -137,6 +139,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
       rolbypassrls: false,
       worker_execute: true,
       hold_release_execute: true,
+      schema_usage: true,
       app_is_member: false
     }]);
   });
