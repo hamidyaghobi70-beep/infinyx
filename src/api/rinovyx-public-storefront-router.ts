@@ -160,6 +160,14 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     ...rateLimitStore("receipt-confirmation"),
     handler: (_request, response) => response.status(429).json({ error: "receipt_confirmation_rate_limited" })
   });
+  const depositDeclarationRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    ...rateLimitStore("buyer-deposit-declaration"),
+    handler: (_request, response) => response.status(429).json({ error: "deposit_declaration_rate_limited" })
+  });
   const orderIntentRateLimit = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 5,
@@ -1244,6 +1252,80 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       }).catch(() => response.status(503).json({ error: "buyer_receipt_evidence_unavailable" }));
     }
   );
+
+  router.post("/api/public/storefront/orders/deposit-payment-declaration", depositDeclarationRateLimit, (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    const body: unknown = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        Object.keys(body).some(key => !["token", "idempotencyKey", "transferReference"].includes(key))) {
+      response.status(400).json({ error: "invalid_deposit_payment_declaration" }); return;
+    }
+    const value = body as Record<string, unknown>;
+    if (typeof value.token !== "string" || !/^[a-f0-9]{64}$/u.test(value.token) ||
+        typeof value.idempotencyKey !== "string" ||
+        !/^[A-Za-z0-9._:-]{16,96}$/u.test(value.idempotencyKey) ||
+        typeof value.transferReference !== "string" ||
+        !/^[A-Za-z0-9._:-]{4,96}$/u.test(value.transferReference)) {
+      response.status(400).json({ error: "invalid_deposit_payment_declaration" }); return;
+    }
+
+    const destinationAccountRef = process.env.RINOVYX_DEPOSIT_DESTINATION_ACCOUNT_REF;
+    if (typeof destinationAccountRef !== "string" ||
+        !/^[A-Za-z0-9._:-]{3,64}$/u.test(destinationAccountRef)) {
+      response.status(503).json({ error: "deposit_destination_not_configured" }); return;
+    }
+
+    const tokenHash = createHash("sha256").update(value.token, "utf8").digest();
+    void pool.query<{ result: Record<string, unknown> | string | null }>(
+      `SELECT public.rinovyx_submit_buyer_deposit_payment_declaration(
+        $1::bytea, $2::text, $3::text, $4::text
+      ) AS result`,
+      [tokenHash, value.idempotencyKey, destinationAccountRef, value.transferReference]
+    ).then(result => {
+      const rawOutcome: unknown = result.rows[0]?.result;
+      let outcome: unknown = rawOutcome;
+      if (typeof rawOutcome === "string") {
+        try { outcome = JSON.parse(rawOutcome) as unknown; } catch { outcome = null; }
+      }
+      if (!outcome || typeof outcome !== "object" ||
+          typeof (outcome as Record<string, unknown>).status !== "string") {
+        response.status(503).json({ error: "deposit_payment_declaration_unavailable" }); return;
+      }
+      const declaration = outcome as Record<string, unknown>;
+      if (declaration.status === "credential_unavailable") {
+        response.status(404).json({ error: "buyer_order_credential_unavailable" }); return;
+      }
+      if (declaration.status === "order_already_completed") {
+        response.status(409).json({ error: "buyer_order_already_completed" }); return;
+      }
+      if (declaration.status === "deposit_already_verified") {
+        response.status(409).json({ error: "deposit_already_verified" }); return;
+      }
+      if (declaration.status === "payment_declaration_not_available") {
+        response.status(409).json({ error: "deposit_payment_declaration_not_available" }); return;
+      }
+      if ((declaration.status !== "submitted" && declaration.status !== "replayed") ||
+          typeof declaration.declarationId !== "string" ||
+          !Number.isSafeInteger(declaration.amountMinorUnits)) {
+        response.status(503).json({ error: "deposit_payment_declaration_unavailable" }); return;
+      }
+      response.status(declaration.status === "replayed" ? 200 : 202).json({
+        status: declaration.status,
+        declarationId: declaration.declarationId,
+        amountMinorUnits: declaration.amountMinorUnits,
+        bankVerificationStatus: "pending"
+      });
+    }).catch(error => {
+      const code = error && typeof error === "object" && "code" in error
+        ? String((error as { code: unknown }).code) : "";
+      if (code === "22023") response.status(400).json({ error: "invalid_deposit_payment_declaration" });
+      else if (code === "23505") response.status(409).json({ error: "deposit_payment_declaration_conflict" });
+      else if (code === "42501") response.status(403).json({ error: "buyer_order_credential_denied" });
+      else response.status(503).json({ error: "deposit_payment_declaration_unavailable" });
+    });
+  });
 
   router.post("/api/public/storefront/orders/status", orderStatusRateLimit, (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
