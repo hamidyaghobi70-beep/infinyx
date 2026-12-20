@@ -5,6 +5,16 @@
 **Repository:** `hamidyaghobi70-beep/infinyx`  
 **Scope:** V1 only. This document records the decisions discussed with the founder; it does not mean the flow is implemented, legally approved, or activated in production.
 
+## Implementation status — 2026-12-20
+
+- Migration 108 provides the append-only deposit ledger and immutable financial evidence foundation.
+- Migration 109 adds a separate encrypted storefront order-intent function. It calculates the deposit on the server from the seller-accepted rate policy, snapshots product price/rate/deposit/remainder, and returns the quote with the draft order.
+- The public storefront order API now calls the deposit function, not the legacy direct-settlement function. Its response exposes the server-calculated totals and marks the order as `deposit_due`; the UI explicitly tells buyers not to transfer money yet.
+- The storefront form copy now describes the deposit model and the 72-hour seller fulfilment ceiling. It does not claim that payment has been received or that the seller has been notified.
+- No seller deposit contract version is published in the database. Consequently, the database function fails closed until the legally reviewed contract is published and the seller accepts it.
+- Bank statement ingestion, trusted payment verification, bank account display, actual refund execution, buyer/seller notifications, seller acceptance UI, post-acceptance contact disclosure, and the fulfilment SLA worker remain unimplemented.
+- Migrations 108 and 109 have not been applied to any shared database. The public checkout must remain unavailable for real transactions until the missing payment and refund controls are implemented and verified.
+
 ## 1. Commercial model
 
 - The seller panel is free in V1; no mandatory seller subscription.
