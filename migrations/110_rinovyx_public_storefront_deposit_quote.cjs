@@ -26,6 +26,9 @@ exports.up = pgm => {
       line_deposit bigint;
       product_total numeric := 0;
       deposit_total numeric := 0;
+      cumulative_product_total numeric := 0;
+      cumulative_deposit bigint := 0;
+      allocated_deposit bigint := 0;
       lines jsonb := '[]'::jsonb;
     BEGIN
       IF requested_slug IS NULL
@@ -111,18 +114,21 @@ exports.up = pgm => {
         END IF;
 
         line_total := product_row.price_minor_units::numeric * item_quantity::numeric;
-        IF line_total > 9223372036854775807 THEN
-          RAISE EXCEPTION 'Deposit quote line total is outside supported bounds' USING ERRCODE = '22003';
+        IF product_row.rate_bps <> 700 THEN
+          RAISE EXCEPTION 'V1 storefront quotes require the unified 7 percent rate' USING ERRCODE = '23514';
         END IF;
-        line_deposit := public.rinovyx_calculate_deposit_minor_units(
-          line_total::bigint, product_row.rate_bps
-        );
-        IF line_deposit < 1 OR line_deposit::numeric >= line_total THEN
-          RAISE EXCEPTION 'Deposit quote amount is outside supported bounds' USING ERRCODE = '22003';
-        END IF;
-
         product_total := product_total + line_total;
-        deposit_total := deposit_total + line_deposit;
+        IF product_total > 9223372036854775807 THEN
+          RAISE EXCEPTION 'Deposit quote subtotal is outside supported bounds' USING ERRCODE = '22003';
+        END IF;
+        cumulative_product_total := product_total;
+        cumulative_deposit := public.rinovyx_calculate_deposit_minor_units(cumulative_product_total::bigint, 700);
+        line_deposit := cumulative_deposit - allocated_deposit;
+        allocated_deposit := cumulative_deposit;
+        deposit_total := cumulative_deposit;
+        IF line_deposit < 0 OR line_deposit::numeric >= line_total THEN
+          RAISE EXCEPTION 'Deposit quote allocation is outside supported bounds' USING ERRCODE = '22003';
+        END IF;
         IF product_total > 9223372036854775807
            OR deposit_total > 9223372036854775807
            OR deposit_total >= product_total THEN
