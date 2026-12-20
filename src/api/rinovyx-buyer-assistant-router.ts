@@ -20,7 +20,7 @@ function validHistory(value: unknown): value is RinovyxBuyerAssistantHistoryMess
   return Array.isArray(value) && value.length <= 8 && value.every(item =>
     !!item && typeof item === "object" && !Array.isArray(item) &&
     Object.keys(item).sort().join(",") === "content,role" &&
-    (item.role === "user" || item.role === "assistant") &&
+    item.role === "user" &&
     typeof item.content === "string" && item.content.length <= 1_200 &&
     !CONTROL.test(item.content)
   );
