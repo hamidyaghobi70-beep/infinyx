@@ -216,7 +216,7 @@ postgresDescribe("RINOVYX V1 deposit order PostgreSQL acceptance", () => {
     });
     app.use(express.json());
     app.use(createRinovyxPublicStorefrontRouter(appPool));
-    app.use(createRinovyxOrderRouter(appPool, orderReadCapability.port, undefined, orderInventoryCapability.port, undefined, orderStateTransitionCapability.port));
+    app.use(createRinovyxOrderRouter(appPool, orderReadCapability.port, undefined, orderInventoryCapability.port, orderStateTransitionCapability.port));
     app.use(createRinovyxFulfillmentRouter(appPool, undefined, orderFulfillmentCapability.port));
     app.use(createRinovyxCommissionRouter(appPool));
 
