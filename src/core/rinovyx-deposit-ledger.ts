@@ -74,6 +74,7 @@ export type RinovyxDepositLedgerErrorCode =
   | "order_already_delivered"
   | "delivery_before_verified_deposit"
   | "buyer_receipt_before_delivery"
+  | "buyer_receipt_already_confirmed"
   | "platform_share_before_buyer_receipt"
   | "platform_share_amount_mismatch"
   | "platform_share_already_recognized"
@@ -212,7 +213,7 @@ export function reduceRinovyxDepositLedger(
       }
       case "buyer_receipt_confirmed": {
         if (snapshot.deliveredAt === null) throw new RinovyxDepositLedgerError("buyer_receipt_before_delivery");
-        if (snapshot.buyerReceivedAt !== null) throw new RinovyxDepositLedgerError("order_already_delivered");
+        if (snapshot.buyerReceivedAt !== null) throw new RinovyxDepositLedgerError("buyer_receipt_already_confirmed");
         snapshot = { ...snapshot, buyerReceivedAt: event.occurredAt };
         break;
       }
