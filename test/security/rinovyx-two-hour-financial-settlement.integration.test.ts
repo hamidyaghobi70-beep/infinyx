@@ -424,4 +424,166 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     );
     expect(result.rows[0]).toEqual({ state: "auto_confirmed", settlements: "0", recognized: "0" });
   }, 30_000);
+
+  it("keeps the financial settlement exactly-once when a buyer response races a worker-first timeout commit", async () => {
+    const { tenantId, orderId, tokenHash } = await createEligibleFinancialOrder(3);
+    const worker = await admin.connect();
+    const observer = await admin.connect();
+    let workerTransactionOpen = false;
+    let buyerResponse: Promise<{ rows: Array<{ status: string; replayed: boolean }> }> | undefined;
+    try {
+      await worker.query("BEGIN");
+      workerTransactionOpen = true;
+      const processed = await worker.query<{ processed: number }>(
+        "SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100) AS processed"
+      );
+      expect(processed.rows[0]?.processed).toBeGreaterThanOrEqual(1);
+
+      const buyerPid = (await observer.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]!.pid;
+      buyerResponse = observer.query<{ status: string; replayed: boolean }>(
+        `SELECT result->>'status' AS status, (result->>'replayed')::boolean AS replayed
+           FROM (SELECT public.rinovyx_submit_buyer_delivery_response(
+             $1::bytea, 'object_delivery', $2
+           ) AS result) response`,
+        [tokenHash, `financial-worker-first:${randomUUID()}`]
+      );
+
+      let observedLockWait = false;
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const activity = await admin.query<{ wait_event_type: string | null }>(
+          "SELECT wait_event_type FROM pg_catalog.pg_stat_activity WHERE pid = $1",
+          [buyerPid]
+        );
+        if (activity.rows[0]?.wait_event_type === "Lock") {
+          observedLockWait = true;
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      expect(observedLockWait).toBe(true);
+      await worker.query("COMMIT");
+      workerTransactionOpen = false;
+
+      const response = await buyerResponse;
+      expect(response.rows[0]).toEqual({ status: "late_objection", replayed: false });
+
+      const final = await admin.query<{
+        workflow_state: string;
+        recognized_events: string;
+        settlement_batches: string;
+        outbox_events: string;
+        debit_total: string;
+        credit_total: string;
+        complaint_cases: string;
+      }>(
+        `SELECT workflow.state AS workflow_state,
+                (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events event
+                  WHERE event.tenant_id = workflow.tenant_id AND event.order_id = workflow.order_id
+                    AND event.event_type = 'platform_share_recognized') AS recognized_events,
+                (SELECT count(*)::text FROM public.rinovyx_financial_journal_batches batch
+                  WHERE batch.tenant_id = workflow.tenant_id AND batch.order_id = workflow.order_id
+                    AND batch.source_operation = 'commission_settlement') AS settlement_batches,
+                (SELECT count(*)::text FROM public.rinovyx_financial_outbox outbox
+                  WHERE outbox.tenant_id = workflow.tenant_id AND outbox.order_id = workflow.order_id
+                    AND outbox.event_type = 'commission_settled') AS outbox_events,
+                (SELECT COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'debit'), 0)::text
+                   FROM public.rinovyx_financial_journal_lines line
+                   JOIN public.rinovyx_financial_journal_batches batch
+                     ON batch.tenant_id = line.tenant_id AND batch.batch_id = line.batch_id
+                  WHERE batch.tenant_id = workflow.tenant_id AND batch.order_id = workflow.order_id
+                    AND batch.source_operation = 'commission_settlement') AS debit_total,
+                (SELECT COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'credit'), 0)::text
+                   FROM public.rinovyx_financial_journal_lines line
+                   JOIN public.rinovyx_financial_journal_batches batch
+                     ON batch.tenant_id = line.tenant_id AND batch.batch_id = line.batch_id
+                  WHERE batch.tenant_id = workflow.tenant_id AND batch.order_id = workflow.order_id
+                    AND batch.source_operation = 'commission_settlement') AS credit_total,
+                (SELECT count(*)::text FROM public.rinovyx_public_order_cases buyer_case
+                  WHERE buyer_case.tenant_id = workflow.tenant_id AND buyer_case.order_id = workflow.order_id
+                    AND buyer_case.case_type = 'complaint' AND buyer_case.reason_code = 'delivery_issue') AS complaint_cases
+           FROM public.rinovyx_delivery_confirmation_workflows workflow
+          WHERE workflow.tenant_id = $1 AND workflow.order_id = $2::uuid`,
+        [tenantId, orderId]
+      );
+      expect(final.rows[0]).toEqual({
+        workflow_state: "late_objection",
+        recognized_events: "1",
+        settlement_batches: "1",
+        outbox_events: "1",
+        debit_total: String(depositMinorUnits),
+        credit_total: String(depositMinorUnits),
+        complaint_cases: "1"
+      });
+    } finally {
+      if (workerTransactionOpen) await worker.query("ROLLBACK");
+      if (buyerResponse) await Promise.allSettled([buyerResponse]);
+      worker.release();
+      observer.release();
+    }
+  }, 30_000);
+
+  it("lets a buyer-first objection win before the financial timeout worker and leaves no settlement artifacts", async () => {
+    const { tenantId, orderId, tokenHash } = await createEligibleFinancialOrder(3);
+    const buyer = await admin.connect();
+    const worker = await admin.connect();
+    let buyerTransactionOpen = false;
+    try {
+      await buyer.query("BEGIN");
+      buyerTransactionOpen = true;
+      const response = await buyer.query<{ status: string; replayed: boolean }>(
+        `SELECT result->>'status' AS status, (result->>'replayed')::boolean AS replayed
+           FROM (SELECT public.rinovyx_submit_buyer_delivery_response(
+             $1::bytea, 'object_delivery', $2
+           ) AS result) response`,
+        [tokenHash, `financial-buyer-first:${randomUUID()}`]
+      );
+      expect(response.rows[0]).toEqual({ status: "late_objection", replayed: false });
+      await buyer.query("COMMIT");
+      buyerTransactionOpen = false;
+
+      await worker.query("BEGIN");
+      const processed = await worker.query<{ processed: number }>(
+        "SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100) AS processed"
+      );
+      expect(processed.rows[0]?.processed).toBeGreaterThanOrEqual(0);
+      await worker.query("COMMIT");
+
+      const final = await admin.query<{
+        workflow_state: string;
+        recognized_events: string;
+        settlement_batches: string;
+        outbox_events: string;
+        complaint_cases: string;
+      }>(
+        `SELECT workflow.state AS workflow_state,
+                (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events event
+                  WHERE event.tenant_id = workflow.tenant_id AND event.order_id = workflow.order_id
+                    AND event.event_type = 'platform_share_recognized') AS recognized_events,
+                (SELECT count(*)::text FROM public.rinovyx_financial_journal_batches batch
+                  WHERE batch.tenant_id = workflow.tenant_id AND batch.order_id = workflow.order_id
+                    AND batch.source_operation = 'commission_settlement') AS settlement_batches,
+                (SELECT count(*)::text FROM public.rinovyx_financial_outbox outbox
+                  WHERE outbox.tenant_id = workflow.tenant_id AND outbox.order_id = workflow.order_id
+                    AND outbox.event_type = 'commission_settled') AS outbox_events,
+                (SELECT count(*)::text FROM public.rinovyx_public_order_cases buyer_case
+                  WHERE buyer_case.tenant_id = workflow.tenant_id AND buyer_case.order_id = workflow.order_id
+                    AND buyer_case.case_type = 'complaint' AND buyer_case.reason_code = 'delivery_issue') AS complaint_cases
+           FROM public.rinovyx_delivery_confirmation_workflows workflow
+          WHERE workflow.tenant_id = $1 AND workflow.order_id = $2::uuid`,
+        [tenantId, orderId]
+      );
+      expect(final.rows[0]).toEqual({
+        workflow_state: "late_objection",
+        recognized_events: "0",
+        settlement_batches: "0",
+        outbox_events: "0",
+        complaint_cases: "1"
+      });
+    } finally {
+      if (buyerTransactionOpen) await buyer.query("ROLLBACK");
+      await worker.query("ROLLBACK").catch(() => undefined);
+      buyer.release();
+      worker.release();
+    }
+  }, 30_000);
 });
