@@ -791,7 +791,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
       const receivables=Array.isArray(result.receivables)?result.receivables:[];
       list.textContent="";
-      if(!receivables.length)showEmpty(list,"تعهد کمیسیونی ثبت نشده است","پس از ثبت گزارش دریافت وجه فروشنده و محاسبه کمیسیون، سررسید هر فروش اینجا نمایش داده می‌شود.");
+      if(!receivables.length)showEmpty(list,"صورتحساب فروشنده در V1 غیرفعال است","کمیسیون ۷٪ با بیعانه خریدار تسویه می‌شود؛ پرداخت جداگانه‌ای از فروشنده دریافت نمی‌شود.");
       const dateText=value=>{
         const timestamp=Date.parse(String(value??""));
         return Number.isFinite(timestamp)
@@ -805,12 +805,12 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         makeRow(list,"پورسانت ثبت‌شده",
           "سفارش "+(order?order.slice(0,8):"—")+" · مبلغ کمیسیون "+amount+" "+currency+
           " · ثبت گزارش فروشنده: "+dateText(item.seller_receipt_recorded_at)+
-          " · سررسید ۲۴ ساعته: "+dateText(item.due_at),[]);
+          " · وضعیت ثبت قدیمی: "+dateText(item.due_at),[]);
       });
     } catch {
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
       list.textContent="";
-      showEmpty(list,"سررسید کمیسیون در دسترس نیست","اطلاعات سررسید از سرویس امن مالی دریافت نشد؛ بعداً دوباره بررسی کن.");
+      showEmpty(list,"تسویه جداگانه کمیسیون وجود ندارد","بیعانه ۷٪ خریدار پس از تحویل و تأیید دریافت، سهم کمیسیون رینوویکس می‌شود.");
     }
   }
 
@@ -1409,49 +1409,6 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       }
     }
   });
-  $("sales-assistant-form").addEventListener("submit",async event=>{
-    event.preventDefault();
-    if(!selectedTenantId||!products.length||!hasSelectedCapability("canSuggestSalesReplies"))return;
-    const button=$("sales-suggest-button");
-    const form=$("sales-assistant-form");
-    const data=new FormData(form);
-    button.disabled=true;
-    $("sales-reply-output").textContent="";
-    setFormStatus("sales-assistant-status","در حال تهیه پیش‌نویس پاسخ…");
-    try{
-      const result=await api("/marketing/agent/reply-suggestion?tenantId="+encodeURIComponent(selectedTenantId),"POST",{
-        productId:String(data.get("productId")||""),
-        customerMessage:String(data.get("customerMessage")||"").trim()||null,
-        tone:String(data.get("tone")||"professional")
-      });
-      if(!result.suggestion||typeof result.suggestion.draftReply!=="string")throw new Error("invalid_suggestion");
-      const suggestion=result.suggestion;
-      const output=$("sales-reply-output");
-      const draft=document.createElement("div");draft.className="mvp-row";
-      const main=document.createElement("div");main.className="mvp-row-main";
-      const heading=document.createElement("b");heading.textContent="متن پیشنهادی";
-      const body=document.createElement("span");body.textContent=suggestion.draftReply;
-      main.append(heading,body);draft.append(main);output.append(draft);
-      const facts=document.createElement("div");facts.className="mvp-row";
-      const factMain=document.createElement("div");factMain.className="mvp-row-main";
-      const factHeading=document.createElement("b");factHeading.textContent="اطلاعات استفاده‌شده";
-      const factBody=document.createElement("span");factBody.textContent=(suggestion.contextUsed||[]).join(" · ")||"—";
-      factMain.append(factHeading,factBody);facts.append(factMain);output.append(facts);
-      if(Array.isArray(suggestion.missingDetails)&&suggestion.missingDetails.length){
-        const missing=document.createElement("div");missing.className="mvp-row";
-        const missingMain=document.createElement("div");missingMain.className="mvp-row-main";
-        const missingHeading=document.createElement("b");missingHeading.textContent="اطلاعات تکمیلی موردنیاز";
-        const missingBody=document.createElement("span");missingBody.textContent=suggestion.missingDetails.join("، ");
-        missingMain.append(missingHeading,missingBody);missing.append(missingMain);output.append(missing);
-      }
-      setFormStatus("sales-assistant-status","پیش‌نویس آماده شد؛ بررسی و تأیید فروشنده الزامی است. هیچ پیامی ارسال نشده است.","success");
-    }catch(error){
-      const reason=error instanceof Error?error.message:"";
-      setFormStatus("sales-assistant-status",reason==="tenant_service_unavailable"?"سرویس فروشگاه موقتاً در دسترس نیست.":"تهیه پیشنهاد انجام نشد؛ محصول، مجوز و اتصال را بررسی کنید.","error");
-    }finally{
-      button.disabled=!selectedTenantId||!hasSelectedCapability("canSuggestSalesReplies")||products.length===0;
-    }
-  });
   $("agent-recovery-form").addEventListener("submit",async event=>{
     event.preventDefault();
     if(!selectedTenantId||!hasSelectedCapability("canReadCustomers"))return;
@@ -2027,91 +1984,6 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       setFormStatus("growth-link-status",message,"error");
     }finally{button.disabled=!hasSelectedCapability("canManageMarketing");}
   });
-  let sellerAssistantConversationId = null;
-  let sellerAssistantConversationTenantId = null;
-  let sellerAssistantSending = false;
-  function sellerAssistantAppend(role, content) {
-    const list = $("seller-assistant-messages");
-    const item = document.createElement("div");
-    item.className = "rina-chat-message " + (role === "assistant" ? "rina-chat-message-agent" : "rina-chat-message-seller");
-    const heading = document.createElement("strong");
-    heading.textContent = role === "assistant" ? "دستیار فروشنده" : "شما";
-    const paragraph = document.createElement("p");
-    paragraph.textContent = content;
-    item.append(heading, paragraph);
-    list.append(item);
-    list.scrollTop = list.scrollHeight;
-    return item;
-  }
-  function sellerAssistantConversationForTenant(tenantId) {
-    if (sellerAssistantConversationTenantId === tenantId && sellerAssistantConversationId) return sellerAssistantConversationId;
-    sellerAssistantConversationTenantId = tenantId;
-    const key = "rinovyx:seller-assistant:conversation:" + tenantId;
-    try {
-      const saved = sessionStorage.getItem(key);
-      sellerAssistantConversationId = saved && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(saved)
-        ? saved : globalThis.crypto.randomUUID();
-      sessionStorage.setItem(key, sellerAssistantConversationId);
-    } catch {
-      sellerAssistantConversationId = globalThis.crypto.randomUUID();
-    }
-    return sellerAssistantConversationId;
-  }
-  $("seller-assistant-new").addEventListener("click", () => {
-    if (!selectedTenantId || sellerAssistantSending) return;
-    sellerAssistantConversationTenantId = selectedTenantId;
-    sellerAssistantConversationId = globalThis.crypto.randomUUID();
-    try { sessionStorage.setItem("rinovyx:seller-assistant:conversation:" + selectedTenantId, sellerAssistantConversationId); } catch {}
-    $("seller-assistant-messages").textContent = "";
-    sellerAssistantAppend("assistant", "گفت‌وگوی جدید شروع شد. درباره کدام بخش فروشگاه سؤال داری؟");
-    setFormStatus("seller-assistant-status", "");
-  });
-  $("seller-assistant-form").addEventListener("submit", async event => {
-    event.preventDefault();
-    if (sellerAssistantSending || !selectedTenantId || !hasSelectedCapability("canReadMarketing")) return;
-    const input = $("seller-assistant-input");
-    const message = input.value.trim();
-    if (!message || message.length > 4000) return;
-    const tenantId = selectedTenantId;
-    const conversationId = sellerAssistantConversationForTenant(tenantId);
-    const send = $("seller-assistant-send");
-    sellerAssistantSending = true;
-    send.disabled = true;
-    input.disabled = true;
-    sellerAssistantAppend("user", message);
-    input.value = "";
-    const pending = sellerAssistantAppend("assistant", "دستیار فروشنده در حال بررسی درخواستته…");
-    setFormStatus("seller-assistant-status", "");
-    try {
-      if (typeof globalThis.crypto?.randomUUID !== "function") throw new Error("secure_idempotency_unavailable");
-      const result = await api("/marketing/agent/conversation?tenantId=" + encodeURIComponent(tenantId), "POST", {
-        conversationId, message, assistantRole: "seller"
-      }, globalThis.crypto.randomUUID());
-      pending.remove();
-      if (result.status === "completed" && typeof result.reply === "string") {
-        sellerAssistantAppend("assistant", result.reply);
-      } else if (result.status === "pending_reconciliation") {
-        sellerAssistantAppend("assistant", "نتیجه درخواست هنوز قطعی نیست. برای جلوگیری از اجرای تکراری، کمی بعد دوباره وضعیت را بررسی کن.");
-      } else {
-        sellerAssistantAppend("assistant", "فعلاً نتونستم پاسخ رو کامل کنم. لطفاً بعداً دوباره تلاش کن.");
-      }
-    } catch (error) {
-      pending.remove();
-      const reason = error instanceof Error ? error.message : "";
-      const messageFa = reason === "rina_conversation_unavailable" || reason === "marketing_agent_unavailable"
-        ? "دستیار هوشمند هنوز روی این محیط فعال نشده؛ فعلاً می‌تونی از راهنمای بخش‌های پنل استفاده کنی."
-        : reason === "QUOTA_EXCEEDED" ? "سهمیه امن استفاده از دستیار فعلاً تمام شده."
-        : reason === "CONVERSATION_CONFLICT" ? "این گفت‌وگو هم‌زمان تغییر کرده؛ یک گفت‌وگوی جدید شروع کن."
-        : reason === "session_required" ? "نشستت منقضی شده؛ دوباره وارد پنل شو."
-        : "ارتباط با دستیار برقرار نشد. کمی بعد دوباره تلاش کن.";
-      sellerAssistantAppend("assistant", messageFa);
-    } finally {
-      sellerAssistantSending = false;
-      send.disabled = !selectedTenantId || !hasSelectedCapability("canReadMarketing");
-      input.disabled = false;
-      input.focus();
-    }
-  });
   let rinaConversationId = null;
   let rinaConversationTenantId = null;
   let rinaSending = false;
@@ -2237,7 +2109,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       "customer-workflow": ["مشتریان و فرصت‌های فروش", "اطلاعات مشتری را فقط در صورت داشتن مجوز و مبنای مناسب ثبت کنید. منبع جذب و کد کمپین را دقیق وارد کنید؛ اطلاعات تماس محافظت‌شده ممکن است برای برخی رکوردها قابل نمایش نباشد."],
       "followup-workflow": ["ثبت پیگیری", "یک مشتری یا فرصت فروش را انتخاب کنید، عنوان و زمان پیگیری را با منطقه زمانی مشخص وارد کنید و یادداشت داخلی را در حد نیاز بنویسید. این ابزار یادآور داخلی است."],
       "order-workflow": ["ثبت سفارش دستی", "ثبت سفارش دستی یک رکورد عملیاتی ایجاد می‌کند و به معنی دریافت وجه نیست. محصول و تعداد را با دقت انتخاب کنید و پیش از تأیید، اطلاعات را بازبینی کنید."],
-      "commission-workflow": ["صورتحساب پورسانت", "نرخ‌ها و شرایط کمیسیون را کامل بخوانید. مبالغ و درخواست بررسی واریز، تأیید پرداخت محسوب نمی‌شوند؛ تأیید نهایی باید توسط مسئول مالی مجاز انجام شود."],
+      "commission-workflow": ["سیاست مالی و بیعانه", "نرخ کمیسیون برای همه کالاها ۷٪ است و بیعانه خریدار پس از تحویل و تأیید دریافت، تسویه همان کمیسیون خواهد بود. پذیرش این سیاست جایگزین قرارداد نهایی همکاری نیست."],
       "marketing-agent": ["عامل بازاریابی هوشمند", "برای دریافت پیشنهاد، یک محصول واقعی و کانال بازاریابی را انتخاب کنید. متن‌ها پیش‌نویس هستند؛ قبل از استفاده، ادعاها، قیمت و موجودی را بررسی کنید. انتشار خودکار انجام نمی‌شود."],
       "sales-assistant": ["پیشنهاد پاسخ به مشتری", "محصول و لحن پاسخ را انتخاب کنید. اگر پیام مشتری را وارد می‌کنید، فقط اطلاعات لازم را بنویسید. خروجی پیش‌نویس است و باید پیش از ارسال بازبینی شود."],
       "growth-engine": ["رشد و معرفی فروشگاه", "لینک‌های قابل رهگیری را برای محصول یا کمپین بسازید. مقصد باید با سیاست دامنه مجاز سازگار باشد. ساخت لینک به معنی انتشار تبلیغ یا بفرست نیست."]
