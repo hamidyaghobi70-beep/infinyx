@@ -1,3 +1,5 @@
+> **FUTURE-RELEASE DESIGN — NOT PART OF CURRENT V1 (2026-12-20).** The plan prices and subscription lifecycle below are not current V1 offers. The first RINOVYX V1 pilot has no mandatory seller subscription; the seller panel, store creation and basic marketplace presence are free, and marketplace revenue is the flat 7% commission settled from the refundable buyer deposit after successful completion. Do not publish, sell, enforce or activate these subscription plans for V1 without a separate Founder decision. Preserve this document for future architecture only.
+
 # FIN-002 — Subscription Billing Architecture
 **ID:** RINOVYX-FIN-002 | **Revision:** R0.1.0 | **Status:** DRAFT — DESIGN ONLY — RELEASE HOLD
 
