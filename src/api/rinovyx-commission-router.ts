@@ -96,10 +96,11 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     const disabled =
       (request.method === "POST" && (
         path === "/commission/rates" ||
-        /^\\/commission\\/orders\\/[^/]+\\/assess$/u.test(path) ||
+        (path.startsWith("/commission/orders/") && path.endsWith("/assess")) ||
         path === "/commission/settlements/close" ||
-        /^\\/commission\\/statements\\/[^/]+\\/payment-submissions$/u.test(path) ||
-        /^\\/commission\\/payment-submissions\\/[^/]+\\/(?:verify|reject)$/u.test(path)
+        (path.startsWith("/commission/statements/") && path.endsWith("/payment-submissions")) ||
+        (path.startsWith("/commission/payment-submissions/") &&
+          (path.endsWith("/verify") || path.endsWith("/reject")))
       )) ||
       (request.method === "GET" && (path === "/commission/statements" || path === "/commission/receivables"));
     if (!disabled) { next(); return; }
