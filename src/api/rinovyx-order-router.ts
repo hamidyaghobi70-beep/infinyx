@@ -441,6 +441,53 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
       }).catch(error => fail(response, error));
     };
 
+
+  router.post("/store/orders/:orderId/seller-direct-balance/received", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantIdFrom(request, response);
+    if (!tenantId) return;
+    const orderId = request.params.orderId;
+    if (typeof orderId !== "string" || !UUID.test(orderId)) {
+      response.status(400).json({ error: "invalid_order_id" }); return;
+    }
+    const body = objectBody(request);
+    const idempotencyKey = body?.idempotencyKey;
+    if (!body || Object.keys(body).length !== 1 || typeof idempotencyKey !== "string" ||
+        !/^[A-Za-z0-9._:-]{8,200}$/u.test(idempotencyKey)) {
+      response.status(400).json({ error: "invalid_idempotency_key" }); return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "order.update", audit: { sink: auditSink, correlationId },
+      execute: async tx => {
+        const rows = await tx.query<{ result: { kind: string; evidenceStatus?: string } }>(
+          "SELECT public.record_rinovyx_seller_direct_balance_received($1, $2::uuid, $3::uuid, $4) AS result",
+          [tenantId, orderId, principal.userId, idempotencyKey]
+        );
+        const result = rows[0]?.result ?? { kind: "not_found" };
+        if (result.kind === "recorded") {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action", outcome: "succeeded", correlationId,
+            actorUserId: principal.userId, tenantId,
+            resourceType: "seller_direct_balance_receipt", resourceId: orderId
+          }, tx);
+        }
+        return result;
+      }
+    }).then(result => {
+      if (result.kind === "not_found") response.status(404).json({ error: "order_finance_snapshot_not_found" });
+      else if (result.kind === "not_fulfilled") response.status(409).json({ error: "order_not_fulfilled" });
+      else if (result.kind === "not_authorized") response.status(403).json({ error: "seller_receipt_report_not_authorized" });
+      else response.status(200).json({
+        recorded: true,
+        idempotent: result.kind === "already_reported",
+        evidenceStatus: "seller_reported"
+      });
+    }).catch(error => fail(response, error));
+  });
+
   router.post("/store/orders/:orderId/confirm", transition("confirm"));
   router.post("/store/orders/:orderId/fulfill", transition("fulfill"));
   router.post("/store/orders/:orderId/cancel", transition("cancel"));
