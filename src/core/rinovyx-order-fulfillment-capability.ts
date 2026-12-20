@@ -130,14 +130,29 @@ export function createRinovyxOrderFulfillmentCapability(_stateTransitionCapabili
           typeof (result as Record<string, unknown>).status !== "string") {
         return { status: "unavailable" };
       }
-      const status = (result as Record<string, unknown>).status;
-      if (typeof status !== "string" || !new Set([
-        "awaiting_buyer", "not_found", "not_dispatched", "seller_acceptance_required",
-        "buyer_credential_unavailable", "unauthorized", "notice_already_recorded"
-      ]).has(status)) {
+      const payload = result as Record<string, unknown>;
+      const allowedFields = new Set(["status", "replayed", "noticeAt", "deadlineAt"]);
+      const status = payload.status;
+      if (Object.keys(payload).some(key => !allowedFields.has(key)) ||
+          typeof status !== "string" || !new Set([
+            "awaiting_buyer", "not_found", "not_dispatched", "seller_acceptance_required",
+            "buyer_credential_unavailable", "unauthorized", "notice_already_recorded"
+          ]).has(status) ||
+          (payload.replayed !== undefined && typeof payload.replayed !== "boolean") ||
+          (payload.noticeAt !== undefined && (typeof payload.noticeAt !== "string" || !Number.isFinite(Date.parse(payload.noticeAt)))) ||
+          (payload.deadlineAt !== undefined && (typeof payload.deadlineAt !== "string" || !Number.isFinite(Date.parse(payload.deadlineAt)))) ||
+          (status !== "awaiting_buyer" && (payload.noticeAt !== undefined || payload.deadlineAt !== undefined))) {
         return { status: "unavailable" };
       }
-      return result as RinovyxDeliveryNoticeResult;
+      if (status === "awaiting_buyer") {
+        return {
+          status,
+          ...(payload.replayed === undefined ? {} : { replayed: payload.replayed }),
+          ...(payload.noticeAt === undefined ? {} : { noticeAt: payload.noticeAt }),
+          ...(payload.deadlineAt === undefined ? {} : { deadlineAt: payload.deadlineAt })
+        };
+      }
+      return { status, ...(payload.replayed === undefined ? {} : { replayed: payload.replayed }) } as RinovyxDeliveryNoticeResult;
     }
   });
 
