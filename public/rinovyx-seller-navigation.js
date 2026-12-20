@@ -101,9 +101,9 @@
   const depositTermsHead = create("div", "section-head");
   const depositTermsTitle = create("h2", "", "قرارداد همکاری و کارمزد سفارش");
   depositTermsTitle.id = "seller-deposit-terms-title";
-  depositTermsHead.append(depositTermsTitle, create("span", "", "کارمزد خدمات ثابت ۷٪ برای همه کالاها"));
+  depositTermsHead.append(depositTermsTitle, create("span", "", "بیعانه خرید و کمیسیون ثابت ۷٪"));
   const depositTermsPanel = create("article", "panel seller-deposit-terms-panel");
-  const depositTermsIntro = create("p", "panel-sub", "رینوویکس پنل فروشندگی، ویترین، زیرساخت سفارش و دستیار هوش مصنوعی بازاریابی را بدون اشتراک ماهانه در اختیارت می‌گذارد. کارمزد خدمات ثابت ۷٪ برای همه کالاهاست. متن زیر پیش‌نمایش سیاست کارمزد خدمات ۷٪ است؛ قرارداد حقوقی نهایی و پذیرش مستقل، بعد از تکمیل احراز هویت و انتشار نسخه نهایی فعال می‌شود.");
+  const depositTermsIntro = create("p", "panel-sub", "رینوویکس پنل فروشندگی، ویترین و زیرساخت سفارش را بدون اشتراک ماهانه در اختیارت می‌گذارد. خریدار هنگام ثبت خرید ۷٪ مبلغ کالا را به‌عنوان بیعانه قابل‌استرداد می‌پردازد. پس از تکمیل موفق سفارش، همین مبلغ بابت کمیسیون ۷٪ فروشنده منظور می‌شود و کمیسیون دوم از فروشنده دریافت نمی‌شود. متن زیر شرایط بیعانه و کمیسیون است؛ پذیرش قرارداد مستقل پس از تکمیل احراز هویت و انتشار نسخه نهایی فعال می‌شود.");
   const depositTermsStatus = create("p", "form-status", "برای مشاهده نسخه قرارداد، ابتدا یک فروشگاه انتخاب کنید.");
   depositTermsStatus.id = "seller-deposit-terms-status";
   depositTermsStatus.setAttribute("role", "status");
@@ -277,13 +277,13 @@
     void settingsRequest(tenantPath("/commission/policy")).then(result => {
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
       const policy = result?.policy;
-      if (!policy || typeof policy.termsText !== "string" || policy.version !== "rinovyx-service-fee-7-percent-v1") {
+      if (!policy || typeof policy.termsText !== "string" || policy.version !== "rinovyx-flat-7-percent-eight-categories-v1") {
         throw new Error("commission_policy_unavailable");
       }
       depositTermsBody.textContent = policy.termsText;
       setStatus(depositTermsStatus, policy.acceptedAt
-        ? "پذیرش سیاست کارمزد خدمات ۷٪ برای این فروشگاه ثبت شده است. پذیرش مستقل قرارداد کارمزد خدمات همچنان جداگانه لازم است."
-        : "نسخه ۷٪ بارگذاری شد؛ پذیرش سیاست کارمزد خدمات و قرارداد همکاری باید جداگانه ثبت شوند.");
+        ? "پذیرش سیاست بیعانه و کمیسیون ۷٪ برای این فروشگاه ثبت شده است. پذیرش مستقل قرارداد بیعانه همچنان جداگانه لازم است."
+        : "نسخه شرایط بیعانه و کمیسیون ۷٪ بارگذاری شد؛ پذیرش سیاست و قرارداد همکاری باید جداگانه ثبت شوند.");
     }).catch(error => {
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
       setStatus(depositTermsStatus, error?.message === "session_required"
