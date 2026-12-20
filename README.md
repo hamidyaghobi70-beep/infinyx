@@ -9,8 +9,10 @@ Read these references first for product, finance, category, assistant and fulfil
 1. [Canonical decision register and engineering audit](docs/audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md)
 2. [Founder-approved current V1 model](docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md)
 3. [Three mandatory assistant contract](docs/product/rinovyx-v1-three-assistants-contract.md)
-4. [Integrated execution tracker](docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md)
-5. [Implementation PR #337](https://github.com/hamidyaghobi70-beep/infinyx/pull/337)
+4. [Master requirements and decisions](docs/rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md)
+5. [Official brand/logo standard](docs/rinovyx/RINOVYX-OFFICIAL-LOGO-STANDARD.md)
+6. [Historical integrated execution tracker](docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md) — dated 2026-12-13; use only as historical evidence.
+7. [Implementation PR #337](https://github.com/hamidyaghobi70-beep/infinyx/pull/337)
 
 When an older document conflicts with these current references, treat it as historical only. Do not revive superseded commission, service-fee, category, assistant or fulfilment rules. Preserve historical decision records and mark them clearly as superseded.
 
