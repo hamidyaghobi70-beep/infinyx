@@ -216,7 +216,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
         });
         if (hasOtp && rejectFirstOtp && !rejectedOtp) {
           expect(response.status).toBe(200);
-          const rejectedHtml = await response.text();
+          const rejectedHtml = await response.clone().text();
           expect(rejectedHtml).toMatch(/name=["']otp["']/iu);
           rejectedOtp = true;
           page = response;
