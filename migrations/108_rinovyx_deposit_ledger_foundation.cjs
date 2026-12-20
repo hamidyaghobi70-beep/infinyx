@@ -934,10 +934,13 @@ exports.up = pgm => {
     REVOKE ALL ON public.rinovyx_deposit_payment_declarations FROM PUBLIC;
     REVOKE ALL ON public.rinovyx_deposit_ledger_events FROM PUBLIC;
 
-    GRANT SELECT, INSERT ON public.rinovyx_store_deposit_terms_acceptances TO infinyx_app;
-    GRANT SELECT, INSERT ON public.rinovyx_deposit_order_snapshots TO infinyx_app;
-    GRANT SELECT, INSERT ON public.rinovyx_deposit_order_item_snapshots TO infinyx_app;
-    GRANT SELECT, INSERT ON public.rinovyx_deposit_payment_declarations TO infinyx_app;
+    -- The app may read immutable financial evidence but must not write it
+    -- directly. Narrow SECURITY DEFINER writers own snapshot/declaration/
+    -- acceptance creation; ledger events require dedicated trusted append paths.
+    GRANT SELECT ON public.rinovyx_store_deposit_terms_acceptances TO infinyx_app;
+    GRANT SELECT ON public.rinovyx_deposit_order_snapshots TO infinyx_app;
+    GRANT SELECT ON public.rinovyx_deposit_order_item_snapshots TO infinyx_app;
+    GRANT SELECT ON public.rinovyx_deposit_payment_declarations TO infinyx_app;
     GRANT SELECT ON public.rinovyx_deposit_ledger_events TO infinyx_app;
 
     REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
