@@ -129,4 +129,67 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
       buyer.release();
     }
   }, 30_000);
+
+  it("proves the buyer-first interleaving makes the deadline worker skip the locked order", async () => {
+    const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder();
+    const buyer = await admin.connect();
+    const worker = await admin.connect();
+    let buyerTransactionOpen = false;
+    try {
+      await buyer.query("BEGIN");
+      buyerTransactionOpen = true;
+      const buyerResult = await buyer.query<{ status: string; replayed: boolean }>(
+        `SELECT result->>'status' AS status, (result->>'replayed')::boolean AS replayed
+           FROM (SELECT public.rinovyx_submit_buyer_delivery_response(
+             $1::bytea, 'object_delivery', $2
+           ) AS result) response`,
+        [tokenHash, `buyer-first-race:${randomUUID()}`]
+      );
+      expect(buyerResult.rows[0]).toMatchObject({ status: "late_objection", replayed: false });
+
+      await worker.query("BEGIN");
+      const workerResult = await worker.query<{ processed: number }>(
+        "SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100) AS processed"
+      );
+      expect(workerResult.rows[0]?.processed).toBeGreaterThanOrEqual(0);
+      const stillUncommitted = await worker.query<{ state: string }>(
+        `SELECT state FROM public.rinovyx_delivery_confirmation_workflows
+          WHERE tenant_id = $1 AND order_id = $2::uuid`,
+        [tenantId, orderId]
+      );
+      expect(stillUncommitted.rows[0]?.state).toBe("awaiting_buyer");
+      await worker.query("COMMIT");
+
+      await buyer.query("COMMIT");
+      buyerTransactionOpen = false;
+
+      const finalState = await admin.query<{ state: string; event_types: string[]; case_count: string }>(
+        `SELECT workflow.state,
+                ARRAY(
+                  SELECT event.event_type
+                    FROM public.rinovyx_delivery_confirmation_events event
+                   WHERE event.tenant_id = workflow.tenant_id
+                     AND event.order_id = workflow.order_id
+                   ORDER BY event.occurred_at, event.event_id
+                ) AS event_types,
+                (SELECT count(*)::text
+                   FROM public.rinovyx_public_order_cases buyer_case
+                  WHERE buyer_case.tenant_id = workflow.tenant_id
+                    AND buyer_case.order_id = workflow.order_id
+                    AND buyer_case.case_type = 'complaint'
+                    AND buyer_case.reason_code = 'delivery_issue') AS case_count
+           FROM public.rinovyx_delivery_confirmation_workflows workflow
+          WHERE workflow.tenant_id = $1 AND workflow.order_id = $2::uuid`,
+        [tenantId, orderId]
+      );
+      expect(finalState.rows[0]?.state).toBe("late_objection");
+      expect(finalState.rows[0]?.event_types).toEqual(expect.arrayContaining(["auto_confirmed", "late_objection"]));
+      expect(finalState.rows[0]?.case_count).toBe("1");
+    } finally {
+      if (buyerTransactionOpen) await buyer.query("ROLLBACK");
+      await worker.query("ROLLBACK").catch(() => undefined);
+      buyer.release();
+      worker.release();
+    }
+  }, 30_000);
 });
