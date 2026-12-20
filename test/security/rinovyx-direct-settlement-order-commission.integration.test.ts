@@ -40,7 +40,7 @@ describe("RINOVYX V1 deposit model — retired direct-settlement boundaries", ()
       request(app).get("/commission/statements").query({ tenantId: "tenant-a" }),
       request(app).get("/commission/receivables").query({ tenantId: "tenant-a" }),
       request(app).post("/commission/rates").query({ tenantId: "tenant-a" }).send({ rateBps: 700 }),
-      request(app).post(`/commission/orders/${orderId}/assess")
+      request(app).post(`/commission/orders/${orderId}/assess`)
         .query({ tenantId: "tenant-a" }).send({}),
       request(app).post("/commission/settlements/close")
         .query({ tenantId: "tenant-a" }).send({ settlementDate: "2026-12-19" }),
