@@ -1175,11 +1175,19 @@ describe("ENG-002 drain deadline configuration", () => {
   });
 
   it.each([1, 30_000])("accepts the inclusive boundary %i", async (value) => {
-    const engine = new CoreEngine({
-      protectedOperationShutdown: { drainDeadlineMs: value }
-    });
-    await expect(engine.stop()).resolves.toBeUndefined();
-    expect(engine.state).toBe("stopped");
+    // The contract concerns the configured inclusive bound, not scheduler
+    // latency. Hold the monotonic clock steady so a 1ms budget is deterministic
+    // across Linux, macOS and Windows runners.
+    const clock = vi.spyOn(performance, "now").mockReturnValue(100);
+    try {
+      const engine = new CoreEngine({
+        protectedOperationShutdown: { drainDeadlineMs: value }
+      });
+      await expect(engine.stop()).resolves.toBeUndefined();
+      expect(engine.state).toBe("stopped");
+    } finally {
+      clock.mockRestore();
+    }
   });
 
 

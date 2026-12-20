@@ -239,6 +239,12 @@ describe("server shutdown runtime", () => {
         runtime.server.once("listening", resolve);
       }
     });
+    expect(runtime.server.headersTimeout).toBe(10_000);
+    expect(runtime.server.requestTimeout).toBe(30_000);
+    expect(runtime.server.keepAliveTimeout).toBe(5_000);
+    expect(runtime.server.maxHeadersCount).toBe(100);
+    expect(runtime.server.maxRequestsPerSocket).toBe(1_000);
+
     const address = runtime.server.address();
     if (!address || typeof address === "string") {
       throw new Error("Expected a TCP address from the HTTP server.");

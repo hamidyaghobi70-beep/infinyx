@@ -261,6 +261,13 @@ export async function startServerRuntime(
       "INFINYX HTTP server started"
     );
   });
+  // Bound HTTP parser and connection lifetimes at the single host server.
+  // headersTimeout remains lower than requestTimeout as required by Node.
+  server.headersTimeout = 10_000;
+  server.requestTimeout = 30_000;
+  server.keepAliveTimeout = 5_000;
+  server.maxHeadersCount = 100;
+  server.maxRequestsPerSocket = 1_000;
   shutdown.attachServer(server);
 
   return {

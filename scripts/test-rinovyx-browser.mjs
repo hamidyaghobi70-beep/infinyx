@@ -1,0 +1,447 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const playwrightModule = process.env.PLAYWRIGHT_MODULE_PATH ?? "playwright";
+const { chromium } = require(playwrightModule);
+
+const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const server = createServer((_request, response) => {
+  response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+  response.end(html);
+});
+await new Promise((resolve, reject) => {
+  server.once("error", reject);
+  server.listen(0, "127.0.0.1", resolve);
+});
+const address = server.address();
+if (!address || typeof address === "string") throw new Error("Browser test server did not bind.");
+const origin = `http://127.0.0.1:${address.port}`;
+const browser = await chromium.launch({ headless: true });
+
+const dashboard = (name = "فروشگاه آزمایشی") => ({
+  generatedAt: "2026-12-05T12:00:00.000Z",
+  store: { timezone: "Asia/Tehran", currencyCode: "USD", currencyMinorUnitExponent: 2 },
+  customers: { activeLeads: 2, activeCustomers: 5, newRecordsLast30Days: 3 },
+  products: { activeProducts: 7 },
+  orders: {
+    draft: 1, confirmed: 2, fulfilled: 3, cancelled: 0,
+    recordedTotals: [{ currencyCode: "USD", orderCount: 5, total: "1234.56" }]
+  },
+  followUps: {
+    open: 4, overdue: 1, dueNext7Days: 2,
+    upcoming: [{
+      followUpId: "follow-up-1", customerId: "customer-1",
+      customerName: name, title: "پیگیری آزمایشی",
+      dueAt: "2026-12-06T10:00:00.000Z"
+    }]
+  },
+  recentOrders: [{
+    orderId: "order-1", status: "confirmed", currencyCode: "USD",
+    total: "39.90", createdAt: "2026-12-05T10:00:00.000Z"
+  }]
+});
+
+async function newPage(workspaceResponse) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  page.on("pageerror", error => console.error("BROWSER_PAGE_ERROR:", error.stack || error.message));
+  page.on("console", message => { if (message.type() === "error") console.error("BROWSER_CONSOLE_ERROR:", message.text()); });
+  let dashboardFailure = null;
+  let dashboardRequests = 0;
+  let currentWorkspaceResponse = workspaceResponse;
+  const apiState = { products: [], customers: [], followUps: [], orders: [], mutationHeaders: [], onboardingRequests: [] };
+  await page.route("**/auth/session", async route => {
+    await route.fulfill({ status: 200, contentType: "application/json",
+      body: JSON.stringify({ authenticated: true, csrfToken: "browser-test-csrf" }) });
+  });
+  await page.route("**/api/tenant", async route => {
+    const request = route.request();
+    const body = request.postDataJSON();
+    apiState.onboardingRequests.push({
+      body,
+      csrf: request.headers()["x-infinyx-csrf"] ?? ""
+    });
+    if (request.method() !== "POST" ||
+        request.headers()["x-infinyx-csrf"] !== "browser-test-csrf") {
+      await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) });
+      return;
+    }
+    currentWorkspaceResponse = {
+      status: 200,
+      body: { workspaces: [{ tenantId: "tenant-created", name: body.name }] }
+    };
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({ tenantId: "tenant-created", role: "owner" })
+    });
+  });
+  await page.route("**/api/store/**", async route => {
+    const request = route.request();
+    const method = request.method();
+    const path = new URL(request.url()).pathname;
+    let status = 200;
+    let payload = {};
+    if (method !== "GET") {
+      apiState.mutationHeaders.push(request.headers()["x-infinyx-csrf"] ?? "");
+      if (request.headers()["x-infinyx-csrf"] !== "browser-test-csrf") {
+        status = 403; payload = { error: "csrf_rejected" };
+      }
+    }
+    if (status === 200 && path === "/api/store/products") {
+      if (method === "GET") payload = { products: apiState.products };
+      else if (method === "POST") {
+        const body = request.postDataJSON();
+        const product = { productId: "product-" + (apiState.products.length + 1), ...body, currencyCode: "USD", archivedAt: null };
+        apiState.products.push(product); status = 201; payload = { productId: product.productId };
+      } else { status = 405; }
+    } else if (status === 200 && path.startsWith("/api/store/products/") && path.endsWith("/archive") && method === "PATCH") {
+      const id = path.split("/")[4];
+      apiState.products = apiState.products.filter(item => item.productId !== id);
+      payload = { status: "archived" };
+    } else if (status === 200 && path === "/api/store/customers") {
+      if (method === "GET") payload = { customers: apiState.customers };
+      else if (method === "POST") {
+        const body = request.postDataJSON();
+        const customer = { customerId: "customer-" + (apiState.customers.length + 1), ...body, archivedAt: null };
+        apiState.customers.push(customer); status = 201; payload = { customerId: customer.customerId };
+      } else { status = 405; }
+    } else if (status === 200 && path.startsWith("/api/store/customers/") && path.endsWith("/archive") && method === "PATCH") {
+      const id = path.split("/")[4];
+      apiState.customers = apiState.customers.filter(item => item.customerId !== id);
+      payload = { status: "archived" };
+    } else if (status === 200 && path === "/api/store/follow-ups") {
+      if (method === "GET") payload = { followUps: apiState.followUps.filter(item => item.status === "open") };
+      else if (method === "POST") {
+        const body = request.postDataJSON();
+        const followUp = { followUpId: "follow-up-" + (apiState.followUps.length + 1), ...body, status: "open" };
+        apiState.followUps.push(followUp); status = 201; payload = { followUpId: followUp.followUpId };
+      } else { status = 405; }
+    } else if (status === 200 && path.startsWith("/api/store/follow-ups/") && method === "PATCH") {
+      const id = path.split("/")[4];
+      const item = apiState.followUps.find(value => value.followUpId === id);
+      if (!item) { status = 404; payload = { error: "follow_up_not_found" }; }
+      else { Object.assign(item, request.postDataJSON()); payload = { status: "updated" }; }
+    } else if (status === 200 && path === "/api/store/orders") {
+      if (method === "GET") payload = { orders: apiState.orders };
+      else if (method === "POST") {
+        const body = request.postDataJSON();
+        const product = apiState.products.find(item => item.productId === body.items[0].productId);
+        const total = (Number(product.price) * body.items[0].quantity).toFixed(2);
+        const order = { orderId: "order-" + (apiState.orders.length + 1), status: "draft",
+          currencyCode: "USD", total, ...body };
+        apiState.orders.push(order); status = 201; payload = { orderId: order.orderId, status: "draft" };
+      } else { status = 405; }
+    } else if (status === 200 && path.startsWith("/api/store/orders/") && method === "POST" &&
+      /\/(confirm|fulfill|cancel)$/u.test(path)) {
+      const id = path.split("/")[4];
+      const action = path.split("/")[5];
+      const item = apiState.orders.find(value => value.orderId === id);
+      const nextStatus = action === "confirm" ? "confirmed" : action === "fulfill" ? "fulfilled" : "cancelled";
+      if (!item) { status = 404; payload = { error: "order_not_found" }; }
+      else { item.status = nextStatus; payload = { status: nextStatus }; }
+    } else if (status === 200 && path.includes("/convert") && method === "POST") {
+      const id = path.split("/")[4];
+      const item = apiState.customers.find(value => value.customerId === id);
+      if (!item) { status = 404; payload = { error: "lead_not_found" }; }
+      else { item.recordType = "customer"; payload = { status: "converted", recordType: "customer" }; }
+    } else if (status === 200) { status = 404; payload = { error: "not_found" }; }
+    await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(payload) });
+  });
+  await page.route("**/api/workspaces", async route => {
+    await route.fulfill({
+      status: currentWorkspaceResponse.status,
+      contentType: "application/json",
+      body: JSON.stringify(currentWorkspaceResponse.body)
+    });
+  });
+  await page.route("**/api/workspaces/*/dashboard", async route => {
+    dashboardRequests++;
+    const tenantId = new URL(route.request().url()).pathname.split("/")[3];
+    if (dashboardFailure === tenantId) {
+      await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "unavailable" }) });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "cache-control": "no-store" },
+      body: JSON.stringify(dashboard(tenantId === "tenant-b" ? "مشتری فروشگاه ب" : "مشتری فروشگاه الف"))
+    });
+  });
+  return { context, page, apiState, setDashboardFailure: value => { dashboardFailure = value; }, getDashboardRequests: () => dashboardRequests };
+}
+
+try {
+  // Multiple workspaces require an explicit choice; no dashboard request occurs before selection.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-a", name: "فروشگاه الف", role: "owner" },
+      { tenantId: "tenant-b", name: "فروشگاه ب", role: "owner" }
+    ] } });
+    const { page } = test;
+    await page.goto(origin);
+    await page.getByText("یک فروشگاه را انتخاب کنید").waitFor();
+    assert.equal(await page.locator("#workspace-select").isEnabled(), true);
+    assert.equal(test.getDashboardRequests(), 0);
+    await page.locator("#workspace-select").selectOption("tenant-b");
+    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    assert.equal(await page.locator("#metric-leads").textContent(), "2");
+    assert.equal(await page.locator("#metric-customers").textContent(), "5");
+    assert.equal(await page.locator("#metric-products").textContent(), "7");
+    assert.equal(await page.locator("#metric-followups").textContent(), "4");
+    assert.equal(await page.locator("#recorded-totals").textContent(), "USD 1234.56");
+    assert.match(await page.locator("#recent-orders").textContent(), /39\.90/u);
+    assert.match(await page.locator("#upcoming-followups").textContent(), /مشتری فروشگاه ب/u);
+
+    // Dashboard loading and the permission-derived button state are asynchronous.
+    await page.waitForFunction(() => {
+      const button = document.querySelector("#product-submit");
+      return button instanceof HTMLButtonElement && !button.disabled;
+    });
+    // The seller workflow uses authenticated API calls and CSRF for every write.
+    await page.locator("#product-form [name=name]").fill("محصول آزمایشی");
+    await page.locator("#product-form [name=sku]").fill("SKU-TEST");
+    await page.locator("#product-form [name=price]").fill("19.95");
+    await page.locator("#product-form button[type=submit]").click();
+    await page.getByText("با موفقیت ثبت شد.").first().waitFor();
+    await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
+    assert.equal(test.apiState.products.length, 1);
+
+    await page.locator("#customer-form [name=recordType]").selectOption("lead");
+    await page.locator("#customer-form [name=name]").fill("سرنخ آزمایشی");
+    await page.locator("#customer-form [name=source]").selectOption("instagram");
+    await page.locator("#customer-form button[type=submit]").click();
+    await page.locator("#customer-list").getByText("سرنخ آزمایشی").waitFor();
+    assert.equal(test.apiState.customers.length, 1);
+
+    await page.locator("#followup-form [name=customerId]").selectOption(test.apiState.customers[0].customerId);
+    await page.locator("#followup-form [name=title]").fill("تماس فردا");
+    await page.locator("#followup-form [name=dueAt]").fill("2026-12-07T10:30:00+03:30");
+    await page.locator("#followup-form button[type=submit]").click();
+    await page.locator("#followup-list").getByText("تماس فردا").waitFor();
+    assert.equal(test.apiState.followUps.length, 1);
+
+    await page.locator("#order-form [name=customerId]").selectOption(test.apiState.customers[0].customerId);
+    await page.locator("#order-form [name=productId]").selectOption(test.apiState.products[0].productId);
+    await page.locator("#order-form [name=quantity]").fill("2");
+    await page.locator("#order-form button[type=submit]").click();
+    await page.locator("#order-list").getByText("پیش‌نویس").waitFor();
+    await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).click();
+    await page.locator("#order-list").getByText("تأییدشده").waitFor();
+    assert.equal(test.apiState.orders[0].status, "confirmed");
+    assert.equal(test.apiState.mutationHeaders.length, 5);
+    assert.ok(test.apiState.mutationHeaders.every(value => value === "browser-test-csrf"));
+    const localizedDate = await page.locator("#recent-orders tr td").nth(3).textContent();
+    assert.ok(localizedDate && localizedDate !== "—", "order timestamps must render in the Store timezone");
+    await page.locator("#workspace-select").focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement?.id), "retry-load", "keyboard tab order must reach retry control after workspace selector");
+    assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
+    assert.equal(await page.locator("html").getAttribute("lang"), "fa");
+    assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0]);
+
+    // A failed workspace switch clears the previous Store's sensitive dashboard values.
+    test.setDashboardFailure("tenant-a");
+    await page.locator("#workspace-select").selectOption("tenant-a");
+    await page.getByText("دریافت داشبورد انجام نشد").waitFor();
+    assert.equal(await page.locator("#metric-customers").textContent(), "—");
+    assert.doesNotMatch(await page.locator("#upcoming-followups").textContent(), /مشتری فروشگاه ب/u);
+    assert.equal(await page.locator("#recent-orders").locator("tr").count(), 1);
+
+    // Retry reloads the workspace list; the selected Store must be chosen again.
+    test.setDashboardFailure(null);
+    await page.locator("#retry-load").click();
+    await page.getByText("یک فروشگاه را انتخاب کنید").waitFor();
+    await page.locator("#workspace-select").selectOption("tenant-a");
+    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.setViewportSize({ width: 375, height: 812 });
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      content: document.documentElement.scrollWidth
+    }));
+    assert.ok(dimensions.content <= dimensions.viewport + 1, "mobile layout must not create page-level horizontal overflow");
+    await test.context.close();
+  }
+
+  // A single workspace is selected automatically and loaded.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-a", name: "فروشگاه یکتا", role: "owner" }
+    ] } });
+    await test.page.goto(origin);
+    await test.page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    assert.equal(await test.page.locator("#workspace-select").inputValue(), "tenant-a");
+    await test.context.close();
+  }
+
+  // Seller lifecycle controls expose only transitions supported by the API and carry CSRF.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-a", name: "فروشگاه چرخه عملیات", role: "owner" }
+    ] } });
+    const { page, apiState } = test;
+    apiState.products = [{ productId: "product-1", name: "محصول آزمایشی", sku: "SKU-1", currencyCode: "USD", price: "12.50" }];
+    apiState.customers = [{ customerId: "customer-1", recordType: "lead", name: "سرنخ آزمایشی", source: "manual", email: null, phone: null }];
+    apiState.followUps = [
+      { followUpId: "follow-up-1", customerId: "customer-1", title: "پیگیری تکمیل", dueAt: "2026-12-06T10:00:00.000Z", status: "open" },
+      { followUpId: "follow-up-2", customerId: "customer-1", title: "پیگیری لغو", dueAt: "2026-12-07T10:00:00.000Z", status: "open" }
+    ];
+    apiState.orders = [
+      { orderId: "order-1", status: "draft", currencyCode: "USD", total: "12.50" },
+      { orderId: "order-2", status: "draft", currencyCode: "USD", total: "25.00" }
+    ];
+    await page.goto(origin);
+    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
+
+    await page.locator("#product-list").getByRole("button", { name: "بایگانی" }).click();
+    await page.locator("#product-list").getByText("محصولی ثبت نشده است").waitFor();
+    assert.equal(apiState.products.length, 0);
+
+    await page.locator("#customer-list").getByRole("button", { name: "تبدیل به مشتری" }).click();
+    await page.locator("#customer-list").getByText("سرنخ آزمایشی").waitFor();
+    assert.equal(apiState.customers[0].recordType, "customer");
+    await page.locator("#customer-list").getByRole("button", { name: "بایگانی" }).click();
+    await page.locator("#customer-list").getByText("مشتری یا سرنخی ثبت نشده است").waitFor();
+    assert.equal(apiState.customers.length, 0);
+
+    await page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).first().click();
+    await page.locator("#followup-list").getByText("پیگیری تکمیل").waitFor({ state: "detached" });
+    await page.locator("#followup-list").getByText("پیگیری لغو").waitFor();
+    assert.equal(apiState.followUps[0].status, "completed");
+    await page.locator("#followup-list").getByRole("button", { name: "لغو پیگیری" }).first().click();
+    await page.getByText("پیگیری بازی وجود ندارد").waitFor();
+    assert.equal(apiState.followUps[1].status, "cancelled");
+
+    await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).first().click();
+    await page.getByRole("button", { name: "تکمیل سفارش" }).waitFor();
+    assert.equal(apiState.orders[0].status, "confirmed");
+    await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).click();
+    await page.locator("#order-list").getByText("تکمیل‌شده").waitFor();
+    assert.equal(apiState.orders[0].status, "fulfilled");
+    await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).click();
+    assert.equal(apiState.orders[1].status, "cancelled");
+
+    assert.ok(apiState.mutationHeaders.length >= 7);
+    assert.ok(apiState.mutationHeaders.every(value => value === "browser-test-csrf"),
+      "every seller mutation must carry the session CSRF token");
+    await test.context.close();
+  }
+
+  // Read-only members can inspect the dashboard but cannot submit business writes.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-viewer", name: "فروشگاه فقط‌خواندنی", role: "viewer" }
+    ] } });
+    await test.page.goto(origin);
+    await test.page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await test.page.locator("#product-list").waitFor();
+    assert.equal(await test.page.locator("#product-submit").isDisabled(), true);
+    assert.equal(await test.page.locator("#customer-form button[type=submit]").isDisabled(), true);
+    assert.equal(await test.page.locator("#followup-form button[type=submit]").isDisabled(), true);
+    assert.equal(await test.page.locator("#order-submit").isDisabled(), true);
+    await test.context.close();
+  }
+
+  // Seller lifecycle controls expose only API-supported transitions and carry CSRF.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-a", name: "فروشگاه چرخه عملیات", role: "owner" }
+    ] } });
+    const { page, apiState } = test;
+    apiState.products = [{ productId: "product-1", name: "محصول آزمایشی", sku: "SKU-1", currencyCode: "USD", price: "12.50" }];
+    apiState.customers = [{ customerId: "customer-1", recordType: "lead", name: "سرنخ آزمایشی", source: "manual", email: null, phone: null }];
+    apiState.followUps = [
+      { followUpId: "follow-up-1", customerId: "customer-1", title: "پیگیری تکمیل", dueAt: "2026-12-06T10:00:00.000Z", status: "open" },
+      { followUpId: "follow-up-2", customerId: "customer-1", title: "پیگیری لغو", dueAt: "2026-12-07T10:00:00.000Z", status: "open" }
+    ];
+    apiState.orders = [
+      { orderId: "order-1", status: "draft", currencyCode: "USD", total: "12.50" },
+      { orderId: "order-2", status: "draft", currencyCode: "USD", total: "25.00" }
+    ];
+    await page.goto(origin);
+    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
+
+    await page.locator("#product-list").getByRole("button", { name: "بایگانی" }).click();
+    await page.getByText("محصولی ثبت نشده است").waitFor();
+    assert.equal(apiState.products.length, 0);
+
+    await page.locator("#customer-list").getByRole("button", { name: "تبدیل به مشتری" }).click();
+    await page.locator("#customer-list").getByText("سرنخ آزمایشی").waitFor();
+    assert.equal(apiState.customers[0].recordType, "customer");
+    await page.locator("#customer-list").getByRole("button", { name: "بایگانی" }).click();
+    await page.getByText("مشتری یا سرنخی ثبت نشده است").waitFor();
+    assert.equal(apiState.customers.length, 0);
+
+    await page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).first().click();
+    await page.locator("#followup-list").getByText("پیگیری تکمیل").waitFor({ state: "detached" });
+    await page.locator("#followup-list").getByText("پیگیری لغو").waitFor();
+    assert.equal(apiState.followUps[0].status, "completed");
+    await page.locator("#followup-list").getByRole("button", { name: "لغو پیگیری" }).first().click();
+    await page.getByText("پیگیری بازی وجود ندارد").waitFor();
+    assert.equal(apiState.followUps[1].status, "cancelled");
+
+    await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).first().click();
+    await page.getByRole("button", { name: "تکمیل سفارش" }).waitFor();
+    assert.equal(apiState.orders[0].status, "confirmed");
+    await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).click();
+    await page.locator("#order-list").getByText("تکمیل‌شده").waitFor();
+    assert.equal(apiState.orders[0].status, "fulfilled");
+    await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).click();
+    assert.equal(apiState.orders[1].status, "cancelled");
+
+    assert.ok(apiState.mutationHeaders.length >= 7);
+    assert.ok(apiState.mutationHeaders.every(value => value === "browser-test-csrf"),
+      "every seller mutation must carry the session CSRF token");
+    await test.context.close();
+  }
+
+  // A first-time authenticated user can create a Store and become its owner.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [] } });
+    await test.page.goto(origin);
+    await test.page.getByText("فروشگاه فعالی برای این حساب پیدا نشد").waitFor();
+    assert.equal(await test.page.locator("#workspace-onboarding").isVisible(), true);
+    await test.page.locator("#workspace-create-form [name=name]").fill("فروشگاه تازه");
+    await test.page.locator("#workspace-create-form [name=timezone]").selectOption("Asia/Tehran");
+    await test.page.locator("#workspace-create-form [name=currencyCode]").fill("IRR");
+    await test.page.locator("#workspace-create-form button[type=submit]").click();
+    await test.page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    assert.equal(await test.page.locator("#workspace-select").inputValue(), "tenant-created");
+    assert.equal(await test.page.locator("#workspace-onboarding").isHidden(), true);
+    assert.deepEqual(test.apiState.onboardingRequests, [{
+      body: { name: "فروشگاه تازه", timezone: "Asia/Tehran", currencyCode: "IRR" },
+      csrf: "browser-test-csrf"
+    }]);
+    await test.context.close();
+  }
+
+  // Expired/missing session produces a signed-out state without dashboard data.
+  {
+    const test = await newPage({ status: 401, body: { error: "unauthorized" } });
+    await test.page.goto(origin);
+    await test.page.getByText("برای مشاهده فروشگاه وارد شوید").waitFor();
+    assert.equal(await test.page.locator("#workspace-select").isDisabled(), true);
+    assert.equal(test.getDashboardRequests(), 0);
+    await test.context.close();
+  }
+
+  // Malformed workspace payload fails closed instead of rendering invented zeroes.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [{ tenantId: 7, name: null }] } });
+    await test.page.goto(origin);
+    await test.page.getByText("فهرست فروشگاه‌ها دریافت نشد").waitFor();
+    assert.equal(await test.page.locator("#metric-products").textContent(), "—");
+    await test.context.close();
+  }
+
+  console.log("RINOVYX browser E2E passed: workspace selection, authenticated Store onboarding, dashboard, retry, stale-data clearing, signed-out, empty and invalid states, RTL and mobile layout.");
+} finally {
+  await browser.close();
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+}
