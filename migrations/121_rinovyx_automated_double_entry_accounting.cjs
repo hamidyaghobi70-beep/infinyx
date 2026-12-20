@@ -218,7 +218,8 @@ exports.up = pgm => pgm.sql(`
     original_settlement_batch uuid;
   BEGIN
     IF requested_amount IS NULL OR requested_amount <= 0
-       OR requested_currency !~ '^[A-Z]{3}
+       OR requested_currency !~ '^[A-Z]{3}$'
+       OR requested_source_event IS NULL THEN
       RAISE EXCEPTION 'Invalid financial journal source or amount'
         USING ERRCODE = '22023';
     END IF;
