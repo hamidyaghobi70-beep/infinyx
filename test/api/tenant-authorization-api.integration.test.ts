@@ -87,7 +87,7 @@ describe("RINOVYX tenant authorization API role boundaries", () => {
         .query({ tenantId })
         .send({ rateBps: 750, reason: "Approved rate policy test" });
 
-      expect(response.status).toBe(404);
+      expect(response.status).toBe(410);
       expect(response.body).toEqual({ error: "commission_rate_operation_not_available" });
       expect(statements.some(sql => sql.includes("INSERT INTO rinovyx_store_commission_rate_rules"))).toBe(false);
       expect(statements.some(sql => sql.includes("pg_advisory_xact_lock"))).toBe(false);
