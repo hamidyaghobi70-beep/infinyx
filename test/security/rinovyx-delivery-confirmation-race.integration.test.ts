@@ -19,8 +19,11 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     await admin.query(`GRANT infinyx_app TO ${runtimeRole}`);
     await admin.query(`GRANT INSERT ON public.orders TO ${runtimeRole}`);
     await admin.query(`GRANT SELECT ON public.customers TO ${runtimeRole}`);
+    const parsedDatabaseUrl = new URL(databaseUrl);
     runtime = new Pool({
-      connectionString: databaseUrl,
+      host: parsedDatabaseUrl.hostname,
+      port: parsedDatabaseUrl.port ? Number(parsedDatabaseUrl.port) : 5432,
+      database: decodeURIComponent(parsedDatabaseUrl.pathname.slice(1)),
       user: runtimeRole,
       password: runtimePassword,
       ssl: false,
@@ -83,6 +86,24 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
 
     const setup = await runtime.connect();
     try {
+      const runtimeIdentity = await setup.query<{
+        session_user: string;
+        current_user: string;
+        attribution_function_owner: string;
+        attribution_function_security_definer: boolean;
+      }>(
+        `SELECT session_user, current_user,
+                pg_catalog.pg_get_userbyid(function_row.proowner) AS attribution_function_owner,
+                function_row.prosecdef AS attribution_function_security_definer
+           FROM pg_catalog.pg_proc function_row
+           JOIN pg_catalog.pg_namespace namespace_row ON namespace_row.oid = function_row.pronamespace
+          WHERE namespace_row.nspname = 'public'
+            AND function_row.proname = 'rinovyx_apply_storefront_attribution_before_order_snapshot'`
+      );
+      const identity = runtimeIdentity.rows[0];
+      if (!identity || identity.session_user !== runtimeRole || !identity.attribution_function_security_definer) {
+        throw new Error(`Race fixture database identity is invalid: ${JSON.stringify(identity)}`);
+      }
       await setup.query("BEGIN");
       await setup.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
       const proof = await setup.query<{ issued: boolean }>(
