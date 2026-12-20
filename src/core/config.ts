@@ -25,6 +25,7 @@ const environmentSchema = z.object({
   SESSION_ENCRYPTION_KEY_BASE64: z.string().optional(),
   TRANSACTION_ENCRYPTION_KEY_BASE64: z.string().optional(),
   RATE_LIMIT_HASH_KEY_BASE64: z.string().optional(),
+  RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY: z.string().optional(),
   RINOVYX_RINA_CONVERSATION_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
   RINOVYX_RINA_PROVIDER_BASE_URL: z.string().min(1).max(2048).optional(),
   RINOVYX_RINA_PROVIDER_API_KEY: z.string().min(1).max(4096).optional(),
@@ -146,7 +147,7 @@ const environmentSchema = z.object({
     "OIDC_REDIRECT_URI", "PUBLIC_ORIGIN", "API_AUDIENCE",
     "OIDC_MFA_REQUIRED_ACR", "OIDC_MFA_REQUIRED_AMR",
     "SESSION_ENCRYPTION_KEY_BASE64", "TRANSACTION_ENCRYPTION_KEY_BASE64",
-    "RATE_LIMIT_HASH_KEY_BASE64"
+    "RATE_LIMIT_HASH_KEY_BASE64", "RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY"
   ];
   for (const key of required) {
     const value = config[key];
@@ -168,7 +169,8 @@ const environmentSchema = z.object({
   for (const key of [
     "SESSION_ENCRYPTION_KEY_BASE64",
     "TRANSACTION_ENCRYPTION_KEY_BASE64",
-    "RATE_LIMIT_HASH_KEY_BASE64"
+    "RATE_LIMIT_HASH_KEY_BASE64",
+    "RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY"
   ] as const) {
     const value = config[key];
     if (value === undefined) continue;
@@ -187,19 +189,21 @@ const environmentSchema = z.object({
   const configuredKeys = [
     config.SESSION_ENCRYPTION_KEY_BASE64,
     config.TRANSACTION_ENCRYPTION_KEY_BASE64,
-    config.RATE_LIMIT_HASH_KEY_BASE64
+    config.RATE_LIMIT_HASH_KEY_BASE64,
+    config.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY
   ];
   if (configuredKeys.every((value) => typeof value === "string") &&
       new Set(configuredKeys).size !== configuredKeys.length) {
     for (const key of [
       "SESSION_ENCRYPTION_KEY_BASE64",
       "TRANSACTION_ENCRYPTION_KEY_BASE64",
-      "RATE_LIMIT_HASH_KEY_BASE64"
+      "RATE_LIMIT_HASH_KEY_BASE64",
+      "RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY"
     ] as const) {
       context.addIssue({
         code: "custom",
         path: [key],
-        message: "Session, transaction and rate-limit keys must be independent values."
+        message: "Session, transaction, rate-limit and buyer-contact keys must be independent values."
       });
     }
   }
