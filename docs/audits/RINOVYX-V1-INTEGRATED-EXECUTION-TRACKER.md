@@ -1,5 +1,7 @@
 # RINOVYX V1 — Integrated Execution Tracker
 
+> **HISTORICAL SNAPSHOT — 2026-12-13.** This tracker records implementation state and acceptance evidence inspected on 2026-12-13. It is not the current V1 decision register or current PR status. Do not treat its old branches, PR dependencies, product limits, commission terms, or completion statuses as current. For current founder-approved scope and status, use `docs/audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md`, `docs/rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md`, and PR #337.
+
 - Repository: `hamidyaghobi70-beep/infinyx`
 - Execution branch: `feat/rinovyx-v1-complete-pilot-20261212`
 - Governing authorization: GitHub Issue #213
