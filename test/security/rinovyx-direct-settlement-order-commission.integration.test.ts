@@ -142,6 +142,28 @@ postgresDescribe("RINOVYX V1 deposit order PostgreSQL acceptance", () => {
       depositAcceptanceClient.release();
     }
 
+    const acceptedDepositTerms = await admin.query<{ acceptance_id: string }>(
+      `SELECT acceptance.acceptance_id
+         FROM rinovyx_store_deposit_terms_acceptances acceptance
+        WHERE acceptance.tenant_id = $1
+          AND acceptance.accepted_by_user_id = $2::uuid
+          AND acceptance.accepted_at <= clock_timestamp()
+          AND acceptance.contract_version = (
+            SELECT contract_version FROM rinovyx_deposit_contract_versions
+             WHERE active_from <= clock_timestamp()
+             ORDER BY active_from DESC LIMIT 1
+          )
+          AND EXISTS (
+            SELECT 1 FROM tenant_memberships membership
+             WHERE membership.tenant_id = acceptance.tenant_id
+               AND membership.internal_user_id = acceptance.accepted_by_user_id
+               AND membership.status = 'active'
+               AND membership.role IN ('owner', 'admin')
+          )`,
+      [tenantId, userId]
+    );
+    expect(acceptedDepositTerms.rows).toHaveLength(1);
+
     appRoleName = `rinovyx_direct_${randomUUID().replaceAll("-", "")}`;
     const appPassword = randomBytes(32).toString("hex");
     await admin.query(
