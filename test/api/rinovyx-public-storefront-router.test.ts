@@ -113,6 +113,8 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("خریدار از زمان ثبت معتبر آن ۲ ساعت فرصت دارد دریافت را تأیید یا اعتراض ثبت کند.");
     expect(response.text).toContain("حقوق قانونی انصراف، مرجوعی و ضمانت مستقل از این مهلت باقی می‌مانند.");
     expect(response.text).toContain("اعتراض به‌موقع، آزادسازی بیعانه و منظورکردن آن بابت کمیسیون را تا تعیین تکلیف متوقف می‌کند.");
+    expect(response.text).toContain("فرایند اجرایی اعلام تحویل، تأیید/اعتراض ۲ ساعته و آزادسازی بیعانه هنوز در نسخه فعلی فعال نشده است");
+    expect(response.text).toContain("این صفحه فقط درخواست سفارش را در وضعیت انتظار پرداخت ثبت می‌کند و پرداخت واقعی انجام نمی‌شود");
     expect(response.text).not.toContain("نرخ ثابت رینوویکس: ۷٪.");
     expect(response.text).toContain("خرید این محصول");
     expect(response.text).toContain("تنظیمات حریم خصوصی");
