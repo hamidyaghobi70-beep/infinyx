@@ -270,7 +270,7 @@ exports.up = (pgm) => {
        WHERE tenant_id = target_tenant AND order_id = target_order;
       IF allocation_totals.allocation_count < 1
          OR allocation_totals.commission_total <> snapshot_row.deposit_minor_units::numeric THEN
-        RAISE EXCEPTION 'Category allocations must sum exactly to the order deposit and remain within order total';
+        RAISE EXCEPTION 'Category allocations must sum exactly to the order deposit';
       END IF;
       RETURN NULL;
     END;
@@ -450,8 +450,7 @@ exports.up = (pgm) => {
       order_status text;
     BEGIN
       SELECT deposit_minor_units, seller_direct_balance_minor_units, currency_code,
-             seller_authorization_id, seller_authorization_version, snapshotted_at,
-             commission_policy_version, category_id, commission_rate_bps, commission_basis_minor_units
+             seller_authorization_id, seller_authorization_version, snapshotted_at
         INTO snapshot_row
         FROM rinovyx_order_finance_snapshots
        WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id;
