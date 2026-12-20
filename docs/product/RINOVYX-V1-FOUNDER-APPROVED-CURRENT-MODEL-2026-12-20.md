@@ -43,6 +43,15 @@ The operative V1 model is a **buyer-paid 7% deposit that settles the seller's 7%
 7. Deposit collection, seller acceptance, delivery, buyer receipt confirmation, dispute/return status, commission settlement and refund execution are separate state dimensions and immutable ledger events. A seller's delivery assertion alone must not release the deposit or recognize commission.
 8. All money calculations use integer minor units, deterministic rounding and immutable order snapshots. Retries must be idempotent. Unknown bank outcomes must not cause duplicate payment requests or duplicate orders.
 
+### Delivery notice and buyer objection window — founder decision
+
+- The seller submits a delivery notice; that notice alone does not establish successful delivery.
+- The buyer has **2 hours** from the valid delivery notice to confirm receipt or file an objection.
+- A timely objection pauses deposit release and commission settlement until the case is resolved.
+- If no objection is filed within the 2-hour window, the order may proceed to the successful-completion state under the accepted seller terms and applicable law; only then may the deposit be applied to the seller commission.
+- This operational objection window does not shorten, waive or replace any statutory withdrawal, return, warranty or consumer-protection right. Those rights must be handled independently.
+- The delivery notice timestamp, deadline, buyer confirmation/objection and resolution must be recorded as auditable, idempotent events. The deadline must be computed server-side from the persisted valid notice timestamp, not from client clocks.
+
 The V1 commission basis is the product price stored in the immutable order snapshot; the V1 product form has no separate list-price/discount field. Shipping and separately stated tax are excluded from the merchandise basis. The current policy text is versioned as `rinovyx-flat-7-percent-eight-categories-v1`. If discount functionality or a different basis is introduced later, it requires a new policy version and seller acceptance.
 
 ## 4. Three mandatory V1 assistants
