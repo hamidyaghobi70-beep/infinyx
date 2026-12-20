@@ -112,6 +112,7 @@ export function createRinovyxFulfillmentRouter(
       else if (result.status === "not_found") response.status(404).json({ error: "order_not_found" });
       else if (result.status === "order_not_confirmed") response.status(409).json({ error: "order_not_confirmed" });
       else if (result.status === "terminal") response.status(409).json({ error: "fulfillment_already_completed" });
+      else if (result.status === "delivery_confirmation_required") response.status(409).json({ error: "delivery_confirmation_required" });
       else response.status(200).json({ fulfillmentStatus: result.fulfillmentStatus });
     }).catch(error => fail(response, error));
   });
