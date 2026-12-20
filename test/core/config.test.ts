@@ -176,6 +176,13 @@ describe("Private Alpha runtime configuration", () => {
     })).toThrow();
   });
 
+  it("requires a dedicated buyer-contact key for authenticated runtime", () => {
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY: ""
+    })).toThrow();
+  });
+
   it("requires independent session, transaction, rate-limit and buyer-contact keys", () => {
     expect(() => loadConfig({
       ...privateRuntimeEnvironment(),
