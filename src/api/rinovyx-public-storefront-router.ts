@@ -4,7 +4,7 @@ import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
 import type { Pool } from "pg";
 import { resolveRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
-import { createBuyerContactRequestDigest, encryptBuyerContact } from "../security/rinovyx-buyer-contact-encryption.js";
+import { createBuyerContactRequestDigest, createBuyerDeliveryConfirmationToken, encryptBuyerContact } from "../security/rinovyx-buyer-contact-encryption.js";
 
 
 const PUBLIC_STORE_SLUG = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/u;
@@ -916,7 +916,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         value.idempotencyKey, requestDigest, value.termsVersion,
         value.shareContactWithSeller, attributionProofDigest
       ]
-    ).then(result => {
+    ).then(async result => {
       const rawOutcome: unknown = result.rows[0]?.result;
       let outcome: unknown = rawOutcome;
       if (typeof rawOutcome === "string") {
@@ -941,6 +941,23 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       }
       const orderRecord = outcome as Record<string, unknown>;
       const depositLines = sanitizePublicDepositLines(orderRecord.depositLines);
+      const deliveryConfirmationToken = createBuyerDeliveryConfirmationToken(
+        orderRecord.orderId as string,
+        value.idempotencyKey
+      );
+      const deliveryConfirmationTokenHash = createHash("sha256")
+        .update(deliveryConfirmationToken, "utf8")
+        .digest();
+      const tokenIssueResult = await pool.query<{ readonly issued: boolean }>(
+        `SELECT public.rinovyx_issue_buyer_delivery_confirmation(
+          $1::uuid, $2::text, $3::bytea
+        ) AS issued`,
+        [orderRecord.orderId, value.idempotencyKey, deliveryConfirmationTokenHash]
+      );
+      if (tokenIssueResult.rows[0]?.issued !== true) {
+        response.status(503).json({ error: "delivery_confirmation_credential_unavailable" });
+        return;
+      }
       if (!depositLines || typeof orderRecord.orderId !== "string" ||
           typeof orderRecord.replayed !== "boolean" ||
           !Number.isSafeInteger(orderRecord.productTotalMinorUnits) ||
@@ -964,6 +981,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         currencyCode: orderRecord.currencyCode,
         currencyMinorUnitExponent: orderRecord.currencyMinorUnitExponent,
         depositLines,
+        deliveryConfirmationToken,
         replayed: orderRecord.replayed
       });
     }).catch(error => {
