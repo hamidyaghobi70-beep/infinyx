@@ -81,6 +81,11 @@ export function createPlatformCaseReviewRouter(pool: Pool): Router {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
+  // Case metadata is sensitive operational data; never permit intermediary/browser caching.
+  router.use((_request: Request, response: Response, next): void => {
+    response.set("Cache-Control", "no-store");
+    next();
+  });
 
   router.get("/customer-cases", (request: Request, response: Response): void => {
     const rawLimit = request.query.limit;
