@@ -93,6 +93,9 @@ export function createRinovyxDeliveryDeadlineWorkerModule(
       if (result.rows[0]?.can_execute !== true) {
         throw new Error("RINOVYX delivery deadline worker function is not executable by the database role.");
       }
+      if (result.rows[0]?.settlement_available !== true || result.rows[0]?.settlement_can_execute !== true) {
+        throw new Error("RINOVYX automated accounting settlement function is unavailable to the database role.");
+      }
     },
     start: async (_context: ModuleContext): Promise<void> => {
       stopped = false;
