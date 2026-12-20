@@ -112,7 +112,7 @@ postgresDescribe("RINOVYX V1 deposit order PostgreSQL acceptance", () => {
     await admin.query(
       `INSERT INTO rinovyx_deposit_contract_versions
          (contract_version, contract_snapshot, contract_sha256, active_from)
-       VALUES ($1, $2, $3, clock_timestamp() - interval '1 minute')`,
+       VALUES ($1, $2, $3, clock_timestamp())`,
       [contractVersion, contractSnapshot, contractHash]
     );
     const depositAcceptanceClient = await admin.connect();
