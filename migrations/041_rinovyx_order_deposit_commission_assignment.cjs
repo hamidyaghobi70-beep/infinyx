@@ -550,6 +550,12 @@ exports.up = (pgm) => {
          AND e.metadata->>'depositSubmissionId' = p_deposit_submission_id::text
          AND e.event_type IN ('deposit_manually_verified','deposit_manually_rejected')
        LIMIT 1;
+      IF prior_event = 'deposit_manually_verified' THEN
+        RETURN jsonb_build_object('kind', 'already_verified', 'orderId', submission_row.order_id);
+      ELSIF prior_event = 'deposit_manually_rejected' THEN
+        RETURN jsonb_build_object('kind', 'not_verifiable');
+      END IF;
+
       IF EXISTS (
         SELECT 1 FROM public.rinovyx_order_finance_events e
          WHERE e.event_type = 'deposit_manually_verified'
@@ -557,12 +563,6 @@ exports.up = (pgm) => {
       ) THEN
         RETURN jsonb_build_object('kind', 'duplicate_bank_reference');
       END IF;
-      IF prior_event = 'deposit_manually_verified' THEN
-        RETURN jsonb_build_object('kind', 'already_verified', 'orderId', submission_row.order_id);
-      ELSIF prior_event = 'deposit_manually_rejected' THEN
-        RETURN jsonb_build_object('kind', 'not_verifiable');
-      END IF;
-
       IF submission_row.submitted_by_user_id = p_actor_user_id
          OR submission_row.status <> 'confirmed' THEN
         RETURN jsonb_build_object('kind', 'not_verifiable');
