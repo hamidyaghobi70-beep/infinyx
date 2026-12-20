@@ -239,6 +239,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain('idempotencyKey:"delivery-notice:"+crypto.randomUUID()');
     expect(page.text).toContain("مهلت پاسخ خریدار");
     expect(page.text).toContain("منتظر اعلام تحویل و تأیید خریدار");
+    expect(page.text).toContain('error.message==="delivery_notice_already_recorded"');
+    expect(page.text).toContain("اعلام تحویل قبلاً ثبت شده");
     expect(page.text).not.toContain('dispatched:{value:"completed",label:"تکمیل سفارش"}');
   });
 
