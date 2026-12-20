@@ -35,7 +35,7 @@ describe("RINOVYX V1 deposit model — retired direct-settlement boundaries", ()
     const statementId = "00000000-0000-4000-8000-000000000020";
     const paymentSubmissionId = "00000000-0000-4000-8000-000000000030";
     const responses = await Promise.all([
-      request(app).post(`/store/orders/${orderId}/payment-receipt")
+      request(app).post(`/store/orders/${orderId}/payment-receipt`)
         .query({ tenantId: "tenant-a" }).send({ idempotencyKey: "legacy-receipt" }),
       request(app).get("/commission/statements").query({ tenantId: "tenant-a" }),
       request(app).get("/commission/receivables").query({ tenantId: "tenant-a" }),
