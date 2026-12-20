@@ -15,6 +15,9 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
 const MAX_BIGINT = 9_223_372_036_854_775_807n;
 
+// Fail closed until V1 category-based rates, storefront attribution, and immutable order snapshots are wired.
+const RINOVYX_V1_CATEGORY_COMMISSION_POLICY_READY = false;
+
 interface OrderAssessmentRow {
   readonly order_id: string;
   readonly campaign_id: string | null;
@@ -90,6 +93,9 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         !Number.isSafeInteger(rateBps) || (rateBps as number) < 0 || (rateBps as number) > 10000 ||
         reason.length < 5 || reason.length > 500 || CONTROL.test(reason)) {
       response.status(400).json({ error: "invalid_commission_rate_rule" }); return;
+    }
+    if (!RINOVYX_V1_CATEGORY_COMMISSION_POLICY_READY) {
+      response.status(409).json({ error: "commission_policy_not_ready" }); return;
     }
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
@@ -172,6 +178,9 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       response.status(400).json({ error: "seller_payment_confirmation_required" }); return;
     }
 
+    if (!RINOVYX_V1_CATEGORY_COMMISSION_POLICY_READY) {
+      response.status(409).json({ error: "commission_policy_not_ready" }); return;
+    }
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
