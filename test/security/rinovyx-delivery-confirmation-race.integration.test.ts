@@ -42,7 +42,7 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     await admin?.end();
   });
 
-  async function createExpiredDispatchedOrder(): Promise<{ tenantId: string; orderId: string; tokenHash: Buffer }> {
+  async function createExpiredDispatchedOrder(expired = true): Promise<{ tenantId: string; orderId: string; tokenHash: Buffer }> {
     const tenantId = `delivery-race-${randomUUID()}`;
     const orderId = randomUUID();
     const customerId = randomUUID();
@@ -53,7 +53,9 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     const proofDigest = randomBytes(32).toString("hex");
     const tokenHash = randomBytes(32);
     // Keep this fixture ahead of ordinary expired work in the worker's bounded queue.
-    const noticeAt = new Date("2000-01-01T00:00:00.000Z");
+    const noticeAt = expired
+      ? new Date("2000-01-01T00:00:00.000Z")
+      : new Date(Date.now() - 60 * 60 * 1000);
     const deadlineAt = new Date(noticeAt.getTime() + 2 * 60 * 60 * 1000);
 
     const seed = await admin.connect();
@@ -150,6 +152,69 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
 
     return { tenantId, orderId, tokenHash };
   }
+
+  it("recovers late objections after a lost response even when the browser retries with a new key", async () => {
+    const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder();
+    const first = await admin.query<{ result: { status: string; replayed: boolean } }>(
+      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, 'object_delivery', $2::text) AS result",
+      [tokenHash, `buyer-objection-first:${randomUUID()}`]
+    );
+    expect(first.rows[0]?.result).toEqual({ status: "late_objection", replayed: false });
+
+    const recovered = await admin.query<{ result: { status: string; replayed: boolean } }>(
+      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, 'object_delivery', $2::text) AS result",
+      [tokenHash, `buyer-objection-retry:${randomUUID()}`]
+    );
+    expect(recovered.rows[0]?.result).toEqual({ status: "late_objection", replayed: true });
+
+    const persisted = await admin.query<{ state: string; objection_count: string; case_count: string }>(
+      `SELECT workflow.state,
+              (SELECT count(*)::text FROM public.rinovyx_delivery_confirmation_events event
+                WHERE event.tenant_id = workflow.tenant_id AND event.order_id = workflow.order_id
+                  AND event.event_type = 'late_objection') AS objection_count,
+              (SELECT count(*)::text FROM public.rinovyx_public_order_cases buyer_case
+                WHERE buyer_case.tenant_id = workflow.tenant_id AND buyer_case.order_id = workflow.order_id
+                  AND buyer_case.case_type = 'complaint' AND buyer_case.reason_code = 'delivery_issue') AS case_count
+         FROM public.rinovyx_delivery_confirmation_workflows workflow
+        WHERE workflow.tenant_id = $1 AND workflow.order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+    expect(persisted.rows[0]).toEqual({ state: "late_objection", objection_count: "1", case_count: "1" });
+  });
+
+  it("recovers operational auto-confirmation after a lost response without creating buyer consent", async () => {
+    const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder();
+    await admin.query("SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100)");
+    const first = await admin.query<{ result: { status: string; replayed: boolean } }>(
+      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, 'confirm_receipt', $2::text) AS result",
+      [tokenHash, `buyer-auto-first:${randomUUID()}`]
+    );
+    expect(first.rows[0]?.result).toEqual({ status: "auto_confirmed", replayed: true });
+
+    const recovered = await admin.query<{ result: { status: string; replayed: boolean } }>(
+      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, 'confirm_receipt', $2::text) AS result",
+      [tokenHash, `buyer-auto-retry:${randomUUID()}`]
+    );
+    expect(recovered.rows[0]?.result).toEqual({ status: "auto_confirmed", replayed: true });
+
+    const persisted = await admin.query<{ state: string; buyer_receipts: string; confirmed_at: Date | null }>(
+      `SELECT workflow.state,
+              (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events event
+                WHERE event.tenant_id = workflow.tenant_id AND event.order_id = workflow.order_id
+                  AND event.event_type = 'buyer_receipt_confirmed') AS buyer_receipts,
+              token.confirmed_at
+         FROM public.rinovyx_delivery_confirmation_workflows workflow
+         JOIN public.rinovyx_public_order_receipt_confirmations token
+           ON token.tenant_id = workflow.tenant_id AND token.order_id = workflow.order_id
+        WHERE workflow.tenant_id = $1 AND workflow.order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+    expect(persisted.rows[0]).toMatchObject({
+      state: "auto_confirmed",
+      buyer_receipts: "0",
+      confirmed_at: null
+    });
+  });
 
   it("serializes the real worker and buyer functions on the order row, preserving a late objection", async () => {
     const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder();
