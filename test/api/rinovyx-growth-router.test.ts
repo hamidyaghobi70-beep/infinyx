@@ -95,6 +95,8 @@ describe("RINOVYX Growth API boundary", () => {
       .send({ kind: "campaign", channel: "seller_social", campaignCode: "A1B2C3D4E5" });
     const retiredSearchEngine = await request(app).post("/growth/links").query({ tenantId: "tenant-a" })
       .send({ kind: "store", channel: "search_engine" });
+    const retiredCampaignCode = await request(app).post("/growth/links").query({ tenantId: "tenant-a" })
+      .send({ kind: "store", channel: "seller_social", campaignCode: "A1B2C3D4E5" });
     expect(unknown.status).toBe(400);
     expect(direct.status).toBe(400);
     expect(product.status).toBe(400);
@@ -102,6 +104,7 @@ describe("RINOVYX Growth API boundary", () => {
     expect(wrongSellerChannel.status).toBe(400);
     expect(retiredCampaign.status).toBe(400);
     expect(retiredSearchEngine.status).toBe(400);
+    expect(retiredCampaignCode.status).toBe(400);
   });
 
   it("fails closed when the public storefront domain is not configured", async () => {
