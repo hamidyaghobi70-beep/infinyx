@@ -28,6 +28,33 @@ async function authenticatedApp() {
 }
 
 describe("RINOVYX Store API boundary", () => {
+
+  it("rejects unauthenticated seller receiving-detail reads and writes", async () => {
+    const app = express();
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(unusedPool as never));
+
+    const read = await request(app).get("/store/receiving-details").query({ tenantId: "tenant-a" });
+    const write = await request(app).patch("/store/receiving-details")
+      .query({ tenantId: "tenant-a" }).send({ method: "cash_on_handoff" });
+
+    expect(read.status).toBe(401);
+    expect(write.status).toBe(401);
+  });
+
+  it("rejects malformed seller receiving-detail payloads before database access", async () => {
+    const app = await authenticatedApp();
+    const unknownField = await request(app).patch("/store/receiving-details")
+      .query({ tenantId: "tenant-a" }).send({ method: "cash_on_handoff", accountNumber: "123" });
+    const missingMethod = await request(app).patch("/store/receiving-details")
+      .query({ tenantId: "tenant-a" }).send({ accountHolderName: "Seller" });
+
+    expect(unknownField.status).toBe(400);
+    expect(unknownField.body).toEqual({ error: "invalid_receiving_details" });
+    expect(missingMethod.status).toBe(400);
+    expect(missingMethod.body).toEqual({ error: "invalid_receiving_details" });
+  });
+
   it("rejects unauthenticated profile and product requests", async () => {
     const app = express();
     app.use(express.json());
