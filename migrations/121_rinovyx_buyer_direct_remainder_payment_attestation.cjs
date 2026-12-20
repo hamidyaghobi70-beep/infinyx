@@ -7,7 +7,7 @@ exports.shorthands = undefined;
  * The attestation is written only through the current buyer delivery-response
  * workflow and only alongside explicit buyer receipt confirmation.
  */
-exports.up = pgm => pgm.sql(\`
+exports.up = pgm => pgm.sql(`
   ALTER TABLE public.orders
     ADD COLUMN buyer_payment_reported_at timestamptz,
     ADD CONSTRAINT orders_buyer_payment_attestation_requires_receipt
@@ -238,7 +238,7 @@ exports.up = pgm => pgm.sql(\`
 
   COMMENT ON FUNCTION public.guard_rinovyx_delivery_confirmation_financial_release() IS
     'Storefront platform-share recognition requires explicit buyer receipt confirmation and buyer-reported direct-payment attestation for the remaining merchandise amount; auto-confirmation is never consent and no bank verification is implied.';
-\`);
+`);
 
 exports.down = () => {
   throw new Error('Migration 121 is forward-only to preserve buyer payment-attestation and financial-control evidence.');
