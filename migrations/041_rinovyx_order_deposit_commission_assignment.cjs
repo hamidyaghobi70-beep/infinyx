@@ -518,13 +518,17 @@ exports.up = (pgm) => {
         RAISE EXCEPTION 'Invalid bank transaction reference' USING ERRCODE = '22023';
       END IF;
 
+      PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended('rinovyx-order-deposit:' || p_deposit_submission_id::text, 0)
+      );
+
       SELECT s.deposit_submission_id, s.tenant_id, s.order_id, s.amount_minor_units,
              s.currency_code, s.submitted_by_user_id, o.status
         INTO submission_row
         FROM public.rinovyx_order_deposit_submissions s
         JOIN public.orders o ON o.tenant_id = s.tenant_id AND o.order_id = s.order_id
        WHERE s.deposit_submission_id = p_deposit_submission_id
-       FOR UPDATE OF s, o;
+;
       IF NOT FOUND THEN
         RETURN jsonb_build_object('kind', 'not_found');
       END IF;
@@ -598,12 +602,15 @@ exports.up = (pgm) => {
         RAISE EXCEPTION 'Invalid deposit rejection reason' USING ERRCODE = '22023';
       END IF;
 
+      PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended('rinovyx-order-deposit:' || p_deposit_submission_id::text, 0)
+      );
+
       SELECT s.deposit_submission_id, s.tenant_id, s.order_id, s.amount_minor_units,
              s.currency_code, s.submitted_by_user_id
         INTO submission_row
         FROM public.rinovyx_order_deposit_submissions s
-       WHERE s.deposit_submission_id = p_deposit_submission_id
-       FOR UPDATE;
+       WHERE s.deposit_submission_id = p_deposit_submission_id;
       IF NOT FOUND THEN
         RETURN jsonb_build_object('kind', 'not_found');
       END IF;
