@@ -1,3 +1,5 @@
+> **HISTORICAL AUDIT — SUPERSEDED PAYMENT MODEL (2026-12-20).** This 2026-12-09 audit records the earlier seller-remitted commission architecture. Its findings remain historical evidence, but its direct-settlement, seller receipt, daily statement and suspension assumptions must not be applied to the current buyer-deposit model. Current contract: `docs/architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md`.
+
 # RINOVYX Commission, Settlement and Suspension Integration Audit 001
 
 - Date: 2026-12-09
