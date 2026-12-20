@@ -74,6 +74,22 @@ describe("RINOVYX delivery deadline worker", () => {
     expect(query).toHaveBeenCalledOnce();
   });
 
+  it("fails startup when the accounting settlement command is unavailable", async () => {
+    const query = vi.fn().mockResolvedValue({
+      rows: [{
+        available: true, can_execute: true,
+        settlement_available: false, settlement_can_execute: false
+      }], rowCount: 1
+    });
+    const worker = createRinovyxDeliveryDeadlineWorkerModule(
+      { query } as never, { info: vi.fn(), error: vi.fn() }
+    );
+    await expect(worker.initialize?.({} as never)).rejects.toThrow(
+      "RINOVYX automated accounting settlement function is unavailable to the database role."
+    );
+    expect(query).toHaveBeenCalledOnce();
+  });
+
   it("rejects unsafe polling bounds", () => {
     const pool = { query: vi.fn() } as never;
     const logger = { info: vi.fn(), error: vi.fn() };
