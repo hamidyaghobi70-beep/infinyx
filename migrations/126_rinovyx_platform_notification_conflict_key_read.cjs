@@ -27,8 +27,6 @@ exports.up = pgm => pgm.sql(`
   REVOKE SELECT ON public.rinovyx_platform_purchase_notifications
     FROM PUBLIC, infinyx_app;
 
-  COMMENT ON TABLE public.rinovyx_platform_purchase_notifications
-    IS 'Durable platform purchase notifications; writer role can read only idempotency conflict keys.';
 `);
 
 exports.down = () => {
