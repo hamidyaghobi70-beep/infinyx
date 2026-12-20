@@ -26,6 +26,7 @@ interface OrderAssessmentRow {
   readonly currency_minor_unit_exponent: number;
   readonly total_minor_units: string;
   readonly financial_snapshot_id: string | null;
+  readonly deposit_snapshot_id: string | null;
   readonly calculation_version: string | null;
   readonly fulfilled_at: Date | string | null;
   readonly buyer_received_at: Date | string | null;
@@ -294,15 +295,19 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                   orders.currency_code, orders.currency_minor_unit_exponent,
                   orders.total_minor_units::text AS total_minor_units,
                   snapshot.snapshot_id::text AS financial_snapshot_id,
+                  deposit_snapshot.snapshot_id::text AS deposit_snapshot_id,
                   snapshot.calculation_version, orders.fulfilled_at, orders.buyer_received_at
              FROM orders
              LEFT JOIN rinovyx_order_financial_snapshots AS snapshot
                ON snapshot.tenant_id = orders.tenant_id AND snapshot.order_id = orders.order_id
+             LEFT JOIN rinovyx_deposit_order_snapshots AS deposit_snapshot
+               ON deposit_snapshot.tenant_id = orders.tenant_id AND deposit_snapshot.order_id = orders.order_id
             WHERE orders.tenant_id = $1 AND orders.order_id = $2::uuid
             FOR UPDATE OF orders`, [tenantId, orderId]
         );
         const order = orders[0];
         if (!order) return { kind: "not_found" as const };
+        if (order.deposit_snapshot_id) return { kind: "deposit_share_already_collected" as const };
         if (!isRinovyxCommissionOrderEligible({
           status: order.status,
           campaignId: order.campaign_id,
@@ -560,6 +565,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       }
     }).then(result => {
       if (result.kind === "not_found") { response.status(404).json({ error: "order_not_found" }); return; }
+      if (result.kind === "deposit_share_already_collected") { response.status(409).json({ error: "deposit_share_already_collected" }); return; }
       if (result.kind === "not_eligible") { response.status(409).json({ error: "order_not_eligible_for_commission" }); return; }
       if (result.kind === "payment_receipt_required") { response.status(409).json({ error: "payment_receipt_required" }); return; }
       if (result.kind === "financial_evidence_incomplete") { response.status(409).json({ error: "financial_evidence_incomplete" }); return; }
