@@ -133,8 +133,8 @@ exports.up = (pgm) => {
       tenant_id text NOT NULL,
       order_id uuid NOT NULL,
       event_type text NOT NULL,
-      amount_minor_units bigint,
-      currency_code varchar(3),
+      amount_minor_units bigint NOT NULL,
+      currency_code varchar(3) NOT NULL,
       actor_user_id uuid,
       evidence_reference varchar(200),
       idempotency_key varchar(200) NOT NULL,
@@ -153,10 +153,90 @@ exports.up = (pgm) => {
         'financial_adjustment_recorded'
       )),
       CONSTRAINT rinovyx_order_finance_event_amount CHECK (
-        amount_minor_units IS NULL OR amount_minor_units <> 0
+        amount_minor_units <> 0
       ),
       CONSTRAINT rinovyx_order_finance_event_currency CHECK (
-        currency_code IS NULL OR currency_code ~ '^[A-Z]{3}$'
+        currency_code ~ '^[A-Z]{3}
+      ),
+      CONSTRAINT rinovyx_order_finance_event_metadata CHECK (jsonb_typeof(metadata) = 'object'),
+      CONSTRAINT rinovyx_order_finance_event_positive_amount CHECK (
+        event_type NOT IN ('deposit_obligation_created','deposit_submission_recorded',
+          'deposit_manually_verified','deposit_manually_rejected',
+          'seller_commission_setoff_recorded','seller_direct_balance_reported_received')
+        OR amount_minor_units > 0
+      ),
+      CONSTRAINT rinovyx_order_finance_event_actor CHECK (
+        event_type NOT IN ('deposit_submission_recorded','deposit_manually_verified','deposit_manually_rejected',
+          'seller_commission_setoff_recorded','seller_direct_balance_reported_received',
+          'financial_adjustment_recorded') OR actor_user_id IS NOT NULL
+      )
+    );
+
+    CREATE FUNCTION validate_rinovyx_order_finance_event()
+    RETURNS trigger LANGUAGE plpgsql AS $function$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM rinovyx_order_finance_snapshots
+         WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+      ) THEN
+        RAISE EXCEPTION 'Finance event requires an approved immutable order finance snapshot';
+      END IF;
+      RETURN NEW;
+    END;
+    $function$;
+    CREATE TRIGGER rinovyx_order_finance_event_validate
+      BEFORE INSERT ON rinovyx_order_finance_events
+      FOR EACH ROW EXECUTE FUNCTION validate_rinovyx_order_finance_event();
+
+    CREATE FUNCTION reject_rinovyx_order_finance_event_mutation()
+    RETURNS trigger LANGUAGE plpgsql AS $function$
+    BEGIN
+      RAISE EXCEPTION 'RINOVYX order finance events are append-only';
+    END;
+    $function$;
+    CREATE TRIGGER rinovyx_order_finance_events_append_only
+      BEFORE UPDATE OR DELETE ON rinovyx_order_finance_events
+      FOR EACH ROW EXECUTE FUNCTION reject_rinovyx_order_finance_event_mutation();
+
+    DO $rls$
+    DECLARE table_name text;
+    BEGIN
+      FOREACH table_name IN ARRAY ARRAY[
+        'rinovyx_order_finance_snapshots',
+        'rinovyx_order_deposit_submissions',
+        'rinovyx_order_finance_events'
+      ] LOOP
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', table_name);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', table_name);
+        EXECUTE format(
+          'CREATE POLICY %I ON %I USING (tenant_id = current_setting(''app.tenant_id'', true)) WITH CHECK (tenant_id = current_setting(''app.tenant_id'', true))',
+          table_name || '_tenant_scope', table_name
+        );
+        EXECUTE format('REVOKE ALL ON %I FROM PUBLIC, infinyx_app', table_name);
+      END LOOP;
+    END;
+    $rls$;
+
+    REVOKE ALL ON FUNCTION validate_rinovyx_order_finance_snapshot() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION reject_rinovyx_order_finance_snapshot_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION validate_rinovyx_deposit_submission() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION reject_rinovyx_deposit_submission_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION validate_rinovyx_order_finance_event() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION reject_rinovyx_order_finance_event_mutation() FROM PUBLIC;
+
+    CREATE INDEX rinovyx_order_finance_events_order_idx
+      ON rinovyx_order_finance_events(tenant_id, order_id, occurred_at, finance_event_id);
+    CREATE INDEX rinovyx_deposit_submissions_order_idx
+      ON rinovyx_order_deposit_submissions(tenant_id, order_id, submitted_at);
+  `);
+};
+
+exports.down = () => {
+  throw new Error(
+    'Migration 041 is forward-only: rolling back would remove immutable order finance snapshots, deposit evidence and financial audit events. Use a separately reviewed forward corrective migration.'
+  );
+};
+
       ),
       CONSTRAINT rinovyx_order_finance_event_metadata CHECK (jsonb_typeof(metadata) = 'object'),
       CONSTRAINT rinovyx_order_finance_event_actor CHECK (
