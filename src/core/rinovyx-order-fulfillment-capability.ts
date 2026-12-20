@@ -13,6 +13,7 @@ export type RinovyxFulfillmentAdvanceResult =
   | { readonly status: "not_found" }
   | { readonly status: "order_not_confirmed" }
   | { readonly status: "terminal" }
+  | { readonly status: "delivery_confirmation_required" }
   | { readonly status: "advanced"; readonly fulfillmentStatus: Exclude<RinovyxFulfillmentStatus, "not_started"> };
 
 export interface RinovyxOrderFulfillmentCapabilityPort {
@@ -76,6 +77,11 @@ export function createRinovyxOrderFulfillmentCapability(stateTransitionCapabilit
       if (!order) return { status: "not_found" };
       if (order.status !== "confirmed" && order.status !== "fulfilled") {
         return { status: "order_not_confirmed" };
+      }
+      // A seller dispatch is not proof of delivery. Until the persisted buyer
+      // confirmation/objection window is wired, never auto-complete here.
+      if (order.fulfillment_status === "dispatched") {
+        return { status: "delivery_confirmation_required" };
       }
       const next = NEXT[order.fulfillment_status];
       if (!next) return { status: "terminal" };
