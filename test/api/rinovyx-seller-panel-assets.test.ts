@@ -53,6 +53,21 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).toContain("if(!append&&renderedStores.size===0)");
   });
 
+  it("keeps marketplace pagination accessible and offers a manual retry after an append failure", async () => {
+    const marketplace = await request(app).get("/marketplace");
+    expect(marketplace.status).toBe(200);
+    expect(marketplace.text).toContain('id="marketplace-pagination" class="pagination" aria-live="polite"');
+    expect(marketplace.text).not.toContain('id="marketplace-pagination" aria-hidden="true"');
+
+    const script = await request(app).get("/marketplace.js");
+    expect(script.status).toBe(200);
+    expect(() => new Script(script.text)).not.toThrow();
+    expect(script.text).toContain("paginationRetryRequired=true");
+    expect(script.text).toContain("بارگذاری دوباره محصولات");
+    expect(script.text).toContain("!paginationRetryRequired&&offset+limit<total");
+    expect(script.text).toContain("offset=Math.max(0,offset-limit)");
+  });
+
   it("serves accessible grouped seller navigation and valid JavaScript", async () => {
     const response = await request(app).get("/rinovyx-seller-navigation.js");
     expect(response.status).toBe(200);
