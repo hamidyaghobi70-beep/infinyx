@@ -28,6 +28,22 @@ describe("RINOVYX deposit order state machine", () => {
     });
   });
 
+  it("can resolve a reconciliation exception only through an explicit verified or unpaid outcome", () => {
+    const reported = transitionRinovyxDepositOrder(awaiting, "payment_reported");
+    const exception = transitionRinovyxDepositOrder(reported, "payment_verification_failed");
+
+    expect(transitionRinovyxDepositOrder(exception, "payment_verified_after_reconciliation")).toEqual({
+      orderStatus: "confirmed",
+      paymentStatus: "deposit_verified"
+    });
+    expect(transitionRinovyxDepositOrder(exception, "payment_reconciliation_cleared_unpaid")).toEqual({
+      orderStatus: "awaiting_deposit_verification",
+      paymentStatus: "deposit_due"
+    });
+    expect(() => transitionRinovyxDepositOrder(exception, "seller_accepted"))
+      .toThrow(RinovyxInvalidDepositOrderTransitionError);
+  });
+
   it("does not allow seller acceptance before verified payment", () => {
     expect(() => transitionRinovyxDepositOrder(awaiting, "seller_accepted"))
       .toThrow(RinovyxInvalidDepositOrderTransitionError);
