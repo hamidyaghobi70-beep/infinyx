@@ -9,7 +9,6 @@ import { createRinovyxOrderInventoryCapability } from "./core/rinovyx-order-inve
 import { createRinovyxOrderPaymentReceiptCapability } from "./core/rinovyx-order-payment-receipt-capability.js";
 import { createRinovyxOrderStateTransitionCapability } from "./core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxMarketingAgentCapability } from "./core/rinovyx-marketing-agent-capability.js";
-import { createRinovyxMarketingRecoveryCapability } from "./core/rinovyx-marketing-recovery-capability.js";
 import { createRinovyxRinaConversationCapability } from "./core/rinovyx-rina-conversation-capability.js";
 import { createRinovyxOpenAiCompatibleRinaProvider } from "./core/rinovyx-rina-conversation-runtime.js";
 import { RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER } from "./core/rinovyx-marketing-language-model.js";
@@ -57,7 +56,6 @@ try {
     const marketingAgentCapability = createRinovyxMarketingAgentCapability(
       RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER
     );
-    const marketingRecoveryCapability = createRinovyxMarketingRecoveryCapability();
     const rinaProvider = config.RINOVYX_RINA_CONVERSATION_ENABLED
       ? createRinovyxOpenAiCompatibleRinaProvider({
           baseUrl: requiredRuntimeValue(config.RINOVYX_RINA_PROVIDER_BASE_URL, "RINOVYX_RINA_PROVIDER_BASE_URL"),
@@ -104,7 +102,6 @@ try {
       orderPaymentReceiptCapability: orderPaymentReceiptCapability.port,
       orderStateTransitionCapability: orderStateTransitionCapability.port,
       marketingAgentCapability: marketingAgentCapability.port,
-      marketingRecoveryCapability: marketingRecoveryCapability.port,
       ...(rinaConversationCapability ? { rinaConversationCapability: rinaConversationCapability.port } : {})
     });
 
@@ -126,7 +123,6 @@ try {
       orderPaymentReceiptCapability.module,
       orderStateTransitionCapability.module,
       marketingAgentCapability.module,
-      marketingRecoveryCapability.module,
       ...(rinaConversationCapability ? [rinaConversationCapability.module] : [])
     ];
     for (const module of rinovyxCoreModules) {
