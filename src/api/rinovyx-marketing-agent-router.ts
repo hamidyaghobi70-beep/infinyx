@@ -581,7 +581,32 @@ export function createRinovyxMarketingAgentRouter(
         });
         return;
       }
-      const draft = engineResult.output;
+      const rawDraft = engineResult.output;
+      if (!rawDraft || typeof rawDraft !== "object" || Array.isArray(rawDraft)) {
+        response.status(503).json({ error: "marketing_draft_unavailable" });
+        return;
+      }
+      const draftRecord = rawDraft as Record<string, unknown>;
+      const rawVariants = Array.isArray(draftRecord.variants) ? draftRecord.variants : [];
+      const variants = rawVariants.map(item => {
+        if (typeof item === "string") return item;
+        if (item && typeof item === "object" && !Array.isArray(item) &&
+            typeof (item as Record<string, unknown>).text === "string") {
+          return (item as Record<string, string>).text;
+        }
+        return null;
+      });
+      const missingInformation = Array.isArray(draftRecord.missingInformation) &&
+        draftRecord.missingInformation.every(item => typeof item === "string")
+        ? draftRecord.missingInformation as string[] : null;
+      const safetyNotes = Array.isArray(draftRecord.safetyNotes) &&
+        draftRecord.safetyNotes.every(item => typeof item === "string")
+        ? draftRecord.safetyNotes as string[] : null;
+      if (variants.length !== 3 || variants.some(item => typeof item !== "string") ||
+          typeof draftRecord.callToAction !== "string" || !missingInformation || !safetyNotes) {
+        response.status(503).json({ error: "marketing_draft_unavailable" });
+        return;
+      }
 
       // Persist the successful operation audit in a short, fresh authorized transaction.
       await runAuthorizedTenantOperation({
@@ -607,10 +632,10 @@ export function createRinovyxMarketingAgentRouter(
       // quality internals and attribution metadata are not part of the V1 assistant.
       response.status(200).json({
         draft: {
-          variants: draft.variants,
-          callToAction: draft.callToAction,
-          missingInformation: draft.missingInformation,
-          safetyNotes: draft.safetyNotes
+          variants,
+          callToAction: draftRecord.callToAction,
+          missingInformation,
+          safetyNotes
         }
       });
     }).catch(error => fail(response, error));
