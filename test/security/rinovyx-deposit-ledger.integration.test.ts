@@ -313,7 +313,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const guard = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.guard_rinovyx_delivery_confirmation_financial_release()'::regprocedure) AS definition"
     );
-    const normalized = guard.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const normalized = guard.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalized).toContain("workflow_state is distinct from 'buyer_confirmed'");
     expect(normalized).toContain("workflow_state is distinct from 'auto_confirmed'");
     expect(normalized).toContain("workflow_deadline is null");
