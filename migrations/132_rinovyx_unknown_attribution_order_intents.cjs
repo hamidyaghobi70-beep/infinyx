@@ -67,7 +67,26 @@ exports.up = pgm => {
       order_insert_start integer;
       order_insert_end integer;
       original_order_insert text;
-      replacement_order_insert text;
+      replacement_order_insert text := $new$
+      -- Migration 100's BEFORE INSERT trigger records the buyer's explicit
+      -- shipping-details consent from this transaction-local ciphertext.
+      PERFORM set_config('app.rinovyx_buyer_address_ciphertext', buyer_address, true);
+      PERFORM set_config('app.rinovyx_order_intent_authorized', 'v1', true);
+
+      INSERT INTO public.orders
+        (order_id, tenant_id, customer_id, status, currency_code,
+         currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
+         order_origin, notes, buyer_terms_version, buyer_terms_accepted_at,
+         buyer_contact_shared_at)
+      VALUES
+        (order_identifier, store_row.id, customer_identifier, 'draft',
+         store_row.currency_code, store_row.currency_minor_unit_exponent,
+         order_subtotal::bigint, order_subtotal::bigint, 'storefront', buyer_notes,
+         buyer_terms_version, clock_timestamp(), NULL);
+      PERFORM set_config('app.rinovyx_order_intent_authorized', '', true);
+      PERFORM set_config('app.rinovyx_buyer_address_ciphertext', '', true);
+      PERFORM set_config('app.rinovyx_attribution_proof_digest', '', true);
+      $new$;
     BEGIN
       SELECT pg_get_functiondef(
         'public.rinovyx_submit_encrypted_deposit_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure
