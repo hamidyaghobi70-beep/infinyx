@@ -65,10 +65,10 @@ exports.up = pgm => pgm.sql(`
     beneficiary_account_ref varchar(128) NOT NULL CHECK (beneficiary_account_ref ~ '^[A-Za-z0-9._:-]{4,128}$'),
     confirmation_method varchar(32) NOT NULL
       CHECK (confirmation_method IN ('authenticated_portal','verified_support_call','verified_email')),
-    buyer_confirmation_ref varchar(128) NOT NULL CHECK (buyer_confirmation_ref ~ '^[A-Za-z0-9._:-]{8,128}$'),
+    buyer_confirmation_ref varchar(128) NOT NULL CHECK (buyer_confirmation_ref ~ '^[A-Za-z0-9._:-]{32,128}$'),
     confirmation_reason varchar(500) NOT NULL CHECK (length(btrim(confirmation_reason)) BETWEEN 8 AND 500),
     confirmed_by_user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
-    idempotency_key varchar(128) NOT NULL CHECK (idempotency_key ~ '^[A-Za-z0-9._:-]{8,128}$'),
+    idempotency_key varchar(128) NOT NULL CHECK (idempotency_key ~ '^[A-Za-z0-9._:-]{32,128}$'),
     confirmed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     FOREIGN KEY (tenant_id,order_id) REFERENCES public.orders(tenant_id,order_id) ON DELETE RESTRICT,
     UNIQUE (tenant_id,order_id,refund_reference),
@@ -80,7 +80,7 @@ exports.up = pgm => pgm.sql(`
     tenant_id text NOT NULL,
     order_id uuid NOT NULL,
     refund_reference varchar(96) NOT NULL CHECK (refund_reference ~ '^[A-Za-z0-9._:-]{4,96}$'),
-    object_key varchar(512) NOT NULL CHECK (object_key ~ '^refund-evidence/[0-9a-f-]{36}/[0-9a-f-]{36}$'),
+    object_key varchar(512) NOT NULL CHECK (object_key ~ '^refund-evidence/[0-9a-f-]{36}/[a-f0-9]{64}$'),
     content_type varchar(64) NOT NULL CHECK (content_type IN ('application/pdf','image/jpeg','image/png','image/webp')),
     size_bytes integer NOT NULL CHECK (size_bytes BETWEEN 12 AND 5242880),
     sha256 varchar(64) NOT NULL CHECK (sha256 ~ '^[a-f0-9]{64}$'),
@@ -92,7 +92,7 @@ exports.up = pgm => pgm.sql(`
     currency_code varchar(3) NOT NULL CHECK (currency_code ~ '^[A-Z]{3}$'),
     reviewer_user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
     review_reason varchar(500) NOT NULL CHECK (length(btrim(review_reason)) BETWEEN 8 AND 500),
-    idempotency_key varchar(128) NOT NULL CHECK (idempotency_key ~ '^[A-Za-z0-9._:-]{8,128}$'),
+    idempotency_key varchar(128) NOT NULL CHECK (idempotency_key ~ '^[A-Za-z0-9._:-]{32,128}$'),
     reviewed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     FOREIGN KEY (tenant_id,order_id) REFERENCES public.orders(tenant_id,order_id) ON DELETE RESTRICT,
     UNIQUE (tenant_id,idempotency_key),
@@ -168,10 +168,10 @@ exports.up = pgm => pgm.sql(`
        OR p_order_id IS NULL OR p_refund_reference !~ '^[A-Za-z0-9._:-]{4,96}$'
        OR p_beneficiary_account_ref !~ '^[A-Za-z0-9._:-]{4,128}$'
        OR p_confirmation_method NOT IN ('authenticated_portal','verified_support_call','verified_email')
-       OR p_buyer_confirmation_ref !~ '^[A-Za-z0-9._:-]{8,128}$'
+       OR p_buyer_confirmation_ref !~ '^[A-Za-z0-9._:-]{32,128}$'
        OR p_confirmation_reason IS NULL OR length(btrim(p_confirmation_reason)) NOT BETWEEN 8 AND 500
        OR p_confirmation_reason ~ '[[:cntrl:]]'
-       OR p_idempotency_key !~ '^[A-Za-z0-9._:-]{8,128}$'
+       OR p_idempotency_key !~ '^[A-Za-z0-9._:-]{32,128}$'
        OR NOT EXISTS (
          SELECT 1 FROM public.platform_staff_accounts s
          JOIN public.user_account_security a ON a.user_id=s.user_id
@@ -249,7 +249,7 @@ exports.up = pgm => pgm.sql(`
        OR NULLIF(current_setting('app.user_id',true),'')::uuid IS DISTINCT FROM p_actor_user_id
        OR p_evidence_review_id IS NULL OR p_tenant_id IS NULL OR length(p_tenant_id) NOT BETWEEN 1 AND 128
        OR p_order_id IS NULL OR p_refund_reference !~ '^[A-Za-z0-9._:-]{4,96}$'
-       OR p_object_key !~ ('^refund-evidence/'||p_evidence_review_id::text||'/[0-9a-f-]{36}$')
+       OR p_object_key !~ ('^refund-evidence/'||p_evidence_review_id::text||'/[a-f0-9]{64}$')
        OR p_content_type NOT IN ('application/pdf','image/jpeg','image/png','image/webp')
        OR p_size_bytes NOT BETWEEN 12 AND 5242880 OR p_sha256 !~ '^[a-f0-9]{64}$'
        OR p_bank_transaction_id !~ '^[A-Za-z0-9._:-]{4,128}$'
@@ -260,7 +260,7 @@ exports.up = pgm => pgm.sql(`
        OR p_currency_code !~ '^[A-Z]{3}$'
        OR p_review_reason IS NULL OR length(btrim(p_review_reason)) NOT BETWEEN 8 AND 500
        OR p_review_reason ~ '[[:cntrl:]]'
-       OR p_idempotency_key !~ '^[A-Za-z0-9._:-]{8,128}$'
+       OR p_idempotency_key !~ '^[A-Za-z0-9._:-]{32,128}$'
        OR NOT EXISTS (
          SELECT 1 FROM public.platform_staff_accounts s
          JOIN public.user_account_security a ON a.user_id=s.user_id
