@@ -220,6 +220,84 @@ jobs:
           NODE
       - name: Apply PostgreSQL security migrations
         run: npm run db:migrate:up
+      - name: Verify OIDC login transaction least-privilege CRUD
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+          const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+          try {
+            await pool.query('BEGIN');
+            await pool.query('SET LOCAL ROLE infinyx_app');
+            const stateHash = Buffer.alloc(32, 0x31);
+            const bindingHash = Buffer.alloc(32, 0x42);
+            const encryptedPayload = Buffer.from('synthetic-encrypted-oidc-payload');
+            const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+            await pool.query(
+              `INSERT INTO public.web_login_transactions
+                (state_hash, browser_binding_hash, encrypted_transaction, expires_at)
+               VALUES ($1, $2, $3, $4)`,
+              [stateHash, bindingHash, encryptedPayload, expiresAt]
+            );
+            const pending = await pool.query(
+              `SELECT state_hash, browser_binding_hash, encrypted_transaction, expires_at, consumed_at
+                 FROM public.web_login_transactions
+                WHERE state_hash = $1 AND browser_binding_hash = $2
+                  AND consumed_at IS NULL AND expires_at > $3`,
+              [stateHash, bindingHash, new Date()]
+            );
+            if (pending.rowCount !== 1 ||
+                !pending.rows[0].encrypted_transaction.equals(encryptedPayload)) {
+              throw new Error('infinyx_app could not read its pending OIDC transaction.');
+            }
+            const consumedAt = new Date();
+            const consumed = await pool.query(
+              `UPDATE public.web_login_transactions
+                  SET consumed_at = $3
+                WHERE state_hash = $1 AND browser_binding_hash = $2
+                  AND consumed_at IS NULL AND expires_at > $3
+                RETURNING encrypted_transaction`,
+              [stateHash, bindingHash, consumedAt]
+            );
+            if (consumed.rowCount !== 1 ||
+                !consumed.rows[0].encrypted_transaction.equals(encryptedPayload)) {
+              throw new Error('infinyx_app could not atomically consume its OIDC transaction.');
+            }
+            const replay = await pool.query(
+              `UPDATE public.web_login_transactions SET consumed_at = $3
+                WHERE state_hash = $1 AND browser_binding_hash = $2
+                  AND consumed_at IS NULL AND expires_at > $3
+                RETURNING encrypted_transaction`,
+              [stateHash, bindingHash, new Date()]
+            );
+            if (replay.rowCount !== 0) throw new Error('OIDC transaction replay was not rejected.');
+            await pool.query(
+              'UPDATE public.web_login_transactions SET consumed_at = $2 WHERE state_hash = $1',
+              [stateHash, new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)]
+            );
+            const purged = await pool.query(
+              `DELETE FROM public.web_login_transactions
+                WHERE expires_at <= $1 OR (consumed_at IS NOT NULL AND consumed_at < $1 - interval '1 day')`,
+              [new Date()]
+            );
+            if (purged.rowCount !== 1) throw new Error('infinyx_app could not purge an old consumed OIDC transaction.');
+            const leastPrivilege = await pool.query(`
+              SELECT
+                has_column_privilege('infinyx_app', 'public.web_login_transactions', 'created_at', 'SELECT') AS can_read_created_at,
+                has_column_privilege('infinyx_app', 'public.web_login_transactions', 'expires_at', 'UPDATE') AS can_update_expiry
+            `);
+            if (leastPrivilege.rows[0]?.can_read_created_at !== false ||
+                leastPrivilege.rows[0]?.can_update_expiry !== false) {
+              throw new Error(`Unexpected excess OIDC transaction privileges: ${JSON.stringify(leastPrivilege.rows[0])}`);
+            }
+            await pool.query('ROLLBACK');
+            console.log('OIDC transaction INSERT/SELECT/atomic consume/replay rejection/purge and least-privilege column boundaries verified.');
+          } catch (error) {
+            await pool.query('ROLLBACK').catch(() => undefined);
+            throw error;
+          } finally {
+            await pool.end();
+          }
+          NODE
       - name: Verify public marketplace catalogue SQL boundary
         run: |
           node --input-type=module <<'NODE'
