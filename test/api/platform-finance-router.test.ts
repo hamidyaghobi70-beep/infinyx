@@ -197,4 +197,21 @@ describe("platform finance API boundary", () => {
     );
   });
 
+  it("rejects empty or control-character manual deposit rejection reasons before acquiring a database connection", async () => {
+    const pool = { connect: vi.fn(), query: vi.fn() };
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = { userId: "not-a-trusted-principal" };
+      next();
+    });
+    app.use(express.json());
+    app.use(createPlatformFinanceRouter(pool as never));
+    const invalid = await request(app)
+      .post("/finance/deposit-declarations/10000000-0000-4000-8000-000000000099/reject")
+      .send({ reason: "bad\\u0000reason" });
+    expect(invalid.status).toBe(400);
+    expect(invalid.body).toEqual({ error: "invalid_rejection_reason" });
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
 });
