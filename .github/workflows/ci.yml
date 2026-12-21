@@ -688,10 +688,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          forbidden="$(git ls-files | grep -Ei '(^|/)\\.env$|(^|/)\\.local-runtime(/|$)|\\.(pem|pfx|p12|key)$|(^|/)LOCAL-ACCESS\\.txt$' || true)"
+          forbidden="$(git ls-files | grep -Ei '(^|/)\.env$|(^|/)\.local-runtime(/|$)|\.(pem|pfx|p12|key)$|(^|/)LOCAL-ACCESS\.txt$' || true)"
           if [[ -n "$forbidden" ]]; then
             echo "Refusing to package sensitive or generated local runtime paths:"
-            printf '%s\\n' "$forbidden"
+            printf '%s\n' "$forbidden"
             exit 1
           fi
       - name: Build and verify source archive
@@ -703,16 +703,16 @@ jobs:
           git archive --format=zip --prefix=RINOVYX-Windows-Local-Runtime/ "$GITHUB_SHA" -o "$archive"
           unzip -t "$archive"
           listing="$(unzip -Z1 "$archive")"
-          for required in \\
-            "RINOVYX-Windows-Local-Runtime/Start-Rinovyx.cmd" \\
-            "RINOVYX-Windows-Local-Runtime/Stop-Rinovyx.cmd" \\
-            "RINOVYX-Windows-Local-Runtime/Reset-Rinovyx.cmd" \\
-            "RINOVYX-Windows-Local-Runtime/compose.rinovyx-local.yml" \\
-            "RINOVYX-Windows-Local-Runtime/Dockerfile.local-runtime" \\
+          for required in \
+            "RINOVYX-Windows-Local-Runtime/Start-Rinovyx.cmd" \
+            "RINOVYX-Windows-Local-Runtime/Stop-Rinovyx.cmd" \
+            "RINOVYX-Windows-Local-Runtime/Reset-Rinovyx.cmd" \
+            "RINOVYX-Windows-Local-Runtime/compose.rinovyx-local.yml" \
+            "RINOVYX-Windows-Local-Runtime/Dockerfile.local-runtime" \
             "RINOVYX-Windows-Local-Runtime/docs/operations/RINOVYX-WINDOWS-LOCAL-RUNTIME-QUICKSTART.md"; do
             grep -Fxq "$required" <<< "$listing" || { echo "Missing required package path: $required"; exit 1; }
           done
-          if grep -Eiq '(^|/)\\.env$|(^|/)\\.local-runtime(/|$)|\\.(pem|pfx|p12|key)$|(^|/)LOCAL-ACCESS\\.txt$' <<< "$listing"; then
+          if grep -Eiq '(^|/)\.env$|(^|/)\.local-runtime(/|$)|\.(pem|pfx|p12|key)$|(^|/)LOCAL-ACCESS\.txt$' <<< "$listing"; then
             echo "Archive contains a forbidden secret or generated runtime path."
             exit 1
           fi
