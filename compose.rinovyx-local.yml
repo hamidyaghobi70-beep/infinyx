@@ -108,6 +108,7 @@ services:
       OIDC_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?Missing local OIDC client secret}
       OIDC_REDIRECT_URI: https://app.localhost:18444/auth/callback
       PUBLIC_ORIGIN: https://app.localhost:18444
+      RINOVYX_BASE_DOMAIN: app.localhost
       API_AUDIENCE: https://rinovyx-api.local
       OIDC_MFA_REQUIRED_ACR: urn:rinovyx:local:mfa-required
       OIDC_MFA_REQUIRED_AMR: otp
