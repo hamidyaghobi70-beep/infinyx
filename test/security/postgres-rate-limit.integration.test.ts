@@ -35,6 +35,13 @@ suite("PostgreSQL shared rate-limit store integration", () => {
     await pool.end();
   });
 
+  it("grants the least-privilege application role the delete access required for bounded expiry cleanup", async () => {
+    const result = await pool.query<{ can_delete: boolean }>(
+      "SELECT has_table_privilege('infinyx_app', 'public.api_rate_limit_counters', 'DELETE') AS can_delete"
+    );
+    expect(result.rows[0]?.can_delete).toBe(true);
+  });
+
   it("shares atomic counters across store instances and supports decrement/reset", async () => {
     const key = `rate-limit-${randomUUID()}`;
     createdKeys.push(key);
