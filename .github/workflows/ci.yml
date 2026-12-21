@@ -1,0 +1,558 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - feat/rinovyx-core-seller-store-capability-20261216
+      - feat/rinovyx-hanieh-seller-panel-integration-20261216
+      # Keep the isolated RINOVYX attribution remediation under full database, API, and browser verification.
+      - fix/rinovyx-*
+      - work/rinovyx-*
+      - feat/rinovyx-private-product-images-v1-20261213
+      - feat/rinovyx-marketing-llm-quality-20261214
+      - feat/rinovyx-marketing-intelligence-20261215
+      - feat/rinovyx-hanieh-marketing-persona-20261215
+      - integration/rinovyx-v1-staging-*
+      - integration/rinovyx-v1-staged-*
+      - foundation/repository-foundation
+      - release/**
+      - remediation/**
+      - fix/external-identity-session-revocation-038
+      - fix/security-session-revocation-038-pr143-integration
+      - fix/owner-only-financial-mutations
+      - feature/security-foundation-v1-integrated
+      - feature/rinovyx-v0.1-product-completion
+      - fix/rinovyx-suspension-growth-guard
+      - feature/rinovyx-premium-dashboard-skin
+      - feature/rinovyx-revenue-loop-mvp
+      - feature/rinovyx-daily-settlement-mvp
+      - feature/rinovyx-settlement-runtime-mvp
+      - feature/rinovyx-suspension-enforcement-mvp
+      - feature/rinovyx-dispute-workflow-mvp
+      - feature/rinovyx-financial-adjustment-mvp
+      - fix/infinyx-core-policy-cancellation
+      - feat/gap-002-protected-operation-executor
+      - integration/infinyx-core-runtime-v1
+      - feature/rinovyx-private-demo-panel-v0-1
+      - build/rinovyx-migration-check-on-pilot-v2
+      - integration/rinovyx-v1-pilot-product-and-agent-20261212
+      - fix/rinovyx-mediated-checkout-fail-closed-20261212
+      - fix/rinovyx-forward-migration-order-20261212
+      - feat/rinovyx-growth-engine-v1-20261212
+      - feat/rinovyx-v1-complete-pilot-20261212
+      - feat/rinovyx-seller-onboarding-flow-20261213
+      - feat/rinovyx-seller-panel-complete-v1-20261213
+      - feat/rinovyx-private-shipping-address-20261217
+  pull_request:
+    branches:
+      # Draft Core integration PRs target the fix/rinovyx-* candidate lineage; validate the stacked head.
+      - integration/rinovyx-v1-technical-candidate-20261213
+      - feat/rinovyx-marketing-agent-final-copy-20261214
+      - feat/rinovyx-marketing-llm-quality-20261214
+      - feat/rinovyx-marketing-intelligence-20261215
+      - feat/rinovyx-marketing-agent-auto-review-20261214
+      - integration/rinovyx-v1-staging-*
+      - feature/security-foundation-v1-integrated
+      - feature/rinovyx-v0.1-product-completion
+      - feature/rinovyx-revenue-loop-mvp
+      - feature/rinovyx-daily-settlement-mvp
+      - feature/rinovyx-suspension-enforcement-mvp
+      - feature/rinovyx-dispute-workflow-mvp
+      - feature/rinovyx-financial-adjustment-mvp
+      - integration/infinyx-core-runtime-v1
+      - foundation/repository-foundation
+      - main
+      - release/core-engine-b01-baseline
+      - feat/rinovyx-v1-complete-pilot-20261212
+      - release/**
+      - feat/gap-002-protected-operation-executor
+      - integration/infinyx-core-runtime-v1
+      - security/revocation-038-review-base
+      - feature/rinovyx-private-demo-panel-v0-1
+      - feat/rinovyx-v1-pilot-product-entitlement
+      - fix/rinovyx-order-read-fail-closed-20261217
+      - integration/rinovyx-v1-pilot-product-and-agent-20261212
+      - fix/rinovyx-forward-migration-order-20261212
+      - fix/rinovyx-*
+      - work/rinovyx-*
+
+permissions:
+  contents: read
+
+concurrency:
+  # Keep push and pull-request verification independent; both events target the same assembly head.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node-version: [22, 24]
+        exclude:
+          # macOS Node 22 has repeatedly remained queued due to hosted-runner capacity.
+          # Node 22 remains covered on Linux and Windows; macOS remains covered on Node 24.
+          - os: macos-latest
+            node-version: 22
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - name: Record runtime versions
+        shell: bash
+        run: |
+          {
+            echo "### Verification runtime"
+            echo "- Node.js: $(node --version)"
+            echo "- npm: $(npm --version)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Install dependencies
+        run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: Validate PostgreSQL migration sources
+        run: npm run db:migrate:check
+      - name: Full unit and API suite (Node 22)
+        if: matrix.node-version == 22
+        run: npm test
+      - name: Security-focused suite (Node 24)
+        if: matrix.node-version == 24
+        run: npx vitest run test/security
+      - name: Private Alpha runtime smoke test
+        shell: bash
+        run: |
+          set -e
+          AUDIT_DB_PATH="$RUNNER_TEMP/infinyx-audit.sqlite" HOST=127.0.0.1 PORT=43123 NODE_ENV=test npm start > /tmp/infinyx-alpha-runtime.log 2>&1 &
+          server_pid=$!
+          cleanup() {
+            kill -TERM "$server_pid" 2>/dev/null || true
+            wait "$server_pid" || true
+          }
+          trap cleanup EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:43123/health; then
+              echo
+              exit 0
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              cat /tmp/infinyx-alpha-runtime.log
+              exit 1
+            fi
+            sleep 1
+          done
+          cat /tmp/infinyx-alpha-runtime.log
+          echo "Runtime did not become healthy within 30 seconds."
+          exit 1
+      - name: Process lifecycle tests
+        run: npm run test:process
+
+  postgres-security-integration:
+    name: PostgreSQL RLS Integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: infinyx
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d infinyx"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/infinyx
+      INFINYX_POSTGRES_INTEGRATION_URL: postgresql://postgres:postgres@localhost:5432/infinyx
+      DATABASE_SSL: disable
+      NODE_ENV: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Provision intended runtime role before migrations
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+          const admin = new Pool({ connectionString: process.env.DATABASE_URL });
+          try {
+            await admin.query("CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+          } finally {
+            await admin.end();
+          }
+          NODE
+      - name: Apply PostgreSQL security migrations
+        run: npm run db:migrate:up
+      - name: Verify public marketplace catalogue SQL boundary
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+          const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+          try {
+            const result = await pool.query(
+              'SELECT public.rinovyx_get_public_marketplace_catalogue($1, $2, $3, $4) AS catalogue',
+              [null, null, 24, 0]
+            );
+            const catalogue = result.rows[0]?.catalogue;
+            if (!catalogue || !Array.isArray(catalogue.items) ||
+                !Array.isArray(catalogue.categories) ||
+                !Number.isInteger(catalogue.total) ||
+                catalogue.limit !== 24 || catalogue.offset !== 0) {
+              throw new Error('Public marketplace catalogue returned an invalid projection.');
+            }
+            const grants = await pool.query(`
+              SELECT
+                has_function_privilege(
+                  'infinyx_app',
+                  'public.rinovyx_get_public_marketplace_catalogue(text, text, integer, integer)',
+                  'EXECUTE'
+                ) AS app_can_read_catalogue
+            `);
+            if (grants.rows[0]?.app_can_read_catalogue !== true) {
+              throw new Error('Runtime role cannot execute the public marketplace catalogue function.');
+            }
+            let rejectedBounds = false;
+            try {
+              await pool.query(
+                'SELECT public.rinovyx_get_public_marketplace_catalogue($1, $2, $3, $4)',
+                [null, null, 0, 0]
+              );
+            } catch (error) {
+              rejectedBounds = error.code === '22023';
+            }
+            if (!rejectedBounds) throw new Error('Catalogue SQL did not reject an invalid page size.');
+            console.log('Public marketplace catalogue SQL, projection, runtime grant and bounds verified.');
+          } finally {
+            await pool.end();
+          }
+          NODE
+      - name: Verify migration-time runtime helper grants
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+          const admin = new Pool({ connectionString: process.env.DATABASE_URL });
+          try {
+            const result = await admin.query(`
+              SELECT
+                has_function_privilege('infinyx_app', 'public.user_session_security_generation_matches(uuid, integer)', 'EXECUTE') AS can_check_generation,
+                has_function_privilege('infinyx_app', 'public.lock_active_external_identity_lifecycle(uuid, text, text)', 'EXECUTE') AS can_lock_active_lifecycle,
+                has_function_privilege('infinyx_app', 'public.lock_user_session_security(uuid, uuid)', 'EXECUTE') AS can_call_internal_user_lock
+            `);
+            const grants = result.rows[0];
+            if (grants?.can_check_generation !== true ||
+                grants?.can_lock_active_lifecycle !== true ||
+                grants?.can_call_internal_user_lock !== false) {
+              throw new Error(`Unexpected infinyx_app migration grants: ${JSON.stringify(grants)}`);
+            }
+            console.log("Runtime role received only the intended Migration 038 helper grants.");
+          } finally {
+            await admin.end();
+          }
+          NODE
+      - name: Provision isolated least-privilege session test role
+        run: |
+          node --input-type=module <<'NODE'
+          import { randomBytes } from 'node:crypto';
+          import { appendFileSync } from 'node:fs';
+          import { Pool } from 'pg';
+
+          const role = 'infinyx_session_test';
+          const password = randomBytes(32).toString('hex');
+          const admin = new Pool({ connectionString: process.env.DATABASE_URL });
+          try {
+            await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`);
+            await admin.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
+            await admin.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE web_sessions TO ${role}`);
+            await admin.query(`GRANT SELECT ON TABLE user_account_security, user_external_identities, user_external_identity_lifecycle, user_account_session_revocation_outbox, identity_session_revocation_outbox TO ${role}`);
+            await admin.query(`GRANT EXECUTE ON FUNCTION user_session_security_generation_matches(uuid, integer) TO ${role}`);
+            await admin.query(`GRANT EXECUTE ON FUNCTION lock_active_external_identity_lifecycle(uuid, text, text) TO ${role}`);
+            const appUrl = new URL(process.env.DATABASE_URL);
+            appUrl.username = role;
+            appUrl.password = password;
+            appendFileSync(process.env.GITHUB_ENV, `INFINYX_TEST_DATABASE_URL=${appUrl.toString()}\n`);
+          } finally {
+            await admin.end();
+          }
+          NODE
+      - name: Run real PostgreSQL RLS and session integration tests
+        run: npm run test:postgres
+
+  postgres-migration-upgrade:
+    name: PostgreSQL Historical Migration Upgrade
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: infinyx_upgrade
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d infinyx_upgrade"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/infinyx_upgrade
+      DATABASE_SSL: disable
+      NODE_ENV: test
+    steps:
+      - name: Checkout current pilot migration snapshot
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Checkout historical 36-migration baseline
+        uses: actions/checkout@v4
+        with:
+          ref: 8e94176ef9070f5dc2eca4197abf4da37dafd1ce
+          path: historical-snapshot
+          persist-credentials: false
+      - name: Provision intended runtime role before historical migrations
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+          const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+          try {
+            await pool.query("CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+          } finally {
+            await pool.end();
+          }
+          NODE
+      - name: Apply historical 36-migration snapshot
+        run: |
+          ./node_modules/.bin/node-pg-migrate up --migrations-dir historical-snapshot/migrations
+      - name: Verify historical migration ledger
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from 'pg';
+          const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+          try {
+            const result = await pool.query('SELECT name FROM public.pgmigrations ORDER BY id');
+            if (result.rowCount !== 36 || new Set(result.rows.map((row) => row.name)).size !== 36) {
+              throw new Error(`Expected 36 unique historical migration records, found ${result.rowCount}.`);
+            }
+            console.log('Historical baseline verified: 36 unique migration records.');
+          } finally {
+            await pool.end();
+          }
+          NODE
+      - name: Upgrade historical baseline to current 127 migrations
+        run: npm run db:migrate:up
+      - name: Verify forward upgrade and rerun idempotency
+        run: |
+          node --input-type=module <<'NODE'
+          import { spawnSync } from 'node:child_process';
+          import { readdirSync } from 'node:fs';
+          import path from 'node:path';
+          import pg from 'pg';
+
+          const expectedHistoricalCount = 36;
+          const expectedCurrentCount = 127;
+          const readLedger = async () => {
+            const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+            try {
+              const result = await pool.query('SELECT name FROM public.pgmigrations ORDER BY id');
+              return result.rows.map((row) => row.name);
+            } finally {
+              await pool.end();
+            }
+          };
+          const historicalNames = readdirSync(path.join(process.cwd(), 'historical-snapshot', 'migrations'))
+            .filter((name) => name.endsWith('.cjs'))
+            .map((name) => name.replace(/\.cjs$/, ''))
+            .sort();
+          if (historicalNames.length !== expectedHistoricalCount ||
+              new Set(historicalNames).size !== expectedHistoricalCount) {
+            throw new Error('Historical source snapshot does not contain 36 unique migration names.');
+          }
+
+          const beforeRerun = await readLedger();
+          if (beforeRerun.length !== expectedCurrentCount ||
+              new Set(beforeRerun).size !== expectedCurrentCount ||
+              historicalNames.some((name) => !beforeRerun.includes(name))) {
+            throw new Error(
+              `Expected ${expectedCurrentCount} unique current records preserving all historical names; found ${beforeRerun.length}.`
+            );
+          }
+          const addedNames = beforeRerun.filter((name) => !historicalNames.includes(name));
+          if (addedNames.length !== expectedCurrentCount - expectedHistoricalCount) {
+            throw new Error(`Expected ${expectedCurrentCount - expectedHistoricalCount} new migration records, found ${addedNames.length}.`);
+          }
+
+          const rerun = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm',
+            ['run', 'db:migrate:up'], { env: process.env, stdio: 'inherit' });
+          if (rerun.error) throw rerun.error;
+          if (rerun.status !== 0) throw new Error(`Migration rerun failed with exit code ${rerun.status}.`);
+          const afterRerun = await readLedger();
+          if (JSON.stringify(afterRerun) !== JSON.stringify(beforeRerun)) {
+            throw new Error('Second upgrade-path migration run changed the ordered ledger.');
+          }
+          console.log(`Verified historical upgrade: ${expectedHistoricalCount} -> ${expectedCurrentCount}; all historical names preserved, ${addedNames.length} new migrations applied, second run was a no-op.`);
+          NODE
+
+  dependency-security-audit:
+    name: Dependency Security Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Record audit runtime
+        shell: bash
+        run: |
+          {
+            echo "### Dependency audit runtime"
+            echo "- Node.js: $(node --version)"
+            echo "- npm: $(npm --version)"
+            echo "- Audit threshold: high"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Install dependencies
+        run: npm ci
+      - name: Run npm audit and build dependency-path report
+        shell: bash
+        run: |
+          set +e
+          npm audit --audit-level=high --json > npm-audit.json
+          audit_status=$?
+          set -e
+
+          AUDIT_EXIT="$audit_status" node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import { execFileSync } from 'node:child_process';
+
+          const outputPath = 'npm-audit-report.md';
+          const raw = fs.readFileSync('npm-audit.json', 'utf8');
+          const auditExit = Number(process.env.AUDIT_EXIT ?? 1);
+          let audit;
+          try {
+            audit = JSON.parse(raw);
+          } catch (error) {
+            const report = ['# npm audit report', '', `- npm audit exit code: ${auditExit}`, `- JSON parsing error: ${error.message}`, '', 'The raw npm-audit.json artifact contains the command output.'].join('\n');
+            fs.writeFileSync(outputPath, report + '\n');
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, report + '\n');
+            process.exit(auditExit || 1);
+          }
+
+          const vulnerabilities = audit.vulnerabilities ?? {};
+          const names = Object.keys(vulnerabilities).sort();
+          const lines = [
+            '# Dependency Security Audit',
+            '',
+            `- npm audit exit code: ${auditExit}`,
+            '- Audit threshold: high',
+            `- Vulnerable package entries: ${names.length}`,
+            `- Counts by severity: ${JSON.stringify(audit.metadata?.vulnerabilities ?? {})}`,
+            ''
+          ];
+          if (names.length === 0) lines.push('No vulnerable package entries were reported by npm audit.');
+
+          for (const name of names) {
+            const item = vulnerabilities[name];
+            lines.push(`## ${name}`);
+            lines.push(`- Severity: ${item.severity ?? 'unknown'}`);
+            lines.push(`- Affected version range: ${item.range ?? 'not provided'}`);
+            lines.push(`- Installed dependency locations: ${(item.nodes ?? []).join(', ') || 'not provided'}`);
+            lines.push(`- Direct dependency: ${Boolean(item.isDirect)}`);
+            lines.push(`- Fix available: ${JSON.stringify(item.fixAvailable ?? null)}`);
+            for (const advisory of item.via ?? []) {
+              if (typeof advisory === 'string') lines.push(`- Advisory dependency: ${advisory}`);
+              else {
+                lines.push(`- Advisory: ${advisory.title ?? 'Untitled'}`);
+                lines.push(`  - Severity: ${advisory.severity ?? 'unknown'}`);
+                lines.push(`  - Range: ${advisory.range ?? 'not provided'}`);
+                if (advisory.url) lines.push(`  - URL: ${advisory.url}`);
+              }
+            }
+            try {
+              const explanation = execFileSync('npm', ['explain', name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+              lines.push('', 'Dependency path(s) from npm explain:', '```text', explanation || 'No explanation returned.', '```');
+            } catch (error) {
+              const detail = [error.stdout, error.stderr].filter(Boolean).join('\n').trim();
+              lines.push('', 'Dependency path(s) from npm explain:', '```text', detail || 'npm explain could not resolve this package.', '```');
+            }
+            lines.push('');
+          }
+          const report = lines.join('\n');
+          fs.writeFileSync(outputPath, report + '\n');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, report + '\n');
+          console.log(report);
+          process.exit(auditExit);
+          NODE
+      - name: Upload complete npm audit reports
+        if: always() && hashFiles('npm-audit.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-security-audit
+          path: |
+            npm-audit.json
+            npm-audit-report.md
+          if-no-files-found: error
+          retention-days: 30
+
+  keycloak-oidc-interoperability:
+    name: Keycloak OIDC and PostgreSQL BFF Interoperability
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: infinyx
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d infinyx"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/infinyx
+      DATABASE_SSL: disable
+      NODE_ENV: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Apply PostgreSQL security migrations
+        run: npm run db:migrate:up
+      - name: Run disposable Keycloak, BFF, and PostgreSQL session integration
+        run: npm run test:keycloak
+

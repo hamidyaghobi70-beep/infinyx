@@ -1,0 +1,796 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Pool } from "pg";
+
+const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
+const postgresDescribe = describe.skipIf(!databaseUrl);
+const policyVersion = "rinovyx-flat-7-percent-eight-categories-v1";
+const policyDigest = "5c6746121268a226fb34890be0fdf511fc96f367b9b184abb049c976f084b299";
+const depositMinorUnits = 7_000;
+const productTotalMinorUnits = 100_000;
+
+postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration", () => {
+  let admin: Pool;
+  let appPool: Pool;
+  let fixtureRoleName: string | undefined;
+
+  beforeAll(async () => {
+    if (!databaseUrl) throw new Error("PostgreSQL integration database URL is required.");
+    admin = new Pool({ connectionString: databaseUrl, ssl: false, max: 8 });
+    fixtureRoleName = `rinovyx_financial_fixture_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const password = randomBytes(32).toString("hex");
+    await admin.query(
+      `CREATE ROLE ${fixtureRoleName} LOGIN PASSWORD '${password}' INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`
+    );
+    await admin.query(`GRANT infinyx_app TO ${fixtureRoleName}`);
+    const appUrl = new URL(databaseUrl);
+    appUrl.username = fixtureRoleName;
+    appUrl.password = password;
+    appPool = new Pool({ connectionString: appUrl.toString(), ssl: false, max: 4 });
+  }, 30_000);
+
+  afterAll(async () => {
+    await appPool?.end();
+    if (fixtureRoleName) await admin?.query(`DROP ROLE IF EXISTS ${fixtureRoleName}`);
+    await admin?.end();
+  });
+
+  async function createEligibleFinancialOrder(
+    noticeAgeHours: number,
+    withActiveHold = false,
+    withoutVerifiedDeposit = false
+  ): Promise<{ tenantId: string; orderId: string; tokenHash: Buffer }> {
+    const now = Date.now();
+    const tenantId = `rinovyx-timeout-${randomUUID()}`;
+    const storeSlug = `timeout-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const sellerUserId = randomUUID();
+    const productId = randomUUID();
+    const linkId = randomUUID();
+    const linkCode = randomBytes(8).toString("hex").toUpperCase();
+    const attributionProofDigest = randomBytes(32).toString("hex");
+    const termsAcceptanceId = randomUUID();
+    const contractVersion = `test-deposit-${randomUUID().replaceAll("-", "")}`;
+    const contractSnapshot = "RINOVYX integration fixture seller deposit contract. ".repeat(30);
+    const contractDigest = createHash("sha256").update(contractSnapshot).digest("hex");
+    const tokenHash = randomBytes(32);
+    const declarationId = randomUUID();
+    const transferReference = `test-transfer-${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+    const destinationAccountRef = "rinovyx-test-account";
+    const paymentReportedAt = new Date(now - 6 * 60 * 60 * 1000 - 60_000);
+    const bankSettledAt = new Date(now - 6 * 60 * 60 * 1000);
+    const confirmedAt = new Date(now - 5 * 60 * 60 * 1000);
+    const sellerAcceptedAt = new Date(now - 4 * 60 * 60 * 1000);
+    const noticeAt = new Date(now - noticeAgeHours * 60 * 60 * 1000);
+    const deadlineAt = new Date(noticeAt.getTime() + 2 * 60 * 60 * 1000);
+
+    const seed = await admin.connect();
+    try {
+      await seed.query("BEGIN");
+      await seed.query(
+        `INSERT INTO public.tenants
+           (id, name, currency_code, currency_minor_unit_exponent,
+            storefront_slug, storefront_status, storefront_published_at)
+         VALUES ($1, 'Timeout financial fixture', 'USD', 2, $2, 'published', clock_timestamp())`,
+        [tenantId, storeSlug]
+      );
+      await seed.query("INSERT INTO public.users (id) VALUES ($1::uuid)", [sellerUserId]);
+      await seed.query(
+        `INSERT INTO public.tenant_memberships
+           (tenant_id, user_id, internal_user_id, role, status)
+         VALUES ($1, $2, $3::uuid, 'owner', 'active')`,
+        [tenantId, sellerUserId, sellerUserId]
+      );
+      await seed.query(
+        "INSERT INTO public.rinovyx_growth_links (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id) VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid)",
+        [linkId, tenantId, linkCode, sellerUserId]
+      );
+      const proof = await seed.query<{ issued: boolean }>(
+        "SELECT public.rinovyx_issue_storefront_attribution_proof($1, $2, $3) AS issued",
+        [storeSlug, linkCode, attributionProofDigest]
+      );
+      if (proof.rows[0]?.issued !== true) {
+        throw new Error("Could not issue the trusted seller-social attribution proof for the timeout fixture.");
+      }
+      await seed.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await seed.query("SELECT set_config('app.user_id', $1, true)", [sellerUserId]);
+
+      await seed.query(
+        `INSERT INTO public.rinovyx_store_commission_policy_acceptances
+           (acceptance_id, tenant_id, policy_version, accepted_by_user_id, presented_terms_digest)
+         VALUES ($1::uuid, $2, $3, $4::uuid, $5)`,
+        [randomUUID(), tenantId, policyVersion, sellerUserId, policyDigest]
+      );
+      await seed.query(
+        `INSERT INTO public.rinovyx_deposit_contract_versions
+           (contract_version, contract_snapshot, contract_sha256, active_from)
+         VALUES ($1, $2, $3, clock_timestamp() - interval '1 day')`,
+        [contractVersion, contractSnapshot, contractDigest]
+      );
+      await seed.query(
+        `INSERT INTO public.rinovyx_store_deposit_terms_acceptances
+           (acceptance_id, tenant_id, accepted_by_user_id, contract_version,
+            contract_snapshot, contract_sha256, accepted_rate_policy_version,
+            accepted_rate_terms_digest, verified_phone_sha256, otp_event_id,
+            identity_verification_ref, identity_verified_at, phone_verified_at)
+         VALUES ($1::uuid, $2, $3::uuid, $4, $5, $6, $7, $8, $9, $10, $11,
+                 clock_timestamp() - interval '2 minutes',
+                 clock_timestamp() - interval '1 minute')`,
+        [
+          termsAcceptanceId, tenantId, sellerUserId, contractVersion,
+          contractSnapshot, contractDigest, policyVersion, policyDigest,
+          randomBytes(32).toString("hex"), `otp-${randomUUID()}`,
+          `identity-${randomUUID()}`
+        ]
+      );
+      await seed.query(
+        `INSERT INTO public.products
+           (product_id, tenant_id, name, sku, price_minor_units,
+            category_code, availability_status, stock_quantity)
+         VALUES ($1::uuid, $2, 'Timeout fixture product', $3, $4,
+                 'apparel_bags_shoes', 'active', 5)`,
+        [productId, tenantId, `sku-${randomUUID().slice(0, 8)}`, productTotalMinorUnits]
+      );
+      await seed.query("COMMIT");
+    } catch (error) {
+      await seed.query("ROLLBACK");
+      throw error;
+    } finally {
+      seed.release();
+    }
+
+    const encryptedValue = () =>
+      `v1.${"A".repeat(16)}.${"B".repeat(22)}.${randomBytes(16).toString("base64url")}`;
+    const intent = await appPool.query<{
+      result: {
+        orderId?: string;
+        depositMinorUnits?: number;
+        sellerRemainingMinorUnits?: number;
+      };
+    }>(
+      `SELECT public.rinovyx_submit_encrypted_deposit_order_intent(
+         $1::text, $2::text, $3::text, $4::text, $5::text, $6::text, $7::text,
+         $8::jsonb, $9::text, $10::text, $11::text, $12::boolean, $13::text
+       ) AS result`,
+      [
+        storeSlug, encryptedValue(), encryptedValue(), encryptedValue(), null,
+        encryptedValue(), encryptedValue(),
+        JSON.stringify([{ productId, quantity: 1 }]),
+        `timeout-order-intent:${randomUUID()}`,
+        randomBytes(32).toString("hex"), "storefront-deposit-v1", true,
+        attributionProofDigest
+      ]
+    );
+    const orderId = intent.rows[0]?.result?.orderId;
+    if (!orderId
+        || Number(intent.rows[0]?.result?.depositMinorUnits) !== depositMinorUnits
+        || Number(intent.rows[0]?.result?.sellerRemainingMinorUnits) !== productTotalMinorUnits - depositMinorUnits) {
+      throw new Error("Encrypted deposit order intent did not return the expected immutable V1 financial snapshot.");
+    }
+
+    const financialSnapshotId = randomUUID();
+    const financialSnapshot = await admin.connect();
+    try {
+      await financialSnapshot.query("BEGIN");
+      await financialSnapshot.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await financialSnapshot.query(
+        `INSERT INTO public.rinovyx_order_financial_snapshots
+           (snapshot_id, tenant_id, order_id, currency_code,
+            currency_minor_unit_exponent, merchandise_subtotal_minor_units,
+            discount_minor_units, tax_minor_units, shipping_minor_units,
+            other_charge_minor_units, payable_total_minor_units, calculation_version)
+         VALUES ($1::uuid, $2, $3::uuid, 'USD', 2, $4, 0, 0, 0, 0, $4,
+                 'legacy-subtotal-only-v1')`,
+        [financialSnapshotId, tenantId, orderId, productTotalMinorUnits]
+      );
+      await financialSnapshot.query("COMMIT");
+    } catch (error) {
+      await financialSnapshot.query("ROLLBACK");
+      throw error;
+    } finally {
+      financialSnapshot.release();
+    }
+
+    const evidence = await admin.connect();
+    try {
+      await evidence.query("BEGIN");
+      await evidence.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      if (!withoutVerifiedDeposit) {
+      await evidence.query(
+        `INSERT INTO public.rinovyx_deposit_payment_declarations
+           (declaration_id, tenant_id, order_id, idempotency_key, amount_minor_units,
+            destination_account_ref, transfer_reference)
+         VALUES ($1::uuid, $2, $3::uuid, $4, $5, $6, $7)`,
+        [
+          declarationId, tenantId, orderId, `transfer-declaration:${orderId}`,
+          depositMinorUnits, destinationAccountRef, transferReference
+        ]
+      );
+      await evidence.query(
+        `INSERT INTO public.rinovyx_deposit_ledger_events
+           (event_id, tenant_id, order_id, declaration_id, event_type, idempotency_key,
+            amount_minor_units, destination_account_ref, transfer_reference,
+            actor_type, occurred_at)
+         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'payment_reported', $5,
+                 $6, $7, $8, 'buyer', $9)`,
+        [
+          randomUUID(), tenantId, orderId, declarationId, `payment-reported:${orderId}`,
+          depositMinorUnits, destinationAccountRef, transferReference, paymentReportedAt
+        ]
+      );
+      await evidence.query(
+        `INSERT INTO public.rinovyx_deposit_ledger_events
+           (event_id, tenant_id, order_id, declaration_id, event_type, idempotency_key,
+            amount_minor_units, bank_transaction_id, bank_settled_at,
+            destination_account_ref, transfer_reference, actor_type, occurred_at)
+         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'deposit_verified', $5,
+                 $6, $7, $8, $9, $10, 'bank', $8)`,
+        [
+          randomUUID(), tenantId, orderId, declarationId, `deposit-verified:${orderId}`,
+          depositMinorUnits, `bank-txn-${orderId}`, bankSettledAt,
+          destinationAccountRef, transferReference
+        ]
+      );
+      await evidence.query(
+        `UPDATE public.orders
+            SET status = 'confirmed', confirmed_at = $3, updated_at = clock_timestamp()
+          WHERE tenant_id = $1 AND order_id = $2::uuid`,
+        [tenantId, orderId, confirmedAt]
+      );
+      await evidence.query(
+        `INSERT INTO public.rinovyx_deposit_ledger_events
+           (event_id, tenant_id, order_id, event_type, idempotency_key,
+            actor_type, actor_user_id, occurred_at)
+         VALUES ($1::uuid, $2, $3::uuid, 'seller_accepted', $4,
+                 'seller', $5::uuid, $6)`,
+        [randomUUID(), tenantId, orderId, `seller-accepted:${orderId}`, sellerUserId, sellerAcceptedAt]
+      );
+      await evidence.query(
+        `UPDATE public.orders
+            SET fulfillment_status = 'dispatched', updated_at = clock_timestamp()
+          WHERE tenant_id = $1 AND order_id = $2::uuid`,
+        [tenantId, orderId]
+      );
+      await evidence.query(
+        `INSERT INTO public.rinovyx_public_order_receipt_confirmations
+           (confirmation_id, tenant_id, order_id, token_hash, expires_at)
+         VALUES ($1::uuid, $2, $3::uuid, $4, clock_timestamp() + interval '180 days')`,
+        [randomUUID(), tenantId, orderId, tokenHash]
+      );
+      await evidence.query(
+        `INSERT INTO public.rinovyx_deposit_ledger_events
+           (event_id, tenant_id, order_id, event_type, idempotency_key,
+            actor_type, actor_user_id, occurred_at)
+         VALUES ($1::uuid, $2, $3::uuid, 'delivered', $4,
+                 'seller', $5::uuid, $6)`,
+        [randomUUID(), tenantId, orderId, `delivery-notice:${orderId}`, sellerUserId, noticeAt]
+      );
+      await evidence.query(
+        `INSERT INTO public.rinovyx_delivery_confirmation_workflows
+           (tenant_id, order_id, state, notice_at, deadline_at)
+         VALUES ($1, $2::uuid, 'awaiting_buyer', $3, $4)`,
+        [tenantId, orderId, noticeAt, deadlineAt]
+      );
+      await evidence.query(
+        `INSERT INTO public.rinovyx_delivery_confirmation_events
+           (event_id, tenant_id, order_id, event_type, actor_type,
+            actor_user_id, idempotency_key, details, occurred_at)
+         VALUES ($1::uuid, $2, $3::uuid, 'seller_notice', 'seller',
+                 $4::uuid, $5, jsonb_build_object('deadlineAt', $6::timestamptz), $7)`,
+        [randomUUID(), tenantId, orderId, sellerUserId, `seller-notice:${orderId}`, deadlineAt.toISOString(), noticeAt]
+      );
+      if (withActiveHold) {
+        await evidence.query(
+          `INSERT INTO public.rinovyx_financial_settlement_holds
+             (tenant_id, order_id, hold_code, source_ref)
+           VALUES ($1, $2::uuid, 'manual_review', $3)`,
+          [tenantId, orderId, `fixture-hold:${orderId}`]
+        );
+      }
+      } else {
+        await evidence.query(
+          `INSERT INTO public.rinovyx_public_order_receipt_confirmations
+             (confirmation_id, tenant_id, order_id, token_hash, expires_at)
+           VALUES ($1::uuid, $2, $3::uuid, $4, clock_timestamp() + interval '180 days')`,
+          [randomUUID(), tenantId, orderId, tokenHash]
+        );
+      }
+      await evidence.query("COMMIT");
+    } catch (error) {
+      await evidence.query("ROLLBACK");
+      throw error;
+    } finally {
+      evidence.release();
+    }
+
+    return { tenantId, orderId, tokenHash };
+  }
+
+  it("accepts an order-bound buyer card-transfer declaration once without treating it as bank verification", async () => {
+    const { tenantId, orderId, tokenHash } = await createEligibleFinancialOrder(3, false, true);
+    const idempotencyKey = `buyer-deposit-declaration:${randomUUID()}`;
+    const destinationAccountRef = "rinovyx-test-account";
+    const transferReference = `bank-ref-${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+
+    const submitted = await appPool.query<{ result: {
+      status: string; declarationId: string; amountMinorUnits: number;
+    } }>(
+      `SELECT public.rinovyx_submit_buyer_deposit_payment_declaration(
+         $1::bytea, $2::text, $3::text, $4::text
+       ) AS result`,
+      [tokenHash, idempotencyKey, destinationAccountRef, transferReference]
+    );
+    expect(submitted.rows[0]?.result.status).toBe("submitted");
+    expect(submitted.rows[0]?.result.amountMinorUnits).toBe(depositMinorUnits);
+    const declarationId = submitted.rows[0]!.result.declarationId;
+
+    const replay = await appPool.query<{ result: {
+      status: string; declarationId: string; amountMinorUnits: number;
+    } }>(
+      `SELECT public.rinovyx_submit_buyer_deposit_payment_declaration(
+         $1::bytea, $2::text, $3::text, $4::text
+       ) AS result`,
+      [tokenHash, idempotencyKey, destinationAccountRef, transferReference]
+    );
+    expect(replay.rows[0]?.result).toEqual({
+      status: "replayed",
+      declarationId,
+      amountMinorUnits: depositMinorUnits
+    });
+
+    const invalidCredential = await appPool.query<{ result: { status: string } }>(
+      `SELECT public.rinovyx_submit_buyer_deposit_payment_declaration(
+         $1::bytea, $2::text, $3::text, $4::text
+       ) AS result`,
+      [randomBytes(32), `buyer-deposit-invalid:${randomUUID()}`, destinationAccountRef, transferReference]
+    );
+    expect(invalidCredential.rows[0]?.result).toEqual({ status: "credential_unavailable" });
+
+    const persisted = await admin.query<{
+      declarations: string; reported: string; verified: string; amount: string;
+    }>(
+      `SELECT
+         (SELECT count(*)::text FROM public.rinovyx_deposit_payment_declarations
+           WHERE tenant_id = $1 AND order_id = $2::uuid) AS declarations,
+         (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = $1 AND order_id = $2::uuid AND event_type = 'payment_reported') AS reported,
+         (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = $1 AND order_id = $2::uuid AND event_type = 'deposit_verified') AS verified,
+         (SELECT amount_minor_units::text FROM public.rinovyx_deposit_payment_declarations
+           WHERE tenant_id = $1 AND order_id = $2::uuid AND declaration_id = $3::uuid) AS amount`,
+      [tenantId, orderId, declarationId]
+    );
+    expect(persisted.rows[0]).toEqual({
+      declarations: "1",
+      reported: "1",
+      verified: "0",
+      amount: String(depositMinorUnits)
+    });
+  }, 30_000);
+
+  it("settles the exact verified deposit after timeout with one balanced journal and one outbox event", async () => {
+    const { tenantId, orderId } = await createEligibleFinancialOrder(3);
+    const processed = await admin.query<{ processed: number }>(
+      "SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100) AS processed"
+    );
+    expect(processed.rows[0]?.processed).toBeGreaterThanOrEqual(1);
+
+    const result = await admin.query<{
+      state: string;
+      buyer_receipts: string;
+      recognized_events: string;
+      recognized_amount: string;
+      settlement_batches: string;
+      outbox_events: string;
+      debit_total: string;
+      credit_total: string;
+    }>(
+      `SELECT workflow.state,
+              (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events event
+                WHERE event.tenant_id = workflow.tenant_id AND event.order_id = workflow.order_id
+                  AND event.event_type = 'buyer_receipt_confirmed') AS buyer_receipts,
+              (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events event
+                WHERE event.tenant_id = workflow.tenant_id AND event.order_id = workflow.order_id
+                  AND event.event_type = 'platform_share_recognized') AS recognized_events,
+              (SELECT COALESCE(sum(event.amount_minor_units), 0)::text
+                 FROM public.rinovyx_deposit_ledger_events event
+                WHERE event.tenant_id = workflow.tenant_id AND event.order_id = workflow.order_id
+                  AND event.event_type = 'platform_share_recognized') AS recognized_amount,
+              (SELECT count(*)::text FROM public.rinovyx_financial_journal_batches batch
+                WHERE batch.tenant_id = workflow.tenant_id AND batch.order_id = workflow.order_id
+                  AND batch.source_operation = 'commission_settlement') AS settlement_batches,
+              (SELECT count(*)::text FROM public.rinovyx_financial_outbox outbox
+                WHERE outbox.tenant_id = workflow.tenant_id AND outbox.order_id = workflow.order_id
+                  AND outbox.event_type = 'commission_settled') AS outbox_events,
+              (SELECT COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'debit'), 0)::text
+                 FROM public.rinovyx_financial_journal_lines line
+                 JOIN public.rinovyx_financial_journal_batches batch
+                   ON batch.tenant_id = line.tenant_id AND batch.batch_id = line.batch_id
+                WHERE batch.tenant_id = workflow.tenant_id AND batch.order_id = workflow.order_id
+                  AND batch.source_operation = 'commission_settlement') AS debit_total,
+              (SELECT COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'credit'), 0)::text
+                 FROM public.rinovyx_financial_journal_lines line
+                 JOIN public.rinovyx_financial_journal_batches batch
+                   ON batch.tenant_id = line.tenant_id AND batch.batch_id = line.batch_id
+                WHERE batch.tenant_id = workflow.tenant_id AND batch.order_id = workflow.order_id
+                  AND batch.source_operation = 'commission_settlement') AS credit_total
+         FROM public.rinovyx_delivery_confirmation_workflows workflow
+        WHERE workflow.tenant_id = $1 AND workflow.order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+    expect(result.rows[0]).toEqual({
+      state: "auto_confirmed",
+      buyer_receipts: "0",
+      recognized_events: "1",
+      recognized_amount: String(depositMinorUnits),
+      settlement_batches: "1",
+      outbox_events: "1",
+      debit_total: String(depositMinorUnits),
+      credit_total: String(depositMinorUnits)
+    });
+
+    const retry = await admin.query<{ settled: boolean }>(
+      "SELECT public.rinovyx_try_settle_commission($1, $2::uuid) AS settled",
+      [tenantId, orderId]
+    );
+    expect(retry.rows[0]?.settled).toBe(true);
+    const repeated = await admin.query<{ events: string; batches: string; outbox: string }>(
+      `SELECT
+         (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = $1 AND order_id = $2::uuid AND event_type = 'platform_share_recognized') AS events,
+         (SELECT count(*)::text FROM public.rinovyx_financial_journal_batches
+           WHERE tenant_id = $1 AND order_id = $2::uuid AND source_operation = 'commission_settlement') AS batches,
+         (SELECT count(*)::text FROM public.rinovyx_financial_outbox
+           WHERE tenant_id = $1 AND order_id = $2::uuid AND event_type = 'commission_settled') AS outbox`,
+      [tenantId, orderId]
+    );
+    expect(repeated.rows[0]).toEqual({ events: "1", batches: "1", outbox: "1" });
+  }, 30_000);
+
+  it("does not settle before the deadline and does not settle after a timely buyer objection", async () => {
+    const beforeDeadline = await createEligibleFinancialOrder(1);
+    const early = await admin.query<{ settled: boolean }>(
+      "SELECT public.rinovyx_try_settle_commission($1, $2::uuid) AS settled",
+      [beforeDeadline.tenantId, beforeDeadline.orderId]
+    );
+    expect(early.rows[0]?.settled).toBe(false);
+
+    const buyerResponse = await admin.query<{ result: { status: string; replayed: boolean } }>(
+      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, 'object_delivery', $2::text) AS result",
+      [beforeDeadline.tokenHash, `buyer-objection:${randomUUID()}`]
+    );
+    expect(buyerResponse.rows[0]?.result).toEqual({ status: "objection_open", replayed: false });
+
+    const worker = await admin.query<{ processed: number }>(
+      "SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100) AS processed"
+    );
+    expect(worker.rows[0]?.processed).toBeGreaterThanOrEqual(0);
+    const blocked = await admin.query<{ state: string; cases: string; settlements: string }>(
+      `SELECT workflow.state,
+              (SELECT count(*)::text FROM public.rinovyx_public_order_cases buyer_case
+                WHERE buyer_case.tenant_id = workflow.tenant_id AND buyer_case.order_id = workflow.order_id
+                  AND buyer_case.state IN ('open','responded')) AS cases,
+              (SELECT count(*)::text FROM public.rinovyx_financial_journal_batches batch
+                WHERE batch.tenant_id = workflow.tenant_id AND batch.order_id = workflow.order_id
+                  AND batch.source_operation = 'commission_settlement') AS settlements
+         FROM public.rinovyx_delivery_confirmation_workflows workflow
+        WHERE workflow.tenant_id = $1 AND workflow.order_id = $2::uuid`,
+      [beforeDeadline.tenantId, beforeDeadline.orderId]
+    );
+    expect(blocked.rows[0]).toEqual({ state: "objection_open", cases: "1", settlements: "0" });
+  }, 30_000);
+
+  it("keeps timeout auto-confirmation operational but blocks settlement while a financial hold is active", async () => {
+    const { tenantId, orderId } = await createEligibleFinancialOrder(3, true);
+    await admin.query("SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100)");
+    const result = await admin.query<{ state: string; settlements: string; recognized: string }>(
+      `SELECT workflow.state,
+              (SELECT count(*)::text FROM public.rinovyx_financial_journal_batches batch
+                WHERE batch.tenant_id = workflow.tenant_id AND batch.order_id = workflow.order_id
+                  AND batch.source_operation = 'commission_settlement') AS settlements,
+              (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events event
+                WHERE event.tenant_id = workflow.tenant_id AND event.order_id = workflow.order_id
+                  AND event.event_type = 'platform_share_recognized') AS recognized
+         FROM public.rinovyx_delivery_confirmation_workflows workflow
+        WHERE workflow.tenant_id = $1 AND workflow.order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+    expect(result.rows[0]).toEqual({ state: "auto_confirmed", settlements: "0", recognized: "0" });
+  }, 30_000);
+
+  it("keeps the financial settlement exactly-once when a buyer response races a worker-first timeout commit", async () => {
+    const { tenantId, orderId, tokenHash } = await createEligibleFinancialOrder(3);
+    const worker = await admin.connect();
+    const observer = await admin.connect();
+    let workerTransactionOpen = false;
+    let buyerResponse: Promise<{ rows: Array<{ status: string; replayed: boolean }> }> | undefined;
+    try {
+      await worker.query("BEGIN");
+      workerTransactionOpen = true;
+      const processed = await worker.query<{ processed: number }>(
+        "SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100) AS processed"
+      );
+      expect(processed.rows[0]?.processed).toBeGreaterThanOrEqual(1);
+
+      const buyerPid = (await observer.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]!.pid;
+      buyerResponse = observer.query<{ status: string; replayed: boolean }>(
+        `SELECT result->>'status' AS status, (result->>'replayed')::boolean AS replayed
+           FROM (SELECT public.rinovyx_submit_buyer_delivery_response(
+             $1::bytea, 'object_delivery', $2
+           ) AS result) response`,
+        [tokenHash, `financial-worker-first:${randomUUID()}`]
+      );
+
+      let observedLockWait = false;
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const activity = await admin.query<{ wait_event_type: string | null }>(
+          "SELECT wait_event_type FROM pg_catalog.pg_stat_activity WHERE pid = $1",
+          [buyerPid]
+        );
+        if (activity.rows[0]?.wait_event_type === "Lock") {
+          observedLockWait = true;
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      expect(observedLockWait).toBe(true);
+      await worker.query("COMMIT");
+      workerTransactionOpen = false;
+
+      const response = await buyerResponse;
+      expect(response.rows[0]).toEqual({ status: "late_objection", replayed: false });
+
+      const final = await admin.query<{
+        workflow_state: string;
+        recognized_events: string;
+        settlement_batches: string;
+        outbox_events: string;
+        debit_total: string;
+        credit_total: string;
+        complaint_cases: string;
+      }>(
+        `SELECT workflow.state AS workflow_state,
+                (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events event
+                  WHERE event.tenant_id = workflow.tenant_id AND event.order_id = workflow.order_id
+                    AND event.event_type = 'platform_share_recognized') AS recognized_events,
+                (SELECT count(*)::text FROM public.rinovyx_financial_journal_batches batch
+                  WHERE batch.tenant_id = workflow.tenant_id AND batch.order_id = workflow.order_id
+                    AND batch.source_operation = 'commission_settlement') AS settlement_batches,
+                (SELECT count(*)::text FROM public.rinovyx_financial_outbox outbox
+                  WHERE outbox.tenant_id = workflow.tenant_id AND outbox.order_id = workflow.order_id
+                    AND outbox.event_type = 'commission_settled') AS outbox_events,
+                (SELECT COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'debit'), 0)::text
+                   FROM public.rinovyx_financial_journal_lines line
+                   JOIN public.rinovyx_financial_journal_batches batch
+                     ON batch.tenant_id = line.tenant_id AND batch.batch_id = line.batch_id
+                  WHERE batch.tenant_id = workflow.tenant_id AND batch.order_id = workflow.order_id
+                    AND batch.source_operation = 'commission_settlement') AS debit_total,
+                (SELECT COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'credit'), 0)::text
+                   FROM public.rinovyx_financial_journal_lines line
+                   JOIN public.rinovyx_financial_journal_batches batch
+                     ON batch.tenant_id = line.tenant_id AND batch.batch_id = line.batch_id
+                  WHERE batch.tenant_id = workflow.tenant_id AND batch.order_id = workflow.order_id
+                    AND batch.source_operation = 'commission_settlement') AS credit_total,
+                (SELECT count(*)::text FROM public.rinovyx_public_order_cases buyer_case
+                  WHERE buyer_case.tenant_id = workflow.tenant_id AND buyer_case.order_id = workflow.order_id
+                    AND buyer_case.case_type = 'complaint' AND buyer_case.reason_code = 'delivery_issue') AS complaint_cases
+           FROM public.rinovyx_delivery_confirmation_workflows workflow
+          WHERE workflow.tenant_id = $1 AND workflow.order_id = $2::uuid`,
+        [tenantId, orderId]
+      );
+      expect(final.rows[0]).toEqual({
+        workflow_state: "late_objection",
+        recognized_events: "1",
+        settlement_batches: "1",
+        outbox_events: "1",
+        debit_total: String(depositMinorUnits),
+        credit_total: String(depositMinorUnits),
+        complaint_cases: "1"
+      });
+    } finally {
+      if (workerTransactionOpen) await worker.query("ROLLBACK");
+      if (buyerResponse) await Promise.allSettled([buyerResponse]);
+      worker.release();
+      observer.release();
+    }
+  }, 30_000);
+
+  it("lets a buyer-first objection win before the financial timeout worker and leaves no settlement artifacts", async () => {
+    const { tenantId, orderId, tokenHash } = await createEligibleFinancialOrder(3);
+    const buyer = await admin.connect();
+    const worker = await admin.connect();
+    let buyerTransactionOpen = false;
+    try {
+      await buyer.query("BEGIN");
+      buyerTransactionOpen = true;
+      const response = await buyer.query<{ status: string; replayed: boolean }>(
+        `SELECT result->>'status' AS status, (result->>'replayed')::boolean AS replayed
+           FROM (SELECT public.rinovyx_submit_buyer_delivery_response(
+             $1::bytea, 'object_delivery', $2
+           ) AS result) response`,
+        [tokenHash, `financial-buyer-first:${randomUUID()}`]
+      );
+      expect(response.rows[0]).toEqual({ status: "late_objection", replayed: false });
+      await buyer.query("COMMIT");
+      buyerTransactionOpen = false;
+
+      await worker.query("BEGIN");
+      const processed = await worker.query<{ processed: number }>(
+        "SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100) AS processed"
+      );
+      expect(processed.rows[0]?.processed).toBeGreaterThanOrEqual(0);
+      await worker.query("COMMIT");
+
+      const final = await admin.query<{
+        workflow_state: string;
+        recognized_events: string;
+        settlement_batches: string;
+        outbox_events: string;
+        complaint_cases: string;
+      }>(
+        `SELECT workflow.state AS workflow_state,
+                (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events event
+                  WHERE event.tenant_id = workflow.tenant_id AND event.order_id = workflow.order_id
+                    AND event.event_type = 'platform_share_recognized') AS recognized_events,
+                (SELECT count(*)::text FROM public.rinovyx_financial_journal_batches batch
+                  WHERE batch.tenant_id = workflow.tenant_id AND batch.order_id = workflow.order_id
+                    AND batch.source_operation = 'commission_settlement') AS settlement_batches,
+                (SELECT count(*)::text FROM public.rinovyx_financial_outbox outbox
+                  WHERE outbox.tenant_id = workflow.tenant_id AND outbox.order_id = workflow.order_id
+                    AND outbox.event_type = 'commission_settled') AS outbox_events,
+                (SELECT count(*)::text FROM public.rinovyx_public_order_cases buyer_case
+                  WHERE buyer_case.tenant_id = workflow.tenant_id AND buyer_case.order_id = workflow.order_id
+                    AND buyer_case.case_type = 'complaint' AND buyer_case.reason_code = 'delivery_issue') AS complaint_cases
+           FROM public.rinovyx_delivery_confirmation_workflows workflow
+          WHERE workflow.tenant_id = $1 AND workflow.order_id = $2::uuid`,
+        [tenantId, orderId]
+      );
+      expect(final.rows[0]).toEqual({
+        workflow_state: "late_objection",
+        recognized_events: "0",
+        settlement_batches: "0",
+        outbox_events: "0",
+        complaint_cases: "1"
+      });
+    } finally {
+      if (buyerTransactionOpen) await buyer.query("ROLLBACK");
+      await worker.query("ROLLBACK").catch(() => undefined);
+      buyer.release();
+      worker.release();
+    }
+  }, 30_000);
+
+  it("posts a linked commission reversal and balanced refund journals after a full post-settlement refund", async () => {
+    const { tenantId, orderId } = await createEligibleFinancialOrder(3);
+    await admin.query("SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100)");
+
+    const settlement = await admin.query<{ batch_id: string }>(
+      `SELECT batch_id::text
+         FROM public.rinovyx_financial_journal_batches
+        WHERE tenant_id = $1 AND order_id = $2::uuid
+          AND source_operation = 'commission_settlement'`,
+      [tenantId, orderId]
+    );
+    expect(settlement.rows).toHaveLength(1);
+
+    const refundReference = `simulated-full-refund:${randomUUID()}`;
+    const initiate = await admin.connect();
+    try {
+      await initiate.query("BEGIN");
+      await initiate.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await initiate.query(
+        `INSERT INTO public.rinovyx_deposit_ledger_events
+           (event_id, tenant_id, order_id, event_type, idempotency_key,
+            amount_minor_units, refund_reference, actor_type, occurred_at)
+         VALUES ($1::uuid, $2, $3::uuid, 'refund_initiated', $4,
+                 $5, $6, 'admin', clock_timestamp())`,
+        [randomUUID(), tenantId, orderId, `refund-init:${orderId}`, depositMinorUnits, refundReference]
+      );
+      await initiate.query("COMMIT");
+    } catch (error) {
+      await initiate.query("ROLLBACK");
+      throw error;
+    } finally {
+      initiate.release();
+    }
+
+    const reversal = await admin.query<{
+      batch_id: string;
+      reversal_of_batch_id: string;
+      debit_total: string;
+      credit_total: string;
+    }>(
+      `SELECT batch.batch_id::text,
+              batch.reversal_of_batch_id::text,
+              COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'debit'), 0)::text AS debit_total,
+              COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'credit'), 0)::text AS credit_total
+         FROM public.rinovyx_financial_journal_batches batch
+         JOIN public.rinovyx_financial_journal_lines line
+           ON line.tenant_id = batch.tenant_id AND line.batch_id = batch.batch_id
+        WHERE batch.tenant_id = $1 AND batch.order_id = $2::uuid
+          AND batch.source_operation = 'commission_reversal'
+        GROUP BY batch.batch_id, batch.reversal_of_batch_id`,
+      [tenantId, orderId]
+    );
+    expect(reversal.rows).toEqual([{
+      batch_id: expect.stringMatching(/^[0-9a-f-]{36}$/i),
+      reversal_of_batch_id: settlement.rows[0]!.batch_id,
+      debit_total: String(depositMinorUnits),
+      credit_total: String(depositMinorUnits)
+    }]);
+
+    const complete = await admin.connect();
+    try {
+      await complete.query("BEGIN");
+      await complete.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await complete.query(
+        `INSERT INTO public.rinovyx_deposit_ledger_events
+           (event_id, tenant_id, order_id, event_type, idempotency_key,
+            amount_minor_units, refund_reference, actor_type, occurred_at)
+         VALUES ($1::uuid, $2, $3::uuid, 'refund_completed', $4,
+                 $5, $6, 'admin', clock_timestamp())`,
+        [randomUUID(), tenantId, orderId, `refund-complete:${orderId}`, depositMinorUnits, refundReference]
+      );
+      await complete.query("COMMIT");
+    } catch (error) {
+      await complete.query("ROLLBACK");
+      throw error;
+    } finally {
+      complete.release();
+    }
+
+    const batches = await admin.query<{ source_operation: string; debit_total: string; credit_total: string }>(
+      `SELECT batch.source_operation,
+              COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'debit'), 0)::text AS debit_total,
+              COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'credit'), 0)::text AS credit_total
+         FROM public.rinovyx_financial_journal_batches batch
+         JOIN public.rinovyx_financial_journal_lines line
+           ON line.tenant_id = batch.tenant_id AND line.batch_id = batch.batch_id
+        WHERE batch.tenant_id = $1 AND batch.order_id = $2::uuid
+        GROUP BY batch.source_operation
+        ORDER BY batch.source_operation`,
+      [tenantId, orderId]
+    );
+    expect(batches.rows).toEqual([
+      { source_operation: "commission_reversal", debit_total: String(depositMinorUnits), credit_total: String(depositMinorUnits) },
+      { source_operation: "commission_settlement", debit_total: String(depositMinorUnits), credit_total: String(depositMinorUnits) },
+      { source_operation: "deposit_received", debit_total: String(depositMinorUnits), credit_total: String(depositMinorUnits) },
+      { source_operation: "refund_completed", debit_total: String(depositMinorUnits), credit_total: String(depositMinorUnits) }
+    ]);
+  }, 30_000);
+
+  it("rejects a partial refund after commission settlement without creating a reversal journal", async () => {
+    const { tenantId, orderId } = await createEligibleFinancialOrder(3);
+    await admin.query("SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100)");
+
+    const refund = await admin.connect();
+    try {
+      await refund.query("BEGIN");
+      await refund.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await expect(refund.query(
+        `INSERT INTO public.rinovyx_deposit_ledger_events
+           (event_id, tenant_id, order_id, event_type, idempotency_key,
+            amount_minor_units, refund_reference, actor_type, occurred_at)
+         VALUES ($1::uuid, $2, $3::uuid, 'refund_initiated', $4,
+                 $5, $6, 'admin', clock_timestamp())`,
+        [randomUUID(), tenantId, orderId, `refund-partial:${orderId}`, depositMinorUnits - 1,
+         `simulated-partial-refund:${randomUUID()}`]
+      )).rejects.toThrow(/full deposit|full-deposit/i);
+      await refund.query("ROLLBACK");
+    } finally {
+      refund.release();
+    }
+
+    const state = await admin.query<{ reversals: string; refunds: string }>(
+      `SELECT
+         (SELECT count(*)::text FROM public.rinovyx_financial_journal_batches
+           WHERE tenant_id = $1 AND order_id = $2::uuid
+             AND source_operation = 'commission_reversal') AS reversals,
+         (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = $1 AND order_id = $2::uuid
+             AND event_type = 'refund_initiated') AS refunds`,
+      [tenantId, orderId]
+    );
+    expect(state.rows[0]).toEqual({ reversals: "0", refunds: "0" });
+  }, 30_000);
+
+});

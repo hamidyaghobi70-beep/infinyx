@@ -1,0 +1,122 @@
+name: RINOVYX PostgreSQL 17 Migration Rehearsal
+
+on:
+  push:
+    branches:
+      - integration/rinovyx-v1-staged-assembly-20261220
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rinovyx-postgresql-17-migration-rehearsal
+  cancel-in-progress: false
+
+jobs:
+  migration-rehearsal:
+    name: Apply and verify migrations on disposable PostgreSQL 17
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: rinovyx_migration_rehearsal
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d rinovyx_migration_rehearsal"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rinovyx_migration_rehearsal
+      DATABASE_SSL: disable
+      NODE_ENV: test
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Validate migration sources
+        run: npm run db:migrate:check
+
+      - name: Provision least-privilege application role
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+          const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+          try {
+            await pool.query(
+              "CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE"
+            );
+            const result = await pool.query(
+              "SELECT rolsuper, rolbypassrls, rolcanlogin FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app'"
+            );
+            const role = result.rows[0];
+            if (!role || role.rolsuper || role.rolbypassrls || role.rolcanlogin) {
+              throw new Error('infinyx_app does not satisfy the required least-privilege attributes.');
+            }
+            console.log('Verified least-privilege infinyx_app role.');
+          } finally {
+            await pool.end();
+          }
+          NODE
+
+      - name: Apply the complete migration chain
+        run: npm run db:migrate:up
+
+      - name: Verify exact ordered migration ledger and rerun idempotency
+        run: |
+          node --input-type=module <<'NODE'
+          import { readdirSync } from 'node:fs';
+          import { spawnSync } from 'node:child_process';
+          import { Pool } from 'pg';
+
+          const expected = readdirSync('migrations')
+            .filter((name) => /^[0-9]{3}_[a-z0-9_]+[.]cjs$/i.test(name))
+            .map((name) => name.slice(0, -4))
+            .sort();
+
+          if (expected.length !== 127 || new Set(expected).size !== expected.length) {
+            throw new Error(`Expected 127 uniquely numbered migration sources; found ${expected.length}.`);
+          }
+
+          const readLedger = async () => {
+            const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+            try {
+              const result = await pool.query('SELECT name FROM public.pgmigrations ORDER BY id');
+              return result.rows.map((row) => row.name);
+            } finally {
+              await pool.end();
+            }
+          };
+
+          const firstRun = await readLedger();
+          if (JSON.stringify(firstRun) !== JSON.stringify(expected)) {
+            const mismatch = expected.findIndex((name, index) => firstRun[index] !== name);
+            throw new Error(`Ordered migration ledger mismatch at index ${mismatch}; expected ${expected.length}, found ${firstRun.length}.`);
+          }
+
+          const rerun = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm',
+            ['run', 'db:migrate:up'], { env: process.env, stdio: 'inherit' });
+          if (rerun.error) throw rerun.error;
+          if (rerun.status !== 0) throw new Error(`Migration rerun failed with exit code ${rerun.status}.`);
+
+          const secondRun = await readLedger();
+          if (JSON.stringify(secondRun) !== JSON.stringify(firstRun)) {
+            throw new Error('A second migration run changed the ordered migration ledger.');
+          }
+          console.log(`Verified all ${firstRun.length} migrations on PostgreSQL 17; rerun was a no-op.`);
+          NODE

@@ -1,4 +1,4 @@
-name: Security regex tests
+name: Authenticated principal security tests
 
 on:
   pull_request:
@@ -6,25 +6,26 @@ on:
       - main
     paths:
       - "src/core/authenticated-principal.ts"
-      - "tests/security/authenticated-principal-regex.test.mjs"
+      - "test/security/authenticated-principal.test.ts"
       - ".github/workflows/security-regex-tests.yml"
 
 permissions:
   contents: read
 
 jobs:
-  security-regex-tests:
-    name: Node.js security regex tests
+  authenticated-principal-security:
+    name: Authenticated principal security tests
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Check out pull request
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-
-      - name: Set up Node.js 22.16.0
+      - name: Set up Node.js 22
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: 22.16.0
-
-      - name: Run security regex tests
-        run: node --test tests/security/authenticated-principal-regex.test.mjs
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run authenticated principal security tests
+        run: npx vitest run test/security/authenticated-principal.test.ts

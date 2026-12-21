@@ -1,0 +1,102 @@
+/* RINOVYX V1 — unified electric neon identity.
+   Blue and turquoise are intentionally separate colors. */
+:root{
+  --rvx-electric-purple:#914cff;
+  --rvx-electric-red:#ff3f68;
+  --rvx-electric-magenta:#df42ef;
+  --rvx-electric-blue:#3478ff;
+  --rvx-electric-turquoise:#20e5df;
+  --rvx-neon-purple:rgba(145,76,255,.34);
+  --rvx-neon-red:rgba(255,63,104,.28);
+  --rvx-neon-magenta:rgba(223,66,239,.28);
+  --rvx-neon-blue:rgba(52,120,255,.30);
+  --rvx-neon-turquoise:rgba(32,229,223,.28);
+}
+/* Seller panel */
+body:has(.layout){
+  background:
+    radial-gradient(ellipse at 92% 0%,var(--rvx-neon-purple),transparent 34%),
+    radial-gradient(ellipse at 6% 26%,var(--rvx-neon-blue),transparent 30%),
+    radial-gradient(ellipse at 84% 82%,var(--rvx-neon-magenta),transparent 34%),
+    radial-gradient(ellipse at 22% 100%,var(--rvx-neon-turquoise),transparent 30%),
+    #10082c!important;
+}
+.layout .sidebar{
+  background:linear-gradient(180deg,rgba(25,10,59,.98),rgba(8,17,49,.98))!important;
+  border-color:rgba(145,76,255,.38)!important;
+  box-shadow:0 0 28px rgba(52,120,255,.10);
+}
+.layout .nav a.active{
+  background:linear-gradient(100deg,rgba(145,76,255,.30),rgba(223,66,239,.17),rgba(52,120,255,.13))!important;
+  box-shadow:inset -3px 0 var(--rvx-electric-magenta),0 0 18px var(--rvx-neon-purple)!important;
+}
+.layout .nav-icon,.layout .seller-nav-group-title{color:var(--rvx-electric-turquoise)!important}
+.layout .panel,.layout .stat{
+  border-color:rgba(145,76,255,.32)!important;
+  box-shadow:0 10px 30px rgba(4,0,28,.28),0 0 18px rgba(52,120,255,.08)!important;
+}
+.layout .panel:nth-of-type(4n+2),.layout .stat:nth-child(4n+2){border-top-color:rgba(255,63,104,.62)!important}
+.layout .panel:nth-of-type(4n+3),.layout .stat:nth-child(4n+3){border-top-color:rgba(223,66,239,.62)!important}
+.layout .panel:nth-of-type(4n),.layout .stat:nth-child(4n){border-top-color:rgba(52,120,255,.68)!important}
+.layout .action-button,.layout .seller-product-save{
+  background:linear-gradient(110deg,var(--rvx-electric-purple),var(--rvx-electric-magenta) 48%,var(--rvx-electric-blue) 78%,var(--rvx-electric-turquoise))!important;
+  box-shadow:0 0 18px var(--rvx-neon-purple),0 0 24px rgba(52,120,255,.14)!important;
+}
+.layout input:focus,.layout select:focus,.layout textarea:focus,
+.layout button:focus-visible,.layout a:focus-visible{
+  outline-color:var(--rvx-electric-turquoise)!important;
+  box-shadow:0 0 0 3px rgba(32,229,223,.16),0 0 16px var(--rvx-neon-blue)!important;
+}
+/* Public marketplace — colourful neighbourhood bazaar, not a software dashboard. */
+body.marketplace-page{
+  background:
+    radial-gradient(circle at 8% 12%,rgba(255,211,78,.42),transparent 24%),
+    radial-gradient(circle at 95% 18%,rgba(233,76,168,.30),transparent 24%),
+    linear-gradient(180deg,#fff9ed,#fffdf8 48%,#fff5e8)!important;
+  color:#30213b!important;
+}
+body.marketplace-page .top{background:rgba(255,250,240,.93)!important;border-bottom:2px solid #f1dfc8!important;box-shadow:0 5px 20px rgba(89,58,27,.08)!important}
+body.marketplace-page .brand img{box-shadow:0 4px 12px rgba(116,56,213,.20)!important}
+body.marketplace-page .brand b{color:#42245f!important}
+body.marketplace-page .brand small{color:#9a668e!important}
+body.marketplace-page .seller,
+body.marketplace-page .primary,
+body.marketplace-page .category-chip.selected{
+  background:linear-gradient(110deg,#7438d5,#e94ca8)!important;
+  border-color:rgba(255,255,255,.7)!important;color:#fff!important;
+  box-shadow:0 6px 16px rgba(179,76,174,.22)!important;
+}
+body.marketplace-page .hero h1 em{color:#e34c68!important;text-shadow:2px 3px 0 rgba(255,211,78,.4)!important}
+body.marketplace-page .search input:focus{border-color:#16bfc5!important;box-shadow:0 0 0 3px rgba(22,191,197,.16)!important}
+body.marketplace-page .category-chip,
+body.marketplace-page .product,
+body.marketplace-page .shop,
+body.marketplace-page .strip,
+body.marketplace-page .rina,
+body.marketplace-page .buyer-assistant{
+  border-color:rgba(116,56,213,.16)!important;
+  box-shadow:0 8px 26px rgba(89,58,27,.10)!important;
+}
+body.marketplace-page .category-chip:nth-child(5n+1){border-top:4px solid #7438d5!important}
+body.marketplace-page .category-chip:nth-child(5n+2){border-top:4px solid #ef4c4c!important}
+body.marketplace-page .category-chip:nth-child(5n+3){border-top:4px solid #e94ca8!important}
+body.marketplace-page .category-chip:nth-child(5n+4){border-top:4px solid #347de5!important}
+body.marketplace-page .category-chip:nth-child(5n){border-top:4px solid #16bfc5!important}
+body.marketplace-page .more,
+body.marketplace-page .nav a:hover{color:#347de5!important}
+body.marketplace-page .price b{color:#d8465f!important;text-shadow:none!important}
+@media(prefers-reduced-motion:no-preference){
+  body.marketplace-page .product:hover,
+  body.marketplace-page .category-chip:hover,
+  body.marketplace-page .shop:hover{box-shadow:0 12px 30px rgba(89,58,27,.15)!important}
+}
+
+body.marketplace-page .category-chip{transition:transform .16s,box-shadow .16s;border-width:1px 1px 3px!important}
+body.marketplace-page .category-chip:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(80,48,98,.12)!important}
+body.marketplace-page .category-chip.selected{border-bottom-color:#ffd34e!important}
+body.marketplace-page .products .product:nth-child(4n+1){border-bottom:4px solid #ef4c4c!important}
+body.marketplace-page .products .product:nth-child(4n+2){border-bottom:4px solid #347de5!important}
+body.marketplace-page .products .product:nth-child(4n+3){border-bottom:4px solid #7438d5!important}
+body.marketplace-page .products .product:nth-child(4n){border-bottom:4px solid #62b96c!important}
+body.marketplace-page .buyer-chat-status{color:#715f72!important}
+body.marketplace-page #marketplace-status{color:#715f72!important}

@@ -1,0 +1,133 @@
+# RINOVYX V1 — Founder-approved product, category, assistant and money-flow contract
+
+**Decision date:** 2026-12-20  
+**Status:** Founder-approved product direction; engineering implementation and legal/banking acceptance remain in progress.  
+**Repository:** `hamidyaghobi70-beep/infinyx`
+
+This document consolidates the founder's latest V1 decisions and supersedes conflicting draft scope statements. It does not authorize a production migration, live payment activation, merge, release or deployment.
+
+## 1. V1 product categories
+
+V1 exposes exactly these eight top-level product categories:
+
+| Code | Persian label | Included examples |
+|---|---|---|
+| `apparel_bags_shoes` | پوشاک، کیف و کفش | Apparel, bags, shoes and clothing accessories |
+| `jewelry_accessories` | زیورآلات و اکسسوری | Jewellery, costume jewellery, watches, glasses and personal accessories |
+| `home_kitchen_decor` | خانه، آشپزخانه و دکوراسیون | Household goods, kitchenware, home décor and practical home products |
+| `handicrafts_art` | صنایع‌دستی و محصولات هنری | Handmade, resin, pottery, woodwork, knitting, paintings and craft products |
+| `beauty_personal_care` | زیبایی و مراقبت شخصی | Cosmetics and personal-care products that meet applicable rules |
+| `food_grocery` | خوراکی و محصولات غذایی | Permitted packaged food, homemade food, sweets, cakes and dry goods |
+| `toys_children` | کودک، اسباب‌بازی و سرگرمی | Toys, educational games and eligible child products |
+| `books_stationery` | کتاب، نوشت‌افزار و لوازم تحریر | Books, notebooks, planners, stationery and art supplies |
+
+Do not expose additional top-level categories in V1. Category-specific subcategories may be added later without changing the commission rate. Restricted, high-risk, regulated or operationally unsuitable goods remain blocked according to applicable policy and law. Category admission does not imply legal approval of every item.
+
+## 2. One commission rate
+
+- The commission rate is **7% (700 basis points)** for every product, seller and one of the eight categories.
+- There are no category-specific exceptions or variable rates in V1.
+- Sales attribution window: **30 days** from a valid, auditable RINOVYX attribution event. A view or impression alone is not proof of a purchase and must not independently trigger commission attribution. The attribution evidence and timestamp must be recorded server-side; this rule does not change the flat 7% rate.
+- The rate and applicable policy version must be calculated server-side and snapshotted immutably on each order.
+- A future rate change requires a new explicit founder decision, a new policy version and prospective seller-term acceptance. It must not rewrite historical orders.
+
+## 3. Buyer deposit and seller commission settlement
+
+The operative V1 model is a **buyer-paid 7% deposit that settles the seller's 7% commission after successful delivery**. It is not a separately charged buyer service fee.
+
+1. When the buyer presses the purchase button, the server creates an order intent and calculates a deposit equal to 7% of the eligible merchandise subtotal.
+2. The buyer must pay that deposit manually to the designated RINOVYX collection account and submit the transfer reference. The order remains unpaid/pending until an authorized RINOVYX admin independently checks the receiving account and records an audited manual approval. A buyer declaration or receipt is not proof of payment. Provider-backed bank observation is reserved for a future version.
+3. Until the order is successfully delivered and the success condition is met, the received deposit is a refundable liability owed by RINOVYX to the buyer. It is not recognized as earned revenue and must not be used as operating cash.
+4. The seller's accepted agreement sets the seller commission at 7%. On successful completion, the buyer deposit is applied as settlement of that seller commission. RINOVYX must not charge the seller a second 7% commission for the same order.
+5. The remaining 93% of the merchandise amount is settled directly between buyer and seller, outside RINOVYX's custody, subject to the seller's disclosed payment and fulfilment terms.
+6. If the order is rejected, cancelled, not fulfilled, or otherwise unsuccessful under the agreed terms, the deposit is fully refundable and no commission is earned. Partial delivery, partial return, complaints, chargebacks and statutory withdrawal rights require explicit versioned rules before activation; do not infer a pro-rata result.
+7. Deposit collection, seller acceptance, delivery notice, buyer response, dispute/return status, commission settlement and refund execution are separate state dimensions and immutable ledger events. A seller's delivery notice starts the response window but does not release the deposit immediately; if no buyer objection is recorded by the two-hour deadline, the approved timeout rule below permits commission settlement.
+8. All money calculations use integer minor units, deterministic rounding and immutable order snapshots. Retries must be idempotent. Unknown bank outcomes must not cause duplicate payment requests or duplicate orders.
+
+### Delivery notice, immediate handoff and two-hour settlement window — founder decision
+
+- The seller records a delivery notice at the time the goods are handed to the buyer. This persisted server-side notice timestamp starts the two-hour response window.
+- The buyer is expected to inspect the goods at handoff and immediately record either receipt/satisfaction or an objection. The seller receives the remaining 93% directly from the buyer at handoff; RINOVYX does not hold or settle that remainder.
+- An explicit buyer confirmation can complete the ordinary delivery workflow and permit settlement of the 7% deposit as the seller's 7% commission, subject to all other financial controls.
+- A buyer objection recorded within the two-hour window pauses deposit settlement and routes the order to the dispute process.
+- **If the buyer records neither confirmation nor objection within two hours of the valid seller delivery notice, the system automatically closes the ordinary response window and applies the 7% deposit to the seller's 7% commission for RINOVYX.** The seller and RINOVYX must not wait indefinitely for a buyer response. The timeout must be computed server-side from the persisted notice timestamp; client clocks are not authoritative.
+- The timeout is a narrowly defined operational and contractual settlement rule. It is not evidence that the buyer actually inspected or received the goods, and it does not waive statutory withdrawal, return, warranty, chargeback or consumer-protection rights. A legally valid later claim must have an accessible handling path and, where required, a funded refund/reversal process.
+- A timely objection, cancellation, failed/invalid delivery notice, or other qualifying hold must prevent timeout settlement. The deadline worker and buyer-response path must serialize on the order and be idempotent so a response racing the deadline cannot both settle and open an objection.
+- Delivery notice, buyer response, timeout settlement, dispute/return status, commission settlement and any refund/reversal must be separately recorded as auditable, immutable events.
+- The remaining 93% is paid directly by the buyer to the seller at handoff. A buyer's direct-payment assertion is not independent bank verification; RINOVYX must not claim to verify that off-platform payment unless a trusted provider actually confirms it.
+- This two-hour ordinary workflow does not shorten, waive or replace statutory consumer rights. Partial delivery, partial return, chargeback and post-settlement reversal rules must be explicitly implemented and legally reviewed before live-money activation.
+
+**Founder clarification — 2026-12-20 (supersedes the prior explicit-confirmation-only settlement rule):** The seller receives the remaining 93% directly from the buyer at handoff. The buyer should record satisfaction or objection at that moment. If the buyer records neither within two hours after the seller's valid delivery notice, RINOVYX automatically applies the held 7% deposit to the seller's 7% commission. The seller and RINOVYX do not wait indefinitely. Timely objections block settlement. Statutory consumer rights remain independent and must be supported by a lawful post-settlement remedy; silence does not erase those rights.
+
+### Sales attribution window
+
+- The RINOVYX attribution window is **30 days** from a valid, server-recorded and auditable attribution event.
+- A view or impression alone is not proof of acquisition, a completed sale or commission eligibility.
+- Attribution evidence and order/payment/delivery evidence are separate: an attribution event does not prove that money was paid or that an order was successfully delivered.
+- The 30-day window does not change the flat 7% rate or the buyer-deposit/commission settlement sequence.
+- **Open implementation discrepancy (Issue #340):** the 30-day attribution eligibility window is distinct from the current 30-minute, single-use proof-token TTL. The current order-intent route requires proof for every order; the qualifying attribution event and behavior for missing/invalid proof remain unresolved. Do not silently shorten the 30-day policy to 30 minutes or weaken order authorization without an explicit decision.
+
+The V1 commission basis is the product price stored in the immutable order snapshot; the V1 product form has no separate list-price/discount field. Shipping and separately stated tax are excluded from the merchandise basis. The current policy text is versioned as `rinovyx-flat-7-percent-eight-categories-v1`. If discount functionality or a different basis is introduced later, it requires a new policy version and seller acceptance.
+
+## 4. Three mandatory V1 assistants
+
+All three assistants are required product capabilities in V1. None may be removed, merged into another, or described as deferred.
+
+### Seller assistant
+- Available only to the authenticated seller in that seller's tenant context.
+- Guides store, product, inventory, order and seller-panel workflows.
+- Can prepare changes, but sensitive changes require validated backend commands and explicit seller confirmation.
+- Cannot bypass tenant permissions, audit, business rules or financial controls.
+- **Current implementation boundary:** PR #337 currently exposes read-only seller store-profile/catalogue tools. Seller-side write commands, inventory mutations and order actions are not claimed as implemented; they require separately authorized backend commands, explicit seller confirmation and regression tests.
+
+### Buyer assistant
+- Available in the public marketplace.
+- Uses only published catalogue and other explicitly public information.
+- Helps buyers discover, understand and compare products and guide them through the purchase flow.
+- Must not expose private seller data, another buyer's information, internal notes or unverified order/payment/delivery states.
+
+### Marketing assistant (Rina)
+- Helps sellers improve product titles/descriptions and prepare product-focused, share-ready marketing copy using verified catalogue information.
+- The seller's product and store remain visually and verbally primary; RINOVYX branding remains secondary.
+- No automatic social publishing, unsolicited promotional messaging, paid ads or autonomous campaign execution in V1.
+
+The three assistants may share one provider adapter, runtime, model configuration and cost-control gateway, but each must have a distinct role, authorized context, narrowly scoped tools, tenant/privacy boundary, quota accounting and regression tests. No assistant may independently approve payments, refunds, commission recognition or other financial state transitions.
+
+## 5. V1 implementation boundaries
+
+- Persian-only user experience and right-to-left layout.
+- Keep the existing approved RINOVYX brand/logo assets; do not replace them with demo artwork.
+- Keep the initial seller catalogue limit at 50 products, with a reviewed path up to 100 for eligible stores; do not silently make catalogues unlimited.
+- Keep AI usage bounded and cost-accounted. Seller assistant and Rina currently share the conversation usage class; the anonymous buyer assistant currently has a request-rate limit but not a durable token-cost reservation. Do not enable a paid or remote provider in production until each assistant has its own budget reservation and cost reconciliation.
+- **V1 operating model:** routine marketing, buyer/seller guidance and normal order workflows should be handled by the three assistants plus deterministic backend workflows, without routine human marketers, support agents, order/receipt reviewers or payment/settlement operators. Human founder/admin oversight remains necessary for exceptional disputes, security, fraud, legal/compliance and governance. No LLM may approve payments, refunds, delivery, revenue recognition or settlement.
+- Do not activate real-money checkout until buyer ownership, seller agreement acceptance, the V1 manual deposit-review path, refund execution, reconciliation, legal/accounting review and end-to-end staging tests pass.
+- **Additional checkout hold (Issue #339):** the current public UI discloses seller phone/address after acceptance, contains a fixed 72-hour delivery promise and defaults shipping cost to the buyer. Seller phone/address disclosure conflicts with the founder's earlier intermediary/anti-bypass direction; the safe default is no direct seller contact disclosure unless the founder explicitly overrides it. None of these UI defaults are approved terms. Do not activate public checkout until contact-sharing scope, seller-declared delivery terms, shipping allocation and valid fulfilment evidence are explicitly decided, legally reviewed and reflected consistently in UI/contracts/tests.
+- Do not run a production migration, merge, release or deploy as part of this implementation branch without the required explicit approval.
+
+## 6. Conflict-resolution rule
+
+This contract supersedes any draft that:
+- describes V1 as having only one assistant;
+- marks the buyer or seller assistant as deferred;
+- describes the buyer's 7% payment as a non-refundable buyer service fee;
+- says the buyer's 7% payment is not a deposit or cannot be refunded before successful delivery;
+- defines variable category commission rates or more than the eight approved V1 top-level categories.
+
+Historical migrations and immutable financial records must not be edited or deleted to make documentation appear consistent. Resolve persisted-schema differences with a reviewed forward migration and compatibility tests.
+
+
+## 7. Founder override — V1 manual payment only (2026-12-21)
+
+**This section is the controlling payment decision for RINOVYX V1. It supersedes every earlier sentence in this document or another V1 draft that requires a bank feed, trusted bank/provider observation, automatic bank verification, bank API, payment gateway, PSP, or automated transfer. Do not ask the founder to decide this again unless the founder explicitly reopens it.**
+
+- V1 has **no payment gateway, PSP checkout, bank API, bank feed, open-banking connection, automated transaction verification, automated payout, or automated refund transfer**.
+- V1 uses manual direct transfers only. The buyer pays the 7% deposit to RINOVYX's designated card number or IBAN (Sheba), and pays the remaining 93% directly to the seller using the seller's disclosed card number or IBAN (or cash at handoff if that seller-selected method is supported).
+- The buyer submits a payment declaration and reference/evidence through the product flow. A declaration, reference number, or uploaded receipt is **not** proof of payment by itself.
+- An authorized RINOVYX admin manually checks the payment using the available evidence and the recipient's own banking records outside the product, then records an audited approve/reject decision in the platform. The platform must not imply that a bank connection or automatic verification occurred.
+- Until the admin approves the 7% deposit, the order remains unpaid/pending and must not proceed as a paid order. Duplicate declarations and admin retries must be idempotent and auditable.
+- The platform records payment declarations, manual review decisions, timestamps, reviewer identity, amounts, masked destination identifiers and references. Never store banking passwords, one-time codes, or unnecessary full payer card data.
+- Seller's 93% is a direct buyer-to-seller payment outside RINOVYX custody. RINOVYX does not collect, hold, route, verify automatically, or pay out that 93%.
+- The existing 7% commission/deposit, refund liability, two-hour buyer response and consumer-rights rules remain subject to their approved business/legal terms; this override changes the **payment execution and verification method only**, not the agreed money split or consumer rights.
+- Any later introduction of a gateway, PSP, bank integration, bank feed, or automated payment/refund capability requires a new explicit founder decision and a separately reviewed release plan. It is not part of V1.
+
+**Implementation note:** Existing schema/events named deposit_verified may remain as the internal result of an authorized manual admin review; their semantics must be documented as *manually reviewed and approved*, not bank-observed or provider-verified. Remove or revise code/docs that require bank_transaction_id, bank_settled_at, or trusted bank actor semantics where those requirements incorrectly block this manual V1 workflow. Preserve immutable history; use reviewed forward migrations for schema changes.

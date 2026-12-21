@@ -1,0 +1,67 @@
+# RINA — Customer Acquisition & Sales Agent (Deferred Scope)
+
+> **RM10 V1 scope status (2026-12-18): DEFERRED.** This document describes a possible later customer-acquisition subsystem, not a launch requirement for the 10-store pilot. Do not implement live lead discovery, scheduled prospect ingestion, prospect outreach or per-lead attribution as part of the current V1 delivery. The current branch's lead-scoring/coordinator/review-queue code is scaffolding only and must not be presented as an available seller feature. Prioritize the core seller storefront, catalogue, order/payment-evidence journey and the bounded Rina marketing assistant.
+
+## Product objective
+
+Rina is the evidence-led customer-acquisition agent for each seller. Its north-star outcome is qualified buyer conversations and attributable paid orders, not generated copy or message volume. No implementation can guarantee a sale; Rina must measure each stage and report uncertainty honestly.
+
+## Required operating loop
+
+1. Understand the seller: business model, four RM10 categories, catalog, availability, fulfilment capability, service area, constraints and verified claims.
+2. Identify demand through approved public sources and seller-authorized channels.
+3. Qualify: match intent to category and fulfilment ability; score freshness, fit and evidence; deduplicate; retain source URL and observation time.
+4. Recommend: rank opportunities, explain relevance and uncertainty, and propose the least intrusive next action.
+5. Prepare conversion assets: product-specific answer, channel-specific content, landing/storefront link and seller-reviewed reply draft using verified catalog facts.
+6. Convert with consent. RM10 V1 does not send automatic messages or publish social content.
+7. Measure: distinguish discovered lead, seller-reviewed lead, contacted lead, reply, qualified conversation, order, seller-reported payment, independently verified payment, refund and commission. Never infer a sale from views or clicks.
+8. Learn only from reliable, tenant-scoped outcome evidence.
+
+## Source connector contract
+
+Every platform adapter must declare source, enabled/authorized state, supported discovery methods, business-use permission, rate limits, freshness, pagination and deletion behavior. Results must be normalized to the lead-signal schema and include a public permalink and observation timestamp. Tenant identity and credentials are injected server-side and never accepted from model arguments.
+
+## Platform coverage policy
+
+- Instagram/Facebook: approved Meta Graph API capabilities and permissions only. No unrestricted public keyword search or personal-account crawling.
+- TikTok: approved commercial API permissions only; research-only access is not a commercial lead-generation shortcut.
+- LinkedIn: approved partner/API capabilities only; no member-profile scraping.
+- Telegram: only channels/groups where the bot or authorized integration is permitted; no private-group crawling or member enumeration.
+- Web: permitted public pages, published feeds and approved search providers with source attribution, terms review and bounded fetch limits.
+- Seller referrals and inbound enquiries: prioritize as first-party, permissioned signals.
+
+## Safety and quality gates
+
+- No private messages, private groups, hidden profile fields, sensitive traits or unauthorized personal contact data.
+- No bypassing login, CAPTCHA, rate limits, paywalls or platform controls; no proxy rotation.
+- No automated outreach or publishing in RM10 V1.
+- No invented stock, price, discount, guarantees, reviews, customer identity or buying intent.
+- Explainable lead scores; source, timestamp and reasons accompany every candidate.
+- Tenant isolation, retention limits, expiry and append-only review audit events.
+- AI/provider costs are bounded by quota reservation, usage settlement, source limits and budget policy.
+
+## Implemented in the current branch
+
+- Multi-turn Persian conversation runtime with bounded history, model turns, tool calls, timeout and response size.
+- Tenant/user-scoped PostgreSQL conversation persistence (migration 101).
+- Tenant-bound profile and catalog reads; strict model tool allowlist.
+- Evidence-based marketing plan and product-specific channel draft tools. Draft only; no external publication.
+- Explainable lead qualification with runtime schema checks, canonical URL deduplication, freshness and fulfilment scoring.
+- Provider-neutral multi-source discovery coordinator with adapter limits, timeout, source identity checks and partial-source reporting.
+- Durable PostgreSQL lead review queue (migration 102), tenant/user RLS, 30-day expiry, deduplication, review-state transitions and append-only review events.
+- Seller API: `GET /marketing/agent/leads` and `POST /marketing/agent/leads/:leadId/review`. Approval records seller review only; it does not authorize outreach, publish content or contact anyone.
+- Campaign performance reporting already exists for registered campaigns and recorded orders, but it does not yet prove that a lead discovered by Rina caused a specific order.
+
+## Remaining blockers before full agent readiness
+
+1. **Live source adapters:** no approved live Instagram, Facebook, TikTok, LinkedIn, Telegram or web-search adapter is connected. This requires the relevant provider app, permissions and credentials.
+2. **Ingestion wiring:** the discovery coordinator and durable queue exist, but no production scheduler/worker currently calls approved adapters and ingests their results. No live prospect search has been performed.
+3. **Seller evidence model:** fulfilment/service-area and offer evidence need a complete, verified source before Rina can rank every lead with seller-specific confidence.
+4. **Outcome attribution:** link a reviewed lead to seller-approved contact, reply, order, direct seller payment attestation, refunds and net commission. Existing campaign analytics is not equivalent to per-lead conversion attribution.
+5. **Lifecycle operations:** scheduled expiry/deletion, source withdrawal handling, adapter health, rate-limit telemetry and operational alerts.
+6. **Verification:** apply migration 102 in the target test environment; run unit, PostgreSQL RLS/integration, complete CI and authenticated browser E2E; test actual model tool calls through the application.
+7. **Provider budget:** configure accurate model pricing and bounded daily/monthly budgets in the durable AI usage policy before enabling conversations.
+
+## Release rule
+
+Rina is not a live autonomous prospecting agent until at least one approved source adapter is connected, ingestion is scheduled, leads persist with evidence and seller review, per-lead paid-order outcomes can be measured, and the full security/CI/E2E gates pass. RM10 V1 still forbids automated cold messages, social publishing and paid promotion.

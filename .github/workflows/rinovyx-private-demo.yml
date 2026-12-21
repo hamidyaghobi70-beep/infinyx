@@ -1,0 +1,53 @@
+name: RINOVYX Private Demo Verification
+
+on:
+  push:
+    branches:
+      - feature/rinovyx-private-demo-panel-v0-1
+    paths:
+      - "public/demo.html"
+      - "src/api/app.ts"
+      - "test/api/app.test.ts"
+      - ".github/workflows/rinovyx-private-demo.yml"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rinovyx-private-demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout isolated demo branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: TypeScript typecheck
+        run: npm run typecheck
+      - name: Compile
+        run: npm run build
+      - name: Verify HTTP routes including private demo
+        run: npx vitest run test/api/app.test.ts
+      - name: Verify complete unit and API suite
+        run: npm test
+      - name: Record non-production boundary
+        if: always()
+        run: |
+          {
+            echo "### RINOVYX private demo verification"
+            echo "- Branch: ${GITHUB_REF_NAME}"
+            echo "- Commit: ${GITHUB_SHA}"
+            echo "- Demo data is in-memory only; no API writes, external services, payment, deployment or production database."
+          } >> "$GITHUB_STEP_SUMMARY"
