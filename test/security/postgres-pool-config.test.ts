@@ -268,6 +268,29 @@ describe("buildPostgresPoolConfig", () => {
     ).toThrow(PostgresConfigurationError);
     expect(() =>
       buildPostgresPoolConfig({
+        DATABASE_URL: "postgresql://infinyx_app:secret@db:5432/infinyx",
+        DATABASE_SSL: "disable",
+        NODE_ENV: "development",
+        RINOVYX_DEPLOYMENT_ENV: "local-container"
+      }).ssl
+    ).toBe(false);
+    expect(() =>
+      buildPostgresPoolConfig({
+        DATABASE_URL: "postgresql://infinyx_app:secret@db:5432/infinyx",
+        DATABASE_SSL: "disable",
+        NODE_ENV: "development"
+      })
+    ).toThrow(PostgresConfigurationError);
+    expect(() =>
+      buildPostgresPoolConfig({
+        DATABASE_URL: "postgresql://infinyx_app:secret@remote.example:5432/infinyx",
+        DATABASE_SSL: "disable",
+        NODE_ENV: "development",
+        RINOVYX_DEPLOYMENT_ENV: "local-container"
+      })
+    ).toThrow(PostgresConfigurationError);
+    expect(() =>
+      buildPostgresPoolConfig({
         DATABASE_URL: databaseUrl,
         DATABASE_SSL: "disable",
         NODE_ENV: "production"
