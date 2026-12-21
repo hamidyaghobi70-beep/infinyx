@@ -541,16 +541,21 @@ export function createPlatformFinanceRouter(
           now
         );
         if (result === null) return;
-        if (result.kind === "not_found") response.status(404).json({ error: "refund_not_found" });
-        else if (result.kind === "refund_not_eligible" || result.kind === "refund_not_pending") {
+        if (result.kind === "not_found") {
+          response.status(404).json({ error: "refund_not_found" });
+        } else if (result.kind === "refund_not_eligible" ||
+                   result.kind === "refund_not_pending" ||
+                   result.kind === "refund_beneficiary_unconfirmed") {
           response.status(409).json({ error: result.kind });
-        } else {
+        } else if (result.kind === "completed" || result.kind === "already_completed") {
           response.status(result.kind === "already_completed" ? 200 : 201).json({
             completed: true,
             idempotent: result.kind === "already_completed",
             evidenceReviewId: result.evidenceReviewId ?? evidenceReviewId,
             ledgerEventId: result.ledgerEventId
           });
+        } else {
+          response.status(409).json({ error: "refund_not_completable" });
         }
       })().catch(() => {
         if (!response.headersSent) response.status(503).json({ error: "platform_finance_unavailable" });
