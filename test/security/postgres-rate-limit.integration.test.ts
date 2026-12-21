@@ -35,11 +35,22 @@ suite("PostgreSQL shared rate-limit store integration", () => {
     await pool.end();
   });
 
-  it("grants the least-privilege application role the delete access required for bounded expiry cleanup", async () => {
-    const result = await pool.query<{ can_delete: boolean }>(
-      "SELECT has_table_privilege('infinyx_app', 'public.api_rate_limit_counters', 'DELETE') AS can_delete"
+  it("grants only the delete and column-read privileges required for bounded expiry cleanup", async () => {
+    const result = await pool.query<{
+      can_delete: boolean;
+      can_read_key_hash: boolean;
+      can_read_reset_at: boolean;
+    }>(
+      `SELECT
+         has_table_privilege('infinyx_app', 'public.api_rate_limit_counters', 'DELETE') AS can_delete,
+         has_column_privilege('infinyx_app', 'public.api_rate_limit_counters', 'key_hash', 'SELECT') AS can_read_key_hash,
+         has_column_privilege('infinyx_app', 'public.api_rate_limit_counters', 'reset_at', 'SELECT') AS can_read_reset_at`
     );
-    expect(result.rows[0]?.can_delete).toBe(true);
+    expect(result.rows[0]).toEqual({
+      can_delete: true,
+      can_read_key_hash: true,
+      can_read_reset_at: true
+    });
   });
 
   it("shares atomic counters across store instances and supports decrement/reset", async () => {
