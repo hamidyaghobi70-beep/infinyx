@@ -131,3 +131,12 @@ Historical migrations and immutable financial records must not be edited or dele
 - Any later introduction of a gateway, PSP, bank integration, bank feed, or automated payment/refund capability requires a new explicit founder decision and a separately reviewed release plan. It is not part of V1.
 
 **Implementation note:** Existing schema/events named deposit_verified may remain as the internal result of an authorized manual admin review; their semantics must be documented as *manually reviewed and approved*, not bank-observed or provider-verified. Remove or revise code/docs that require bank_transaction_id, bank_settled_at, or trusted bank actor semantics where those requirements incorrectly block this manual V1 workflow. Preserve immutable history; use reviewed forward migrations for schema changes.
+
+## 10. Founder decision — unknown-provenance order intents and attribution windows (2026-12-21)
+
+- An otherwise valid storefront order intent must not be rejected solely because attribution proof is missing, malformed, expired, replayed, or otherwise invalid. It may be recorded with immutable `unknown` acquisition provenance.
+- The 30-minute, single-use proof is only a short-lived order-intent security credential. It is distinct from the 30-day attribution eligibility window.
+- The 30-day window must be backed by durable, server-recorded, tenant-bound attribution evidence and its qualifying event timestamp. It must not be implemented by extending the lifetime of the bearer proof token.
+- The qualifying event must be a server-validated seller-owned referral landing/click, not a view or impression alone. Seller-entered CRM codes cannot establish acquisition provenance.
+- Unknown provenance never unlocks seller contact disclosure. The existing contact gate remains fail-closed; buyer consent is a separate requirement.
+- This decision does not authorize production migrations, payment activation, public checkout launch, merge, release, or deployment.
