@@ -106,9 +106,11 @@ exports.up = pgm => {
       END IF;
       function_definition := replace(function_definition, original_validation, relaxed_validation);
 
-      IF position(original_proof_block IN function_definition) = 0
-         OR position(original_order_insert IN function_definition) = 0 THEN
-        RAISE EXCEPTION 'Expected attribution proof gate was not found';
+      IF position(original_proof_block IN function_definition) = 0 THEN
+        RAISE EXCEPTION 'Expected original attribution proof block was not found';
+      END IF;
+      IF position(original_order_insert IN function_definition) = 0 THEN
+        RAISE EXCEPTION 'Expected original order insert block was not found';
       END IF;
       function_definition := replace(function_definition, original_proof_block, replacement_proof_block);
       function_definition := replace(function_definition, original_order_insert, replacement_order_insert);
