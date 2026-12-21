@@ -164,6 +164,37 @@ describe("HTTP foundation", () => {
     expect(marketplace.text).toContain("بازارچه <em>دوست‌داشتنی</em> رینوویکس");
   });
 
+  it("gates the actual seller workspace and its dedicated assets with OIDC when composed", async () => {
+    const oidcPageApp = createApiApp({
+      demoPageAuth: (_req, res) => {
+        res.setHeader("Cache-Control", "no-store");
+        res.redirect(302, "/auth/login");
+      }
+    });
+    const protectedPaths = [
+      "/seller",
+      "/seller/growth",
+      "/rinovyx-seller-panel.css",
+      "/rinovyx-seller-navigation.js",
+      "/demo"
+    ];
+    const responses = await Promise.all(protectedPaths.map((path) => request(oidcPageApp).get(path)));
+    for (const response of responses) {
+      expect(response.status).toBe(302);
+      expect(response.headers.location).toBe("/auth/login");
+      expect(response.headers["cache-control"]).toBe("no-store");
+    }
+
+    const [publicInvite, publicMarketplace] = await Promise.all([
+      request(oidcPageApp).get("/seller/invite?rvx_ref=ABCDEF0123456789"),
+      request(oidcPageApp).get("/")
+    ]);
+    expect(publicInvite.status).toBe(200);
+    expect(publicInvite.text).toContain("دعوت فروشنده به RINOVYX");
+    expect(publicMarketplace.status).toBe(200);
+    expect(publicMarketplace.text).toContain("بازارچه");
+  });
+
 
   it("trusts exactly one reverse-proxy hop for Render request IP handling", () => {
     expect(demoApp.get("trust proxy")).toBe(1);
