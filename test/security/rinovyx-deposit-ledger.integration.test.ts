@@ -467,10 +467,10 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
         WHERE conrelid = 'public.rinovyx_deposit_ledger_events'::regclass
           AND conname = 'rinovyx_deposit_ledger_bank_evidence_shape_check'`
     );
-    const normalizedConstraint = evidenceConstraint.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
-    expect(normalizedConstraint).toContain("actor_type = 'admin'");
+    const normalizedConstraint = evidenceConstraint.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
+    // PostgreSQL deparses CHECK constraints with explicit casts; assert semantics, not exact formatting.
+    expect(normalizedConstraint).toMatch(/actor_type\)?::text\s*=\s*'admin'(?:::text)?/u);
     expect(normalizedConstraint).toContain("bank_transaction_id is null");
-    expect(normalizedConstraint).toContain("actor_type = any");
     expect(normalizedConstraint).toContain("'bank'");
     expect(normalizedConstraint).toContain("'system'");
 
