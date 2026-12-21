@@ -441,13 +441,19 @@ export function createPlatformFinanceRouter(
       now
     ).then(result => {
       if (result === null) return;
-      if (result.kind === "not_found") response.status(404).json({ error: "refund_not_found" });
-      else if (result.kind === "refund_not_pending") response.status(409).json({ error: "refund_not_pending" });
-      else response.status(result.kind === "already_confirmed" ? 200 : 201).json({
-        confirmed: true,
-        idempotent: result.kind === "already_confirmed",
-        confirmationId: result.confirmationId
-      });
+      if (result.kind === "not_found") {
+        response.status(404).json({ error: "refund_not_found" });
+      } else if (result.kind === "refund_not_pending") {
+        response.status(409).json({ error: "refund_not_pending" });
+      } else if (result.kind === "confirmed" || result.kind === "already_confirmed") {
+        response.status(result.kind === "already_confirmed" ? 200 : 201).json({
+          confirmed: true,
+          idempotent: result.kind === "already_confirmed",
+          confirmationId: result.confirmationId
+        });
+      } else {
+        response.status(409).json({ error: "refund_beneficiary_not_confirmable" });
+      }
     });
   });
 
