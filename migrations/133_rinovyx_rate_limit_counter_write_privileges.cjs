@@ -18,7 +18,7 @@ exports.up = pgm => pgm.sql(`
   TO infinyx_app;
 `);
 
-exports.down = pgm.sql ? pgm => pgm.sql(`
+exports.down = pgm => pgm.sql(`
   REVOKE UPDATE (total_hits, reset_at, updated_at)
   ON TABLE public.api_rate_limit_counters
   FROM infinyx_app;
