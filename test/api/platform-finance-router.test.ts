@@ -208,7 +208,7 @@ describe("platform finance API boundary", () => {
     app.use(createPlatformFinanceRouter(pool as never));
     const invalid = await request(app)
       .post("/finance/deposit-declarations/10000000-0000-4000-8000-000000000099/reject")
-      .send({ reason: "bad\\u0000reason" });
+      .send({ reason: "bad\u0000reason" });
     expect(invalid.status).toBe(400);
     expect(invalid.body).toEqual({ error: "invalid_rejection_reason" });
     expect(pool.connect).not.toHaveBeenCalled();
