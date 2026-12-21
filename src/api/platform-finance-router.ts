@@ -165,6 +165,108 @@ export function createPlatformFinanceRouter(
     });
   });
 
+  router.get("/finance/deposit-declarations", (request: Request, response: Response): void => {
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.payment.read",
+      async client => {
+        const result = await client.query<{ result: unknown }>(
+          "SELECT public.platform_list_deposit_payment_declarations($1::uuid, 100) AS result",
+          [getAuthenticatedPrincipal(request)!.userId]
+        );
+        return result.rows[0]?.result ?? [];
+      }
+    ).then(declarations => {
+      if (declarations !== null) response.status(200).json({ declarations });
+    });
+  });
+
+  router.get("/finance/deposit-declarations/:declarationId", (request: Request, response: Response): void => {
+    const id = request.params.declarationId;
+    if (typeof id !== "string" || !UUID.test(id)) {
+      response.status(400).json({ error: "invalid_deposit_declaration_id" });
+      return;
+    }
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.payment.read",
+      async client => {
+        const result = await client.query<{ result: Record<string, unknown> | null }>(
+          "SELECT public.platform_get_deposit_payment_declaration($1::uuid, $2::uuid) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, id]
+        );
+        return result.rows[0]?.result ?? null;
+      }
+    ).then(declaration => {
+      if (declaration === null) return;
+      if (typeof declaration !== "object") {
+        response.status(404).json({ error: "deposit_declaration_not_found" });
+        return;
+      }
+      response.status(200).json({ declaration });
+    });
+  });
+
+  router.post("/finance/deposit-declarations/:declarationId/verify", (request: Request, response: Response): void => {
+    const id = request.params.declarationId;
+    if (typeof id !== "string" || !UUID.test(id)) {
+      response.status(400).json({ error: "invalid_deposit_declaration_id" });
+      return;
+    }
+    const body = bodyObject(request);
+    if (!body || Object.keys(body).length !== 0) {
+      response.status(400).json({ error: "verification_body_must_be_empty" });
+      return;
+    }
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.payment.verify",
+      async client => {
+        const result = await client.query<{ result: PlatformFunctionResult }>(
+          "SELECT public.platform_verify_deposit_payment_declaration($1::uuid, $2::uuid) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, id]
+        );
+        return result.rows[0]?.result ?? { kind: "not_found" };
+      },
+      mfaPolicy,
+      now
+    ).then(result => {
+      if (result === null) return;
+      if (result.kind === "not_found") response.status(404).json({ error: "deposit_declaration_not_found" });
+      else if (result.kind === "not_verifiable") response.status(409).json({ error: "deposit_declaration_not_verifiable" });
+      else response.status(200).json({ verified: true, idempotent: result.kind === "already_verified" });
+    });
+  });
+
+  router.post("/finance/deposit-declarations/:declarationId/reject", (request: Request, response: Response): void => {
+    const id = request.params.declarationId;
+    if (typeof id !== "string" || !UUID.test(id)) {
+      response.status(400).json({ error: "invalid_deposit_declaration_id" });
+      return;
+    }
+    const body = bodyObject(request);
+    const reason = body?.reason;
+    if (!body || Object.keys(body).length !== 1 || typeof reason !== "string" ||
+        !reason.trim() || reason.length > 500 || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(reason)) {
+      response.status(400).json({ error: "invalid_rejection_reason" });
+      return;
+    }
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.payment.reject",
+      async client => {
+        const result = await client.query<{ result: PlatformFunctionResult }>(
+          "SELECT public.platform_reject_deposit_payment_declaration($1::uuid, $2::uuid, $3::text) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, id, reason]
+        );
+        return result.rows[0]?.result ?? { kind: "not_found" };
+      },
+      mfaPolicy,
+      now
+    ).then(result => {
+      if (result === null) return;
+      if (result.kind === "not_found") response.status(404).json({ error: "deposit_declaration_not_found" });
+      else if (result.kind === "not_rejectable") response.status(409).json({ error: "deposit_declaration_not_rejectable" });
+      else response.status(200).json({ rejected: true, idempotent: result.kind === "already_rejected" });
+    });
+  });
+
   router.get("/finance/payment-submissions", (request: Request, response: Response): void => {
     void withPlatformTransaction(
       pool, request, response, "platform.finance.payment.read",
