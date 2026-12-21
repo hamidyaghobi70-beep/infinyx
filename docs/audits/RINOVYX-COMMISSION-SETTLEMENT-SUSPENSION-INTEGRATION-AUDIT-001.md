@@ -265,7 +265,6 @@ This section supersedes earlier queued/running CI snapshots above for the exact 
 - F-05 remains a blocker for automatic worker approval: Migration 045 still accepts standalone `complete` and can mark an outbox row completed without the atomic business decision, suspension write, and audit append.
 - No corrective migration, worker role/grant/credential, processor, scheduler, or runtime activation is authorized or performed. Migration 047 remains on HOLD.
 - PR #176 Android Debug Build run `48381638698` completed successfully on Android branch HEAD `b2571ee4254c597a4e2670e8866d3ab987ad7c10`. This is a Debug artifact only; it does not establish backend integration, device QA, signed release readiness, or deployment.
-- Cloudflare preview for the Android PR reported Failed / Not deployed. No deployment occurred.
 
 **Decision:** Both PRs remain Draft/Open/Unmerged. Release remains HOLD. The only pending CI item on PR #163 is macOS Node 22; F-05 and the previously listed production, policy, finance, MFA, hosting, worker, and Android readiness gates remain open.
 
