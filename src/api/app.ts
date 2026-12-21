@@ -16,6 +16,8 @@ export interface ApiAppOptions {
   readonly demoFinancePassword?: string;
   /** HMAC secret for private demo sessions; production reads RINOVYX_DEMO_SESSION_SECRET. */
   readonly demoSessionSecret?: string;
+  /** OIDC-backed gate for the seller workspace and its static assets. */
+  readonly demoPageAuth?: RequestHandler;
   /** Restrict every route except /health for a dedicated demo-only Render service. */
   readonly demoOnly?: boolean;
   readonly publicRouter?: Router;
@@ -109,7 +111,10 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
       return demoSession(req, res, next);
     });
   } else {
-    application.use(["/demo", "/demo.webmanifest", "/demo-icon.svg", "/demo-apple-touch-icon.png", "/demo-sw.js"], demoSession);
+    application.use(
+      ["/demo", "/demo.webmanifest", "/demo-icon.svg", "/demo-apple-touch-icon.png", "/demo-sw.js"],
+      options.demoPageAuth ?? demoSession
+    );
   }
   application.get("/login", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
