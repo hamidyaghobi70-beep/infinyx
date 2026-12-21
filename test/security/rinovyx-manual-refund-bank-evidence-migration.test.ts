@@ -10,7 +10,7 @@ describe("RINOVYX manual refund bank evidence migration", () => {
     expect(sql).toContain("CREATE TRIGGER rinovyx_refund_completion_requires_bank_evidence");
     expect(sql).toContain("NEW.event_type = 'refund_completed'");
     expect(sql).toContain("evidence.amount_minor_units = NEW.amount_minor_units");
-    expect(sql).toContain("BEFORE INSERT OR DELETE");
+    expect(sql).toContain("BEFORE UPDATE OR DELETE");
     expect(sql).toContain("FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_refund_evidence_review_mutation()");
   });
 
