@@ -95,7 +95,8 @@ if (-not (Test-Path $EnvFile)) {
         "SESSION_ENCRYPTION_KEY_BASE64=$(New-RandomBase64)",
         "TRANSACTION_ENCRYPTION_KEY_BASE64=$(New-RandomBase64)",
         "RATE_LIMIT_HASH_KEY_BASE64=$(New-RandomBase64)",
-        "RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY=$(New-RandomBase64)"
+        "RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY=$(New-RandomBase64)",
+        "RINOVYX_SELLER_BANK_DETAILS_ENCRYPTION_KEY=$(New-RandomBase64)"
     )
     Write-Utf8NoBom $EnvFile (($envLines -join [Environment]::NewLine) + [Environment]::NewLine)
 
