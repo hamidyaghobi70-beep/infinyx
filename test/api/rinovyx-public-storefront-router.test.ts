@@ -241,8 +241,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("اعتراض به‌موقع، آزادسازی بیعانه و منظورکردن آن بابت کمیسیون را تا تعیین تکلیف متوقف می‌کند.");
     expect(response.text).toContain("ثبت اعلام تحویل فروشنده، مهلت دوساعته، API پاسخ خریدار، پنل ورود کد امن و کارگر پایان مهلت فعال‌اند");
 
-    expect(response.text).toContain("ثبت خودکار پایان مهلت رضایت خریدار محسوب نمی‌شود");
-    expect(response.text).toContain("این وضعیت جایگزین رضایت صریح خریدار نیست و به‌تنهایی سفارش را از نظر مالی تکمیل یا سهم پلتفرم را آزاد نمی‌کند");
+    expect(response.text).toContain("بیعانه ۷٪ طبق قاعده مصوب به‌صورت خودکار بابت کمیسیون فروشنده به رینوویکس منظور می‌شود");
+    expect(response.text).toContain("این رویداد رضایت خریدار یا اثبات دریافت کالا نیست");
+    expect(response.text).not.toContain("این وضعیت جایگزین رضایت صریح خریدار نیست");
     expect(response.text).toContain("زمان تحویل، هزینه ارسال و نحوه تبادل اطلاعات تماس نیز هنوز نهایی نشده‌اند");
     expect(response.text).toContain("این متن پیش‌نویس، قرارداد یا تعهد نهایی فروشنده محسوب نمی‌شود");
     expect(response.text).not.toContain("نرخ ثابت رینوویکس: ۷٪.");
