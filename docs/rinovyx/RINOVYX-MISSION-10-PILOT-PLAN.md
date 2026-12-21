@@ -87,7 +87,7 @@ These facts establish that substantial implementation already exists. They do no
 - Work only in `hamidyaghobi70-beep/infinyx`.
 - Keep changes on the execution branch and use focused commits/PRs.
 - Do not merge, release or deploy without founder approval.
-- Do not introduce Cloudflare.
+- Do not add unapproved hosting providers, edge runtimes, configuration or dependencies.
 - Do not add V1 scope without a clear pilot-blocking reason.
 - Prefer reusing and completing existing modules over parallel implementations.
 - Never mark a gate complete based on code presence alone; require tests and an end-to-end verification.
