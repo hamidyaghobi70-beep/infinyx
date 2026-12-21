@@ -27,6 +27,41 @@ exports.up = pgm => pgm.sql(`
    WHERE role_key IN ('platform_finance_verifier', 'platform_finance_reviewer')
   ON CONFLICT DO NOTHING;
 
+  CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial(
+    p_actor_user_id uuid,
+    p_permission text,
+    p_reason_code text
+  ) RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, public
+  AS $function$
+  BEGIN
+    IF p_actor_user_id IS NULL
+       OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id
+       OR p_permission NOT IN (
+         'platform.finance.settlement.read',
+         'platform.finance.payment.read',
+         'platform.finance.payment.verify',
+         'platform.finance.payment.reject',
+         'platform.finance.refund.complete',
+         'platform.access.manage',
+         'platform.security.audit.read',
+         'platform.customer.case.read',
+         'platform.purchase.notification.read'
+       )
+       OR p_reason_code NOT IN ('account_inactive', 'permission_missing', 'policy_rejected') THEN
+      RAISE EXCEPTION 'Invalid platform authorization denial audit record' USING ERRCODE = '22023';
+    END IF;
+    INSERT INTO public.security_audit_events
+      (event_id, event_type, outcome, correlation_id, actor_user_id, tenant_id,
+       resource_type, resource_id, reason_code, occurred_at)
+    VALUES
+      (gen_random_uuid(), 'authorization.denied', 'denied', gen_random_uuid(),
+       p_actor_user_id, NULL, 'platform.authorization',
+       p_permission, p_reason_code, clock_timestamp());
+  END;
+  $function$;
+
   CREATE TABLE public.rinovyx_refund_bank_evidence_reviews (
     evidence_review_id uuid PRIMARY KEY,
     tenant_id text NOT NULL,
