@@ -3,7 +3,7 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { getAuthenticatedPrincipal } from "../../src/core/authenticated-principal.js";
 import { markVerifiedWebSession } from "../../src/core/verified-web-session.js";
-import { createWebSessionAuthMiddleware } from "../../src/web/session-auth.js";
+import { createWebSessionAuthMiddleware, createWebSessionPageAuthMiddleware } from "../../src/web/session-auth.js";
 import { createSessionCookie } from "../../src/web/session-cookie.js";
 import { createCsrfToken, createOpaqueSessionId, hashCsrfToken } from "../../src/web/session-crypto.js";
 import type { StoredWebSession, PostgresWebSessionStore } from "../../src/web/session-store.js";
@@ -135,5 +135,64 @@ describe("PostgreSQL web-session authentication middleware", () => {
     const cookie = createSessionCookie(createOpaqueSessionId(), { secure: true }).split(";")[0]!;
 
     await request(app).get("/protected").set("Cookie", cookie).expect(401);
+  });
+});
+
+
+describe("OIDC seller workspace page authentication", () => {
+  function makePageApp(sessions: PostgresWebSessionStore) {
+    const app = express();
+    app.use(createWebSessionPageAuthMiddleware({ sessions, now: () => now }));
+    app.get("/demo", (_req, res) => res.status(200).send("seller workspace"));
+    return app;
+  }
+
+  it("redirects unauthenticated page requests to the OIDC BFF login", async () => {
+    const sessions = {
+      findActive: vi.fn(async () => null)
+    } as unknown as PostgresWebSessionStore;
+    const app = makePageApp(sessions);
+
+    const response = await request(app).get("/demo").expect(302);
+    expect(response.headers.location).toBe("/auth/login");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(sessions.findActive).not.toHaveBeenCalled();
+  });
+
+  it("serves the workspace only for a currently active revocable OIDC session", async () => {
+    const { session } = makeSession();
+    const sessions = {
+      findActive: vi.fn(async () => session)
+    } as unknown as PostgresWebSessionStore;
+    const app = makePageApp(sessions);
+    const cookie = createSessionCookie(createOpaqueSessionId(), { secure: true }).split(";")[0]!;
+
+    const response = await request(app).get("/demo").set("Cookie", cookie).expect(200);
+    expect(response.text).toBe("seller workspace");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(sessions.findActive).toHaveBeenCalledOnce();
+  });
+
+  it("redirects expired sessions and fails closed when the session store is unavailable", async () => {
+    const { session } = makeSession();
+    const expired = markVerifiedWebSession({
+      ...session,
+      idleExpiresAt: new Date(now.getTime() - 1)
+    } as StoredWebSession);
+    const expiredStore = {
+      findActive: vi.fn(async () => expired)
+    } as unknown as PostgresWebSessionStore;
+    const cookie = createSessionCookie(createOpaqueSessionId(), { secure: true }).split(";")[0]!;
+
+    await request(makePageApp(expiredStore)).get("/demo").set("Cookie", cookie)
+      .expect(302).expect("Location", "/auth/login");
+
+    const unavailableStore = {
+      findActive: vi.fn(async () => { throw new Error("private database detail"); })
+    } as unknown as PostgresWebSessionStore;
+    const unavailable = await request(makePageApp(unavailableStore)).get("/demo")
+      .set("Cookie", cookie).expect(503);
+    expect(unavailable.text).toBe("Authentication temporarily unavailable.");
+    expect(unavailable.text).not.toContain("private database detail");
   });
 });
