@@ -33,6 +33,7 @@ session_key="$(openssl rand -base64 32 | tr -d '\n')"
 transaction_key="$(openssl rand -base64 32 | tr -d '\n')"
 rate_key="$(openssl rand -base64 32 | tr -d '\n')"
 buyer_key="$(openssl rand -base64 32 | tr -d '\n')"
+seller_bank_key="$(openssl rand -base64 32 | tr -d '\n')"
 user_id="$(node -e 'process.stdout.write(require("node:crypto").randomUUID())')"
 tenant_id="$(node -e 'process.stdout.write(require("node:crypto").randomUUID())')"
 owner_username="rinovyx-owner"
@@ -68,6 +69,7 @@ SESSION_ENCRYPTION_KEY_BASE64=$session_key
 TRANSACTION_ENCRYPTION_KEY_BASE64=$transaction_key
 RATE_LIMIT_HASH_KEY_BASE64=$rate_key
 RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY=$buyer_key
+RINOVYX_SELLER_BANK_DETAILS_ENCRYPTION_KEY=$seller_bank_key
 EOF
 
 export KEYCLOAK_CLIENT_SECRET="$client_secret"
