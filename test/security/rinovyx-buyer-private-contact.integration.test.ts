@@ -273,7 +273,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     `);
     expect(result.rows).toEqual([{ rls_enabled: true, rls_forced: true, can_select: false, can_insert: false, can_update: false }]);
   });
-  it("rejects storefront buyer notes without a valid seller-social referral proof", async () => {
+  it("rejects direct storefront inserts even when the transaction-local writer marker is spoofed", async () => {
     const tenantId = `buyer-order-notes-${randomUUID()}`;
     const customerId = randomUUID();
     const orderId = randomUUID();
@@ -285,15 +285,28 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
          VALUES ($1::uuid, $2, 'customer', 'Test buyer', 'manual')`,
         [customerId, tenantId]
       );
-      await expect(adminPool.query(
-        `INSERT INTO public.orders
-          (order_id, tenant_id, customer_id, status, currency_code,
-           currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
-           order_origin, notes)
-         VALUES ($1::uuid, $2, $3::uuid, 'draft', 'IRR', 0, 0, 0,
-                 'storefront', 'private delivery instruction')`,
-        [orderId, tenantId, customerId]
-      )).rejects.toMatchObject({ code: "42501" });
+      const directInsertClient = await adminPool.connect();
+      try {
+        await directInsertClient.query("BEGIN");
+        await directInsertClient.query(
+          "SELECT set_config('app.rinovyx_order_intent_authorized', 'v1', true)"
+        );
+        await expect(directInsertClient.query(
+          `INSERT INTO public.orders
+            (order_id, tenant_id, customer_id, status, currency_code,
+             currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
+             order_origin, notes)
+           VALUES ($1::uuid, $2, $3::uuid, 'draft', 'IRR', 0, 0, 0,
+                   'storefront', 'private delivery instruction')`,
+          [orderId, tenantId, customerId]
+        )).rejects.toMatchObject({ code: "42501" });
+        await directInsertClient.query("ROLLBACK");
+      } catch (error) {
+        await directInsertClient.query("ROLLBACK");
+        throw error;
+      } finally {
+        directInsertClient.release();
+      }
       const rejected = await adminPool.query(
         "SELECT order_id FROM public.orders WHERE tenant_id = $1 AND order_id = $2::uuid",
         [tenantId, orderId]
