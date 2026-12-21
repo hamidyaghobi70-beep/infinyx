@@ -212,7 +212,7 @@ async function newPage(workspaceResponse, contextOptions = {}) {
         confirmationMethod: apiState.refundBeneficiary?.confirmationMethod ?? null,
         buyerConfirmationRef: apiState.refundBeneficiary?.buyerConfirmationRef ?? null,
         confirmationReason: apiState.refundBeneficiary?.confirmationReason ?? null,
-        completed: false
+        completed: apiState.refundCompleted
       } }) });
       return;
     }
