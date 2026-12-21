@@ -193,7 +193,26 @@ invite_status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
   --cacert "$CERT_DIR/localhost.pem" \
   "$APP_ORIGIN/seller/invite?rvx_ref=ABCDEF0123456789")"
 if [[ "$invite_status" != "200" ]]; then
-  echo "Public seller invite route unexpectedly requires an OIDC session (HTTP $invite_status)." >&2
+  echo "Public seller invite route did not return HTTP 200 (HTTP $invite_status)." >&2
+  echo "--- Public invite response ---" >&2
+  curl --silent --show-error --include \
+    --resolve "app.localhost:18444:127.0.0.1" \
+    --cacert "$CERT_DIR/localhost.pem" \
+    "$APP_ORIGIN/seller/invite?rvx_ref=ABCDEF0123456789" >&2 || true
+  echo "--- App container route and asset diagnostics ---" >&2
+  compose exec -T app node --input-type=module -e '
+    import { existsSync, readFileSync } from "node:fs";
+    const asset = "/app/public/seller-invite.html";
+    const compiled = "/app/dist/api/app.js";
+    console.log(JSON.stringify({
+      cwd: process.cwd(),
+      inviteAssetExists: existsSync(asset),
+      compiledAppExists: existsSync(compiled),
+      compiledRouteRegistered: existsSync(compiled) && readFileSync(compiled, "utf8").includes("/seller/invite")
+    }));
+    const response = await fetch("http://127.0.0.1:3000/seller/invite?rvx_ref=ABCDEF0123456789");
+    console.log(JSON.stringify({ directAppStatus: response.status, directAppBody: (await response.text()).slice(0, 500) }));
+  ' >&2 || true
   exit 1
 fi
 
