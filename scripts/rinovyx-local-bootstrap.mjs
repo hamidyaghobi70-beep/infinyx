@@ -116,11 +116,11 @@ async function provisionDatabase(subject) {
     }
 
     await pool.query(
-      "INSERT INTO public.tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1::uuid, $2, 'EUR', 2) ON CONFLICT (id) DO NOTHING",
+      "INSERT INTO public.tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1::text, $2, 'EUR', 2) ON CONFLICT (id) DO NOTHING",
       [tenantId, tenantName]
     );
     const tenant = await pool.query(
-      "SELECT name FROM public.tenants WHERE id = $1::uuid",
+      "SELECT name FROM public.tenants WHERE id = $1::text",
       [tenantId]
     );
     if (tenant.rows.length !== 1 || tenant.rows[0].name !== tenantName) {
@@ -128,11 +128,11 @@ async function provisionDatabase(subject) {
     }
 
     await pool.query(
-      "INSERT INTO public.tenant_memberships (tenant_id, user_id, internal_user_id, role) VALUES ($1::uuid, $2::text, $2::uuid, 'owner') ON CONFLICT DO NOTHING",
+      "INSERT INTO public.tenant_memberships (tenant_id, user_id, internal_user_id, role) VALUES ($1::text, $2::text, $2::uuid, 'owner') ON CONFLICT DO NOTHING",
       [tenantId, expectedUserId]
     );
     const membership = await pool.query(
-      "SELECT role, internal_user_id::text AS internal_user_id FROM public.tenant_memberships WHERE tenant_id = $1::uuid AND user_id = $2::text",
+      "SELECT role, internal_user_id::text AS internal_user_id FROM public.tenant_memberships WHERE tenant_id = $1::text AND user_id = $2::text",
       [tenantId, expectedUserId]
     );
     if (membership.rows.length !== 1 ||
