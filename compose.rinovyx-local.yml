@@ -116,6 +116,7 @@ services:
       TRANSACTION_ENCRYPTION_KEY_BASE64: ${TRANSACTION_ENCRYPTION_KEY_BASE64:?Missing transaction key}
       RATE_LIMIT_HASH_KEY_BASE64: ${RATE_LIMIT_HASH_KEY_BASE64:?Missing rate-limit key}
       RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY: ${RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY:?Missing buyer-contact key}
+      RINOVYX_SELLER_BANK_DETAILS_ENCRYPTION_KEY: ${RINOVYX_SELLER_BANK_DETAILS_ENCRYPTION_KEY:?Missing seller bank-details key}
       NODE_EXTRA_CA_CERTS: /run/local-certs/localhost.pem
     volumes:
       - rinovyx_local_audit:/data
