@@ -72,3 +72,14 @@ Validated candidate: `39595eb9393cd8972a2c76078a9466833c904442` (PR #343; still 
 - Windows + Node 22 full suite passed: 215 test files passed / 16 skipped; 1,728 tests passed / 119 skipped.
 
 These results establish automated validation only. They do not establish independent security acceptance, private staging, runtime encryption-key provisioning, legal/accounting approval, bank verification, refund/reconciliation readiness, production readiness or live-money activation. No Neon application migrations, secret configuration, merge or deployment were performed.
+
+
+## Founder override — V1 manual payment only (2026-12-21)
+
+The controlling decision is recorded in docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md, section 7. This seller receiving-details feature must follow it:
+
+- Seller card/IBAN details are manual payment instructions for the buyer's direct payment of the 93% remainder. They are not connected to a bank, gateway, PSP, wallet, payout API or automatic settlement system.
+- The buyer transfers the 93% directly to the seller at handoff. RINOVYX does not receive or move this amount. Where supported by the seller's selected method, cash at handoff remains a separate manual option.
+- The buyer's 7% deposit is transferred manually to RINOVYX's designated card number or IBAN and is reviewed by an authorized RINOVYX admin. No bank integration or automatic verification is used.
+- The buyer's declaration/receipt does not itself verify payment. Only the authorized admin's audited manual decision may mark the deposit approved.
+- Do not describe seller details as bank-verified, bank-connected or automatically reconciled. Account-holder name remains a seller declaration unless a separate manual identity control is implemented.
