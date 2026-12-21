@@ -980,6 +980,7 @@ describe("RINOVYX public storefront host routing", () => {
       "deposit-quote",
       "order-intent",
       "order-status",
+      "platform-deposit-instructions",
       "product-image",
       "receipt-confirmation",
       "receipt-evidence"
