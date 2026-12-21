@@ -59,7 +59,8 @@ async function withPlatformTransaction<T>(
       return null;
     }
     if ((permission === "platform.finance.payment.verify" ||
-         permission === "platform.finance.payment.reject") &&
+         permission === "platform.finance.payment.reject" ||
+         permission === "platform.finance.refund.complete") &&
         !isFreshPlatformFinanceMfa(principal.mfaAssurance, mfaPolicy, now())) {
       await client.query("ROLLBACK");
       open = false;
