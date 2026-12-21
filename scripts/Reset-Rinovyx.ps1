@@ -5,7 +5,9 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $RuntimeRoot = Join-Path $RepoRoot ".local-runtime"
 $EnvFile = Join-Path $RuntimeRoot ".env"
+$ExampleEnv = Join-Path $RepoRoot "scripts/local-runtime/compose.env.example"
 $ComposeFile = Join-Path $RepoRoot "compose.rinovyx-local.yml"
+$ComposeEnv = if (Test-Path $EnvFile) { $EnvFile } else { $ExampleEnv }
 
 Write-Host "This removes only the rinovyx-local Compose containers, database/Keycloak/audit volumes, and generated local secrets."
 Write-Host "It does not touch GitHub, Neon, Render, production, or any other Docker project."
@@ -15,11 +17,11 @@ if ($confirmation -cne "RESET RINOVYX LOCAL DATA") {
     exit 0
 }
 
-if (Test-Path $EnvFile) {
+if (Test-Path $RuntimeRoot) {
     if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
         throw "Docker is unavailable. Start Docker Desktop before resetting so the isolated local volumes can be removed safely."
     }
-    & docker compose --env-file $EnvFile -f $ComposeFile -p rinovyx-local down --volumes --remove-orphans
+    & docker compose --env-file $ComposeEnv -f $ComposeFile -p rinovyx-local down --volumes --remove-orphans
     if ($LASTEXITCODE -ne 0) { throw "Docker Compose could not remove the isolated local project volumes." }
 }
 
