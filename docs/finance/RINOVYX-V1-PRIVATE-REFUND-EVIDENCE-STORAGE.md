@@ -1,0 +1,23 @@
+# RINOVYX V1 private refund evidence storage
+
+Status: implementation foundation; not yet connected to the finance workflow.
+
+## Storage contract
+
+- Reuse the existing S3-compatible private object-storage configuration and signer.
+- Refuse all operations unless every provider secret is configured and the operator attestation `RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED=true` is present.
+- Accept only PDF, JPEG, PNG and WebP signatures, up to 5 MiB. The declared media type must match the detected signature.
+- Generate opaque server-side keys under `refund-evidence/{refund-id}/{random-uuid}`; never accept a browser-supplied key or expose a signed provider URL.
+- Proxy upload through the server, then require a successful HEAD with exact content length and media type before returning metadata.
+- Calculate SHA-256 over the uploaded bytes. Readback is server-side, bounded, no-store and accepted only when both exact size and SHA-256 match.
+- If upload verification fails, attempt private-object deletion. A failed cleanup leaves only an unreferenced private object; it cannot be marked as valid evidence.
+
+## Security boundary
+
+The storage helper does not authorize a finance actor, create a refund request, persist a database evidence record, or append `refund_completed`. Callers must perform platform permission checks, fresh MFA where required, refund/order association checks, and durable audit before exposing evidence or using it in a decision.
+
+A successful upload proves only that bytes were stored and read back consistently. It does not prove that a bank transfer occurred or that the recipient account, amount, currency, or bank reference match. Completion remains blocked until a separately authorized reviewer checks independent recipient-side bank evidence and the database records that decision.
+
+## Activation
+
+No provider credentials are added to source control. The bucket must be private at the provider and independently inspected before setting the operator attestation in a private runtime. Missing configuration remains fail-closed. No live transfer, refund execution, migration, deployment or production activation is authorized by this document.
