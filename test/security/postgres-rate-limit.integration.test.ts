@@ -35,12 +35,12 @@ suite("PostgreSQL shared rate-limit store integration", () => {
     await pool.end();
   });
 
-  it("grants only the delete and column-read privileges required for bounded expiry cleanup", async () => {
+  it("grants only the rate-limit counter privileges required by the runtime store", async () => {
     const result = await pool.query<{
       can_delete: boolean;
       can_read_key_hash: boolean;
-      can_read_total_hits: boolean;
       can_read_reset_at: boolean;
+      can_read_total_hits: boolean;
       can_insert_key_hash: boolean;
       can_insert_total_hits: boolean;
       can_insert_reset_at: boolean;
@@ -51,8 +51,8 @@ suite("PostgreSQL shared rate-limit store integration", () => {
       `SELECT
          has_table_privilege('infinyx_app', 'public.api_rate_limit_counters', 'DELETE') AS can_delete,
          has_column_privilege('infinyx_app', 'public.api_rate_limit_counters', 'key_hash', 'SELECT') AS can_read_key_hash,
-         has_column_privilege('infinyx_app', 'public.api_rate_limit_counters', 'total_hits', 'SELECT') AS can_read_total_hits,
          has_column_privilege('infinyx_app', 'public.api_rate_limit_counters', 'reset_at', 'SELECT') AS can_read_reset_at,
+         has_column_privilege('infinyx_app', 'public.api_rate_limit_counters', 'total_hits', 'SELECT') AS can_read_total_hits,
          has_column_privilege('infinyx_app', 'public.api_rate_limit_counters', 'key_hash', 'INSERT') AS can_insert_key_hash,
          has_column_privilege('infinyx_app', 'public.api_rate_limit_counters', 'total_hits', 'INSERT') AS can_insert_total_hits,
          has_column_privilege('infinyx_app', 'public.api_rate_limit_counters', 'reset_at', 'INSERT') AS can_insert_reset_at,
@@ -63,8 +63,8 @@ suite("PostgreSQL shared rate-limit store integration", () => {
     expect(result.rows[0]).toEqual({
       can_delete: true,
       can_read_key_hash: true,
-      can_read_total_hits: true,
       can_read_reset_at: true,
+      can_read_total_hits: true,
       can_insert_key_hash: true,
       can_insert_total_hits: true,
       can_insert_reset_at: true,
