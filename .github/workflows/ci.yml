@@ -674,7 +674,7 @@ jobs:
     needs:
       - verify
       - postgres-security-integration
-      - postgres-historical-migration-upgrade
+      - postgres-migration-upgrade
       - dependency-security-audit
       - windows-local-runtime-compose-smoke
       - keycloak-oidc-interoperability
