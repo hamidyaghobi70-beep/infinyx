@@ -464,7 +464,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     if(sellerPaymentInstructionsAction)sellerPaymentInstructionsAction.disabled=!valid;
     if(buyerDepositSection)buyerDepositSection.hidden=!valid;
     if(buyerDepositInstructionsAction)buyerDepositInstructionsAction.disabled=!valid;
-    if(buyerDepositSubmitAction)buyerDepositSubmitAction.disabled=!valid||buyerDepositSubmitted;
+    if(buyerDepositSubmitAction)buyerDepositSubmitAction.disabled=!valid||buyerDepositSubmitted||!buyerDepositInstructionsDetails||buyerDepositInstructionsDetails.hidden;
     if(valid){
       if(deliveryResponseToken)deliveryResponseToken.textContent="کد پیگیری بارگذاری شد.";
       if(deliveryResponseMessage)deliveryResponseMessage.textContent="کد معتبر از نظر قالب دریافت شد؛ پاسخ پس از ثبت اعلام تحویل فروشنده بررسی می‌شود.";
