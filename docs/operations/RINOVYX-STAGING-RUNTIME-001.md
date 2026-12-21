@@ -2,10 +2,11 @@
 
 - ID: RINOVYX-STAGING-RUNTIME-001
 - Status: IMPLEMENTATION CANDIDATE — PRIVATE STAGING NOT PROVISIONED
-- Approval boundary: code and test changes only
+- Approval boundary: code and test changes only; resource provisioning/deployment requires separate approval
 - Runtime environment: `RINOVYX_DEPLOYMENT_ENV=private-staging`
 - Node environment: `NODE_ENV=staging`
-- Hosting provider, region and acceptable cost: PENDING FOUNDER DECISION; no provider is selected
+- Hosting provider: Render selected by Founder; connected workspace inspected on 2026-12-21 and contains no RINOVYX services
+- Region, service plan, persistent-disk configuration and acceptable recurring cost: pending explicit review; no Render resource has been created
 
 ## 1. Purpose
 
@@ -31,32 +32,22 @@ Required settings:
 
 The runtime checks required values and rejects incomplete configuration before opening the listener. PostgreSQL TLS certificate and server identity are validated by the PostgreSQL pool configuration builder. Before the listener opens, startup also checks the presence of the complete identity, seller, marketing, settlement, suspension, dispute, adjustment and platform-finance table inventory. This is a presence check only; it does not prove grants, RLS policies, schema equivalence, backup readiness or production data correctness.
 
-## 3. Illustrative Railway settings only — provider not selected
+## 3. Render target — selected, not provisioned
 
-Railway is mentioned here only as an earlier technical example. It has not been selected, approved, purchased or provisioned. Render, Railway and other managed providers remain unevaluated alternatives; do not create an account, project, service, volume or paid resource from this example. After Founder selects a provider, replace this section with that provider's verified deployment configuration. For reference only, Railway's legacy `railway.toml` / `railway.json` Config-as-Code mechanism is deprecated; see [Railway Infrastructure as Code](https://docs.railway.com/infrastructure-as-code/reference).
+Render is the Founder-selected hosting provider for the first Private Staging runtime. The connected Render workspace was inspected on 2026-12-21; its service inventory was empty. Therefore no RINOVYX web service, background worker, database, disk, Blueprint or deployment currently exists in that workspace.
 
-Required service settings:
-
-- Source: this repository and the approved staging branch.
+The initial runtime candidate is the repository's Node.js application:
+- Repository: `hamidyaghobi70-beep/infinyx`.
+- Branch: `integration/rinovyx-v1-staged-assembly-20261220` while the integration PR remains Draft.
 - Build command: `npm ci && npm run build`.
-- Start command: `npm start`.
-- Health-check path: `/health`.
-- Application replicas: exactly one.
-- Persistent volume mount: `/data`.
-- Service variables: set the required environment values in Railway's secret/environment settings; never commit secrets.
+- Start command: `npm start` (currently `node dist/server.js`).
+- Node.js: `>=22.12.0`.
+- Health-check candidate: `/health`; confirm that this route is suitable for Render health checks before provisioning.
+- Runtime must remain a single application instance until persistent audit-store semantics, worker leadership/leases and multi-instance financial idempotency are explicitly validated.
 
-Before any deployment, an operator must separately:
+Do not create a Render service or Blueprint, attach a disk, select a paid plan, configure environment variables, or deploy from this document. Before provisioning, review the exact service topology, region/data-residency implications, persistent disk requirements for `AUDIT_DB_PATH`, secret ownership, worker execution model, monthly cost and rollback plan. The API, delivery-deadline worker and dedicated financial worker must be confirmed to run with the intended process/role boundaries; the financial worker must continue using its separate least-privilege database identity.
 
-1. Create a dedicated Railway project/environment and service for Private Staging.
-2. Attach a persistent volume mounted at `/data`.
-3. Set `AUDIT_DB_PATH=/data/audit.sqlite`.
-4. Set exactly one application replica. SQLite Audit persistence is a single-process, single-writer store and is not suitable for multiple replicas or ephemeral storage.
-5. Configure all required variables in the Railway secret/environment settings.
-6. Use a dedicated PostgreSQL database and a dedicated OIDC client/realm. They must not reuse production credentials, database, issuer client, encryption keys, or customer data.
-7. Configure the OIDC redirect URI to exactly match `PUBLIC_ORIGIN` plus `/auth/callback`.
-8. Confirm the PostgreSQL CA and DNS server name match the database provider's TLS certificate.
-
-No Railway project, service, volume, secret, database, DNS, domain, or deployment is created by this code change.
+The Render integration currently exposes resource-creation actions that can create and deploy services. Those actions are not part of this documentation change and require a separately reviewed provisioning decision. No environment secrets or bank details are recorded here.
 
 ## 4. Database migrations
 
@@ -91,11 +82,13 @@ No production configuration change, no automatic migration, no external payment 
 
 ## 7. Provisioning checklist (not yet executed)
 
-- [ ] Create isolated Railway staging service/environment.
-- [ ] Attach persistent volume at `/data`.
-- [ ] Configure independent staging PostgreSQL and TLS trust material.
-- [ ] Configure independent OIDC staging realm/client and callback.
-- [ ] Generate and store independent secrets in the platform secret manager.
-- [ ] Confirm one replica and no production resource references.
+- [ ] Review and approve Render service topology, region, plan, persistent disk and recurring cost.
+- [ ] Create the isolated Render Private Staging service only after the separate provisioning approval.
+- [ ] Attach persistent storage at `/data` if the selected Render service plan supports the required durable disk semantics.
+- [ ] Configure an independent staging PostgreSQL database and TLS trust material.
+- [ ] Configure a dedicated OIDC staging realm/client and exact callback.
+- [ ] Generate and store independent secrets in the platform secret manager; never place bank credentials in source control.
+- [ ] Confirm one application instance and no production resource references.
+- [ ] Validate deadline-worker and financial-worker startup, isolation, restart and duplicate-run behavior.
 - [ ] Review backup/restore and incident response procedures.
 - [ ] Obtain separate Founder authorization before provisioning/deployment.
