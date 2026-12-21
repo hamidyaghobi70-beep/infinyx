@@ -1030,10 +1030,13 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       items.push({ productId: normalizedProductId, quantity: item.quantity });
     }
 
-    if (typeof value.attributionProof !== "string" || !/^[A-Za-z0-9_-]{43}$/u.test(value.attributionProof)) {
-      response.status(403).json({ error: "seller_social_referral_required" });
-      return;
-    }
+    // Attribution is optional evidence, not an order authorization credential.
+    // Missing or malformed proofs keep the order eligible with unknown provenance;
+    // the database validates well-formed proof digests atomically at order creation.
+    const attributionProof = typeof value.attributionProof === "string" &&
+      /^[A-Za-z0-9_-]{43}$/u.test(value.attributionProof)
+      ? value.attributionProof
+      : null;
 
     const normalized = {
       name: value.name,
@@ -1063,7 +1066,9 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       response.status(503).json({ error: "buyer_contact_encryption_unavailable" });
       return;
     }
-    const attributionProofDigest = createHash("sha256").update(value.attributionProof as string, "utf8").digest("hex");
+    const attributionProofDigest = attributionProof
+      ? createHash("sha256").update(attributionProof, "utf8").digest("hex")
+      : "";
     void pool.query<{ result: { orderId: string; replayed: boolean } }>(
       `SELECT public.rinovyx_submit_encrypted_deposit_order_intent(
         $1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13
