@@ -142,6 +142,16 @@ for attempt in $(seq 1 180); do
 done
 if [[ "$ready" != "1" ]]; then
   echo "Real RINOVYX application did not become healthy." >&2
+  echo "--- Compose service state ---" >&2
+  compose ps --all >&2 || true
+  echo "--- HTTPS probe with certificate verification ---" >&2
+  curl --verbose --max-time 10 --resolve "app.localhost:18444:127.0.0.1" \
+    --cacert "$CERT_DIR/localhost.pem" "$APP_ORIGIN/health" >&2 || true
+  echo "--- HTTPS probe without certificate verification (diagnostic only) ---" >&2
+  curl --verbose --insecure --max-time 10 --resolve "app.localhost:18444:127.0.0.1" \
+    "$APP_ORIGIN/health" >&2 || true
+  echo "--- Proxy and application logs ---" >&2
+  compose logs --no-color --tail=120 proxy app >&2 || true
   exit 1
 fi
 
