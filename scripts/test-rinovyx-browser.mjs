@@ -178,7 +178,7 @@ async function newPage(workspaceResponse, contextOptions = {}) {
       { paymentSubmissionId: "10000000-0000-4000-8000-000000000101", tenantId: "tenant-finance-a", statementId: "statement-a", amountMinorUnits: "125000", currencyCode: "IRR", paymentReference: "BANK-REF-1", evidenceNote: "رسید آزمایشی اول", submittedByUserId: "seller-a", submittedAt: "2026-12-08T08:00:00.000Z", state: "submitted" },
       { paymentSubmissionId: "10000000-0000-4000-8000-000000000102", tenantId: "tenant-finance-b", statementId: "statement-b", amountMinorUnits: "7800", currencyCode: "IRR", paymentReference: null, evidenceNote: "رسید آزمایشی دوم", submittedByUserId: "seller-b", submittedAt: "2026-12-08T08:30:00.000Z", state: "submitted" }
     ],
-    financeDetails: {}, financeMutations: [], financeMfaRequired: false, financeAccessDenied: false, financeCapabilities: { canVerify: true, canReject: true }
+    financeDetails: {}, financeMutations: [], financeMfaRequired: false, financeAccessDenied: false, financeCapabilities: { canVerify: true, canReject: true }, refundQueue: [{ tenantId: "tenant-refund-a", orderId: "10000000-0000-4000-8000-000000000201", refundReference: "refund-001", amountMinorUnits: "7000", currencyCode: "IRR", initiatedAt: "2026-12-22T08:00:00.000Z", beneficiaryConfirmed: false, evidenceRecorded: false }], refundBeneficiary: null
   };
   for (const item of apiState.financeQueue) apiState.financeDetails[item.paymentSubmissionId] = { ...item };
   await page.route("**/auth/session", async route => {
@@ -200,6 +200,31 @@ async function newPage(workspaceResponse, contextOptions = {}) {
     const suffix = path.replace("/api/platform/finance", "");
     if (apiState.financeAccessDenied) {
       await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "platform_resource_not_found" }) });
+      return;
+    }
+    if (request.method() === "GET" && suffix === "/refunds") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ refunds: apiState.refundQueue }) });
+      return;
+    }
+    if (request.method() === "GET" && suffix === "/refunds/10000000-0000-4000-8000-000000000201/refund-001") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ refund: {
+        ...apiState.refundQueue[0], beneficiaryAccountRef: apiState.refundBeneficiary?.beneficiaryAccountRef ?? null,
+        confirmationMethod: apiState.refundBeneficiary?.confirmationMethod ?? null,
+        buyerConfirmationRef: apiState.refundBeneficiary?.buyerConfirmationRef ?? null,
+        confirmationReason: apiState.refundBeneficiary?.confirmationReason ?? null,
+        completed: false
+      } }) });
+      return;
+    }
+    if (request.method() === "POST" && suffix === "/refunds/10000000-0000-4000-8000-000000000201/beneficiary") {
+      const body = request.postDataJSON();
+      if (request.headers()["x-infinyx-csrf"] !== "browser-test-csrf") {
+        await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) });
+        return;
+      }
+      apiState.refundBeneficiary = body;
+      apiState.refundQueue[0].beneficiaryConfirmed = true;
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ confirmed: true }) });
       return;
     }
     if (request.method() === "GET" && suffix === "/capabilities") {
@@ -893,6 +918,26 @@ try {
     assert.equal(apiState.financeMutations[1].csrf, "browser-test-csrf");
     assert.deepEqual(apiState.financeMutations[0].body, {});
     assert.equal(apiState.financeMutations[1].body.reason, "رسید بانکی با مبلغ صورتحساب تطبیق ندارد");
+    await test.context.close();
+  }
+
+  // Manual refund workspace keeps buyer-destination confirmation separate from transfer evidence.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [] } });
+    const { page, apiState } = test;
+    await page.goto(origin + "/platform/finance");
+    await page.getByText("صف بازپرداخت‌های دستی").waitFor();
+    await page.locator("#refund-queue").getByRole("button").first().click();
+    await page.getByText("۱. ثبت مقصد تأییدشده خریدار").waitFor();
+    const form = page.locator("#refund-detail form").first();
+    await form.locator("input").nth(0).fill("masked:buyer1234");
+    await form.locator("input").nth(1).fill("verified_support_call");
+    await form.locator("input").nth(2).fill("verified-customer-interaction-reference-20261222");
+    await form.locator("textarea").fill("Destination confirmed with the buyer through the verified support channel.");
+    await form.getByRole("button", { name: "ثبت مقصد خریدار" }).click();
+    await page.getByText("مقصد ثبت شد؛ جزئیات به‌روزرسانی می‌شود.").waitFor();
+    assert.equal(apiState.refundBeneficiary.beneficiaryAccountRef, "masked:buyer1234");
+    assert.equal(apiState.refundBeneficiary.tenantId, "tenant-refund-a");
     await test.context.close();
   }
 
