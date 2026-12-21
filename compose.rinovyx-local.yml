@@ -33,7 +33,7 @@ services:
       KC_HTTP_ENABLED: "false"
       KC_LOG_LEVEL: INFO
     volumes:
-      - rinovyx_local_keycloak_data:/opt/keycloak/data/h2
+      - rinovyx_local_keycloak_data:/opt/keycloak/data
       - ./.local-runtime/certs/localhost.pfx:/run/local-certs/localhost.pfx:ro
       - ./.local-runtime/realm:/opt/keycloak/data/import:ro
     ports:
