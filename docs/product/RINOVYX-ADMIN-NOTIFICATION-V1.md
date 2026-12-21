@@ -69,3 +69,14 @@ Do not store or expose full payer card numbers, bank credentials, raw receipt co
 - Read-state mutation and privileged feed access are auditable.
 - The notification survives rollback/retry/process failure without being silently lost.
 - No payment gateway or external messaging provider is introduced for V1.
+
+
+## Founder override — V1 payment verification is manual (2026-12-21)
+
+The controlling founder decision is recorded in docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md, section 7. This notification feature must follow it:
+
+- No payment gateway, PSP, bank API, bank feed, open-banking integration, webhook, automatic bank observation, or automated money movement exists in V1.
+- The buyer's 7% deposit is transferred manually to RINOVYX's designated card number or IBAN. The remaining 93% is paid directly to the seller using the seller's disclosed card number or IBAN (or cash at handoff where supported).
+- A buyer declaration, reference number or receipt upload is only a pending claim. An authorized RINOVYX admin checks the evidence and available recipient-side account records manually, then records the approval/rejection in the platform with reviewer identity and audit evidence.
+- The existing deposit_verified event means **admin-approved after manual review** in V1. It must not be described as bank-observed or automatically provider-verified.
+- Notifications are created only after that authorized manual approval is committed. No notification is generated merely from buyer declaration or receipt upload.
