@@ -95,3 +95,52 @@ export function createWebSessionAuthMiddleware(
     })();
   };
 }
+
+
+/**
+ * Protects the seller workspace document and its static assets with the same
+ * revocable PostgreSQL-backed OIDC session used by the authenticated API.
+ * This replaces the legacy private-demo password gate only in the composed
+ * OIDC application; the API still enforces its independent session + CSRF gate.
+ */
+export function createWebSessionPageAuthMiddleware(input: {
+  readonly sessions: PostgresWebSessionStore;
+  readonly now?: () => Date;
+}): RequestHandler {
+  const now = input.now ?? (() => new Date());
+
+  return (request, response, next): void => {
+    response.setHeader("Cache-Control", "no-store");
+    const sessionId = readSessionCookie(request.headers.cookie);
+    if (!sessionId) {
+      response.redirect(302, "/auth/login");
+      request.resume();
+      return;
+    }
+
+    void (async () => {
+      try {
+        const session = await input.sessions.findActive(sessionId);
+        const currentTime = now();
+        if (!session ||
+            !(currentTime instanceof Date) || !Number.isFinite(currentTime.getTime()) ||
+            !(session.idleExpiresAt instanceof Date) ||
+            !(session.absoluteExpiresAt instanceof Date) ||
+            !Number.isFinite(session.idleExpiresAt.getTime()) ||
+            !Number.isFinite(session.absoluteExpiresAt.getTime()) ||
+            session.idleExpiresAt.getTime() <= currentTime.getTime() ||
+            session.absoluteExpiresAt.getTime() <= currentTime.getTime()) {
+          response.redirect(302, "/auth/login");
+          request.resume();
+          return;
+        }
+        next();
+      } catch {
+        if (!response.headersSent) {
+          response.status(503).type("text/plain").send("Authentication temporarily unavailable.");
+        }
+        request.resume();
+      }
+    })();
+  };
+}
