@@ -16,7 +16,7 @@ The runtime is isolated from production and cloud staging. No production databas
 - The repository is a Node.js 22+ TypeScript/Express application with an ordered PostgreSQL migration history through migration 130 at the source baseline.
 - The real seller workspace is served from repository application assets. Its existing browser test intercepts API calls and is not sufficient proof of live end-to-end integration.
 - The authenticated runtime uses PostgreSQL-backed OIDC BFF sessions and a separately enforced API session/CSRF boundary.
-- The authenticated application now protects the seller workspace document and its static assets with the same revocable OIDC session, rather than requiring the legacy private-demo password in addition to OIDC.
+- The authenticated application protects `/seller`, `/seller/growth`, the seller panel CSS/JS assets, and the separate `/demo` surface with the same revocable OIDC session. The public `/seller/invite` route remains available for token-bound invitation acceptance.
 - A dedicated `local-container` configuration mode is restricted to development/test, the internal Compose database hostname, the local Keycloak issuer, the local HTTPS app origin, authenticated API activation, and the isolated container bind address.
 - GitHub Actions was extended to run on the Windows local-runtime working branch. The OIDC page-gate change passed the full nine-job GitHub Actions suite on Node 22/24 across Windows, Linux and macOS, PostgreSQL RLS, historical migration upgrade, Keycloak OIDC/BFF interoperability, and dependency security audit.
 - The local engineering container has no Docker executable. No local Compose stack has been built or run in this environment.
@@ -33,7 +33,7 @@ The runtime is isolated from production and cloud staging. No production databas
 
 ## 4. Local scripts and safeguards
 
-- `scripts/Start-Rinovyx.ps1` creates local-only random secrets, a localhost certificate, a synthetic Keycloak realm/user, then starts the Compose project and waits for the real app health endpoint.
+- `Start-Rinovyx.cmd` is the double-click launcher; `scripts/Start-Rinovyx.ps1` creates local-only random secrets, a localhost certificate, a synthetic Keycloak realm/user, then starts the Compose project and waits for the real app health endpoint.
 - `scripts/Stop-Rinovyx.ps1` stops containers but preserves the local database, Keycloak and audit volumes.
 - `scripts/Reset-Rinovyx.ps1` requires an exact confirmation phrase and removes only the `rinovyx-local` Compose project volumes and its generated local certificate trust.
 - Generated passwords, private keys, certificates, realm secrets and runtime configuration live under the ignored `.local-runtime/` directory and are never committed.
@@ -66,4 +66,4 @@ The package is not ready to hand to the user until all of the following pass on 
 
 ## 7. Current status
 
-The OIDC seller-page gate, isolated local-container config mode, Compose topology, Windows start/stop/reset scripts, local bootstrap, and HTTPS proxy have been authored on the working branch. They are awaiting exact-head CI and Compose/PowerShell validation. The stack has not been run because Docker is unavailable in the engineering container, and it has not yet been accepted on the user's Windows machine.
+The OIDC seller-page gate, isolated local-container config mode, Compose topology, Windows start/stop/reset scripts, local bootstrap, and HTTPS proxy have been authored on the working branch. PowerShell parsing, Node syntax, and the cross-platform CI matrix passed. The first real Compose smoke run completed all 130 PostgreSQL migrations but exposed a Keycloak data-volume ownership error; the Keycloak volume mount has been corrected and the real-app smoke test is being rerun. The stack has not been accepted on the user's Windows machine.
