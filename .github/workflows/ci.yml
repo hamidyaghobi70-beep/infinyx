@@ -668,3 +668,63 @@ jobs:
       - name: Run disposable Keycloak, BFF, and PostgreSQL session integration
         run: npm run test:keycloak
 
+  windows-local-runtime-source-package:
+    name: Windows local runtime source package
+    if: startsWith(github.ref, 'refs/heads/feature/rinovyx-windows-local-runtime-')
+    needs:
+      - verify
+      - postgres-security-integration
+      - postgres-historical-migration-upgrade
+      - dependency-security-audit
+      - windows-local-runtime-compose-smoke
+      - keycloak-oidc-interoperability
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout verified source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate tracked files contain no local secrets or generated runtime state
+        shell: bash
+        run: |
+          set -euo pipefail
+          forbidden="$(git ls-files | grep -Ei '(^|/)\\.env$|(^|/)\\.local-runtime(/|$)|\\.(pem|pfx|p12|key)$|(^|/)LOCAL-ACCESS\\.txt$' || true)"
+          if [[ -n "$forbidden" ]]; then
+            echo "Refusing to package sensitive or generated local runtime paths:"
+            printf '%s\\n' "$forbidden"
+            exit 1
+          fi
+      - name: Build and verify source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          archive="dist/RINOVYX-Windows-Local-Runtime-${GITHUB_SHA:0:12}.zip"
+          git archive --format=zip --prefix=RINOVYX-Windows-Local-Runtime/ "$GITHUB_SHA" -o "$archive"
+          unzip -t "$archive"
+          listing="$(unzip -Z1 "$archive")"
+          for required in \\
+            "RINOVYX-Windows-Local-Runtime/Start-Rinovyx.cmd" \\
+            "RINOVYX-Windows-Local-Runtime/Stop-Rinovyx.cmd" \\
+            "RINOVYX-Windows-Local-Runtime/Reset-Rinovyx.cmd" \\
+            "RINOVYX-Windows-Local-Runtime/compose.rinovyx-local.yml" \\
+            "RINOVYX-Windows-Local-Runtime/Dockerfile.local-runtime" \\
+            "RINOVYX-Windows-Local-Runtime/docs/operations/RINOVYX-WINDOWS-LOCAL-RUNTIME-QUICKSTART.md"; do
+            grep -Fxq "$required" <<< "$listing" || { echo "Missing required package path: $required"; exit 1; }
+          done
+          if grep -Eiq '(^|/)\\.env$|(^|/)\\.local-runtime(/|$)|\\.(pem|pfx|p12|key)$|(^|/)LOCAL-ACCESS\\.txt$' <<< "$listing"; then
+            echo "Archive contains a forbidden secret or generated runtime path."
+            exit 1
+          fi
+          docker compose --env-file scripts/local-runtime/compose.env.example -f compose.rinovyx-local.yml config --quiet
+          sha256sum "$archive" | tee dist/SHA256SUMS.txt
+          echo "Verified source package: $archive"
+      - name: Upload Windows local runtime source package
+        uses: actions/upload-artifact@v4
+        with:
+          name: RINOVYX-Windows-Local-Runtime-${{ github.sha }}
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
