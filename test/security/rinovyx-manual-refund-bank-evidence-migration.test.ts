@@ -8,7 +8,7 @@ describe("RINOVYX manual refund bank evidence migration", () => {
   it("requires immutable private evidence metadata before any refund completion event", () => {
     expect(sql).toContain("CREATE TABLE public.rinovyx_refund_beneficiary_confirmations");
     expect(sql).toContain("CREATE TABLE public.rinovyx_refund_bank_evidence_reviews");
-    expect(sql).toContain("beneficiary_row.beneficiary_account_ref IS DISTINCT FROM p_beneficiary_account_ref");
+    expect(sql).toContain("confirmed_beneficiary IS DISTINCT FROM p_beneficiary_account_ref");
     expect(sql).toContain("CREATE TRIGGER rinovyx_refund_completion_requires_bank_evidence");
     expect(sql).toContain("NEW.event_type = 'refund_completed'");
     expect(sql).toContain("evidence.amount_minor_units = NEW.amount_minor_units");
