@@ -410,7 +410,7 @@ export function createPlatformFinanceRouter(
         FROM p JOIN public.rinovyx_deposit_order_snapshots s ON s.tenant_id=p.tenant_id AND s.order_id=p.order_id
         LEFT JOIN public.rinovyx_refund_beneficiary_confirmations b ON b.tenant_id=p.tenant_id AND b.order_id=p.order_id AND b.refund_reference=p.refund_reference
         LEFT JOIN public.rinovyx_refund_bank_evidence_reviews e ON e.tenant_id=p.tenant_id AND e.order_id=p.order_id AND e.refund_reference=p.refund_reference
-        WHERE NOT EXISTS(SELECT 1 FROM public.rinovyx_deposit_ledger_events x WHERE x.tenant_id=p.tenant_id AND x.order_id=p.order_id AND x.refund_reference=p.refund_reference AND x.event_type='refund_completed')
+        WHERE p.amount_minor_units=s.deposit_minor_units AND NOT EXISTS(SELECT 1 FROM public.rinovyx_deposit_ledger_events x WHERE x.tenant_id=p.tenant_id AND x.order_id=p.order_id AND x.refund_reference=p.refund_reference AND x.event_type='refund_completed')
         ORDER BY p.occurred_at ASC LIMIT $1`,[limit]);return q.rows;
     }).then(refunds=>{if(refunds!==null)response.status(200).json({refunds})});
   });
@@ -428,7 +428,7 @@ export function createPlatformFinanceRouter(
         LEFT JOIN public.rinovyx_refund_beneficiary_confirmations b ON b.tenant_id=p.tenant_id AND b.order_id=p.order_id AND b.refund_reference=p.refund_reference
         LEFT JOIN public.rinovyx_refund_bank_evidence_reviews e ON e.tenant_id=p.tenant_id AND e.order_id=p.order_id AND e.refund_reference=p.refund_reference
         LEFT JOIN public.rinovyx_deposit_ledger_events x ON x.tenant_id=p.tenant_id AND x.order_id=p.order_id AND x.refund_reference=p.refund_reference AND x.event_type='refund_completed'
-        WHERE p.event_type='refund_initiated' AND p.order_id=$1::uuid AND p.refund_reference=$2 ORDER BY p.occurred_at DESC LIMIT 1`,[orderId,ref]);return {refund:q.rows[0]??null};
+        WHERE p.event_type='refund_initiated' AND p.order_id=$1::uuid AND p.refund_reference=$2 AND p.amount_minor_units=s.deposit_minor_units ORDER BY p.occurred_at DESC LIMIT 1`,[orderId,ref]);return {refund:q.rows[0]??null};
     }).then(result=>{if(result===null)return;if(!result.refund){response.status(404).json({error:"refund_not_found"});return}response.status(200).json({refund:result.refund})});
   });
 
