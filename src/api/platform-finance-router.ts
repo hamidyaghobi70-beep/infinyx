@@ -491,10 +491,10 @@ export function createPlatformFinanceRouter(
         return;
       }
       const refundReference = headerValue(request, "x-rinovyx-refund-reference", 96, /^[A-Za-z0-9._:-]{4,96}$/u);
-      const bankTransactionId = headerValue(request, "x-rinovyx-bank-transaction-id", 128, /^(?:masked|bankref):[A-Za-z0-9._-]{4,96}$/u);
+      const bankTransactionId = headerValue(request, "x-rinovyx-bank-transaction-id", 128, /^[A-Za-z0-9._:-]{4,128}$/u);
       const bankSettledAt = headerValue(request, "x-rinovyx-bank-settled-at", 40, /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/u);
       const beneficiaryAccountRef = headerValue(request, "x-rinovyx-beneficiary-account-ref", 128, /^(?:masked|bankref):[A-Za-z0-9._-]{4,96}$/u);
-      const transferReference = headerValue(request, "x-rinovyx-transfer-reference", 128, /^(?:masked|bankref):[A-Za-z0-9._-]{4,96}$/u);
+      const transferReference = headerValue(request, "x-rinovyx-transfer-reference", 128, /^[A-Za-z0-9._:-]{4,128}$/u);
       const reviewReason = headerValue(request, "x-rinovyx-review-reason", 500, /^[^\\u0000-\\u001f\\u007f-\\u009f]{8,500}$/u);
       const idempotencyKey = headerValue(request, "idempotency-key", 128, /^[A-Za-z0-9._:-]{32,128}$/u);
       const amount = headerValue(request, "x-rinovyx-refund-amount-minor-units", 19, /^[1-9][0-9]{0,18}$/u);
