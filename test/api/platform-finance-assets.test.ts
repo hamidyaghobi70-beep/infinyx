@@ -25,3 +25,8 @@ describe("RINOVYX platform finance manual deposit review UI", () => {
     expect(page).toContain("هیچ عملیات مالی خودکار انجام نمی‌شود");
   });
 });
+
+describe("RINOVYX manual refund operator workspace",()=>{const page=readFileSync(new URL("../../public/platform-finance.html",import.meta.url),"utf8");
+it("renders a separate refund queue and detail workspace",()=>{expect(page).toContain('id="refund-queue"');expect(page).toContain('id="refund-detail"');expect(page).toContain('id="refresh-refunds"');expect(page).toContain("صف بازپرداخت‌های دستی")});
+it("uses restricted refund endpoints and does not expose private object keys",()=>{expect(page).toContain('api("/refunds?limit=100")');expect(page).toContain('api("/refunds/"+encodeURIComponent(item.orderId)+"/"+encodeURIComponent(item.refundReference))');expect(page).toContain("/api/platform/finance/refunds/");expect(page).toContain("x-rinovyx-bank-transaction-id");expect(page).not.toContain("objectKey")});
+it("requires independent bank-side review before recording completion",()=>{expect(page).toContain("گردش واقعی حساب مقصد را مستقل بررسی");expect(page).toContain("فایل بارگذاری‌شده به‌تنهایی اثبات پرداخت نیست");expect(page).toContain("crypto.randomUUID()")});});
