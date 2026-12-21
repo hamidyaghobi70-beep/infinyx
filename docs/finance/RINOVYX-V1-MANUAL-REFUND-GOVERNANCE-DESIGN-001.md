@@ -21,7 +21,7 @@ For the initial V1 implementation:
 - A refund may be requested for an order that has a trusted `deposit_verified` event and has not had the deposit applied to recognized commission.
 - Rejected, cancelled, or otherwise unsuccessful orders may enter the full-refund path under the applicable order policy.
 - Partial refunds, partial returns, partial delivery allocation, chargeback allocation, and pro-rata calculations are blocked. They require a separately approved, versioned policy.
-- A post-settlement/statutory claim must enter a governed case-resolution path. It must not be represented as an ordinary pre-settlement refund. Until the approved commission-reversal and funded-remedy workflow is implemented and legally/accountingly accepted, that case remains blocked from financial completion; preserve the original journal and raise an exception for authorized handling.
+- A post-settlement full-deposit refund is already supported by the accounting design: migrations 122/124 permit only a full-deposit reversal and migration 121 posts the linked commission-reversal journal atomically. The manual refund execution, authorization, transfer evidence and reconciliation workflow is still missing. A statutory claim must use this governed full-reversal path when legally required; preserve original journals. Partial post-settlement refunds remain blocked pending a separately approved, versioned allocation policy.
 
 The API and database must independently enforce eligibility. UI hiding is not an authorization control.
 
@@ -29,11 +29,9 @@ The API and database must independently enforce eligibility. UI hiding is not an
 
 Use distinct append-only records/events. Do not overwrite an earlier state or mutate the original deposit/settlement journal.
 
-1. `refund_requested`: request opened, with order, declaration, immutable deposit amount, reason code, requester identity and timestamp.
-2. `refund_approved` or `refund_rejected`: authorized finance decision with reviewer identity, fresh MFA evidence, bounded reason and timestamp. The requester and approver must be distinct where the same staff member could otherwise request and approve.
-3. `refund_transfer_recorded`: administrator records that the manual bank transfer was attempted, with a unique internal operation/idempotency reference, destination identity snapshot, amount, currency, transfer reference and private evidence reference/digest.
-4. `refund_completed`: append only after recipient-side account evidence has been reviewed and matched to the exact approved amount, currency, beneficiary and transfer reference.
-5. `refund_exception`: mismatch, duplicate, returned transfer, missing evidence, uncertain outcome, or other exception. Exception holds the request; it never authorizes another transfer by itself.
+Existing financial primitives must be reused, not duplicated: the immutable deposit ledger already defines `refund_initiated` and `refund_completed`, and migration 121 atomically creates the corresponding refund-obligation/refund-completion journal effects (plus a linked commission reversal when already settled). These are accounting events, not a complete human workflow.
+
+The missing operational workflow should record a refund request/review decision and a manual transfer attempt as separately audited workflow metadata, then append the existing `refund_initiated` event at the approved point and `refund_completed` only after the transfer is independently reconciled. Do not invent replacement ledger event names or a second accounting ledger. Any exception/unknown outcome must be a hold on the workflow; it must not create a second transfer attempt automatically.
 
 A request may be rejected before transfer. A transfer attempt with uncertain outcome must remain held for reconciliation; do not issue a second transfer with a new reference until the first outcome is resolved. A failed/returned transfer is not a completed refund.
 
@@ -58,8 +56,8 @@ Do not store bank credentials, session cookies, card security codes, or raw acco
 - The database derives tenant, order, declaration and amount from immutable records. The client cannot supply or override these values.
 - Lock the order and refund aggregate during state transitions. Enforce one active refund operation per deposit and globally unique transfer references where the bank/account scope requires it.
 - Enforce exact amount/currency/beneficiary matching; reject over-refunds and duplicate completions.
-- Append the refund ledger event and corresponding balanced journal effects atomically, using the existing accounting primitives. No direct application-role writes to ledger or journal tables.
-- Keep original deposit and settlement journals immutable. Use compensating entries only through an explicitly authorized post-settlement remedy workflow.
+- Reuse the existing `refund_initiated` / `refund_completed` event contract and migration-121 accounting trigger; prove their constraints and trigger behavior in integration tests before adding any new database object. No direct application-role writes to ledger or journal tables.
+- The existing database path already posts the post-settlement commission reversal atomically for a full refund. Do not create a duplicate compensating journal or a parallel reversal workflow. Keep original deposit and settlement journals immutable.
 - Tenant isolation, audit, idempotency and retry behavior must be enforced in PostgreSQL as well as the API.
 
 ## 6. UI requirements
@@ -73,7 +71,7 @@ Buyer-facing status may disclose only a safe status and non-sensitive explanatio
 ## 7. Required tests before implementation acceptance
 
 - Full pre-settlement deposit refund succeeds once and posts balanced journal effects.
-- No verified deposit, seller-success settlement, invalid order state, or ineligible post-settlement case cannot use the ordinary refund path.
+- No verified deposit, invalid order state, or ineligible refund cannot use the refund path; pre- and post-settlement full-deposit paths both reconcile to their respective existing accounting entries.
 - Partial and over-amount refunds are rejected.
 - Duplicate request, duplicate transfer reference and duplicate completion are idempotently rejected or return the prior result.
 - Concurrent approvals/completions serialize; only one operation can complete.
