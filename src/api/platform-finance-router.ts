@@ -418,6 +418,7 @@ export function createPlatformFinanceRouter(
       const idempotencyKey = headerValue(request, "idempotency-key", 128, /^[A-Za-z0-9._:-]{8,128}$/u);
       const amount = headerValue(request, "x-rinovyx-refund-amount-minor-units", 19, /^[1-9][0-9]{0,18}$/u);
       const currency = headerValue(request, "x-rinovyx-currency-code", 3, /^[A-Z]{3}$/u);
+      const tenantId = headerValue(request, "x-rinovyx-tenant-id", 128, /^[A-Za-z0-9._:-]{1,128}$/u);
       const settledDate = bankSettledAt ? new Date(bankSettledAt) : null;
       let amountValid = false;
       try {
@@ -426,7 +427,7 @@ export function createPlatformFinanceRouter(
       if (!refundReference || !bankTransactionId || !bankSettledAt || !settledDate ||
           !Number.isFinite(settledDate.getTime()) || settledDate.getTime() > now().getTime() + 300_000 ||
           !beneficiaryAccountRef || !transferReference || !reviewReason || !idempotencyKey ||
-          !amountValid || !currency) {
+          !amountValid || !currency || !tenantId) {
         response.status(400).json({ error: "invalid_refund_bank_evidence_metadata" });
         return;
       }
@@ -462,7 +463,7 @@ export function createPlatformFinanceRouter(
                ) AS result`,
               [
                 getAuthenticatedPrincipal(request)!.userId, evidenceReviewId,
-                request.get("x-rinovyx-tenant-id") ?? "", orderId, refundReference,
+                tenantId, orderId, refundReference,
                 stored.objectKey, stored.contentType, stored.sizeBytes, stored.sha256,
                 bankTransactionId, settledDate, beneficiaryAccountRef, transferReference,
                 amount, currency, reviewReason, idempotencyKey
