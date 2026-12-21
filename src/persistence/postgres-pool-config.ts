@@ -113,11 +113,20 @@ export function buildPostgresPoolConfig(
   const isLoopbackDatabase =
     parsedUrl.hostname === "localhost" ||
     (isIP(parsedUrl.hostname) === 4 && parsedUrl.hostname.startsWith("127."));
+  // Docker's isolated local-container profile reaches its private PostgreSQL
+  // service through the Compose-only DNS name "db". Keep this exception
+  // bound to that explicit deployment mode; arbitrary remote hosts remain
+  // ineligible for a plaintext database connection.
+  const isIsolatedLocalContainerDatabase =
+    env.RINOVYX_DEPLOYMENT_ENV === "local-container" &&
+    nodeEnvironment === "development" &&
+    parsedUrl.hostname === "db";
 
   if (
     sslMode === "disable" &&
     nodeEnvironment !== "test" &&
-    !(nodeEnvironment === "development" && isLoopbackDatabase)
+    !(nodeEnvironment === "development" && isLoopbackDatabase) &&
+    !isIsolatedLocalContainerDatabase
   ) {
     throw new PostgresConfigurationError();
   }
