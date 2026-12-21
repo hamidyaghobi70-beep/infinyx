@@ -12,7 +12,7 @@ exports.up = pgm => pgm.sql(`
   CREATE OR REPLACE FUNCTION public.rinovyx_apply_storefront_attribution_before_order_snapshot()
   RETURNS trigger
   LANGUAGE plpgsql
-  SECURITY INVOKER
+  SECURITY DEFINER
   SET search_path = pg_catalog, public
   SET row_security = off
   AS $function$
