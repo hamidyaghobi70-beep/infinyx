@@ -178,6 +178,11 @@ exports.down = pgm => {
       PERFORM set_config('app.rinovyx_buyer_address_ciphertext', '', true);
       PERFORM set_config('app.rinovyx_attribution_proof_digest', '', true);
       $new$;
+      replacement_order_insert text;
+      order_insert_start_marker text := $marker$-- Migration 100's BEFORE INSERT trigger records the buyer's explicit$marker$;
+      order_insert_end_marker text := $marker$PERFORM set_config('app.rinovyx_attribution_proof_digest', '', true);$marker$;
+      order_insert_start integer;
+      order_insert_end integer;
       original_order_insert text := $old$
       -- Migration 100's BEFORE INSERT trigger records the buyer's explicit
       -- shipping-details consent from this transaction-local ciphertext.
