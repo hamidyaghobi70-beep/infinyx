@@ -1,0 +1,103 @@
+exports.shorthands = undefined;
+
+/**
+ * Allows otherwise valid deposit order intents to proceed when attribution
+ * evidence is absent, malformed, expired, replayed, or no longer eligible.
+ * A valid, tenant-bound, unconsumed proof is still consumed atomically by the
+ * existing order trigger. Unknown provenance leaves the transaction-local
+ * proof context empty and therefore does not unlock buyer contact disclosure.
+ */
+exports.up = pgm => {
+  pgm.sql(`
+    DO $migration$
+    DECLARE
+      function_definition text;
+      original_validation text := $old$
+         OR requested_attribution_proof_digest IS NULL
+         OR requested_attribution_proof_digest !~ '^[a-f0-9]{64}$'
+      $old$;
+      relaxed_validation text := $new$
+         OR (requested_attribution_proof_digest IS NOT NULL
+             AND requested_attribution_proof_digest <> ''
+             AND requested_attribution_proof_digest !~ '^[a-f0-9]{64}$')
+      $new$;
+      original_proof_block text := $old$
+      IF NOT EXISTS (
+        SELECT 1
+          FROM public.rinovyx_storefront_attribution_proofs proof
+          JOIN public.rinovyx_growth_links growth_link
+            ON growth_link.tenant_id = proof.tenant_id
+           AND growth_link.link_id = proof.link_id
+         WHERE proof.proof_digest_hex = requested_attribution_proof_digest
+           AND proof.tenant_id = store_row.id
+           AND proof.consumed_at IS NULL
+           AND proof.expires_at > clock_timestamp()
+           AND growth_link.disabled_at IS NULL
+           AND (growth_link.expires_at IS NULL OR growth_link.expires_at > clock_timestamp())
+           AND growth_link.channel IN ('seller_social','customer_referral','seller_referral','partner','offline_qr')
+      ) THEN
+        RAISE EXCEPTION 'Seller social referral proof is invalid or expired' USING ERRCODE = '42501';
+      END IF;
+      PERFORM set_config('app.rinovyx_attribution_proof_digest', requested_attribution_proof_digest, true);
+      $old$;
+      replacement_proof_block text := $new$
+      IF requested_attribution_proof_digest IS NOT NULL
+         AND requested_attribution_proof_digest <> ''
+         AND EXISTS (
+           SELECT 1
+             FROM public.rinovyx_storefront_attribution_proofs proof
+             JOIN public.rinovyx_growth_links growth_link
+               ON growth_link.tenant_id = proof.tenant_id
+              AND growth_link.link_id = proof.link_id
+            WHERE proof.proof_digest_hex = requested_attribution_proof_digest
+              AND proof.tenant_id = store_row.id
+              AND proof.consumed_at IS NULL
+              AND proof.expires_at > clock_timestamp()
+              AND growth_link.disabled_at IS NULL
+              AND (growth_link.expires_at IS NULL OR growth_link.expires_at > clock_timestamp())
+              AND growth_link.channel IN ('seller_social','customer_referral','seller_referral','partner','offline_qr')
+         ) THEN
+        PERFORM set_config('app.rinovyx_attribution_proof_digest', requested_attribution_proof_digest, true);
+      ELSE
+        PERFORM set_config('app.rinovyx_attribution_proof_digest', '', true);
+      END IF;
+      $new$;
+    BEGIN
+      SELECT pg_get_functiondef(
+        'public.rinovyx_submit_encrypted_deposit_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure
+      ) INTO function_definition;
+
+      IF position(original_validation IN function_definition) = 0 THEN
+        RAISE EXCEPTION 'Expected attribution digest validation was not found';
+      END IF;
+      function_definition := replace(function_definition, original_validation, relaxed_validation);
+
+      IF position(original_proof_block IN function_definition) = 0 THEN
+        RAISE EXCEPTION 'Expected attribution proof gate was not found';
+      END IF;
+      function_definition := replace(function_definition, original_proof_block, replacement_proof_block);
+
+      EXECUTE function_definition;
+    END;
+    $migration$;
+  `);
+};
+
+exports.down = pgm => {
+  pgm.sql(`
+    DO $migration$
+    DECLARE
+      function_definition text;
+    BEGIN
+      SELECT pg_get_functiondef(
+        'public.rinovyx_submit_encrypted_deposit_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure
+      ) INTO function_definition;
+      -- Restore the previous fail-closed function body from migration 109.
+      -- The down migration intentionally refuses to guess at a later edited
+      -- function definition; rollback should be performed by restoring the
+      -- previous release schema through the migration rollback procedure.
+      RAISE EXCEPTION 'Migration 129 is forward-only; restore the prior schema from the reviewed release rollback plan';
+    END;
+    $migration$;
+  `);
+};
