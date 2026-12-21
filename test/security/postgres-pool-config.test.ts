@@ -266,7 +266,7 @@ describe("buildPostgresPoolConfig", () => {
         NODE_ENV: "development"
       })
     ).toThrow(PostgresConfigurationError);
-    expect(() =>
+    expect(
       buildPostgresPoolConfig({
         DATABASE_URL: "postgresql://infinyx_app:secret@db:5432/infinyx",
         DATABASE_SSL: "disable",
