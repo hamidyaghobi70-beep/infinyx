@@ -8,7 +8,8 @@ exports.up = pgm => pgm.sql(`
   DO $preflight$
   BEGIN
     IF to_regclass('public.rinovyx_refund_bank_evidence_reviews') IS NOT NULL
-       OR to_regclass('public.rinovyx_refund_beneficiary_confirmations') IS NOT NULL THEN
+       OR to_regclass('public.rinovyx_refund_beneficiary_confirmations') IS NOT NULL
+       OR EXISTS (SELECT 1 FROM public.platform_roles WHERE role_key='platform_finance_refund_operator') THEN
       RAISE EXCEPTION 'Refund evidence objects already exist; refusing unknown schema';
     END IF;
     IF to_regclass('public.rinovyx_deposit_ledger_events') IS NULL
@@ -24,10 +25,9 @@ exports.up = pgm => pgm.sql(`
 
   INSERT INTO public.platform_roles(role_key, description)
   VALUES ('platform_finance_refund_operator', 'Authorized manual refund evidence review and completion')
-  ON CONFLICT DO NOTHING;
+  ;
   INSERT INTO public.platform_role_permissions(role_key, permission_key)
-  VALUES ('platform_finance_refund_operator', 'platform.finance.refund.complete')
-  ON CONFLICT DO NOTHING;
+  VALUES ('platform_finance_refund_operator', 'platform.finance.refund.complete');
 
   CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial(
     p_actor_user_id uuid, p_permission text, p_reason_code text
