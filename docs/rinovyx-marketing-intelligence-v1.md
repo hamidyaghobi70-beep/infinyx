@@ -13,7 +13,7 @@ RINOVYX follows a deliberate three-phase sequence:
 Phase 1 must deliver a genuinely engineered, modular, maintainable and testable foundation, including:
 
 - Clear domain boundaries and modular architecture; no monolithic prompt or tightly coupled agent implementation.
-- A central orchestration/runtime layer with one Haniyeh marketing persona, strategy, evidence validation, content generation, analytics, memory interfaces, evaluation, and policy enforcement. Hana remains the host and Hamid the advisor, not alternate marketing voices.
+- A central orchestration/runtime layer with one Rina marketing persona, strategy, evidence validation, content generation, analytics, memory interfaces, evaluation, and policy enforcement. The seller and buyer assistants retain separate responsibilities; neither is an alternate marketing voice.
 - Provider- and infrastructure-neutral interfaces so models, inference runtimes, storage, and execution infrastructure can be replaced without rewriting business logic.
 - Deterministic business rules as the source of truth for prices, inventory, orders, payments, commissions, refunds, and seller permissions; models may assist with drafts and analysis but must not invent or override these facts.
 - Tenant isolation, authentication/authorization boundaries, input and output validation, prompt-injection defenses, privacy-aware data handling, auditability, and safe failure behavior.

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isRinovyxHamidPersona, resolveRinovyxCanonicalPersona } from "../../src/core/rinovyx-marketing-persona.js";
+import { RINOVYX_RINA_MARKETING_AGENT } from "../../src/core/rinovyx-rina-marketing-agent.js";
+import { RINOVYX_HANIEH_MARKETING_AGENT } from "../../src/core/rinovyx-hanieh-marketing-agent.js";
 import {
   RINOVYX_CHARACTER_IDS,
   RINOVYX_CHARACTER_PROFILES,
@@ -70,6 +72,12 @@ describe("RINOVYX canonical character contract", () => {
     for (const selector of ["hamid", "hanieh", "rina", "ario", "hana", "haniyeh"] as const) {
       expect(resolveRinovyxCanonicalPersona(selector)).toBe("rina");
     }
+  });
+
+  it("keeps the historical Haniyeh module as a compatibility alias to the one Rina agent", () => {
+    expect(RINOVYX_HANIEH_MARKETING_AGENT).toBe(RINOVYX_RINA_MARKETING_AGENT);
+    expect(RINOVYX_HANIEH_MARKETING_AGENT.id).toBe("rina");
+    expect(RINOVYX_HANIEH_MARKETING_AGENT.displayName).toBe("رینا");
   });
 
   it("returns null for an unsupported profile lookup", () => {
