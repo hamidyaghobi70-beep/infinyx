@@ -114,3 +114,20 @@ This contract supersedes any draft that:
 - defines variable category commission rates or more than the eight approved V1 top-level categories.
 
 Historical migrations and immutable financial records must not be edited or deleted to make documentation appear consistent. Resolve persisted-schema differences with a reviewed forward migration and compatibility tests.
+
+
+## 7. Founder override — V1 manual payment only (2026-12-21)
+
+**This section is the controlling payment decision for RINOVYX V1. It supersedes every earlier sentence in this document or another V1 draft that requires a bank feed, trusted bank/provider observation, automatic bank verification, bank API, payment gateway, PSP, or automated transfer. Do not ask the founder to decide this again unless the founder explicitly reopens it.**
+
+- V1 has **no payment gateway, PSP checkout, bank API, bank feed, open-banking connection, automated transaction verification, automated payout, or automated refund transfer**.
+- V1 uses manual direct transfers only. The buyer pays the 7% deposit to RINOVYX's designated card number or IBAN (Sheba), and pays the remaining 93% directly to the seller using the seller's disclosed card number or IBAN (or cash at handoff if that seller-selected method is supported).
+- The buyer submits a payment declaration and reference/evidence through the product flow. A declaration, reference number, or uploaded receipt is **not** proof of payment by itself.
+- An authorized RINOVYX admin manually checks the payment using the available evidence and the recipient's own banking records outside the product, then records an audited approve/reject decision in the platform. The platform must not imply that a bank connection or automatic verification occurred.
+- Until the admin approves the 7% deposit, the order remains unpaid/pending and must not proceed as a paid order. Duplicate declarations and admin retries must be idempotent and auditable.
+- The platform records payment declarations, manual review decisions, timestamps, reviewer identity, amounts, masked destination identifiers and references. Never store banking passwords, one-time codes, or unnecessary full payer card data.
+- Seller's 93% is a direct buyer-to-seller payment outside RINOVYX custody. RINOVYX does not collect, hold, route, verify automatically, or pay out that 93%.
+- The existing 7% commission/deposit, refund liability, two-hour buyer response and consumer-rights rules remain subject to their approved business/legal terms; this override changes the **payment execution and verification method only**, not the agreed money split or consumer rights.
+- Any later introduction of a gateway, PSP, bank integration, bank feed, or automated payment/refund capability requires a new explicit founder decision and a separately reviewed release plan. It is not part of V1.
+
+**Implementation note:** Existing schema/events named deposit_verified may remain as the internal result of an authorized manual admin review; their semantics must be documented as *manually reviewed and approved*, not bank-observed or provider-verified. Remove or revise code/docs that require bank_transaction_id, bank_settled_at, or trusted bank actor semantics where those requirements incorrectly block this manual V1 workflow. Preserve immutable history; use reviewed forward migrations for schema changes.
