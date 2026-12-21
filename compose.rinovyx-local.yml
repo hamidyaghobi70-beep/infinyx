@@ -43,6 +43,7 @@ services:
       private:
         aliases:
           - keycloak.localhost
+      edge: {}
     restart: unless-stopped
 
   migrate:
@@ -154,12 +155,14 @@ services:
       app:
         condition: service_healthy
     networks:
-      - private
+      private: {}
+      edge: {}
     restart: unless-stopped
 
 networks:
   private:
     internal: true
+  edge: {}
 
 volumes:
   rinovyx_local_pgdata:
