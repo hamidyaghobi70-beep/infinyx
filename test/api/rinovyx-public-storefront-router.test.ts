@@ -222,6 +222,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('submitDeliveryResponse("confirm_receipt")');
     expect(response.text).toContain('submitDeliveryResponse("object_delivery")');
     expect(response.text).toContain('else if(result.data.status==="auto_confirmed")');
+    expect(response.text).toContain('auto_confirmed:"مهلت پاسخ پایان یافته است و بیعانه طبق قاعده دوساعته بابت کمیسیون رینوویکس منظور شده است؛ این ثبت خودکار به معنی رضایت یا اثبات دریافت کالا نیست. اگر اعتراضی داری، آن را ثبت کن."');
     expect(response.text).toContain('Keep the late-objection path available after operational auto-confirmation.');
     expect(response.text).toContain('id="delivery-token-recovery"');
     expect(response.text).toContain('type="password" dir="ltr" autocomplete="off"');
