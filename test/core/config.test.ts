@@ -46,6 +46,20 @@ function privateStagingEnvironment() {
   };
 }
 
+function localContainerEnvironment() {
+  return {
+    ...privateRuntimeEnvironment(),
+    RINOVYX_DEPLOYMENT_ENV: "local-container",
+    HOST: "0.0.0.0",
+    AUDIT_DB_PATH: auditPath,
+    DATABASE_URL: "postgresql://infinyx_app:local-only@db:5432/rinovyx_local",
+    DATABASE_SSL: "disable",
+    OIDC_ISSUER: "https://keycloak.localhost:18443/realms/rinovyx-local",
+    OIDC_REDIRECT_URI: "https://app.localhost:18444/auth/callback",
+    PUBLIC_ORIGIN: "https://app.localhost:18444"
+  };
+}
+
 describe("Private Alpha runtime configuration", () => {
   it("requires an explicitly configured absolute Audit database path", () => {
     expect(() => loadConfig({})).toThrow();
@@ -92,6 +106,42 @@ describe("Private Alpha runtime configuration", () => {
       HOST: "0.0.0.0",
       AUDIT_DB_PATH: "/data/audit.sqlite"
     });
+  });
+
+  it("accepts the isolated local-container runtime only with its private Compose endpoints", () => {
+    expect(loadConfig(localContainerEnvironment())).toMatchObject({
+      NODE_ENV: "development",
+      RINOVYX_DEPLOYMENT_ENV: "local-container",
+      RINOVYX_AUTHENTICATED_API_ENABLED: true,
+      HOST: "0.0.0.0",
+      DATABASE_SSL: "disable",
+      OIDC_ISSUER: "https://keycloak.localhost:18443/realms/rinovyx-local",
+      PUBLIC_ORIGIN: "https://app.localhost:18444"
+    });
+  });
+
+  it("rejects local-container mode outside development/test or outside its isolated services", () => {
+    for (const NODE_ENV of ["staging", "production"]) {
+      expect(() => loadConfig({ ...localContainerEnvironment(), NODE_ENV })).toThrow();
+    }
+    expect(() => loadConfig({ ...localContainerEnvironment(), HOST: "127.0.0.1" })).toThrow();
+    expect(() => loadConfig({ ...localContainerEnvironment(), DATABASE_SSL: "require" })).toThrow();
+    expect(() => loadConfig({
+      ...localContainerEnvironment(),
+      DATABASE_URL: "postgresql://app:secret@remote.example.test:5432/app"
+    })).toThrow();
+    expect(() => loadConfig({
+      ...localContainerEnvironment(),
+      OIDC_ISSUER: "https://identity.example.test/realms/rinovyx-local"
+    })).toThrow();
+    expect(() => loadConfig({
+      ...localContainerEnvironment(),
+      PUBLIC_ORIGIN: "https://rinovyx.example.test"
+    })).toThrow();
+    expect(() => loadConfig({
+      ...localContainerEnvironment(),
+      RINOVYX_AUTHENTICATED_API_ENABLED: "false"
+    })).toThrow();
   });
 
   it("rejects staging unless authenticated API is explicitly enabled", () => {
