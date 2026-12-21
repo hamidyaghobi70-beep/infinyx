@@ -21,10 +21,12 @@ exports.up = pgm => pgm.sql(`
   END;
   $preflight$;
 
+  INSERT INTO public.platform_roles(role_key, description)
+  VALUES ('platform_finance_refund_operator', 'Authorized manual refund evidence review and completion')
+  ON CONFLICT DO NOTHING;
+
   INSERT INTO public.platform_role_permissions(role_key, permission_key)
-  SELECT role_key, 'platform.finance.refund.complete'
-    FROM public.platform_roles
-   WHERE role_key IN ('platform_finance_verifier', 'platform_finance_reviewer')
+  VALUES ('platform_finance_refund_operator', 'platform.finance.refund.complete')
   ON CONFLICT DO NOTHING;
 
   CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial(
