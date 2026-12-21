@@ -272,7 +272,7 @@ describe("platform finance API boundary", () => {
       .set("x-rinovyx-review-reason", "Matched bank statement record")
       .set("x-rinovyx-refund-amount-minor-units", "7000")
       .set("x-rinovyx-currency-code", "IRR")
-      .set("idempotency-key", "refund-complete-001")
+      .set("idempotency-key", "refund-complete-idempotency-001-20261222")
       .send(Buffer.from("%PDF-1.7\\n0123456789\\n%%EOF"));
     expect(response.status).toBe(403);
     expect(response.body.error).toBe("mfa_step_up_required");
