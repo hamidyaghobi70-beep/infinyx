@@ -18,17 +18,17 @@ describe("RINOVYX manual refund bank evidence migration", () => {
 
   it("requires a distinct refund permission and checks active staff inside the privileged function", () => {
     expect(sql).toContain("'platform.finance.refund.complete'");
-    expect(sql).toContain("permission.permission_key = 'platform.finance.refund.complete'");
+    expect(sql).toContain("p.permission_key='platform.finance.refund.complete'");
     expect(sql).toContain("OWNER TO infinyx_platform_finance_executor");
     expect(sql).toContain("REVOKE ALL ON FUNCTION public.platform_complete_manual_refund");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.platform_complete_manual_refund");
   });
 
   it("binds the evidence to a pending full-deposit refund and exact currency", () => {
-    expect(sql).toContain("snapshot_row.deposit_minor_units <> p_amount_minor_units");
+    expect(sql).toContain("snapshot_row.deposit_minor_units IS DISTINCT FROM p_amount_minor_units");
     expect(sql).toContain("snapshot_row.currency_code <> p_currency_code");
     expect(sql).toContain("event_type = 'refund_initiated'");
-    expect(sql).toContain("initiated_row.amount_minor_units <> p_amount_minor_units");
+    expect(sql).toContain("initiated_amount IS DISTINCT FROM p_amount_minor_units");
     expect(sql).toContain("event_type = 'refund_completed'");
   });
 
