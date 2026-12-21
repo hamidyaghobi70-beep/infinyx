@@ -161,12 +161,32 @@ curl --silent --show-error --fail \
   --cacert "$CERT_DIR/localhost.pem" \
   "$APP_ORIGIN/" | grep -Fq "بازارچه آنلاین"
 
-demo_status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+for protected_path in /seller /seller/growth /rinovyx-seller-panel.css /rinovyx-seller-navigation.js /demo; do
+  protected_status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+    --resolve "app.localhost:18444:127.0.0.1" \
+    --cacert "$CERT_DIR/localhost.pem" \
+    "$APP_ORIGIN$protected_path")"
+  if [[ "$protected_status" != "302" ]]; then
+    echo "Unauthenticated seller route $protected_path did not redirect to OIDC login (HTTP $protected_status)." >&2
+    exit 1
+  fi
+done
+
+invite_status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
   --resolve "app.localhost:18444:127.0.0.1" \
   --cacert "$CERT_DIR/localhost.pem" \
-  "$APP_ORIGIN/demo")"
-if [[ "$demo_status" != "302" ]]; then
-  echo "Unauthenticated seller workspace did not redirect to OIDC login (HTTP $demo_status)." >&2
+  "$APP_ORIGIN/seller/invite?rvx_ref=ABCDEF0123456789")"
+if [[ "$invite_status" != "200" ]]; then
+  echo "Public seller invite route unexpectedly requires an OIDC session (HTTP $invite_status)." >&2
+  exit 1
+fi
+
+catalogue_status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  --resolve "app.localhost:18444:127.0.0.1" \
+  --cacert "$CERT_DIR/localhost.pem" \
+  "$APP_ORIGIN/api/public/marketplace/catalogue")"
+if [[ "$catalogue_status" != "200" ]]; then
+  echo "Real public marketplace API did not return HTTP 200 (HTTP $catalogue_status)." >&2
   exit 1
 fi
 
