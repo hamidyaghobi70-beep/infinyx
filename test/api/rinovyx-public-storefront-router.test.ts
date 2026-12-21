@@ -608,9 +608,32 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("rejects direct order requests without a seller-social referral proof before encryption or database access", async () => {
+  it("records valid order intents with unknown provenance when attribution proof is missing or malformed", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
-    const query = vi.fn();
+    const orderOutcome = {
+      orderId: "00000000-0000-4000-8000-000000000099",
+      replayed: false,
+      productTotalMinorUnits: 1000000,
+      depositMinorUnits: 70000,
+      sellerRemainingMinorUnits: 930000,
+      currencyCode: "IRR",
+      currencyMinorUnitExponent: 0,
+      ratePolicyVersion: "rinovyx-flat-7-percent-eight-categories-v1",
+      depositLines: [{
+        productId: "00000000-0000-4000-8000-000000000002",
+        productName: "Product",
+        quantity: 1,
+        lineTotalMinorUnits: 1000000,
+        rateBps: 700,
+        depositMinorUnits: 70000,
+        sellerRemainingMinorUnits: 930000
+      }]
+    };
+    const query = vi.fn().mockImplementation((sql: string) =>
+      Promise.resolve(String(sql).includes("rinovyx_issue_buyer_delivery_confirmation")
+        ? { rows: [{ issued: true }] }
+        : { rows: [{ result: orderOutcome }] })
+    );
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
@@ -619,21 +642,27 @@ describe("RINOVYX public storefront host routing", () => {
       phone: "+44123456789",
       address: "خیابان نمونه، پلاک ۱۲",
       items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
-      idempotencyKey: "order-intent-key-000010",
       termsVersion: "storefront-deposit-v1",
       termsAccepted: true,
       shareContactWithSeller: true
     };
-    const [missing, malformed] = await Promise.all([
-      request(app).post("/api/public/storefront/orders").set("Host", "atelier.rinovyx.ir").send(common),
-      request(app).post("/api/public/storefront/orders").set("Host", "atelier.rinovyx.ir")
-        .send({ ...common, attributionProof: "not-a-proof" })
-    ]);
-    expect(missing.status).toBe(403);
-    expect(malformed.status).toBe(403);
-    expect(missing.body).toEqual({ error: "seller_social_referral_required" });
-    expect(malformed.body).toEqual({ error: "seller_social_referral_required" });
-    expect(query).not.toHaveBeenCalled();
+
+    const missing = await request(app).post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({ ...common, idempotencyKey: "order-intent-key-000010" });
+    const malformed = await request(app).post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({ ...common, idempotencyKey: "order-intent-key-000011", attributionProof: "not-a-proof" });
+
+    expect(missing.status).toBe(201);
+    expect(malformed.status).toBe(201);
+    expect(missing.body.orderId).toBe(orderOutcome.orderId);
+    expect(malformed.body.orderId).toBe(orderOutcome.orderId);
+    expect(query).toHaveBeenCalledTimes(4);
+    expect(query.mock.calls[0]?.[1]?.[12]).toBe("");
+    expect(query.mock.calls[2]?.[1]?.[12]).toBe("");
+    expect(query.mock.calls[1]?.[0]).toContain("rinovyx_issue_buyer_delivery_confirmation");
+    expect(query.mock.calls[3]?.[0]).toContain("rinovyx_issue_buyer_delivery_confirmation");
   });
 
   it("rejects an empty order intent before database access", async () => {
