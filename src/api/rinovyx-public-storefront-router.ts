@@ -1443,34 +1443,6 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       return;
     }
 
-    const destinationAccountRef = process.env.RINOVYX_DEPOSIT_DESTINATION_ACCOUNT_REF?.trim();
-    const accountHolderName = process.env.RINOVYX_DEPOSIT_ACCOUNT_HOLDER_NAME?.trim().normalize("NFC");
-    const rawCardNumber = process.env.RINOVYX_DEPOSIT_CARD_NUMBER?.trim() ?? "";
-    const rawIban = process.env.RINOVYX_DEPOSIT_IBAN?.trim() ?? "";
-    if (!destinationAccountRef || !/^[A-Za-z0-9._:-]{3,64}$/u.test(destinationAccountRef) ||
-        !accountHolderName || accountHolderName.length < 2 || accountHolderName.length > 160 ||
-        /[\u0000-\u001f\u007f-\u009f]/u.test(accountHolderName) ||
-        (!rawCardNumber && !rawIban)) {
-      response.status(503).json({ error: "platform_deposit_destination_not_configured" });
-      return;
-    }
-
-    let cardNumber: string | null = null;
-    let iban: string | null = null;
-    try {
-      if (rawCardNumber) {
-        cardNumber = normalizeIranianBankIdentifier(rawCardNumber);
-        if (!isValidIranianCardNumber(cardNumber)) throw new TypeError("Invalid platform card configuration.");
-      }
-      if (rawIban) {
-        iban = normalizeIranianBankIdentifier(rawIban);
-        if (!isValidIranianIban(iban)) throw new TypeError("Invalid platform IBAN configuration.");
-      }
-    } catch {
-      response.status(503).json({ error: "platform_deposit_destination_not_configured" });
-      return;
-    }
-
     const token = (body as Record<string, unknown>).token as string;
     const tokenHash = createHash("sha256").update(token, "utf8").digest();
     void pool.query<{ instructions: Record<string, unknown> | string | null }>(
@@ -1507,6 +1479,35 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         response.status(503).json({ error: "platform_deposit_instructions_unavailable" });
         return;
       }
+
+      const destinationAccountRef = process.env.RINOVYX_DEPOSIT_DESTINATION_ACCOUNT_REF?.trim();
+      const accountHolderName = process.env.RINOVYX_DEPOSIT_ACCOUNT_HOLDER_NAME?.trim().normalize("NFC");
+      const rawCardNumber = process.env.RINOVYX_DEPOSIT_CARD_NUMBER?.trim() ?? "";
+      const rawIban = process.env.RINOVYX_DEPOSIT_IBAN?.trim() ?? "";
+      if (!destinationAccountRef || !/^[A-Za-z0-9._:-]{3,64}$/u.test(destinationAccountRef) ||
+          !accountHolderName || accountHolderName.length < 2 || accountHolderName.length > 160 ||
+          /[\u0000-\u001f\u007f-\u009f]/u.test(accountHolderName) ||
+          (!rawCardNumber && !rawIban)) {
+        response.status(503).json({ error: "platform_deposit_destination_not_configured" });
+        return;
+      }
+
+      let cardNumber: string | null = null;
+      let iban: string | null = null;
+      try {
+        if (rawCardNumber) {
+          cardNumber = normalizeIranianBankIdentifier(rawCardNumber);
+          if (!isValidIranianCardNumber(cardNumber)) throw new TypeError("Invalid platform card configuration.");
+        }
+        if (rawIban) {
+          iban = normalizeIranianBankIdentifier(rawIban);
+          if (!isValidIranianIban(iban)) throw new TypeError("Invalid platform IBAN configuration.");
+        }
+      } catch {
+        response.status(503).json({ error: "platform_deposit_destination_not_configured" });
+        return;
+      }
+
       response.status(200).json({
         instructions: {
           accountHolderName,
