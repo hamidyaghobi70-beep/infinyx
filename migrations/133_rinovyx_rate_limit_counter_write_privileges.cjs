@@ -30,4 +30,4 @@ exports.down = pgm => pgm.sql(`
   REVOKE SELECT (total_hits)
   ON TABLE public.api_rate_limit_counters
   FROM infinyx_app;
-`) : undefined;
+`);
