@@ -24,6 +24,11 @@ exports.up = pgm => pgm.sql(`
       RETURN NEW;
     END IF;
 
+    IF current_setting('app.rinovyx_order_intent_authorized', true) IS DISTINCT FROM 'v1' THEN
+      RAISE EXCEPTION 'Storefront orders must use the trusted encrypted order-intent writer'
+        USING ERRCODE = '42501';
+    END IF;
+
     IF NEW.customer_id IS NULL THEN
       RAISE EXCEPTION 'A storefront order must be bound to a customer'
         USING ERRCODE = '42501';
