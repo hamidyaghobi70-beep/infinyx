@@ -83,3 +83,16 @@ The controlling decision is recorded in docs/product/RINOVYX-V1-FOUNDER-APPROVED
 - The buyer's 7% deposit is transferred manually to RINOVYX's designated card number or IBAN and is reviewed by an authorized RINOVYX admin. No bank integration or automatic verification is used.
 - The buyer's declaration/receipt does not itself verify payment. Only the authorized admin's audited manual decision may mark the deposit approved.
 - Do not describe seller details as bank-verified, bank-connected or automatically reconciled. Account-holder name remains a seller declaration unless a separate manual identity control is implemented.
+
+## Manual V1 deposit review implementation — 2026-12-21
+
+The buyer-declared 7% deposit now has a complete authorized finance-review path on the RINOVYX V1 integration branch:
+
+- Migration 131 allows an authorized `admin` actor to append `deposit_verified` without fabricated bank transaction identifiers or bank settlement timestamps. The existing `bank`/`system` evidence shape remains valid for a future provider integration.
+- The finance API exposes a bounded pending-declaration queue, declaration detail, manual verify and reason-required reject operations.
+- Verification is protected by the existing platform finance permission and fresh MFA step-up. It appends the authoritative ledger event with the reviewer identity; it does not trust buyer-supplied references as proof.
+- Rejection creates append-only reviewer evidence and a `reconciliation_exception` ledger event. Rejected declarations no longer appear in the pending queue.
+- The platform finance page now displays these buyer deposit declarations separately from the existing seller settlement-submission queue.
+- The existing verified-purchase notification trigger fires only after the admin-approved `deposit_verified` event commits. A buyer declaration alone never triggers it.
+
+No bank API, feed, webhook, payment gateway, PSP or automatic money movement is required for this V1 path. Future provider-backed evidence remains supported by the schema and validation contract.
