@@ -2,7 +2,7 @@ import type { Express, Router } from "express";
 import type { Pool } from "pg";
 import { createApiApp } from "./app.js";
 import { createSecurityBffMiddleware } from "../web/security-bff.js";
-import { createWebSessionAuthMiddleware } from "../web/session-auth.js";
+import { createWebSessionAuthMiddleware, createWebSessionPageAuthMiddleware } from "../web/session-auth.js";
 import { PostgresWebSessionStore } from "../web/session-store.js";
 import type { OidcBffConfiguration } from "../web/oidc-bff.js";
 import type { SessionRefreshObserver } from "../web/session-refresh-observer.js";
@@ -67,9 +67,15 @@ export async function createAuthenticatedApiApp(
     ...(options.now === undefined ? {} : { now: options.now })
   });
 
+  const demoPageAuth = createWebSessionPageAuthMiddleware({
+    sessions,
+    ...(options.now === undefined ? {} : { now: options.now })
+  });
+
   return createApiApp({
     rateLimitStore,
     securityBff,
+    demoPageAuth,
     ...(options.publicRouter ? { publicRouter: options.publicRouter } : {}),
     ...(options.agenticPublicApi ? { agenticPublicApi: options.agenticPublicApi } : {}),
     authenticatedApi: {
