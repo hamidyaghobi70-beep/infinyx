@@ -13,12 +13,12 @@ The runtime is isolated from production and cloud staging. No production databas
 
 ## 2. Verified implementation baseline
 
-- The repository is a Node.js 22+ TypeScript/Express application with an ordered PostgreSQL migration history through migration 130 at the source baseline.
+- The repository is a Node.js 22+ TypeScript/Express application with an ordered PostgreSQL migration history through migration 134 (130 migration files/ledger entries in the current CI upgrade path).
 - The real seller workspace is served from repository application assets. Its existing browser test intercepts API calls and is not sufficient proof of live end-to-end integration.
 - The authenticated runtime uses PostgreSQL-backed OIDC BFF sessions and a separately enforced API session/CSRF boundary.
 - The authenticated application protects `/seller`, `/seller/growth`, the seller panel CSS/JS assets, and the separate `/demo` surface with the same revocable OIDC session. The public `/seller/invite` route remains available for token-bound invitation acceptance.
 - A dedicated `local-container` configuration mode is restricted to development/test, the internal Compose database hostname, the local Keycloak issuer, the local HTTPS app origin, authenticated API activation, and the isolated container bind address.
-- GitHub Actions was extended to run on the Windows local-runtime working branch. The OIDC page-gate change passed the full nine-job GitHub Actions suite on Node 22/24 across Windows, Linux and macOS, PostgreSQL RLS, historical migration upgrade, Keycloak OIDC/BFF interoperability, and dependency security audit.
+- GitHub Actions was extended to run on the Windows local-runtime working branch. Run #14081 (commit `f2bf8d9438e3ab45218cd5a04b4b7890f66b6b11`) passed all 10 jobs: Node 22/24 verification across Windows, Linux and macOS (macOS on Node 24), PostgreSQL RLS integration, historical migration upgrade (36 → 130 with a no-op rerun), Keycloak OIDC/BFF interoperability, dependency security audit, and the isolated real-app Docker Compose smoke test.
 - The local engineering container has no Docker executable. No local Compose stack has been built or run in this environment.
 
 ## 3. Runtime topology
@@ -66,4 +66,4 @@ The package is not ready to hand to the user until all of the following pass on 
 
 ## 7. Current status
 
-The OIDC seller-page gate, isolated local-container config mode, Compose topology, Windows start/stop/reset scripts, local bootstrap, and HTTPS proxy have been authored on the working branch. PowerShell parsing, Node syntax, and the cross-platform CI matrix passed. The first real Compose smoke run completed all 130 PostgreSQL migrations but exposed a Keycloak data-volume ownership error; the Keycloak volume mount has been corrected and the real-app smoke test is being rerun. The stack has not been accepted on the user's Windows machine.
+The OIDC seller-page gate, isolated local-container config mode, Compose topology, Windows start/stop/reset scripts, local bootstrap, and HTTPS proxy are present on the working branch. Run #14081 passed all 10 CI jobs, including the real-app Compose smoke test and disposable PostgreSQL/Keycloak interoperability checks. The historical migration test verified an upgrade from 36 to 130 records, preservation of historical names, and an idempotent second run. Migration 134 supplies least-privilege access for the OIDC login-transaction store. These results establish CI-level integration evidence only: the stack has not been accepted on the user's Windows machine, and no downloadable package has been declared ready.
