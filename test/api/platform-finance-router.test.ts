@@ -267,7 +267,7 @@ describe("platform finance API boundary", () => {
       .set("x-rinovyx-refund-reference", "refund-001")
       .set("x-rinovyx-bank-transaction-id", "bank-txn-001")
       .set("x-rinovyx-bank-settled-at", "2026-12-22T09:00:00.000Z")
-      .set("x-rinovyx-beneficiary-account-ref", "beneficiary-001")
+      .set("x-rinovyx-beneficiary-account-ref", "masked:xxxx1234")
       .set("x-rinovyx-transfer-reference", "transfer-001")
       .set("x-rinovyx-review-reason", "Matched bank statement record")
       .set("x-rinovyx-refund-amount-minor-units", "7000")
