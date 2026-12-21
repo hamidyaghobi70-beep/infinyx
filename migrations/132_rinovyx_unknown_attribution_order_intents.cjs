@@ -64,6 +64,8 @@ exports.up = pgm => {
       $new$;
       original_order_insert text := $old$
       PERFORM set_config('app.rinovyx_buyer_address_ciphertext', buyer_address, true);
+      -- Migration 100's BEFORE INSERT trigger records the buyer's explicit
+      -- shipping-details consent from this transaction-local ciphertext.
 
       INSERT INTO public.orders
         (order_id, tenant_id, customer_id, status, currency_code,
@@ -80,6 +82,8 @@ exports.up = pgm => {
       $old$;
       replacement_order_insert text := $new$
       PERFORM set_config('app.rinovyx_buyer_address_ciphertext', buyer_address, true);
+      -- Migration 100's BEFORE INSERT trigger records the buyer's explicit
+      -- shipping-details consent from this transaction-local ciphertext.
       PERFORM set_config('app.rinovyx_order_intent_authorized', 'v1', true);
 
       INSERT INTO public.orders
