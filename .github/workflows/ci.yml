@@ -538,6 +538,21 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  windows-local-runtime-compose-smoke:
+    name: Windows local runtime Docker Compose smoke
+    if: startsWith(github.ref, 'refs/heads/feature/rinovyx-windows-local-runtime-') || startsWith(github.head_ref, 'feature/rinovyx-windows-local-runtime-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run isolated real-app Compose smoke test
+        run: bash scripts/test-rinovyx-local-runtime.sh
+
   keycloak-oidc-interoperability:
     name: Keycloak OIDC and PostgreSQL BFF Interoperability
     runs-on: ubuntu-latest
