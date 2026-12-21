@@ -10,7 +10,6 @@ services:
     branch: integration/rinovyx-v1-staged-assembly-20261220
     buildCommand: npm ci && npm run build
     startCommand: npm start
-    maxShutdownDelaySeconds: 30
     disk:
       name: rinovyx-audit-data
       mountPath: /data
