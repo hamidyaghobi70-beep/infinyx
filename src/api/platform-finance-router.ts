@@ -12,6 +12,7 @@ type PlatformFunctionResult = {
   readonly kind: string;
   readonly statementId?: string;
   readonly evidenceReviewId?: string;
+  readonly confirmationId?: string;
   readonly ledgerEventId?: string;
 };
 
@@ -385,6 +386,70 @@ export function createPlatformFinanceRouter(
     });
   });
 
+
+
+  router.post("/finance/refunds/:orderId/beneficiary", (request: Request, response: Response): void => {
+    const orderId = request.params.orderId;
+    const body = bodyObject(request);
+    if (typeof orderId !== "string" || !UUID.test(orderId) || !body ||
+        Object.keys(body).sort().join(",") !== [
+          "beneficiaryAccountRef", "buyerConfirmationRef", "confirmationMethod",
+          "confirmationReason", "idempotencyKey", "refundReference", "tenantId"
+        ].sort().join(",")) {
+      response.status(400).json({ error: "invalid_refund_beneficiary_confirmation" });
+      return;
+    }
+    const tenantId = typeof body.tenantId === "string" && /^[A-Za-z0-9._:-]{1,128}$/u.test(body.tenantId)
+      ? body.tenantId : null;
+    const refundReference = typeof body.refundReference === "string" && /^[A-Za-z0-9._:-]{4,96}$/u.test(body.refundReference)
+      ? body.refundReference : null;
+    const beneficiaryAccountRef = typeof body.beneficiaryAccountRef === "string" &&
+      /^[A-Za-z0-9._:-]{4,128}$/u.test(body.beneficiaryAccountRef) ? body.beneficiaryAccountRef : null;
+    const confirmationMethod = ["authenticated_portal", "verified_support_call", "verified_email"].includes(String(body.confirmationMethod))
+      ? String(body.confirmationMethod) : null;
+    const buyerConfirmationRef = typeof body.buyerConfirmationRef === "string" &&
+      /^[A-Za-z0-9._:-]{8,128}$/u.test(body.buyerConfirmationRef) ? body.buyerConfirmationRef : null;
+    const confirmationReason = typeof body.confirmationReason === "string" &&
+      body.confirmationReason.trim().length >= 8 && body.confirmationReason.length <= 500 &&
+      !/[\\u0000-\\u001f\\u007f-\\u009f]/u.test(body.confirmationReason)
+      ? body.confirmationReason.trim() : null;
+    const idempotencyKey = typeof body.idempotencyKey === "string" &&
+      /^[A-Za-z0-9._:-]{8,128}$/u.test(body.idempotencyKey) ? body.idempotencyKey : null;
+    if (!tenantId || !refundReference || !beneficiaryAccountRef || !confirmationMethod ||
+        !buyerConfirmationRef || !confirmationReason || !idempotencyKey) {
+      response.status(400).json({ error: "invalid_refund_beneficiary_confirmation_fields" });
+      return;
+    }
+
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.refund.complete",
+      async client => {
+        const result = await client.query<{ result: PlatformFunctionResult }>(
+          `SELECT public.platform_record_manual_refund_beneficiary(
+             $1::uuid, $2::uuid, $3::text, $4::uuid, $5::text,
+             $6::text, $7::text, $8::text, $9::text, $10::text
+           ) AS result`,
+          [
+            getAuthenticatedPrincipal(request)!.userId, randomUUID(), tenantId, orderId,
+            refundReference, beneficiaryAccountRef, confirmationMethod,
+            buyerConfirmationRef, confirmationReason, idempotencyKey
+          ]
+        );
+        return result.rows[0]?.result ?? { kind: "not_found" };
+      },
+      mfaPolicy,
+      now
+    ).then(result => {
+      if (result === null) return;
+      if (result.kind === "not_found") response.status(404).json({ error: "refund_not_found" });
+      else if (result.kind === "refund_not_pending") response.status(409).json({ error: "refund_not_pending" });
+      else response.status(result.kind === "already_confirmed" ? 200 : 201).json({
+        confirmed: true,
+        idempotent: result.kind === "already_confirmed",
+        confirmationId: result.confirmationId
+      });
+    });
+  });
 
   router.post(
     "/finance/refunds/:orderId/complete",
