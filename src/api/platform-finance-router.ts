@@ -423,7 +423,7 @@ export function createPlatformFinanceRouter(
       !/[\\u0000-\\u001f\\u007f-\\u009f]/u.test(body.confirmationReason)
       ? body.confirmationReason.trim() : null;
     const idempotencyKey = typeof body.idempotencyKey === "string" &&
-      /^[A-Za-z0-9._:-]{8,128}$/u.test(body.idempotencyKey) ? body.idempotencyKey : null;
+      /^[A-Za-z0-9._:-]{32,128}$/u.test(body.idempotencyKey) ? body.idempotencyKey : null;
     if (!tenantId || !refundReference || !beneficiaryAccountRef || !confirmationMethod ||
         !buyerConfirmationRef || !confirmationReason || !idempotencyKey) {
       response.status(400).json({ error: "invalid_refund_beneficiary_confirmation_fields" });
@@ -496,7 +496,7 @@ export function createPlatformFinanceRouter(
       const beneficiaryAccountRef = headerValue(request, "x-rinovyx-beneficiary-account-ref", 128, /^[A-Za-z0-9._:-]{4,128}$/u);
       const transferReference = headerValue(request, "x-rinovyx-transfer-reference", 128, /^[A-Za-z0-9._:-]{4,128}$/u);
       const reviewReason = headerValue(request, "x-rinovyx-review-reason", 500, /^[^\\u0000-\\u001f\\u007f-\\u009f]{8,500}$/u);
-      const idempotencyKey = headerValue(request, "idempotency-key", 128, /^[A-Za-z0-9._:-]{8,128}$/u);
+      const idempotencyKey = headerValue(request, "idempotency-key", 128, /^[A-Za-z0-9._:-]{32,128}$/u);
       const amount = headerValue(request, "x-rinovyx-refund-amount-minor-units", 19, /^[1-9][0-9]{0,18}$/u);
       const currency = headerValue(request, "x-rinovyx-currency-code", 3, /^[A-Z]{3}$/u);
       const tenantId = headerValue(request, "x-rinovyx-tenant-id", 128, /^[A-Za-z0-9._:-]{1,128}$/u);
