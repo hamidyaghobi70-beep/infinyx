@@ -47,6 +47,8 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
 if ($LASTEXITCODE -ne 0) { throw "Docker Compose v2 is required." }
 & docker info *> $null
 if ($LASTEXITCODE -ne 0) { throw "Docker Engine is not running. Start Docker Desktop and retry." }
+$dockerOs = (& docker info --format '{{.OSType}}').Trim()
+if ($dockerOs -ne "linux") { throw "Switch Docker Desktop to Linux containers, then run this script again." }
 
 New-Item -ItemType Directory -Force -Path $CertRoot, $RealmRoot | Out-Null
 
