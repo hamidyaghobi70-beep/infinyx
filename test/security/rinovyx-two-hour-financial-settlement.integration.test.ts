@@ -658,4 +658,139 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       worker.release();
     }
   }, 30_000);
+
+  it("posts a linked commission reversal and balanced refund journals after a full post-settlement refund", async () => {
+    const { tenantId, orderId } = await createEligibleFinancialOrder(3);
+    await admin.query("SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100)");
+
+    const settlement = await admin.query<{ batch_id: string }>(
+      `SELECT batch_id::text
+         FROM public.rinovyx_financial_journal_batches
+        WHERE tenant_id = $1 AND order_id = $2::uuid
+          AND source_operation = 'commission_settlement'`,
+      [tenantId, orderId]
+    );
+    expect(settlement.rows).toHaveLength(1);
+
+    const refundReference = `simulated-full-refund:${randomUUID()}`;
+    const initiate = await admin.connect();
+    try {
+      await initiate.query("BEGIN");
+      await initiate.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await initiate.query(
+        `INSERT INTO public.rinovyx_deposit_ledger_events
+           (event_id, tenant_id, order_id, event_type, idempotency_key,
+            amount_minor_units, refund_reference, actor_type, occurred_at)
+         VALUES ($1::uuid, $2, $3::uuid, 'refund_initiated', $4,
+                 $5, $6, 'admin', clock_timestamp())`,
+        [randomUUID(), tenantId, orderId, `refund-init:${orderId}`, depositMinorUnits, refundReference]
+      );
+      await initiate.query("COMMIT");
+    } catch (error) {
+      await initiate.query("ROLLBACK");
+      throw error;
+    } finally {
+      initiate.release();
+    }
+
+    const reversal = await admin.query<{
+      batch_id: string;
+      reversal_of_batch_id: string;
+      debit_total: string;
+      credit_total: string;
+    }>(
+      `SELECT batch.batch_id::text,
+              batch.reversal_of_batch_id::text,
+              COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'debit'), 0)::text AS debit_total,
+              COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'credit'), 0)::text AS credit_total
+         FROM public.rinovyx_financial_journal_batches batch
+         JOIN public.rinovyx_financial_journal_lines line
+           ON line.tenant_id = batch.tenant_id AND line.batch_id = batch.batch_id
+        WHERE batch.tenant_id = $1 AND batch.order_id = $2::uuid
+          AND batch.source_operation = 'commission_reversal'
+        GROUP BY batch.batch_id, batch.reversal_of_batch_id`,
+      [tenantId, orderId]
+    );
+    expect(reversal.rows).toEqual([{
+      batch_id: expect.stringMatching(/^[0-9a-f-]{36}$/i),
+      reversal_of_batch_id: settlement.rows[0]!.batch_id,
+      debit_total: String(depositMinorUnits),
+      credit_total: String(depositMinorUnits)
+    }]);
+
+    const complete = await admin.connect();
+    try {
+      await complete.query("BEGIN");
+      await complete.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await complete.query(
+        `INSERT INTO public.rinovyx_deposit_ledger_events
+           (event_id, tenant_id, order_id, event_type, idempotency_key,
+            amount_minor_units, refund_reference, actor_type, occurred_at)
+         VALUES ($1::uuid, $2, $3::uuid, 'refund_completed', $4,
+                 $5, $6, 'admin', clock_timestamp())`,
+        [randomUUID(), tenantId, orderId, `refund-complete:${orderId}`, depositMinorUnits, refundReference]
+      );
+      await complete.query("COMMIT");
+    } catch (error) {
+      await complete.query("ROLLBACK");
+      throw error;
+    } finally {
+      complete.release();
+    }
+
+    const batches = await admin.query<{ source_operation: string; debit_total: string; credit_total: string }>(
+      `SELECT batch.source_operation,
+              COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'debit'), 0)::text AS debit_total,
+              COALESCE(sum(line.amount_minor_units) FILTER (WHERE line.side = 'credit'), 0)::text AS credit_total
+         FROM public.rinovyx_financial_journal_batches batch
+         JOIN public.rinovyx_financial_journal_lines line
+           ON line.tenant_id = batch.tenant_id AND line.batch_id = batch.batch_id
+        WHERE batch.tenant_id = $1 AND batch.order_id = $2::uuid
+        GROUP BY batch.source_operation
+        ORDER BY batch.source_operation`,
+      [tenantId, orderId]
+    );
+    expect(batches.rows).toEqual([
+      { source_operation: "commission_reversal", debit_total: String(depositMinorUnits), credit_total: String(depositMinorUnits) },
+      { source_operation: "commission_settlement", debit_total: String(depositMinorUnits), credit_total: String(depositMinorUnits) },
+      { source_operation: "deposit_received", debit_total: String(depositMinorUnits), credit_total: String(depositMinorUnits) },
+      { source_operation: "refund_completed", debit_total: String(depositMinorUnits), credit_total: String(depositMinorUnits) }
+    ]);
+  }, 30_000);
+
+  it("rejects a partial refund after commission settlement without creating a reversal journal", async () => {
+    const { tenantId, orderId } = await createEligibleFinancialOrder(3);
+    await admin.query("SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100)");
+
+    const refund = await admin.connect();
+    try {
+      await refund.query("BEGIN");
+      await refund.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await expect(refund.query(
+        `INSERT INTO public.rinovyx_deposit_ledger_events
+           (event_id, tenant_id, order_id, event_type, idempotency_key,
+            amount_minor_units, refund_reference, actor_type, occurred_at)
+         VALUES ($1::uuid, $2, $3::uuid, 'refund_initiated', $4,
+                 $5, $6, 'admin', clock_timestamp())`,
+        [randomUUID(), tenantId, orderId, `refund-partial:${orderId}`, depositMinorUnits - 1,
+         `simulated-partial-refund:${randomUUID()}`]
+      )).rejects.toThrow(/full deposit|full-deposit/i);
+      await refund.query("ROLLBACK");
+    } finally {
+      refund.release();
+    }
+
+    const state = await admin.query<{ reversals: string; refunds: string }>(
+      `SELECT
+         (SELECT count(*)::text FROM public.rinovyx_financial_journal_batches
+           WHERE tenant_id = $1 AND order_id = $2::uuid
+             AND source_operation = 'commission_reversal') AS reversals,
+         (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = $1 AND order_id = $2::uuid
+             AND event_type = 'refund_initiated') AS refunds`,
+      [tenantId, orderId]
+    );
+    expect(state.rows[0]).toEqual({ reversals: "0", refunds: "0" });
+  }, 30_000);
+
 });
