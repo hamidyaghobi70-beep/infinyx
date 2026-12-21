@@ -15,7 +15,10 @@ if ($confirmation -cne "RESET RINOVYX LOCAL DATA") {
     exit 0
 }
 
-if ((Test-Path $EnvFile) -and (Get-Command docker -ErrorAction SilentlyContinue)) {
+if (Test-Path $EnvFile) {
+    if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+        throw "Docker is unavailable. Start Docker Desktop before resetting so the isolated local volumes can be removed safely."
+    }
     & docker compose --env-file $EnvFile -f $ComposeFile -p rinovyx-local down --volumes --remove-orphans
     if ($LASTEXITCODE -ne 0) { throw "Docker Compose could not remove the isolated local project volumes." }
 }

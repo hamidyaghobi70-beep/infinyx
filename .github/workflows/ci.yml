@@ -116,6 +116,24 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Install dependencies
         run: npm ci
+      - name: Validate local runtime Node scripts
+        run: |
+          node --check scripts/rinovyx-local-bootstrap.mjs
+          node --check scripts/rinovyx-local-https-proxy.mjs
+      - name: Validate Windows local runtime PowerShell scripts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $files = @('scripts/Start-Rinovyx.ps1', 'scripts/Stop-Rinovyx.ps1', 'scripts/Reset-Rinovyx.ps1')
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.Message }
+              throw "PowerShell parse validation failed: $file"
+            }
+          }
       - name: Type check
         run: npm run typecheck
       - name: Build

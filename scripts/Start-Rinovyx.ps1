@@ -15,7 +15,7 @@ $RealmPath = Join-Path $RealmRoot "rinovyx-local-realm.json"
 $Origin = "https://app.localhost:18444"
 
 function Write-Utf8NoBom([string]$Path, [string]$Content) {
-    $encoding = New-Object System.Text.UTF8Encoding($false)
+    $encoding = [System.Text.UTF8Encoding]::new($false)
     [System.IO.File]::WriteAllText($Path, $Content, $encoding)
 }
 
@@ -23,7 +23,7 @@ function New-RandomHex([int]$ByteCount) {
     $bytes = New-Object byte[] $ByteCount
     $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
     try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
-    return [Convert]::ToHexString($bytes).ToLowerInvariant()
+    return ([BitConverter]::ToString($bytes)).Replace("-", "").ToLowerInvariant()
 }
 
 function New-RandomBase64 {
@@ -51,7 +51,7 @@ if ($LASTEXITCODE -ne 0) { throw "Docker Engine is not running. Start Docker Des
 New-Item -ItemType Directory -Force -Path $CertRoot, $RealmRoot | Out-Null
 
 if (-not (Test-Path $EnvFile)) {
-    $existingFiles = @(Get-ChildItem -Force -Recurse $RuntimeRoot -ErrorAction SilentlyContinue)
+    $existingFiles = @(Get-ChildItem -File -Force -Recurse $RuntimeRoot -ErrorAction SilentlyContinue)
     if ($existingFiles.Count -gt 0) {
         throw "A partial local runtime state exists. Run scripts/Reset-Rinovyx.ps1 after reviewing its local-data deletion prompt."
     }

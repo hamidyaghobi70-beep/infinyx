@@ -142,10 +142,31 @@ async function provisionDatabase(subject) {
     }
 
     const loginRole = await pool.query(
-      "SELECT rolcanlogin FROM pg_roles WHERE rolname = 'infinyx_app'"
+      "SELECT rolcanlogin, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'infinyx_app'"
     );
-    if (loginRole.rows[0]?.rolcanlogin !== true) {
-      throw new Error("The local application database role was not activated.");
+    if (loginRole.rows[0]?.rolcanlogin !== true ||
+        loginRole.rows[0]?.rolsuper !== false ||
+        loginRole.rows[0]?.rolbypassrls !== false) {
+      throw new Error("The local application database role is not a least-privilege login.");
+    }
+
+    const appUrl = new URL(databaseUrl);
+    appUrl.username = "infinyx_app";
+    appUrl.password = appDatabasePassword;
+    const runtimePool = new Pool({ connectionString: appUrl.toString(), ssl: false, max: 1 });
+    try {
+      const runtimeIdentity = await runtimePool.query(
+        "SELECT current_user AS current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user"
+      );
+      if (runtimeIdentity.rows.length !== 1 ||
+          runtimeIdentity.rows[0].current_user !== "infinyx_app" ||
+          runtimeIdentity.rows[0].rolsuper !== false ||
+          runtimeIdentity.rows[0].rolbypassrls !== false) {
+        throw new Error("The application login did not connect with its intended least-privilege identity.");
+      }
+      await runtimePool.query("SELECT 1");
+    } finally {
+      await runtimePool.end();
     }
   } finally {
     await pool.end();
