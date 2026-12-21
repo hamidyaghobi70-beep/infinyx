@@ -935,7 +935,7 @@ try {
     await form.locator("input").nth(2).fill("verified-customer-interaction-reference-20261222");
     await form.locator("textarea").fill("Destination confirmed with the buyer through the verified support channel.");
     await form.getByRole("button", { name: "ثبت مقصد خریدار" }).click();
-    await page.getByText("مقصد ثبت شد؛ جزئیات به‌روزرسانی می‌شود.").waitFor();
+    await page.getByText("۲. ثبت انتقال انجام‌شده و مدرک بانکی").waitFor();
     assert.equal(apiState.refundBeneficiary.beneficiaryAccountRef, "masked:buyer1234");
     assert.equal(apiState.refundBeneficiary.tenantId, "tenant-refund-a");
     await test.context.close();
