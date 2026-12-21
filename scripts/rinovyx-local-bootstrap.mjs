@@ -156,10 +156,10 @@ async function provisionDatabase(subject) {
     const runtimePool = new Pool({ connectionString: appUrl.toString(), ssl: false, max: 1 });
     try {
       const runtimeIdentity = await runtimePool.query(
-        "SELECT current_user AS current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user"
+        "SELECT current_user AS session_role, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user"
       );
       if (runtimeIdentity.rows.length !== 1 ||
-          runtimeIdentity.rows[0].current_user !== "infinyx_app" ||
+          runtimeIdentity.rows[0].session_role !== "infinyx_app" ||
           runtimeIdentity.rows[0].rolsuper !== false ||
           runtimeIdentity.rows[0].rolbypassrls !== false) {
         throw new Error("The application login did not connect with its intended least-privilege identity.");
