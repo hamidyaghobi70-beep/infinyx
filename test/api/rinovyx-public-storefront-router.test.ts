@@ -228,6 +228,13 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('type="password" dir="ltr" autocomplete="off"');
     expect(response.text).toContain('id="delivery-token-load-action"');
     expect(response.text).toContain('function activateDeliveryToken(token)');
+    expect(response.text).toContain('id="buyer-deposit-section"');
+    expect(response.text).toContain('id="buyer-deposit-instructions-action"');
+    expect(response.text).toContain('id="buyer-deposit-transfer-reference"');
+    expect(response.text).toContain('/api/public/storefront/orders/platform-deposit-instructions');
+    expect(response.text).toContain('/api/public/storefront/orders/deposit-payment-declaration');
+    expect(response.text).toContain('verificationMode!=="manual_admin_review"');
+    expect(response.text).toContain("تا نمایش اطلاعات معتبر، هیچ وجهی واریز نکن");
     expect(response.text).toContain('var valid=/^[a-f0-9]{64}$/.test(activeDeliveryToken);');
     expect(response.text).not.toContain('localStorage.setItem("deliveryConfirmationToken"');
     expect(response.text).not.toContain('sessionStorage.setItem("deliveryConfirmationToken"');
