@@ -18,10 +18,11 @@ A refund is a controlled financial operation, not a button that directly moves m
 For the initial V1 implementation:
 
 - Only a full refund of the immutable 7% deposit is supported.
-- A refund may be requested for an order that has a trusted `deposit_verified` event and has not had the deposit applied to recognized commission.
-- Rejected, cancelled, or otherwise unsuccessful orders may enter the full-refund path under the applicable order policy.
-- Partial refunds, partial returns, partial delivery allocation, chargeback allocation, and pro-rata calculations are blocked. They require a separately approved, versioned policy.
-- A post-settlement full-deposit refund is already supported by the accounting design: migrations 122/124 permit only a full-deposit reversal and migration 121 posts the linked commission-reversal journal atomically. The manual refund execution, authorization, transfer evidence and reconciliation workflow is still missing. A statutory claim must use this governed full-reversal path when legally required; preserve original journals. Partial post-settlement refunds remain blocked pending a separately approved, versioned allocation policy.
+- A refund requires a trusted `deposit_verified` event and an eligible unsuccessful order or a separately documented, legally valid post-settlement claim.
+- Before commission settlement, an eligible unsuccessful order may enter the full-deposit refund path.
+- After commission settlement, only a full-deposit reversal is supported by the existing accounting design: migrations 122/124 enforce the full-deposit boundary and migration 121 posts the linked commission-reversal journal atomically. This is the technical path for a legally valid post-settlement remedy; it does not itself decide legal eligibility.
+- Partial refunds, partial returns, partial delivery allocation, chargeback allocation, and pro-rata calculations remain blocked until a separately approved, versioned policy defines their accounting and legal treatment.
+- The manual refund authorization, transfer evidence and reconciliation workflow is still missing. Preserve all original journals and record reversals as new immutable entries.
 
 The API and database must independently enforce eligibility. UI hiding is not an authorization control.
 
@@ -51,8 +52,9 @@ Do not store bank credentials, session cookies, card security codes, or raw acco
 
 ## 5. Authorization and database invariants
 
-- Finance read, request, approve/reject, transfer-record and completion permissions are separate least-privilege capabilities.
+- Finance read, request, approve/reject, transfer-record and completion permissions are least-privilege capabilities; do not reuse deposit-verification permissions as implicit refund authority.
 - Every privileged decision requires an active staff account, active account security, permission check, and fresh MFA step-up.
+- The founder-approved operating model requires an authorized human admin to review and record financial decisions. This design does not assume a dual-control/two-person approval rule unless a separately approved policy or legal requirement establishes it. The same person must not be able to bypass the recorded decision/evidence gates.
 - The database derives tenant, order, declaration and amount from immutable records. The client cannot supply or override these values.
 - Lock the order and refund aggregate during state transitions. Enforce one active refund operation per deposit and globally unique transfer references where the bank/account scope requires it.
 - Enforce exact amount/currency/beneficiary matching; reject over-refunds and duplicate completions.
@@ -75,7 +77,7 @@ Buyer-facing status may disclose only a safe status and non-sensitive explanatio
 - Partial and over-amount refunds are rejected.
 - Duplicate request, duplicate transfer reference and duplicate completion are idempotently rejected or return the prior result.
 - Concurrent approvals/completions serialize; only one operation can complete.
-- Requester cannot approve their own request where separation of duties applies.
+- If a later approved policy requires separation of duties, requester/approver identity separation is enforced in PostgreSQL, not only in the UI.
 - Missing/stale MFA, revoked staff, insufficient permission and cross-tenant access are denied.
 - Missing, malformed, mismatched or untrusted evidence cannot complete a refund.
 - An uncertain transfer outcome enters a held exception and cannot trigger a second transfer.
@@ -87,4 +89,4 @@ Buyer-facing status may disclose only a safe status and non-sensitive explanatio
 
 This document is a design contract only. It does not implement the workflow and does not authorize a refund, production migration, merge, deployment, or live-money activation.
 
-Before V1 live-money activation, require the complete implementation and exact-head CI, private-staging acceptance, independent security review, legal/accounting approval, verified bank-operating procedure, reconciliation runbook, and documented operator training. Keep post-settlement statutory remedies blocked until their separate versioned policy and funded commission-reversal path are approved.
+Before V1 live-money activation, require the complete implementation and exact-head CI, private-staging acceptance, independent security review, legal/accounting approval, verified bank-operating procedure, reconciliation runbook, and documented operator training. Keep partial refunds and any remedy lacking an explicit eligibility/accounting rule blocked. A legally required post-settlement full-deposit remedy must use the existing full-reversal accounting path and receive legal/accounting review before live-money activation.
