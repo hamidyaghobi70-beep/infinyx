@@ -91,13 +91,11 @@ exports.down = pgm => {
       relaxed_validation text := $new$
          OR (requested_attribution_proof_digest IS NOT NULL
              AND requested_attribution_proof_digest <> ''
-             AND requested_attribution_proof_digest !~ '^[a-f0-9]{64}
-)
+             AND requested_attribution_proof_digest !~ '^[a-f0-9]{64}$')
       $new$;
       original_validation text := $old$
          OR requested_attribution_proof_digest IS NULL
-         OR requested_attribution_proof_digest !~ '^[a-f0-9]{64}
-
+         OR requested_attribution_proof_digest !~ '^[a-f0-9]{64}$'
       $old$;
       replacement_proof_block text := $new$
       IF requested_attribution_proof_digest IS NOT NULL
