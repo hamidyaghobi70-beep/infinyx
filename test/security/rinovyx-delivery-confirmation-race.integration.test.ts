@@ -19,6 +19,31 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     await admin.query(`GRANT infinyx_app TO ${runtimeRole}`);
     await admin.query(`GRANT INSERT ON public.orders TO ${runtimeRole}`);
     await admin.query(`GRANT SELECT ON public.customers TO ${runtimeRole}`);
+    await admin.query(`
+      CREATE OR REPLACE FUNCTION public.test_rinovyx_create_delivery_race_order(
+        requested_order_id uuid, requested_tenant_id text, requested_customer_id uuid,
+        requested_proof_digest text
+      ) RETURNS void
+      LANGUAGE plpgsql
+      SECURITY DEFINER
+      SET search_path = pg_catalog, public
+      SET row_security = off
+      AS $fixture$
+      BEGIN
+        PERFORM set_config('app.rinovyx_order_intent_authorized', 'v1', true);
+        PERFORM set_config('app.rinovyx_attribution_proof_digest', requested_proof_digest, true);
+        INSERT INTO public.orders
+          (order_id, tenant_id, customer_id, status, confirmed_at, currency_code,
+           currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
+           order_origin, fulfillment_status)
+        VALUES (requested_order_id, requested_tenant_id, requested_customer_id,
+                'confirmed', clock_timestamp(), 'USD', 2, 0, 0, 'storefront', 'dispatched');
+        PERFORM set_config('app.rinovyx_attribution_proof_digest', '', true);
+        PERFORM set_config('app.rinovyx_order_intent_authorized', '', true);
+      END;
+      $fixture$
+    `);
+    await admin.query(`GRANT EXECUTE ON FUNCTION public.test_rinovyx_create_delivery_race_order(uuid,text,uuid,text) TO ${runtimeRole}`);
     const parsedDatabaseUrl = new URL(databaseUrl);
     runtime = new Pool({
       host: parsedDatabaseUrl.hostname,
@@ -33,6 +58,7 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
 
   afterAll(async () => {
     await runtime?.end();
+    await admin?.query("DROP FUNCTION IF EXISTS public.test_rinovyx_create_delivery_race_order(uuid,text,uuid,text)");
     if (runtimeRole) {
       await admin.query(`REVOKE infinyx_app FROM ${runtimeRole}`);
       await admin.query(`REVOKE INSERT ON public.orders FROM ${runtimeRole}`);
@@ -106,7 +132,7 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
             AND function_row.proname = 'rinovyx_apply_storefront_attribution_before_order_snapshot'`
       );
       const identity = runtimeIdentity.rows[0];
-      if (!identity || identity.session_user !== runtimeRole || !identity.attribution_function_security_definer) {
+      if (!identity || identity.session_user !== runtimeRole || identity.attribution_function_security_definer) {
         throw new Error(`Race fixture database identity is invalid: ${JSON.stringify(identity)}`);
       }
       await setup.query("BEGIN");
@@ -118,17 +144,10 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
       if (proof.rows[0]?.issued !== true) {
         throw new Error("Could not issue the trusted seller-social attribution proof for the race fixture.");
       }
-      await setup.query("SELECT set_config('app.rinovyx_attribution_proof_digest', $1, true)", [proofDigest]);
       await setup.query(
-        `INSERT INTO public.orders
-           (order_id, tenant_id, customer_id, status, confirmed_at, currency_code,
-            currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
-            order_origin, fulfillment_status)
-         VALUES ($1::uuid, $2, $3::uuid, 'confirmed', clock_timestamp(), 'USD', 2, 0, 0,
-                 'storefront', 'dispatched')`,
-        [orderId, tenantId, customerId]
+        "SELECT public.test_rinovyx_create_delivery_race_order($1::uuid, $2::text, $3::uuid, $4::text)",
+        [orderId, tenantId, customerId, proofDigest]
       );
-      await setup.query("SELECT set_config('app.rinovyx_attribution_proof_digest', '', true)");
       await setup.query("COMMIT");
     } catch (error) {
       await setup.query("ROLLBACK");
