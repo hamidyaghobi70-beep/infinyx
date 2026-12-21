@@ -3,7 +3,7 @@ import { z } from "zod";
 
 const environmentSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "staging", "production"]).default("development"),
-  RINOVYX_DEPLOYMENT_ENV: z.enum(["local", "private-staging"]).default("local"),
+  RINOVYX_DEPLOYMENT_ENV: z.enum(["local", "local-container", "private-staging"]).default("local"),
   HOST: z.string().min(1).default("127.0.0.1"),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
@@ -60,6 +60,56 @@ const environmentSchema = z.object({
           message: "Financial worker URL must target the same PostgreSQL database through a distinct login identity and must not override TLS options."
         });
       }
+    }
+  }
+
+  // The local-container mode is an explicit exception for an isolated Docker
+  // network: the app binds to the Compose network, while only the HTTPS proxy
+  // publishes a loopback-only host port. It is never a staging/production mode.
+  if (config.RINOVYX_DEPLOYMENT_ENV === "local-container") {
+    if (!["development", "test"].includes(config.NODE_ENV)) {
+      context.addIssue({
+        code: "custom",
+        path: ["NODE_ENV"],
+        message: "Local container runtime is restricted to development or test."
+      });
+    }
+    if (config.HOST !== "0.0.0.0") {
+      context.addIssue({
+        code: "custom",
+        path: ["HOST"],
+        message: "Local container runtime must bind to the isolated Compose network."
+      });
+    }
+    if (!config.RINOVYX_AUTHENTICATED_API_ENABLED) {
+      context.addIssue({
+        code: "custom",
+        path: ["RINOVYX_AUTHENTICATED_API_ENABLED"],
+        message: "Local container runtime requires the authenticated RINOVYX API."
+      });
+    }
+    if (config.DATABASE_SSL !== "disable") {
+      context.addIssue({
+        code: "custom",
+        path: ["DATABASE_SSL"],
+        message: "Local container runtime must use only its isolated local PostgreSQL service."
+      });
+    }
+    try {
+      const database = new URL(config.DATABASE_URL ?? "");
+      const issuer = new URL(config.OIDC_ISSUER ?? "");
+      const origin = new URL(config.PUBLIC_ORIGIN ?? "");
+      if (database.hostname !== "db" ||
+          issuer.hostname !== "keycloak.localhost" ||
+          origin.hostname !== "app.localhost") {
+        throw new Error("Local container endpoints must use the dedicated Compose services.");
+      }
+    } catch {
+      context.addIssue({
+        code: "custom",
+        path: ["RINOVYX_DEPLOYMENT_ENV"],
+        message: "Local container runtime requires the db, keycloak.localhost and app.localhost endpoints."
+      });
     }
   }
 
@@ -164,7 +214,7 @@ const environmentSchema = z.object({
       message: "Authenticated RINOVYX runtime activation is restricted to non-production environments."
     });
   }
-  if (config.RINOVYX_DEPLOYMENT_ENV !== "private-staging" &&
+  if (!["private-staging", "local-container"].includes(config.RINOVYX_DEPLOYMENT_ENV) &&
       !["127.0.0.1", "::1", "localhost"].includes(config.HOST)) {
     context.addIssue({
       code: "custom",
