@@ -24,6 +24,7 @@ on:
       - feature/rinovyx-v0.1-product-completion
       - fix/rinovyx-suspension-growth-guard
       - feature/rinovyx-premium-dashboard-skin
+      - feature/rinovyx-windows-local-runtime-*
       - feature/rinovyx-revenue-loop-mvp
       - feature/rinovyx-daily-settlement-mvp
       - feature/rinovyx-settlement-runtime-mvp
