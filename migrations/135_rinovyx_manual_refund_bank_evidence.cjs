@@ -62,7 +62,7 @@ exports.up = pgm => pgm.sql(`
     tenant_id text NOT NULL,
     order_id uuid NOT NULL,
     refund_reference varchar(96) NOT NULL CHECK (refund_reference ~ '^[A-Za-z0-9._:-]{4,96}$'),
-    beneficiary_account_ref varchar(128) NOT NULL CHECK (beneficiary_account_ref ~ '^[A-Za-z0-9._:-]{4,128}$'),
+    beneficiary_account_ref varchar(128) NOT NULL CHECK (beneficiary_account_ref ~ '^(masked|bankref):[A-Za-z0-9._-]{4,96}$'),
     confirmation_method varchar(32) NOT NULL
       CHECK (confirmation_method IN ('authenticated_portal','verified_support_call','verified_email')),
     buyer_confirmation_ref varchar(128) NOT NULL CHECK (buyer_confirmation_ref ~ '^[A-Za-z0-9._:-]{32,128}$'),
@@ -84,10 +84,10 @@ exports.up = pgm => pgm.sql(`
     content_type varchar(64) NOT NULL CHECK (content_type IN ('application/pdf','image/jpeg','image/png','image/webp')),
     size_bytes integer NOT NULL CHECK (size_bytes BETWEEN 12 AND 5242880),
     sha256 varchar(64) NOT NULL CHECK (sha256 ~ '^[a-f0-9]{64}$'),
-    bank_transaction_id varchar(128) NOT NULL CHECK (bank_transaction_id ~ '^[A-Za-z0-9._:-]{4,128}$'),
+    bank_transaction_id varchar(128) NOT NULL CHECK (bank_transaction_id ~ '^(masked|bankref):[A-Za-z0-9._-]{4,96}$'),
     bank_settled_at timestamptz NOT NULL,
-    beneficiary_account_ref varchar(128) NOT NULL CHECK (beneficiary_account_ref ~ '^[A-Za-z0-9._:-]{4,128}$'),
-    transfer_reference varchar(128) NOT NULL CHECK (transfer_reference ~ '^[A-Za-z0-9._:-]{4,128}$'),
+    beneficiary_account_ref varchar(128) NOT NULL CHECK (beneficiary_account_ref ~ '^(masked|bankref):[A-Za-z0-9._-]{4,96}$'),
+    transfer_reference varchar(128) NOT NULL CHECK (transfer_reference ~ '^(masked|bankref):[A-Za-z0-9._-]{4,96}$'),
     amount_minor_units bigint NOT NULL CHECK (amount_minor_units > 0),
     currency_code varchar(3) NOT NULL CHECK (currency_code ~ '^[A-Z]{3}$'),
     reviewer_user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
@@ -166,7 +166,7 @@ exports.up = pgm => pgm.sql(`
        OR NULLIF(current_setting('app.user_id',true),'')::uuid IS DISTINCT FROM p_actor_user_id
        OR p_confirmation_id IS NULL OR p_tenant_id IS NULL OR length(p_tenant_id) NOT BETWEEN 1 AND 128
        OR p_order_id IS NULL OR p_refund_reference !~ '^[A-Za-z0-9._:-]{4,96}$'
-       OR p_beneficiary_account_ref !~ '^[A-Za-z0-9._:-]{4,128}$'
+       OR p_beneficiary_account_ref !~ '^(masked|bankref):[A-Za-z0-9._-]{4,96}$'
        OR p_confirmation_method NOT IN ('authenticated_portal','verified_support_call','verified_email')
        OR p_buyer_confirmation_ref !~ '^[A-Za-z0-9._:-]{32,128}$'
        OR p_confirmation_reason IS NULL OR length(btrim(p_confirmation_reason)) NOT BETWEEN 8 AND 500
@@ -252,10 +252,10 @@ exports.up = pgm => pgm.sql(`
        OR p_object_key !~ ('^refund-evidence/'||p_evidence_review_id::text||'/[a-f0-9]{64}$')
        OR p_content_type NOT IN ('application/pdf','image/jpeg','image/png','image/webp')
        OR p_size_bytes NOT BETWEEN 12 AND 5242880 OR p_sha256 !~ '^[a-f0-9]{64}$'
-       OR p_bank_transaction_id !~ '^[A-Za-z0-9._:-]{4,128}$'
+       OR p_bank_transaction_id !~ '^(masked|bankref):[A-Za-z0-9._-]{4,96}$'
        OR p_bank_settled_at IS NULL OR p_bank_settled_at > clock_timestamp()+interval '5 minutes'
-       OR p_beneficiary_account_ref !~ '^[A-Za-z0-9._:-]{4,128}$'
-       OR p_transfer_reference !~ '^[A-Za-z0-9._:-]{4,128}$'
+       OR p_beneficiary_account_ref !~ '^(masked|bankref):[A-Za-z0-9._-]{4,96}$'
+       OR p_transfer_reference !~ '^(masked|bankref):[A-Za-z0-9._-]{4,96}$'
        OR p_amount_minor_units IS NULL OR p_amount_minor_units < 1
        OR p_currency_code !~ '^[A-Z]{3}$'
        OR p_review_reason IS NULL OR length(btrim(p_review_reason)) NOT BETWEEN 8 AND 500
