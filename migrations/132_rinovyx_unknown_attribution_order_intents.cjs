@@ -55,7 +55,7 @@ exports.up = pgm => {
               AND proof.expires_at > clock_timestamp()
               AND growth_link.disabled_at IS NULL
               AND (growth_link.expires_at IS NULL OR growth_link.expires_at > clock_timestamp())
-              AND growth_link.channel IN ('seller_social','customer_referral','seller_referral','partner','offline_qr')
+              AND growth_link.channel = 'seller_social'
          ) THEN
         PERFORM set_config('app.rinovyx_attribution_proof_digest', requested_attribution_proof_digest, true);
       ELSE
@@ -112,7 +112,7 @@ exports.down = pgm => {
               AND proof.expires_at > clock_timestamp()
               AND growth_link.disabled_at IS NULL
               AND (growth_link.expires_at IS NULL OR growth_link.expires_at > clock_timestamp())
-              AND growth_link.channel IN ('seller_social','customer_referral','seller_referral','partner','offline_qr')
+              AND growth_link.channel = 'seller_social'
          ) THEN
         PERFORM set_config('app.rinovyx_attribution_proof_digest', requested_attribution_proof_digest, true);
       ELSE
@@ -144,7 +144,7 @@ exports.down = pgm => {
       ) INTO function_definition;
       IF position(relaxed_validation IN function_definition) = 0
          OR position(replacement_proof_block IN function_definition) = 0 THEN
-        RAISE EXCEPTION 'Migration 131 rollback preconditions were not met';
+        RAISE EXCEPTION 'Migration 132 rollback preconditions were not met';
       END IF;
       function_definition := replace(function_definition, relaxed_validation, original_validation);
       function_definition := replace(function_definition, replacement_proof_block, original_proof_block);
