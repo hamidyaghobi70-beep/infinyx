@@ -12,7 +12,7 @@ exports.up = pgm => pgm.sql(`
   CREATE OR REPLACE FUNCTION public.rinovyx_apply_storefront_attribution_before_order_snapshot()
   RETURNS trigger
   LANGUAGE plpgsql
-  SECURITY DEFINER
+  SECURITY INVOKER
   SET search_path = pg_catalog, public
   SET row_security = off
   AS $function$
@@ -24,7 +24,8 @@ exports.up = pgm => pgm.sql(`
       RETURN NEW;
     END IF;
 
-    IF current_setting('app.rinovyx_order_intent_authorized', true) IS DISTINCT FROM 'v1' THEN
+    IF current_user = session_user
+       OR current_setting('app.rinovyx_order_intent_authorized', true) IS DISTINCT FROM 'v1' THEN
       RAISE EXCEPTION 'Storefront orders must use the trusted encrypted order-intent writer'
         USING ERRCODE = '42501';
     END IF;
