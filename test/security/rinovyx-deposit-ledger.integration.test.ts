@@ -409,4 +409,75 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       ])
     );
   });
+  it("exposes manual deposit review only through audited platform finance functions and preserves future provider evidence", async () => {
+    const reviewTable = await admin.query<{
+      rls_enabled: boolean;
+      rls_forced: boolean;
+      app_can_select: boolean;
+      app_can_insert: boolean;
+      app_can_update: boolean;
+      app_can_delete: boolean;
+    }>(
+      `SELECT rel.relrowsecurity AS rls_enabled,
+              rel.relforcerowsecurity AS rls_forced,
+              has_table_privilege('infinyx_app', rel.oid, 'SELECT') AS app_can_select,
+              has_table_privilege('infinyx_app', rel.oid, 'INSERT') AS app_can_insert,
+              has_table_privilege('infinyx_app', rel.oid, 'UPDATE') AS app_can_update,
+              has_table_privilege('infinyx_app', rel.oid, 'DELETE') AS app_can_delete
+         FROM pg_class rel
+        WHERE rel.oid = 'public.rinovyx_deposit_declaration_reviews'::regclass`
+    );
+    expect(reviewTable.rows[0]).toEqual({
+      rls_enabled: true, rls_forced: true,
+      app_can_select: false, app_can_insert: false,
+      app_can_update: false, app_can_delete: false
+    });
+
+    const functions = await admin.query<{
+      signature: string;
+      security_definer: boolean;
+      owner: string;
+      app_can_execute: boolean;
+    }>(
+      `SELECT p.oid::regprocedure::text AS signature,
+              p.prosecdef AS security_definer,
+              pg_get_userbyid(p.proowner) AS owner,
+              has_function_privilege('infinyx_app', p.oid, 'EXECUTE') AS app_can_execute
+         FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public'
+          AND p.proname IN (
+            'platform_list_deposit_payment_declarations',
+            'platform_get_deposit_payment_declaration',
+            'platform_verify_deposit_payment_declaration',
+            'platform_reject_deposit_payment_declaration'
+          )
+        ORDER BY p.proname`
+    );
+    expect(functions.rows).toHaveLength(4);
+    for (const fn of functions.rows) {
+      expect(fn.security_definer).toBe(true);
+      expect(fn.owner).toBe("infinyx_platform_finance_executor");
+      expect(fn.app_can_execute).toBe(true);
+    }
+
+    const evidenceConstraint = await admin.query<{ definition: string }>(
+      `SELECT pg_get_constraintdef(oid) AS definition
+         FROM pg_constraint
+        WHERE conrelid = 'public.rinovyx_deposit_ledger_events'::regclass
+          AND conname = 'rinovyx_deposit_ledger_bank_evidence_shape_check'`
+    );
+    const normalizedConstraint = evidenceConstraint.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(normalizedConstraint).toContain("actor_type = 'admin'");
+    expect(normalizedConstraint).toContain("bank_transaction_id is null");
+    expect(normalizedConstraint).toContain("actor_type = any (array['bank'::text, 'system'::text])");
+
+    const validator = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.validate_rinovyx_deposit_ledger_event()'::regprocedure) AS definition"
+    );
+    const normalizedValidator = validator.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(normalizedValidator).toContain("new.actor_type = 'admin'");
+    expect(normalizedValidator).toContain("new.actor_type in ('bank', 'system')");
+  });
+
 });
