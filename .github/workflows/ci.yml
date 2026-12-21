@@ -618,7 +618,7 @@ jobs:
 
   windows-local-runtime-compose-smoke:
     name: Windows local runtime Docker Compose smoke
-    if: startsWith(github.ref, 'refs/heads/feature/rinovyx-windows-local-runtime-') || startsWith(github.head_ref, 'feature/rinovyx-windows-local-runtime-')
+    if: startsWith(github.ref, 'refs/heads/feature/rinovyx-windows-local-runtime-') || startsWith(github.head_ref, 'feature/rinovyx-windows-local-runtime-') || startsWith(github.head_ref, 'feature/rinovyx-windows-local-runtime-')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
