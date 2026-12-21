@@ -397,6 +397,41 @@ export function createPlatformFinanceRouter(
 
 
 
+  router.get("/finance/refunds",(request:Request,response:Response):void=>{
+    const n=Number(request.query.limit??50),limit=Number.isInteger(n)?Math.min(100,Math.max(1,n)):50;
+    void withPlatformTransaction(pool,request,response,"platform.finance.refund.complete",async client=>{
+      const q=await client.query<Record<string,unknown>>(`WITH p AS(
+        SELECT DISTINCT ON(tenant_id,order_id,refund_reference) tenant_id,order_id,refund_reference,amount_minor_units,occurred_at
+        FROM public.rinovyx_deposit_ledger_events WHERE event_type='refund_initiated'
+        ORDER BY tenant_id,order_id,refund_reference,occurred_at DESC)
+        SELECT p.tenant_id AS "tenantId",p.order_id AS "orderId",p.refund_reference AS "refundReference",
+        p.amount_minor_units::text AS "amountMinorUnits",s.currency_code AS "currencyCode",p.occurred_at AS "initiatedAt",
+        (b.confirmation_id IS NOT NULL) AS "beneficiaryConfirmed",(e.evidence_review_id IS NOT NULL) AS "evidenceRecorded"
+        FROM p JOIN public.rinovyx_deposit_order_snapshots s ON s.tenant_id=p.tenant_id AND s.order_id=p.order_id
+        LEFT JOIN public.rinovyx_refund_beneficiary_confirmations b ON b.tenant_id=p.tenant_id AND b.order_id=p.order_id AND b.refund_reference=p.refund_reference
+        LEFT JOIN public.rinovyx_refund_bank_evidence_reviews e ON e.tenant_id=p.tenant_id AND e.order_id=p.order_id AND e.refund_reference=p.refund_reference
+        WHERE NOT EXISTS(SELECT 1 FROM public.rinovyx_deposit_ledger_events x WHERE x.tenant_id=p.tenant_id AND x.order_id=p.order_id AND x.refund_reference=p.refund_reference AND x.event_type='refund_completed')
+        ORDER BY p.occurred_at ASC LIMIT $1`,[limit]);return q.rows;
+    }).then(refunds=>{if(refunds!==null)response.status(200).json({refunds})});
+  });
+  router.get("/finance/refunds/:orderId/:refundReference",(request:Request,response:Response):void=>{
+    const orderId=request.params.orderId,ref=request.params.refundReference;
+    if(typeof orderId!=="string"||!UUID.test(orderId)||typeof ref!=="string"||!/^[A-Za-z0-9._:-]{4,96}$/u.test(ref)){response.status(400).json({error:"invalid_refund_reference"});return}
+    void withPlatformTransaction(pool,request,response,"platform.finance.refund.complete",async client=>{
+      const q=await client.query<Record<string,unknown>>(`SELECT p.tenant_id AS "tenantId",p.order_id AS "orderId",p.refund_reference AS "refundReference",
+        p.amount_minor_units::text AS "amountMinorUnits",s.currency_code AS "currencyCode",p.occurred_at AS "initiatedAt",
+        b.beneficiary_account_ref AS "beneficiaryAccountRef",b.confirmation_method AS "confirmationMethod",
+        b.buyer_confirmation_ref AS "buyerConfirmationRef",b.confirmation_reason AS "confirmationReason",b.confirmed_at AS "beneficiaryConfirmedAt",
+        e.bank_transaction_id AS "bankTransactionId",e.bank_settled_at AS "bankSettledAt",e.transfer_reference AS "transferReference",
+        e.review_reason AS "reviewReason",e.reviewed_at AS "evidenceReviewedAt",(x.event_id IS NOT NULL) AS "completed"
+        FROM public.rinovyx_deposit_ledger_events p JOIN public.rinovyx_deposit_order_snapshots s ON s.tenant_id=p.tenant_id AND s.order_id=p.order_id
+        LEFT JOIN public.rinovyx_refund_beneficiary_confirmations b ON b.tenant_id=p.tenant_id AND b.order_id=p.order_id AND b.refund_reference=p.refund_reference
+        LEFT JOIN public.rinovyx_refund_bank_evidence_reviews e ON e.tenant_id=p.tenant_id AND e.order_id=p.order_id AND e.refund_reference=p.refund_reference
+        LEFT JOIN public.rinovyx_deposit_ledger_events x ON x.tenant_id=p.tenant_id AND x.order_id=p.order_id AND x.refund_reference=p.refund_reference AND x.event_type='refund_completed'
+        WHERE p.event_type='refund_initiated' AND p.order_id=$1::uuid AND p.refund_reference=$2 ORDER BY p.occurred_at DESC LIMIT 1`,[orderId,ref]);return q.rows[0]??null;
+    }).then(refund=>{if(refund===null)return;if(!refund){response.status(404).json({error:"refund_not_found"});return}response.status(200).json({refund})});
+  });
+
   router.post("/finance/refunds/:orderId/beneficiary", (request: Request, response: Response): void => {
     const orderId = request.params.orderId;
     const body = bodyObject(request);
