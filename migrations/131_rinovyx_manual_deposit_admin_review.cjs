@@ -411,6 +411,15 @@ exports.up = pgm => pgm.sql(`
         ORDER BY declaration.declared_at ASC
         LIMIT p_limit
       ) pending;
+
+    INSERT INTO public.security_audit_events
+      (event_id, event_type, outcome, correlation_id, actor_user_id, tenant_id,
+       resource_type, resource_id, reason_code, occurred_at)
+    VALUES
+      (gen_random_uuid(), 'privileged.action', 'succeeded', gen_random_uuid(),
+       p_actor_user_id, NULL, 'rinovyx.deposit_payment.queue', 'queue',
+       'manual_deposit_queue_read', clock_timestamp());
+
     RETURN result;
   END;
   $function$;
@@ -463,6 +472,15 @@ exports.up = pgm => pgm.sql(`
     JOIN public.rinovyx_deposit_order_snapshots snapshot
       ON snapshot.tenant_id = declaration.tenant_id AND snapshot.order_id = declaration.order_id
     WHERE declaration.declaration_id = p_declaration_id;
+
+    INSERT INTO public.security_audit_events
+      (event_id, event_type, outcome, correlation_id, actor_user_id, tenant_id,
+       resource_type, resource_id, reason_code, occurred_at)
+    VALUES
+      (gen_random_uuid(), 'privileged.action', 'succeeded', gen_random_uuid(),
+       p_actor_user_id, NULL, 'rinovyx.deposit_payment.detail', p_declaration_id::text,
+       'manual_deposit_detail_read', clock_timestamp());
+
     RETURN result;
   END;
   $function$;
