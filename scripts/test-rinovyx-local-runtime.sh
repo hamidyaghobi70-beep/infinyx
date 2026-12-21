@@ -191,14 +191,14 @@ done
 invite_status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
   --resolve "app.localhost:18444:127.0.0.1" \
   --cacert "$CERT_DIR/localhost.pem" \
-  "$APP_ORIGIN/seller/invite?rvx_ref=ABCDEF0123456789")"
+  "$APP_ORIGIN/seller/invite?rvx_ref=ABCDEF0123456789&rvx_store=ci-store")"
 if [[ "$invite_status" != "200" ]]; then
   echo "Public seller invite route did not return HTTP 200 (HTTP $invite_status)." >&2
   echo "--- Public invite response ---" >&2
   curl --silent --show-error --include \
     --resolve "app.localhost:18444:127.0.0.1" \
     --cacert "$CERT_DIR/localhost.pem" \
-    "$APP_ORIGIN/seller/invite?rvx_ref=ABCDEF0123456789" >&2 || true
+    "$APP_ORIGIN/seller/invite?rvx_ref=ABCDEF0123456789&rvx_store=ci-store" >&2 || true
   echo "--- App container route and asset diagnostics ---" >&2
   compose exec -T app node --input-type=module -e '
     import { existsSync, readFileSync } from "node:fs";
