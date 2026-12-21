@@ -177,6 +177,14 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     ...rateLimitStore("buyer-payment-instructions"),
     handler: (_request, response) => response.status(429).json({ error: "buyer_payment_instructions_rate_limited" })
   });
+  const platformDepositInstructionsRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    ...rateLimitStore("platform-deposit-instructions"),
+    handler: (_request, response) => response.status(429).json({ error: "platform_deposit_instructions_rate_limited" })
+  });
   const orderIntentRateLimit = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 5,
@@ -1430,7 +1438,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     }
   );
 
-  router.post("/api/public/storefront/orders/platform-deposit-instructions", buyerPaymentInstructionsRateLimit, (request: Request, response: Response): void => {
+  router.post("/api/public/storefront/orders/platform-deposit-instructions", platformDepositInstructionsRateLimit, (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Referrer-Policy", "no-referrer");
     response.setHeader("X-Content-Type-Options", "nosniff");
