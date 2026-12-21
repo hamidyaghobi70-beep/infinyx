@@ -38,7 +38,8 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
   async function createEligibleFinancialOrder(
     noticeAgeHours: number,
     withActiveHold = false,
-    withoutVerifiedDeposit = false
+    withoutVerifiedDeposit = false,
+    proofState: "valid" | "missing" | "expired" = "valid"
   ): Promise<{ tenantId: string; orderId: string; tokenHash: Buffer }> {
     const now = Date.now();
     const tenantId = `rinovyx-timeout-${randomUUID()}`;
@@ -84,12 +85,23 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
         "INSERT INTO public.rinovyx_growth_links (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id) VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid)",
         [linkId, tenantId, linkCode, sellerUserId]
       );
-      const proof = await seed.query<{ issued: boolean }>(
-        "SELECT public.rinovyx_issue_storefront_attribution_proof($1, $2, $3) AS issued",
-        [storeSlug, linkCode, attributionProofDigest]
-      );
-      if (proof.rows[0]?.issued !== true) {
-        throw new Error("Could not issue the trusted seller-social attribution proof for the timeout fixture.");
+      if (proofState !== "missing") {
+        const proof = await seed.query<{ issued: boolean }>(
+          "SELECT public.rinovyx_issue_storefront_attribution_proof($1, $2, $3) AS issued",
+          [storeSlug, linkCode, attributionProofDigest]
+        );
+        if (proof.rows[0]?.issued !== true) {
+          throw new Error("Could not issue the trusted seller-social attribution proof for the timeout fixture.");
+        }
+        if (proofState === "expired") {
+          await seed.query(
+            `UPDATE public.rinovyx_storefront_attribution_proofs
+                SET issued_at = clock_timestamp() - interval '2 hours',
+                    expires_at = clock_timestamp() - interval '119 minutes'
+              WHERE proof_digest_hex = $1`,
+            [attributionProofDigest]
+          );
+        }
       }
       await seed.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
       await seed.query("SELECT set_config('app.user_id', $1, true)", [sellerUserId]);
@@ -157,7 +169,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
         JSON.stringify([{ productId, quantity: 1 }]),
         `timeout-order-intent:${randomUUID()}`,
         randomBytes(32).toString("hex"), "storefront-deposit-v1", true,
-        attributionProofDigest
+        proofState === "missing" ? "" : attributionProofDigest
       ]
     );
     const orderId = intent.rows[0]?.result?.orderId;
@@ -792,5 +804,38 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     );
     expect(state.rows[0]).toEqual({ reversals: "0", refunds: "0" });
   }, 30_000);
+
+  it("creates storefront orders with unknown provenance when attribution proof is missing or expired, without disclosing buyer contact", async () => {
+    for (const proofState of ["missing", "expired"] as const) {
+      const { tenantId, orderId } = await createEligibleFinancialOrder(3, false, true, proofState);
+      const persisted = await admin.query<{
+        customer_class: string;
+        customer_evidence_id: string | null;
+        order_class: string;
+        order_evidence_id: string | null;
+        buyer_contact_shared_at: Date | null;
+      }>(
+        `SELECT customer.acquisition_class AS customer_class,
+                customer.acquisition_evidence_id::text AS customer_evidence_id,
+                orders.acquisition_class_snapshot AS order_class,
+                orders.acquisition_evidence_id_snapshot::text AS order_evidence_id,
+                orders.buyer_contact_shared_at
+           FROM public.orders
+           JOIN public.customers customer
+             ON customer.tenant_id = orders.tenant_id
+            AND customer.customer_id = orders.customer_id
+          WHERE orders.tenant_id = $1 AND orders.order_id = $2::uuid`,
+        [tenantId, orderId]
+      );
+      expect(persisted.rows[0]).toEqual({
+        customer_class: "unknown",
+        customer_evidence_id: null,
+        order_class: "unknown",
+        order_evidence_id: null,
+        buyer_contact_shared_at: null
+      });
+    }
+  }, 30_000);
+
 
 });
