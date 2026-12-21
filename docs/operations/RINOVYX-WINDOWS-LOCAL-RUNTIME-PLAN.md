@@ -1,6 +1,6 @@
 # RINOVYX Windows Local Runtime — Engineering Plan
 
-**Status:** IMPLEMENTATION PLANNING — NOT YET RUNNABLE OR RELEASED  
+**Status:** IMPLEMENTATION IN PROGRESS — NOT YET ACCEPTANCE-TESTED ON A USER WINDOWS MACHINE  
 **Target:** Windows 10/11 x64, local-only browser application  
 **Source baseline:** `e8cd7167c617c075320bb00c22c6b949aa00a49d`  
 **Working branch:** `feature/rinovyx-windows-local-runtime-20261221`
@@ -9,57 +9,51 @@
 
 Deliver a reproducible, local-only runtime for the actual RINOVYX repository. The user starts the services on their Windows computer and opens the real application in a browser. This is not a native Windows desktop installer and must not be represented as one. It must not be a static HTML mock, screenshot, or independently fabricated demo.
 
-The runtime must be isolated from production and cloud staging. No production database, Neon branch, Render service, real customer data, real payment, or live bank transfer is part of this environment.
+The runtime is isolated from production and cloud staging. No production database, Neon branch, Render service, real customer data, real payment, or live bank transfer is part of this environment.
 
-## 2. Baseline facts verified from source
+## 2. Verified implementation baseline
 
-- The repository is a Node.js 22+ TypeScript/Express web application. Its package scripts include `build`, `typecheck`, `test`, `start`, `db:migrate:up`, and `test:keycloak`.
-- The real seller workspace is served from the repository's public application assets; the browser test currently intercepts API calls and therefore is not sufficient as proof of live end-to-end integration.
-- The application has an opt-in authenticated API composition, PostgreSQL-backed OIDC BFF/session components, schema-readiness checks, and a large ordered migration history through migration 130 at the source baseline.
-- The current local Keycloak harness is Bash-based. It provisions a disposable Keycloak instance and tests OIDC interoperability; it is not a persistent all-in-one application runtime for Windows.
-- The application configuration requires HTTPS-compatible OIDC issuer, public origin, and callback relationships, plus independent runtime secrets. The default server does not activate the authenticated API merely because dependencies are installed.
-- The local developer environment used for this engineering task has no Docker executable, so no local Compose stack can be truthfully reported as built or run here.
+- The repository is a Node.js 22+ TypeScript/Express application with an ordered PostgreSQL migration history through migration 130 at the source baseline.
+- The real seller workspace is served from repository application assets. Its existing browser test intercepts API calls and is not sufficient proof of live end-to-end integration.
+- The authenticated runtime uses PostgreSQL-backed OIDC BFF sessions and a separately enforced API session/CSRF boundary.
+- The authenticated application now protects the seller workspace document and its static assets with the same revocable OIDC session, rather than requiring the legacy private-demo password in addition to OIDC.
+- A dedicated `local-container` configuration mode is restricted to development/test, the internal Compose database hostname, the local Keycloak issuer, the local HTTPS app origin, authenticated API activation, and the isolated container bind address.
+- GitHub Actions was extended to run on the Windows local-runtime working branch. The OIDC page-gate change passed the full nine-job GitHub Actions suite on Node 22/24 across Windows, Linux and macOS, PostgreSQL RLS, historical migration upgrade, Keycloak OIDC/BFF interoperability, and dependency security audit.
+- The local engineering container has no Docker executable. No local Compose stack has been built or run in this environment.
 
-## 3. Runtime design constraints
+## 3. Runtime topology
 
-1. Pin container images to verified versions/digests; do not use floating `latest` tags.
-2. Bind published ports to loopback only. Do not expose PostgreSQL or Keycloak to the LAN.
-3. Use a disposable PostgreSQL database and a synthetic Keycloak realm/user.
-4. Apply migrations only to that disposable local database. Never run migrations against Neon or any other shared environment as part of this task.
-5. Use a local development CA/certificate and preserve HTTPS verification. Do not weaken OIDC validation, secure cookies, CSRF, RLS, or authorization checks to make the demo start.
-6. Provision an explicit synthetic internal user, external identity, tenant, and owner membership. Unknown identities must continue to fail closed.
-7. Keep finance/operator access distinct from seller access. Do not seed real bank account details, card numbers, IBANs, or payment credentials.
-8. Disable all real payment and money-movement paths. Test data must be visibly synthetic.
-9. Do not apply production migrations or change production secrets.
-10. The runtime must have deterministic startup, health checks, clear shutdown, and a reset operation that only destroys its own disposable local volumes.
+- Docker Compose owns an isolated PostgreSQL 16 database and a pinned Keycloak 26.8.2 instance.
+- The actual RINOVYX Node application and a small HTTPS reverse proxy run in separate containers on a private internal Docker network.
+- Only the HTTPS application proxy and Keycloak are published, and both are bound to Windows loopback. PostgreSQL has no published host port; the application container is not directly published.
+- The browser uses `https://app.localhost:18444`; the OIDC issuer is `https://keycloak.localhost:18443/realms/rinovyx-local`.
+- A locally generated certificate is trusted only in the current Windows user's certificate store. The same certificate is mounted read-only into the Keycloak and proxy containers; the app and bootstrap containers verify Keycloak TLS using the exported PEM certificate. TLS verification is not disabled.
+- A generated synthetic Keycloak owner is mapped to a generated internal user and one local demo tenant. The application database role is the migration-created least-privilege `infinyx_app` role; the bootstrap step enables login for this isolated local database only.
+- PostgreSQL migrations run only against the dedicated local Compose volume. The runtime has no Neon, Render, production or real-payment connection.
 
-## 4. Required implementation work
+## 4. Local scripts and safeguards
 
-- Design a Windows-friendly launcher and shutdown/reset scripts.
-- Provide a Compose topology for the application, PostgreSQL, and Keycloak, with explicit health dependencies and loopback-only published ports.
-- Resolve the local HTTPS hostname and trust model for both browser and containers without editing the user's hosts file silently.
-- Create a disposable Keycloak realm/client import with exact redirect URIs, confidential client authentication, and PKCE S256.
-- Add a local-only provisioning utility that reads the actual Keycloak subject and seeds only the minimum synthetic INFINYX identity/tenant rows using a restricted bootstrap connection.
-- Establish the correct application database roles and grants by following repository migration/CI conventions; do not run the application as a superuser or bypass RLS.
-- Configure the real server's opt-in authenticated API, session, transaction, rate-limit and audit settings from generated local-only secrets.
-- Resolve the seller workspace's existing demo-session gate versus OIDC BFF authentication so the local flow has a clear and secure single entry path. Do not remove or weaken either production security boundary.
-- Add genuine Playwright/API end-to-end tests against the live local server and disposable database. Keep mocked browser tests labelled as mocked tests.
-- Add a health/status report and a Persian Windows quick-start guide.
+- `scripts/Start-Rinovyx.ps1` creates local-only random secrets, a localhost certificate, a synthetic Keycloak realm/user, then starts the Compose project and waits for the real app health endpoint.
+- `scripts/Stop-Rinovyx.ps1` stops containers but preserves the local database, Keycloak and audit volumes.
+- `scripts/Reset-Rinovyx.ps1` requires an exact confirmation phrase and removes only the `rinovyx-local` Compose project volumes and its generated local certificate trust.
+- Generated passwords, private keys, certificates, realm secrets and runtime configuration live under the ignored `.local-runtime/` directory and are never committed.
+- All published ports are loopback-only. The Compose network is internal. The database and application have no public or LAN listener.
+- Real payment, bank transfer, settlement and production financial credentials remain disabled and absent.
 
-## 5. Acceptance gates
+## 5. Acceptance gates still required
 
 The package is not ready to hand to the user until all of the following pass on a clean Windows-compatible environment:
 
-- Fresh checkout and first-run setup work without undocumented manual steps.
-- Docker images pull successfully and all services become healthy.
-- PostgreSQL migrations complete from an empty disposable database.
+- Docker Desktop with WSL 2 is available and the Docker Engine is running.
+- Compose configuration validates and all pinned images pull successfully.
+- PostgreSQL migrations complete from an empty disposable volume.
 - Keycloak discovery metadata reports the exact configured issuer and HTTPS endpoints.
-- Synthetic user completes real Authorization Code + PKCE S256 login through the actual application BFF.
+- The synthetic owner completes real Authorization Code + PKCE S256 login through the actual application BFF.
 - Session creation, authenticated session lookup, CSRF-protected mutation, logout, and revoked-session denial are verified.
 - Seller workspace loads the actual repository UI and its API requests are served by the real application/database, not intercepted fixtures.
 - At least one safe seller operation is created/read/updated against PostgreSQL and verified after reload.
-- RLS and least-privilege DB role behavior are verified.
-- Reset removes only the dedicated local test database/volumes.
+- RLS and least-privilege DB role behavior are verified using the runtime login.
+- Reset removes only the dedicated local test volumes and generated local certificate trust.
 - No production credentials, financial identifiers, or secrets appear in Git, logs, test reports, or generated package files.
 
 ## 6. Explicit non-goals
@@ -72,4 +66,4 @@ The package is not ready to hand to the user until all of the following pass on 
 
 ## 7. Current status
 
-Only the isolated working branch and this engineering plan are established at this stage. No Compose stack, Windows launcher, realm import, application bundle, or tested downloadable package has yet been produced. The next implementation step is to resolve the exact HTTPS hostname/trust topology and database role/migration bootstrap before authoring runtime files.
+The OIDC seller-page gate, isolated local-container config mode, Compose topology, Windows start/stop/reset scripts, local bootstrap, and HTTPS proxy have been authored on the working branch. They are awaiting exact-head CI and Compose/PowerShell validation. The stack has not been run because Docker is unavailable in the engineering container, and it has not yet been accepted on the user's Windows machine.

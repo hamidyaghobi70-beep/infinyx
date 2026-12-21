@@ -1,0 +1,21 @@
+FROM node:22.24.0-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS build
+WORKDIR /workspace
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM node:22.24.0-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS runtime
+ENV NODE_ENV=development
+WORKDIR /app
+COPY --from=build --chown=node:node /workspace/package.json ./package.json
+COPY --from=build --chown=node:node /workspace/package-lock.json ./package-lock.json
+COPY --from=build --chown=node:node /workspace/node_modules ./node_modules
+COPY --from=build --chown=node:node /workspace/dist ./dist
+COPY --from=build --chown=node:node /workspace/public ./public
+COPY --from=build --chown=node:node /workspace/migrations ./migrations
+COPY --from=build --chown=node:node /workspace/scripts ./scripts
+RUN mkdir -p /data && chown node:node /data
+USER node
+EXPOSE 3000 18444
+CMD ["node", "dist/server.js"]

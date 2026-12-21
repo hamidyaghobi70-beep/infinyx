@@ -13,3 +13,7 @@ npm-debug.log*
 *.key
 *.p12
 *.pfx
+*.cer
+*.crt
+*.sqlite
+.local-runtime/
