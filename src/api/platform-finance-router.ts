@@ -193,15 +193,15 @@ export function createPlatformFinanceRouter(
           "SELECT public.platform_get_deposit_payment_declaration($1::uuid, $2::uuid) AS result",
           [getAuthenticatedPrincipal(request)!.userId, id]
         );
-        return result.rows[0]?.result ?? null;
+        return { declaration: result.rows[0]?.result ?? null };
       }
-    ).then(declaration => {
-      if (declaration === null) return;
-      if (typeof declaration !== "object") {
+    ).then(value => {
+      if (value === null) return;
+      if (value.declaration === null || typeof value.declaration !== "object") {
         response.status(404).json({ error: "deposit_declaration_not_found" });
         return;
       }
-      response.status(200).json({ declaration });
+      response.status(200).json({ declaration: value.declaration });
     });
   });
 
