@@ -59,8 +59,8 @@ export async function storeRinovyxRefundEvidence(
   const storage = privateStorageFromEnvironment();
   if (!storage) return null;
 
-  const objectKey = `refund-evidence/${refundId}/${randomUUID()}`;
   const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const objectKey = `refund-evidence/${refundId}/${sha256}`;
   let uploaded = false;
   try {
     const put = storage.createUploadUrl(objectKey, 300);
