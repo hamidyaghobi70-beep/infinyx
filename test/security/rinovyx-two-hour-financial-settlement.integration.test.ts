@@ -40,7 +40,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     withActiveHold = false,
     withoutVerifiedDeposit = false,
     proofState: "valid" | "missing" | "expired" = "valid"
-  ): Promise<{ tenantId: string; orderId: string; tokenHash: Buffer }> {
+  ): Promise<{ tenantId: string; orderId: string; tokenHash: Buffer; storeSlug: string; productId: string; attributionProofDigest: string }> {
     const now = Date.now();
     const tenantId = `rinovyx-timeout-${randomUUID()}`;
     const storeSlug = `timeout-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
@@ -314,7 +314,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       evidence.release();
     }
 
-    return { tenantId, orderId, tokenHash };
+    return { tenantId, orderId, tokenHash, storeSlug, productId, attributionProofDigest };
   }
 
   it("accepts an order-bound buyer card-transfer declaration once without treating it as bank verification", async () => {
@@ -835,6 +835,55 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
         buyer_contact_shared_at: null
       });
     }
+  }, 30_000);
+
+  it("records a replayed seller-social proof as unknown provenance on a subsequent order", async () => {
+    const first = await createEligibleFinancialOrder(3, false, true);
+    const encryptedValue = () =>
+      `v1.${"A".repeat(16)}.${"B".repeat(22)}.${randomBytes(16).toString("base64url")}`;
+    const replayed = await appPool.query<{ result: { orderId: string } }>(
+      `SELECT public.rinovyx_submit_encrypted_deposit_order_intent(
+         $1::text, $2::text, $3::text, $4::text, $5::text, $6::text, $7::text,
+         $8::jsonb, $9::text, $10::text, $11::text, $12::boolean, $13::text
+       ) AS result`,
+      [
+        first.storeSlug, encryptedValue(), encryptedValue(), encryptedValue(), null,
+        encryptedValue(), encryptedValue(),
+        JSON.stringify([{ productId: first.productId, quantity: 1 }]),
+        `replayed-order-intent:${randomUUID()}`,
+        randomBytes(32).toString("hex"), "storefront-deposit-v1", true,
+        first.attributionProofDigest
+      ]
+    );
+    const replayedOrderId = replayed.rows[0]?.result?.orderId;
+    expect(replayedOrderId).toBeTruthy();
+
+    const persisted = await admin.query<{
+      customer_class: string;
+      customer_evidence_id: string | null;
+      order_class: string;
+      order_evidence_id: string | null;
+      buyer_contact_shared_at: Date | null;
+    }>(
+      `SELECT customer.acquisition_class AS customer_class,
+              customer.acquisition_evidence_id::text AS customer_evidence_id,
+              orders.acquisition_class_snapshot AS order_class,
+              orders.acquisition_evidence_id_snapshot::text AS order_evidence_id,
+              orders.buyer_contact_shared_at
+         FROM public.orders
+         JOIN public.customers customer
+           ON customer.tenant_id = orders.tenant_id
+          AND customer.customer_id = orders.customer_id
+        WHERE orders.tenant_id = $1 AND orders.order_id = $2::uuid`,
+      [first.tenantId, replayedOrderId]
+    );
+    expect(persisted.rows[0]).toEqual({
+      customer_class: "unknown",
+      customer_evidence_id: null,
+      order_class: "unknown",
+      order_evidence_id: null,
+      buyer_contact_shared_at: null
+    });
   }, 30_000);
 
 
