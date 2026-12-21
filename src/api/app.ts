@@ -111,6 +111,19 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
       return demoSession(req, res, next);
     });
   } else {
+    const sellerPageAuth = options.demoPageAuth;
+    if (sellerPageAuth) {
+      const oidcProtectedSellerPaths = new Set([
+        "/seller",
+        "/seller/growth",
+        "/rinovyx-seller-panel.css",
+        "/rinovyx-seller-navigation.js"
+      ]);
+      application.use((req, res, next) => {
+        if (!oidcProtectedSellerPaths.has(req.path)) return next();
+        return sellerPageAuth(req, res, next);
+      });
+    }
     application.use(
       ["/demo", "/demo.webmanifest", "/demo-icon.svg", "/demo-apple-touch-icon.png", "/demo-sw.js"],
       options.demoPageAuth ?? demoSession
@@ -226,8 +239,9 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   }
   application.use(express.json({ limit: "100kb" }));
 
-  // Public marketplace is the default entry point. The seller workspace
-  // remains available at /seller and keeps its existing client-side auth flow.
+  // Public marketplace is the default entry point. In authenticated composition,
+  // the seller workspace document and its dedicated assets are gated by OIDC
+  // before the client-side session bootstrap runs.
   const sendMarketplace = (_req: express.Request, res: express.Response) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
