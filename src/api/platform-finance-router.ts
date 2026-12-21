@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { authorizePlatformPermission, type PlatformPermission } from "../security/platform-authorization.js";
 import { isFreshPlatformFinanceMfa, validatePlatformFinanceMfaPolicy, type PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
-import { randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { storeRinovyxRefundEvidence } from "../storage/rinovyx-refund-evidence-storage.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -105,6 +105,15 @@ function bodyObject(request: Request): Record<string, unknown> | null {
     : null;
 }
 
+
+
+function stableRefundOperationId(...parts: readonly string[]): string {
+  const chars = createHash("sha256").update(parts.join("\\u0000"), "utf8").digest("hex").slice(0, 32).split("");
+  chars[12] = "5";
+  chars[16] = ((Number.parseInt(chars[16]!, 16) & 0x3) | 0x8).toString(16);
+  const value = chars.join("");
+  return `${value.slice(0,8)}-${value.slice(8,12)}-${value.slice(12,16)}-${value.slice(16,20)}-${value.slice(20)}`;
+}
 
 function headerValue(request: Request, name: string, maxLength: number, pattern: RegExp): string | null {
   const value = request.get(name);
@@ -408,7 +417,7 @@ export function createPlatformFinanceRouter(
     const confirmationMethod = ["authenticated_portal", "verified_support_call", "verified_email"].includes(String(body.confirmationMethod))
       ? String(body.confirmationMethod) : null;
     const buyerConfirmationRef = typeof body.buyerConfirmationRef === "string" &&
-      /^[A-Za-z0-9._:-]{8,128}$/u.test(body.buyerConfirmationRef) ? body.buyerConfirmationRef : null;
+      /^[A-Za-z0-9._:-]{32,128}$/u.test(body.buyerConfirmationRef) ? body.buyerConfirmationRef : null;
     const confirmationReason = typeof body.confirmationReason === "string" &&
       body.confirmationReason.trim().length >= 8 && body.confirmationReason.length <= 500 &&
       !/[\\u0000-\\u001f\\u007f-\\u009f]/u.test(body.confirmationReason)
@@ -430,7 +439,7 @@ export function createPlatformFinanceRouter(
              $6::text, $7::text, $8::text, $9::text, $10::text
            ) AS result`,
           [
-            getAuthenticatedPrincipal(request)!.userId, randomUUID(), tenantId, orderId,
+            getAuthenticatedPrincipal(request)!.userId, stableRefundOperationId("beneficiary", tenantId, orderId, refundReference, idempotencyKey), tenantId, orderId,
             refundReference, beneficiaryAccountRef, confirmationMethod,
             buyerConfirmationRef, confirmationReason, idempotencyKey
           ]
@@ -509,7 +518,7 @@ export function createPlatformFinanceRouter(
         return;
       }
 
-      const evidenceReviewId = randomUUID();
+      const evidenceReviewId = stableRefundOperationId("evidence", tenantId, orderId, refundReference, idempotencyKey);
       void (async () => {
         // Authorize and require fresh MFA before storing any evidence bytes.
         const authorized = await withPlatformTransaction(
