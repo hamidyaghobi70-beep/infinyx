@@ -1,0 +1,61 @@
+# RINOVYX V1 manual refund API contract
+
+Status: implementation foundation on a Draft PR; not activated for live money.
+
+## Preconditions
+
+- The order must have a trusted, verified 7% platform deposit and an existing pending full-deposit `refund_initiated` ledger event.
+- Seller-direct 93% is outside RINOVYX custody and is not part of this workflow.
+- The refund operator must have the dedicated `platform_finance_refund_operator` role and `platform.finance.refund.complete` permission.
+- Both privileged endpoints require fresh platform-finance MFA.
+- The buyer's refund destination must be confirmed from a verified customer channel before the transfer is performed.
+- The operator must independently inspect recipient-side bank records before submitting completion evidence.
+
+## 1. Record the buyer-confirmed refund destination
+
+`POST /api/platform/finance/refunds/{orderId}/beneficiary`
+
+JSON body:
+
+- `tenantId`: tenant identifier.
+- `refundReference`: exact pending refund reference.
+- `beneficiaryAccountRef`: masked or bank-provided reference only, formatted `masked:...` or `bankref:...`. Raw card, account or IBAN numbers are rejected.
+- `confirmationMethod`: `authenticated_portal`, `verified_support_call` or `verified_email`.
+- `buyerConfirmationRef`: non-sensitive reference to the verified customer interaction.
+- `confirmationReason`: concise operator note explaining how the customer and destination were verified.
+- `idempotencyKey`: high-entropy value, at least 32 characters.
+
+The method value is an operator assertion about the channel used; it does not mean a buyer portal, phone-verification integration or email verification service is automatically implemented. The source reference and operator note must point to a real, independently verified interaction.
+
+The database binds one immutable beneficiary confirmation to the tenant, order and refund reference. A later attempt to change the destination requires a separately governed exception process; this endpoint does not overwrite a prior confirmation.
+
+## 2. Record manual transfer completion
+
+`POST /api/platform/finance/refunds/{orderId}/complete`
+
+Send the bank evidence file as the raw request body with one supported content type: PDF, JPEG, PNG or WebP; maximum 5 MiB. Required headers:
+
+- `x-rinovyx-tenant-id`
+- `x-rinovyx-refund-reference`
+- `x-rinovyx-bank-transaction-id`
+- `x-rinovyx-bank-settled-at`: UTC ISO-8601 timestamp.
+- `x-rinovyx-beneficiary-account-ref`: the exact same masked/bank-provided reference confirmed in step 1.
+- `x-rinovyx-transfer-reference`
+- `x-rinovyx-review-reason`: operator note recording the independent bank-side comparison.
+- `x-rinovyx-refund-amount-minor-units`
+- `x-rinovyx-currency-code`
+- `idempotency-key`: high-entropy value, at least 32 characters.
+
+The API validates and uploads the file to the configured private object store, verifies the stored object's size and media type, and computes SHA-256. The database function then checks the pending refund, full deposit amount, currency, beneficiary confirmation and evidence metadata before atomically inserting the immutable evidence review, `refund_completed` ledger event, existing accounting journal effects and security audit event.
+
+The evidence object key is content-addressed under the deterministic evidence-review ID. Repeating the same request with the same idempotency key and same payload is safe. Reusing the key for different data is rejected.
+
+## Important limitations
+
+- An uploaded receipt or PDF is not proof of a bank transfer. The operator must independently verify the recipient-side bank record, beneficiary, amount, currency, transaction ID and transfer reference.
+- The database stores the masked/bank-provided beneficiary reference, not a raw bank account number.
+- The workflow does not connect to a bank, initiate a transfer, run a refund worker or automate payouts.
+- Only a full 7% deposit refund is supported. Partial refunds, partial returns and pro-rata adjustments remain blocked.
+- If the database commit outcome is unknown, do not delete the private evidence object. Reconcile using the same idempotency key and evidence digest.
+- A refund beneficiary queue, evidence preview UI, operator-facing refund detail screen and full end-to-end browser flow remain separate work.
+- No production secret, provider bucket, live transfer, production migration or deployment is enabled by this contract.
