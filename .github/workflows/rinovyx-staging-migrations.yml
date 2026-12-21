@@ -1,0 +1,37 @@
+name: RINOVYX staging database migrations
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rinovyx-staging-migrations
+  cancel-in-progress: false
+
+jobs:
+  validate-staging:
+    if: github.ref == 'refs/heads/preview/rinovyx-full-platform-20261219'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the approved preview branch
+        uses: actions/checkout@v4
+        with:
+          ref: preview/rinovyx-full-platform-20261219
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Validate migration sources
+        run: npm run db:migrate:check
+
+      - name: Confirm validation-only mode
+        run: echo 'Migration source validation completed. This workflow does not connect to or modify any database.'
