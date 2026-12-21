@@ -283,4 +283,18 @@ describe("platform finance API boundary", () => {
     );
   });
 
+
+  it("rejects unauthenticated manual refund queue reads before acquiring a database connection",async()=>{
+    const pool={connect:vi.fn(),query:vi.fn()},app=express();app.use(express.json());app.use(createPlatformFinanceRouter(pool as never));
+    const response=await request(app).get("/finance/refunds");
+    expect(response.status).toBe(401);expect(response.body).toEqual({error:"unauthorized"});expect(pool.connect).not.toHaveBeenCalled();
+  });
+  it("rejects malformed manual refund detail identifiers before acquiring a database connection",async()=>{
+    const pool={connect:vi.fn(),query:vi.fn()},app=express();
+    app.use((_request,response,next)=>{response.locals.authenticatedPrincipal={userId:"not-a-trusted-principal"};next()});
+    app.use(express.json());app.use(createPlatformFinanceRouter(pool as never));
+    const response=await request(app).get("/finance/refunds/not-a-uuid/refund-001");
+    expect(response.status).toBe(400);expect(response.body).toEqual({error:"invalid_refund_reference"});expect(pool.connect).not.toHaveBeenCalled();
+  });
+
 });
