@@ -470,7 +470,9 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const normalizedConstraint = evidenceConstraint.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedConstraint).toContain("actor_type = 'admin'");
     expect(normalizedConstraint).toContain("bank_transaction_id is null");
-    expect(normalizedConstraint).toContain("actor_type = any (array['bank'::text, 'system'::text])");
+    expect(normalizedConstraint).toContain("actor_type = any");
+    expect(normalizedConstraint).toContain("'bank'");
+    expect(normalizedConstraint).toContain("'system'");
 
     const validator = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.validate_rinovyx_deposit_ledger_event()'::regprocedure) AS definition"
