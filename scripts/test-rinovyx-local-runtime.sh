@@ -168,10 +168,14 @@ if (metadata.issuer !== process.env.ISSUER_EXPECTED ||
 }
 NODE
 
-curl --silent --show-error --fail \
+home_page="$(curl --silent --show-error --fail \
   --resolve "app.localhost:18444:127.0.0.1" \
   --cacert "$CERT_DIR/localhost.pem" \
-  "$APP_ORIGIN/" | grep -Fq "بازارچه آنلاین"
+  "$APP_ORIGIN/")"
+if ! grep -Fq "بازارچه آنلاین" <<<"$home_page"; then
+  echo "The real application home page did not contain the expected storefront marker." >&2
+  exit 1
+fi
 
 for protected_path in /seller /seller/growth /rinovyx-seller-panel.css /rinovyx-seller-navigation.js /demo; do
   protected_status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
