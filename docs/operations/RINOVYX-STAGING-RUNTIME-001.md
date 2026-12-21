@@ -1,12 +1,12 @@
 # RINOVYX Private Staging Runtime — R0.1
 
 - ID: RINOVYX-STAGING-RUNTIME-001
-- Status: IMPLEMENTATION CANDIDATE — PRIVATE STAGING NOT PROVISIONED
-- Approval boundary: code and test changes only; resource provisioning/deployment requires separate approval
+- Status: RENDER BLUEPRINT CREATED — INFRASTRUCTURE PLAN BLOCKED BY BILLING SETUP
+- Approval boundary: Founder authorized private-staging provisioning and initial staging deployment; Render has not applied any resources. Production release, live payments and database migrations remain separately gated.
 - Runtime environment: `RINOVYX_DEPLOYMENT_ENV=private-staging`
 - Node environment: `NODE_ENV=staging`
 - Hosting provider: Render selected by Founder; connected workspace inspected on 2026-12-21 and contains no RINOVYX services
-- Region, service plan, persistent-disk configuration and acceptable recurring cost: pending explicit review; no Render resource has been created
+- Blueprint `exs-dck7cg40916s73ctp0qg` created with `render.yaml`; first plan failed with Render `need_payment_info`. No service or disk has been created. Billing setup and cost review are still required.
 
 ## 1. Purpose
 
@@ -32,22 +32,23 @@ Required settings:
 
 The runtime checks required values and rejects incomplete configuration before opening the listener. PostgreSQL TLS certificate and server identity are validated by the PostgreSQL pool configuration builder. Before the listener opens, startup also checks the presence of the complete identity, seller, marketing, settlement, suspension, dispute, adjustment and platform-finance table inventory. This is a presence check only; it does not prove grants, RLS policies, schema equivalence, backup readiness or production data correctness.
 
-## 3. Render target — selected, not provisioned
+## 3. Render target — Blueprint prepared, not provisioned
 
 Render is the Founder-selected hosting provider for the first Private Staging runtime. The connected Render workspace was inspected on 2026-12-21; its service inventory was empty. Therefore no RINOVYX web service, background worker, database, disk, Blueprint or deployment currently exists in that workspace.
 
-The initial runtime candidate is the repository's Node.js application:
+The initial runtime candidate is the repository's Node.js application, declared as a private service (`pserv`) in `render.yaml`:
 - Repository: `hamidyaghobi70-beep/infinyx`.
 - Branch: `integration/rinovyx-v1-staged-assembly-20261220` while the integration PR remains Draft.
 - Build command: `npm ci && npm run build`.
 - Start command: `npm start` (currently `node dist/server.js`).
 - Node.js: `>=22.12.0`.
-- Health-check candidate: `/health`; confirm that this route is suitable for Render health checks before provisioning.
+- Persistent audit disk: 1 GB mounted at `/data`; `AUDIT_DB_PATH=/data/audit.sqlite`.
+- Private services are not reachable from the public internet and expose only a private-network hostname. A secure operator/browser access path must be designed before user-facing staging acceptance; do not convert this to a public web service merely to make it reachable.
 - Runtime must remain a single application instance until persistent audit-store semantics, worker leadership/leases and multi-instance financial idempotency are explicitly validated.
 
 Do not create a Render service or Blueprint, attach a disk, select a paid plan, configure environment variables, or deploy from this document. Before provisioning, review the exact service topology, region/data-residency implications, persistent disk requirements for `AUDIT_DB_PATH`, secret ownership, worker execution model, monthly cost and rollback plan. The API, delivery-deadline worker and dedicated financial worker must be confirmed to run with the intended process/role boundaries; the financial worker must continue using its separate least-privilege database identity.
 
-The Render integration currently exposes resource-creation actions that can create and deploy services. Those actions are not part of this documentation change and require a separately reviewed provisioning decision. No environment secrets or bank details are recorded here.
+A Render Blueprint was created and planned. The first plan was rejected because Render returned `need_payment_info`; after correcting an unsupported disk shutdown setting, the next plan was blocked by the workspace billing setup. No resource was applied. `autoSync` is disabled, so later Git pushes cannot silently provision infrastructure. The Blueprint declares the required runtime variables, generates independent 32-byte encryption/session keys through Render, and leaves database TLS material and OIDC values as dashboard-only manual secrets (`sync: false`). No environment secrets or bank details are recorded here.
 
 ## 4. Database migrations
 
@@ -82,9 +83,12 @@ No production configuration change, no automatic migration, no external payment 
 
 ## 7. Provisioning checklist (not yet executed)
 
-- [ ] Review and approve Render service topology, region, plan, persistent disk and recurring cost.
-- [ ] Create the isolated Render Private Staging service only after the separate provisioning approval.
-- [ ] Attach persistent storage at `/data` if the selected Render service plan supports the required durable disk semantics.
+- [x] Define the Render Private Staging topology in `render.yaml` (Frankfurt private service, starter plan, 1 GB persistent `/data` disk).
+- [x] Create the Render Blueprint with auto-sync disabled.
+- [ ] Add/confirm billing information in the Render workspace and review the exact recurring cost shown by Render.
+- [ ] Re-run the Blueprint plan and review its exact resource/cost diff before applying it.
+- [ ] Apply the reviewed Blueprint after the Founder confirms the displayed cost and resource plan.
+- [ ] Design a secure operator access path to the internal-only service before staging acceptance.
 - [ ] Configure an independent staging PostgreSQL database and TLS trust material.
 - [ ] Configure a dedicated OIDC staging realm/client and exact callback.
 - [ ] Generate and store independent secrets in the platform secret manager; never place bank credentials in source control.
