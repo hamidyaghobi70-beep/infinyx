@@ -272,16 +272,15 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     expect(result.rows).toEqual([]);
   });
 
-  it("keeps the superseded commission-settlement function fail-closed", async () => {
+  it("prevents V7 deposits from using old commission settlement while retaining legacy compatibility", async () => {
     const settlement = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_try_settle_commission(text, uuid)'::regprocedure) AS definition"
     );
     const sql = settlement.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
+    expect(sql).toContain("policy_version = 'rinovyx-buyer-deposit-immediate-revenue-v1'");
     expect(sql).toContain("return false");
-    expect(sql).toContain("retired for current rinovyx v1");
+    expect(sql).toContain("rinovyx_try_settle_commission_legacy_v1");
     expect(sql).not.toContain("workflow_row");
-    expect(sql).not.toContain("commission_settlement");
-    expect(sql).not.toContain("platform_share_recognized");
 
     const trigger = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_settle_after_delivery_transition()'::regprocedure) AS definition"
