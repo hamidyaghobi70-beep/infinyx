@@ -540,6 +540,9 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     activeDeliveryToken=typeof token==="string"?token.trim():"";
     var valid=/^[a-f0-9]{64}$/.test(activeDeliveryToken);
     if(!valid)activeDeliveryToken=null;
+    if(sellerContactDetails){sellerContactDetails.replaceChildren();sellerContactDetails.hidden=true;}
+    if(orderStatusDetails){orderStatusDetails.replaceChildren();orderStatusDetails.hidden=true;}
+    if(orderStatusMessage)orderStatusMessage.textContent="";
     document.getElementById("delivery-confirm-action").disabled=!valid;
     document.getElementById("delivery-object-action").disabled=!valid;
     if(sellerPaymentInstructionsAction)sellerPaymentInstructionsAction.disabled=!valid;
