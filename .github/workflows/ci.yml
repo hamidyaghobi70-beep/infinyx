@@ -89,6 +89,9 @@ concurrency:
 
 jobs:
   verify:
+    # macOS hosted runners are supplemental: do not let their queue delay PR validation/release.
+    # Linux and Windows remain mandatory on pull requests; macOS still runs on branch pushes.
+    if: github.event_name == 'push' || matrix.os != 'macos-latest'
     strategy:
       fail-fast: false
       matrix:
