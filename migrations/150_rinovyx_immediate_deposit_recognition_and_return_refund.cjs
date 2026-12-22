@@ -515,5 +515,5 @@ exports.up = pgm => pgm.sql(`
 `);
 
 exports.down = () => {
-  throw new Error('Migration 151 is forward-only to preserve financial journal and seller-return evidence.');
+  throw new Error('Migration 150 is forward-only to preserve financial journal and seller-return evidence.');
 };
