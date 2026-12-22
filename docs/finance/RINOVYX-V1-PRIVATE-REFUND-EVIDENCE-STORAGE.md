@@ -15,7 +15,7 @@ Status: integrated with the Draft platform-finance workflow; exact-head CI and p
 ## Finance workflow integration
 
 - The platform-finance router accepts evidence only through the authenticated, permission-checked manual refund workflow and requires fresh finance MFA before privileged actions.
-- Evidence metadata is persisted through the database refund-evidence workflow. Uncertain completion outcomes are reconciled under the same evidence-ID advisory lock before any compensating deletion.
+- Evidence metadata is persisted through the database refund-evidence workflow. Completion and upload retries use one lock order: order row, tenant-scoped idempotency key, then deterministic evidence ID. Uncertain completion outcomes are reconciled under the evidence-ID advisory lock before any compensating deletion.
 - The reviewer-only read route obtains metadata through the audited database function, then retrieves bytes server-side from private storage. The database function records the evidence-view audit event and returns no bytes, public URL or storage credentials.
 - The route returns the evidence as a no-store attachment with `X-Content-Type-Options: nosniff`; object keys and signed storage URLs are not exposed to the browser.
 
