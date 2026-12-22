@@ -20,7 +20,7 @@ exports.up = pgm => pgm.sql(`
   BEGIN
     IF NEW.rate_bps IS DISTINCT FROM 700
        OR NEW.policy_version NOT LIKE 'rinovyx-flat-7-percent-universal-categories-%' THEN
-      RAISE EXCEPTION 'Every newly published RINOVYX category commission rate must use the universal 7% policy family and exactly 700 basis points'
+      RAISE EXCEPTION 'Every newly published RINOVYX category commission rate must use the universal seven-percent policy family and exactly 700 basis points'
         USING ERRCODE = '23514';
     END IF;
     RETURN NEW;
