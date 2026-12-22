@@ -258,7 +258,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("این قاعده عملیاتی به معنی رضایت خریدار یا اثبات دریافت کالا نیست");
     expect(response.text).not.toContain("این وضعیت جایگزین رضایت صریح خریدار نیست");
     expect(response.text).toContain("اگر فروشنده تا پایان مهلت ۷۲ ساعته کالا رو به دستت نرسونه، تخلفش ثبت می‌شه");
-    expect(response.text).toContain("بعد از تأیید دستی بیعانه، اطلاعات تماس و نشانی لازم فقط برای خریدار و فروشنده همون سفارش نمایش داده می‌شه");
+    expect(response.text).toContain("بعد از تأیید دستی بیعانه توسط رینوویکس، اطلاعات تماس و نشانی لازم فقط برای خریدار و فروشنده همون سفارش نمایش داده می‌شه");
     expect(response.text).toContain("تمدید مهلت فقط پس از ثبت سفارش و با توافق ثبت‌شده هر دو طرف امکان‌پذیر است");
     expect(response.text).toContain("تا پیش از تأیید بیعانه شماره تماس و نشانی دقیق طرفین مخفی می‌ماند");
     expect(response.text).not.toContain("نرخ ثابت رینوویکس: ۷٪.");
