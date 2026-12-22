@@ -89,4 +89,45 @@ postgresDescribe("RINOVYX refund evidence cleanup worker PostgreSQL concurrency"
   }
  });
 
+ it("protects a cleanup job when the exact object key is attached to a valid refund evidence row",async()=>{
+  const tenantId=`cleanup-protected-${randomUUID()}`;
+  const storeSlug=`cleanup-protected-${randomUUID().replaceAll("-","").slice(0,16)}`;
+  const orderId=randomUUID(),actorId=randomUUID(),evidenceId=randomUUID(),digest="e".repeat(64);
+  const objectKey=`refund-evidence/${evidenceId}/${digest}`,refundReference=`refund-${randomUUID()}`;
+  await admin.query(`INSERT INTO public.tenants
+    (id,name,currency_code,currency_minor_unit_exponent,storefront_slug,storefront_status,storefront_published_at)
+    VALUES($1,'Cleanup protection fixture','USD',2,$2,'published',clock_timestamp())`,[tenantId,storeSlug]);
+  await admin.query("INSERT INTO public.users (id) VALUES ($1::uuid)",[actorId]);
+  await admin.query(`INSERT INTO public.orders
+    (order_id,tenant_id,status,currency_code,currency_minor_unit_exponent,subtotal_minor_units,total_minor_units)
+    VALUES($1::uuid,$2,'draft','USD',2,0,0)`,[orderId,tenantId]);
+  await admin.query(`INSERT INTO public.rinovyx_refund_bank_evidence_reviews(
+    evidence_review_id,tenant_id,order_id,refund_reference,object_key,content_type,size_bytes,sha256,
+    bank_transaction_id,bank_settled_at,beneficiary_account_ref,transfer_reference,amount_minor_units,
+    currency_code,reviewer_user_id,review_reason,idempotency_key
+   ) VALUES($1::uuid,$2,$3::uuid,$4,$5,'application/pdf',12,$6,$7,clock_timestamp(),
+    'bankref:cleanup-fixture','transfer-cleanup-fixture',1000,'USD',$8::uuid,
+    'Valid attached refund evidence fixture',$9)`,
+   [evidenceId,tenantId,orderId,refundReference,objectKey,digest,`bank-${randomUUID()}`,actorId,`idem-${randomUUID()}`]);
+  const queued=await admin.query<{cleanup_id:string}>(`INSERT INTO public.rinovyx_refund_evidence_cleanup_jobs
+    (evidence_review_id,object_key,sha256,size_bytes,content_type,reason_code)
+    VALUES($1::uuid,$2,$3,12,'application/pdf','refund_completion_rejected') RETURNING cleanup_id`,
+    [evidenceId,objectKey,digest]);
+  const cleanupId=queued.rows[0]!.cleanup_id,worker=await admin.connect();
+  let open=false;
+  try{
+   await worker.query("SET SESSION AUTHORIZATION rinovyx_financial_worker");await worker.query("BEGIN");open=true;
+   const claimed=await worker.query("SELECT * FROM public.rinovyx_claim_refund_evidence_cleanup(1)");
+   expect(claimed.rows).toHaveLength(0);
+   await worker.query("COMMIT");open=false;await worker.query("RESET SESSION AUTHORIZATION");
+   const state=await admin.query<{status:string;attempts:number;last_error_code:string}>(
+    "SELECT status,attempts,last_error_code FROM public.rinovyx_refund_evidence_cleanup_jobs WHERE cleanup_id=$1::uuid",[cleanupId]);
+   expect(state.rows[0]).toEqual({status:"protected",attempts:1,last_error_code:"object_became_referenced"});
+  }finally{
+   if(open)await worker.query("ROLLBACK").catch(()=>undefined);
+   await worker.query("RESET SESSION AUTHORIZATION").catch(()=>undefined);worker.release();
+   await admin.query("DELETE FROM public.rinovyx_refund_evidence_cleanup_jobs WHERE cleanup_id=$1::uuid",[cleanupId]);
+  }
+ });
+
 });
