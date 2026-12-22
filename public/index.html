@@ -1189,7 +1189,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/cancel?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","لغو سفارش انجام نشد.","error");}
       }});
-      makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+" · مرحله ارسال: "+({not_started:"شروع نشده",preparing:"در حال آماده‌سازی",dispatched:"ارسال شده؛ منتظر اعلام تحویل و تأیید خریدار",completed:"تحویل تکمیل شده"}[fulfillment]||fulfillment)+(item.orderOrigin==="storefront"?" · درخواست از ویترین عمومی":""),actions);
+      makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+" · مرحله ارسال: "+({not_started:"شروع نشده",preparing:"در حال آماده‌سازی",dispatched:"ارسال شده؛ منتظر اعلام تحویل و تأیید خریدار",completed:"تحویل تکمیل شده"}[fulfillment]||fulfillment)+(item.orderOrigin==="storefront"?" · مهلت تحویل تا: "+(item.sellerDeliveryDueAt?new Date(item.sellerDeliveryDueAt).toLocaleString("fa-IR"):"در انتظار تأیید سفارش"):""),actions);
     });
     const policyRates=$("commission-policy-rates");policyRates.textContent="";
     const categoryNames={apparel_bags_shoes:"پوشاک، کیف و کفش",jewelry_accessories:"زیورآلات و اکسسوری",home_kitchen_decor:"خانه، آشپزخانه و دکوراسیون",handicrafts_art:"صنایع‌دستی و محصولات هنری",beauty_personal_care:"زیبایی و مراقبت شخصی",food_grocery:"خوراکی و محصولات غذایی",toys_children:"کودک، اسباب‌بازی و سرگرمی",books_stationery:"کتاب، نوشت‌افزار و لوازم تحریر"};
