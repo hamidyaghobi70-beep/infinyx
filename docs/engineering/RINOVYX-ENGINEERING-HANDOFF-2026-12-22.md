@@ -241,6 +241,18 @@ Migration ۱۳۹ نسبت به تعریف قبلی تابع refund در Migratio
 ### CI پس از پاکسازی
 برای head `65e6230c0863ca2532719288d04616c993f500ae`، سه workflow مربوط به CI، Core Engine و Browser E2E ایجاد شده‌اند و در آخرین poll برای head `65e6230c0863ca2532719288d04616c993f500ae` workflowهای push و pull_request ایجاد شده‌اند و تمام jobهای مشاهده‌شده در وضعیت queued بودند. تا پایان همه jobها، نتیجه سبز اعلام نشود.
 
+### نامزدهای محدود حذف شاخه پس از تأیید مالک
+
+از بین شاخه‌های موجود، فقط این ۵ شاخه هم PR ادغام‌شده به `main` دارند و هم در PRهای باز فعلی به‌عنوان head یا base استفاده نشده‌اند. این‌ها **نامزد بررسی برای حذف** هستند، نه حذف انجام‌شده:
+
+- `chore/remove-unapproved-provider-references` — PR #353
+- `fix/rinovyx-rina-canonical-marketing-identity-20261221` — PR #351
+- `integration/rinovyx-v1-staged-assembly-20261220` — PR #343
+- `chore/rinovyx-neon-migration-runner-pr` — PR #162
+- `ci/security-regex-node-tests` — PR #111
+
+پیش از حذف نهایی، باید commit tip هر شاخه و نبود وابستگی در workflowها/اسناد/اسکریپت‌ها دوباره بررسی شود. حذف remote branch نیازمند تأیید مالک است.
+
 ### تصمیمات محافظتی
 - شاخه‌های merged، closed-unmerged و بدون PR هنوز حذف نشده‌اند.
 - PRهای قدیمی بسته یا ادغام نشده‌اند.
