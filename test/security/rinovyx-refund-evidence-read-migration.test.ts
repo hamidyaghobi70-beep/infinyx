@@ -52,7 +52,7 @@ describe("RINOVYX private refund evidence read migration 138", () => {
     expect(storageRead).toBeGreaterThan(-1);
     expect(failedReadGuard).toBeGreaterThan(storageRead);
     expect(failedReadGuard).toBeLessThan(auditCall);
-    expect(route.slice(failedReadGuard, auditCall)).toContain("storage_unavailable");
+    expect(route.slice(failedReadGuard, auditCall)).toContain("private_refund_evidence_unavailable");
     expect(auditCall).toBeGreaterThan(failedReadGuard);
     expect(responseSend).toBeGreaterThan(auditCall);
   });
