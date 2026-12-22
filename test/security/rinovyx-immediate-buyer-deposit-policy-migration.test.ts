@@ -57,5 +57,9 @@ describe("RINOVYX simple immediate buyer-deposit policy V7", () => {
     expect(migration).toContain("'322047a9aa94a331719a53303f8d4526500df899ddbb7e8d69c65a81cefdfdcc'");
     expect(migration).not.toMatch(/UPDATE public\.rinovyx_commission_policy_versions|DELETE FROM public\.rinovyx_commission_policy_versions/);
     expect(migration).toContain("forward-only");
+    expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_record_delivery_notice(uuid, text)");
+    expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_submit_buyer_delivery_response(bytea, text, text)");
+    expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(integer)");
+    expect(migration).toContain("REVOKE EXECUTE ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer)");
   });
 });
