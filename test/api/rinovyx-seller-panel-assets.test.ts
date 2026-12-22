@@ -289,11 +289,11 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain("حقوق قانونی خریدار");
   });
 
-  it("exposes the three required V1 assistants and exactly eight product categories", async () => {
+  it("exposes only Rina as the V1 assistant and exactly eight product categories", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
-    expect(page.text).toContain('href="#seller-assistant"');
-    expect(page.text).toContain('id="seller-assistant"');
+    expect(page.text).not.toContain('href="#seller-assistant"');
+    expect(page.text).toContain('id="seller-assistant" hidden');
     expect(page.text).toContain('id="seller-assistant-form"');
     expect(page.text).toContain('id="seller-reply-form"');
     expect(page.text).toContain('id="seller-reply-product"');
@@ -313,7 +313,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain('href="#marketing-agent"');
     const marketplace = await request(app).get("/marketplace");
     expect(marketplace.status).toBe(200);
-    expect(marketplace.text).toContain('id="buyer-assistant"');
+    expect(marketplace.text).toContain('id="buyer-assistant" hidden');
     for (const code of [
       "apparel_bags_shoes", "jewelry_accessories", "home_kitchen_decor",
       "handicrafts_art", "beauty_personal_care", "food_grocery",
