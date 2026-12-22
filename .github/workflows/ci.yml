@@ -365,7 +365,7 @@ jobs:
             await pool.end();
           }
           NODE
-      - name: Upgrade historical baseline to current 134 migrations
+      - name: Upgrade historical baseline to current 135 migrations
         run: npm run db:migrate:up
       - name: Verify forward upgrade and rerun idempotency
         run: |
@@ -376,7 +376,7 @@ jobs:
           import pg from 'pg';
 
           const expectedHistoricalCount = 36;
-          const expectedCurrentCount = 134;
+          const expectedCurrentCount = 135;
           const readLedger = async () => {
             const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
             try {
