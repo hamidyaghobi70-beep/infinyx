@@ -1,6 +1,6 @@
 # RINOVYX V1 — Founder-approved product, category, assistant and money-flow contract
 
-**Decision date:** 2026-12-20  
+**Decision date:** 2026-12-23 (latest financial and assistant-scope amendment)  
 **Status:** Founder-approved product direction; engineering implementation and legal/banking acceptance remain in progress.  
 **Repository:** `hamidyaghobi70-beep/infinyx`
 
@@ -48,36 +48,22 @@ The simple V1 model is a buyer-paid 7% deposit that becomes RINOVYX revenue as s
 ### Sales attribution window
 
 - The RINOVYX attribution window is **30 days** from a valid, server-recorded and auditable attribution event.
-- A view or impression alone is not proof of acquisition, a completed sale or deposit eligibility.
+- A view or impression alone is not proof of acquisition or a completed sale; attribution is analytics only and does not change deposit eligibility.
 - Attribution evidence and order/payment evidence are separate: an attribution event does not prove that money was paid.
 - The 30-day window does not change the flat 7% deposit rate.
 - Open implementation discrepancy (Issue #340): the 30-day attribution eligibility window is distinct from the current 30-minute, single-use proof-token TTL. The qualifying attribution event and behavior for missing/invalid proof remain unresolved. Do not silently shorten the 30-day policy to 30 minutes or weaken order authorization without an explicit decision.
 
-The deposit basis is the product price stored in the immutable order snapshot; shipping and separately stated tax are excluded. The policy version is rinovyx-flat-7-percent-eight-categories-v1. A future change to the deposit rate or basis requires a new policy version and prospective disclosure.
+The deposit basis is the product price stored in the immutable order snapshot; shipping and separately stated tax are excluded. The policy version is rinovyx-buyer-deposit-immediate-revenue-v1. A future change to the deposit rate or basis requires a new policy version and prospective disclosure.
 
-## 4. Three mandatory V1 assistants
+## 4. One V1 assistant — Rina
 
-All three assistants are required product capabilities in V1. None may be removed, merged into another, or described as deferred.
-
-### Seller assistant
-- Available only to the authenticated seller in that seller's tenant context.
-- Guides store, product, inventory, order and seller-panel workflows.
-- Can prepare changes, but sensitive changes require validated backend commands and explicit seller confirmation.
-- Cannot bypass tenant permissions, audit, business rules or financial controls.
-- **Current implementation boundary:** PR #337 currently exposes read-only seller store-profile/catalogue tools. Seller-side write commands, inventory mutations and order actions are not claimed as implemented; they require separately authorized backend commands, explicit seller confirmation and regression tests.
-
-### Buyer assistant
-- Available in the public marketplace.
-- Uses only published catalogue and other explicitly public information.
-- Helps buyers discover, understand and compare products and guide them through the purchase flow.
-- Must not expose private seller data, another buyer's information, internal notes or unverified order/payment/delivery states.
-
-### Marketing assistant (Rina)
-- Helps sellers improve product titles/descriptions and prepare product-focused, share-ready marketing copy using verified catalogue information.
+- V1 exposes only **Rina**, the smart product-marketing assistant.
+- Rina helps sellers improve product titles/descriptions and prepare product-focused, share-ready marketing copy using verified catalogue information.
 - The seller's product and store remain visually and verbally primary; RINOVYX branding remains secondary.
-- No automatic social publishing, unsolicited promotional messaging, paid ads or autonomous campaign execution in V1.
-
-The three assistants may share one provider adapter, runtime, model configuration and cost-control gateway, but each must have a distinct role, authorized context, narrowly scoped tools, tenant/privacy boundary, quota accounting and regression tests. No assistant may independently approve payments, refunds, commission recognition or other financial state transitions.
+- Rina produces drafts only. No automatic social publishing, unsolicited promotional messaging, paid ads or autonomous campaign execution in V1.
+- Buyer-support and seller-support assistants are outside V1. Buyer and seller use simple product/order interfaces and agree directly on delivery and returns.
+- Rina cannot approve payments, refunds, revenue recognition or other financial state transitions.
+- The seller-support and buyer-support assistant routes are not mounted in the current V1 application; their older designs remain historical only.
 
 ## 5. V1 implementation boundaries
 
