@@ -104,7 +104,7 @@ No bank API, feed, webhook, payment gateway, PSP or automatic money movement is 
 - The remaining 93% is paid directly by the buyer to the seller under their direct agreement.
 - Buyer and seller agree on delivery and return conditions themselves. RINOVYX sets no universal delivery or return deadline and does not mediate ordinary disagreements.
 - If the goods are actually returned and the seller confirms receipt, an authorized finance operator records the full 7% deposit refund after the manual transfer has actually been made.
-- Migration 149 publishes the immutable V7 policy/terms. Migration 151 implements immediate revenue recognition, seller-scoped return confirmation, full-deposit refund accounting and the MFA-protected finance record endpoint.
+- Migration 149 publishes the immutable V7 policy/terms. Migration 150 implements immediate revenue recognition, seller-scoped return confirmation, full-deposit refund accounting and the MFA-protected finance record endpoint.
 - Seller confirmation endpoint: `POST /api/store/orders/:orderId/return-received`.
 - Finance refund record endpoint: `POST /api/platform/finance/deposit-refunds/:orderId/record`. The endpoint records an already-completed manual transfer; it does not initiate a bank transfer.
 - V7 unit, API-boundary and migration-structure tests have been added. Exact-head CI, PostgreSQL migration-upgrade/RLS and balanced-journal tests must pass before any live payment or refund activation.
