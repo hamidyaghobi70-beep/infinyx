@@ -395,6 +395,7 @@ exports.up = pgm => pgm.sql(`
     expected_amount bigint;
     target_currency text;
     previous_tenant_context text;
+    matching_order_count integer;
   BEGIN
     IF requested_actor IS NULL
        OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM requested_actor
@@ -412,6 +413,13 @@ exports.up = pgm => pgm.sql(`
        ) THEN
       RAISE EXCEPTION 'Platform deposit refund permission denied'
         USING ERRCODE = '42501';
+    END IF;
+
+    SELECT count(*) INTO matching_order_count
+      FROM public.rinovyx_deposit_order_snapshots snapshot
+     WHERE snapshot.order_id = requested_order;
+    IF matching_order_count <> 1 THEN
+      RETURN jsonb_build_object('kind', 'not_found');
     END IF;
 
     SELECT snapshot.tenant_id, snapshot.commission_policy_version,
@@ -492,7 +500,7 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON FUNCTION public.guard_rinovyx_immediate_deposit_return_events() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_post_deposit_ledger_accounting() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_try_settle_commission(text, uuid) FROM PUBLIC;
-  REVOKE ALL ON FUNCTION public.rinovyx_try_settle_commission_legacy_v1(text, uuid) FROM PUBLIC;
+  REVOKE ALL ON FUNCTION public.rinovyx_try_settle_commission_legacy_v1(text, uuid) FROM PUBLIC, rinovyx_financial_worker;
   REVOKE ALL ON FUNCTION public.rinovyx_confirm_seller_return(text, uuid, uuid) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.platform_record_rinovyx_deposit_refund(uuid, uuid, text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.rinovyx_confirm_seller_return(text, uuid, uuid) TO infinyx_app;
