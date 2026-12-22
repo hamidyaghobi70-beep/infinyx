@@ -42,8 +42,15 @@ describe("RINOVYX refund evidence reconciliation", () => {
   });
 
   it("uses the same order-then-evidence lock order as direct database completion", () => {
-    const orderLock = "SELECT order_id FROM public.orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE";
+    const orderLock = "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid) AS locked";
     expect(router).toContain(orderLock);
+    expect(migration).toContain("CREATE FUNCTION public.platform_lock_refund_order");
+    expect(migration).toContain("LANGUAGE plpgsql SECURITY DEFINER");
+    expect(migration).toContain("SET row_security = off");
+    expect(migration).toContain("OWNER TO infinyx_platform_finance_executor");
+    expect(migration).toContain("platform_check_permission(p_actor_user_id,'platform.finance.refund.complete') IS DISTINCT FROM 'allowed'");
+    expect(migration).toContain("FROM public.orders");
+    expect(migration).toContain("FOR UPDATE");
     expect(router).toContain("pg_advisory_xact_lock(hashtextextended($1,0))");
     expect(migration).toContain("pg_advisory_xact_lock(hashtextextended(p_evidence_review_id::text,0))");
     expect(router.indexOf(orderLock))
