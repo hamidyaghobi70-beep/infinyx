@@ -219,10 +219,6 @@ exports.up = pgm => pgm.sql(`
     END IF;
 
     proposed_deadline := current_deadline + make_interval(hours => requested_extension_hours);
-    IF proposed_deadline > verified_at + interval '144 hours' THEN
-      RETURN jsonb_build_object('status','extension_cap_exceeded');
-    END IF;
-
     request_identifier := gen_random_uuid();
     INSERT INTO public.rinovyx_delivery_deadline_extension_requests (
       request_id, tenant_id, order_id, requested_by_user_id,

@@ -124,7 +124,7 @@ Migration 149's orphan-evidence queue is a storage lifecycle control only; it do
 - Migration 150 adds a durable, tenant-scoped, append-only-audited seller deadline-extension request workflow.
 - A seller's authenticated request is the seller's recorded assent; the request does not alter the 72-hour deadline until the buyer explicitly accepts using the order-bound delivery token.
 - A request expires at the currently effective deadline. Silence is not acceptance; the existing deadline remains effective.
-- Each extension is limited to 1–72 hours, with a cumulative cap of 72 hours beyond the original verified-deposit deadline.
+- Each extension request is limited to 1–72 hours. Any further extension requires a new seller request and a fresh explicit buyer acceptance; no silent or automatic extension is permitted.
 - The seller UI can submit a request; the buyer order-status panel displays and accepts a pending request.
 - Seller breach scoring and buyer-visible status use only buyer-accepted extensions. Pending or expired requests never extend the deadline.
 - API and migration contract tests have been added. Exact-head CI and a PostgreSQL end-to-end integration test are still required before treating this workflow as pilot-accepted.

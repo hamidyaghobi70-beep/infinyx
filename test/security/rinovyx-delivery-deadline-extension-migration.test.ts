@@ -27,7 +27,7 @@ describe("RINOVYX mutually accepted seller delivery deadline extensions", () => 
 
   it("requires explicit buyer acceptance before extending the deadline and caps total extension", () => {
     expect(migration).toContain("requested_extension_hours NOT BETWEEN 1 AND 72");
-    expect(migration).toContain("proposed_deadline > verified_at + interval '144 hours'");
+    expect(migration).toContain("proposed_deadline_at <= base_deadline_at + interval '72 hours'");
     expect(migration).toContain("status = 'accepted'");
     expect(migration).toContain("buyer_accepted_at = now_at");
     expect(migration).toContain("accepted_by_token_hash = requested_token_hash");
