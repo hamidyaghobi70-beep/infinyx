@@ -13,7 +13,7 @@ exports.up = pgm => pgm.sql(`
   END;
   $preflight$;
 
-  CREATE FUNCTION public.platform_complete_manual_refund(
+  CREATE OR REPLACE FUNCTION public.platform_complete_manual_refund(
     p_actor_user_id uuid,p_evidence_review_id uuid,p_tenant_id text,p_order_id uuid,
     p_refund_reference text,p_object_key text,p_content_type text,p_size_bytes integer,
     p_sha256 text,p_bank_transaction_id text,p_bank_settled_at timestamptz,
