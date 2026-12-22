@@ -272,13 +272,17 @@ Migration ۱۳۹ نسبت به تعریف قبلی تابع refund در Migratio
 | مخزن | `hamidyaghobi70-beep/infinyx`؛ هیچ مخزن موازی برای RINOVYX ساخته نشود |
 | baseline | شاخه `main`، commit `3f22c5d04c765bb25bc2022ca0d6a71af4d10971` در زمان refresh |
 | کاندید کد V1 | PR #365، شاخه `integration/rinovyx-v1-staged-finance-20261222` |
-| SHA فعلی PR #365 در refresh ساعت ۱۹:۴۲:۵۵ UTC | `a815b758a34175e324a8e8e077bdbb63fa5811c7` |
-| اندازه PR #365 در همان refresh | ۳۴۷ commit، ۱۰۸ فایل، ۶٬۴۵۸ اضافه و ۱٬۱۷۰ حذف |
+| SHA فعلی PR #365 پس از اصلاح تست در refresh ساعت ۱۹:۴۴ UTC | `f3ab4e2d1e4ad0cabccbdd52d18efa65b647a9ca` |
+| اندازه PR #365 در همان refresh | ۳۴۸ commit، ۱۰۸ فایل، ۶٬۴۶۰ اضافه و ۱٬۱۷۰ حذف |
 | سند راهبری | PR #367، شاخه `docs/rinovyx-engineering-handoff-20261222` |
-| CI روی SHA فعلی | CI: queued؛ Core Engine v1: queued؛ Browser E2E: in_progress؛ هیچ نتیجه سبزی برای این SHA تأیید نشده |
+| CI روی SHA فعلی | CI: pending؛ Core Engine v1: queued؛ Browser E2E: queued؛ هیچ نتیجه سبزی برای این SHA تأیید نشده |
 | مجوزهای عملیاتی | Merge، deploy، release، migration تولیدی و عملیات مالی واقعی مجاز نیستند |
 
 **قانون SHA:** پیش از هر کار، head فعلی PR #365 و آخرین runهای همان SHA دوباره از GitHub خوانده شوند. اگر SHA تغییر کرده، تمام وضعیت CI قبلی stale است. SHA قدیمی این سند فقط سابقه است، نه مجوز یا baseline تست.
+
+### اصلاح آزمون شکست‌خورده در refresh جدید
+
+در SHA قبلی `a815b758...`، workflow «Core Engine v1» در Linux و Windows به یک assertion در `test/core/rinovyx-delivery-deadline-worker.test.ts:87` شکست خورد؛ آزمون وجود نام تابع breach در SQL readiness probe را با اجرای واقعی تابع اشتباه گرفته بود. کد worker تغییر نکرد. assertion اصلاح شد تا پارامتر گیت خاموش (`false`) را بررسی کند و فقط query اجرایی batch را از نظر عدم فراخوانی تابع breach بسنجد. اصلاح در commit `f3ab4e2d1e4ad0cabccbdd52d18efa65b647a9ca` ثبت شد؛ اجرای exact-head جدید هنوز در انتظار است و موفقیت آن ادعا نمی‌شود.
 
 ### مغایرت سیاست مالی که باید پیش از پذیرش بسته شود
 
