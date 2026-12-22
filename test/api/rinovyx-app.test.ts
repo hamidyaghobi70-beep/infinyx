@@ -28,10 +28,11 @@ describe("RINOVYX authenticated app composition", () => {
     })).rejects.toThrow("Invalid API audience configuration.");
   });
   it("keeps buyer and seller assistants dormant until V2", async () => {
-    const [appSource, serverSource, authenticatedRouterSource, sellerPanelHtml, marketplaceHtml, marketplaceJs] = await Promise.all([
+    const [appSource, serverSource, authenticatedRouterSource, dashboardRouterSource, sellerPanelHtml, marketplaceHtml, marketplaceJs] = await Promise.all([
       readFile(new URL("../../src/api/rinovyx-app.ts", import.meta.url), "utf8"),
       readFile(new URL("../../src/server.ts", import.meta.url), "utf8"),
       readFile(new URL("../../src/api/rinovyx-authenticated-router.ts", import.meta.url), "utf8"),
+      readFile(new URL("../../src/api/rinovyx-dashboard-router.ts", import.meta.url), "utf8"),
       readFile(new URL("../../public/index.html", import.meta.url), "utf8"),
       readFile(new URL("../../public/marketplace.html", import.meta.url), "utf8"),
       readFile(new URL("../../public/marketplace.js", import.meta.url), "utf8")
@@ -41,6 +42,8 @@ describe("RINOVYX authenticated app composition", () => {
     expect(appSource).not.toContain("buyerAssistantProvider");
     expect(serverSource).not.toContain("buyerAssistantProvider");
     expect(authenticatedRouterSource).not.toContain("createRinovyxSalesAssistantRouter");
+    expect(dashboardRouterSource.match(/verified\\.event_type = 'deposit_verified'/gu)).toHaveLength(3);
+    expect(dashboardRouterSource).not.toMatch(/FROM orders WHERE tenant_id = \\$1/u);
     expect(sellerPanelHtml).not.toContain("seller-assistant");
     expect(sellerPanelHtml).not.toContain("seller-reply-form");
     expect(marketplaceHtml).not.toContain("buyer-assistant");
