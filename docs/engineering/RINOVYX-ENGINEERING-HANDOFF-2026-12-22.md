@@ -426,3 +426,12 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 5. پس از تعیین تکلیف هر شاخه، فقط فهرست حذف امن برای بررسی مالک ارائه شود؛ هیچ شاخه‌ای در این مرحله حذف نشود.
 
 **مرز ممیزی:** این refresh شامل فهرست شاخه‌های نام‌دار، ۳۰۰ PR اخیر، فهرست فایل‌های PRهای منتخب و چند blob مشخص است؛ هنوز ادعای تطبیق تک‌به‌تک تمام ۲۳۷ شاخه و تمام commitهای یکتا داده نمی‌شود.
+
+
+### بررسی تکمیلی قابلیت تصویر و ذخیره‌سازی
+- PR #290 (`feat(rinovyx): add isolated canonical product image engine`) باز و ادغام‌نشده است. کاندید #365 فایل‌های `src/rinovyx/images/product-image-engine.ts` و `src/rinovyx/images/product-image-worker.ts` را ندارد؛ در شاخه #290 این دو فایل وجود دارند.
+- نسخه #290 در `rinovyx-store-router.ts` مسیر پردازش/نرمال‌سازی تصویر و worker/cleanup را اضافه می‌کند؛ نسخه #365 همان router را دارد اما blob آن متفاوت است و در آن importهای canonical image processor دیده نمی‌شود. بنابراین upload و نمایش تصویر در #365 وجود دارد، اما pipeline نرمال‌سازی canonical و cleanup worker در candidate به همان شکل ادغام نشده است.
+- Migrationهای مربوط به cleanup outbox باید جدا از وجود کد worker بررسی شوند؛ وجود migration به‌تنهایی به معنی فعال بودن worker نیست.
+- تصمیم فعلی برای #290: **UNIQUE-GAP / REVIEW REQUIRED** برای کیفیت، فشرده‌سازی/فرمت canonical و پاکسازی امن؛ نه merge مستقیم. باید معیار محصول (سقف ۵ تصویر، اندازه، فرمت، private storage، حذف orphan) با پیاده‌سازی #365 و تست‌های #290 تطبیق داده شود.
+- PR #301 (`RINOVYX-owned local private blob store`) دو فایل مستقل دارد که در candidate #365 وجود ندارند. با این حال candidate هم‌اکنون abstraction ذخیره‌سازی خصوصی object storage دارد و از آن در مسیر تصاویر و شواهد استفاده می‌کند. بنابراین #301 فعلاً **ALTERNATIVE STORAGE DESIGN / DO NOT MERGE** است تا ضرورت self-hosted/local storage، هزینه و رفتار production مشخص شود؛ نباید یک backend موازی بدون تصمیم معماری اضافه شود.
+- PRهای #286 و #297 نیز فایل‌های readiness/Core دارند که بخشی از مسیرشان در candidate موجود است؛ صرفاً بر اساس مسیر فایل نمی‌توان آن‌ها را missing یا duplicate دانست. blob و رفتار واقعی باید در ماتریس capability مقایسه شود.
