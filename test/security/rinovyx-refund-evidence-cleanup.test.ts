@@ -15,6 +15,8 @@ describe("RINOVYX durable orphan refund-evidence cleanup contract",()=>{
   expect(migration).toContain("pg_try_advisory_xact_lock(pg_catalog.hashtextextended(candidate.evidence_review_id::text,0))");
   expect(migration).toContain("WHERE e.object_key=claimed.object_key");
   expect(migration).toContain("SET status='protected'");
+  expect(migration).toContain("processed_count:=processed_count+1");
+  expect(migration).not.toContain("ORDER BY j.next_attempt_at,j.created_at LIMIT");
  });
  it("restricts queue writes to permission-checked enqueue and isolated worker execution",()=>{
   expect(migration).toContain("platform_check_permission(p_actor_user_id,'platform.finance.refund.complete')");
