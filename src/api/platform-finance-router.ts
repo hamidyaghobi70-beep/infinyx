@@ -4,7 +4,7 @@ import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { authorizePlatformPermission, type PlatformPermission } from "../security/platform-authorization.js";
 import { isFreshPlatformFinanceMfa, validatePlatformFinanceMfaPolicy, type PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
 import { createHash } from "node:crypto";
-import { deleteRinovyxRefundEvidence, storeRinovyxRefundEvidence } from "../storage/rinovyx-refund-evidence-storage.js";
+import { deleteRinovyxRefundEvidence, readRinovyxRefundEvidence, storeRinovyxRefundEvidence } from "../storage/rinovyx-refund-evidence-storage.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
@@ -492,6 +492,55 @@ export function createPlatformFinanceRouter(
       if(result===null)return;
       if(result.refund===null){response.status(404).json({error:"refund_not_found"});return}
       response.status(200).json({refund:result.refund});
+    });
+  });
+
+  router.get("/finance/refunds/:orderId/:refundReference/evidence", (request: Request, response: Response): void => {
+    const orderId = request.params.orderId;
+    const refundReference = request.params.refundReference;
+    if (typeof orderId !== "string" || !UUID.test(orderId) ||
+        typeof refundReference !== "string" || !/^[A-Za-z0-9._:-]{4,96}$/u.test(refundReference)) {
+      response.status(400).json({ error: "invalid_refund_reference" });
+      return;
+    }
+
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.refund.complete",
+      async client => {
+        const query = await client.query<{ result: {
+          objectKey: string; contentType: string; sizeBytes: number; sha256: string;
+        } | null }>(
+          "SELECT public.platform_read_manual_refund_evidence($1::uuid,$2::uuid,$3::text) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, orderId, refundReference]
+        );
+        return query.rows[0]?.result ?? null;
+      },
+      mfaPolicy,
+      now
+    ).then(async evidence => {
+      if (evidence === null) {
+        if (!response.headersSent) response.status(404).json({ error: "refund_evidence_not_found" });
+        return;
+      }
+      const bytes = await readRinovyxRefundEvidence(
+        evidence.objectKey, evidence.sizeBytes, evidence.sha256
+      );
+      if (!bytes) {
+        response.status(503).json({ error: "private_refund_evidence_unavailable" });
+        return;
+      }
+      response.set({
+        "Content-Type": evidence.contentType,
+        "Content-Length": String(bytes.length),
+        "Content-Disposition": 'attachment; filename="rinovyx-refund-evidence"',
+        "Cache-Control": "no-store",
+        "Pragma": "no-cache",
+        "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff"
+      });
+      response.status(200).send(bytes);
+    }).catch(() => {
+      if (!response.headersSent) response.status(503).json({ error: "private_refund_evidence_unavailable" });
     });
   });
 
