@@ -67,7 +67,7 @@ The operative V1 model is a **buyer-paid 7% deposit that settles the seller's 7%
 - The 30-day window does not change the flat 7% rate or the buyer-deposit/commission settlement sequence.
 - **Open implementation discrepancy (Issue #340):** the 30-day attribution eligibility window is distinct from the current 30-minute, single-use proof-token TTL. The current order-intent route requires proof for every order; the qualifying attribution event and behavior for missing/invalid proof remain unresolved. Do not silently shorten the 30-day policy to 30 minutes or weaken order authorization without an explicit decision.
 
-The V1 commission basis is the product price stored in the immutable order snapshot; the V1 product form has no separate list-price/discount field. Shipping and separately stated tax are excluded from the merchandise basis. The current policy text is versioned as `rinovyx-flat-7-percent-eight-categories-v1`. If discount functionality or a different basis is introduced later, it requires a new policy version and seller acceptance.
+The V1 commission basis is the product price stored in the immutable order snapshot; the V1 product form has no separate list-price/discount field. Shipping and separately stated tax are excluded from the merchandise basis. The current seller-facing policy text is versioned as `rinovyx-flat-7-percent-eight-categories-v2`; the prior v1 remains immutable history. If discount functionality or a different basis is introduced later, it requires a new policy version and seller acceptance.
 
 ## 4. V1 assistant scope — one marketing assistant only
 
