@@ -6,7 +6,6 @@ import { markDurableAiProviderUsageDispatched, markDurableAiProviderUsageUnknown
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal, type AuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { createRinovyxRinaToolRegistry } from "../core/rinovyx-rina-tool-registry.js";
-import { RINOVYX_SELLER_ASSISTANT_SYSTEM_PROMPT } from "../core/rinovyx-rina-conversation-runtime.js";
 import { RinovyxRinaConversationCapabilityUnavailableError, type RinovyxRinaConversationCapabilityPort } from "../core/rinovyx-rina-conversation-capability.js";
 import { createPostgresRinovyxRinaConversationStore } from "../persistence/postgres-rinovyx-rina-conversation-store.js";
 import { createPostgresRinovyxRinaCatalog } from "../persistence/postgres-rinovyx-rina-catalog.js";
