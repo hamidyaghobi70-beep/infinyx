@@ -4,7 +4,7 @@ import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { authorizePlatformPermission, type PlatformPermission } from "../security/platform-authorization.js";
 import { isFreshPlatformFinanceMfa, validatePlatformFinanceMfaPolicy, type PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
 import { createHash } from "node:crypto";
-import { storeRinovyxRefundEvidence } from "../storage/rinovyx-refund-evidence-storage.js";
+import { deleteRinovyxRefundEvidence, storeRinovyxRefundEvidence } from "../storage/rinovyx-refund-evidence-storage.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
@@ -95,6 +95,76 @@ async function withPlatformTransaction<T>(
     return null;
   } finally {
     client.release(open ? new Error("Uncertain platform finance transaction") : undefined);
+  }
+}
+
+
+type RefundEvidenceForReconciliation = {
+  readonly objectKey: string;
+  readonly contentType: string;
+  readonly sizeBytes: number;
+  readonly sha256: string;
+};
+
+/**
+ * Resolve an uncertain completion transaction while holding the same
+ * transaction-scoped advisory lock used before upload. Delete only when the
+ * database confirms that no evidence row committed; mismatch or unavailable
+ * state is deliberately retained for later reconciliation.
+ */
+async function reconcileUncertainRefundEvidence(
+  pool: Pool,
+  request: Request,
+  evidenceReviewId: string,
+  evidence: RefundEvidenceForReconciliation,
+  mfaPolicy?: PlatformFinanceMfaPolicy,
+  now: () => Date = () => new Date()
+): Promise<void> {
+  const principal = getAuthenticatedPrincipal(request);
+  if (!principal) return;
+  let client: PoolClient;
+  try {
+    client = await pool.connect();
+  } catch {
+    return;
+  }
+  let open = false;
+  try {
+    await client.query("BEGIN");
+    open = true;
+    await client.query("SELECT set_config('app.tenant_id', '', true)");
+    await client.query("SELECT set_config('app.user_id', $1, true)", [principal.userId]);
+    const decision = await authorizePlatformPermission(client, principal, "platform.finance.refund.complete");
+    if (!decision.allowed || !isFreshPlatformFinanceMfa(principal.mfaAssurance, mfaPolicy, now())) {
+      await client.query("ROLLBACK");
+      open = false;
+      return;
+    }
+    const state = await client.query<{ state: string }>(
+      `SELECT public.platform_refund_evidence_reconciliation_state(
+         $1::uuid,$2::uuid,$3::text,$4::text,$5::integer,$6::text
+       ) AS state`,
+      [principal.userId, evidenceReviewId, evidence.objectKey, evidence.sha256,
+       evidence.sizeBytes, evidence.contentType]
+    );
+    if (state.rows[0]?.state === "absent") {
+      // The reconciliation function's advisory lock remains held through deletion
+      // and COMMIT, preventing a concurrent retry from uploading the same object.
+      await deleteRinovyxRefundEvidence(evidence.objectKey);
+    }
+    await client.query("COMMIT");
+    open = false;
+  } catch {
+    if (open) {
+      try {
+        await client.query("ROLLBACK");
+        open = false;
+      } catch {
+        // Discard the connection; never infer a successful reconciliation.
+      }
+    }
+  } finally {
+    client.release(open ? new Error("Uncertain refund evidence reconciliation") : undefined);
   }
 }
 
@@ -520,22 +590,21 @@ export function createPlatformFinanceRouter(
 
       const evidenceReviewId = stableRefundOperationId("evidence", tenantId, orderId, refundReference, idempotencyKey);
       void (async () => {
-        // Authorize and require fresh MFA before storing any evidence bytes.
-        const authorized = await withPlatformTransaction(
-          pool, request, response, "platform.finance.refund.complete",
-          async () => true, mfaPolicy, now
-        );
-        if (authorized !== true) return;
-
-        const stored = await storeRinovyxRefundEvidence(evidenceReviewId, request.body as Buffer, contentType);
-        if (!stored) {
-          response.status(503).json({ error: "private_refund_evidence_storage_unavailable" });
-          return;
-        }
-
+        let storedEvidence: Awaited<ReturnType<typeof storeRinovyxRefundEvidence>> = null;
         const result = await withPlatformTransaction(
           pool, request, response, "platform.finance.refund.complete",
           async client => {
+            // Serialize upload, completion and uncertain-outcome reconciliation by
+            // deterministic evidence ID. The lock is held until transaction end.
+            await client.query(
+              "SELECT pg_advisory_xact_lock(hashtextextended($1,0))",
+              [evidenceReviewId]
+            );
+            storedEvidence = await storeRinovyxRefundEvidence(
+              evidenceReviewId, request.body as Buffer, contentType
+            );
+            if (!storedEvidence) return { kind: "storage_unavailable" };
+
             const dbResult = await client.query<{ result: PlatformFunctionResult }>(
               `SELECT public.platform_complete_manual_refund(
                  $1::uuid, $2::uuid, $3::text, $4::uuid, $5::text, $6::text,
@@ -545,18 +614,37 @@ export function createPlatformFinanceRouter(
               [
                 getAuthenticatedPrincipal(request)!.userId, evidenceReviewId,
                 tenantId, orderId, refundReference,
-                stored.objectKey, stored.contentType, stored.sizeBytes, stored.sha256,
+                storedEvidence.objectKey, storedEvidence.contentType, storedEvidence.sizeBytes, storedEvidence.sha256,
                 bankTransactionId, settledDate, beneficiaryAccountRef, transferReference,
                 amount, currency, reviewReason, idempotencyKey
               ]
             );
-            return dbResult.rows[0]?.result ?? { kind: "not_found" };
+            const outcome = dbResult.rows[0]?.result ?? { kind: "not_found" };
+            if (outcome.kind !== "completed" && outcome.kind !== "already_completed") {
+              const deleted = await deleteRinovyxRefundEvidence(storedEvidence.objectKey);
+              return { ...outcome, cleanupPending: !deleted };
+            }
+            return outcome;
           },
           mfaPolicy,
           now
         );
-        if (result === null) return;
-        if (result.kind === "not_found") {
+
+        if (result === null) {
+          // A null result is not proof of rollback. Reconcile by exact evidence ID,
+          // object key, digest, size and content type before any compensating delete.
+          if (storedEvidence) {
+            await reconcileUncertainRefundEvidence(
+              pool, request, evidenceReviewId, storedEvidence, mfaPolicy, now
+            );
+          }
+          return;
+        }
+        if (result.kind === "storage_unavailable") {
+          response.status(503).json({ error: "private_refund_evidence_storage_unavailable" });
+        } else if ("cleanupPending" in result && result.cleanupPending === true) {
+          response.status(503).json({ error: "refund_evidence_cleanup_pending" });
+        } else if (result.kind === "not_found") {
           response.status(404).json({ error: "refund_not_found" });
         } else if (result.kind === "refund_not_eligible" ||
                    result.kind === "refund_not_pending" ||
