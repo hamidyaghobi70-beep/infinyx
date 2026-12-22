@@ -267,6 +267,51 @@ export function createPlatformFinanceRouter(
     });
   });
 
+  /**
+   * Records a manual deposit refund after the authorized finance operator has
+   * actually transferred the money back to the buyer outside the platform.
+   */
+  router.post("/finance/deposit-refunds/:orderId/record", (request: Request, response: Response): void => {
+    const orderId = request.params.orderId;
+    if (typeof orderId !== "string" || !UUID.test(orderId)) {
+      response.status(400).json({ error: "invalid_order_id" });
+      return;
+    }
+    const body = bodyObject(request);
+    const refundReference = body?.refundReference;
+    if (!body || Object.keys(body).length !== 1 || typeof refundReference !== "string" ||
+        !/^[A-Za-z0-9._:-]{4,96}$/u.test(refundReference)) {
+      response.status(400).json({ error: "invalid_refund_reference" });
+      return;
+    }
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.payment.verify",
+      async client => {
+        const result = await client.query<{ result: PlatformFunctionResult & {
+          readonly currencyCode?: string;
+          readonly amountMinorUnits?: string;
+        } }>(
+          "SELECT public.platform_record_rinovyx_deposit_refund($1::uuid, $2::uuid, $3::text) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, orderId, refundReference]
+        );
+        return result.rows[0]?.result ?? { kind: "not_found" };
+      },
+      mfaPolicy,
+      now
+    ).then(result => {
+      if (result === null) return;
+      if (result.kind === "not_found") response.status(404).json({ error: "deposit_refund_not_found" });
+      else if (result.kind === "not_refundable") response.status(409).json({ error: "seller_return_confirmation_required" });
+      else if (result.kind === "refund_pending") response.status(409).json({ error: "deposit_refund_pending" });
+      else response.status(200).json({
+        refunded: true,
+        idempotent: result.kind === "already_refunded",
+        currencyCode: result.currencyCode ?? null,
+        amountMinorUnits: result.amountMinorUnits ?? null
+      });
+    });
+  });
+
   router.get("/finance/payment-submissions", (request: Request, response: Response): void => {
     void withPlatformTransaction(
       pool, request, response, "platform.finance.payment.read",
