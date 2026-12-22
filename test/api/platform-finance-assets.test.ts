@@ -24,4 +24,14 @@ describe("RINOVYX platform finance manual deposit review UI", () => {
     expect(page).toContain("تطبیق واریز واقعی در حساب مقصد");
     expect(page).toContain("هیچ عملیات مالی خودکار انجام نمی‌شود");
   });
+  it("offers a manual deposit refund record only after seller-confirmed return", () => {
+    expect(page).toContain('id="deposit-refund-form"');
+    expect(page).toContain('id="deposit-refund-order-id"');
+    expect(page).toContain('id="deposit-refund-reference"');
+    expect(page).toContain('api("/deposit-refunds/"+encodeURIComponent(orderId)+"/record","POST",{refundReference})');
+    expect(page).toContain("فروشنده باید دریافت واقعی کالای مرجوعی را در پنل تأیید کرده باشد");
+    expect(page).toContain("این فرم خودش پولی جابه‌جا نمی‌کند");
+    expect(page).toContain('<section class="grid" hidden>');
+  });
+
 });
