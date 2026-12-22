@@ -26,6 +26,8 @@ describe("RINOVYX 72-hour seller delivery breach migration 143", () => {
     const sql = sqlText();
     expect(sql).toContain("deposit.verified_at + interval '72 hours'");
     expect(sql).toContain("deposit.verified_at >= policy_effective_at");
+    expect(sql).toContain("orders.status IN ('draft', 'confirmed', 'fulfilled')");
+    expect(sql).toContain("rejected.event_type = 'seller_rejected'");
     expect(sql).toContain("policy_version = 'seller-delivery-v1'");
     expect(sql).toContain("effective_at timestamptz NOT NULL DEFAULT clock_timestamp()");
   });
