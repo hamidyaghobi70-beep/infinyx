@@ -125,4 +125,21 @@ describe("RINOVYX buyer platform-deposit instructions", () => {
     expect(response.body).toEqual({ error: "platform_deposit_destination_not_configured" });
     expect(JSON.stringify(response.body)).not.toContain("1111111111111111");
   });
+
+  it("returns a distinct conflict when the buyer already declared the deposit", async () => {
+    configureDestination();
+    const query = vi.fn().mockResolvedValue({
+      rows: [{ instructions: { status: "deposit_declaration_already_submitted" } }]
+    });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .post("/api/public/storefront/orders/platform-deposit-instructions")
+      .send({ token: "f".repeat(64) });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "deposit_declaration_already_submitted" });
+  });
 });
