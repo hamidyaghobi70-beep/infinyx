@@ -140,3 +140,34 @@ Historical migrations and immutable financial records must not be edited or dele
 - The qualifying event must be a server-validated seller-owned referral landing/click, not a view or impression alone. Seller-entered CRM codes cannot establish acquisition provenance.
 - Unknown provenance never unlocks seller contact disclosure. The existing contact gate remains fail-closed; buyer consent is a separate requirement.
 - This decision does not authorize production migrations, payment activation, public checkout launch, merge, release, or deployment.
+
+## 11. Founder override — V1 assistant scope, contact disclosure and seller delivery commitment (2026-12-22)
+
+**This section records the founder's latest decisions and controls over conflicting earlier draft text in this document, storefront copy, seller terms and implementation notes.**
+
+### One assistant in V1
+- V1 includes **only the marketing assistant (Rina)**.
+- The buyer assistant and seller assistant are deferred to V2. They are not V1 launch requirements and must not be exposed as active V1 capabilities.
+- Keep the architecture modular so the two deferred assistants can be added later without expanding V1 now.
+- Rina remains limited to product-focused marketing help. No automatic social publishing, unsolicited promotional messages, paid ads or autonomous campaign execution in V1.
+
+### Contact and address disclosure
+- Before the buyer's 7% deposit is manually reviewed and approved by an authorized RINOVYX finance admin, neither party receives the other's private contact details. Clicking the purchase button or submitting a transfer declaration does not unlock contact information.
+- The seller's **city** may be shown publicly on the storefront so buyers know the seller's general location. Do not show the seller's phone number, direct messaging details or exact street address publicly.
+- After the deposit approval is committed and the paid order is made visible to both parties, the buyer may see the seller's phone number and the delivery/pickup address needed for fulfilment. The seller may see the buyer's phone number and complete delivery address for that same order.
+- Disclosure is order-scoped: only the buyer and seller associated with that approved order may access the relevant details. No other buyer or seller may access them.
+- The existing consent, encryption, authentication, tenant isolation and audit controls remain required. The disclosure gate must be tied to the authoritative server-side deposit-approval event, not merely to a client flag, order-intent creation, seller attribution, or buyer declaration. If the current implementation has additional gates that prevent disclosure after an approved deposit, reconcile them through reviewed forward-only changes; do not weaken tenant or order ownership checks.
+
+### Seller delivery commitment — 72 hours
+- The seller agreement must state that, once the manually approved deposit causes the confirmed order to appear in the seller's panel, the seller has **72 hours** to deliver the purchased goods into the buyer's possession.
+- The 72-hour clock starts from the authoritative server timestamp when the approved order becomes visible/available to the seller, not from the buyer's initial purchase-button click or unverified payment declaration.
+- The seller may choose any practical delivery method, including post, Tipax, Snapp, courier, in-person delivery or another method agreed by the parties. The commitment is delivery to the buyer, not merely handing a parcel to a carrier or generating a tracking number.
+- After the order is confirmed and contact details are disclosed, the seller and buyer may agree to a different delivery deadline. The agreement must be recorded against that order with the agreed deadline and both parties' acknowledgement. The buyer is not asked to negotiate or record an extension before placing the order or paying the deposit.
+- If the seller does not deliver within the applicable deadline and no later agreement is recorded, record a delivery breach and a negative seller/store rating event. Repeated breaches may inform seller restrictions under a separately versioned enforcement policy.
+- The system must retain the original deadline, any agreed replacement deadline, who accepted the change, timestamps, delivery evidence and any resulting breach. A carrier handoff alone must not be recorded as successful delivery.
+- The two-hour buyer response window after the seller's delivery notice is a separate post-delivery workflow; it does not replace, shorten or start the 72-hour fulfilment deadline.
+
+### Implementation and activation boundary
+- Update the seller agreement, buyer-facing checkout terms, seller order panel, buyer order panel, contact-access functions and regression tests to match this override.
+- Do not edit historical migrations or immutable financial events. Any required database changes must be forward-only and tested against existing upgrade paths.
+- This override does not authorize live-money activation, production migrations, merge, release or deployment.
