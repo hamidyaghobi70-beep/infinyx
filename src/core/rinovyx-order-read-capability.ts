@@ -142,8 +142,15 @@ export function createRinovyxOrderReadCapability(): {
                     ORDER BY event.occurred_at, event.event_id
                     LIMIT 1)
                  ) AS seller_delivery_due_at,
-                (SELECT CASE WHEN extension.status = 'pending' AND extension.expires_at <= clock_timestamp()
-                             THEN 'expired' ELSE extension.status END
+                (SELECT CASE WHEN extension.status = 'pending' AND (
+                               extension.expires_at <= clock_timestamp()
+                               OR orders.status = 'cancelled' OR orders.cancelled_at IS NOT NULL
+                               OR orders.fulfillment_status IN ('dispatched','completed')
+                               OR EXISTS (
+                                 SELECT 1 FROM public.rinovyx_delivery_confirmation_workflows workflow
+                                  WHERE workflow.tenant_id = orders.tenant_id AND workflow.order_id = orders.order_id
+                               )
+                             ) THEN 'expired' ELSE extension.status END
                    FROM public.rinovyx_delivery_deadline_extension_requests extension
                   WHERE extension.tenant_id = orders.tenant_id AND extension.order_id = orders.order_id
                   ORDER BY extension.requested_at DESC, extension.request_id DESC LIMIT 1)
@@ -215,8 +222,15 @@ export function createRinovyxOrderReadCapability(): {
                     ORDER BY event.occurred_at, event.event_id
                     LIMIT 1)
                  ) AS seller_delivery_due_at,
-                (SELECT CASE WHEN extension.status = 'pending' AND extension.expires_at <= clock_timestamp()
-                             THEN 'expired' ELSE extension.status END
+                (SELECT CASE WHEN extension.status = 'pending' AND (
+                               extension.expires_at <= clock_timestamp()
+                               OR orders.status = 'cancelled' OR orders.cancelled_at IS NOT NULL
+                               OR orders.fulfillment_status IN ('dispatched','completed')
+                               OR EXISTS (
+                                 SELECT 1 FROM public.rinovyx_delivery_confirmation_workflows workflow
+                                  WHERE workflow.tenant_id = orders.tenant_id AND workflow.order_id = orders.order_id
+                               )
+                             ) THEN 'expired' ELSE extension.status END
                    FROM public.rinovyx_delivery_deadline_extension_requests extension
                   WHERE extension.tenant_id = orders.tenant_id AND extension.order_id = orders.order_id
                   ORDER BY extension.requested_at DESC, extension.request_id DESC LIMIT 1)

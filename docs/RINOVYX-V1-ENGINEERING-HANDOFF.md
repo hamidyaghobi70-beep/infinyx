@@ -129,3 +129,5 @@ Migration 149's orphan-evidence queue is a storage lifecycle control only; it do
 - Seller breach scoring and buyer-visible status use only buyer-accepted extensions. Pending or expired requests never extend the deadline.
 - API and migration contract tests have been added. Exact-head CI and a PostgreSQL end-to-end integration test are still required before treating this workflow as pilot-accepted.
 - This change does not enable public payment, money movement, production deployment, or a seller-breach scan outside its existing explicit configuration gate.
+
+- A pending request is invalidated if the seller dispatches, the order is cancelled, or a delivery notice is recorded; buyer acceptance serializes against the order row so a stale request cannot extend a deadline after delivery begins.

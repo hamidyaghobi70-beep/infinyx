@@ -35,6 +35,13 @@ describe("RINOVYX mutually accepted seller delivery deadline extensions", () => 
     expect(migration).toContain("request_row.status <> 'pending'");
   });
 
+  it("invalidates pending extensions when dispatch, cancellation, or a delivery notice makes them moot", () => {
+    expect(migration).toContain("delivery_or_order_state_changed");
+    expect(migration).toContain("orders.fulfillment_status IN ('dispatched','completed')");
+    expect(migration).toContain("public.rinovyx_delivery_confirmation_workflows workflow");
+    expect(migration).toContain("FOR UPDATE");
+  });
+
   it("expires unanswered requests without changing the existing deadline", () => {
     expect(migration).toContain("expires_at <= now_at");
     expect(migration).toContain("'request_expired'");

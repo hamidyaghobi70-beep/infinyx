@@ -274,6 +274,7 @@ exports.up = pgm => pgm.sql(`
   DECLARE
     token_row record;
     request_row record;
+    order_row record;
     now_at timestamptz := clock_timestamp();
     prior_event record;
   BEGIN
@@ -290,6 +291,15 @@ exports.up = pgm => pgm.sql(`
      WHERE token_hash = requested_token_hash
      FOR UPDATE;
     IF NOT FOUND OR token_row.expires_at <= now_at OR token_row.confirmed_at IS NOT NULL THEN
+      RETURN jsonb_build_object('status','credential_unavailable');
+    END IF;
+
+    SELECT status, fulfillment_status, cancelled_at
+      INTO order_row
+      FROM public.orders
+     WHERE tenant_id = token_row.tenant_id AND order_id = token_row.order_id
+     FOR UPDATE;
+    IF NOT FOUND THEN
       RETURN jsonb_build_object('status','credential_unavailable');
     END IF;
 
@@ -323,6 +333,26 @@ exports.up = pgm => pgm.sql(`
     END IF;
     IF request_row.status <> 'pending' THEN
       RETURN jsonb_build_object('status','request_not_pending');
+    END IF;
+    IF order_row.status <> 'confirmed' OR order_row.cancelled_at IS NOT NULL
+       OR order_row.fulfillment_status IN ('dispatched','completed')
+       OR EXISTS (
+         SELECT 1 FROM public.rinovyx_delivery_confirmation_workflows workflow
+          WHERE workflow.tenant_id = token_row.tenant_id AND workflow.order_id = token_row.order_id
+       ) THEN
+      UPDATE public.rinovyx_delivery_deadline_extension_requests
+         SET status = 'expired'
+       WHERE request_id = requested_request_id AND status = 'pending';
+      INSERT INTO public.rinovyx_delivery_deadline_extension_events (
+        request_id, tenant_id, order_id, event_type, actor_type,
+        actor_user_id, idempotency_key, details, occurred_at
+      ) VALUES (
+        requested_request_id, token_row.tenant_id, token_row.order_id,
+        'request_expired','system',NULL,
+        'extension-expired:' || requested_request_id::text,
+        jsonb_build_object('reason','delivery_or_order_state_changed'),now_at
+      ) ON CONFLICT (tenant_id, idempotency_key) DO NOTHING;
+      RETURN jsonb_build_object('status','expired');
     END IF;
     IF now_at >= request_row.expires_at THEN
       UPDATE public.rinovyx_delivery_deadline_extension_requests
@@ -384,9 +414,22 @@ exports.up = pgm => pgm.sql(`
       RAISE EXCEPTION 'Invalid seller delivery breach batch size' USING ERRCODE = '22023';
     END IF;
 
-    UPDATE public.rinovyx_delivery_deadline_extension_requests
+    UPDATE public.rinovyx_delivery_deadline_extension_requests extension
        SET status = 'expired'
-     WHERE status = 'pending' AND expires_at <= now_at;
+     WHERE extension.status = 'pending'
+       AND (
+         extension.expires_at <= now_at
+         OR EXISTS (
+           SELECT 1 FROM public.orders orders
+            WHERE orders.tenant_id = extension.tenant_id AND orders.order_id = extension.order_id
+              AND (orders.status = 'cancelled' OR orders.cancelled_at IS NOT NULL
+                   OR orders.fulfillment_status IN ('dispatched','completed'))
+         )
+         OR EXISTS (
+           SELECT 1 FROM public.rinovyx_delivery_confirmation_workflows workflow
+            WHERE workflow.tenant_id = extension.tenant_id AND workflow.order_id = extension.order_id
+         )
+       );
 
     INSERT INTO public.rinovyx_delivery_deadline_extension_events (
       request_id, tenant_id, order_id, event_type, actor_type,
@@ -394,7 +437,11 @@ exports.up = pgm => pgm.sql(`
     )
     SELECT request_id, tenant_id, order_id, 'request_expired', 'system', NULL,
            'extension-expired:' || request_id::text,
-           jsonb_build_object('reason','buyer_acceptance_deadline_elapsed'), now_at
+           jsonb_build_object('reason', CASE
+             WHEN rinovyx_delivery_deadline_extension_requests.expires_at <= now_at
+               THEN 'buyer_acceptance_deadline_elapsed'
+             ELSE 'delivery_or_order_state_changed'
+           END), now_at
       FROM public.rinovyx_delivery_deadline_extension_requests
      WHERE status = 'expired'
        AND NOT EXISTS (
@@ -517,7 +564,15 @@ exports.up = pgm => pgm.sql(`
         SELECT jsonb_build_object(
           'requestId', extension.request_id,
           'status', CASE
-            WHEN extension.status = 'pending' AND extension.expires_at <= clock_timestamp() THEN 'expired'
+            WHEN extension.status = 'pending' AND (
+              extension.expires_at <= clock_timestamp()
+              OR orders.status = 'cancelled' OR orders.cancelled_at IS NOT NULL
+              OR orders.fulfillment_status IN ('dispatched','completed')
+              OR EXISTS (
+                SELECT 1 FROM public.rinovyx_delivery_confirmation_workflows workflow
+                 WHERE workflow.tenant_id = orders.tenant_id AND workflow.order_id = orders.order_id
+              )
+            ) THEN 'expired'
             ELSE extension.status
           END,
           'proposedDeadlineAt', extension.proposed_deadline_at,
