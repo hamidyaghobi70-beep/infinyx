@@ -321,3 +321,24 @@ PRهای باز یک فهرست ساده از کارهای مستقل نیستن
 - Core Engine: Ubuntu و Windows موفق؛ macOS هنوز queued است.
 
 بنابراین نتیجه دقیق فعلی: تمام jobهای تکمیل‌شده موفق‌اند، اما دو job macOS هنوز اجرا نشده‌اند. تا تکمیل آن‌ها، عبارت «تمام CI سبز» دقیق نیست. هیچ ادعایی درباره staging، امنیت مستقل، تأیید حقوقی/بانکی یا آمادگی live-money از این نتایج استنتاج نمی‌شود.
+
+## 9. Branch-family consolidation findings (2026-12-22)
+
+### Current integration path
+- **PR #365** is the only current finance/deposit integration candidate on top of current main. It contains migrations 132–147 and the 7% manual-deposit/contact/fulfilment candidate. Current head: `e022388487ae6f334af8ebfd1e8c6af563846ed0`; compare: 319 ahead, 0 behind, 99 changed files. Exact-head browser, PostgreSQL RLS, Keycloak/BFF, dependency audit, Ubuntu and Windows jobs have passed; two macOS jobs remain queued.
+- **PR #367** is the separate documentation handoff. It must remain distinct from application-code integration; no merge has occurred.
+
+### Older Core seller/order family
+- **PR #297**: 24 of its 25 changed file blobs differ from current main, and it adds no new paths. Main already contains the seller-store/order Core capability files in newer implementations. Do not merge this old snapshot.
+- **PR #303**: its state-transition capability permits seller dispatch to mark an order fulfilled and writes a completion event. Current main deliberately blocks that transition until buyer receipt confirmation and the two-hour objection flow authorize completion. This is a material business-state regression; do not merge PR #303 or its dependent #304–#322 stack wholesale.
+- **PR #307**: its older shipping-consent gate is not the current founder-approved contact gate. The current policy requires manual 7% deposit approval and order confirmation before order-scoped private contact disclosure. Do not merge #307 independently.
+- **PRs #318–#322** form a stacked customer/growth/dashboard-read refactor chain. PR #322 adds two dashboard capability files absent from main; this is a possible selective extraction, not permission to merge the full stack. First prove the dashboard route has a real Core-boundary gap and test the extraction against current main.
+- These branches are not all duplicates: some contain useful Core-boundary refactors. Their current heads are based on old intermediate branches and must be selectively revalidated, not merged by branch name.
+
+### Older 10-store pilot and Rina family
+- **PR #324** is based on the older #297 line and changes 125 files. Blob comparison against main: 64 exact matches, 61 different. Its Rina runtime/tool registry and several API/Core files are older snapshots than main; migration files 100–104 and many Rina/marketing capabilities already exist in main. It also carries the stale dispatch-as-delivery state transition described above and deferred lead-discovery/VIP scaffolding. Do not merge the 125-file branch wholesale. Extract only a demonstrably missing pilot requirement after comparing with current main and #365.
+- **PRs #238, #233, #235, #237, #220 and #221** are older seller-panel, attribution, image, marketing and API/security branches based on the 2026-12-13 technical-candidate lineage. They contain overlapping but non-identical snapshots of files now present in main. Do not merge these old branches as bundles; check each unique behavior against current main before any extraction.
+- **PR #143** is a separate OIDC/security foundation based on an older Core release baseline. Current main already contains OIDC/BFF and tenant-isolation components; do not merge #143 wholesale into the RINOVYX candidate.
+
+### Safe integration rule
+Keep one active application integration candidate (#365) and one handoff document (#367). Treat older PRs as evidence and extraction sources, not parallel release candidates. Never merge a stacked PR independently when its base is another open PR. For every extraction, compare exact file blobs, preserve current buyer-confirmation and deposit gates, run exact-head CI, and update the canonical decision register. No branch deletion, force-push, merge to main, release or deployment has been performed.
