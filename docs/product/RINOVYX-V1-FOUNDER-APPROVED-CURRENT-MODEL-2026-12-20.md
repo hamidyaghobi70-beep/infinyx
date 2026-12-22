@@ -160,3 +160,10 @@ Historical migrations and immutable financial records must not be edited or dele
 - Update the seller agreement, buyer-facing checkout terms, seller order panel, buyer order panel, contact-access functions and regression tests to match this override.
 - Do not edit historical migrations or immutable financial events. Any required database changes must be forward-only and tested against existing upgrade paths.
 - This override does not authorize live-money activation, production migrations, merge, release or deployment.
+
+### Implementation status — 2026-12-22
+- The seller profile stores the delivery/pickup address as authenticated encryption ciphertext. Storefront publication requires a city, seller phone number and private delivery address; only the city is included in public storefront data.
+- The public storefront database function omits seller phone, email and website. Buyer-side seller contact is retrieved through the order-specific bearer credential only after the authoritative `deposit_verified` event; seller-side buyer contact/shipping reads require the same verified deposit event and exact tenant/order scope. Unknown marketing attribution no longer blocks this post-deposit disclosure.
+- The 72-hour deadline is anchored to the server timestamp of the committed `deposit_verified` event that makes the order available to the seller. It is exposed in both seller order reads and the buyer's order-token status view.
+- A lifecycle-managed worker records one immutable negative seller score event when no seller delivery notice exists by the 72-hour deadline. The policy has a recorded effective timestamp so older orders are not penalized retroactively. The seller notice remains a claim of delivery and the separate two-hour buyer response/objection workflow remains active.
+- **Still required before V1 activation:** the order-scoped mutual extension/acknowledgement workflow and applying accepted replacement deadlines to both buyer/seller views and the breach worker. Until that is complete and tested, do not activate the 72-hour penalty worker in production.
