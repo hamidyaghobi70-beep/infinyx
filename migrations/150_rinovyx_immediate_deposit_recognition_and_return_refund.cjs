@@ -332,6 +332,8 @@ exports.up = pgm => pgm.sql(`
      WHERE snapshot.tenant_id = requested_tenant
        AND snapshot.order_id = requested_order
        AND orders.order_origin = 'storefront'
+       AND orders.status IN ('confirmed', 'fulfilled')
+       AND orders.cancelled_at IS NULL
      FOR UPDATE OF orders;
     IF NOT FOUND OR policy_version <> 'rinovyx-buyer-deposit-immediate-revenue-v1' THEN
       RETURN 'not_eligible';
