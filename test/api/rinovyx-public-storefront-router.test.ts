@@ -337,6 +337,7 @@ describe("RINOVYX public storefront host routing", () => {
     const storefront = {
       slug: "atelier",
       name: "Atelier",
+      businessCity: "Tehran",
       publicBusinessEmail: "hello@example.com",
       publicBusinessPhone: "+989121234567",
       websiteUrl: "https://atelier.example.com",
