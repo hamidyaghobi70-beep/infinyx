@@ -21,14 +21,14 @@ V1 exposes exactly these eight top-level product categories:
 | `toys_children` | کودک، اسباب‌بازی و سرگرمی | Toys, educational games and eligible child products |
 | `books_stationery` | کتاب، نوشت‌افزار و لوازم تحریر | Books, notebooks, planners, stationery and art supplies |
 
-Do not expose additional top-level categories in V1. Category-specific subcategories may be added later without changing the commission rate. Restricted, high-risk, regulated or operationally unsuitable goods remain blocked according to applicable policy and law. Category admission does not imply legal approval of every item.
+Do not expose additional top-level categories in V1. Category-specific subcategories may be added later without changing the 7% deposit rate. Restricted, high-risk, regulated or operationally unsuitable goods remain blocked according to applicable policy and law. Category admission does not imply legal approval of every item.
 
 ## 2. One deposit rate
 
 - The buyer deposit is **7% (700 basis points)** of the eligible merchandise subtotal for every product and all eight categories.
 - After payment is received and manually approved/recorded, the 7% deposit is RINOVYX platform revenue. It is not a seller commission and is not held until delivery.
 - There are no category-specific deposit rates in V1.
-- Sales attribution window: **30 days** from a valid, auditable RINOVYX attribution event. A view or impression alone is not proof of a purchase and must not independently trigger commission attribution. The attribution evidence and timestamp must be recorded server-side; this rule does not change the flat 7% rate.
+- Sales attribution window: **30 days** from a valid, auditable RINOVYX attribution event. A view or impression alone is not proof of a purchase. The attribution evidence and timestamp may support acquisition analytics, but do not determine deposit eligibility or revenue recognition; the 7% deposit applies to the order.
 - The rate and applicable policy version must be calculated server-side and snapshotted immutably on each order.
 - A future rate change requires a new explicit founder decision, a new policy version and prospective seller-term acceptance. It must not rewrite historical orders.
 
