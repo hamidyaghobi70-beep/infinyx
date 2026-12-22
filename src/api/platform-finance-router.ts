@@ -405,7 +405,7 @@ export function createPlatformFinanceRouter(
         [getAuthenticatedPrincipal(request)!.userId,limit]
       );
       return q.rows[0]?.result??[];
-    }).then(refunds=>{if(refunds!==null)response.status(200).json({refunds})});
+    },mfaPolicy,now).then(refunds=>{if(refunds!==null)response.status(200).json({refunds})});
   });
   router.get("/finance/refunds/:orderId/:refundReference",(request:Request,response:Response):void=>{
     const orderId=request.params.orderId,ref=request.params.refundReference;
@@ -418,7 +418,7 @@ export function createPlatformFinanceRouter(
         [getAuthenticatedPrincipal(request)!.userId,orderId,ref]
       );
       return {refund:q.rows[0]?.result??null};
-    }).then(result=>{
+    },mfaPolicy,now).then(result=>{
       if(result===null)return;
       if(result.refund===null){response.status(404).json({error:"refund_not_found"});return}
       response.status(200).json({refund:result.refund});
