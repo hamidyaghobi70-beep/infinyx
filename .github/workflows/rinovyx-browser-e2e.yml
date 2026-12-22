@@ -45,6 +45,11 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # Push and pull_request events for the same branch share one browser-test slot.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   browser-e2e:
     name: RINOVYX RTL Browser E2E
