@@ -7,7 +7,8 @@ exports.shorthands = undefined;
 exports.up = pgm => pgm.sql(`
   DO $preflight$
   BEGIN
-    IF to_regprocedure('public.platform_complete_manual_refund(uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text)') IS NULL THEN
+    IF to_regprocedure('public.platform_complete_manual_refund(uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text)') IS NULL
+       OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='infinyx_platform_refund_order_executor') THEN
       RAISE EXCEPTION 'Manual refund completion function is missing';
     END IF;
   END;
@@ -139,7 +140,7 @@ exports.up = pgm => pgm.sql(`
   ALTER FUNCTION public.platform_record_manual_refund_beneficiary(uuid,uuid,text,uuid,text,text,text,text,text,text)
     OWNER TO infinyx_platform_finance_executor;
   ALTER FUNCTION public.platform_complete_manual_refund(uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text)
-    OWNER TO infinyx_platform_finance_executor;
+    OWNER TO infinyx_platform_refund_order_executor;
   REVOKE ALL ON FUNCTION public.platform_complete_manual_refund(uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_complete_manual_refund(uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text) TO infinyx_app;
 `);
