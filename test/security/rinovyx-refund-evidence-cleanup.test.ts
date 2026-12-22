@@ -12,7 +12,7 @@ describe("RINOVYX durable orphan refund-evidence cleanup contract",()=>{
   expect(migration).toContain("'exhausted'");
  });
  it("rechecks exact-key references under the evidence advisory lock",()=>{
-  expect(migration).toContain("pg_advisory_xact_lock(pg_catalog.hashtextextended(candidate.evidence_review_id::text,0))");
+  expect(migration).toContain("pg_try_advisory_xact_lock(pg_catalog.hashtextextended(candidate.evidence_review_id::text,0))");
   expect(migration).toContain("WHERE e.object_key=claimed.object_key");
   expect(migration).toContain("SET status='protected'");
  });

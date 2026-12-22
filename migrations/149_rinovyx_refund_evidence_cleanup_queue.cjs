@@ -81,7 +81,11 @@ exports.up = pgm => pgm.sql(`
          AND ((j.status='pending' AND j.next_attempt_at<=clock_timestamp()) OR (j.status='processing' AND j.lease_expires_at<=clock_timestamp()))
        ORDER BY j.next_attempt_at,j.created_at LIMIT p_batch_size
     LOOP
-      PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(candidate.evidence_review_id::text,0));
+      -- Never let one active worker block the whole queue behind an evidence ID.
+      -- The transaction keeps the acquired lock through storage I/O and result persistence.
+      IF NOT pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended(candidate.evidence_review_id::text,0)) THEN
+        CONTINUE;
+      END IF;
       UPDATE public.rinovyx_refund_evidence_cleanup_jobs j
          SET status='processing',attempts=j.attempts+1,claim_token=gen_random_uuid(),
              lease_expires_at=clock_timestamp()+interval '2 minutes',updated_at=clock_timestamp(),last_error_code=NULL
