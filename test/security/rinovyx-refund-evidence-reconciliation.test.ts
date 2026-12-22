@@ -32,7 +32,16 @@ describe("RINOVYX refund evidence reconciliation", () => {
     expect(migration).toContain("p_object_key IS DISTINCT FROM 'refund-evidence/'||p_evidence_review_id::text||'/'||p_sha256");
   });
 
-  it("serializes upload and reconciliation with the same deterministic transaction lock", () => {
+  it("enforces the evidence-ID advisory lock at the database insert boundary", () => {
+    expect(migration).toContain("CREATE FUNCTION public.lock_rinovyx_refund_evidence_review_insert()");
+    expect(migration).toContain("pg_catalog.pg_advisory_xact_lock(");
+    expect(migration).toContain("NEW.evidence_review_id::text");
+    expect(migration).toContain("CREATE TRIGGER rinovyx_refund_evidence_review_insert_lock");
+    expect(migration).toContain("BEFORE INSERT ON public.rinovyx_refund_bank_evidence_reviews");
+    expect(migration).toContain("EXECUTE FUNCTION public.lock_rinovyx_refund_evidence_review_insert()");
+  });
+
+  it("serializes the HTTP upload before storage and shares the reconciliation lock", () => {
     expect(router).toContain("pg_advisory_xact_lock(hashtextextended($1,0))");
     expect(migration).toContain("pg_advisory_xact_lock(hashtextextended(p_evidence_review_id::text,0))");
     expect(router.indexOf("pg_advisory_xact_lock(hashtextextended($1,0))"))
