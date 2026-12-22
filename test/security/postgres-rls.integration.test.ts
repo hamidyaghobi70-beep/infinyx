@@ -644,6 +644,95 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .rejects.toThrow(/permission denied/i);
   }, 30_000);
 
+
+  it("locks refund orders through the finance executor when app tenant context is blank", async () => {
+    const actor = randomUUID();
+    const provisioner = randomUUID();
+    const unauthorizedActor = randomUUID();
+    const orderA = randomUUID();
+    const orderB = randomUUID();
+
+    await adminPool.query(
+      "INSERT INTO public.users (id) VALUES ($1), ($2), ($3)",
+      [actor, provisioner, unauthorizedActor]
+    );
+    await adminPool.query(
+      "INSERT INTO public.platform_staff_accounts (user_id, created_by_user_id) VALUES ($1, $2)",
+      [actor, provisioner]
+    );
+    await adminPool.query(
+      "INSERT INTO public.platform_staff_role_assignments (user_id, role_key, assigned_by_user_id) VALUES ($1, 'platform_finance_refund_operator', $2)",
+      [actor, provisioner]
+    );
+    await adminPool.query(
+      `INSERT INTO public.orders
+         (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
+          subtotal_minor_units, total_minor_units)
+       VALUES ($1, $3, 'draft', 'USD', 2, 0, 0),
+              ($2, $4, 'draft', 'USD', 2, 0, 0)`,
+      [orderA, orderB, tenantA, tenantB]
+    );
+
+    const client = await appPool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT set_config('app.user_id', $1, true)", [actor]);
+      await client.query("SELECT set_config('app.tenant_id', '', true)");
+
+      const directRead = await client.query(
+        "SELECT order_id FROM public.orders WHERE tenant_id = $1 AND order_id = $2::uuid",
+        [tenantA, orderA]
+      );
+      expect(directRead.rows).toHaveLength(0);
+
+      const ownTenantLock = await client.query<{ locked: boolean }>(
+        "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid) AS locked",
+        [actor, tenantA, orderA]
+      );
+      expect(ownTenantLock.rows[0]?.locked).toBe(true);
+
+      const crossTenantLock = await client.query<{ locked: boolean }>(
+        "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid) AS locked",
+        [actor, tenantA, orderB]
+      );
+      expect(crossTenantLock.rows[0]?.locked).toBe(false);
+
+      const missingOrderLock = await client.query<{ locked: boolean }>(
+        "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid) AS locked",
+        [actor, tenantA, randomUUID()]
+      );
+      expect(missingOrderLock.rows[0]?.locked).toBe(false);
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const assertDenied = async (sessionActor: string, functionActor: string) => {
+      const deniedClient = await appPool.connect();
+      try {
+        await deniedClient.query("BEGIN");
+        await deniedClient.query("SELECT set_config('app.user_id', $1, true)", [sessionActor]);
+        await deniedClient.query("SELECT set_config('app.tenant_id', '', true)");
+        await expect(deniedClient.query(
+          "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid)",
+          [functionActor, tenantA, orderA]
+        )).rejects.toMatchObject({ code: "42501" });
+        await deniedClient.query("ROLLBACK");
+      } catch (error) {
+        try { await deniedClient.query("ROLLBACK"); } catch {}
+        throw error;
+      } finally {
+        deniedClient.release();
+      }
+    };
+
+    await assertDenied(unauthorizedActor, unauthorizedActor);
+    await assertDenied(unauthorizedActor, actor);
+  });
+
   afterAll(async () => {
     await sharedOrderCore?.stop();
     if (originalPilotStoreIds === undefined) delete process.env.RINOVYX_PILOT_STORE_IDS;
