@@ -75,13 +75,12 @@ function validDate(value: string): boolean {
 }
 
 /**
- * RINOVYX commission runtime foundation.
- * Assessment requires a persisted seller-submitted payment receipt event.
- * Campaign attribution is optional: seller-originated storefront orders are
- * eligible on the same terms as marketing-attributed orders. Current order
- * schema has no separate tax/shipping fields, so legacy total_minor_units is
- * used only under its explicit legacy calculation version. No buyer funds are
- * held or transferred here.
+ * RINOVYX V1 buyer-deposit policy endpoint.
+ * The current seller-facing policy describes a 7% buyer deposit that becomes
+ * RINOVYX revenue immediately after authorized manual payment approval.
+ * The legacy seller-commission assessment, receivables and settlement routes
+ * are retained only as compatibility tombstones and return HTTP 410.
+ * This router does not verify bank receipt, execute a refund or move money.
  */
 export function createRinovyxCommissionRouter(pool: Pool): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
