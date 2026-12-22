@@ -27,7 +27,7 @@ describe("RINOVYX manual refund bank evidence migration", () => {
   it("binds the evidence to a pending full-deposit refund and exact currency", () => {
     expect(sql).toContain("snapshot_row.deposit_minor_units IS DISTINCT FROM p_amount_minor_units");
     expect(sql).toContain("snapshot_row.currency_code IS DISTINCT FROM p_currency_code");
-    expect(sql).toContain("event_type = 'refund_initiated'");
+    expect(sql).toContain("event_type='refund_initiated'");
     expect(sql).toContain("initiated_amount IS DISTINCT FROM p_amount_minor_units");
     expect(sql).toContain("event_type = 'refund_completed'");
   });
