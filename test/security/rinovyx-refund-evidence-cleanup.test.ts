@@ -22,6 +22,16 @@ describe("RINOVYX durable orphan refund-evidence cleanup contract",()=>{
   expect(migration).toContain("ENABLE ROW LEVEL SECURITY");
   expect(migration).toContain("FORCE ROW LEVEL SECURITY");
  });
+ it("reconciles an exact-key database reference before deleting after rejected completion",()=>{
+  const rejected=router.indexOf('if (outcome.kind !== "completed" && outcome.kind !== "already_completed")');
+  const state=router.indexOf("platform_refund_evidence_reconciliation_state",rejected);
+  const deletion=router.indexOf("deleteRinovyxRefundEvidence(storedEvidence.objectKey)",rejected);
+  expect(rejected).toBeGreaterThanOrEqual(0);
+  expect(state).toBeGreaterThan(rejected);
+  expect(deletion).toBeGreaterThan(state);
+  expect(router.slice(state,deletion)).toContain('"absent"');
+  expect(router.slice(state,deletion)).toContain('"unreferenced"');
+ });
  it("persists all failed compensating deletion paths",()=>{
   expect(router).toContain("persistRefundEvidenceCleanup(");
   expect(router).toContain('"upload_verification_failed"');

@@ -764,11 +764,21 @@ export function createPlatformFinanceRouter(
             );
             const outcome = dbResult.rows[0]?.result ?? { kind: "not_found" };
             if (outcome.kind !== "completed" && outcome.kind !== "already_completed") {
-              const deleted = await deleteRinovyxRefundEvidence(storedEvidence.objectKey);
-              if (!deleted) await persistRefundEvidenceCleanup(
-                client, getAuthenticatedPrincipal(request)!.userId, storedEvidence, "refund_completion_rejected"
+              const state = await client.query<{ state: string }>(
+                `SELECT public.platform_refund_evidence_reconciliation_state(
+                   $1::uuid,$2::uuid,$3::text,$4::text,$5::integer,$6::text
+                 ) AS state`,
+                [getAuthenticatedPrincipal(request)!.userId, storedEvidence.objectKey.split("/")[1],
+                 storedEvidence.objectKey, storedEvidence.sha256, storedEvidence.sizeBytes, storedEvidence.contentType]
               );
-              return { ...outcome, cleanupPending: !deleted };
+              if (state.rows[0]?.state === "absent" || state.rows[0]?.state === "unreferenced") {
+                const deleted = await deleteRinovyxRefundEvidence(storedEvidence.objectKey);
+                if (!deleted) await persistRefundEvidenceCleanup(
+                  client, getAuthenticatedPrincipal(request)!.userId, storedEvidence, "refund_completion_rejected"
+                );
+                return { ...outcome, cleanupPending: !deleted };
+              }
+              return outcome;
             }
             return outcome;
           },
