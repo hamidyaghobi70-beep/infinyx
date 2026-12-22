@@ -220,7 +220,7 @@ export function createRinovyxSellerStoreCapability(): {
         timezone: "timezone"
       };
       const maximums: Partial<Record<RinovyxSellerStoreProfileUpdateField, number>> = {
-        name: 160, businessDescription: 500, businessCity: 100, businessDeliveryAddressCiphertext: 2000, publicBusinessEmail: 254,
+        name: 160, businessDescription: 500, businessCity: 100, businessDeliveryAddressCiphertext: 6000, publicBusinessEmail: 254,
         publicBusinessPhone: 32, websiteUrl: 2048, timezone: 128
       };
       const seen = new Set<RinovyxSellerStoreProfileUpdateField>();
