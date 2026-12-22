@@ -121,44 +121,6 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON FUNCTION public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text) TO infinyx_app;
 
-  CREATE FUNCTION public.platform_lock_refund_order(
-    p_actor_user_id uuid,
-    p_tenant_id text,
-    p_order_id uuid
-  ) RETURNS boolean
-  LANGUAGE plpgsql SECURITY DEFINER
-  SET search_path = pg_catalog,public
-  SET row_security = off
-  AS $function$
-  DECLARE
-    order_found boolean := false;
-  BEGIN
-    IF p_actor_user_id IS NULL
-       OR NULLIF(current_setting('app.user_id',true),'')::uuid IS DISTINCT FROM p_actor_user_id
-       OR p_tenant_id IS NULL
-       OR p_tenant_id !~ '^[A-Za-z0-9._:-]{1,128}(uuid,uuid,text,text,integer,text) IS
-    'Permission-checked reconciliation of a deterministic private refund evidence object after uncertain commit; returns matched, mismatch, unreferenced or absent without exposing object metadata.';
-`);
-
-       OR p_order_id IS NULL
-       OR public.platform_check_permission(p_actor_user_id,'platform.finance.refund.complete') IS DISTINCT FROM 'allowed' THEN
-      RAISE EXCEPTION 'Refund order lock permission denied or invalid' USING ERRCODE='42501';
-    END IF;
-
-    SELECT true INTO order_found
-      FROM public.orders
-     WHERE tenant_id=p_tenant_id AND order_id=p_order_id
-     FOR UPDATE;
-
-    RETURN COALESCE(order_found,false);
-  END;
-  $function$;
-
-  ALTER FUNCTION public.platform_lock_refund_order(uuid,text,uuid)
-    OWNER TO infinyx_platform_finance_executor;
-  REVOKE ALL ON FUNCTION public.platform_lock_refund_order(uuid,text,uuid) FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION public.platform_lock_refund_order(uuid,text,uuid) TO infinyx_app;
-
   GRANT SELECT (tenant_id, order_id) ON public.orders TO infinyx_platform_finance_executor;
 
   CREATE FUNCTION public.platform_lock_refund_order(
