@@ -10,12 +10,14 @@ The founder-approved [RINOVYX Master Ecosystem Roadmap](docs/product/RINOVYX-MAS
 
 **Engineer entry point:** [RINOVYX V1 Engineering Handoff](docs/RINOVYX-V1-ENGINEERING-HANDOFF.md). Start there before making changes.
 
+**Engineer contribution rules:** [CONTRIBUTING.md](CONTRIBUTING.md). Read this after the handoff and before opening a change.
+
 **Active integration candidate:** [PR #365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) on branch `integration/rinovyx-v1-staged-finance-20261222` (open, Draft, not merged as of 2026-12-23). This is a working candidate, not an approved production baseline.
 
 Read these references first for product, finance, category, assistant and fulfilment decisions:
 
 1. [Canonical decision register and engineering audit](docs/audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md)
-2. [Founder-approved current V1 model](docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md)
+2. [Founder-approved current V1 model](docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md) — read only where consistent with the newer dated overrides in the canonical register.
 3. [Historical three-assistant contract](docs/product/rinovyx-v1-three-assistants-contract.md) — retained for history; V1 activates Rina only.
 4. [Buyer deposit and commission reconciliation engineering contract](docs/architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md)
 5. [Buyer deposit terms draft](docs/legal/RINOVYX-V1-BUYER-DEPOSIT-TERMS-DRAFT.md) and [seller deposit terms draft](docs/legal/RINOVYX-V1-SELLER-DEPOSIT-TERMS-DRAFT.md)
