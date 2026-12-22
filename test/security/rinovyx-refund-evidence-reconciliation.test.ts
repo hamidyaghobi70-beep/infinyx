@@ -41,7 +41,7 @@ describe("RINOVYX refund evidence reconciliation", () => {
     expect(migration).toContain("EXECUTE FUNCTION public.lock_rinovyx_refund_evidence_review_insert()");
   });
 
-  it("uses the same order-then-evidence lock order as direct database completion", () => {
+  it("uses the same order-then-idempotency-then-evidence lock order as direct database completion", () => {
     const orderLock = "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid) AS locked";
     expect(router).toContain(orderLock);
     expect(migration).toContain("CREATE FUNCTION public.platform_lock_refund_order");
@@ -60,12 +60,16 @@ describe("RINOVYX refund evidence reconciliation", () => {
     expect(migration).toContain("NEW.order_id IS DISTINCT FROM OLD.order_id");
     expect(migration).toContain("NEW.tenant_id IS DISTINCT FROM OLD.tenant_id");
     expect(migration).toContain("CREATE TRIGGER rinovyx_order_identity_immutable");
-    expect(router).toContain("pg_advisory_xact_lock(hashtextextended($1,0))");
+    const advisoryLock = "pg_advisory_xact_lock(hashtextextended($1,0))";
+    const idempotencyLock = router.indexOf(advisoryLock);
+    const evidenceLock = router.indexOf(advisoryLock, idempotencyLock + advisoryLock.length);
+    expect(router).toContain(advisoryLock);
     expect(migration).toContain("pg_advisory_xact_lock(hashtextextended(p_evidence_review_id::text,0))");
-    expect(router.indexOf(orderLock))
-      .toBeLessThan(router.indexOf("pg_advisory_xact_lock(hashtextextended($1,0))"));
-    expect(router.indexOf("pg_advisory_xact_lock(hashtextextended($1,0))"))
-      .toBeLessThan(router.indexOf("storedEvidence = await storeRinovyxRefundEvidence("));
+    expect(router.indexOf(orderLock)).toBeLessThan(idempotencyLock);
+    expect(idempotencyLock).toBeGreaterThan(-1);
+    expect(evidenceLock).toBeGreaterThan(idempotencyLock);
+    expect(evidenceLock).toBeLessThan(router.indexOf("storedEvidence = await storeRinovyxRefundEvidence("));
+    expect(router).toContain("`${tenantId}:${idempotencyKey}`");
   });
 
   it("cleans up a failed storage verification when the uploaded key is provably unreferenced", () => {
