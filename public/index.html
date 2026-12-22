@@ -1118,6 +1118,17 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         catch{setFormStatus("order-status","تغییر مرحله آماده‌سازی یا ارسال انجام نشد.","error");}
       }});
       if(hasSelectedCapability("canReadBuyerContact") && item.orderOrigin==="storefront")actions.push({label:"اطلاعات ارسال",run:async()=>{await loadOrderShippingDetails(item.orderId);}});
+      if(canUpdateOrders&&item.orderOrigin==="storefront"&&(item.status==="confirmed"||item.status==="fulfilled"))actions.push({label:"تأیید دریافت کالای مرجوعی",run:async()=>{
+        if(!window.confirm("فقط اگر کالا واقعاً به فروشگاه برگشته و آن را دریافت کرده‌ای، تأیید کن. بعد از ثبت، رینوویکس می‌تواند بیعانه را به خریدار برگرداند."))return;
+        try{
+          const result=await api("/store/orders/"+encodeURIComponent(item.orderId)+"/return-received?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});
+          if(result.returnReceived!==true)throw new Error("invalid_return_confirmation");
+          await loadDashboard(selectedTenantId);
+          setFormStatus("order-status",result.idempotent?"دریافت کالای مرجوعی قبلاً ثبت شده بود.":"دریافت کالای مرجوعی ثبت شد؛ بازپرداخت بیعانه توسط رینوویکس قابل انجام است.","success");
+        }catch(error){
+          setFormStatus("order-status",error.status===409?"این سفارش برای ثبت بازگشت بیعانه واجد شرایط نیست.":"ثبت دریافت کالای مرجوعی انجام نشد؛ دوباره بررسی کن.","error");
+        }
+      }});
       if(canCancelOrders && (item.status==="draft"||item.status==="confirmed") && fulfillment!=="dispatched")actions.push({label:"لغو سفارش",run:async()=>{
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/cancel?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","لغو سفارش انجام نشد.","error");}
