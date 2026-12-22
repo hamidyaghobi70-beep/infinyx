@@ -75,7 +75,7 @@ npm run test:postgres
 
 | PR | نقش فعلی | وضعیت و اندازه مشاهده‌شده | تصمیم مهندسی |
 |---|---|---|---|
-| [#365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) | کاندید اصلی یکپارچه‌سازی مالی/سفارش V1 | باز، Draft؛ ۱۱۲ فایل، ۶٬۷۵۳ اضافه و ۱٬۱۸۱ حذف؛ ۳۵۸ commit؛ شاخه `integration/rinovyx-v1-staged-finance-20261222`؛ head فعلی: `213e009a6e71eb731fbb1b560c063bbb451fde0d` | تنها کاندید اصلی کد فعلی؛ هنوز baseline پذیرفته‌شده یا آماده انتشار نیست. |
+| [#365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) | کاندید اصلی یکپارچه‌سازی مالی/سفارش V1 | باز، Draft؛ ۱۱۳ فایل، ۶٬۷۹۳ اضافه و ۱٬۲۲۰ حذف؛ ۳۶۱ commit؛ شاخه `integration/rinovyx-v1-staged-finance-20261222`؛ head فعلی: `213e009a6e71eb731fbb1b560c063bbb451fde0d` | تنها کاندید اصلی کد فعلی؛ هنوز baseline پذیرفته‌شده یا آماده انتشار نیست. |
 | [#324](https://github.com/hamidyaghobi70-beep/infinyx/pull/324) | مسیر قدیمی Rina و پایلوت فروشنده | باز، Draft؛ ۱۲۵ فایل، ۱۰٬۸۴۰ اضافه و ۶۰۲ حذف | ادغام یکجای آن ممنوع؛ فقط gapهای لازم با تطبیق فایل و رفتار استخراج شوند. |
 | [#322](https://github.com/hamidyaghobi70-beep/infinyx/pull/322) | انتقال خواندن داشبورد به Core capability | باز، Draft؛ ۱۰ فایل، ۳۶۵ اضافه و ۱۵۱ حذف | فقط refactor داشبورد پس از اثبات gap و بررسی مجوزها/تست‌ها قابل استخراج است. |
 | [#367](https://github.com/hamidyaghobi70-beep/infinyx/pull/367) | همین بسته تحویل مهندسی | باز، Draft؛ مستندات و README | PR مستندات است؛ با PR کد #365 ادغام مفهومی نشود و مستقل بازبینی شود. |
@@ -467,5 +467,5 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 - تصمیم V1: **DEFERRED / NON-BLOCKING** مگر اینکه تست یا باگ مشخصی نشان دهد قابلیت موجود در #365 ناکافی است. اگر بعداً انتقال Core لازم شد، فقط capability و تست‌های متناظر پس از مقایسه رفتار و ancestry استخراج شوند.
 
 ### محدودیت ممیزی
-- PR #365 با main در snapshot فعلی ۳۵۸ commit جلو و صفر commit عقب بود؛ تعداد تغییرات ۱۱۳ فایل پس از اصلاح اسناد است.
+- PR #365 با main در snapshot فعلی ۳۶۱ commit جلو و صفر commit عقب است؛ تعداد تغییرات ۱۱۳ فایل است.
 - هیچ merge، حذف branch، migration تولیدی، deployment یا عملیات مالی واقعی انجام نشده است.
