@@ -8,7 +8,7 @@ describe("RINOVYX buyer platform-deposit instructions migration 134", () => {
   function sqlText(): string {
     const statements: string[] = [];
     migration.up({ sql: (statement: string) => statements.push(statement) });
-    return statements.join("\n");
+    return statements.join("\\n");
   }
 
   it("authorizes only an unexpired order-bound buyer credential and derives amount from the immutable snapshot", () => {
@@ -18,6 +18,8 @@ describe("RINOVYX buyer platform-deposit instructions migration 134", () => {
     expect(sql).toContain("credential_row.confirmed_at IS NOT NULL");
     expect(sql).toContain("rinovyx_deposit_order_snapshots");
     expect(sql).toContain("rinovyx_deposit_ledger_events");
+    expect(sql).toContain("event_type IN ('payment_reported', 'deposit_verified')");
+    expect(sql).toContain("'deposit_declaration_already_submitted'");
     expect(sql).toContain("'amountMinorUnits', snapshot_row.deposit_minor_units::text");
     expect(sql).toContain("'currencyCode', snapshot_row.currency_code");
     expect(sql).not.toContain("card_number");
