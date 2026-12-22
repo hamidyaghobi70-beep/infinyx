@@ -55,26 +55,47 @@ postgresDescribe("RINOVYX current V1 does not run the superseded two-hour settle
 });
 
 
-describe("RINOVYX immediate buyer-deposit migration", () => {
-  it("publishes the V7 policy digest and retires the old two-hour settlement path", () => {
+describe("RINOVYX immediate buyer-deposit migrations", () => {
+  it("publishes the V7 seller contract, policy digest and all eight deposit rates", () => {
     const migration = readFileSync(
-      new URL("../../migrations/149_rinovyx_immediate_buyer_deposit_revenue.cjs", import.meta.url),
+      new URL("../../migrations/149_rinovyx_immediate_buyer_deposit_revenue_policy.cjs", import.meta.url),
       "utf8"
     );
+    expect(migration).toContain("'rinovyx-seller-deposit-immediate-v1'");
     expect(migration).toContain("'rinovyx-buyer-deposit-immediate-revenue-v1'");
     expect(migration).toContain("'322047a9aa94a331719a53303f8d4526500df899ddbb7e8d69c65a81cefdfdcc'");
-    expect(migration).toContain("rinovyx-buyer-deposit-immediate-revenue-v1', 'apparel_bags_shoes', 700");
-    expect(migration).toContain("rinovyx-buyer-deposit-immediate-revenue-v1', 'jewelry_accessories', 700");
-    expect(migration).toContain("rinovyx-buyer-deposit-immediate-revenue-v1', 'home_kitchen_decor', 700");
-    expect(migration).toContain("rinovyx-buyer-deposit-immediate-revenue-v1', 'handicrafts_art', 700");
-    expect(migration).toContain("rinovyx-buyer-deposit-immediate-revenue-v1', 'beauty_personal_care', 700");
-    expect(migration).toContain("rinovyx-buyer-deposit-immediate-revenue-v1', 'food_grocery', 700");
-    expect(migration).toContain("rinovyx-buyer-deposit-immediate-revenue-v1', 'toys_children', 700");
-    expect(migration).toContain("rinovyx-buyer-deposit-immediate-revenue-v1', 'books_stationery', 700");
+    for (const category of [
+      "apparel_bags_shoes", "jewelry_accessories", "home_kitchen_decor",
+      "handicrafts_art", "beauty_personal_care", "food_grocery",
+      "toys_children", "books_stationery"
+    ]) {
+      expect(migration).toContain(`'rinovyx-buyer-deposit-immediate-revenue-v1', '${category}', 700`);
+    }
+  });
+
+  it("recognizes immediate deposit revenue and permits only seller-confirmed manual refunds", () => {
+    const migration = readFileSync(
+      new URL("../../migrations/150_rinovyx_immediate_deposit_recognition_and_return_refund.cjs", import.meta.url),
+      "utf8"
+    );
+    expect(migration).toContain("'deposit_revenue_recognized'");
+    expect(migration).toContain("'deposit_revenue_refund'");
+    expect(migration).toContain("'seller_return_confirmed'");
+    expect(migration).toContain("Only an active seller owner or admin may confirm a returned order");
+    expect(migration).toContain("Platform deposit refund permission denied");
+    expect(migration).toContain("manual-deposit-refund-done:");
+    expect(migration).toContain("forward-only");
+  });
+
+  it("retires the old delivery-response and two-hour commission execution paths", () => {
+    const migration = readFileSync(
+      new URL("../../migrations/150_rinovyx_retire_legacy_delivery_settlement.cjs", import.meta.url),
+      "utf8"
+    );
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_record_delivery_notice(uuid, text)");
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_submit_buyer_delivery_response(bytea, text, text)");
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(integer)");
-    expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer)");
+    expect(migration).toContain("REVOKE EXECUTE ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer)");
     expect(migration).toContain("RETURN false;");
     expect(migration).toContain("forward-only");
   });
