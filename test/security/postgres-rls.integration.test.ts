@@ -651,7 +651,13 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const unauthorizedActor = randomUUID();
     const orderA = randomUUID();
     const orderB = randomUUID();
+    const refundTenant = `tenant-refund-${randomUUID()}`;
+    const otherRefundTenant = `tenant-refund-other-${randomUUID()}`;
 
+    await adminPool.query(
+      "INSERT INTO public.tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, 'Refund Lock Tenant', 'USD', 2), ($2, 'Other Refund Lock Tenant', 'USD', 2)",
+      [refundTenant, otherRefundTenant]
+    );
     await adminPool.query(
       "INSERT INTO public.users (id) VALUES ($1), ($2), ($3)",
       [actor, provisioner, unauthorizedActor]
@@ -670,7 +676,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
           subtotal_minor_units, total_minor_units)
        VALUES ($1, $3, 'draft', 'USD', 2, 0, 0),
               ($2, $4, 'draft', 'USD', 2, 0, 0)`,
-      [orderA, orderB, tenantA, tenantB]
+      [orderA, orderB, refundTenant, otherRefundTenant]
     );
 
     const client = await appPool.connect();
@@ -687,19 +693,19 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
       const ownTenantLock = await client.query<{ locked: boolean }>(
         "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid) AS locked",
-        [actor, tenantA, orderA]
+        [actor, refundTenant, orderA]
       );
       expect(ownTenantLock.rows[0]?.locked).toBe(true);
 
       const crossTenantLock = await client.query<{ locked: boolean }>(
         "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid) AS locked",
-        [actor, tenantA, orderB]
+        [actor, refundTenant, orderB]
       );
       expect(crossTenantLock.rows[0]?.locked).toBe(false);
 
       const missingOrderLock = await client.query<{ locked: boolean }>(
         "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid) AS locked",
-        [actor, tenantA, randomUUID()]
+        [actor, refundTenant, randomUUID()]
       );
       expect(missingOrderLock.rows[0]?.locked).toBe(false);
       await client.query("COMMIT");
@@ -718,7 +724,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         await deniedClient.query("SELECT set_config('app.tenant_id', '', true)");
         await expect(deniedClient.query(
           "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid)",
-          [functionActor, tenantA, orderA]
+          [functionActor, refundTenant, orderA]
         )).rejects.toMatchObject({ code: "42501" });
         await deniedClient.query("ROLLBACK");
       } catch (error) {
