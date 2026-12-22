@@ -955,6 +955,33 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("returns only the order-bound V1 status and seller delivery deadline", async () => {
+    const token = "c".repeat(64);
+    const order = {
+      orderId: "00000000-0000-4000-8000-000000000050",
+      status: "confirmed",
+      fulfillmentStatus: "not_started",
+      sellerDeliveryDueAt: "2026-12-25T08:00:00.000Z",
+      items: []
+    };
+    const query = vi.fn().mockResolvedValue({ rows: [{ order_status: order }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders/current-status")
+      .send({ token });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ order });
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["referrer-policy"]).toBe("no-referrer");
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_get_public_order_status($1::bytea) AS order_status",
+      [createHash("sha256").update(token, "utf8").digest()]
+    );
+  });
+
   it("rejects malformed buyer order status tokens without querying the database", async () => {
     const query = vi.fn();
     const app = createApiApp({
