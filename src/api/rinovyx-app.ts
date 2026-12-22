@@ -49,11 +49,9 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
 export async function createRinovyxAuthenticatedApiApp(
   options: RinovyxAuthenticatedApiAppOptions
 ): Promise<Express> {
-  const companionRateLimitStore = new PostgresRateLimitStore(options.pool, options.rateLimitHashKey, "rinovyx-companion");
   const router = createRinovyxAuthenticatedApiRouter(
     options.pool,
     options.oidc.platformFinanceMfaPolicy,
-    companionRateLimitStore,
     options.sellerStoreCapability,
     options.orderReadCapability,
     options.orderDraftCapability,
