@@ -231,16 +231,14 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).toContain("currencyCode: store.currencyCode");
   });
 
-  it("connects dispatched storefront orders to the persisted two-hour buyer delivery workflow", async () => {
+  it("does not expose the superseded two-hour buyer acceptance or dispute workflow in the seller panel", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
-    expect(page.text).toContain('label:"اعلام تحویل به خریدار"');
-    expect(page.text).toContain('/delivery-notice?tenantId=');
-    expect(page.text).toContain('idempotencyKey:"delivery-notice:"+crypto.randomUUID()');
-    expect(page.text).toContain("مهلت پاسخ خریدار");
-    expect(page.text).toContain("منتظر اعلام تحویل و تأیید خریدار");
-    expect(page.text).toContain('error.message==="delivery_notice_already_recorded"');
-    expect(page.text).toContain("اعلام تحویل قبلاً ثبت شده");
+    expect(page.text).not.toContain('/delivery-notice?tenantId=');
+    expect(page.text).not.toContain("مهلت پاسخ خریدار");
+    expect(page.text).not.toContain("منتظر اعلام تحویل و تأیید خریدار");
+    expect(page.text).not.toContain('label:"پرونده‌های خریدار"');
+    expect(page.text).not.toContain("مهلت اعتراض ۲ ساعته");
     expect(page.text).not.toContain('dispatched:{value:"completed",label:"تکمیل سفارش"}');
   });
 
@@ -251,13 +249,13 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(navigation.status).toBe(200);
     expect(navigation.text).toContain('id = "seller-deposit-terms"');
     expect(navigation.text).toContain('settingsRequest(tenantPath("/commission/policy"))');
-    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-eight-categories-v1"');
-    expect(navigation.text).toContain("بیعانه خرید و کمیسیون ثابت ۷٪");
-    expect(navigation.text).toContain("خریدار هنگام ثبت خرید ۷٪ مبلغ کالا را به‌عنوان بیعانه قابل‌استرداد می‌پردازد");
+    expect(navigation.text).toContain('policy.version !== "rinovyx-buyer-deposit-immediate-revenue-v1"');
+    expect(navigation.text).toContain("بیعانه خرید ۷٪");
+    expect(navigation.text).toContain("بعد از تأیید پرداخت، این مبلغ همان موقع درآمد رینوویکس می‌شود");
     expect(navigation.text).toContain("پذیرش قرارداد مستقل پس از تکمیل احراز هویت معتبر");
     expect(navigation.text).toContain("depositTermsButton.disabled = true");
     expect(navigation.text).toContain("مشاهده این پیش‌نویس به معنی پذیرش قرارداد نیست");
-    expect(navigation.text).toContain("شرایط بیعانه و کمیسیون فروشنده");
+    expect(navigation.text).toContain("شرایط بیعانه خرید");
     expect(navigation.text).not.toContain("کارمزد خدمات ثابت ۷٪");
     expect(navigation.text).not.toContain("rinovyx-service-fee-7-percent-v1");
     expect(navigation.text).not.toContain('depositTermsButton.disabled = false');
@@ -284,8 +282,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).not.toContain('hasSelectedCapability("canRecordOrderPaymentReceipt")');
     expect(page.text).not.toContain('"/payment-receipt?tenantId="');
     expect(page.text).toContain("بیعانه خرید رینوویکس");
-    expect(page.text).toContain("بیعانه تا تکمیل موفق سفارش بدهی قابل‌استرداد رینوویکس است");
-    expect(page.text).toContain("مهلت اعتراض ۲ ساعته بدون اعتراض");
+    expect(page.text).toContain("پس از تأیید پرداخت، بیعانه همان موقع درآمد رینوویکس است");
+    expect(page.text).not.toContain("مهلت اعتراض ۲ ساعته");
     expect(page.text).toContain("حقوق قانونی خریدار");
   });
 
