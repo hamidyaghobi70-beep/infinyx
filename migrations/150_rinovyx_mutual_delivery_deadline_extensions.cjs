@@ -13,6 +13,7 @@ exports.up = pgm => pgm.sql(`
     requested_by_user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
     base_deadline_at timestamptz NOT NULL,
     proposed_deadline_at timestamptz NOT NULL,
+    extension_hours smallint NOT NULL CHECK (extension_hours BETWEEN 1 AND 72),
     expires_at timestamptz NOT NULL,
     reason text NOT NULL CHECK (length(btrim(reason)) BETWEEN 12 AND 500),
     idempotency_key varchar(96) NOT NULL CHECK (idempotency_key ~ '^[A-Za-z0-9._:-]{16,96}$'),
@@ -23,7 +24,7 @@ exports.up = pgm => pgm.sql(`
     FOREIGN KEY (tenant_id, order_id)
       REFERENCES public.orders(tenant_id, order_id) ON DELETE RESTRICT,
     CHECK (proposed_deadline_at > base_deadline_at),
-    CHECK (proposed_deadline_at <= base_deadline_at + interval '72 hours'),
+    CHECK (proposed_deadline_at = base_deadline_at + (extension_hours * interval '1 hour')),
     CHECK (expires_at = base_deadline_at),
     CHECK (
       (status IN ('pending','expired') AND buyer_accepted_at IS NULL AND accepted_by_token_hash IS NULL)
@@ -143,15 +144,14 @@ exports.up = pgm => pgm.sql(`
       RETURN jsonb_build_object('status','unauthorized');
     END IF;
 
-    SELECT request_id, order_id, status, base_deadline_at, proposed_deadline_at, expires_at, reason
+    SELECT request_id, order_id, status, base_deadline_at, proposed_deadline_at, extension_hours, expires_at, reason
       INTO existing_request
       FROM public.rinovyx_delivery_deadline_extension_requests
      WHERE tenant_id = tenant_key AND idempotency_key = requested_idempotency_key;
     IF FOUND THEN
       IF existing_request.order_id <> requested_order_id
          OR existing_request.reason <> btrim(requested_reason)
-         OR existing_request.proposed_deadline_at <>
-              existing_request.base_deadline_at + make_interval(hours => requested_extension_hours) THEN
+         OR existing_request.extension_hours <> requested_extension_hours THEN
         RAISE EXCEPTION 'Deadline extension idempotency key was reused' USING ERRCODE = '23505';
       END IF;
       IF existing_request.status = 'expired' THEN
@@ -226,11 +226,11 @@ exports.up = pgm => pgm.sql(`
     request_identifier := gen_random_uuid();
     INSERT INTO public.rinovyx_delivery_deadline_extension_requests (
       request_id, tenant_id, order_id, requested_by_user_id,
-      base_deadline_at, proposed_deadline_at, expires_at, reason,
+      base_deadline_at, proposed_deadline_at, extension_hours, expires_at, reason,
       idempotency_key, status, requested_at
     ) VALUES (
       request_identifier, tenant_key, requested_order_id, actor_key,
-      current_deadline, proposed_deadline, current_deadline, btrim(requested_reason),
+      current_deadline, proposed_deadline, requested_extension_hours, current_deadline, btrim(requested_reason),
       requested_idempotency_key, 'pending', now_at
     );
 

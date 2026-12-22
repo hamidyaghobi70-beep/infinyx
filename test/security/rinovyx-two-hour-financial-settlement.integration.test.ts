@@ -39,8 +39,9 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     noticeAgeHours: number,
     withActiveHold = false,
     withoutVerifiedDeposit = false,
-    proofState: "valid" | "missing" | "expired" = "valid"
-  ): Promise<{ tenantId: string; orderId: string; tokenHash: Buffer; storeSlug: string; productId: string; attributionProofDigest: string }> {
+    proofState: "valid" | "missing" | "expired" = "valid",
+    deliveryStarted = true
+  ): Promise<{ tenantId: string; orderId: string; tokenHash: Buffer; storeSlug: string; productId: string; attributionProofDigest: string; sellerUserId: string }> {
     const now = Date.now();
     const tenantId = `rinovyx-timeout-${randomUUID()}`;
     const storeSlug = `timeout-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
@@ -248,48 +249,52 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
           WHERE tenant_id = $1 AND order_id = $2::uuid`,
         [tenantId, orderId, confirmedAt]
       );
-      await evidence.query(
-        `INSERT INTO public.rinovyx_deposit_ledger_events
-           (event_id, tenant_id, order_id, event_type, idempotency_key,
-            actor_type, actor_user_id, occurred_at)
-         VALUES ($1::uuid, $2, $3::uuid, 'seller_accepted', $4,
-                 'seller', $5::uuid, $6)`,
-        [randomUUID(), tenantId, orderId, `seller-accepted:${orderId}`, sellerUserId, sellerAcceptedAt]
-      );
-      await evidence.query(
-        `UPDATE public.orders
-            SET fulfillment_status = 'dispatched', updated_at = clock_timestamp()
-          WHERE tenant_id = $1 AND order_id = $2::uuid`,
-        [tenantId, orderId]
-      );
+      if (deliveryStarted) {
+        await evidence.query(
+          `INSERT INTO public.rinovyx_deposit_ledger_events
+             (event_id, tenant_id, order_id, event_type, idempotency_key,
+              actor_type, actor_user_id, occurred_at)
+           VALUES ($1::uuid, $2, $3::uuid, 'seller_accepted', $4,
+                   'seller', $5::uuid, $6)`,
+          [randomUUID(), tenantId, orderId, `seller-accepted:${orderId}`, sellerUserId, sellerAcceptedAt]
+        );
+        await evidence.query(
+          `UPDATE public.orders
+              SET fulfillment_status = 'dispatched', updated_at = clock_timestamp()
+            WHERE tenant_id = $1 AND order_id = $2::uuid`,
+          [tenantId, orderId]
+        );
+      }
       await evidence.query(
         `INSERT INTO public.rinovyx_public_order_receipt_confirmations
            (confirmation_id, tenant_id, order_id, token_hash, expires_at)
          VALUES ($1::uuid, $2, $3::uuid, $4, clock_timestamp() + interval '180 days')`,
         [randomUUID(), tenantId, orderId, tokenHash]
       );
-      await evidence.query(
-        `INSERT INTO public.rinovyx_deposit_ledger_events
-           (event_id, tenant_id, order_id, event_type, idempotency_key,
-            actor_type, actor_user_id, occurred_at)
-         VALUES ($1::uuid, $2, $3::uuid, 'delivered', $4,
-                 'seller', $5::uuid, $6)`,
-        [randomUUID(), tenantId, orderId, `delivery-notice:${orderId}`, sellerUserId, noticeAt]
-      );
-      await evidence.query(
-        `INSERT INTO public.rinovyx_delivery_confirmation_workflows
-           (tenant_id, order_id, state, notice_at, deadline_at)
-         VALUES ($1, $2::uuid, 'awaiting_buyer', $3, $4)`,
-        [tenantId, orderId, noticeAt, deadlineAt]
-      );
-      await evidence.query(
-        `INSERT INTO public.rinovyx_delivery_confirmation_events
-           (event_id, tenant_id, order_id, event_type, actor_type,
-            actor_user_id, idempotency_key, details, occurred_at)
-         VALUES ($1::uuid, $2, $3::uuid, 'seller_notice', 'seller',
-                 $4::uuid, $5, jsonb_build_object('deadlineAt', $6::timestamptz), $7)`,
-        [randomUUID(), tenantId, orderId, sellerUserId, `seller-notice:${orderId}`, deadlineAt.toISOString(), noticeAt]
-      );
+      if (deliveryStarted) {
+        await evidence.query(
+          `INSERT INTO public.rinovyx_deposit_ledger_events
+             (event_id, tenant_id, order_id, event_type, idempotency_key,
+              actor_type, actor_user_id, occurred_at)
+           VALUES ($1::uuid, $2, $3::uuid, 'delivered', $4,
+                   'seller', $5::uuid, $6)`,
+          [randomUUID(), tenantId, orderId, `delivery-notice:${orderId}`, sellerUserId, noticeAt]
+        );
+        await evidence.query(
+          `INSERT INTO public.rinovyx_delivery_confirmation_workflows
+             (tenant_id, order_id, state, notice_at, deadline_at)
+           VALUES ($1, $2::uuid, 'awaiting_buyer', $3, $4)`,
+          [tenantId, orderId, noticeAt, deadlineAt]
+        );
+        await evidence.query(
+          `INSERT INTO public.rinovyx_delivery_confirmation_events
+             (event_id, tenant_id, order_id, event_type, actor_type,
+              actor_user_id, idempotency_key, details, occurred_at)
+           VALUES ($1::uuid, $2, $3::uuid, 'seller_notice', 'seller',
+                   $4::uuid, $5, jsonb_build_object('deadlineAt', $6::timestamptz), $7)`,
+          [randomUUID(), tenantId, orderId, sellerUserId, `seller-notice:${orderId}`, deadlineAt.toISOString(), noticeAt]
+        );
+      }
       if (withActiveHold) {
         await evidence.query(
           `INSERT INTO public.rinovyx_financial_settlement_holds
@@ -314,7 +319,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       evidence.release();
     }
 
-    return { tenantId, orderId, tokenHash, storeSlug, productId, attributionProofDigest };
+    return { tenantId, orderId, tokenHash, storeSlug, productId, attributionProofDigest, sellerUserId };
   }
 
   it("accepts an order-bound buyer card-transfer declaration once without treating it as bank verification", async () => {
@@ -907,6 +912,87 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       buyer_contact_shared_at: null
     });
   }, 30_000);
+
+
+
+  it("allows repeated dual-approved deadline extensions beyond 72 cumulative hours while limiting each request to 72 hours", async () => {
+    const { tenantId, orderId, tokenHash, sellerUserId } =
+      await createEligibleFinancialOrder(3, false, false, "valid", false);
+    const seller = await appPool.connect();
+    let transactionOpen = false;
+
+    const requestExtension = async (idempotencyKey: string) => {
+      await seller.query("BEGIN");
+      transactionOpen = true;
+      await seller.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await seller.query("SELECT set_config('app.user_id', $1, true)", [sellerUserId]);
+      const result = await seller.query<{ result: {
+        status: string; requestId?: string; baseDeadlineAt?: string;
+        proposedDeadlineAt?: string; replayed?: boolean;
+      } }>(
+        "SELECT public.rinovyx_request_seller_delivery_deadline_extension($1::uuid, 72, $2::text, $3::text) AS result",
+        [orderId, "A documented operational delay requires additional preparation time.", idempotencyKey]
+      );
+      await seller.query("COMMIT");
+      transactionOpen = false;
+      return result.rows[0]!.result;
+    };
+
+    try {
+      const firstKey = "seller-extension-first:" + randomUUID();
+      const first = await requestExtension(firstKey);
+      expect(first.status).toBe("pending");
+      expect(first.requestId).toBeTruthy();
+
+      const firstAcceptanceKey = "buyer-extension-first:" + randomUUID();
+      const firstAccepted = await appPool.query<{ result: { status: string; replayed: boolean } }>(
+        "SELECT public.rinovyx_accept_seller_delivery_deadline_extension($1::bytea, $2::uuid, $3::text) AS result",
+        [tokenHash, first.requestId, firstAcceptanceKey]
+      );
+      expect(firstAccepted.rows[0]?.result).toMatchObject({ status: "accepted", replayed: false });
+
+      const firstReplay = await appPool.query<{ result: { status: string; replayed: boolean } }>(
+        "SELECT public.rinovyx_accept_seller_delivery_deadline_extension($1::bytea, $2::uuid, $3::text) AS result",
+        [tokenHash, first.requestId, firstAcceptanceKey]
+      );
+      expect(firstReplay.rows[0]?.result).toMatchObject({ status: "accepted", replayed: true });
+
+      const secondKey = "seller-extension-second:" + randomUUID();
+      const second = await requestExtension(secondKey);
+      expect(second.status).toBe("pending");
+      expect(second.requestId).toBeTruthy();
+
+      const secondAccepted = await appPool.query<{ result: { status: string; replayed: boolean } }>(
+        "SELECT public.rinovyx_accept_seller_delivery_deadline_extension($1::bytea, $2::uuid, $3::text) AS result",
+        [tokenHash, second.requestId, "buyer-extension-second:" + randomUUID()]
+      );
+      expect(secondAccepted.rows[0]?.result).toMatchObject({ status: "accepted", replayed: false });
+
+      const persisted = await admin.query<{
+        extension_hours: number;
+        status: string;
+        base_deadline_at: Date;
+        proposed_deadline_at: Date;
+      }>(
+        "SELECT extension_hours, status, base_deadline_at, proposed_deadline_at FROM public.rinovyx_delivery_deadline_extension_requests WHERE tenant_id = $1 AND order_id = $2::uuid ORDER BY requested_at, request_id",
+        [tenantId, orderId]
+      );
+      expect(persisted.rows).toHaveLength(2);
+      expect(persisted.rows.map(row => ({ extension_hours: row.extension_hours, status: row.status })))
+        .toEqual([
+          { extension_hours: 72, status: "accepted" },
+          { extension_hours: 72, status: "accepted" }
+        ]);
+      expect(persisted.rows[1]!.proposed_deadline_at.getTime() -
+        persisted.rows[0]!.base_deadline_at.getTime()).toBe(144 * 60 * 60 * 1000);
+
+      const sellerReplay = await requestExtension(secondKey);
+      expect(sellerReplay).toMatchObject({ status: "accepted", replayed: true });
+    } finally {
+      if (transactionOpen) await seller.query("ROLLBACK").catch(() => undefined);
+      seller.release();
+    }
+  });
 
 
 });
