@@ -37,7 +37,7 @@ describe("RINOVYX simple immediate buyer-deposit policy V7", () => {
     expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("بیعانه ۷٪ را به خریدار بازمی‌گرداند");
     expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).not.toContain("۲ ساعت");
     expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).not.toContain("۷۲ ساعت");
-    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).not.toContain("کمیسیون فروشنده");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).not.toContain("تسویه کمیسیون");
     expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).not.toContain("داوری اختلاف");
   });
 
@@ -47,7 +47,7 @@ describe("RINOVYX simple immediate buyer-deposit policy V7", () => {
     }
     expect(migration.match(/'rinovyx-buyer-deposit-immediate-revenue-v1', '[a-z_]+', 700/g)).toHaveLength(8);
     expect(migration).toContain("INSERT INTO public.rinovyx_commission_policy_versions");
-    expect(migration).not.toMatch(/UPDATE public\\.rinovyx_commission_policy_versions|DELETE FROM public\\.rinovyx_commission_policy_versions/);
+    expect(migration).not.toMatch(/UPDATE public\.rinovyx_commission_policy_versions|DELETE FROM public\.rinovyx_commission_policy_versions/);
     expect(migration).toContain("forward-only");
   });
 });
