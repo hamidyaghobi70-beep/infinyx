@@ -1,9 +1,8 @@
 /**
- * Legacy deposit event names are retained for database compatibility. Under the
- * current V1 decision, the buyer-paid 7% deposit remains a refundable liability
- * until successful completion, then offsets the seller's 7% commission. The
- * platform-share recognition event records that commission set-off; receiving
- * the deposit alone never recognizes platform revenue.
+ * Legacy deposit event names and reducer below are retained for historical
+ * policy snapshots. New V1 orders use the immediate-deposit reducer exported
+ * at the end of this module: manual payment verification recognizes RINOVYX
+ * revenue immediately, and a refund requires seller confirmation of receipt.
  */
 export type RinovyxDepositLedgerEvent =
   | {
@@ -266,5 +265,179 @@ export function reduceRinovyxDepositLedger(
     };
   }
 
+  return snapshot;
+}
+
+
+export type RinovyxImmediateDepositEvent =
+  | {
+      readonly type: "deposit_verified";
+      readonly eventId: string;
+      readonly idempotencyKey: string;
+      readonly orderId: string;
+      readonly amountMinorUnits: string;
+      readonly occurredAt: string;
+    }
+  | {
+      readonly type: "seller_return_confirmed";
+      readonly eventId: string;
+      readonly idempotencyKey: string;
+      readonly orderId: string;
+      readonly occurredAt: string;
+    }
+  | {
+      readonly type: "refund_initiated" | "refund_completed";
+      readonly eventId: string;
+      readonly idempotencyKey: string;
+      readonly orderId: string;
+      readonly amountMinorUnits: string;
+      readonly refundReference: string;
+      readonly occurredAt: string;
+    };
+
+export interface RinovyxImmediateDepositSnapshot {
+  readonly orderId: string;
+  readonly verifiedDepositMinorUnits: string | null;
+  readonly revenueRecognizedMinorUnits: string;
+  readonly depositVerifiedAt: string | null;
+  readonly sellerReturnConfirmedAt: string | null;
+  readonly refundInitiatedMinorUnits: string;
+  readonly refundCompletedMinorUnits: string;
+  readonly refundReference: string | null;
+  readonly lastEventId: string | null;
+}
+
+export type RinovyxImmediateDepositErrorCode =
+  | "invalid_event"
+  | "duplicate_event_id"
+  | "duplicate_idempotency_key"
+  | "deposit_already_verified"
+  | "deposit_not_verified"
+  | "seller_return_confirmation_required"
+  | "seller_return_already_confirmed"
+  | "refund_already_started"
+  | "refund_amount_mismatch"
+  | "refund_reference_mismatch"
+  | "refund_not_pending"
+  | "event_order_mismatch";
+
+export class RinovyxImmediateDepositError extends Error {
+  constructor(readonly code: RinovyxImmediateDepositErrorCode) {
+    super(`Invalid RINOVYX immediate-deposit event: ${code}`);
+    this.name = "RinovyxImmediateDepositError";
+  }
+}
+
+const EMPTY_IMMEDIATE_DEPOSIT_SNAPSHOT = (orderId: string): RinovyxImmediateDepositSnapshot => ({
+  orderId,
+  verifiedDepositMinorUnits: null,
+  revenueRecognizedMinorUnits: "0",
+  depositVerifiedAt: null,
+  sellerReturnConfirmedAt: null,
+  refundInitiatedMinorUnits: "0",
+  refundCompletedMinorUnits: "0",
+  refundReference: null,
+  lastEventId: null
+});
+
+/**
+ * Reduces the current V1 simple deposit stream.
+ * deposit_verified means the authorized manual review succeeded and the
+ * deposit becomes RINOVYX revenue immediately. Seller return confirmation is
+ * evidence that the seller received the returned goods; the actual refund is
+ * recorded separately after the manual transfer has been completed.
+ */
+export function reduceRinovyxImmediateDepositLedger(
+  orderId: string,
+  events: readonly RinovyxImmediateDepositEvent[]
+): RinovyxImmediateDepositSnapshot {
+  if (!orderId.trim()) throw new RinovyxImmediateDepositError("invalid_event");
+  const eventIds = new Set<string>();
+  const idempotencyKeys = new Set<string>();
+  let snapshot = EMPTY_IMMEDIATE_DEPOSIT_SNAPSHOT(orderId);
+  let pendingRefundReference: string | null = null;
+
+  for (const event of events) {
+    if (!event.eventId.trim() || !event.idempotencyKey.trim() ||
+        !event.orderId.trim() || !validTimestamp(event.occurredAt) ||
+        ("amountMinorUnits" in event && !isAmount(event.amountMinorUnits)) ||
+        ((event.type === "refund_initiated" || event.type === "refund_completed") &&
+          !event.refundReference.trim())) {
+      throw new RinovyxImmediateDepositError("invalid_event");
+    }
+    if (event.orderId !== orderId) throw new RinovyxImmediateDepositError("event_order_mismatch");
+    if (eventIds.has(event.eventId)) throw new RinovyxImmediateDepositError("duplicate_event_id");
+    if (idempotencyKeys.has(event.idempotencyKey)) {
+      throw new RinovyxImmediateDepositError("duplicate_idempotency_key");
+    }
+    eventIds.add(event.eventId);
+    idempotencyKeys.add(event.idempotencyKey);
+
+    switch (event.type) {
+      case "deposit_verified": {
+        if (snapshot.verifiedDepositMinorUnits !== null) {
+          throw new RinovyxImmediateDepositError("deposit_already_verified");
+        }
+        snapshot = {
+          ...snapshot,
+          verifiedDepositMinorUnits: event.amountMinorUnits,
+          revenueRecognizedMinorUnits: event.amountMinorUnits,
+          depositVerifiedAt: event.occurredAt
+        };
+        break;
+      }
+      case "seller_return_confirmed": {
+        if (snapshot.verifiedDepositMinorUnits === null) {
+          throw new RinovyxImmediateDepositError("deposit_not_verified");
+        }
+        if (snapshot.sellerReturnConfirmedAt !== null) {
+          throw new RinovyxImmediateDepositError("seller_return_already_confirmed");
+        }
+        if (pendingRefundReference !== null || snapshot.refundCompletedMinorUnits !== "0") {
+          throw new RinovyxImmediateDepositError("refund_already_started");
+        }
+        snapshot = { ...snapshot, sellerReturnConfirmedAt: event.occurredAt };
+        break;
+      }
+      case "refund_initiated": {
+        if (snapshot.verifiedDepositMinorUnits === null) {
+          throw new RinovyxImmediateDepositError("deposit_not_verified");
+        }
+        if (snapshot.sellerReturnConfirmedAt === null) {
+          throw new RinovyxImmediateDepositError("seller_return_confirmation_required");
+        }
+        if (pendingRefundReference !== null || snapshot.refundCompletedMinorUnits !== "0") {
+          throw new RinovyxImmediateDepositError("refund_already_started");
+        }
+        if (event.amountMinorUnits !== snapshot.verifiedDepositMinorUnits) {
+          throw new RinovyxImmediateDepositError("refund_amount_mismatch");
+        }
+        pendingRefundReference = event.refundReference;
+        snapshot = {
+          ...snapshot,
+          refundInitiatedMinorUnits: event.amountMinorUnits,
+          refundReference: event.refundReference
+        };
+        break;
+      }
+      case "refund_completed": {
+        if (pendingRefundReference === null) {
+          throw new RinovyxImmediateDepositError("refund_not_pending");
+        }
+        if (event.refundReference !== pendingRefundReference ||
+            event.amountMinorUnits !== snapshot.refundInitiatedMinorUnits) {
+          throw new RinovyxImmediateDepositError("refund_reference_mismatch");
+        }
+        snapshot = {
+          ...snapshot,
+          refundCompletedMinorUnits: event.amountMinorUnits,
+          revenueRecognizedMinorUnits: "0"
+        };
+        pendingRefundReference = null;
+        break;
+      }
+    }
+    snapshot = { ...snapshot, lastEventId: event.eventId };
+  }
   return snapshot;
 }
