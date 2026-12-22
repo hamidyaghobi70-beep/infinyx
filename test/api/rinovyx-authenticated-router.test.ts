@@ -35,7 +35,6 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/customer-cases/:caseId", methods: ["get"] },
       { path: "/purchase-notifications", methods: ["get"] },
       { path: "/purchase-notifications/:notificationId/read", methods: ["post"] },
-      { path: "/companion/turn", methods: ["post"] },
       { path: "/tenant", methods: ["post"] },
       { path: "/tenant/profile", methods: ["get"] },
       { path: "/tenant/members", methods: ["get"] },
@@ -125,6 +124,7 @@ describe("RINOVYX authenticated API router", () => {
     const mounted = router.stack.flatMap(layer => layer.handle.stack ?? []);
     const paths = mounted.filter(layer => layer.route).map(layer => layer.route.path);
 
+    expect(paths).not.toContain("/companion/turn");
     expect(paths).toContain("/marketing/agent/draft");
     expect(paths).not.toContain("/marketing/agent/leads");
     expect(paths).not.toContain("/marketing/agent/leads/:leadId/review");
