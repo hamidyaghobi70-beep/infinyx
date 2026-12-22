@@ -47,6 +47,7 @@ describe("RINOVYX refund evidence reconciliation", () => {
     expect(migration).toContain("CREATE FUNCTION public.platform_lock_refund_order");
     expect(migration).toContain("LANGUAGE plpgsql SECURITY DEFINER");
     expect(migration).toContain("SET row_security = off");
+    expect(migration).toContain("ALTER FUNCTION public.platform_record_manual_refund_beneficiary(");
     expect(migration).toContain("OWNER TO infinyx_platform_refund_order_executor");
     expect(migration).toContain("CREATE ROLE infinyx_platform_refund_order_executor NOLOGIN INHERIT BYPASSRLS");
     expect(migration).toContain("GRANT infinyx_platform_finance_executor TO infinyx_platform_refund_order_executor");
