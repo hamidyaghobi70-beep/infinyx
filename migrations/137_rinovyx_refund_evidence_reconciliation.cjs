@@ -76,6 +76,15 @@ exports.up = pgm => pgm.sql(`
       RETURN 'mismatch';
     END IF;
 
+    -- Even without a row for this evidence ID, another committed row must
+    -- never lose an object that references the same canonical key.
+    IF EXISTS (
+      SELECT 1 FROM public.rinovyx_refund_bank_evidence_reviews
+       WHERE object_key=p_object_key
+    ) THEN
+      RETURN 'mismatch';
+    END IF;
+
     RETURN 'absent';
   END;
   $function$;
