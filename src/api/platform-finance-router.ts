@@ -671,14 +671,19 @@ export function createPlatformFinanceRouter(
         const result = await withPlatformTransaction(
           pool, request, response, "platform.finance.refund.complete",
           async client => {
-            // Match the database function's lock order: order row first, then
-            // evidence ID. This prevents a direct DB completion (order -> evidence)
-            // from deadlocking with this HTTP path (evidence -> order).
+            // Keep the global lock order consistent with direct database completion:
+            // order row -> tenant-scoped idempotency key -> deterministic evidence ID.
             const lockedOrder = await client.query<{ locked: boolean }>(
               "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid) AS locked",
               [getAuthenticatedPrincipal(request)!.userId, tenantId, orderId]
             );
             if (lockedOrder.rows[0]?.locked !== true) return { kind: "not_found" };
+
+            // A tenant-scoped key serializes reuse across orders as well as retries.
+            await client.query(
+              "SELECT pg_advisory_xact_lock(hashtextextended($1,0))",
+              [`${tenantId}:${idempotencyKey}`]
+            );
 
             // Serialize upload, completion and uncertain-outcome reconciliation by
             // deterministic evidence ID. The lock is held until transaction end.
