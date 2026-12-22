@@ -1470,29 +1470,9 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     }).catch(() => response.status(503).json({ error: "public_order_status_unavailable" }));
   });
 
-  router.post("/api/public/storefront/orders/confirm-receipt", receiptConfirmationRateLimit, (request: Request, response: Response): void => {
+  router.post("/api/public/storefront/orders/confirm-receipt", receiptConfirmationRateLimit, (_request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
-    const body: unknown = request.body;
-    if (!body || typeof body !== "object" || Array.isArray(body) ||
-        typeof (body as Record<string, unknown>).token !== "string" ||
-        !/^[a-f0-9]{64}$/u.test((body as Record<string, unknown>).token as string)) {
-      response.status(400).json({ error: "invalid_receipt_confirmation_token" });
-      return;
-    }
-    const tokenHash = createHash("sha256")
-      .update((body as Record<string, unknown>).token as string, "utf8")
-      .digest();
-    void pool.query<{ order_id: string | null }>(
-      "SELECT public.rinovyx_confirm_public_order_receipt($1::bytea)::text AS order_id",
-      [tokenHash]
-    ).then(result => {
-      const orderId = result.rows[0]?.order_id;
-      if (!orderId) {
-        response.status(404).json({ error: "receipt_confirmation_unavailable" });
-        return;
-      }
-      response.status(200).json({ orderId, status: "buyer_receipt_confirmed" });
-    }).catch(() => response.status(409).json({ error: "receipt_confirmation_not_ready" }));
+    response.status(404).json({ error: "buyer_receipt_evidence_not_in_v1" });
   });
 
   // Public storefront host configuration is deliberately limited to the configured
