@@ -231,7 +231,7 @@ exports.up = pgm => pgm.sql(`
         PERFORM public.rinovyx_post_financial_batch(
           NEW.tenant_id, NEW.order_id, NEW.event_id, 'deposit_revenue_refund',
           snapshot_row.currency_code, snapshot_row.commission_policy_version,
-          '4190', 'RINOVYX buyer deposit refunds', 'contra_revenue',
+          '4191', 'RINOVYX buyer deposit refunds', 'contra_revenue',
           '2200', 'Buyer refund payable', 'liability',
           NEW.amount_minor_units, NULL
         );
