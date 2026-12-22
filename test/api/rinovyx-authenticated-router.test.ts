@@ -97,7 +97,6 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/marketing/agent/conversation", methods: ["post"] },
       { path: "/marketing/agent/draft", methods: ["post"] },
       { path: "/marketing/agent/performance", methods: ["get"] },
-      { path: "/marketing/agent/reply-suggestion", methods: ["post"] },
       { path: "/commission/policy", methods: ["get"] },
       { path: "/commission/policy/accept", methods: ["post"] },
       { path: "/commission/rates", methods: ["post"] },
@@ -120,7 +119,7 @@ describe("RINOVYX authenticated API router", () => {
     ]);
   });
 
-  it("exposes the marketing and seller assistant APIs without deferred analytics or recovery agents", () => {
+  it("exposes the Rina marketing assistant without deferred buyer and seller assistants", () => {
     const pool = { connect() {}, query() {} } as unknown as Pool;
     const router = createRinovyxAuthenticatedApiRouter(pool);
     const mounted = router.stack.flatMap(layer => layer.handle.stack ?? []);
@@ -133,7 +132,7 @@ describe("RINOVYX authenticated API router", () => {
     expect(paths).toContain("/marketing/agent/performance");
     expect(paths).not.toContain("/marketing/agent/analysis/summary");
     expect(paths).not.toContain("/marketing/agent/recovery/suggest");
-    expect(paths).toContain("/marketing/agent/reply-suggestion");
+    expect(paths).not.toContain("/marketing/agent/reply-suggestion");
     expect(paths).not.toContain("/analytics/agent/summary");
     expect(paths).not.toContain("/sales/assistant/reply-suggestion");
   });
