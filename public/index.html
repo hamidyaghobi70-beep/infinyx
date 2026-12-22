@@ -469,41 +469,6 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         </article>
       </section>
       
-      <section id="seller-assistant" hidden aria-labelledby="seller-assistant-title">
-        <div class="section-head"><h2 id="seller-assistant-title">دستیار هوشمند فروشنده</h2><span>راهنمای پنل و مدیریت فروشگاه</span></div>
-        <article class="panel rina-chat-panel" aria-label="گفت‌وگو با دستیار فروشنده">
-          <div class="section-head"><h3>هر سؤالی درباره فروشگاهت داری، بپرس</h3><button class="retry-button" id="seller-assistant-new" type="button">گفت‌وگوی جدید</button></div>
-          <p class="panel-sub">برای شناخت امکانات پنل، مشاهده اطلاعات فروشگاه و بررسی محصولات ثبت‌شده راهنمایی بگیر. دستیار فقط پروفایل و کاتالوگ همین فروشگاه را می‌خواند؛ برای تغییر قیمت، موجودی، انتشار یا پیگیری سفارش، خودت از بخش مربوط پنل اقدام کن.</p>
-          <div class="rina-chat-messages" id="seller-assistant-messages" role="log" aria-live="polite" aria-relevant="additions">
-            <div class="rina-chat-message rina-chat-message-agent"><strong>دستیار فروشنده</strong><p>سلام! برای کار با فروشگاهت چه کمکی از دستم برمیاد؟</p></div>
-          </div>
-          <form class="rina-chat-form" id="seller-assistant-form">
-            <label class="wide" for="seller-assistant-input">سؤالت رو اینجا بنویس</label>
-            <textarea id="seller-assistant-input" name="message" rows="3" maxlength="4000" required placeholder="مثلاً چطور محصول جدید اضافه کنم یا موجودی رو اصلاح کنم؟"></textarea>
-            <div class="rina-chat-actions"><span class="form-status" id="seller-assistant-status" role="status"></span><button class="action-button" id="seller-assistant-send" type="submit" disabled>بفرست</button></div>
-          </form>
-          <p class="mvp-hint">در نسخه اول، دستیار راهنمایی می‌کند و اطلاعات فروشگاه را می‌خواند؛ تغییر قیمت، موجودی، انتشار، سفارش یا اطلاعات مالی فقط از مسیرهای اصلی پنل و با تأیید خودت انجام می‌شود.</p>
-          <div class="section-head"><h3>پیشنهاد پاسخ به پیام مشتری</h3><span>فقط برای مالک، مدیر یا ادمین فروشگاه</span></div>
-          <p class="panel-sub">محصول و پیام مشتری را انتخاب کن تا یک پاسخ پیشنهادی بر پایه اطلاعات ثبت‌شده همان محصول ساخته شود. متن را خودت بررسی و در صورت تمایل دستی ارسال کن؛ این ابزار هیچ پیامی نمی‌فرستد.</p>
-          <form class="mvp-form" id="seller-reply-form">
-            <label class="wide">محصول
-              <select id="seller-reply-product" name="productId" required><option value="">ابتدا فروشگاه را انتخاب کن</option></select>
-            </label>
-            <label class="wide">پیام مشتری (اختیاری)
-              <textarea id="seller-reply-customer-message" name="customerMessage" rows="3" maxlength="1200" placeholder="مثلاً سلام، این محصول موجوده و هزینه ارسال چقدره؟"></textarea>
-            </label>
-            <label>لحن پاسخ
-              <select id="seller-reply-tone" name="tone"><option value="professional">حرفه‌ای</option><option value="friendly">صمیمی</option><option value="concise">کوتاه</option></select>
-            </label>
-            <div class="wide"><button class="action-button" id="seller-reply-submit" type="submit" disabled>ساخت پیش‌نویس پاسخ</button><p class="form-status" id="seller-reply-status" role="status"></p></div>
-          </form>
-          <article class="mvp-list" id="seller-reply-output" hidden aria-live="polite">
-            <div class="mvp-row"><div class="mvp-row-main"><b>پیش‌نویس پاسخ</b><span id="seller-reply-draft"></span></div></div>
-            <div class="mvp-row"><div class="mvp-row-main"><b>پیشنهاد اقدام فروشنده</b><span id="seller-reply-action"></span></div></div>
-            <p class="mvp-hint" id="seller-reply-safety">این فقط پیش‌نویس است؛ پیام برای مشتری ارسال نشده است.</p>
-          </article>
-        </article>
-      </section>
       <section id="marketing-agent" aria-labelledby="marketing-agent-title">
         <div class="section-head"><h2 id="marketing-agent-title">رینا؛ دستیار بازاریابی محصول</h2><span>یک دستیار، متن‌های ساده محصول، بدون انتشار خودکار</span></div>
         <article class="panel rina-chat-panel" aria-label="گفت‌وگو با رینا">
