@@ -93,10 +93,16 @@ exports.up = pgm => pgm.sql(`
            LIMIT 1
         ) deposit ON true
        WHERE orders.order_origin = 'storefront'
-         AND orders.status IN ('confirmed', 'fulfilled')
+         AND orders.status IN ('draft', 'confirmed', 'fulfilled')
          AND orders.cancelled_at IS NULL
          AND deposit.verified_at >= policy_effective_at
          AND deposit.verified_at + interval '72 hours' <= now_at
+         AND NOT EXISTS (
+           SELECT 1 FROM public.rinovyx_deposit_ledger_events rejected
+            WHERE rejected.tenant_id = orders.tenant_id
+              AND rejected.order_id = orders.order_id
+              AND rejected.event_type = 'seller_rejected'
+         )
          AND NOT EXISTS (
            SELECT 1
              FROM public.rinovyx_delivery_confirmation_events delivered
