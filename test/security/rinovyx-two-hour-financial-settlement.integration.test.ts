@@ -734,6 +734,28 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     try {
       await complete.query("BEGIN");
       await complete.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      // Test-only synthetic evidence satisfies the new refund-completion guard;
+      // this fixture does not represent a real bank transfer or operator workflow.
+      const reviewer = await complete.query<{ user_id: string }>(
+        "SELECT user_id::text FROM public.tenant_memberships WHERE tenant_id=$1 AND role='owner' ORDER BY user_id LIMIT 1",
+        [tenantId]
+      );
+      expect(reviewer.rows).toHaveLength(1);
+      const evidenceReviewId = randomUUID();
+      const evidenceDigest = "a".repeat(64);
+      await complete.query(
+        `INSERT INTO public.rinovyx_refund_bank_evidence_reviews
+           (evidence_review_id,tenant_id,order_id,refund_reference,object_key,content_type,
+            size_bytes,sha256,bank_transaction_id,bank_settled_at,beneficiary_account_ref,
+            transfer_reference,amount_minor_units,currency_code,reviewer_user_id,review_reason,idempotency_key)
+         VALUES ($1::uuid,$2,$3::uuid,$4,$5,'application/pdf',64,$6,$7,clock_timestamp(),
+                 'masked:xxxx1234',$8,$9,'USD',$10::uuid,
+                 'Synthetic test fixture for bank evidence gate',$11)`,
+        [evidenceReviewId,tenantId,orderId,refundReference,
+         `refund-evidence/${evidenceReviewId}/${evidenceDigest}`,evidenceDigest,
+         `test-bank-txn-${randomUUID()}`,`test-transfer-${randomUUID()}`,
+         depositMinorUnits,reviewer.rows[0]!.user_id,`refund-evidence-test-${randomUUID()}`]
+      );
       await complete.query(
         `INSERT INTO public.rinovyx_deposit_ledger_events
            (event_id, tenant_id, order_id, event_type, idempotency_key,
