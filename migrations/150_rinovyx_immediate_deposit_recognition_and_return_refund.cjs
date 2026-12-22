@@ -392,7 +392,7 @@ exports.up = pgm => pgm.sql(`
     policy_version text;
     expected_amount bigint;
     target_currency text;
-    result_kind text;
+    previous_tenant_context text;
   BEGIN
     IF requested_actor IS NULL
        OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM requested_actor
@@ -451,6 +451,9 @@ exports.up = pgm => pgm.sql(`
       RETURN jsonb_build_object('kind', 'refund_pending');
     END IF;
 
+    previous_tenant_context := current_setting('app.tenant_id', true);
+    PERFORM set_config('app.tenant_id', target_tenant, true);
+
     INSERT INTO public.rinovyx_deposit_ledger_events(
       event_id, tenant_id, order_id, event_type, idempotency_key,
       amount_minor_units, refund_reference, actor_type, actor_user_id, occurred_at
@@ -478,6 +481,7 @@ exports.up = pgm => pgm.sql(`
       'manual_deposit_refund_recorded', clock_timestamp()
     );
 
+    PERFORM set_config('app.tenant_id', COALESCE(previous_tenant_context, ''), true);
     RETURN jsonb_build_object('kind', 'recorded', 'currencyCode', target_currency,
                               'amountMinorUnits', expected_amount::text);
   END;
