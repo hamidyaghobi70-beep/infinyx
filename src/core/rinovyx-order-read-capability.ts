@@ -23,6 +23,7 @@ export interface RinovyxOrderRecord {
   readonly notes: string | null;
   readonly confirmed_at: Date | string | null;
   readonly seller_delivery_due_at?: Date | string | null;
+  readonly seller_delivery_deadline_extension_status?: "pending" | "accepted" | "expired" | null;
   readonly fulfilled_at: Date | string | null;
   readonly buyer_received_at?: Date | string | null;
   readonly payment_receipt_recorded?: boolean;
@@ -125,13 +126,28 @@ export function createRinovyxOrderReadCapability(): {
                 orders.currency_minor_unit_exponent, orders.subtotal_minor_units::text,
                 financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
                 orders.notes, orders.confirmed_at,
-                (SELECT event.occurred_at + interval '72 hours'
-                   FROM public.rinovyx_deposit_ledger_events event
-                  WHERE event.tenant_id = orders.tenant_id
-                    AND event.order_id = orders.order_id
-                    AND event.event_type = 'deposit_verified'
-                  ORDER BY event.occurred_at, event.event_id
-                  LIMIT 1) AS seller_delivery_due_at,
+                COALESCE(
+                  (SELECT extension.proposed_deadline_at
+                     FROM public.rinovyx_delivery_deadline_extension_requests extension
+                    WHERE extension.tenant_id = orders.tenant_id
+                      AND extension.order_id = orders.order_id
+                      AND extension.status = 'accepted'
+                    ORDER BY extension.buyer_accepted_at DESC, extension.request_id DESC
+                    LIMIT 1),
+                  (SELECT event.occurred_at + interval '72 hours'
+                     FROM public.rinovyx_deposit_ledger_events event
+                    WHERE event.tenant_id = orders.tenant_id
+                      AND event.order_id = orders.order_id
+                      AND event.event_type = 'deposit_verified'
+                    ORDER BY event.occurred_at, event.event_id
+                    LIMIT 1)
+                 ) AS seller_delivery_due_at,
+                (SELECT CASE WHEN extension.status = 'pending' AND extension.expires_at <= clock_timestamp()
+                             THEN 'expired' ELSE extension.status END
+                   FROM public.rinovyx_delivery_deadline_extension_requests extension
+                  WHERE extension.tenant_id = orders.tenant_id AND extension.order_id = orders.order_id
+                  ORDER BY extension.requested_at DESC, extension.request_id DESC LIMIT 1)
+                  AS seller_delivery_deadline_extension_status,
                 orders.fulfilled_at, orders.buyer_received_at,
                 EXISTS (SELECT 1 FROM public.rinovyx_order_payment_receipts payment_receipt
                          WHERE payment_receipt.tenant_id = orders.tenant_id
@@ -183,13 +199,28 @@ export function createRinovyxOrderReadCapability(): {
                 orders.subtotal_minor_units::text,
                 financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
                 orders.notes, orders.confirmed_at,
-                (SELECT event.occurred_at + interval '72 hours'
-                   FROM public.rinovyx_deposit_ledger_events event
-                  WHERE event.tenant_id = orders.tenant_id
-                    AND event.order_id = orders.order_id
-                    AND event.event_type = 'deposit_verified'
-                  ORDER BY event.occurred_at, event.event_id
-                  LIMIT 1) AS seller_delivery_due_at,
+                COALESCE(
+                  (SELECT extension.proposed_deadline_at
+                     FROM public.rinovyx_delivery_deadline_extension_requests extension
+                    WHERE extension.tenant_id = orders.tenant_id
+                      AND extension.order_id = orders.order_id
+                      AND extension.status = 'accepted'
+                    ORDER BY extension.buyer_accepted_at DESC, extension.request_id DESC
+                    LIMIT 1),
+                  (SELECT event.occurred_at + interval '72 hours'
+                     FROM public.rinovyx_deposit_ledger_events event
+                    WHERE event.tenant_id = orders.tenant_id
+                      AND event.order_id = orders.order_id
+                      AND event.event_type = 'deposit_verified'
+                    ORDER BY event.occurred_at, event.event_id
+                    LIMIT 1)
+                 ) AS seller_delivery_due_at,
+                (SELECT CASE WHEN extension.status = 'pending' AND extension.expires_at <= clock_timestamp()
+                             THEN 'expired' ELSE extension.status END
+                   FROM public.rinovyx_delivery_deadline_extension_requests extension
+                  WHERE extension.tenant_id = orders.tenant_id AND extension.order_id = orders.order_id
+                  ORDER BY extension.requested_at DESC, extension.request_id DESC LIMIT 1)
+                  AS seller_delivery_deadline_extension_status,
                 orders.fulfilled_at, orders.buyer_received_at,
                 EXISTS (SELECT 1 FROM public.rinovyx_order_payment_receipts payment_receipt
                          WHERE payment_receipt.tenant_id = orders.tenant_id

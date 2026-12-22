@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { Script } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import type { Pool } from "pg";
@@ -209,6 +210,12 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("/api/public/storefront/deposit-quote");
     expect(response.text).toContain('id="deposit-quote"');
     expect(response.text).toContain('id="delivery-response-panel"');
+    expect(response.text).toContain('id="deadline-extension-panel"');
+    expect(response.text).toContain('id="deadline-extension-accept-action"');
+    const inlineScripts = [...response.text.matchAll(/<script>([\s\S]*?)<\/script>/gu)];
+    expect(inlineScripts.length).toBeGreaterThan(0);
+    for (const script of inlineScripts) expect(() => new Script(script[1] ?? "")).not.toThrow();
+    expect(response.text).toContain('/api/public/storefront/orders/deadline-extension/accept');
     const checkoutStart = response.text.indexOf('id="checkout-section"');
     const checkoutEnd = response.text.indexOf("</section>", checkoutStart);
     const deliveryPanelStart = response.text.indexOf('id="delivery-response-panel"');
@@ -1128,6 +1135,41 @@ describe("RINOVYX public storefront host routing", () => {
       [createHash("sha256").update(token, "utf8").digest(), "object_delivery", "buyer-response-key-0001"]
     );
     expect(JSON.stringify(query.mock.calls)).not.toContain(token);
+  });
+
+  it("accepts a buyer deadline extension using only the hashed delivery token", async () => {
+    const token = "b".repeat(64);
+    const requestId = "00000000-0000-4000-8000-000000000050";
+    const query = vi.fn().mockResolvedValue({
+      rows: [{ result: { status: "accepted", requestId, replayed: false, proposedDeadlineAt: "2026-12-24T20:00:00.000Z" } }]
+    });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .post("/api/public/storefront/orders/deadline-extension/accept")
+      .send({ token, requestId, idempotencyKey: "buyer-extension-key-0001" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe("accepted");
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_accept_seller_delivery_deadline_extension($1::bytea,$2::uuid,$3::text) AS result",
+      [createHash("sha256").update(token, "utf8").digest(), requestId, "buyer-extension-key-0001"]
+    );
+    expect(JSON.stringify(query.mock.calls)).not.toContain(token);
+  });
+
+  it("rejects malformed buyer deadline extension acceptance without database access", async () => {
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders/deadline-extension/accept")
+      .send({ token: "short", requestId: "not-a-uuid", idempotencyKey: "short" });
+    expect(response.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
   });
 
   it("returns a retryable unavailable response when buyer delivery persistence fails", async () => {

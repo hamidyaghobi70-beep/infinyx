@@ -23,6 +23,9 @@ function createFulfillmentPool() {
       if (sql.includes("rinovyx_record_delivery_notice")) {
         return { rows: [{ result: { status: "awaiting_buyer", replayed: false, deadlineAt: "2026-12-20T20:00:00.000Z" } }], rowCount: 1 };
       }
+      if (sql.includes("rinovyx_request_seller_delivery_deadline_extension")) {
+        return { rows: [{ result: { status: "pending", requestId: "00000000-0000-4000-8000-000000000060", proposedDeadlineAt: "2026-12-24T20:00:00.000Z", expiresAt: "2026-12-23T20:00:00.000Z", replayed: false } }], rowCount: 1 };
+      }
       if (sql.includes("FROM orders") && sql.includes("FOR UPDATE")) {
         return { rows: [{ status: state.orderStatus, fulfillment_status: state.fulfillmentStatus }], rowCount: 1 };
       }
@@ -248,6 +251,37 @@ describe("RINOVYX seller fulfilment API", () => {
     expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
     expect(calls.some(call => call.sql.includes("rinovyx_record_delivery_notice"))).toBe(false);
     expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
+  it("records a seller-proposed delivery extension inside the authorized tenant transaction", async () => {
+    const { pool, calls } = createFulfillmentPool();
+    const orderId = "00000000-0000-4000-8000-000000000050";
+    const app = await authenticatedApp(pool);
+    const response = await request(app)
+      .post("/store/orders/" + orderId + "/delivery-deadline-extension")
+      .query({ tenantId: "tenant-a" })
+      .send({
+        extensionHours: 24,
+        reason: "Carrier pickup was delayed",
+        idempotencyKey: "delivery-extension-key-0001"
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.status).toBe("pending");
+    expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("rinovyx_request_seller_delivery_deadline_extension"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
+  it("rejects malformed delivery extension requests before database access", async () => {
+    const app = await authenticatedApp();
+    const url = "/store/orders/00000000-0000-4000-8000-000000000050/delivery-deadline-extension";
+    const malformed = await request(app).post(url).query({ tenantId: "tenant-a" })
+      .send({ extensionHours: 73, reason: "short", idempotencyKey: "short" });
+    const extra = await request(app).post(url).query({ tenantId: "tenant-a" })
+      .send({ extensionHours: 12, reason: "A valid reason here", idempotencyKey: "delivery-extension-key-0002", buyerAccepted: true });
+    expect(malformed.status).toBe(400);
+    expect(extra.status).toBe(400);
   });
 
   it("maps an already-recorded delivery notice to a recoverable conflict", async () => {

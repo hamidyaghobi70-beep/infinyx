@@ -117,3 +117,15 @@ The engineer should be able to answer, from this repository alone:
 The detailed rule in docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md is controlling: after a valid seller delivery notice, the buyer has two hours to confirm satisfaction or object. Satisfaction releases the refundable 7% deposit and recognizes the same amount as RINOVYX's 7% commission. No buyer response by the server deadline has the same ordinary settlement effect, but is not proof of receipt and does not waive statutory rights. A timely objection holds settlement. The seller receives 93% directly from the buyer and remains responsible for goods and seller-side remedies; RINOVYX does not hold or refund that 93%. A later genuine complaint/return is separate from the operational two-hour window and any legally required platform-deposit reversal uses the linked immutable accounting path. Partial refunds remain blocked.
 
 Migration 149's orphan-evidence queue is a storage lifecycle control only; it does not initiate, approve or execute any financial refund.
+
+
+## Delivery deadline extension — implementation status (2026-12-23)
+
+- Migration 150 adds a durable, tenant-scoped, append-only-audited seller deadline-extension request workflow.
+- A seller's authenticated request is the seller's recorded assent; the request does not alter the 72-hour deadline until the buyer explicitly accepts using the order-bound delivery token.
+- A request expires at the currently effective deadline. Silence is not acceptance; the existing deadline remains effective.
+- Each extension is limited to 1–72 hours, with a cumulative cap of 72 hours beyond the original verified-deposit deadline.
+- The seller UI can submit a request; the buyer order-status panel displays and accepts a pending request.
+- Seller breach scoring and buyer-visible status use only buyer-accepted extensions. Pending or expired requests never extend the deadline.
+- API and migration contract tests have been added. Exact-head CI and a PostgreSQL end-to-end integration test are still required before treating this workflow as pilot-accepted.
+- This change does not enable public payment, money movement, production deployment, or a seller-breach scan outside its existing explicit configuration gate.

@@ -246,6 +246,18 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).toContain("currencyCode: store.currencyCode");
   });
 
+  it("offers a seller-side mutual-consent delivery deadline extension action", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('label:"درخواست تمدید مهلت تحویل"');
+    expect(page.text).toContain('/delivery-deadline-extension?tenantId=');
+    expect(page.text).toContain('extensionHours:extensionHours');
+    expect(page.text).toContain("فقط پس از پذیرش خریدار اعمال می‌شود");
+    expect(page.text).toContain('item.deliveryDeadlineExtensionStatus!=="pending"');
+    expect(page.text).toContain("درخواست تمدید در انتظار پاسخ خریدار");
+    expect(page.text).toContain("درخواست تمدید در انتظار پاسخ خریدار وجود دارد");
+  });
+
   it("connects dispatched storefront orders to the persisted two-hour buyer delivery workflow", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);

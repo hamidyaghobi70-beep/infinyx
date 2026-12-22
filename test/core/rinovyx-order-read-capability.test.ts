@@ -142,6 +142,9 @@ describe("RINOVYX Core order-read capability", () => {
     expect(orderQuery?.sql).toContain("rinovyx_order_payment_receipts");
     expect(orderQuery?.sql).toContain("event.event_type = 'deposit_verified'");
     expect(orderQuery?.sql).toContain("AS seller_delivery_due_at");
+    expect(orderQuery?.sql).toContain("rinovyx_delivery_deadline_extension_requests");
+    expect(orderQuery?.sql).toContain("extension.status = 'accepted'");
+    expect(orderQuery?.sql).toContain("seller_delivery_deadline_extension_status");
     expect(orderQuery?.sql).toContain("orders.order_origin IS DISTINCT FROM 'storefront'");
     expect(itemQuery?.values).toEqual(["tenant-a", orderId]);
     expect(db.calls.some(call => /buyer_contact|ciphertext/i.test(call.sql))).toBe(false);
@@ -171,6 +174,9 @@ describe("RINOVYX Core order-read capability", () => {
     expect(query?.values).toEqual(["tenant-a", "confirmed"]);
     expect(query?.sql).toContain("event.event_type = 'deposit_verified'");
     expect(query?.sql).toContain("AS seller_delivery_due_at");
+    expect(query?.sql).toContain("rinovyx_delivery_deadline_extension_requests");
+    expect(query?.sql).toContain("extension.status = 'accepted'");
+    expect(query?.sql).toContain("seller_delivery_deadline_extension_status");
     expect(query?.sql).toContain("orders.order_origin IS DISTINCT FROM 'storefront'");
     expect(query?.sql).toContain("ORDER BY orders.created_at DESC, orders.order_id DESC");
     expect(query?.sql).toContain("LIMIT 100");

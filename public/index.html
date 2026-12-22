@@ -1144,6 +1144,38 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/fulfillment/advance?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","تغییر مرحله آماده‌سازی یا ارسال انجام نشد.","error");}
       }});
+      if(canUpdateOrders&&item.orderOrigin==="storefront"&&item.status==="confirmed"&&fulfillment!=="dispatched"&&fulfillment!=="completed"&&item.sellerDeliveryDueAt&&item.deliveryDeadlineExtensionStatus!=="pending")actions.push({label:"درخواست تمدید مهلت تحویل",run:async()=>{
+        const hoursInput=window.prompt("چند ساعت تمدید درخواست می‌کنی؟ (۱ تا ۷۲)","24");
+        if(hoursInput===null)return;
+        const extensionHours=Number(hoursInput.trim());
+        if(!Number.isSafeInteger(extensionHours)||extensionHours<1||extensionHours>72){
+          setFormStatus("order-status","مدت تمدید باید عددی بین ۱ تا ۷۲ ساعت باشد.","error");return;
+        }
+        const reason=window.prompt("دلیل درخواست تمدید را بنویس (حداقل ۱۲ نویسه):","");
+        if(reason===null)return;
+        if(reason.trim().length<12||reason.trim().length>500){
+          setFormStatus("order-status","دلیل تمدید باید بین ۱۲ تا ۵۰۰ نویسه باشد.","error");return;
+        }
+        try{
+          const result=await api("/store/orders/"+encodeURIComponent(item.orderId)+"/delivery-deadline-extension?tenantId="+encodeURIComponent(selectedTenantId),"POST",{
+            extensionHours:extensionHours,reason:reason.trim(),idempotencyKey:"delivery-extension:"+crypto.randomUUID()
+          });
+          await loadDashboard(selectedTenantId);
+          const proposed=typeof result.proposedDeadlineAt==="string"?new Date(result.proposedDeadlineAt):null;
+          setFormStatus("order-status",result.status==="accepted"
+            ?"تمدید مهلت قبلاً با موافقت خریدار و فروشنده ثبت شده است."
+            :proposed&&!Number.isNaN(proposed.getTime())
+              ?"درخواست تمدید ثبت شد. مهلت پیشنهادی "+proposed.toLocaleString("fa-IR")+" است و فقط پس از پذیرش خریدار اعمال می‌شود."
+              :"درخواست تمدید ثبت شد و تا پذیرش خریدار، مهلت قبلی معتبر است.","success");
+        }catch(error){
+          const message=error&&error.message==="deadline_extension_pending_request_exists"
+            ?"برای این سفارش یک درخواست تمدید در انتظار پاسخ خریدار وجود دارد."
+            :error&&error.message==="deadline_extension_deadline_elapsed"
+              ?"مهلت فعلی گذشته است و دیگر نمی‌توان درخواست تمدید ثبت کرد."
+              :"درخواست تمدید ثبت نشد؛ وضعیت سفارش و دسترسی را بررسی کنید.";
+          setFormStatus("order-status",message,"error");
+        }
+      }});
       if(canUpdateOrders&&item.orderOrigin==="storefront"&&fulfillment==="dispatched")actions.push({label:"اعلام تحویل به خریدار",run:async()=>{
         try{
           const result=await api("/store/orders/"+encodeURIComponent(item.orderId)+"/delivery-notice?tenantId="+encodeURIComponent(selectedTenantId),"POST",{idempotencyKey:"delivery-notice:"+crypto.randomUUID()});
@@ -1165,7 +1197,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/cancel?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","لغو سفارش انجام نشد.","error");}
       }});
-      makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+" · مرحله ارسال: "+({not_started:"شروع نشده",preparing:"در حال آماده‌سازی",dispatched:"ارسال شده؛ منتظر اعلام تحویل و تأیید خریدار",completed:"تحویل تکمیل شده"}[fulfillment]||fulfillment)+(item.orderOrigin==="storefront"?" · مهلت تحویل تا: "+(item.sellerDeliveryDueAt?new Date(item.sellerDeliveryDueAt).toLocaleString("fa-IR"):"در انتظار تأیید سفارش"):""),actions);
+      makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+" · مرحله ارسال: "+({not_started:"شروع نشده",preparing:"در حال آماده‌سازی",dispatched:"ارسال شده؛ منتظر اعلام تحویل و تأیید خریدار",completed:"تحویل تکمیل شده"}[fulfillment]||fulfillment)+(item.orderOrigin==="storefront"?" · مهلت تحویل تا: "+(item.sellerDeliveryDueAt?new Date(item.sellerDeliveryDueAt).toLocaleString("fa-IR"):"در انتظار تأیید سفارش")+(item.deliveryDeadlineExtensionStatus==="pending"?" · درخواست تمدید در انتظار پاسخ خریدار":""):""),actions);
     });
     const policyRates=$("commission-policy-rates");policyRates.textContent="";
     const categoryNames={apparel_bags_shoes:"پوشاک، کیف و کفش",jewelry_accessories:"زیورآلات و اکسسوری",home_kitchen_decor:"خانه، آشپزخانه و دکوراسیون",handicrafts_art:"صنایع‌دستی و محصولات هنری",beauty_personal_care:"زیبایی و مراقبت شخصی",food_grocery:"خوراکی و محصولات غذایی",toys_children:"کودک، اسباب‌بازی و سرگرمی",books_stationery:"کتاب، نوشت‌افزار و لوازم تحریر"};

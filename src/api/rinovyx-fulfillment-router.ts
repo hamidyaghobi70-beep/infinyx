@@ -164,5 +164,63 @@ export function createRinovyxFulfillmentRouter(
     }).catch(error => fail(response, error));
   });
 
+
+  router.post("/store/orders/:orderId/delivery-deadline-extension", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const selectedTenant = tenantId(request, response);
+    if (!selectedTenant) return;
+    const orderId = request.params.orderId;
+    if (typeof orderId !== "string" || !UUID.test(orderId)) {
+      response.status(400).json({ error: "invalid_order_id" }); return;
+    }
+    const body: unknown = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        Object.keys(body).some(key => !["extensionHours", "reason", "idempotencyKey"].includes(key))) {
+      response.status(400).json({ error: "invalid_deadline_extension_fields" }); return;
+    }
+    const value = body as Record<string, unknown>;
+    if (!Number.isSafeInteger(value.extensionHours) || (value.extensionHours as number) < 1 ||
+        (value.extensionHours as number) > 72 ||
+        typeof value.reason !== "string" || value.reason !== value.reason.trim() ||
+        value.reason.length < 12 || value.reason.length > 500 || CONTROL.test(value.reason) ||
+        typeof value.idempotencyKey !== "string" ||
+        !/^[A-Za-z0-9._:-]{16,96}$/u.test(value.idempotencyKey)) {
+      response.status(400).json({ error: "invalid_deadline_extension_request" }); return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId: selectedTenant, resourceTenantId: selectedTenant,
+      permission: "order.update", audit: { sink: auditSink, correlationId },
+      execute: async tx => {
+        const rows = await tx.query<{ result: {
+          status?: string; requestId?: string; baseDeadlineAt?: string;
+          proposedDeadlineAt?: string; expiresAt?: string; replayed?: boolean;
+        } }>(
+          "SELECT public.rinovyx_request_seller_delivery_deadline_extension($1::uuid,$2::integer,$3::text,$4::text) AS result",
+          [orderId, value.extensionHours, value.reason, value.idempotencyKey]
+        );
+        const outcome = rows[0]?.result;
+        if (outcome?.status === "pending") {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action", outcome: "succeeded", correlationId,
+            actorUserId: principal.userId, tenantId: selectedTenant,
+            resourceType: "order.delivery_deadline_extension",
+            resourceId: outcome.requestId ?? orderId
+          }, tx);
+        }
+        return outcome ?? { status: "unavailable" };
+      }
+    }).then(result => {
+      if (result.status === "pending" || result.status === "accepted") response.status(result.replayed ? 200 : 201).json(result);
+      else if (result.status === "unauthorized") response.status(403).json({ error: "deadline_extension_not_authorized" });
+      else if (result.status === "not_found") response.status(404).json({ error: "order_not_found" });
+      else if (["not_extendable", "deposit_not_verified", "deadline_elapsed",
+                "pending_request_exists", "extension_cap_exceeded", "expired"].includes(String(result.status))) {
+        response.status(409).json({ error: "deadline_extension_" + result.status });
+      } else response.status(503).json({ error: "deadline_extension_unavailable" });
+    }).catch(error => fail(response, error));
+  });
+
   return router;
 }
