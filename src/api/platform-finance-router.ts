@@ -118,7 +118,7 @@ function stableRefundOperationId(...parts: readonly string[]): string {
 function headerValue(request: Request, name: string, maxLength: number, pattern: RegExp): string | null {
   const value = request.get(name);
   if (typeof value !== "string" || value.length < 1 || value.length > maxLength ||
-      !pattern.test(value) || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(value)) return null;
+      !pattern.test(value) || /[\x00-\x1F\x7F-\x9F]/u.test(value)) return null;
   return value;
 }
 
@@ -420,7 +420,7 @@ export function createPlatformFinanceRouter(
       /^[A-Za-z0-9._:-]{32,128}$/u.test(body.buyerConfirmationRef) ? body.buyerConfirmationRef : null;
     const confirmationReason = typeof body.confirmationReason === "string" &&
       body.confirmationReason.trim().length >= 8 && body.confirmationReason.length <= 500 &&
-      !/[\\u0000-\\u001f\\u007f-\\u009f]/u.test(body.confirmationReason)
+      !/[\x00-\x1F\x7F-\x9F]/u.test(body.confirmationReason)
       ? body.confirmationReason.trim() : null;
     const idempotencyKey = typeof body.idempotencyKey === "string" &&
       /^[A-Za-z0-9._:-]{32,128}$/u.test(body.idempotencyKey) ? body.idempotencyKey : null;
@@ -495,7 +495,7 @@ export function createPlatformFinanceRouter(
       const bankSettledAt = headerValue(request, "x-rinovyx-bank-settled-at", 40, /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/u);
       const beneficiaryAccountRef = headerValue(request, "x-rinovyx-beneficiary-account-ref", 128, /^(?:masked|bankref):[A-Za-z0-9._-]{4,96}$/u);
       const transferReference = headerValue(request, "x-rinovyx-transfer-reference", 128, /^[A-Za-z0-9._:-]{4,128}$/u);
-      const reviewReason = headerValue(request, "x-rinovyx-review-reason", 500, /^[^\\u0000-\\u001f\\u007f-\\u009f]{8,500}$/u);
+      const reviewReason = headerValue(request, "x-rinovyx-review-reason", 500, /^[^\x00-\x1F\x7F-\x9F]{8,500}$/u);
       const idempotencyKey = headerValue(request, "idempotency-key", 128, /^[A-Za-z0-9._:-]{32,128}$/u);
       const amount = headerValue(request, "x-rinovyx-refund-amount-minor-units", 19, /^[1-9][0-9]{0,18}$/u);
       const currency = headerValue(request, "x-rinovyx-currency-code", 3, /^[A-Z]{3}$/u);
