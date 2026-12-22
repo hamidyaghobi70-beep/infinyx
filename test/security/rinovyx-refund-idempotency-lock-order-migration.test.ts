@@ -21,7 +21,7 @@ describe("RINOVYX refund idempotency lock-order migration 139", () => {
   });
 
   it("preserves the privileged owner and execute-only application grant", () => {
-    expect(migration).toContain("OWNER TO infinyx_platform_finance_executor");
+    expect(migration).toContain("OWNER TO infinyx_platform_refund_order_executor");
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.platform_complete_manual_refund");
     expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.platform_complete_manual_refund");
     expect(migration).toContain("forward-only");
