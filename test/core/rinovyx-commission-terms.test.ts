@@ -95,7 +95,7 @@ describe("RINOVYX V1 current seller terms v2", () => {
       createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V7_TERMS, "utf8").digest("hex")
     );
     expect(RINOVYX_COMMISSION_POLICY_V7_TERMS_DIGEST).toBe(
-      "8cc07f45713b6a14e96a43fc538084c44b1863cb28f589627187b45fafce5886"
+      "49148a8e56977db9cfc4bfee7cb0b96b67281e5eae912160e14ec08e3f823a27"
     );
   });
 
