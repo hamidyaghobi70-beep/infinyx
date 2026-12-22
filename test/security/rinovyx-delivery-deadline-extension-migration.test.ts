@@ -18,7 +18,7 @@ describe("RINOVYX mutually accepted seller delivery deadline extensions", () => 
   });
 
   it("requires a verified deposit, eligible seller membership, and a live order", () => {
-    expect(migration).toContain("membership.role IN ('owner','admin','manager')");
+    expect(migration).toContain("membership.role IN ('owner','admin','manager','editor')");
     expect(migration).toContain("event_type = 'deposit_verified'");
     expect(migration).toContain("order_row.status <> 'confirmed'");
     expect(migration).toContain("order_row.fulfillment_status IN ('dispatched','completed')");

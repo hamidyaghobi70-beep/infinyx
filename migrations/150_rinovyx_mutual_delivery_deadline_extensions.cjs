@@ -134,7 +134,7 @@ exports.up = pgm => pgm.sql(`
        WHERE membership.tenant_id = tenant_key
          AND membership.internal_user_id = actor_key
          AND membership.status = 'active'
-         AND membership.role IN ('owner','admin','manager')
+         AND membership.role IN ('owner','admin','manager','editor')
     ) THEN
       RETURN jsonb_build_object('status','unauthorized');
     END IF;
