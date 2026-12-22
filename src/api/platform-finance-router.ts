@@ -617,7 +617,7 @@ export function createPlatformFinanceRouter(
                   [getAuthenticatedPrincipal(request)!.userId, evidenceReviewId,
                    expectedObjectKey, expectedSha256, bytes.length, contentType]
                 );
-                if (state.rows[0]?.state === "absent") {
+                if (state.rows[0]?.state === "absent" || state.rows[0]?.state === "unreferenced") {
                   const deleted = await deleteRinovyxRefundEvidence(expectedObjectKey);
                   return { kind: "storage_unavailable", cleanupPending: !deleted };
                 }
