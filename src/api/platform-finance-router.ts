@@ -510,7 +510,7 @@ export function createPlatformFinanceRouter(
       pool, request, response, "platform.finance.refund.complete",
       async client => {
         const query = await client.query<{ result: {
-          objectKey: string; contentType: string; sizeBytes: number; sha256: string;
+          evidenceReviewId: string; objectKey: string; contentType: string; sizeBytes: number; sha256: string;
         } | null }>(
           "SELECT public.platform_read_manual_refund_evidence($1::uuid,$2::uuid,$3::text) AS result",
           [getAuthenticatedPrincipal(request)!.userId, orderId, refundReference]
@@ -529,6 +529,24 @@ export function createPlatformFinanceRouter(
       );
       if (!bytes) {
         response.status(503).json({ error: "private_refund_evidence_unavailable" });
+        return;
+      }
+      // Record a successful view only after storage readback and SHA-256
+      // verification have completed. Failed reads must not create view events.
+      const auditRecorded = await withPlatformTransaction(
+        pool, request, response, "platform.finance.refund.complete",
+        async client => {
+          const audit = await client.query<{ recorded: boolean }>(
+            "SELECT public.platform_record_manual_refund_evidence_viewed($1::uuid,$2::uuid) AS recorded",
+            [getAuthenticatedPrincipal(request)!.userId, evidence.evidenceReviewId]
+          );
+          return audit.rows[0]?.recorded === true;
+        },
+        mfaPolicy,
+        now
+      );
+      if (auditRecorded !== true) {
+        if (!response.headersSent) response.status(503).json({ error: "refund_evidence_view_audit_unavailable" });
         return;
       }
       response.set({
