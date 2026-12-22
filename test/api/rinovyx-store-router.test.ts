@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js";
 import type { RinovyxSellerStoreCapabilityPort } from "../../src/core/rinovyx-seller-store-capability.js";
 import { createTestPrincipal } from "../security/test-principal.js";
+import { decryptBuyerContactField } from "../../src/security/rinovyx-buyer-contact-encryption.js";
 
 const unusedPool = {
   connect: async () => { throw new Error("Database must not be accessed."); },
@@ -174,10 +175,14 @@ describe("RINOVYX Store API boundary", () => {
     const sellerStoreCapability = {
       updateProfile: vi.fn(async (_transaction: unknown, _principal: unknown, updates: unknown) => {
         order.push("core-profile-updated");
-        expect(updates).toEqual([
+        expect(updates).toEqual(expect.arrayContaining([
           { field: "name", value: "Updated Pilot Store" },
           { field: "businessCity", value: "Tehran" }
-        ]);
+        ]));
+        const addressUpdate = (updates as Array<{ field: string; value: string | null }>)
+          .find(update => update.field === "businessDeliveryAddressCiphertext");
+        expect(addressUpdate?.value).toMatch(/^v1\\./u);
+        expect(decryptBuyerContactField(addressUpdate!.value, "address")).toBe("تهران، خیابان نمونه، پلاک ۱۲");
         return true;
       }),
       readStorefront: vi.fn(async () => ({
@@ -205,7 +210,9 @@ describe("RINOVYX Store API boundary", () => {
       userId: "00000000-0000-4000-8000-000000000001"
     });
     const previousDomain = process.env.RINOVYX_BASE_DOMAIN;
+    const previousContactKey = process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = Buffer.alloc(32, 0x5a).toString("base64");
     try {
       const app = express();
       app.use((_request, response, next) => {
@@ -216,7 +223,7 @@ describe("RINOVYX Store API boundary", () => {
       app.use(createRinovyxStoreRouter(pool as never, sellerStoreCapability));
 
       const profile = await request(app).patch("/store/profile")
-        .query({ tenantId: "tenant-a" }).send({ name: "Updated Pilot Store", businessCity: "Tehran" });
+        .query({ tenantId: "tenant-a" }).send({ name: "Updated Pilot Store", businessCity: "Tehran", businessDeliveryAddress: "تهران، خیابان نمونه، پلاک ۱۲" });
       const readStorefront = await request(app).get("/store/storefront")
         .query({ tenantId: "tenant-a" });
       const configureStorefront = await request(app).patch("/store/storefront")
@@ -242,6 +249,8 @@ describe("RINOVYX Store API boundary", () => {
     } finally {
       if (previousDomain === undefined) delete process.env.RINOVYX_BASE_DOMAIN;
       else process.env.RINOVYX_BASE_DOMAIN = previousDomain;
+      if (previousContactKey === undefined) delete process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
+      else process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = previousContactKey;
     }
   });
 
