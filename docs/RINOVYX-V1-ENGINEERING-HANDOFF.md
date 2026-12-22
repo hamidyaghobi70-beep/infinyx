@@ -80,14 +80,17 @@ Never commit credentials, private keys, bank secrets, OTPs, personal identity da
 ## 6. Current handoff snapshot — 2026-12-23
 
 - Active candidate: PR #365, branch `integration/rinovyx-v1-staged-finance-20261222`.
-- PR is open and Draft; it is not merged.
-- At the reviewed commit, Browser E2E workflow completed successfully.
-- At the same snapshot, `CI` and `Core Engine v1` were queued. Do not report the complete CI suite as green.
-- The PR description records earlier validation on prior SHAs; those results must not be attributed to the current head without exact-head reruns.
+- PR is open, Draft, and not merged. Latest metadata review: 377 commits and 115 changed files.
+- Exact head at this review: `b3badb3bd90b787d397ea204a41ae7f6e060d23b`. Treat this SHA as a snapshot only; refresh it before starting work.
+- GitHub Actions for this exact head (pull_request event), checked during this handoff:
+  - `CI`: queued.
+  - `Core Engine v1`: queued.
+  - `RINOVYX Browser E2E`: in progress.
+- Therefore, no complete green CI result is established for this exact head. Earlier successful runs on other SHAs must not be attributed to it.
 - Known pre-pilot work listed by the PR includes deadline-extension workflow with dual acceptance, versioned seller-terms acceptance after identity/phone verification, shipping-cost and delivery-evidence consistency across UI/API/contracts, end-to-end and PostgreSQL/RLS coverage for order/deposit/contact/delivery/objection/refund/retry, legal/tax/accounting and bank-account review, private staging, and investigation of the external Cloudflare Workers Builds failure.
 - The refund-evidence review also identified two focused issues to resolve or explicitly disposition: the audit event can be recorded before the private object read succeeds; and reconciliation does not consistently persist/retry a failed orphan-object deletion. Review the current code and tests before changing either path.
 
-This snapshot is historical evidence for the handoff date. Always refresh PR and workflow status before making a release decision.
+This snapshot records the exact head and workflow state observed during handoff preparation. Refresh both before making a release decision.
 
 ## 7. First tasks for the incoming engineer
 
