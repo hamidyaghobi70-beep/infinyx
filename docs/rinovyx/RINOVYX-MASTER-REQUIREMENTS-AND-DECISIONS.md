@@ -3,8 +3,8 @@
 > مرجع مادر محصول، کسب‌وکار، معماری، امنیت، عملیات و تحویل RINOVYX  
 > آخرین بازبینی: 2026-12-20  
 > مخزن مرجع: `hamidyaghobi70-beep/infinyx`  
-> شاخه کاری: `fix/rinovyx-v1-founder-decisions-20261220`  
-> PR کاری: [#337](https://github.com/hamidyaghobi70-beep/infinyx/pull/337) — Draft؛ ادغام‌نشده  
+> PR تصمیم‌های بنیان‌گذار: [#337](https://github.com/hamidyaghobi70-beep/infinyx/pull/337) — سابقه تصمیم‌ها؛ مرجع فعال یکپارچه‌سازی کد نیست.  
+> شاخه و PR فعال مهندسی: `integration/rinovyx-v1-staged-finance-20261222` / [#365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) — باز، Draft، ادغام‌نشده در زمان آخرین بازبینی  
 > رجیستر قطعی: `docs/audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md`
 
 این سند برای جلوگیری از پراکندگی تصمیم‌ها و جاافتادن الزامات تهیه شده است. این سند مرجع تجمیعی است، نه ادعای تکمیل همه قابلیت‌ها. وضعیت هر مورد باید با یکی از برچسب‌های زیر خوانده شود:
