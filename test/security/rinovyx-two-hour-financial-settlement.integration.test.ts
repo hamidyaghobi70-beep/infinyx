@@ -63,6 +63,14 @@ describe("RINOVYX immediate buyer-deposit migration", () => {
     );
     expect(migration).toContain("'rinovyx-buyer-deposit-immediate-revenue-v1'");
     expect(migration).toContain("'322047a9aa94a331719a53303f8d4526500df899ddbb7e8d69c65a81cefdfdcc'");
+    expect(migration).toContain("rinovyx-buyer-deposit-immediate-revenue-v1', 'apparel_bags_shoes', 700");
+    expect(migration).toContain("rinovyx-buyer-deposit-immediate-revenue-v1', 'jewelry_accessories', 700");
+    expect(migration).toContain("rinovyx-buyer-deposit-immediate-revenue-v1', 'home_kitchen_decor', 700");
+    expect(migration).toContain("rinovyx-buyer-deposit-immediate-revenue-v1', 'handicrafts_art', 700");
+    expect(migration).toContain("rinovyx-buyer-deposit-immediate-revenue-v1', 'beauty_personal_care', 700");
+    expect(migration).toContain("rinovyx-buyer-deposit-immediate-revenue-v1', 'food_grocery', 700");
+    expect(migration).toContain("rinovyx-buyer-deposit-immediate-revenue-v1', 'toys_children', 700");
+    expect(migration).toContain("rinovyx-buyer-deposit-immediate-revenue-v1', 'books_stationery', 700");
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_record_delivery_notice(uuid, text)");
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_submit_buyer_delivery_response(bytea, text, text)");
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(integer)");
