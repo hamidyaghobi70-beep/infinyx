@@ -62,44 +62,12 @@ exports.up = pgm => {
         PERFORM set_config('app.rinovyx_attribution_proof_digest', '', true);
       END IF;
       $new$;
-      original_order_insert text := $old$
-      -- Migration 100's BEFORE INSERT trigger records the buyer's explicit
-      -- shipping-details consent from this transaction-local ciphertext.
-      PERFORM set_config('app.rinovyx_buyer_address_ciphertext', buyer_address, true);
-
-      INSERT INTO public.orders
-        (order_id, tenant_id, customer_id, status, currency_code,
-         currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
-         order_origin, notes, buyer_terms_version, buyer_terms_accepted_at,
-         buyer_contact_shared_at)
-      VALUES
-        (order_identifier, store_row.id, customer_identifier, 'draft',
-         store_row.currency_code, store_row.currency_minor_unit_exponent,
-         order_subtotal::bigint, order_subtotal::bigint, 'storefront', buyer_notes,
-         buyer_terms_version, clock_timestamp(), NULL);
-      PERFORM set_config('app.rinovyx_buyer_address_ciphertext', '', true);
-      PERFORM set_config('app.rinovyx_attribution_proof_digest', '', true);
-      $old$;
-      replacement_order_insert text := $new$
-      -- Migration 100's BEFORE INSERT trigger records the buyer's explicit
-      -- shipping-details consent from this transaction-local ciphertext.
-      PERFORM set_config('app.rinovyx_buyer_address_ciphertext', buyer_address, true);
-      PERFORM set_config('app.rinovyx_order_intent_authorized', 'v1', true);
-
-      INSERT INTO public.orders
-        (order_id, tenant_id, customer_id, status, currency_code,
-         currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
-         order_origin, notes, buyer_terms_version, buyer_terms_accepted_at,
-         buyer_contact_shared_at)
-      VALUES
-        (order_identifier, store_row.id, customer_identifier, 'draft',
-         store_row.currency_code, store_row.currency_minor_unit_exponent,
-         order_subtotal::bigint, order_subtotal::bigint, 'storefront', buyer_notes,
-         buyer_terms_version, clock_timestamp(), NULL);
-      PERFORM set_config('app.rinovyx_order_intent_authorized', '', true);
-      PERFORM set_config('app.rinovyx_buyer_address_ciphertext', '', true);
-      PERFORM set_config('app.rinovyx_attribution_proof_digest', '', true);
-      $new$;
+      original_order_insert text := $old$INSERT INTO public.orders$old$;
+      replacement_order_insert text := $new$PERFORM set_config('app.rinovyx_order_intent_authorized', 'v1', true);
+      INSERT INTO public.orders$new$;
+      original_order_insert_end text := $old$buyer_terms_version, clock_timestamp(), NULL);$old$;
+      replacement_order_insert_end text := $new$buyer_terms_version, clock_timestamp(), NULL);
+      PERFORM set_config('app.rinovyx_order_intent_authorized', '', true);$new$;
     BEGIN
       SELECT pg_get_functiondef(
         'public.rinovyx_submit_encrypted_deposit_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure
@@ -113,11 +81,13 @@ exports.up = pgm => {
       IF position(original_proof_block IN function_definition) = 0 THEN
         RAISE EXCEPTION 'Expected original attribution proof block was not found';
       END IF;
-      IF position(original_order_insert IN function_definition) = 0 THEN
-        RAISE EXCEPTION 'Expected original order insert block was not found';
+      IF position(original_order_insert IN function_definition) = 0
+         OR position(original_order_insert_end IN function_definition) = 0 THEN
+        RAISE EXCEPTION 'Expected original order insert anchors were not found';
       END IF;
       function_definition := replace(function_definition, original_proof_block, replacement_proof_block);
       function_definition := replace(function_definition, original_order_insert, replacement_order_insert);
+      function_definition := replace(function_definition, original_order_insert_end, replacement_order_insert_end);
 
       EXECUTE function_definition;
     END;
@@ -180,52 +150,26 @@ exports.down = pgm => {
       END IF;
       PERFORM set_config('app.rinovyx_attribution_proof_digest', requested_attribution_proof_digest, true);
       $old$;
-      replacement_order_insert text := $new$
-      PERFORM set_config('app.rinovyx_buyer_address_ciphertext', buyer_address, true);
-      PERFORM set_config('app.rinovyx_order_intent_authorized', 'v1', true);
-
-      INSERT INTO public.orders
-        (order_id, tenant_id, customer_id, status, currency_code,
-         currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
-         order_origin, notes, buyer_terms_version, buyer_terms_accepted_at,
-         buyer_contact_shared_at)
-      VALUES
-        (order_identifier, store_row.id, customer_identifier, 'draft',
-         store_row.currency_code, store_row.currency_minor_unit_exponent,
-         order_subtotal::bigint, order_subtotal::bigint, 'storefront', buyer_notes,
-         buyer_terms_version, clock_timestamp(), NULL);
-      PERFORM set_config('app.rinovyx_order_intent_authorized', '', true);
-      PERFORM set_config('app.rinovyx_buyer_address_ciphertext', '', true);
-      PERFORM set_config('app.rinovyx_attribution_proof_digest', '', true);
-      $new$;
-      original_order_insert text := $old$
-      PERFORM set_config('app.rinovyx_buyer_address_ciphertext', buyer_address, true);
-
-      INSERT INTO public.orders
-        (order_id, tenant_id, customer_id, status, currency_code,
-         currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
-         order_origin, notes, buyer_terms_version, buyer_terms_accepted_at,
-         buyer_contact_shared_at)
-      VALUES
-        (order_identifier, store_row.id, customer_identifier, 'draft',
-         store_row.currency_code, store_row.currency_minor_unit_exponent,
-         order_subtotal::bigint, order_subtotal::bigint, 'storefront', buyer_notes,
-         buyer_terms_version, clock_timestamp(), NULL);
-      PERFORM set_config('app.rinovyx_buyer_address_ciphertext', '', true);
-      PERFORM set_config('app.rinovyx_attribution_proof_digest', '', true);
-      $old$;
+      replacement_order_insert text := $new$PERFORM set_config('app.rinovyx_order_intent_authorized', 'v1', true);
+      INSERT INTO public.orders$new$;
+      original_order_insert text := $old$INSERT INTO public.orders$old$;
+      replacement_order_insert_end text := $new$buyer_terms_version, clock_timestamp(), NULL);
+      PERFORM set_config('app.rinovyx_order_intent_authorized', '', true);$new$;
+      original_order_insert_end text := $old$buyer_terms_version, clock_timestamp(), NULL);$old$;
     BEGIN
       SELECT pg_get_functiondef(
         'public.rinovyx_submit_encrypted_deposit_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure
       ) INTO function_definition;
       IF position(relaxed_validation IN function_definition) = 0
          OR position(replacement_proof_block IN function_definition) = 0
-         OR position(replacement_order_insert IN function_definition) = 0 THEN
+         OR position(replacement_order_insert IN function_definition) = 0
+         OR position(replacement_order_insert_end IN function_definition) = 0 THEN
         RAISE EXCEPTION 'Migration 132 rollback preconditions were not met';
       END IF;
       function_definition := replace(function_definition, relaxed_validation, original_validation);
       function_definition := replace(function_definition, replacement_proof_block, original_proof_block);
       function_definition := replace(function_definition, replacement_order_insert, original_order_insert);
+      function_definition := replace(function_definition, replacement_order_insert_end, original_order_insert_end);
       EXECUTE function_definition;
     END;
     $migration$;
