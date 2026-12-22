@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import express, { Router, type Request, type Response as ExpressResponse, type RequestHandler, type ErrorRequestHandler } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
-import { decryptBuyerContactField, encryptBuyerContactField } from "../security/rinovyx-buyer-contact-encryption.js";
+import { BuyerContactEncryptionConfigurationError, decryptBuyerContactField, encryptBuyerContactField } from "../security/rinovyx-buyer-contact-encryption.js";
 import { recordRinovyxSellerActivity } from "../core/rinovyx-seller-activity-evidence.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import {
@@ -248,6 +248,10 @@ function readBody(request: Request): Record<string, unknown> | null {
 }
 
 function handleOperationError(response: ExpressResponse, error: unknown): void {
+  if (error instanceof BuyerContactEncryptionConfigurationError) {
+    response.status(503).json({ error: "seller_contact_encryption_unavailable" });
+    return;
+  }
   if (error instanceof RinovyxSellerStoreCapabilityUnavailableError) {
     response.status(503).json({ error: "seller_store_capability_unavailable" });
     return;
