@@ -353,6 +353,7 @@ describe("RINOVYX Order API boundary", () => {
       payable_total_minor_units: "125000",
       notes: null,
       confirmed_at: new Date("2026-12-16T08:00:00.000Z"),
+      seller_delivery_due_at: new Date("2026-12-19T08:00:00.000Z"),
       fulfilled_at: null,
       buyer_received_at: null,
       cancelled_at: null,
