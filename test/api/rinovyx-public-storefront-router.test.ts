@@ -249,6 +249,10 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("این متن پیش‌نویس، قرارداد یا تعهد نهایی فروشنده محسوب نمی‌شود");
     expect(response.text).not.toContain("نرخ ثابت رینوویکس: ۷٪.");
     expect(response.text).toContain("خرید این محصول");
+    expect(response.text).toContain("این بیعانه برای آماده‌سازی، بسته‌بندی و فرستادن سفارشت در نظر گرفته شده و تا زمان رسیدن سفارش به دستت، نزد ما به امانت می‌مونه.");
+    expect(response.text).toContain("دوستدار شما، RINOVYX");
+    expect(response.text).toContain('class="purchase-row"');
+    expect(response.text).toContain('class="deposit-note"');
     expect(response.text).toContain("تنظیمات حریم خصوصی");
     expect(response.text).toContain("موافقت با تحلیل بازدید");
     expect(response.text).toContain("عدم موافقت");
