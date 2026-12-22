@@ -71,27 +71,16 @@ The V1 commission basis is the product price stored in the immutable order snaps
 
 ## 4. V1 assistant scope — one marketing assistant only
 
-**Founder decision 2026-12-22: V1 includes only the product-marketing assistant (Rina).** The buyer assistant and seller assistant are deferred to V2. They are not V1 launch requirements and must not be exposed as active V1 capabilities. Keep the architecture modular for later addition, but do not implement or activate those two assistants in V1.
-
-### Seller assistant
-- Available only to the authenticated seller in that seller's tenant context.
-- Guides store, product, inventory, order and seller-panel workflows.
-- Can prepare changes, but sensitive changes require validated backend commands and explicit seller confirmation.
-- Cannot bypass tenant permissions, audit, business rules or financial controls.
-- **Current implementation boundary:** PR #337 currently exposes read-only seller store-profile/catalogue tools. Seller-side write commands, inventory mutations and order actions are not claimed as implemented; they require separately authorized backend commands, explicit seller confirmation and regression tests.
-
-### Buyer assistant
-- Available in the public marketplace.
-- Uses only published catalogue and other explicitly public information.
-- Helps buyers discover, understand and compare products and guide them through the purchase flow.
-- Must not expose private seller data, another buyer's information, internal notes or unverified order/payment/delivery states.
+**Founder decision 2026-12-22: V1 includes only the product-marketing assistant (Rina).** The buyer assistant and seller assistant are deferred to V2. They are not V1 launch requirements and must not be exposed as active V1 capabilities.
 
 ### Marketing assistant (Rina)
 - Helps sellers improve product titles/descriptions and prepare product-focused, share-ready marketing copy using verified catalogue information.
 - The seller's product and store remain visually and verbally primary; RINOVYX branding remains secondary.
 - No automatic social publishing, unsolicited promotional messaging, paid ads or autonomous campaign execution in V1.
+- Use a narrowly scoped marketing context and tool allowlist, tenant/privacy boundaries, usage quota, reservation, unknown-outcome handling and regression tests.
+- No assistant may approve payments, refunds, delivery, commission recognition or other financial state transitions.
 
-Rina must use a narrowly scoped marketing context and tool allowlist, tenant/privacy boundaries, usage quota and regression tests. Do not allocate V1 provider usage or product UI to the deferred buyer or seller assistants. No assistant may independently approve payments, refunds, commission recognition or other financial state transitions.
+Buyer and seller assistants are V2 scope. Keep architecture modular for later addition, but do not allocate V1 provider usage, UI entry points or launch acceptance requirements to them.
 
 ## 5. V1 implementation boundaries
 
