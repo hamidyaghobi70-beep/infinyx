@@ -397,6 +397,34 @@ export function createPlatformFinanceRouter(
 
 
 
+  router.get("/finance/refunds",(request:Request,response:Response):void=>{
+    const n=Number(request.query.limit??50),limit=Number.isInteger(n)?Math.min(100,Math.max(1,n)):50;
+    void withPlatformTransaction(pool,request,response,"platform.finance.refund.complete",async client=>{
+      const q=await client.query<{result:unknown}>(
+        "SELECT public.platform_list_manual_refunds($1::uuid,$2::integer) AS result",
+        [getAuthenticatedPrincipal(request)!.userId,limit]
+      );
+      return q.rows[0]?.result??[];
+    },mfaPolicy,now).then(refunds=>{if(refunds!==null)response.status(200).json({refunds})});
+  });
+  router.get("/finance/refunds/:orderId/:refundReference",(request:Request,response:Response):void=>{
+    const orderId=request.params.orderId,ref=request.params.refundReference;
+    if(typeof orderId!=="string"||!UUID.test(orderId)||typeof ref!=="string"||!/^[A-Za-z0-9._:-]{4,96}$/u.test(ref)){
+      response.status(400).json({error:"invalid_refund_reference"});return;
+    }
+    void withPlatformTransaction(pool,request,response,"platform.finance.refund.complete",async client=>{
+      const q=await client.query<{result:unknown}>(
+        "SELECT public.platform_get_manual_refund($1::uuid,$2::uuid,$3::text) AS result",
+        [getAuthenticatedPrincipal(request)!.userId,orderId,ref]
+      );
+      return {refund:q.rows[0]?.result??null};
+    },mfaPolicy,now).then(result=>{
+      if(result===null)return;
+      if(result.refund===null){response.status(404).json({error:"refund_not_found"});return}
+      response.status(200).json({refund:result.refund});
+    });
+  });
+
   router.post("/finance/refunds/:orderId/beneficiary", (request: Request, response: Response): void => {
     const orderId = request.params.orderId;
     const body = bodyObject(request);
