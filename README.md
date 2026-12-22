@@ -22,8 +22,7 @@ Read these references first for product, finance, category, assistant and fulfil
 6. [Master requirements and decisions](docs/rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md)
 7. [Official brand/logo standard](docs/rinovyx/RINOVYX-OFFICIAL-LOGO-STANDARD.md)
 8. [Historical integrated execution tracker](docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md) — dated 2026-12-13; use only as historical evidence.
-9. [Engineering handoff and current validation snapshot](docs/RINOVYX-V1-ENGINEERING-HANDOFF.md)
-10. [Active integration candidate PR #365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365)
+9. [Active integration candidate PR #365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365)
 
 When an older document conflicts with these current references, treat it as historical only. Do not revive superseded commission, service-fee, category, assistant or fulfilment rules. Preserve historical decision records and mark them clearly as superseded.
 
@@ -35,7 +34,6 @@ Open implementation blockers remain tracked in Issues #338–#340. Founder decis
 - Seller panel, store creation and basic storefront are free in V1; there is no mandatory seller subscription or paid plan in V1. Marketplace revenue is a flat **7% commission**.
 - Exactly eight top-level product categories are enabled; all use the same 7% rate.
 - Buyer pays a 7% refundable deposit to RINOVYX's designated account by manual transfer. The order remains pending until an authorized RINOVYX admin reviews and approves the transfer declaration. The deposit remains refundable until successful completion, then settles the seller's 7% commission; the remaining 93% is paid directly to the seller.
-- After the deposit is manually verified and the order is confirmed/visible to the seller, the seller has up to **72 hours** to deliver. Shipping method is flexible; any extension requires recorded agreement by both buyer and seller.
 - The seller must deliver within **72 hours** from server-verified deposit confirmation and order visibility in the seller panel. Any extension requires recorded agreement and confirmation by both buyer and seller.
 - After a valid seller delivery notice, the buyer has a separate **2-hour confirmation/objection window**. This does not replace or shorten the seller's 72-hour deadline. A seller notice alone is not proof of successful delivery. Statutory consumer rights remain separate.
 - Only the product-marketing assistant (Rina) is in V1. Buyer and seller assistants are deferred to V2.
