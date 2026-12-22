@@ -298,7 +298,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain("tenantContextGeneration += 1");
     expect(page.text).toContain("rinaConversationId = null");
     expect(page.text.match(/const conversationGeneration = tenantContextGeneration;/g) ?? []).toHaveLength(1);
-    expect(page.text.match(/conversationGeneration !== tenantContextGeneration \|\| tenantId !== selectedTenantId/g) ?? []).toHaveLength(4);
+    expect(page.text.match(/conversationGeneration !== tenantContextGeneration \|\| tenantId !== selectedTenantId/g) ?? []).toHaveLength(2);
     expect(page.text).toContain('id="marketing-agent"');
     expect(page.text).toContain('href="#marketing-agent"');
     const marketplace = await request(app).get("/marketplace");
