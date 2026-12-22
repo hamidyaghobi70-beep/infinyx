@@ -131,3 +131,18 @@ Historical migrations and immutable financial records must not be edited or dele
 - Any later introduction of a gateway, PSP, bank integration, bank feed, or automated payment/refund capability requires a new explicit founder decision and a separately reviewed release plan. It is not part of V1.
 
 **Implementation note:** Existing schema/events named deposit_verified may remain as the internal result of an authorized manual admin review; their semantics must be documented as *manually reviewed and approved*, not bank-observed or provider-verified. Remove or revise code/docs that require bank_transaction_id, bank_settled_at, or trusted bank actor semantics where those requirements incorrectly block this manual V1 workflow. Preserve immutable history; use reviewed forward migrations for schema changes.
+
+## 8. Founder override — simple immediate deposit release and seller-buyer agreement (2026-12-23)
+
+**This section is the controlling V1 deposit and transaction-participation decision. It supersedes Sections 3 and 7 wherever they conflict, and supersedes all earlier V1 drafts that require a two-hour buyer inspection/acceptance window, delayed deposit release, a 72-hour platform delivery deadline, or RINOVYX-managed ordinary returns/disputes.**
+
+- The buyer pays the deposit to RINOVYX as part of the purchase. Once the payment is received/approved through the V1 manual payment process, the deposit is immediately available to RINOVYX; there is no waiting period tied to delivery or a two-hour buyer response.
+- If the buyer and seller complete their transaction under their own agreement, the deposit remains with RINOVYX.
+- If the goods are actually returned to the seller and the seller confirms receipt of the returned goods, RINOVYX refunds the deposit to the buyer under its stated refund commitment.
+- The seller and buyer agree directly with each other on the transaction, product, delivery, timing, inspection, return and any other terms. Those terms may differ from one seller to another.
+- RINOVYX's role is to introduce the buyer and seller, provide the storefront/order platform and receive the deposit. RINOVYX does not set a universal delivery deadline, inspection window or ordinary return policy, and does not mediate ordinary disagreements between buyer and seller.
+- Do not describe the deposit as a seller commission, do not apply it to a seller commission, and do not charge a second seller commission under this deposit rule.
+- The deposit refund condition in this simple V1 model is confirmation by the seller that the goods have actually been returned to them. Do not add a mandatory two-hour inspection process, a platform-run product-quality investigation or a general dispute-resolution workflow.
+- Keep the existing V1 manual payment method: no payment gateway, PSP, bank API, bank feed, automated bank verification, automated payout or automated refund transfer. Record the refund decision and execution evidence; actual refund transfer remains manual in V1.
+- Historical migrations, financial records and old decision text must not be silently erased or rewritten. This dated founder override is the current rule; old two-hour/72-hour/commission-settlement text is historical and must not be implemented as the current V1 policy.
+- This documentation decision does not itself authorize a production migration, merge, release, deployment or live-money activation.
