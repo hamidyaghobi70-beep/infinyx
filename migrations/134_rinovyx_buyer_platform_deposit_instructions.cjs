@@ -60,9 +60,9 @@ exports.up = pgm => pgm.sql(`
       SELECT 1 FROM public.rinovyx_deposit_ledger_events
        WHERE tenant_id = credential_row.tenant_id
          AND order_id = credential_row.order_id
-         AND event_type = 'deposit_verified'
+         AND event_type IN ('payment_reported', 'deposit_verified')
     ) THEN
-      RETURN jsonb_build_object('status', 'deposit_already_verified');
+      RETURN jsonb_build_object('status', 'deposit_declaration_already_submitted');
     END IF;
 
     IF EXISTS (
