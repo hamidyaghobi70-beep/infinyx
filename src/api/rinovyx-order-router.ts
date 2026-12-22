@@ -565,10 +565,9 @@ export function createRinovyxOrderRouter(
 
 
   /**
-   * Records the seller's attestation that the buyer paid the seller directly.
-   * RINOVYX does not receive or verify buyer funds. This event is sale evidence
-   * for commission accounting only; it does not create a 24-hour finance-review
-   * job, platform receivable, payment confirmation, or suspension.
+   * Historical seller attestation from the superseded direct-settlement model.
+   * Current V1 uses a 7% buyer deposit paid to RINOVYX; no seller commission
+   * payment receipt or seller attestation is required.
    */
   // Seller payment attestations belong to the superseded direct-settlement model.
   // V1's 7% buyer deposit is RINOVYX revenue after manual payment approval;
