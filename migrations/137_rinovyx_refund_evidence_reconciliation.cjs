@@ -5,7 +5,7 @@ exports.shorthands = undefined;
  * The same transaction-scoped advisory lock serializes upload, completion,
  * and compensating cleanup for one deterministic evidence ID.
  */
-exports.up = pgm => pgm.sql(\`
+exports.up = pgm => pgm.sql(`
   DO $preflight$
   BEGIN
     IF to_regprocedure('public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text)') IS NOT NULL THEN
@@ -78,4 +78,4 @@ exports.up = pgm => pgm.sql(\`
 
   COMMENT ON FUNCTION public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text) IS
     'Permission-checked reconciliation of a deterministic private refund evidence object after uncertain commit; returns matched, mismatch or absent without exposing object metadata.';
-\`);
+`);
