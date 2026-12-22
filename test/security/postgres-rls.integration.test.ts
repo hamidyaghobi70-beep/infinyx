@@ -688,16 +688,19 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       finance_executor_can_update: boolean;
       refund_executor_can_update: boolean;
       refund_executor_can_login: boolean;
+      refund_executor_bypasses_rls: boolean;
     }>(
       `SELECT
          has_table_privilege('infinyx_platform_finance_executor', 'public.orders', 'UPDATE') AS finance_executor_can_update,
          has_table_privilege('infinyx_platform_refund_order_executor', 'public.orders', 'UPDATE') AS refund_executor_can_update,
-         (SELECT rolcanlogin FROM pg_catalog.pg_roles WHERE rolname='infinyx_platform_refund_order_executor') AS refund_executor_can_login`
+         (SELECT rolcanlogin FROM pg_catalog.pg_roles WHERE rolname='infinyx_platform_refund_order_executor') AS refund_executor_can_login,
+         (SELECT rolbypassrls FROM pg_catalog.pg_roles WHERE rolname='infinyx_platform_refund_order_executor') AS refund_executor_bypasses_rls`
     );
     expect(executorPrivileges.rows[0]).toEqual({
       finance_executor_can_update: false,
       refund_executor_can_update: true,
-      refund_executor_can_login: false
+      refund_executor_can_login: false,
+      refund_executor_bypasses_rls: true
     });
 
     const client = await appPool.connect();
