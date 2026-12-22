@@ -1249,7 +1249,7 @@ try {
   }
 
 
-  // Public marketplace catalogue and buyer assistant: public-only data, Persian RTL and mobile layout.
+  // Public marketplace catalogue: public-only data, Persian RTL and mobile layout; buyer assistant remains hidden.
   {
     const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
     const page = await context.newPage();
@@ -1391,7 +1391,7 @@ try {
     await test.context.close();
   }
 
-  console.log("RINOVYX browser E2E passed: marketplace catalogue, public storefront profile editing, buyer assistant, seller read-only assistant, Rina draft-only conversation, companion chat, CSRF, safe text rendering, mobile layout, seller workspace, buyer-deposit checkout disclosures, platform finance controls, MFA step-up, permission-denied and responsive RTL states.");
+  console.log("RINOVYX browser E2E passed: marketplace catalogue, public storefront profile editing, single Rina product-marketing assistant, direct buyer-seller agreement, companion route, CSRF, safe text rendering, mobile layout, seller workspace, buyer-deposit checkout disclosures, seller-confirmed return, manual deposit refund controls, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
