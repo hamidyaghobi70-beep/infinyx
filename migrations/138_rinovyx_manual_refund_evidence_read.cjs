@@ -49,8 +49,6 @@ exports.up = pgm => pgm.sql(`
     SELECT e.* INTO evidence
       FROM public.rinovyx_refund_bank_evidence_reviews e
      WHERE e.order_id=p_order_id AND e.refund_reference=p_refund_reference;
-      RETURN NULL;
-    END IF;
 
     INSERT INTO public.security_audit_events
       (event_id,event_type,outcome,correlation_id,actor_user_id,tenant_id,
