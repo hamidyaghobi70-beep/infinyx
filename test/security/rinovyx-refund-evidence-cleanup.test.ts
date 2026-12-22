@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 const migration=readFileSync("migrations/149_rinovyx_refund_evidence_cleanup_queue.cjs","utf8");
 const worker=readFileSync("src/core/rinovyx-refund-evidence-cleanup-worker.ts","utf8");
 const router=readFileSync("src/api/platform-finance-router.ts","utf8");
-describe("RINOVYX durable orphan refund-evidence cleanup",()=>{
+describe("RINOVYX durable orphan refund-evidence cleanup contract",()=>{
  it("persists bounded attempts, leases, backoff and terminal outcomes",()=>{
   expect(migration).toContain("CREATE TABLE public.rinovyx_refund_evidence_cleanup_jobs");
   expect(migration).toContain("attempts BETWEEN 0 AND 8");
