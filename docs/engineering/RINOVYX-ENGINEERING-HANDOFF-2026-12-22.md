@@ -272,17 +272,19 @@ Migration ۱۳۹ نسبت به تعریف قبلی تابع refund در Migratio
 | مخزن | `hamidyaghobi70-beep/infinyx`؛ هیچ مخزن موازی برای RINOVYX ساخته نشود |
 | baseline | شاخه `main`، commit `3f22c5d04c765bb25bc2022ca0d6a71af4d10971` در زمان refresh |
 | کاندید کد V1 | PR #365، شاخه `integration/rinovyx-v1-staged-finance-20261222` |
-| SHA فعلی PR #365 پس از اصلاح تست در refresh ساعت ۱۹:۴۴ UTC | `f3ab4e2d1e4ad0cabccbdd52d18efa65b647a9ca` |
-| اندازه PR #365 در همان refresh | ۳۴۸ commit، ۱۰۸ فایل، ۶٬۴۶۰ اضافه و ۱٬۱۷۰ حذف |
+| SHA فعلی PR #365 پس از اصلاح آزمون و یکپارچه‌سازی triggerها | `f80e2122c874fc74737432e3994fbd278d770715` |
+| اندازه PR #365 در همان refresh | ۳۵۱ commit، ۱۰۸ فایل، ۶٬۴۷۲ اضافه و ۱٬۱۷۲ حذف |
 | سند راهبری | PR #367، شاخه `docs/rinovyx-engineering-handoff-20261222` |
-| CI روی SHA فعلی | CI: pending؛ Core Engine v1: queued؛ Browser E2E: queued؛ هیچ نتیجه سبزی برای این SHA تأیید نشده |
+| CI روی SHA فعلی | CI: queued؛ Core Engine v1: queued؛ Browser E2E: queued؛ check خارجی Workers Builds ناموفق است و علت/مالکیت آن هنوز روشن نیست؛ هیچ نتیجه سبزی برای این SHA تأیید نشده |
 | مجوزهای عملیاتی | Merge، deploy، release، migration تولیدی و عملیات مالی واقعی مجاز نیستند |
 
 **قانون SHA:** پیش از هر کار، head فعلی PR #365 و آخرین runهای همان SHA دوباره از GitHub خوانده شوند. اگر SHA تغییر کرده، تمام وضعیت CI قبلی stale است. SHA قدیمی این سند فقط سابقه است، نه مجوز یا baseline تست.
 
-### اصلاح آزمون شکست‌خورده در refresh جدید
+### اصلاح آزمون و حذف اجرای تکراری workflowها
 
-در SHA قبلی `a815b758...`، workflow «Core Engine v1» در Linux و Windows به یک assertion در `test/core/rinovyx-delivery-deadline-worker.test.ts:87` شکست خورد؛ آزمون وجود نام تابع breach در SQL readiness probe را با اجرای واقعی تابع اشتباه گرفته بود. کد worker تغییر نکرد. assertion اصلاح شد تا پارامتر گیت خاموش (`false`) را بررسی کند و فقط query اجرایی batch را از نظر عدم فراخوانی تابع breach بسنجد. اصلاح در commit `f3ab4e2d1e4ad0cabccbdd52d18efa65b647a9ca` ثبت شد؛ اجرای exact-head جدید هنوز در انتظار است و موفقیت آن ادعا نمی‌شود.
+در SHA قبلی `a815b758...`، workflow «Core Engine v1» در Linux و Windows به assertion در `test/core/rinovyx-delivery-deadline-worker.test.ts:87` شکست خورد؛ آزمون وجود نام تابع breach در SQL readiness probe را با اجرای واقعی تابع اشتباه گرفته بود. کد worker تغییر نکرد. assertion اصلاح شد تا پارامتر گیت خاموش (`false`) را بررسی کند و فقط query اجرایی batch را از نظر عدم فراخوانی تابع breach بسنجد. اصلاح در commit `f3ab4e2d1e4ad0cabccbdd52d18efa65b647a9ca` ثبت شد.
+
+همچنین سه workflow مربوط به CI، Core Engine و Browser E2E قبلاً برای هر push و pull_request روی یک شاخه اجرای تکراری می‌ساختند. concurrency هر سه workflow هم‌راستا شد تا هر شاخه برای هر workflow یک slot داشته باشد و اجرای قدیمی با head جدید جایگزین شود. این تغییر در commitهای `6da9875...`، `1110f1c...` و `f80e212...` ثبت شده است. در SHA فعلی یک اجرای مجزا برای هر workflow مشاهده شده؛ اجراهای قبلی SHAهای قدیمی‌اند و معیار پذیرش نیستند. CI exact-head هنوز queued است.
 
 ### مغایرت سیاست مالی که باید پیش از پذیرش بسته شود
 
