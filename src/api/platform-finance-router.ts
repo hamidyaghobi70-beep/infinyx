@@ -109,8 +109,8 @@ type RefundEvidenceForReconciliation = {
 /**
  * Resolve an uncertain completion transaction while holding the same
  * transaction-scoped advisory lock used before upload. Delete only when the
- * database confirms that no evidence row committed; mismatch or unavailable
- * state is deliberately retained for later reconciliation.
+ * database confirms absence or proves no evidence row references this exact
+ * object key; a referenced mismatch or unavailable state is retained.
  */
 async function reconcileUncertainRefundEvidence(
   pool: Pool,
