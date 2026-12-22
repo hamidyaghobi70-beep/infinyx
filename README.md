@@ -8,6 +8,8 @@ The founder-approved [RINOVYX Master Ecosystem Roadmap](docs/product/RINOVYX-MAS
 
 ## Current RINOVYX V1 source of truth
 
+**Documentation index:** [docs/README.md](docs/README.md) — a single navigation map with current sources and historical/deferred documents clearly labeled.
+
 **Engineering handoff (current consolidated reference):** [RINOVYX V1 Engineering Handoff](docs/engineering/RINOVYX-ENGINEERING-HANDOFF-2026-12-22.md). This document consolidates the current PR map, branch decisions, implementation blockers, exact-head CI status and engineering acceptance criteria. It supersedes conflicting historical status snapshots; it does not authorize merge or production operations.
 
 Read these references first for product, finance, category, assistant and fulfilment decisions:
