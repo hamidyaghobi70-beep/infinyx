@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 const migration = require("../../migrations/138_rinovyx_manual_refund_evidence_read.cjs");
+const routerSource = require("node:fs").readFileSync(new URL("../../src/api/platform-finance-router.ts", import.meta.url), "utf8");
 
 function migrationSql(): string {
   const statements: string[] = [];
@@ -24,15 +25,32 @@ describe("RINOVYX private refund evidence read migration 138", () => {
     expect(sql).toContain("ERRCODE='42501'");
   });
 
-  it("audits each successful read before returning only private object metadata to the server", () => {
+  it("keeps metadata lookup unaudited and exposes a separate permission-checked audit function", () => {
     const sql = migrationSql();
+    const readFunction = sql.slice(
+      sql.indexOf("CREATE FUNCTION public.platform_read_manual_refund_evidence"),
+      sql.indexOf("CREATE FUNCTION public.platform_record_manual_refund_evidence_viewed")
+    );
+    expect(readFunction).not.toContain("INSERT INTO public.security_audit_events");
+    expect(readFunction).toContain("'evidenceReviewId',evidence.evidence_review_id");
+    expect(readFunction).toContain("'objectKey',evidence.object_key");
+    expect(readFunction).toContain("'sha256',evidence.sha256");
+    expect(readFunction).not.toContain("createDownloadUrl");
+    expect(sql).toContain("CREATE FUNCTION public.platform_record_manual_refund_evidence_viewed");
     expect(sql).toContain("INSERT INTO public.security_audit_events");
     expect(sql).toContain("'manual_refund_evidence_viewed'");
     expect(sql).toContain("'rinovyx.refund.evidence'");
-    expect(sql).toContain("'objectKey',evidence.object_key");
-    expect(sql).toContain("'sha256',evidence.sha256");
-    expect(sql).not.toContain("createDownloadUrl");
     expect(sql).toContain("evidence_count <> 1");
+  });
+
+  it("records the view only after the storage read and verification in the route", () => {
+    const route = routerSource;
+    const storageRead = route.indexOf("const bytes = await readRinovyxRefundEvidence(");
+    const auditCall = route.indexOf("platform_record_manual_refund_evidence_viewed");
+    const responseSend = route.indexOf("response.status(200).send(bytes)");
+    expect(storageRead).toBeGreaterThan(-1);
+    expect(auditCall).toBeGreaterThan(storageRead);
+    expect(responseSend).toBeGreaterThan(auditCall);
   });
 
   it("grants the application role execute-only access and keeps the migration forward-only", () => {
