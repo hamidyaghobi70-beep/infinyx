@@ -19,6 +19,8 @@ postgresDescribe("RINOVYX refund evidence cleanup worker PostgreSQL concurrency"
    (evidence_review_id,object_key,sha256,size_bytes,content_type,reason_code)
    VALUES($1::uuid,$2,$3,12,'application/pdf','upload_verification_failed') RETURNING cleanup_id`,[secondEvidenceId,secondObjectKey,secondDigest]);
   const firstCleanupId=firstInserted.rows[0]!.cleanup_id,secondCleanupId=secondInserted.rows[0]!.cleanup_id;
+  // Make selection order deterministic even when both inserts share a timestamp.
+  await admin.query("UPDATE public.rinovyx_refund_evidence_cleanup_jobs SET created_at=clock_timestamp()-interval '1 minute',next_attempt_at=clock_timestamp()-interval '1 minute' WHERE cleanup_id=$1::uuid",[firstCleanupId]);
   const first=await admin.connect(),second=await admin.connect();
   let firstOpen=false,secondOpen=false;
   try{
