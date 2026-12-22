@@ -83,8 +83,8 @@ permissions:
   contents: read
 
 concurrency:
-  # Keep push and pull-request verification independent; both events target the same assembly head.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  # Push and pull_request events for the same branch share one verification slot.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
