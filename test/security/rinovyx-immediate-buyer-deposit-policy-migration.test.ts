@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import {
@@ -48,6 +49,10 @@ describe("RINOVYX simple immediate buyer-deposit policy V7", () => {
     expect(migration.match(/'rinovyx-buyer-deposit-immediate-revenue-v1', '[a-z_]+', 700/g)).toHaveLength(8);
     expect(migration).toContain("INSERT INTO public.rinovyx_commission_policy_versions");
     expect(migration).toContain("INSERT INTO public.rinovyx_deposit_contract_versions");
+    const contractSnapshot = migration.match(/\\$terms\\$([\\s\\S]*?)\\$terms\\$/u)?.[1];
+    expect(contractSnapshot).toBe(RINOVYX_COMMISSION_POLICY_V7_TERMS);
+    expect(createHash("sha256").update(contractSnapshot ?? "", "utf8").digest("hex"))
+      .toBe(RINOVYX_COMMISSION_POLICY_V7_TERMS_DIGEST);
     expect(migration).toContain("'rinovyx-seller-deposit-immediate-v1'");
     expect(migration).toContain("'322047a9aa94a331719a53303f8d4526500df899ddbb7e8d69c65a81cefdfdcc'");
     expect(migration).not.toMatch(/UPDATE public\.rinovyx_commission_policy_versions|DELETE FROM public\.rinovyx_commission_policy_versions/);
