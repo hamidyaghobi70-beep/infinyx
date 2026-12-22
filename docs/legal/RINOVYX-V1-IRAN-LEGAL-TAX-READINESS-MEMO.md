@@ -1,4 +1,7 @@
 # RINOVYX V1 — Iran Legal and Tax Readiness Memo
+
+> **بازبینی لازم پس از تصمیم بنیان‌گذار در ۲۰۲۶-۱۲-۲۳:** مفروضات مالی این یادداشت دیگر جاری نیستند. مدل فعلی V1 دریافت بیعانه ۷٪ از خریدار توسط RINOVYX است؛ پس از تأیید پرداخت، بیعانه فوراً درآمد RINOVYX محسوب می‌شود و در صورت مرجوعی واقعی کالا و تأیید دریافت آن توسط فروشنده، بازپرداخت می‌شود. ۹۳٪ باقی‌مانده مستقیم بین خریدار و فروشنده پرداخت می‌شود و شرایط تحویل/مرجوعی را خودشان توافق می‌کنند. این تغییر، بررسی حقوقی و مالیاتی تازه می‌خواهد؛ تا آن زمان پرداخت واقعی غیرفعال بماند. متن زیر صرفاً یادداشت اولیه ۲۰۲۶-۱۲-۱۳ و نه نظر حقوقی یا مالیاتی است.
+
 **Revision:** 0.1.0  
 **Date researched:** 2026-12-13  
 **Status:** PRELIMINARY ISSUE-SPOTTING — NOT LEGAL OR TAX OPINION  
@@ -6,9 +9,9 @@
 
 ## 1. Operating model assessed
 
-- The buyer pays the seller directly. RINOVYX does not receive, hold, route, refund, escrow or pay out the buyer's merchandise funds.
-- The seller is the supplier of the goods/services and is responsible for price, payment confirmation, delivery, returns, refunds, warranties and customer complaints.
-- RINOVYX supplies software/marketing services, records seller-reported sales, calculates contractual commission and separately earns subscription/service revenue.
+- The buyer pays a 7% deposit to RINOVYX; after manual payment approval it is immediately treated as RINOVYX revenue under the current product decision. If goods are actually returned and the seller confirms receipt, RINOVYX refunds that deposit.
+- The buyer pays the remaining 93% directly to the seller. Buyer and seller agree directly on price, delivery, inspection and return terms; RINOVYX does not set a universal deadline or mediate ordinary disagreements.
+- The seller remains responsible for product claims, quality, fulfilment and the commitments made directly to the buyer. RINOVYX provides the storefront/order platform and the limited deposit-refund commitment described above.
 - RINOVYX commission and subscription receipts are the platform's own revenue and must be accounted for separately.
 - A seller's report that a buyer paid directly is a seller attestation, not bank verification by RINOVYX.
 
