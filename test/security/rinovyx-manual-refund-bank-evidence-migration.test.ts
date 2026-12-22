@@ -13,7 +13,7 @@ describe("RINOVYX manual refund bank evidence migration", () => {
     expect(sql).toContain("NEW.event_type = 'refund_completed'");
     expect(sql).toContain("evidence.amount_minor_units = NEW.amount_minor_units");
     expect(sql).toContain("BEFORE UPDATE OR DELETE");
-    expect(sql).toContain("FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_refund_evidence_review_mutation()");
+    expect(sql).toContain("FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_refund_review_mutation()");
   });
 
   it("requires a distinct refund permission and checks active staff inside the privileged function", () => {
@@ -26,7 +26,7 @@ describe("RINOVYX manual refund bank evidence migration", () => {
 
   it("binds the evidence to a pending full-deposit refund and exact currency", () => {
     expect(sql).toContain("snapshot_row.deposit_minor_units IS DISTINCT FROM p_amount_minor_units");
-    expect(sql).toContain("snapshot_row.currency_code <> p_currency_code");
+    expect(sql).toContain("snapshot_row.currency_code IS DISTINCT FROM p_currency_code");
     expect(sql).toContain("event_type = 'refund_initiated'");
     expect(sql).toContain("initiated_amount IS DISTINCT FROM p_amount_minor_units");
     expect(sql).toContain("event_type = 'refund_completed'");
@@ -46,9 +46,10 @@ describe("RINOVYX manual refund bank evidence migration", () => {
     expect(sql).not.toContain("http_post");
   });
   it("uses closed anchored validation patterns for bank transaction and transfer references",()=>{
-    const sql=sqlText();
     expect(sql).toContain("bank_transaction_id varchar(128) NOT NULL CHECK (bank_transaction_id ~ '^[A-Za-z0-9._:-]{4,128}$')");
     expect(sql).toContain("transfer_reference varchar(128) NOT NULL CHECK (transfer_reference ~ '^[A-Za-z0-9._:-]{4,128}$')");
+    expect(sql).toContain("p_bank_transaction_id !~");
+    expect(sql).toContain("p_transfer_reference !~");
   });
 
 });
