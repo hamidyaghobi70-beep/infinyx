@@ -28,9 +28,11 @@ describe("RINOVYX authenticated app composition", () => {
     })).rejects.toThrow("Invalid API audience configuration.");
   });
   it("keeps the buyer assistant endpoint and UI dormant until V2", async () => {
-    const [appSource, serverSource, marketplaceHtml, marketplaceJs] = await Promise.all([
+    const [appSource, serverSource, authenticatedRouterSource, sellerPanelHtml, marketplaceHtml, marketplaceJs] = await Promise.all([
       readFile(new URL("../../src/api/rinovyx-app.ts", import.meta.url), "utf8"),
       readFile(new URL("../../src/server.ts", import.meta.url), "utf8"),
+      readFile(new URL("../../src/api/rinovyx-authenticated-router.ts", import.meta.url), "utf8"),
+      readFile(new URL("../../public/index.html", import.meta.url), "utf8"),
       readFile(new URL("../../public/marketplace.html", import.meta.url), "utf8"),
       readFile(new URL("../../public/marketplace.js", import.meta.url), "utf8")
     ]);
@@ -38,6 +40,9 @@ describe("RINOVYX authenticated app composition", () => {
     expect(appSource).not.toContain("createRinovyxBuyerAssistantRouter");
     expect(appSource).not.toContain("buyerAssistantProvider");
     expect(serverSource).not.toContain("buyerAssistantProvider");
+    expect(authenticatedRouterSource).not.toContain("createRinovyxSalesAssistantRouter");
+    expect(sellerPanelHtml).not.toContain("seller-assistant");
+    expect(sellerPanelHtml).not.toContain("seller-reply-form");
     expect(marketplaceHtml).not.toContain("buyer-assistant");
     expect(marketplaceHtml).not.toContain("دستیار خریدار");
     expect(marketplaceJs).not.toContain("/api/public/marketplace/assistant");
