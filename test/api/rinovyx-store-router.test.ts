@@ -182,7 +182,7 @@ describe("RINOVYX Store API boundary", () => {
         const addressUpdate = (updates as Array<{ field: string; value: string | null }>)
           .find(update => update.field === "businessDeliveryAddressCiphertext");
         expect(addressUpdate?.value).toMatch(/^v1\./u);
-        expect(decryptBuyerContactField(addressUpdate!.value, "address")).toBe("تهران، خیابان نمونه، پلاک ۱۲");
+        expect(decryptBuyerContactField(addressUpdate!.value, "sellerDeliveryAddress")).toBe("تهران، خیابان نمونه، پلاک ۱۲");
         return true;
       }),
       readStorefront: vi.fn(async () => ({
