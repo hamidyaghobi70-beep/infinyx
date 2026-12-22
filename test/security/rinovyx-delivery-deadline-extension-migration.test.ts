@@ -25,7 +25,7 @@ describe("RINOVYX mutually accepted seller delivery deadline extensions", () => 
     expect(migration).toContain("now_at >= current_deadline");
   });
 
-  it("requires explicit buyer acceptance before extending the deadline and caps total extension", () => {
+  it("requires explicit buyer acceptance and caps each extension request at 72 hours", () => {
     expect(migration).toContain("requested_extension_hours NOT BETWEEN 1 AND 72");
     expect(migration).toContain("proposed_deadline_at <= base_deadline_at + interval '72 hours'");
     expect(migration).toContain("status = 'accepted'");
@@ -54,6 +54,8 @@ describe("RINOVYX mutually accepted seller delivery deadline extensions", () => 
     expect(migration).toContain("'depositVerifiedAt'");
     expect(migration).toContain("'sellerDeliveryDueAt'");
     expect(migration).toContain("'deadlineExtension'");
+    expect(migration).toContain("'reason', extension.reason");
+    expect(migration).toContain("rinovyx_delivery_deadline_latest_order_idx");
   });
 
   it("keeps all mutation behind narrowly granted security-definer functions", () => {

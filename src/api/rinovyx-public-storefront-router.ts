@@ -549,7 +549,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         activeDeadlineExtensionRequestId=extension.requestId;
         deadlineExtensionIdempotencyKey=null;
         if(deadlineExtensionSummary){
-          deadlineExtensionSummary.textContent="فروشنده درخواست تمدید مهلت تحویل را ثبت کرده است. مهلت پیشنهادی: "+new Date(extension.proposedDeadlineAt).toLocaleString("fa-IR")+"؛ فرصت پاسخ تا: "+new Date(extension.expiresAt).toLocaleString("fa-IR");
+          deadlineExtensionSummary.textContent="فروشنده درخواست تمدید مهلت تحویل را ثبت کرده است. مهلت پیشنهادی: "+new Date(extension.proposedDeadlineAt).toLocaleString("fa-IR")+"؛ فرصت پاسخ تا: "+new Date(extension.expiresAt).toLocaleString("fa-IR")+(typeof extension.reason==="string"?"؛ دلیل فروشنده: "+extension.reason:"");
         }
         if(deadlineExtensionPanel)deadlineExtensionPanel.hidden=false;
         if(deadlineExtensionAcceptAction)deadlineExtensionAcceptAction.disabled=false;

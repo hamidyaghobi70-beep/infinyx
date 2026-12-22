@@ -41,6 +41,10 @@ exports.up = pgm => pgm.sql(`
       (tenant_id, order_id, buyer_accepted_at DESC)
     WHERE status = 'accepted';
 
+  CREATE INDEX rinovyx_delivery_deadline_latest_order_idx
+    ON public.rinovyx_delivery_deadline_extension_requests
+      (tenant_id, order_id, requested_at DESC, request_id DESC);
+
   CREATE TABLE public.rinovyx_delivery_deadline_extension_events (
     event_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     request_id uuid NOT NULL REFERENCES public.rinovyx_delivery_deadline_extension_requests(request_id) ON DELETE RESTRICT,
@@ -582,6 +586,7 @@ exports.up = pgm => pgm.sql(`
           END,
           'proposedDeadlineAt', extension.proposed_deadline_at,
           'expiresAt', extension.expires_at,
+          'reason', extension.reason,
           'buyerAcceptedAt', extension.buyer_accepted_at
         )
           FROM public.rinovyx_delivery_deadline_extension_requests extension

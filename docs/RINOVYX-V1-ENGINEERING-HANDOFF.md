@@ -131,3 +131,5 @@ Migration 149's orphan-evidence queue is a storage lifecycle control only; it do
 - This change does not enable public payment, money movement, production deployment, or a seller-breach scan outside its existing explicit configuration gate.
 
 - A pending request is invalidated if the seller dispatches, the order is cancelled, or a delivery notice is recorded; buyer acceptance serializes against the order row so a stale request cannot extend a deadline after delivery begins.
+
+- The buyer's pending-request view includes the seller's stated reason, and latest-request reads are indexed by tenant/order/request time.

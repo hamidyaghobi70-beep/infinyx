@@ -212,6 +212,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('id="delivery-response-panel"');
     expect(response.text).toContain('id="deadline-extension-panel"');
     expect(response.text).toContain('id="deadline-extension-accept-action"');
+    expect(response.text).toContain("دلیل فروشنده");
     const inlineScripts = [...response.text.matchAll(/<script>([\s\S]*?)<\/script>/gu)];
     expect(inlineScripts.length).toBeGreaterThan(0);
     for (const script of inlineScripts) expect(() => new Script(script[1] ?? "")).not.toThrow();
