@@ -271,6 +271,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).not.toContain("checkout.hidden=!proof");
     expect(response.text).not.toContain("required.hidden=!!proof");
     expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
+    expect(response.text).toContain("var resolvedAttributionProof=null");
+    expect(response.text).toContain("if(resolvedAttributionProof)payload.attributionProof=resolvedAttributionProof");
+    expect(response.text).not.toContain("Promise.resolve(attributionProofPromise).then");
     expect(response.text).toContain("storefront-deposit-v1");
     expect(response.text).toContain("ثبت سفارش و بیعانه");
     expect(response.text).toContain("بیعانه ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست");
