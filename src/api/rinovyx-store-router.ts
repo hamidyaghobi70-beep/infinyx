@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import express, { Router, type Request, type Response as ExpressResponse, type RequestHandler, type ErrorRequestHandler } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
-import { RINOVYX_COMMISSION_POLICY_V7_VERSION } from "../core/rinovyx-commission-terms.js";
+import { RINOVYX_COMMISSION_POLICY_V8_VERSION } from "../core/rinovyx-commission-terms.js";
 import { BuyerContactEncryptionConfigurationError, decryptBuyerContactField, encryptBuyerContactField } from "../security/rinovyx-buyer-contact-encryption.js";
 import { recordRinovyxSellerActivity } from "../core/rinovyx-seller-activity-evidence.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
