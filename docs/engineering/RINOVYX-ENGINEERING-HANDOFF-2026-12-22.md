@@ -75,7 +75,7 @@ npm run test:postgres
 
 | PR | نقش فعلی | وضعیت و اندازه مشاهده‌شده | تصمیم مهندسی |
 |---|---|---|---|
-| [#365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) | کاندید اصلی یکپارچه‌سازی مالی/سفارش V1 | باز، Draft؛ ۱۰۵ فایل، ۶٬۴۱۶ اضافه و ۱٬۱۶۸ حذف؛ شاخه `integration/rinovyx-v1-staged-finance-20261222`؛ head در snapshot: `65e6230c0863ca2532719288d04616c993f500ae` | تنها کاندید اصلی کد فعلی؛ هنوز baseline پذیرفته‌شده یا آماده انتشار نیست. |
+| [#365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) | کاندید اصلی یکپارچه‌سازی مالی/سفارش V1 | باز، Draft؛ ۱۰۷ فایل، ۶٬۴۱۸ اضافه و ۱٬۱۷۰ حذف؛ شاخه `integration/rinovyx-v1-staged-finance-20261222`؛ head در snapshot: `28913a5e9cc37fbb4045bc3acb736f5c965f9982` | تنها کاندید اصلی کد فعلی؛ هنوز baseline پذیرفته‌شده یا آماده انتشار نیست. |
 | [#324](https://github.com/hamidyaghobi70-beep/infinyx/pull/324) | مسیر قدیمی Rina و پایلوت فروشنده | باز، Draft؛ ۱۲۵ فایل، ۱۰٬۸۴۰ اضافه و ۶۰۲ حذف | ادغام یکجای آن ممنوع؛ فقط gapهای لازم با تطبیق فایل و رفتار استخراج شوند. |
 | [#322](https://github.com/hamidyaghobi70-beep/infinyx/pull/322) | انتقال خواندن داشبورد به Core capability | باز، Draft؛ ۱۰ فایل، ۳۶۵ اضافه و ۱۵۱ حذف | فقط refactor داشبورد پس از اثبات gap و بررسی مجوزها/تست‌ها قابل استخراج است. |
 | [#367](https://github.com/hamidyaghobi70-beep/infinyx/pull/367) | همین بسته تحویل مهندسی | باز، Draft؛ مستندات و README | PR مستندات است؛ با PR کد #365 ادغام مفهومی نشود و مستقل بازبینی شود. |
@@ -239,7 +239,7 @@ Migration ۱۳۹ نسبت به تعریف قبلی تابع refund در Migratio
 5. README و رجیستر canonical با تصمیم یک‌دستیار رینا هم‌راستا شدند؛ بندهای متناقض سه‌دستیار و checkout hold قدیمی به‌عنوان تاریخچه/منسوخ مشخص شدند.
 
 ### CI پس از پاکسازی
-برای head `65e6230c0863ca2532719288d04616c993f500ae`، سه workflow مربوط به CI، Core Engine و Browser E2E ایجاد شده‌اند و در آخرین poll برای head `65e6230c0863ca2532719288d04616c993f500ae` تمام jobها در وضعیت queued بودند. تا پایان همه jobها، نتیجه سبز اعلام نشود.
+برای head `65e6230c0863ca2532719288d04616c993f500ae`، سه workflow مربوط به CI، Core Engine و Browser E2E ایجاد شده‌اند و در آخرین poll برای head `65e6230c0863ca2532719288d04616c993f500ae` workflowهای push و pull_request ایجاد شده‌اند و تمام jobهای مشاهده‌شده در وضعیت queued بودند. تا پایان همه jobها، نتیجه سبز اعلام نشود.
 
 ### تصمیمات محافظتی
 - شاخه‌های merged، closed-unmerged و بدون PR هنوز حذف نشده‌اند.
