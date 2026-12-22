@@ -7,6 +7,7 @@ import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-ca
 import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fulfillment-capability.js";
 import { createRinovyxDeliveryDeadlineWorkerModule } from "./core/rinovyx-delivery-deadline-worker.js";
 import { createRinovyxFinancialSettlementWorkerModule } from "./core/rinovyx-financial-settlement-worker.js";
+import { createRinovyxRefundEvidenceCleanupWorkerModule } from "./core/rinovyx-refund-evidence-cleanup-worker.js";
 import { createRinovyxOrderInventoryCapability } from "./core/rinovyx-order-inventory-capability.js";
 import { createRinovyxOrderStateTransitionCapability } from "./core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxMarketingAgentCapability } from "./core/rinovyx-marketing-agent-capability.js";
@@ -151,7 +152,12 @@ try {
         enableSellerDeliveryBreachScan: config.RINOVYX_SELLER_DELIVERY_BREACH_SCAN_ENABLED
       }),
       ...(financialWorkerPool
-        ? [createRinovyxFinancialSettlementWorkerModule(financialWorkerPool, logger)]
+        ? [
+            createRinovyxFinancialSettlementWorkerModule(financialWorkerPool, logger),
+            ...(process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED === "true"
+              ? [createRinovyxRefundEvidenceCleanupWorkerModule(financialWorkerPool, logger)]
+              : [])
+          ]
         : [])
     ];
     for (const module of rinovyxCoreModules) {

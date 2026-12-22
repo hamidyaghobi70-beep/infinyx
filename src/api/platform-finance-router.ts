@@ -108,6 +108,14 @@ type RefundEvidenceForReconciliation = {
   readonly sha256: string;
 };
 
+async function persistRefundEvidenceCleanup(client: PoolClient, actorUserId: string, evidence: RefundEvidenceForReconciliation, reasonCode: "upload_verification_failed" | "refund_completion_rejected" | "uncertain_commit_reconciliation"): Promise<boolean> {
+  const result = await client.query<{ queued: boolean }>(
+    `SELECT public.platform_enqueue_refund_evidence_cleanup($1::uuid,$2::uuid,$3::text,$4::text,$5::integer,$6::text,$7::text) AS queued`,
+    [actorUserId, evidence.objectKey.split("/")[1], evidence.objectKey, evidence.sha256, evidence.sizeBytes, evidence.contentType, reasonCode]
+  );
+  return result.rows[0]?.queued === true;
+}
+
 /**
  * Resolve an uncertain completion transaction while holding the same
  * transaction-scoped advisory lock used before upload. Delete only when the
@@ -150,9 +158,8 @@ async function reconcileUncertainRefundEvidence(
        evidence.sizeBytes, evidence.contentType]
     );
     if (state.rows[0]?.state === "absent" || state.rows[0]?.state === "unreferenced") {
-      // The reconciliation function's advisory lock remains held through deletion
-      // and COMMIT, preventing a concurrent retry from uploading the same object.
-      await deleteRinovyxRefundEvidence(evidence.objectKey);
+      const deleted = await deleteRinovyxRefundEvidence(evidence.objectKey);
+      if (!deleted) await persistRefundEvidenceCleanup(client, principal.userId, evidence, "uncertain_commit_reconciliation");
     }
     await client.query("COMMIT");
     open = false;
@@ -730,6 +737,11 @@ export function createPlatformFinanceRouter(
                 );
                 if (state.rows[0]?.state === "absent" || state.rows[0]?.state === "unreferenced") {
                   const deleted = await deleteRinovyxRefundEvidence(expectedObjectKey);
+                  if (!deleted) await persistRefundEvidenceCleanup(
+                    client, getAuthenticatedPrincipal(request)!.userId,
+                    { objectKey: expectedObjectKey, sha256: expectedSha256, sizeBytes: bytes.length, contentType },
+                    "upload_verification_failed"
+                  );
                   return { kind: "storage_unavailable", cleanupPending: !deleted };
                 }
               }
@@ -753,6 +765,9 @@ export function createPlatformFinanceRouter(
             const outcome = dbResult.rows[0]?.result ?? { kind: "not_found" };
             if (outcome.kind !== "completed" && outcome.kind !== "already_completed") {
               const deleted = await deleteRinovyxRefundEvidence(storedEvidence.objectKey);
+              if (!deleted) await persistRefundEvidenceCleanup(
+                client, getAuthenticatedPrincipal(request)!.userId, storedEvidence, "refund_completion_rejected"
+              );
               return { ...outcome, cleanupPending: !deleted };
             }
             return outcome;
