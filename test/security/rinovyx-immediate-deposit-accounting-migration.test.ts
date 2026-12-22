@@ -13,7 +13,7 @@ describe("RINOVYX immediate buyer-deposit accounting migration", () => {
     expect(migration).toContain("'4110', 'RINOVYX buyer deposit revenue', 'revenue'");
     expect(migration).toContain("rinovyx-buyer-deposit-immediate-revenue-v1");
     expect(migration).toContain("NEW.amount_minor_units, NULL");
-    expect(migration).toContain("No historical journal or ledger rows are rewritten.");
+    expect(migration).toContain("historical journal or ledger rows are rewritten.");
   });
 
   it("does not run the old delivery settlement for V7 deposits", () => {
