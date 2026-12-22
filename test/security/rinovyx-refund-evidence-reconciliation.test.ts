@@ -54,6 +54,10 @@ describe("RINOVYX refund evidence reconciliation", () => {
     expect(migration).toContain("GRANT SELECT (tenant_id, order_id) ON public.orders TO infinyx_platform_finance_executor");
     expect(migration).toContain("GRANT UPDATE (order_id) ON public.orders TO infinyx_platform_finance_executor");
     expect(migration).not.toContain("GRANT UPDATE ON public.orders TO infinyx_platform_finance_executor");
+    expect(migration).toContain("CREATE FUNCTION public.reject_rinovyx_order_identity_mutation()");
+    expect(migration).toContain("NEW.order_id IS DISTINCT FROM OLD.order_id");
+    expect(migration).toContain("NEW.tenant_id IS DISTINCT FROM OLD.tenant_id");
+    expect(migration).toContain("CREATE TRIGGER rinovyx_order_identity_immutable");
     expect(router).toContain("pg_advisory_xact_lock(hashtextextended($1,0))");
     expect(migration).toContain("pg_advisory_xact_lock(hashtextextended(p_evidence_review_id::text,0))");
     expect(router.indexOf(orderLock))
