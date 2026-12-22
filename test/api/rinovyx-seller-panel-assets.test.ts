@@ -292,31 +292,13 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain("حقوق قانونی خریدار");
   });
 
-  it("exposes the three required V1 assistants and exactly eight product categories", async () => {
+  it("exposes only Rina as the V1 assistant and keeps other assistant concepts hidden", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
-    expect(page.text).toContain('href="#seller-assistant"');
-    expect(page.text).toContain('id="seller-assistant"');
-    expect(page.text).toContain('id="seller-assistant-form"');
-    expect(page.text).toContain('id="seller-reply-form"');
-    expect(page.text).toContain('id="seller-reply-product"');
-    expect(page.text).toContain('products.map(item => ({ id: item.productId, name: item.name }))');
-    expect(page.text).toContain('hasSelectedCapability("canSuggestSalesReplies")');
-    expect(page.text).toContain('api("/marketing/agent/reply-suggestion?tenantId="');
-    expect(page.text).toContain("suggestion.externalMessageSent !== false");
-    expect(page.text).toContain("این فقط پیش‌نویس است؛ پیام برای مشتری ارسال نشده است.");
-    expect(page.text).toContain('assistantRole: "seller"');
-    expect(page.text).toContain("function clearTenantAssistantUi()");
-    expect(page.text).toContain("tenantContextGeneration += 1");
-    expect(page.text).toContain("sellerAssistantConversationId = null");
-    expect(page.text).toContain("rinaConversationId = null");
-    expect(page.text.match(/const conversationGeneration = tenantContextGeneration;/g) ?? []).toHaveLength(2);
-    expect(page.text.match(/conversationGeneration !== tenantContextGeneration \|\| tenantId !== selectedTenantId/g) ?? []).toHaveLength(4);
+    expect(page.text).not.toContain('href="#seller-assistant"');
+    expect(page.text).toContain('<section id="seller-assistant" aria-labelledby="seller-assistant-title" hidden>');
     expect(page.text).toContain('id="marketing-agent"');
     expect(page.text).toContain('href="#marketing-agent"');
-    const marketplace = await request(app).get("/marketplace");
-    expect(marketplace.status).toBe(200);
-    expect(marketplace.text).toContain('id="buyer-assistant"');
     for (const code of [
       "apparel_bags_shoes", "jewelry_accessories", "home_kitchen_decor",
       "handicrafts_art", "beauty_personal_care", "food_grocery",
@@ -324,6 +306,11 @@ describe("RINOVYX seller panel presentation assets", () => {
     ]) expect(page.text).toContain(code);
     expect(page.text).not.toContain('value="mobile_computer_electronics"');
     expect(page.text).not.toContain('value="tools_equipment_parts"');
+
+    const marketplace = await request(app).get("/marketplace");
+    expect(marketplace.status).toBe(200);
+    expect(marketplace.text).toContain('<section class="buyer-assistant" id="buyer-assistant" aria-labelledby="buyer-assistant-title" hidden>');
+    expect(marketplace.text).not.toContain('href="#buyer-assistant"');
   });
 
   it("exposes Rina as the V1 marketing assistant with chat and product-copy tools", async () => {
