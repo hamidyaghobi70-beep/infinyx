@@ -281,6 +281,15 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain('$("order-shipping-list").textContent');
   });
 
+  it("offers a seller confirmation action for an actually returned storefront order", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('item.orderOrigin==="storefront"&&(item.status==="confirmed"||item.status==="fulfilled")');
+    expect(page.text).toContain('"/return-received?tenantId="');
+    expect(page.text).toContain("فقط اگر کالا واقعاً به فروشگاه برگشته و آن را دریافت کرده‌ای، تأیید کن");
+    expect(page.text).toContain("دریافت کالای مرجوعی ثبت شد");
+  });
+
   it("does not expose the retired seller-payment attestation route in the buyer-deposit model", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
