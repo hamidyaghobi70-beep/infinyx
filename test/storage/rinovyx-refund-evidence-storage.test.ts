@@ -34,15 +34,6 @@ afterEach(() => {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
-  it("rejects non-canonical private object keys before storage access", async () => {
-    for (const [key, value] of Object.entries(config)) process.env[key] = value;
-    const fetch = vi.spyOn(globalThis, "fetch");
-    expect(await readRinovyxRefundEvidence(
-      `refund-evidence/10000000-0000-4000-8000-000000000001/not-a-digest`, pdf.length, createHash("sha256").update(pdf).digest("hex")
-    )).toBeNull();
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
 });
 
 describe("private refund evidence storage", () => {
@@ -133,9 +124,21 @@ describe("private refund evidence storage", () => {
       headers: { "content-length": String(pdf.length), "content-type": "application/pdf" }
     }));
     expect(await readRinovyxRefundEvidence(
-      "refund-evidence/10000000-0000-4000-8000-000000000001/evidence",
+      `refund-evidence/${refundId}/${createHash("sha256").update(pdf).digest("hex")}`,
       pdf.length,
       "0".repeat(64)
     )).toBeNull();
   });
+
+  it("rejects non-canonical private object keys before storage access", async () => {
+    for (const [key, value] of Object.entries(config)) process.env[key] = value;
+    const fetch = vi.spyOn(globalThis, "fetch");
+    expect(await readRinovyxRefundEvidence(
+      `refund-evidence/10000000-0000-4000-8000-000000000001/not-a-digest`,
+      pdf.length,
+      createHash("sha256").update(pdf).digest("hex")
+    )).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
 });
