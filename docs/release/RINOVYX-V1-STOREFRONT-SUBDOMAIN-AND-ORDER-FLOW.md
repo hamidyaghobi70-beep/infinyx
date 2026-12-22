@@ -1,5 +1,7 @@
 # RINOVYX V1 — Independent Storefront Subdomains
 
+> **CURRENT V1 OVERRIDE (2026-12-23):** Any earlier wording below about seller commission, RINOVYX not receiving buyer funds, platform mediation, or a universal delivery/objection deadline is superseded. Current model: buyer pays a 7% deposit to RINOVYX; after manual approval it is immediately RINOVYX revenue. Buyer pays the remaining 93% directly to the seller. Buyer and seller agree directly on delivery, inspection and returns. If goods are actually returned and the seller confirms receipt, RINOVYX refunds the 7% deposit. Payment remains disabled until ledger recognition, seller-confirmed refund handling, bank/legal review and staging tests are complete.
+
 ## Address model
 
 Each store receives one unique, lowercase slug and is served at:
@@ -17,9 +19,9 @@ The slug is tenant-owned, unique, and cannot use platform-reserved labels such a
 - Public page: `GET /` on the assigned store subdomain.
 - Public catalog API: `GET /api/public/storefront`.
 - Public order request: `POST /api/public/storefront/orders`.
-- Public order requests are created as seller-review drafts, with customer contact and item price/category/policy snapshots. They do not confirm a sale, collect buyer funds, or create a commission assessment.
+- Public order requests remain drafts until the 7% buyer deposit is received and manually approved; only then may the order be confirmed and the minimum order-scoped contact details be released. The current implementation keeps payment disabled and does not yet execute this live-money transition.
 - Seller order records expose `orderOrigin=storefront` so public requests are distinguishable from orders manually entered in the seller panel. `orderOrigin` describes the order transport path; it is not proof of acquisition ownership. Acquisition provenance is a separate dimension and must follow the ADR linked below.
-- Commission assessment for storefront orders uses the category rate frozen on each order item and reconciles each item against OFG-02 financial allocations and payment receipt evidence.
+- The current policy snapshot is a flat 7% buyer deposit across the eight V1 categories. It is not seller commission. The remaining 93% is paid directly by the buyer to the seller at the time and by the method they agree.
 
 ## Public order rules shown to buyers
 
