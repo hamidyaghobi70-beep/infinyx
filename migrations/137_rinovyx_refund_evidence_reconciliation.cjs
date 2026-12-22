@@ -2,13 +2,20 @@ exports.shorthands = undefined;
 
 /**
  * Reconcile private refund evidence after an uncertain database commit.
- * Uses the same advisory lock as the upload/completion route.
+ * Enforce the evidence-ID advisory lock at the table boundary as well as the API.
  */
 exports.up = pgm => pgm.sql(`
   DO $preflight$
   BEGIN
-    IF to_regprocedure('public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text)') IS NOT NULL THEN
-      RAISE EXCEPTION 'Refund evidence reconciliation function already exists; refusing unknown definition';
+    IF to_regprocedure('public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text)') IS NOT NULL
+       OR to_regprocedure('public.lock_rinovyx_refund_evidence_review_insert()') IS NOT NULL
+       OR EXISTS (
+         SELECT 1 FROM pg_catalog.pg_trigger
+          WHERE tgname='rinovyx_refund_evidence_review_insert_lock'
+            AND tgrelid='public.rinovyx_refund_bank_evidence_reviews'::regclass
+            AND NOT tgisinternal
+       ) THEN
+      RAISE EXCEPTION 'Refund evidence reconciliation objects already exist; refusing unknown definitions';
     END IF;
     IF to_regclass('public.rinovyx_refund_bank_evidence_reviews') IS NULL
        OR to_regprocedure('public.platform_check_permission(uuid,text)') IS NULL
@@ -17,6 +24,25 @@ exports.up = pgm => pgm.sql(`
     END IF;
   END;
   $preflight$;
+
+  CREATE FUNCTION public.lock_rinovyx_refund_evidence_review_insert()
+  RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = pg_catalog,public
+  AS $function$
+  BEGIN
+    -- Enforce serialization for every insert path, including direct calls to
+    -- platform_complete_manual_refund that do not pass through the HTTP route.
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended(NEW.evidence_review_id::text,0)
+    );
+    RETURN NEW;
+  END;
+  $function$;
+
+  CREATE TRIGGER rinovyx_refund_evidence_review_insert_lock
+    BEFORE INSERT ON public.rinovyx_refund_bank_evidence_reviews
+    FOR EACH ROW EXECUTE FUNCTION public.lock_rinovyx_refund_evidence_review_insert();
 
   CREATE FUNCTION public.platform_refund_evidence_reconciliation_state(
     p_actor_user_id uuid,
