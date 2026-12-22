@@ -173,6 +173,19 @@ describe("RINOVYX Store API boundary", () => {
       query: async () => ({ rows: [], rowCount: 0 })
     };
     const sellerStoreCapability = {
+      readProfile: vi.fn(async () => ({
+        id: "tenant-a",
+        name: "Updated Pilot Store",
+        business_description: "Home-made goods",
+        business_city: "Tehran",
+        business_delivery_address_ciphertext: "v1.AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAA.YWJj",
+        public_business_email: null,
+        public_business_phone: "+989121234567",
+        website_url: null,
+        timezone: "Asia/Tehran",
+        currency_code: "IRR",
+        currency_minor_unit_exponent: 0
+      })),
       updateProfile: vi.fn(async (_transaction: unknown, _principal: unknown, updates: unknown) => {
         order.push("core-profile-updated");
         expect(updates).toEqual(expect.arrayContaining([
