@@ -983,6 +983,32 @@ describe("RINOVYX public storefront host routing", () => {
     );
   });
 
+  it("returns the verified-deposit timestamp and 72-hour delivery deadline in the buyer order status view", async () => {
+    const token = "f".repeat(64);
+    const order = {
+      orderId: "00000000-0000-4000-8000-000000000055",
+      status: "draft",
+      depositVerifiedAt: "2026-12-22T10:00:00.000Z",
+      sellerDeliveryDueAt: "2026-12-25T10:00:00.000Z"
+    };
+    const query = vi.fn().mockResolvedValue({ rows: [{ order_status: order }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders/current-status")
+      .send({ token });
+
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["referrer-policy"]).toBe("no-referrer");
+    expect(response.body).toEqual({ order });
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_get_public_order_status($1::bytea) AS order_status",
+      [createHash("sha256").update(token, "utf8").digest()]
+    );
+  });
+
   it("discloses seller phone, email and encrypted delivery address only through a verified order token", async () => {
     const token = "d".repeat(64);
     const addressCiphertext = encryptBuyerContactField("تهران، خیابان نمونه، پلاک ۱۲", "sellerDeliveryAddress");
