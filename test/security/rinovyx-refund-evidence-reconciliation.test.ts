@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const migration = readFileSync(join(process.cwd(), "migrations/137_rinovyx_refund_evidence_reconciliation.cjs"), "utf8");
+const router = readFileSync(join(process.cwd(), "src/api/platform-finance-router.ts"), "utf8");
+
+describe("RINOVYX refund evidence reconciliation", () => {
+  it("uses a permission-checked SECURITY DEFINER function with a restricted owner", () => {
+    expect(migration).toContain("CREATE FUNCTION public.platform_refund_evidence_reconciliation_state");
+    expect(migration).toContain("LANGUAGE plpgsql SECURITY DEFINER");
+    expect(migration).toContain("SET row_security = off");
+    expect(migration).toContain("OWNER TO infinyx_platform_finance_executor");
+    expect(migration).toContain("REVOKE ALL ON FUNCTION public.platform_refund_evidence_reconciliation_state");
+    expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.platform_refund_evidence_reconciliation_state");
+    expect(migration).toContain("platform_check_permission(p_actor_user_id,'platform.finance.refund.complete') IS DISTINCT FROM 'allowed'");
+  });
+
+  it("distinguishes exact committed evidence, mismatched evidence and confirmed absence", () => {
+    expect(migration).toContain("RETURN 'matched'");
+    expect(migration).toContain("RETURN 'mismatch'");
+    expect(migration).toContain("RETURN 'absent'");
+    expect(migration).toContain("AND object_key=p_object_key");
+    expect(migration).toContain("AND sha256=p_sha256");
+    expect(migration).toContain("AND size_bytes=p_size_bytes");
+    expect(migration).toContain("AND content_type=p_content_type");
+  });
+
+  it("serializes upload and reconciliation with the same deterministic transaction lock", () => {
+    expect(router).toContain("pg_advisory_xact_lock(hashtextextended($1,0))");
+    expect(migration).toContain("pg_advisory_xact_lock(hashtextextended(p_evidence_review_id::text,0))");
+    expect(router.indexOf("pg_advisory_xact_lock(hashtextextended($1,0))"))
+      .toBeLessThan(router.indexOf("storeRinovyxRefundEvidence("));
+  });
+
+  it("deletes only after a confirmed absent state and retains uncertain or mismatched evidence", () => {
+    expect(router).toContain('if (state.rows[0]?.state === "absent")');
+    expect(router).toContain('if (result === null)');
+    expect(router).toContain("reconcileUncertainRefundEvidence(");
+    expect(router).toContain('outcome.kind !== "completed" && outcome.kind !== "already_completed"');
+    expect(router).toContain("cleanupPending: !deleted");
+  });
+});
