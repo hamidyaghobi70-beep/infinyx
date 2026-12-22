@@ -1,10 +1,10 @@
 > **HISTORICAL / SUPERSEDED FOR RINOVYX V1 (2026-12-22).** This document records an earlier three-assistant design. It is retained as implementation history only. The current founder-approved V1 scope is **one marketing assistant (Rina) only**. Buyer and seller assistants are deferred to V2 and must not be presented as active V1 capabilities. The canonical source is the dated override in `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`.
 
-> **CURRENT V1 CONTRACT — FOUNDER-APPROVED (2026-12-20).** All three assistants below are mandatory in V1: seller assistant, buyer assistant and marketing assistant (Rina). This contract is governed by `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`.
+> **ARCHIVED DESIGN — NOT A V1 REQUIREMENT.** The following content preserves the former three-assistant proposal for historical reference only. It is not a current product contract and must not be used for V1 implementation, UI exposure, runtime composition, cost planning or acceptance. The founder-approved V1 contains Rina (product-marketing assistant) only; buyer and seller assistants are deferred to V2.
 
-# RINOVYX V1 — Three Product Areas and Assistant Boundaries
+# Historical RINOVYX design — three product areas and assistant boundaries
 
-Status: CURRENT V1 PRODUCT CONTRACT — all three assistant experiences are required. This document does not authorize provider credentials, paid usage, production deployment, migration execution, public activation, or merge.
+Status: HISTORICAL / SUPERSEDED for V1 as of 2026-12-22. No requirement below overrides the current founder-approved V1 model.
 
 ## Product structure
 
