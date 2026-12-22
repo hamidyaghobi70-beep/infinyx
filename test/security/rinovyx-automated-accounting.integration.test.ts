@@ -248,6 +248,105 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     ]);
   });
 
+  it("posts immediate buyer-deposit revenue and full refund journals for V7", async () => {
+    const tenantId = `accounting-v7-${randomUUID()}`;
+    const orderId = randomUUID();
+    await admin.query(
+      `INSERT INTO public.tenants
+         (id, name, currency_code, currency_minor_unit_exponent)
+       VALUES ($1, 'V7 immediate deposit accounting fixture', 'USD', 2)`,
+      [tenantId]
+    );
+    await admin.query(
+      `INSERT INTO public.orders
+         (order_id, tenant_id, currency_code, currency_minor_unit_exponent,
+          subtotal_minor_units, total_minor_units)
+       VALUES ($1::uuid, $2, 'USD', 2, 10000, 10000)`,
+      [orderId, tenantId]
+    );
+
+    const operations = [
+      {
+        eventId: randomUUID(), operation: "deposit_received",
+        debitCode: "1100", debitName: "Bank and payment clearing", debitType: "asset",
+        creditCode: "2100", creditName: "Buyer deposit liability", creditType: "liability"
+      },
+      {
+        eventId: randomUUID(), operation: "deposit_revenue_recognized",
+        debitCode: "2100", debitName: "Buyer deposit liability", debitType: "liability",
+        creditCode: "4110", creditName: "RINOVYX buyer deposit revenue", creditType: "revenue"
+      },
+      {
+        eventId: randomUUID(), operation: "deposit_revenue_refund",
+        debitCode: "4191", debitName: "RINOVYX buyer deposit refunds", debitType: "contra_revenue",
+        creditCode: "2200", creditName: "Buyer refund payable", creditType: "liability"
+      },
+      {
+        eventId: randomUUID(), operation: "refund_completed",
+        debitCode: "2200", debitName: "Buyer refund payable", debitType: "liability",
+        creditCode: "1100", creditName: "Bank and payment clearing", creditType: "asset"
+      }
+    ] as const;
+
+    const batchIds: string[] = [];
+    for (const operation of operations) {
+      const result = await admin.query<{ batch_id: string | null }>(
+        `SELECT public.rinovyx_post_financial_batch(
+           $1::text, $2::uuid, $3::uuid, $4::text,
+           'USD', 'rinovyx-buyer-deposit-immediate-revenue-v1',
+           $5::text, $6::text, $7::text,
+           $8::text, $9::text, $10::text,
+           700, NULL::uuid
+         )::text AS batch_id`,
+        [
+          tenantId, orderId, operation.eventId, operation.operation,
+          operation.debitCode, operation.debitName, operation.debitType,
+          operation.creditCode, operation.creditName, operation.creditType
+        ]
+      );
+      expect(result.rows[0]?.batch_id).toMatch(/^[0-9a-f-]{36}$/i);
+      batchIds.push(result.rows[0]!.batch_id!);
+    }
+
+    const lines = await admin.query<{
+      source_operation: string;
+      debit_total: string;
+      credit_total: string;
+      line_count: number;
+    }>(
+      `SELECT batch.source_operation,
+              sum(line.amount_minor_units) FILTER (WHERE line.side = 'debit')::text AS debit_total,
+              sum(line.amount_minor_units) FILTER (WHERE line.side = 'credit')::text AS credit_total,
+              count(line.line_id)::integer AS line_count
+         FROM public.rinovyx_financial_journal_batches batch
+         JOIN public.rinovyx_financial_journal_lines line
+           ON line.tenant_id = batch.tenant_id AND line.batch_id = batch.batch_id
+        WHERE batch.tenant_id = $1 AND batch.order_id = $2::uuid
+        GROUP BY batch.source_operation
+        ORDER BY batch.source_operation`,
+      [tenantId, orderId]
+    );
+    expect(lines.rows).toEqual([
+      { source_operation: "deposit_received", debit_total: "700", credit_total: "700", line_count: 2 },
+      { source_operation: "deposit_revenue_recognized", debit_total: "700", credit_total: "700", line_count: 2 },
+      { source_operation: "deposit_revenue_refund", debit_total: "700", credit_total: "700", line_count: 2 },
+      { source_operation: "refund_completed", debit_total: "700", credit_total: "700", line_count: 2 }
+    ]);
+
+    const replay = await admin.query<{ batch_id: string | null }>(
+      `SELECT public.rinovyx_post_financial_batch(
+         $1::text, $2::uuid, $3::uuid, 'deposit_revenue_recognized',
+         'USD', 'rinovyx-buyer-deposit-immediate-revenue-v1',
+         '2100', 'Buyer deposit liability', 'liability',
+         '4110', 'RINOVYX buyer deposit revenue', 'revenue',
+         700, NULL::uuid
+       )::text AS batch_id`,
+      [tenantId, orderId, operations[1].eventId]
+    );
+    expect(replay.rows[0]?.batch_id).toBeNull();
+    expect(batchIds).toHaveLength(4);
+  });
+
   it("keeps every committed journal batch balanced per currency", async () => {
     const result = await admin.query<{
       batch_id: string;
