@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 
 const migration = await readFile(
-  new URL("../../migrations/151_rinovyx_immediate_deposit_recognition_and_return_refund.cjs", import.meta.url),
+  new URL("../../migrations/150_rinovyx_immediate_deposit_recognition_and_return_refund.cjs", import.meta.url),
   "utf8"
 );
 
@@ -35,7 +35,7 @@ describe("RINOVYX immediate buyer-deposit accounting migration", () => {
 
   it("keeps historical policy accounting and all ledger/journal evidence forward-only", () => {
     expect(migration).toContain("Legacy policy snapshots retain their historical accounting path");
-    expect(migration).toContain("Migration 151 is forward-only");
+    expect(migration).toContain("Migration 150 is forward-only");
     expect(migration).not.toMatch(/UPDATE public\.rinovyx_deposit_ledger_events|DELETE FROM public\.rinovyx_deposit_ledger_events/);
     expect(migration).not.toMatch(/UPDATE public\.rinovyx_financial_journal_batches|DELETE FROM public\.rinovyx_financial_journal_batches/);
   });
