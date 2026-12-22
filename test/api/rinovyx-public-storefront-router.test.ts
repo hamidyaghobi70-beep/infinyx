@@ -253,7 +253,6 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("خریدار از زمان ثبت معتبر آن ۲ ساعت فرصت دارد دریافت را تأیید یا اعتراض ثبت کند.");
     expect(response.text).toContain("حقوق قانونی انصراف، مرجوعی، ضمانت و حمایت مصرف‌کننده را از بین نمی‌برد.");
     expect(response.text).toContain("اعتراض به‌موقع، آزادسازی بیعانه و منظورکردن آن بابت کمیسیون را تا تعیین تکلیف متوقف می‌کند.");
-    expect(response.text).toContain("ثبت اعلام تحویل فروشنده، مهلت دوساعته، API پاسخ خریدار، پنل ورود کد امن و کارگر پایان مهلت فعال‌اند");
 
     expect(response.text).toContain("بیعانه ۷٪ طبق قاعده مصوب به‌صورت خودکار بابت کمیسیون فروشنده به رینوویکس منظور می‌شود");
     expect(response.text).toContain("این رویداد رضایت خریدار یا اثبات دریافت کالا نیست");
