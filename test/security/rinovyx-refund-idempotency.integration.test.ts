@@ -80,6 +80,7 @@ postgresDescribe("RINOVYX manual refund idempotency PostgreSQL concurrency", () 
         [tenantId, orderId]
       );
 
+      await retryClient.query("SELECT set_config('application_name', $1, false)", [retryApplicationName]);
       await retryClient.query("BEGIN");
       retryTransactionOpen = true;
       await retryClient.query("SELECT set_config('app.user_id', $1, true)", [actorId]);
