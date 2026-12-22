@@ -10,6 +10,7 @@ exports.up = pgm => pgm.sql(`
     IF to_regprocedure('public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text)') IS NOT NULL
        OR to_regprocedure('public.lock_rinovyx_refund_evidence_review_insert()') IS NOT NULL
        OR to_regprocedure('public.platform_lock_refund_order(uuid,text,uuid)') IS NOT NULL
+       OR to_regprocedure('public.reject_rinovyx_order_identity_mutation()') IS NOT NULL
        OR EXISTS (
          SELECT 1 FROM pg_catalog.pg_trigger
           WHERE tgname='rinovyx_refund_evidence_review_insert_lock'
@@ -125,6 +126,26 @@ exports.up = pgm => pgm.sql(`
   -- PostgreSQL requires UPDATE privilege on at least one selected column for FOR UPDATE.
   -- order_id is immutable at the table boundary; no mutable order data is granted.
   GRANT UPDATE (order_id) ON public.orders TO infinyx_platform_finance_executor;
+
+  CREATE FUNCTION public.reject_rinovyx_order_identity_mutation()
+  RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = pg_catalog,public
+  AS $function$
+  BEGIN
+    IF NEW.order_id IS DISTINCT FROM OLD.order_id
+       OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id THEN
+      RAISE EXCEPTION 'Order identity is immutable' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+  END;
+  $function$;
+
+  CREATE TRIGGER rinovyx_order_identity_immutable
+    BEFORE UPDATE OF order_id, tenant_id ON public.orders
+    FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_order_identity_mutation();
+
+  REVOKE ALL ON FUNCTION public.reject_rinovyx_order_identity_mutation() FROM PUBLIC;
 
   CREATE FUNCTION public.platform_lock_refund_order(
     p_actor_user_id uuid,
