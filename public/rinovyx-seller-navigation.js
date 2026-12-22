@@ -375,7 +375,7 @@
     void settingsRequest(tenantPath("/commission/policy")).then(result => {
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
       const policy = result?.policy;
-      if (!policy || typeof policy.termsText !== "string" || policy.version !== "rinovyx-flat-7-percent-eight-categories-v1") {
+      if (!policy || typeof policy.termsText !== "string" || policy.version !== "rinovyx-flat-7-percent-eight-categories-v2") {
         throw new Error("commission_policy_unavailable");
       }
       depositTermsBody.textContent = policy.termsText;
