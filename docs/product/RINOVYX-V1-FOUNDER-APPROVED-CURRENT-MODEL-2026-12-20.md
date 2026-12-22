@@ -70,8 +70,8 @@ The deposit basis is the product price stored in the immutable order snapshot; s
 - Persian-only user experience and right-to-left layout.
 - Keep the existing approved RINOVYX brand/logo assets; do not replace them with demo artwork.
 - Keep the initial seller catalogue limit at 50 products, with a reviewed path up to 100 for eligible stores; do not silently make catalogues unlimited.
-- Keep AI usage bounded and cost-accounted. Seller assistant and Rina currently share the conversation usage class; the anonymous buyer assistant currently has a request-rate limit but not a durable token-cost reservation. Do not enable a paid or remote provider in production until each assistant has its own budget reservation and cost reconciliation.
-- **V1 operating model:** routine marketing, buyer/seller guidance and normal order workflows should be handled by the three assistants plus deterministic backend workflows, without routine human marketers, support agents, order/receipt reviewers or payment/settlement operators. Human founder/admin oversight remains necessary for exceptional disputes, security, fraud, legal/compliance and governance. No LLM may approve payments, refunds, delivery, revenue recognition or settlement.
+- Keep AI usage bounded and cost-accounted for the single V1 assistant, Rina. Enforce a durable token-cost reservation, quota, timeout, global budget and reconciliation before enabling any paid or remote provider.
+- **V1 operating model:** routine buyer and seller actions use simple deterministic product/order screens; Rina handles only product marketing. No separate buyer-support or seller-support AI assistant is required. Manual payment review and manual refund recording remain authorized human finance operations until a separately approved automation exists. Human founder/admin oversight remains necessary for exceptions, security, fraud and legal/compliance. No LLM may approve payments, refunds, delivery, revenue recognition or settlement.
 - Do not activate real-money checkout until buyer ownership, seller agreement acceptance, the V1 manual deposit-review path, refund execution, reconciliation, legal/accounting review and end-to-end staging tests pass.
 - **Checkout alignment (Issue #339):** the public UI and API must not impose a universal 72-hour delivery promise or platform-wide return period. Delivery and return terms are agreed directly between buyer and seller. Review contact disclosure and shipping presentation separately; do not activate public checkout until displayed terms reflect the current model and required privacy/legal controls.
 - Do not run a production migration, merge, release or deploy as part of this implementation branch without the required explicit approval.
@@ -79,8 +79,7 @@ The deposit basis is the product price stored in the immutable order snapshot; s
 ## 6. Conflict-resolution rule
 
 This contract supersedes any draft that:
-- describes V1 as having only one assistant;
-- marks the buyer or seller assistant as deferred;
+- requires separate buyer or seller AI assistants in V1;
 - describes the 7% deposit as seller commission or money held until delivery;
 - requires a two-hour buyer inspection/acceptance window or fixed 72-hour platform delivery deadline;
 - assigns RINOVYX ordinary product-quality investigation or dispute mediation;
