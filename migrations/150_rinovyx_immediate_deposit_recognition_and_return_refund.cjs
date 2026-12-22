@@ -485,11 +485,11 @@ exports.up = pgm => pgm.sql(`
 
     INSERT INTO public.security_audit_events(
       event_id, event_type, outcome, correlation_id, actor_user_id, tenant_id,
-      resource_type, resource_id, reason_code, occurred_at
+      resource_type, resource_id, occurred_at
     ) VALUES (
       gen_random_uuid(), 'privileged.action', 'succeeded', gen_random_uuid(),
       requested_actor, target_tenant, 'rinovyx.deposit_refund', requested_order::text,
-      'manual_deposit_refund_recorded', clock_timestamp()
+      clock_timestamp()
     );
 
     PERFORM set_config('app.tenant_id', COALESCE(previous_tenant_context, ''), true);
