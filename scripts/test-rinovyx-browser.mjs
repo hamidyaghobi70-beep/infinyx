@@ -525,7 +525,7 @@ try {
     await page.locator("#commission-statement-list").waitFor();
     assert.doesNotMatch(await page.locator("#commission-statement-list").textContent(), /در انتظار تسویه|مبلغ قابل پرداخت/u);
     assert.equal(await page.locator("#commission-statement-list").getByRole("button", { name: "ثبت درخواست بررسی واریز" }).count(), 0,
-      "the buyer-paid deposit offsets the seller's 7% commission; no second seller remittance is requested");
+      "the buyer-paid deposit is RINOVYX revenue; no seller commission or second remittance is charged");
     assert.equal(test.apiState.commissionSubmissions.length, 0);
 
     // Dashboard loading and the permission-derived button state are asynchronous.
