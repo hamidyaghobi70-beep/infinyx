@@ -1,28 +1,27 @@
 # RINOVYX Founder Financial Decision Brief
 **ID:** RINOVYX-FOUNDER-FIN-DECISIONS-001 | **Revision:** R0.1.0
-**Status:** AMENDED — FOUNDER-APPROVED V1 FINANCIAL MODEL RECORDED 2026-12-20
+**Status:** AMENDED — CURRENT FOUNDER-APPROVED V1 DEPOSIT MODEL RECORDED 2026-12-23
 **Parent:** RINOVYX-FINANCIAL-IMPLEMENTATION-BACKLOG-001.md
 
 > This document proposes defaults for Founder review. No recommendation below is an approved commercial policy unless the Founder explicitly approves the exact decision. It does not authorize implementation, provider connection, paid testing, worker activation, billing, suspension, merge, release or deployment.
 
 
-## 0. Founder-approved V1 amendment — 2026-12-20
+## 0. Founder-approved V1 amendment — 2026-12-23
 
-This amendment records the Founder-approved model and supersedes conflicting recommendations below for RINOVYX V1.
+This amendment is the current commercial rule for RINOVYX V1. It supersedes the 2026-12-20 deposit-to-commission model and every conflicting recommendation below.
 
-1. **One flat commission rate:** exactly 7% for every seller and every product category. No category-based, per-store or individually negotiated V1 rate.
-1.1 **Attribution window:** an eligible sale must have a valid, auditable RINOVYX attribution event within 30 days. A view or impression alone is not proof of purchase and cannot independently trigger commission attribution. This replaces the old campaign-only DEC-FIN-01 restriction without changing the flat 7% rate.
-2. **Buyer deposit collection:** the buyer pays a deposit equal to 7% of the merchandise subtotal to the designated RINOVYX operating account. The buyer-facing label is «بیعانه ثبت سفارش»; it is not presented as a separate buyer service fee.
-3. **Seller settlement:** the buyer pays the remaining merchandise amount directly to the seller. RINOVYX does not receive or transfer that remaining amount.
-4. **Commission settlement:** under the versioned seller–RINOVYX agreement, the buyer deposit is applied to settle the seller's flat 7% commission only after the seller's valid delivery notice and either buyer confirmation or expiry of the founder-approved 2-hour objection window without a timely objection, subject to applicable law. A timely objection places a dispute hold. No second commission payment is collected from the seller.
-5. **Unsuccessful order:** if the order is rejected, cancelled, not fulfilled, not delivered, or otherwise not completed, the entire deposit is refundable to the buyer and no final commission is earned.
-6. **Calculation basis:** merchandise subtotal before seller discounts; separately identified shipping and tax are excluded. Calculate 7% once on the complete order subtotal using half-up minor-unit rounding; allocate line amounts cumulatively so they sum exactly to the order deposit.
-7. **No mandatory V1 subscription:** the pilot is commission-only. No automatic subscription conversion or seller-paid remittance workflow.
-8. **Recognition gate:** deposit remains a refundable liability until buyer confirmation or expiry of the 2-hour operational objection window without a timely objection, under accepted terms and applicable law, and with no open cancellation, return, complaint or dispute case. Explicit confirmation must be bound to the buyer through a verified order-specific channel. Statutory withdrawal, return, warranty and consumer-protection rights remain independent of this 2-hour window.
-9. **No real-money activation yet:** legal review, buyer verification, independent bank verification, refund execution, seller contract acceptance and operational tests remain mandatory gates. The Founder-approved model does not itself authorize live payment, production migration, merge, release or deployment.
+1. **Buyer deposit:** the buyer pays 7% of the eligible merchandise subtotal to the designated RINOVYX account.
+2. **Immediate revenue:** once the payment is received and manually approved/recorded, the 7% deposit is immediately RINOVYX revenue. It is not held until delivery, does not wait for a two-hour window, and is not seller commission.
+3. **Remaining price:** the buyer pays the remaining 93% directly to the seller. RINOVYX does not receive or transfer that amount.
+4. **No seller commission:** under this model, RINOVYX does not charge a separate seller commission on the same order.
+5. **Direct agreement:** buyer and seller agree directly on product, final price, delivery method and timing, inspection, and any return conditions. RINOVYX sets no universal delivery or return deadline and does not mediate ordinary disagreements.
+6. **Deposit refund:** if the goods are actually returned to the seller and the seller confirms receipt, RINOVYX refunds the 7% deposit to the buyer. V1 confirmation and refund execution are manual and auditable.
+7. **Calculation basis:** 7% is calculated on the immutable merchandise subtotal before seller discounts; separately stated shipping and tax are excluded. Use integer minor units and deterministic half-up rounding.
+8. **No mandatory V1 subscription:** the pilot has no mandatory subscription.
+9. **Live-money gate:** checkout and real payment remain disabled until ledger recognition, seller-confirmed return evidence, refund execution, reconciliation, bank/legal/accounting review and staging tests match this model. This product decision does not authorize live payment, production migration, merge, release or deployment.
 
-Accordingly, DEC-FIN-01 (campaign-attributed eligibility), DEC-FIN-02 (net collected amount after discount), DEC-FIN-04 (per-store rate), and DEC-FIN-05 (subscription trial lifecycle) are superseded for V1. DEC-FIN-03 is retained only insofar as it is consistent with full deposit refund on unsuccessful orders and append-only financial adjustments. Technical AI quota and idempotency controls remain separate engineering controls, not subscription policy.
-
+Attribution evidence is an analytics/acquisition dimension only; it does not convert the 7% buyer deposit into seller commission or delay revenue recognition. DEC-FIN-01 through DEC-FIN-10 below remain historical decisions for their original scopes except where expressly reaffirmed by this amendment. Append-only ledger, idempotency, privacy and security controls remain mandatory.
+ 
 ## 1. Historical decisions and recommendations (superseded where conflicting)
 
 | ID | Recommended default | Why | Decision state |
@@ -128,7 +127,7 @@ Approval of a policy/design is not implementation permission. Any code, migratio
 
 ## 5. Current gate
 
-**Historical approval record only:** DEC-FIN-01 through DEC-FIN-10 and DEC-SEC-01 were approved within their recorded 2026-12-10 policy/design scopes. Several of those scopes (including campaign-only attribution, net-after-discount basis, per-store rates, subscription trial lifecycle and 24-hour seller remittance) are superseded for the current RINOVYX V1 by the Founder-approved 2026-12-20 contract. They must not be reactivated by reading this historical brief in isolation. DEC-FIN-06 plan price anchors are not V1 launch prices and must not be published. Current V1 commercial policy is the single flat 7% deposit/commission model; AI quotas remain open engineering/benchmark inputs.
+**Historical approval record only:** DEC-FIN-01 through DEC-FIN-10 and DEC-SEC-01 were approved within their recorded 2026-12-10 policy/design scopes. Several of those scopes (including campaign-only attribution, net-after-discount basis, per-store rates, subscription trial lifecycle and 24-hour seller remittance) are superseded for the current RINOVYX V1 by the Founder-approved 2026-12-20 contract. They must not be reactivated by reading this historical brief in isolation. DEC-FIN-06 plan price anchors are not V1 launch prices and must not be published. Current V1 commercial policy is the 7% buyer deposit recognized immediately as RINOVYX revenue, with refund after actual return and seller confirmation; there is no seller commission under this model.
 
 **Current non-Founder gates:** written Iranian legal/accounting sign-off; technical implementation and acceptance evidence; versioned seller acceptance of the single flat 7% agreement (not a per-store negotiated rate); measured AI/provider cost benchmarks; and separate operational authorization for any billing, provider, worker or enforcement activation.
 
@@ -250,9 +249,9 @@ Iran-specific legal/tax applicability remains **NOT VERIFIED** pending written r
 
 ## 2.11 Founder decision amendment — commission basis for store discounts (2026-12-12)
 
-**Historical decision, still relevant only to commission basis:** a discount funded or granted by the store must not reduce the commission basis payable to RINOVYX. For current V1, the product form has no separate list-price/discount field, so the immutable product price is the basis; if discounts are introduced later, they must not silently reduce the gross basis and require a versioned contract/policy and tests. Separately identified tax and shipping remain excluded. Cancellation, merchandise returns and refunds remain subject to linked, auditable commission reversals or adjustments; historical financial evidence is never rewritten.
+**Historical decision, not applicable to current V1 deposit revenue:** a discount funded or granted by the store must not reduce the commission basis payable to RINOVYX. For current V1, the product form has no separate list-price/discount field, so the immutable product price is the basis; if discounts are introduced later, they must not silently reduce the gross basis and require a versioned contract/policy and tests. Separately identified tax and shipping remain excluded. Cancellation, merchandise returns and refunds remain subject to linked, auditable commission reversals or adjustments; historical financial evidence is never rewritten.
 
-This amendment does not change the immutable v1 commission policy or historical v1 assessments. The v2 implementation uses a clearly named commission_basis_minor_units field and verifies that each category assessment item matches the immutable gross merchandise allocation. The original discounted/net merchandise amount remains preserved in the order financial snapshot.
+This historical amendment does not change any historical commission policy or assessments and does not govern the current V1 buyer-deposit model. The v2 implementation uses a clearly named commission_basis_minor_units field and verifies that each category assessment item matches the immutable gross merchandise allocation. The original discounted/net merchandise amount remains preserved in the order financial snapshot.
 
 The v2 seller terms are now a canonical, versioned text artifact. The SHA-256 digest is computed from the exact UTF-8 text shown in the seller panel; the API refuses acceptance if the database fingerprint differs. A forward-only migration refuses to correct the v2 fingerprint if any seller acceptance already exists. The seller must read the full terms and explicitly tick the acceptance control before the UI enables acceptance.
 
