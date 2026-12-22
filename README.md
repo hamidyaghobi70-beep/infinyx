@@ -8,6 +8,10 @@ The founder-approved [RINOVYX Master Ecosystem Roadmap](docs/product/RINOVYX-MAS
 
 ## Current RINOVYX V1 source of truth
 
+**Engineer entry point:** [RINOVYX V1 Engineering Handoff](docs/RINOVYX-V1-ENGINEERING-HANDOFF.md). Start there before making changes.
+
+**Active integration candidate:** [PR #365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) on branch `integration/rinovyx-v1-staged-finance-20261222` (open, Draft, not merged as of 2026-12-23). This is a working candidate, not an approved production baseline.
+
 Read these references first for product, finance, category, assistant and fulfilment decisions:
 
 1. [Canonical decision register and engineering audit](docs/audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md)
@@ -18,7 +22,8 @@ Read these references first for product, finance, category, assistant and fulfil
 6. [Master requirements and decisions](docs/rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md)
 7. [Official brand/logo standard](docs/rinovyx/RINOVYX-OFFICIAL-LOGO-STANDARD.md)
 8. [Historical integrated execution tracker](docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md) — dated 2026-12-13; use only as historical evidence.
-9. [Implementation PR #337](https://github.com/hamidyaghobi70-beep/infinyx/pull/337)
+9. [Engineering handoff and current validation snapshot](docs/RINOVYX-V1-ENGINEERING-HANDOFF.md)
+10. [Active integration candidate PR #365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365)
 
 When an older document conflicts with these current references, treat it as historical only. Do not revive superseded commission, service-fee, category, assistant or fulfilment rules. Preserve historical decision records and mark them clearly as superseded.
 
