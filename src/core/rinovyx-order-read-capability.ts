@@ -182,7 +182,15 @@ export function createRinovyxOrderReadCapability(): {
                 orders.currency_code, orders.currency_minor_unit_exponent,
                 orders.subtotal_minor_units::text,
                 financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
-                orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.buyer_received_at,
+                orders.notes, orders.confirmed_at,
+                (SELECT event.occurred_at + interval '72 hours'
+                   FROM public.rinovyx_deposit_ledger_events event
+                  WHERE event.tenant_id = orders.tenant_id
+                    AND event.order_id = orders.order_id
+                    AND event.event_type = 'deposit_verified'
+                  ORDER BY event.occurred_at, event.event_id
+                  LIMIT 1) AS seller_delivery_due_at,
+                orders.fulfilled_at, orders.buyer_received_at,
                 EXISTS (SELECT 1 FROM public.rinovyx_order_payment_receipts payment_receipt
                          WHERE payment_receipt.tenant_id = orders.tenant_id
                            AND payment_receipt.order_id = orders.order_id) AS payment_receipt_recorded,
