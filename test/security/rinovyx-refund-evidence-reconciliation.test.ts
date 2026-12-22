@@ -30,7 +30,7 @@ describe("RINOVYX refund evidence reconciliation", () => {
     expect(router).toContain("pg_advisory_xact_lock(hashtextextended($1,0))");
     expect(migration).toContain("pg_advisory_xact_lock(hashtextextended(p_evidence_review_id::text,0))");
     expect(router.indexOf("pg_advisory_xact_lock(hashtextextended($1,0))"))
-      .toBeLessThan(router.indexOf("storeRinovyxRefundEvidence("));
+      .toBeLessThan(router.indexOf("storedEvidence = await storeRinovyxRefundEvidence("));
   });
 
   it("deletes only after a confirmed absent state and retains uncertain or mismatched evidence", () => {
