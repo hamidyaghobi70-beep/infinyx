@@ -173,7 +173,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     }
   });
 
-  it("withholds buyer contact when acquisition provenance is unknown", async () => {
+  it("withholds buyer contact before deposit verification regardless of acquisition provenance", async () => {
     const tenantId = `buyer-contact-provenance-${randomUUID()}`;
     const customerId = randomUUID();
     const orderId = randomUUID();
@@ -420,14 +420,13 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(result.rows[0]!.legacy_direct_runtime_execute).toBe(false);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/buyer_contact_shared_at IS NOT NULL/iu);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/orders\.status\s+IN\s*\('confirmed',\s*'fulfilled'\)/iu);
-    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/acquisition_class_snapshot = 'seller_owned_channel'/iu);
-    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/acquisition_actor_snapshot = 'seller'/iu);
-    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/acquisition_evidence_id_snapshot IS NOT NULL/iu);
-    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/acquisition_recorded_at_snapshot IS NOT NULL/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/event_type = 'deposit_verified'/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).not.toMatch(/acquisition_class_snapshot|acquisition_actor_snapshot|acquisition_evidence_id_snapshot|acquisition_recorded_at_snapshot/iu);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/buyer_name_ciphertext/iu);
     expect(result.rows[0]!.buyer_contact_read_public_execute).toBe(false);
     expect(result.rows[0]!.buyer_contact_read_runtime_execute).toBe(true);
     expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/buyer_shipping_details_shared_at IS NOT NULL/iu);
+    expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/event_type = 'deposit_verified'/iu);
     expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/orders\.status\s+IN\s*\('confirmed',\s*'fulfilled'\)/iu);
     expect(result.rows[0]!.buyer_shipping_read_public_execute).toBe(false);
     expect(result.rows[0]!.buyer_shipping_read_runtime_execute).toBe(true);
