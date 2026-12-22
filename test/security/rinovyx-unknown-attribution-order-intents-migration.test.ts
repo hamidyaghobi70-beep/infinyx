@@ -46,7 +46,7 @@ describe("RINOVYX unknown-attribution storefront order migrations 132/133", () =
     const sql = migrationSql(unknownAttributionMigration);
     expect(sql).toContain("IF requested_digest IS NULL OR requested_digest !~ '^[a-f0-9]{64}$' THEN");
     expect(sql).toContain("RETURN NEW");
-    expect(sql).toContain("buyer-contact disclosure remains independently gated");
+    expect(sql).toContain("Buyer-contact disclosure remains independently gated");
     expect(sql).toContain("SECURITY INVOKER");
   });
 
