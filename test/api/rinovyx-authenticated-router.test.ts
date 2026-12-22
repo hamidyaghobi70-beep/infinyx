@@ -26,6 +26,8 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/finance/payment-submissions/:paymentSubmissionId", methods: ["get"] },
       { path: "/finance/payment-submissions/:paymentSubmissionId/verify", methods: ["post"] },
       { path: "/finance/payment-submissions/:paymentSubmissionId/reject", methods: ["post"] },
+      { path: "/finance/refunds/:orderId/beneficiary", methods: ["post"] },
+      { path: "/finance/refunds/:orderId/complete", methods: ["post"] },
       { path: "/customer-cases", methods: ["get"] },
       { path: "/customer-cases/:caseId", methods: ["get"] },
       { path: "/purchase-notifications", methods: ["get"] },
