@@ -168,15 +168,15 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     if (!tenantId) return;
     const body = bodyObject(request);
     if (!body || Object.keys(body).length !== 2 ||
-        body.policyVersion !== RINOVYX_COMMISSION_POLICY_V6_VERSION ||
-        body.termsDigest !== RINOVYX_COMMISSION_POLICY_V6_TERMS_DIGEST ||
+        body.policyVersion !== RINOVYX_COMMISSION_POLICY_V7_VERSION ||
+        body.termsDigest !== RINOVYX_COMMISSION_POLICY_V7_TERMS_DIGEST ||
         typeof body.termsDigest !== "string" || !/^[a-f0-9]{64}$/u.test(body.termsDigest) ||
         !UUID.test(principal.userId)) {
       response.status(400).json({ error: "invalid_commission_policy_acceptance" });
       return;
     }
-    const policyVersion = body.policyVersion;
-    const termsDigest = body.termsDigest;
+    const policyVersion = RINOVYX_COMMISSION_POLICY_V7_VERSION;
+    const termsDigest = RINOVYX_COMMISSION_POLICY_V7_TERMS_DIGEST;
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
