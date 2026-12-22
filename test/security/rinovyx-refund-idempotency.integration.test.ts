@@ -156,11 +156,17 @@ postgresDescribe("RINOVYX manual refund idempotency PostgreSQL concurrency", () 
           [actorId, orderId, refundReference]
         );
         expect(read.rows[0]?.result).toEqual({
+          evidenceReviewId,
           objectKey,
           contentType,
           sizeBytes,
           sha256: objectDigest
         });
+        const audit = await readClient.query<{ recorded: boolean }>(
+          "SELECT public.platform_record_manual_refund_evidence_viewed($1::uuid,$2::uuid) AS recorded",
+          [actorId, evidenceReviewId]
+        );
+        expect(audit.rows[0]?.recorded).toBe(true);
         await readClient.query("COMMIT");
       } catch (error) {
         await readClient.query("ROLLBACK");
