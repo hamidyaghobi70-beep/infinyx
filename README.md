@@ -8,11 +8,13 @@ The founder-approved [RINOVYX Master Ecosystem Roadmap](docs/product/RINOVYX-MAS
 
 ## Current RINOVYX V1 source of truth
 
+**Engineering handoff (current consolidated reference):** [RINOVYX V1 Engineering Handoff](docs/engineering/RINOVYX-ENGINEERING-HANDOFF-2026-12-22.md). This document consolidates the current PR map, branch decisions, implementation blockers, exact-head CI status and engineering acceptance criteria. It supersedes conflicting historical status snapshots; it does not authorize merge or production operations.
+
 Read these references first for product, finance, category, assistant and fulfilment decisions:
 
 1. [Canonical decision register and engineering audit](docs/audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md)
 2. [Founder-approved current V1 model](docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md)
-3. [Three mandatory assistant contract](docs/product/rinovyx-v1-three-assistants-contract.md)
+3. [Historical three-assistant contract](docs/product/rinovyx-v1-three-assistants-contract.md) — retained for history; the newer V1 scope in the engineering handoff limits active V1 to Rina, the product-marketing assistant.
 4. [Buyer deposit and commission reconciliation engineering contract](docs/architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md)
 5. [Buyer deposit terms draft](docs/legal/RINOVYX-V1-BUYER-DEPOSIT-TERMS-DRAFT.md) and [seller deposit terms draft](docs/legal/RINOVYX-V1-SELLER-DEPOSIT-TERMS-DRAFT.md)
 6. [Master requirements and decisions](docs/rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md)
@@ -31,7 +33,7 @@ Open implementation/founder-decision blockers: [Issue #338 — 2-hour delivery o
 - Exactly eight top-level product categories are enabled; all use the same 7% rate.
 - Buyer pays a 7% refundable deposit when initiating purchase. It remains a liability until successful completion; after success it settles the seller's 7% commission. The remaining 93% is paid directly to the seller.
 - Seller delivery notice starts a **2-hour buyer confirmation/objection window**. A seller notice alone is not proof of successful delivery. A timely objection pauses deposit release. Statutory consumer rights remain separate.
-- Three assistants are mandatory and separate: seller assistant, buyer assistant and marketing assistant (Rina).
+- Only one assistant is active in V1: Rina, the product-marketing assistant. Separate buyer and seller assistants are deferred beyond V1.
 - V1 is Persian-only and RTL. The initial seller catalogue limit is 50 products; growth to 100 requires review.
 - No live deposit collection, refund execution, bank reconciliation, production migration, merge, release or deployment is authorized by this README or by a green CI run.
 
