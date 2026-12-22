@@ -23,6 +23,9 @@ describe("RINOVYX refund evidence reconciliation", () => {
     expect(migration).toContain("RETURN 'absent'");
     expect(migration).toContain("WHERE object_key=p_object_key");
     expect(migration).toContain("AND object_key=p_object_key");
+    expect(migration).toContain("another committed row must");
+    expect(migration).toContain("RETURN 'mismatch';");
+    expect(migration).toContain("RETURN 'absent';");
     expect(migration).toContain("AND sha256=p_sha256");
     expect(migration).toContain("AND size_bytes=p_size_bytes");
     expect(migration).toContain("AND content_type=p_content_type");
