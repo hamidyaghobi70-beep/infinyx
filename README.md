@@ -35,7 +35,8 @@ Open implementation blockers remain tracked in Issues #338–#340. Founder decis
 - Seller panel, store creation and basic storefront are free in V1; there is no mandatory seller subscription or paid plan in V1. Marketplace revenue is a flat **7% commission**.
 - Exactly eight top-level product categories are enabled; all use the same 7% rate.
 - Buyer pays a 7% refundable deposit to RINOVYX's designated account by manual transfer. The order remains pending until an authorized RINOVYX admin reviews and approves the transfer declaration. The deposit remains refundable until successful completion, then settles the seller's 7% commission; the remaining 93% is paid directly to the seller.
-- Seller delivery notice starts a **2-hour buyer confirmation/objection window**. A seller notice alone is not proof of successful delivery. A timely objection pauses deposit release. Statutory consumer rights remain separate.
+- After the deposit is manually verified and the order is confirmed/visible to the seller, the seller has up to **72 hours** to deliver. Shipping method is flexible; any extension requires recorded agreement by both buyer and seller.
+- Seller delivery notice starts a separate **2-hour buyer confirmation/objection window**. This two-hour window does not replace or shorten the seller's 72-hour delivery deadline. A seller notice alone is not proof of successful delivery. Statutory consumer rights remain separate.
 - Only the product-marketing assistant (Rina) is in V1. Buyer and seller assistants are deferred to V2.
 - V1 is Persian-only and RTL. The initial seller catalogue limit is 50 products; growth to 100 requires review.
 - No live deposit collection, refund execution, bank reconciliation, production migration, merge, release or deployment is authorized by this README or by a green CI run.
@@ -86,4 +87,3 @@ The repository also contains the INFINYX policy/runtime foundation. Its default 
 Do not expose an unreviewed runtime to the public internet or use this starter policy runtime for sensitive/production workloads. Authentication, authorization, tenant isolation, durable audit, secret management and deployment controls must be verified for the exact deployed application and environment.
 
 Financial operations, payment collection, refunds, bank reconciliation, privileged module execution and unrestricted external API access remain fail-closed until their documented gates are met. Never commit credentials, private keys, bank secrets, OTPs, personal identity data or production connection strings.
-
