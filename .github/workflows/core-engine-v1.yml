@@ -12,6 +12,7 @@ on:
       - integration/rinovyx-v1-staged-*
   pull_request:
     branches:
+      - main
       - foundation/repository-foundation
       - fix/rinovyx-*
       - feature/core-engine-v1
