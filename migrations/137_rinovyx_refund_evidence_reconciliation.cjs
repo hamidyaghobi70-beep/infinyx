@@ -64,6 +64,15 @@ exports.up = pgm => pgm.sql(`
       SELECT 1 FROM public.rinovyx_refund_bank_evidence_reviews
        WHERE evidence_review_id=p_evidence_review_id
     ) THEN
+      -- A retry may reuse the same evidence ID with different bytes. The current
+      -- upload is deletable only when no committed evidence row references its
+      -- exact canonical object key, including rows under another evidence ID.
+      IF NOT EXISTS (
+        SELECT 1 FROM public.rinovyx_refund_bank_evidence_reviews
+         WHERE object_key=p_object_key
+      ) THEN
+        RETURN 'unreferenced';
+      END IF;
       RETURN 'mismatch';
     END IF;
 
@@ -77,5 +86,5 @@ exports.up = pgm => pgm.sql(`
   GRANT EXECUTE ON FUNCTION public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text) TO infinyx_app;
 
   COMMENT ON FUNCTION public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text) IS
-    'Permission-checked reconciliation of a deterministic private refund evidence object after uncertain commit; returns matched, mismatch or absent without exposing object metadata.';
+    'Permission-checked reconciliation of a deterministic private refund evidence object after uncertain commit; returns matched, mismatch, unreferenced or absent without exposing object metadata.';
 `);
