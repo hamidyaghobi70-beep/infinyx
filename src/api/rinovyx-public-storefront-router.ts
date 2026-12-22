@@ -535,7 +535,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         orderStatusDetails.append(pending);
       }
       orderStatusDetails.hidden=false;
-      if(order.status==="confirmed"||order.status==="fulfilled")loadBuyerSellerContact();
+      if(typeof order.depositVerifiedAt==="string"||order.status==="confirmed"||order.status==="fulfilled")loadBuyerSellerContact();
       orderStatusMessage.textContent="وضعیت سفارش با موفقیت دریافت شد.";
     }).catch(function(){
       if(activeDeliveryToken!==requestedToken)return;
