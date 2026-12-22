@@ -603,7 +603,27 @@ export function createPlatformFinanceRouter(
             storedEvidence = await storeRinovyxRefundEvidence(
               evidenceReviewId, request.body as Buffer, contentType
             );
-            if (!storedEvidence) return { kind: "storage_unavailable" };
+            if (!storedEvidence) {
+              // A failed HEAD verification may still leave an uploaded object.
+              // Reconcile against any previously committed retry before cleanup.
+              const bytes = request.body as Buffer;
+              if (bytes.length >= 12 && bytes.length <= 5 * 1024 * 1024) {
+                const expectedSha256 = createHash("sha256").update(bytes).digest("hex");
+                const expectedObjectKey = `refund-evidence/${evidenceReviewId}/${expectedSha256}`;
+                const state = await client.query<{ state: string }>(
+                  `SELECT public.platform_refund_evidence_reconciliation_state(
+                     $1::uuid,$2::uuid,$3::text,$4::text,$5::integer,$6::text
+                   ) AS state`,
+                  [getAuthenticatedPrincipal(request)!.userId, evidenceReviewId,
+                   expectedObjectKey, expectedSha256, bytes.length, contentType]
+                );
+                if (state.rows[0]?.state === "absent") {
+                  const deleted = await deleteRinovyxRefundEvidence(expectedObjectKey);
+                  return { kind: "storage_unavailable", cleanupPending: !deleted };
+                }
+              }
+              return { kind: "storage_unavailable" };
+            }
 
             const dbResult = await client.query<{ result: PlatformFunctionResult }>(
               `SELECT public.platform_complete_manual_refund(
@@ -640,9 +660,11 @@ export function createPlatformFinanceRouter(
           }
           return;
         }
-        if (result.kind === "storage_unavailable") {
+        if ("cleanupPending" in result && result.cleanupPending === true) {
+          response.status(503).json({ error: "refund_evidence_cleanup_pending" });
+        } else if (result.kind === "storage_unavailable") {
           response.status(503).json({ error: "private_refund_evidence_storage_unavailable" });
-        } else if ("cleanupPending" in result && result.cleanupPending === true) {
+        } else if (false) {
           response.status(503).json({ error: "refund_evidence_cleanup_pending" });
         } else if (result.kind === "not_found") {
           response.status(404).json({ error: "refund_not_found" });
