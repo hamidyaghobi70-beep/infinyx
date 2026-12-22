@@ -50,6 +50,13 @@ The API validates and uploads the file to the configured private object store, v
 
 The evidence object key is content-addressed under the deterministic evidence-review ID. Repeating the same request with the same idempotency key and same payload is safe. Reusing the key for different data is rejected.
 
+## Operator workspace read APIs
+
+- `GET /api/platform/finance/refunds?limit=100` returns at most 100 pending full-deposit refund cases, oldest first. The route requires the dedicated refund-operator permission.
+- `GET /api/platform/finance/refunds/{orderId}/{refundReference}` returns the case, masked beneficiary confirmation and reviewed bank metadata. It does not return the private object key, raw bank details or evidence bytes.
+- Both reads are protected by the same platform authorization boundary and fresh MFA step-up as the refund workflow.
+- The platform-finance page displays the queue and detail. It can record beneficiary confirmation and submit evidence only after a human operator has independently verified the relevant facts.
+
 ## Important limitations
 
 - An uploaded receipt or PDF is not proof of a bank transfer. The operator must independently verify the recipient-side bank record, beneficiary, amount, currency, transaction ID and transfer reference.
@@ -57,5 +64,5 @@ The evidence object key is content-addressed under the deterministic evidence-re
 - The workflow does not connect to a bank, initiate a transfer, run a refund worker or automate payouts.
 - Only a full 7% deposit refund is supported. Partial refunds, partial returns and pro-rata adjustments remain blocked.
 - If the database commit outcome is unknown, do not delete the private evidence object. Reconcile using the same idempotency key and evidence digest.
-- A refund beneficiary queue, evidence preview UI, operator-facing refund detail screen and full end-to-end browser flow remain separate work.
+- The restricted platform-finance workspace provides a bounded pending-refund queue, refund detail, buyer-beneficiary confirmation form and manual bank-evidence completion form. The private object key and raw bank account identifiers are never returned to the browser.
 - No production secret, provider bucket, live transfer, production migration or deployment is enabled by this contract.
