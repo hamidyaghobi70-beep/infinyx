@@ -18,7 +18,7 @@ Read these references first for product, finance, category, assistant and fulfil
 6. [Master requirements and decisions](docs/rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md)
 7. [Official brand/logo standard](docs/rinovyx/RINOVYX-OFFICIAL-LOGO-STANDARD.md)
 8. [Historical integrated execution tracker](docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md) — dated 2026-12-13; use only as historical evidence.
-9. [Historical PR #337](https://github.com/hamidyaghobi70-beep/infinyx/pull/337) — closed without merge; reference only. [Current integration candidate PR #365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) is Draft and blocked by unresolved V1 policy conflicts; it is not an accepted baseline.
+9. [Historical PR #337](https://github.com/hamidyaghobi70-beep/infinyx/pull/337) — closed without merge; reference only. [Current integration candidate PR #365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) is Draft; its latest founder override is recorded, but mutual delivery-extension, seller-term acceptance and legal/staging gates remain open. It is not an accepted baseline.
 
 When an older document conflicts with these current references, treat it as historical only. Do not revive superseded commission, service-fee, category, assistant or fulfilment rules. Preserve historical decision records and mark them clearly as superseded.
 
