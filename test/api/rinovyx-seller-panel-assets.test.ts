@@ -32,12 +32,15 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.body.byteLength).toBeGreaterThan(100);
   });
 
-  it("serves the order-support privacy notice only with order-specific consent language", async () => {
+  it("explains that delivery and ordinary returns are agreed directly between buyer and seller", async () => {
     const page = await request(app).get("/order-support");
     expect(page.status).toBe(200);
-    expect(page.text).toContain("این صفحه فقط سوابق درخواست را نشان می‌دهد");
-    expect(page.text).toContain("فقط طبق رضایت ثبت‌شده و سیاست حریم خصوصی همان سفارش مجاز است");
-    expect(page.text).not.toContain("اطلاعات تماس یا نشانی خریدار به فروشنده نمایش داده نمی‌شود");
+    expect(page.text).toContain("توافق خریدار و فروشنده");
+    expect(page.text).toContain("مستقیم با فروشنده هماهنگ کن");
+    expect(page.text).toContain("رینوویکس برای همه فروشگاه‌ها مهلت یکسان تحویل یا مرجوعی تعیین نمی‌کند");
+    expect(page.text).toContain("فروشنده دریافت آن را تأیید کند");
+    expect(page.text).not.toContain('id="case-form"');
+    expect(page.text).not.toContain("ثبت شکایت");
   });
 
   it("serves the premium RTL design stylesheet with safe response headers", async () => {
