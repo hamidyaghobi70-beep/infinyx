@@ -214,4 +214,34 @@ describe("platform finance API boundary", () => {
     expect(pool.connect).not.toHaveBeenCalled();
   });
 
+  it("rejects unauthenticated manual deposit refund recording before acquiring a database connection", async () => {
+    const pool = { connect: vi.fn(), query: vi.fn() };
+    const app = express();
+    app.use(express.json());
+    app.use(createPlatformFinanceRouter(pool as never));
+    const response = await request(app)
+      .post("/finance/deposit-refunds/10000000-0000-4000-8000-000000000099/record")
+      .send({ refundReference: "refund-1234" });
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "unauthorized" });
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed manual refund references before acquiring a database connection", async () => {
+    const pool = { connect: vi.fn(), query: vi.fn() };
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = { userId: "not-a-trusted-principal" };
+      next();
+    });
+    app.use(express.json());
+    app.use(createPlatformFinanceRouter(pool as never));
+    const response = await request(app)
+      .post("/finance/deposit-refunds/10000000-0000-4000-8000-000000000099/record")
+      .send({ refundReference: "x" });
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_refund_reference" });
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
 });
