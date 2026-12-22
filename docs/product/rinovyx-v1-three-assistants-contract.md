@@ -1,3 +1,5 @@
+> **HISTORICAL / SUPERSEDED FOR RINOVYX V1 (2026-12-22).** This document records an earlier three-assistant design. It is retained as implementation history only. The current founder-approved V1 scope is **one marketing assistant (Rina) only**. Buyer and seller assistants are deferred to V2 and must not be presented as active V1 capabilities. The canonical source is the dated override in `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`.
+
 > **CURRENT V1 CONTRACT — FOUNDER-APPROVED (2026-12-20).** All three assistants below are mandatory in V1: seller assistant, buyer assistant and marketing assistant (Rina). This contract is governed by `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`.
 
 # RINOVYX V1 — Three Product Areas and Assistant Boundaries
@@ -114,3 +116,11 @@ Autonomous social posting, outbound promotional messaging, advanced image editin
 4. Add the buyer-assistant runtime and public read-only catalogue tools.
 5. Add the two UI entry points and role-specific conversation persistence.
 6. Run focused tests and full CI; document any provider credential/configuration still requiring founder setup.
+
+
+## 2026-12-22 founder scope override
+
+- Only Rina, the bounded product-marketing assistant, is in V1.
+- Buyer and seller assistant runtimes, prompts, endpoints and UI entry points are not V1 launch requirements. Existing code may remain dormant for V2, but must not be exposed or described as active V1 functionality.
+- Do not build a second marketing agent or broaden Rina into autonomous campaigns. Keep product-copy drafting and seller-reviewed share-ready marketing assistance only.
+- This dated override supersedes the earlier three-role V1 acceptance gates and implementation sequence above.
