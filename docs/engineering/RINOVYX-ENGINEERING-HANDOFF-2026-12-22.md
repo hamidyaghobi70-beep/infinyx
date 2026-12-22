@@ -1,6 +1,6 @@
 # بسته تحویل مهندسی RINOVYX V1
 **شناسه:** RINOVYX-ENGINEERING-HANDOFF-2026-12-22-R3  
-**آخرین بازبینی مخزن:** 2026-12-22  
+**آخرین بازبینی مخزن:** 2026-12-23  
 **مخزن رسمی:** `hamidyaghobi70-beep/infinyx`  
 **محصول:** RINOVYX  
 **وضعیت سند:** مرجع اجرایی برای مرتب‌سازی و تحویل به مهندس؛ نه مجوز Merge، انتشار یا عملیات مالی واقعی.
@@ -75,7 +75,7 @@ npm run test:postgres
 
 | PR | نقش فعلی | وضعیت و اندازه مشاهده‌شده | تصمیم مهندسی |
 |---|---|---|---|
-| [#365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) | کاندید اصلی یکپارچه‌سازی مالی/سفارش V1 | باز، Draft؛ ۱۱۲ فایل، ۶٬۷۵۳ اضافه و ۱٬۱۸۱ حذف؛ ۳۵۸ commit؛ شاخه `integration/rinovyx-v1-staged-finance-20261222`؛ head فعلی: `ce86463a828cc633ca7af3f2e370d8c834ad78a1` | تنها کاندید اصلی کد فعلی؛ هنوز baseline پذیرفته‌شده یا آماده انتشار نیست. |
+| [#365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) | کاندید اصلی یکپارچه‌سازی مالی/سفارش V1 | باز، Draft؛ ۱۱۲ فایل، ۶٬۷۵۳ اضافه و ۱٬۱۸۱ حذف؛ ۳۵۸ commit؛ شاخه `integration/rinovyx-v1-staged-finance-20261222`؛ head فعلی: `213e009a6e71eb731fbb1b560c063bbb451fde0d` | تنها کاندید اصلی کد فعلی؛ هنوز baseline پذیرفته‌شده یا آماده انتشار نیست. |
 | [#324](https://github.com/hamidyaghobi70-beep/infinyx/pull/324) | مسیر قدیمی Rina و پایلوت فروشنده | باز، Draft؛ ۱۲۵ فایل، ۱۰٬۸۴۰ اضافه و ۶۰۲ حذف | ادغام یکجای آن ممنوع؛ فقط gapهای لازم با تطبیق فایل و رفتار استخراج شوند. |
 | [#322](https://github.com/hamidyaghobi70-beep/infinyx/pull/322) | انتقال خواندن داشبورد به Core capability | باز، Draft؛ ۱۰ فایل، ۳۶۵ اضافه و ۱۵۱ حذف | فقط refactor داشبورد پس از اثبات gap و بررسی مجوزها/تست‌ها قابل استخراج است. |
 | [#367](https://github.com/hamidyaghobi70-beep/infinyx/pull/367) | همین بسته تحویل مهندسی | باز، Draft؛ مستندات و README | PR مستندات است؛ با PR کد #365 ادغام مفهومی نشود و مستقل بازبینی شود. |
@@ -150,7 +150,7 @@ Migration ۱۳۹ نسبت به تعریف قبلی تابع refund در Migratio
 
 ## 8) وضعیت اعتبارسنجی exact-head و محدودیت ادعا
 
-Head مورد بررسی: `ce86463a828cc633ca7af3f2e370d8c834ad78a1`.
+Head مورد بررسی: `213e009a6e71eb731fbb1b560c063bbb451fde0d`.
 
 نتایج موفق روی همین SHA:
 - TypeScript type check، build و اعتبارسنجی syntax/نام‌گذاری هر ۱۴۴ migration.
@@ -283,7 +283,7 @@ Head مورد بررسی: `ce86463a828cc633ca7af3f2e370d8c834ad78a1`.
 | مخزن | `hamidyaghobi70-beep/infinyx`؛ هیچ مخزن موازی برای RINOVYX ساخته نشود |
 | baseline | شاخه `main`، commit `3f22c5d04c765bb25bc2022ca0d6a71af4d10971` در زمان refresh |
 | کاندید کد V1 | PR #365، شاخه `integration/rinovyx-v1-staged-finance-20261222` |
-| SHA فعلی PR #365 پس از اعمال سیاست ۷٪ برای دسته‌های فعلی و آینده | `ce86463a828cc633ca7af3f2e370d8c834ad78a1` |
+| SHA فعلی PR #365 پس از اعمال سیاست ۷٪ برای دسته‌های فعلی و آینده | `213e009a6e71eb731fbb1b560c063bbb451fde0d` |
 | اندازه PR #365 در همان refresh | ۳۵۲ commit، ۱۱۲ فایل، ۶٬۷۰۰ اضافه و ۱٬۱۸۱ حذف |
 | سند راهبری | PR #367، شاخه `docs/rinovyx-engineering-handoff-20261222` |
 | CI روی SHA فعلی | CI: queued؛ Core Engine v1: queued؛ Browser E2E: queued؛ Cloudflare Workers Builds: failure (Build ID `2ae04ef3-dfc1-48f8-9f17-51d90a2d0c34`)؛ هیچ نتیجه سبزی برای این SHA تأیید نشده |
@@ -398,7 +398,7 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 ### وضعیت تازه‌شده GitHub
 - جست‌وجوی شاخه‌های نام‌دار RINOVYX در سه صفحه دوباره اجرا شد و همان **۲۳۷ شاخه** را برگرداند. این عدد با کل شاخه‌های مخزن برابر نیست.
 - از ۳۰۰ PR اخیر، ۱۵۹ مورد در وضعیت open بودند؛ حداقل ۶۱ مورد مرتبط با RINOVYX در ممیزی قبلی ثبت شده بود. فهرست ۳۰۰تایی سقف تاریخچه این snapshot است، نه تمام تاریخچه مخزن.
-- PR #365 همچنان روی SHA `ce86463a828cc633ca7af3f2e370d8c834ad78a1` است. در refresh فعلی، workflowهای `CI` و `Core Engine v1` در وضعیت `queued` و `RINOVYX Browser E2E` با نتیجه `success` بودند. وضعیت combined commit check از اتصال فعلی، check قابل‌خواندنی برنگرداند؛ بنابراین سبز بودن کامل exact-head ادعا نمی‌شود.
+- PR #365 همچنان روی SHA `213e009a6e71eb731fbb1b560c063bbb451fde0d` است. در refresh فعلی، workflowهای `CI` و `Core Engine v1` در وضعیت `queued` و `RINOVYX Browser E2E` با نتیجه `success` بودند. وضعیت combined commit check از اتصال فعلی، check قابل‌خواندنی برنگرداند؛ بنابراین سبز بودن کامل exact-head ادعا نمی‌شود.
 - PRهای #365 و #367 همچنان باز و Draft هستند. PR #367 آخرین بار با همین سند handoff به‌روزرسانی می‌شود.
 
 ### یافته‌های جدید درباره اسناد تصمیم
@@ -446,3 +446,26 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 - PR #264 درباره orchestration چندعامل/عامل‌های خودکار است و با دامنه محدود V1 هم‌راستا نیست؛ بدون تصمیم جدید نباید وارد V1 شود.
 - PRهای #254 و #256 شامل Companion و رابط/کد گفت‌وگوی شخصیت‌ها هستند؛ PR #257 نیز buyer-conversation و Hamid/Hana legacy را حمل می‌کند. این‌ها برای V1 فعال نیستند و باید با برچسب V2/HISTORICAL نگهداری شوند، نه merge به runtime V1.
 - بررسی composition #365 تأیید می‌کند Companion router و buyer assistant router mount نشده‌اند. فایل‌های قدیمی Companion در درخت مخزن باقی‌اند، اما در `app.ts` مسیر `sendFile` صریحی برای `companion.html` وجود ندارد؛ در هر صورت باید در آزمون route/static exposure هم این عدم‌دسترسی تثبیت شود.
+
+
+## 16) تکمیل همگام‌سازی اسناد — 2026-12-23
+
+### وضعیت تازه کاندید کد
+- PR #365 همچنان تنها کاندید اصلی کد V1 و Draft است.
+- SHA جدید پس از اصلاح اسناد مرجع: `213e009a6e71eb731fbb1b560c063bbb451fde0d`.
+- تعداد فایل‌های تغییرکرده PR #365 اکنون ۱۱۳ است؛ دو فایل مستنداتی به‌روزرسانی‌شده عبارت‌اند از سند مادر الزامات و قرارداد تاریخی سه‌دستیار.
+- روی SHA قبلی `ce86463a828cc633ca7af3f2e370d8c834ad78a1`، Browser E2E و jobهای Ubuntu/Windows، PostgreSQL RLS، Keycloak، migration upgrade و dependency audit موفق بوده‌اند؛ macOS هنوز queued بود. برای SHA جدید، در زمان ثبت این الحاقیه هنوز اجرای تازه workflowها از GitHub برنگشته است؛ بنابراین نتایج SHA قبلی به SHA جدید تعمیم داده نمی‌شوند.
+
+### اصلاح تعارض اسناد محصول
+- سند مادر `docs/rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md` با تصمیم بنیان‌گذار همگام شد: فقط رینا در V1؛ دستیار خریدار و فروشنده V2؛ پرداخت دستی بدون gateway/PSP/API بانکی/bank feed؛ بازبینی دستی بیعانه توسط مدیر مجاز؛ افشای تماس فقط پس از تأیید بیعانه و در محدوده همان سفارش؛ مهلت تحویل ۷۲ ساعت با تمدید ثبت‌شده و پذیرش هر دو طرف.
+- سند `docs/product/rinovyx-v1-three-assistants-contract.md` اکنون صریحاً آرشیو تاریخی/SUPERSEDED است. محتوای طراحی قدیمی حفظ شده اما هیچ بند آن الزام V1 نیست.
+- موارد باز واقعی باقی‌مانده: workflow تمدید deadline با پذیرش دوطرفه، پذیرش نسخه‌دار شرایط فروشنده پس از احراز، تخصیص هزینه ارسال، شواهد قابل‌قبول تحویل، state machine اعتراض/refund و بازبینی حقوقی/حسابداری/Private Staging.
+
+### تعیین تکلیف داشبورد #322
+- #322 فقط refactor انتقال snapshot خواندن داشبورد از API به Core است؛ قابلیت اصلی داشبورد در مسیر فعلی وجود دارد.
+- #322 بر پایه شاخه stacked `refactor/rinovyx-growth-read-core-20261217` ساخته شده و ۱۶ commit دارد؛ merge مستقل آن به main یا cherry-pick کورکورانه توصیه نمی‌شود.
+- تصمیم V1: **DEFERRED / NON-BLOCKING** مگر اینکه تست یا باگ مشخصی نشان دهد قابلیت موجود در #365 ناکافی است. اگر بعداً انتقال Core لازم شد، فقط capability و تست‌های متناظر پس از مقایسه رفتار و ancestry استخراج شوند.
+
+### محدودیت ممیزی
+- PR #365 با main در snapshot فعلی ۳۵۸ commit جلو و صفر commit عقب بود؛ تعداد تغییرات ۱۱۳ فایل پس از اصلاح اسناد است.
+- هیچ merge، حذف branch، migration تولیدی، deployment یا عملیات مالی واقعی انجام نشده است.
