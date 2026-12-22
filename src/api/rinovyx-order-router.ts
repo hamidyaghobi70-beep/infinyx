@@ -578,6 +578,44 @@ export function createRinovyxOrderRouter(
     response.status(410).json({ error: "seller_payment_receipt_not_in_v1" });
   });
 
+  router.post("/store/orders/:orderId/return-received", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantIdFrom(request, response);
+    if (!tenantId) return;
+    const orderId = request.params.orderId;
+    if (typeof orderId !== "string" || !UUID.test(orderId)) {
+      response.status(400).json({ error: "invalid_order_id" }); return;
+    }
+    const body = objectBody(request);
+    if (!body || Object.keys(body).length !== 0) {
+      response.status(400).json({ error: "return_confirmation_body_must_be_empty" }); return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "order.update", audit: { sink: auditSink, correlationId },
+      execute: async tx => {
+        const rows = await tx.query<{ kind: string }>(
+          "SELECT public.rinovyx_confirm_seller_return($1::text, $2::uuid, $3::uuid) AS kind",
+          [tenantId, orderId, principal.userId]
+        );
+        const kind = rows[0]?.kind ?? "not_eligible";
+        if (kind === "confirmed") {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action", outcome: "succeeded", correlationId,
+            actorUserId: principal.userId, tenantId,
+            resourceType: "rinovyx.deposit_return_confirmation", resourceId: orderId
+          }, tx);
+        }
+        return kind;
+      }
+    }).then(kind => {
+      if (kind === "not_eligible") response.status(409).json({ error: "deposit_return_not_eligible" });
+      else response.status(200).json({ returnReceived: true, idempotent: kind === "already_confirmed" });
+    }).catch(error => fail(response, error));
+  });
+
     const transition = (action: "confirm" | "fulfill" | "cancel") =>
     (request: Request, response: Response): void => {
       const principal = getAuthenticatedPrincipal(request);
