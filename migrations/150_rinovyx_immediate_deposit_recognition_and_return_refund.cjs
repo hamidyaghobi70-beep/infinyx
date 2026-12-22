@@ -319,7 +319,7 @@ exports.up = pgm => pgm.sql(`
        WHERE membership.tenant_id = requested_tenant
          AND membership.internal_user_id = requested_actor
          AND membership.status = 'active'
-         AND membership.role IN ('owner', 'admin')
+         AND membership.role IN ('owner', 'admin', 'manager')
     ) THEN
       RAISE EXCEPTION 'Only an active seller owner, admin or manager may confirm a returned order'
         USING ERRCODE = '42501';
