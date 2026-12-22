@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import express, { Router, type Request, type Response as ExpressResponse, type RequestHandler, type ErrorRequestHandler } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { RINOVYX_COMMISSION_POLICY_V7_VERSION } from "../core/rinovyx-commission-terms.js";
 import { BuyerContactEncryptionConfigurationError, decryptBuyerContactField, encryptBuyerContactField } from "../security/rinovyx-buyer-contact-encryption.js";
 import { recordRinovyxSellerActivity } from "../core/rinovyx-seller-activity-evidence.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
@@ -1556,7 +1557,7 @@ export function createRinovyxStoreRouter(
           if (!store.currency_code) return "currency_required" as const;
           const acceptances = await transaction.query<{ policy_version: string }>(
             "SELECT policy_version FROM rinovyx_store_commission_policy_acceptances WHERE tenant_id = $1 AND policy_version = $2",
-            [tenantId, "pilot-2026-12-v3"]
+            [tenantId, RINOVYX_COMMISSION_POLICY_V7_VERSION]
           );
           if (acceptances.length !== 1) return "policy_acceptance_required" as const;
           const products = await transaction.query<{ active_count: number; unclassified_count: number }>(
