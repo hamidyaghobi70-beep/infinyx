@@ -137,8 +137,6 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  ALTER FUNCTION public.platform_record_manual_refund_beneficiary(uuid,uuid,text,uuid,text,text,text,text,text,text)
-    OWNER TO infinyx_platform_finance_executor;
   ALTER FUNCTION public.platform_complete_manual_refund(uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text)
     OWNER TO infinyx_platform_refund_order_executor;
   REVOKE ALL ON FUNCTION public.platform_complete_manual_refund(uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text) FROM PUBLIC;
