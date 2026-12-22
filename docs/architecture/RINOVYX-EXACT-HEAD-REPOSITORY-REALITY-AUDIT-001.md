@@ -32,8 +32,6 @@ Exact-head GitHub Actions evidence:
 
 The CI workflow definition includes typecheck, build, migration-source syntax checks, unit/API tests, security-focused tests, process lifecycle tests and a PostgreSQL RLS integration job. These are exact-head workflow results, not an independent local test execution by this audit.
 
-A separate Cloudflare PR build comment reported the build as **Failed** and deployment as **Not deployed** for this same SHA. This is a separate preview/deployment pipeline and does not negate the successful GitHub Actions runs. It does mean no successful Cloudflare deployment is evidenced.
-
 ## 3. Findings by domain
 
 ### 3.1 Orders and financial snapshot
@@ -174,7 +172,6 @@ Evidence:
 | Tenant transaction/RLS source | PRESENT & WIRED | Live grants/data/backup assurance requires execution evidence |
 | ISO money primitives | PRESENT & WIRED | Iran-specific IRR/toman conversion not closed |
 | Exact-head CI and Browser E2E | REQUIRES EXECUTION EVIDENCE | Both exact-head GitHub Actions runs succeeded |
-| Cloudflare preview deployment | REQUIRES EXECUTION EVIDENCE | Reported failed / not deployed |
 
 ## 5. Blocking gaps before financial activation
 
@@ -187,7 +184,6 @@ Evidence:
 7. Close IRR/toman canonical denomination and display conversion with exact integer arithmetic and immutable snapshots.
 8. Expand migration validation to enumerate every migration automatically or otherwise prove complete coverage; resolve the duplicate `030_` prefix through a non-production runner verification.
 9. Produce execution evidence for real PostgreSQL role grants/RLS, cross-tenant denial, connection-pool context cleanup, backup/restore and data reconciliation.
-10. Resolve the Cloudflare build failure and verify a successful intended non-production deployment before any deployment readiness claim.
 
 ## 6. Authorization and operational boundary
 

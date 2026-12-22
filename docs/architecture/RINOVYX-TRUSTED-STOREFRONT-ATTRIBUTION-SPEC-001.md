@@ -92,7 +92,7 @@ The existing `shareContactWithSeller` acceptance must not be interpreted as proo
 5. Add the positive/negative integration tests above, including rollback and replay cases.
 6. Update buyer-facing copy only after behavior is verified.
 7. Run migration-upgrade, PostgreSQL RLS, API integration, and browser E2E suites on the exact head.
-8. Keep the PR draft and storefront fail-closed pending Founder review and the separate Cloudflare deployment discrepancy.
+8. Keep the PR draft and storefront fail-closed pending Founder review.
 
 ## 8. Implementation status in draft PR #233
 

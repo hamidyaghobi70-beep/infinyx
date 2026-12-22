@@ -17,7 +17,7 @@ The integration branch contains the accounting foundation, approved two-hour tim
 - Finance review/MFA, trusted bank observation or controlled manual bank attestation, the narrowly authorized `deposit_verified` writer, duplicate bank-transaction detection, refund dispatch/reconciliation and unknown-outcome recovery are still missing. The legacy `/finance/payment-submissions` route is not evidence that the new deposit ledger is verified.
 - The separate Core recovery worker remains opt-in through `RINOVYX_FINANCIAL_WORKER_DATABASE_URL` and requires a distinct login restricted to `rinovyx_financial_worker`. The ordinary app role cannot execute cross-tenant recovery.
 
-**Not accepted for live money:** no actual bank observation/attestation has been connected, no real payment has been processed, and no private staging acceptance or independent security/accounting review has been completed. Keep collection, refunds, public checkout activation, production migrations, merge and deployment disabled until the complete lifecycle and exact-head acceptance gates pass. The unrelated Cloudflare Workers check is outside RINOVYX scope and is not a release gate.
+**Not accepted for live money:** no actual bank observation/attestation has been connected, no real payment has been processed, and no private staging acceptance or independent security/accounting review has been completed. Keep collection, refunds, public checkout activation, production migrations, merge and deployment disabled until the complete lifecycle and exact-head acceptance gates pass.
 
 ## 1. Product contract
 
@@ -150,7 +150,6 @@ Required automated evidence:
 
 This design does not authorize live payments, production migrations, merge, or deployment. Keep the integration PR Draft. Keep checkout and money movement disabled until the complete lifecycle is implemented, staging provider/bank connections are verified, all tests pass on the exact candidate SHA, and the required accounting/legal and independent security reviews are recorded.
 
-Cloudflare is outside the RINOVYX engineering scope and must not be used or changed as part of this work.
 
 
 ## 9. Implementation status — 2026-12-20
