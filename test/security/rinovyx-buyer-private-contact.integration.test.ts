@@ -430,6 +430,26 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/orders\.status\s+IN\s*\('confirmed',\s*'fulfilled'\)/iu);
     expect(result.rows[0]!.buyer_shipping_read_public_execute).toBe(false);
     expect(result.rows[0]!.buyer_shipping_read_runtime_execute).toBe(true);
+
+    const sellerContact = await adminPool.query<{
+      definition: string;
+      public_execute: boolean;
+      runtime_execute: boolean;
+    }>(`
+      SELECT pg_get_functiondef('public.rinovyx_get_buyer_seller_contact(bytea)'::regprocedure) AS definition,
+             EXISTS (
+               SELECT 1 FROM pg_proc p
+               CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+               WHERE p.oid = 'public.rinovyx_get_buyer_seller_contact(bytea)'::regprocedure
+                 AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+             ) AS public_execute,
+             has_function_privilege('infinyx_app', 'public.rinovyx_get_buyer_seller_contact(bytea)', 'EXECUTE') AS runtime_execute
+    `);
+    expect(sellerContact.rows[0]!.definition).toMatch(/event_type = 'deposit_verified'/iu);
+    expect(sellerContact.rows[0]!.definition).toMatch(/expires_at >? clock_timestamp\(\)/iu);
+    expect(sellerContact.rows[0]!.definition).toMatch(/business_delivery_address_ciphertext/iu);
+    expect(sellerContact.rows[0]!.public_execute).toBe(false);
+    expect(sellerContact.rows[0]!.runtime_execute).toBe(true);
   });
 
 
