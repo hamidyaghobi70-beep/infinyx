@@ -343,7 +343,7 @@ describe("RINOVYX Order API boundary", () => {
       customer_id: customerId,
       status: "confirmed" as const,
       fulfillment_status: "not_started" as const,
-      order_origin: "rinovyx_platform",
+      order_origin: "storefront",
       acquisition_class_snapshot: "rinovyx_platform" as const,
       acquisition_channel_snapshot: "storefront",
       acquisition_actor_snapshot: "rinovyx",
@@ -378,7 +378,8 @@ describe("RINOVYX Order API boundary", () => {
       orderId: buyerContactOrderId,
       status: "confirmed",
       total: "125000",
-      currencyCode: "IRR"
+      currencyCode: "IRR",
+      sellerDeliveryDueAt: "2026-12-19T08:00:00.000Z"
     });
     expect(capability.readOrders).toHaveBeenCalledOnce();
     expect(capability.readOrders.mock.calls[0]).toHaveLength(3);
