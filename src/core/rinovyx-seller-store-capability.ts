@@ -246,7 +246,7 @@ export function createRinovyxSellerStoreCapability(): {
         }
         seen.add(field);
         values.push(update.value);
-        assignments.push(columns[field] + " = $" + values.length);
+        assignments.push(columns[field] + " = $" + values.length + "::text");
       }
       values.push(context.tenantId);
       const rows = await transaction.query<{ id: string }>(
