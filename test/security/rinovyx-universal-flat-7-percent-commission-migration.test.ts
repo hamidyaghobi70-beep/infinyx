@@ -25,7 +25,7 @@ describe("RINOVYX universal 7% commission migration 148", () => {
   it("publishes the new seller terms and seeds all current categories at 700 bps", () => {
     const sql = sqlText();
     expect(sql).toContain("'rinovyx-flat-7-percent-universal-categories-v3'");
-    expect(sql).toContain("'05a9ec418a306d85fcef7a498a2e4af62c7a7070b41f19a3f995dae759bde7c2'");
+    expect(sql).toContain("'a6b3e79572299da0a16fb16c7629872f59197c12a729f1d693d3e3fb49c9ecd3'");
     expect(sql.match(/'rinovyx-flat-7-percent-universal-categories-v3', '[a-z_]+', 700/g)).toHaveLength(8);
   });
   it("preserves historical rows and keeps migration forward-only", () => {

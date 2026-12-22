@@ -119,7 +119,7 @@ describe("RINOVYX universal 7% policy for current and future categories", () => 
   it("binds the universal seller terms to their exact SHA-256 fingerprint", () => {
     expect(RINOVYX_COMMISSION_POLICY_V8_VERSION).toBe("rinovyx-flat-7-percent-universal-categories-v3");
     expect(RINOVYX_COMMISSION_POLICY_V8_TERMS_DIGEST).toBe(createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V8_TERMS, "utf8").digest("hex"));
-    expect(RINOVYX_COMMISSION_POLICY_V8_TERMS_DIGEST).toBe("05a9ec418a306d85fcef7a498a2e4af62c7a7070b41f19a3f995dae759bde7c2");
+    expect(RINOVYX_COMMISSION_POLICY_V8_TERMS_DIGEST).toBe("a6b3e79572299da0a16fb16c7629872f59197c12a729f1d693d3e3fb49c9ecd3");
   });
   it("applies exactly 7% to every future category with no category exception", () => {
     expect(RINOVYX_COMMISSION_POLICY_V8_TERMS).toContain("هر دسته‌بندی‌ای که در آینده به RINOVYX افزوده شود");
