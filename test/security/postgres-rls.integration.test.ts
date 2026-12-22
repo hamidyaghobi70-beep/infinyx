@@ -644,6 +644,125 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .rejects.toThrow(/permission denied/i);
   }, 30_000);
 
+
+  it("locks refund orders through the finance executor when app tenant context is blank", async () => {
+    const actor = randomUUID();
+    const provisioner = randomUUID();
+    const unauthorizedActor = randomUUID();
+    const orderA = randomUUID();
+    const orderB = randomUUID();
+    const refundTenant = `tenant-refund-${randomUUID()}`;
+    const otherRefundTenant = `tenant-refund-other-${randomUUID()}`;
+
+    await adminPool.query(
+      "INSERT INTO public.tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, 'Refund Lock Tenant', 'USD', 2), ($2, 'Other Refund Lock Tenant', 'USD', 2)",
+      [refundTenant, otherRefundTenant]
+    );
+    await adminPool.query(
+      "INSERT INTO public.users (id) VALUES ($1), ($2), ($3)",
+      [actor, provisioner, unauthorizedActor]
+    );
+    await adminPool.query(
+      "INSERT INTO public.platform_staff_accounts (user_id, created_by_user_id) VALUES ($1, $2)",
+      [actor, provisioner]
+    );
+    await adminPool.query(
+      "INSERT INTO public.platform_staff_role_assignments (user_id, role_key, assigned_by_user_id) VALUES ($1, 'platform_finance_refund_operator', $2)",
+      [actor, provisioner]
+    );
+    await adminPool.query(
+      `INSERT INTO public.orders
+         (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
+          subtotal_minor_units, total_minor_units)
+       VALUES ($1, $3, 'draft', 'USD', 2, 0, 0),
+              ($2, $4, 'draft', 'USD', 2, 0, 0)`,
+      [orderA, orderB, refundTenant, otherRefundTenant]
+    );
+
+    await expect(adminPool.query(
+      "UPDATE public.orders SET order_id = $1::uuid WHERE tenant_id = $2 AND order_id = $3::uuid",
+      [randomUUID(), refundTenant, orderA]
+    )).rejects.toMatchObject({ code: "23514" });
+
+    const executorPrivileges = await adminPool.query<{
+      finance_executor_can_update: boolean;
+      refund_executor_can_update: boolean;
+      refund_executor_can_login: boolean;
+      refund_executor_bypasses_rls: boolean;
+    }>(
+      `SELECT
+         has_table_privilege('infinyx_platform_finance_executor', 'public.orders', 'UPDATE') AS finance_executor_can_update,
+         has_table_privilege('infinyx_platform_refund_order_executor', 'public.orders', 'UPDATE') AS refund_executor_can_update,
+         (SELECT rolcanlogin FROM pg_catalog.pg_roles WHERE rolname='infinyx_platform_refund_order_executor') AS refund_executor_can_login,
+         (SELECT rolbypassrls FROM pg_catalog.pg_roles WHERE rolname='infinyx_platform_refund_order_executor') AS refund_executor_bypasses_rls`
+    );
+    expect(executorPrivileges.rows[0]).toEqual({
+      finance_executor_can_update: false,
+      refund_executor_can_update: true,
+      refund_executor_can_login: false,
+      refund_executor_bypasses_rls: true
+    });
+
+    const client = await appPool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT set_config('app.user_id', $1, true)", [actor]);
+      await client.query("SELECT set_config('app.tenant_id', '', true)");
+
+      const directRead = await client.query(
+        "SELECT order_id FROM public.orders WHERE tenant_id = $1 AND order_id = $2::uuid",
+        [refundTenant, orderA]
+      );
+      expect(directRead.rows).toHaveLength(0);
+
+      const ownTenantLock = await client.query<{ locked: boolean }>(
+        "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid) AS locked",
+        [actor, refundTenant, orderA]
+      );
+      expect(ownTenantLock.rows[0]?.locked).toBe(true);
+
+      const crossTenantLock = await client.query<{ locked: boolean }>(
+        "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid) AS locked",
+        [actor, refundTenant, orderB]
+      );
+      expect(crossTenantLock.rows[0]?.locked).toBe(false);
+
+      const missingOrderLock = await client.query<{ locked: boolean }>(
+        "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid) AS locked",
+        [actor, refundTenant, randomUUID()]
+      );
+      expect(missingOrderLock.rows[0]?.locked).toBe(false);
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const assertDenied = async (sessionActor: string, functionActor: string) => {
+      const deniedClient = await appPool.connect();
+      try {
+        await deniedClient.query("BEGIN");
+        await deniedClient.query("SELECT set_config('app.user_id', $1, true)", [sessionActor]);
+        await deniedClient.query("SELECT set_config('app.tenant_id', '', true)");
+        await expect(deniedClient.query(
+          "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid)",
+          [functionActor, refundTenant, orderA]
+        )).rejects.toMatchObject({ code: "42501" });
+        await deniedClient.query("ROLLBACK");
+      } catch (error) {
+        try { await deniedClient.query("ROLLBACK"); } catch {}
+        throw error;
+      } finally {
+        deniedClient.release();
+      }
+    };
+
+    await assertDenied(unauthorizedActor, unauthorizedActor);
+    await assertDenied(unauthorizedActor, actor);
+  });
+
   afterAll(async () => {
     await sharedOrderCore?.stop();
     if (originalPilotStoreIds === undefined) delete process.env.RINOVYX_PILOT_STORE_IDS;
@@ -658,6 +777,55 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       }
       await adminPool.end();
     }
+  });
+
+  it("holds the refund evidence advisory lock through the insert transaction", async () => {
+    const evidenceReviewId = randomUUID();
+    const orderId = randomUUID();
+    const objectKey = `refund-evidence/${evidenceReviewId}/${"a".repeat(64)}`;
+    const client = await adminPool.connect();
+    try {
+      await adminPool.query(
+        `INSERT INTO orders
+           (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
+            subtotal_minor_units, total_minor_units)
+         VALUES ($1::uuid, $2, 'draft', 'USD', 2, 0, 0)`,
+        [orderId, tenantA]
+      );
+      await client.query("BEGIN");
+      await client.query(
+        `INSERT INTO public.rinovyx_refund_bank_evidence_reviews (
+           evidence_review_id, tenant_id, order_id, refund_reference, object_key,
+           content_type, size_bytes, sha256, bank_transaction_id, bank_settled_at,
+           beneficiary_account_ref, transfer_reference, amount_minor_units,
+           currency_code, reviewer_user_id, review_reason, idempotency_key
+         ) VALUES (
+           $1::uuid, $2, $3::uuid, $4, $5, 'image/png', 12, $6, $7,
+           clock_timestamp(), 'masked:account-1234', $8, 100, 'USD', $9::uuid,
+           'PostgreSQL trigger lock integration test', $10
+         )`,
+        [evidenceReviewId, tenantA, orderId, `refund-${evidenceReviewId}`, objectKey,
+         "a".repeat(64), `bank-${evidenceReviewId}`, `transfer-${evidenceReviewId}`,
+         adminUserId, `idempotency-${evidenceReviewId}`]
+      );
+      const competing = await adminPool.query<{ acquired: boolean }>(
+        "SELECT pg_try_advisory_xact_lock(hashtextextended($1::text,0)) AS acquired",
+        [evidenceReviewId]
+      );
+      expect(competing.rows[0]?.acquired).toBe(false);
+    } finally {
+      try {
+        await client.query("ROLLBACK");
+      } finally {
+        client.release();
+        await adminPool.query("DELETE FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid", [tenantA, orderId]);
+      }
+    }
+    const released = await adminPool.query<{ acquired: boolean }>(
+      "SELECT pg_try_advisory_xact_lock(hashtextextended($1::text,0)) AS acquired",
+      [evidenceReviewId]
+    );
+    expect(released.rows[0]?.acquired).toBe(true);
   });
 
   it("confirms all required private-pilot tables exist after migrations", async () => {
