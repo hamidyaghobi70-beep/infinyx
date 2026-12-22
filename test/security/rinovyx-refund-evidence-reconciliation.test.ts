@@ -42,10 +42,11 @@ describe("RINOVYX refund evidence reconciliation", () => {
   });
 
   it("uses the same order-then-evidence lock order as direct database completion", () => {
-    expect(router).toContain("FOR UPDATE");
+    const orderLock = "SELECT order_id FROM public.orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE";
+    expect(router).toContain(orderLock);
     expect(router).toContain("pg_advisory_xact_lock(hashtextextended($1,0))");
     expect(migration).toContain("pg_advisory_xact_lock(hashtextextended(p_evidence_review_id::text,0))");
-    expect(router.indexOf("FOR UPDATE"))
+    expect(router.indexOf(orderLock))
       .toBeLessThan(router.indexOf("pg_advisory_xact_lock(hashtextextended($1,0))"));
     expect(router.indexOf("pg_advisory_xact_lock(hashtextextended($1,0))"))
       .toBeLessThan(router.indexOf("storedEvidence = await storeRinovyxRefundEvidence("));
