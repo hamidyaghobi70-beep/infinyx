@@ -11,6 +11,7 @@ exports.up = pgm => pgm.sql(`
        OR to_regprocedure('public.lock_rinovyx_refund_evidence_review_insert()') IS NOT NULL
        OR to_regprocedure('public.platform_lock_refund_order(uuid,text,uuid)') IS NOT NULL
        OR to_regprocedure('public.reject_rinovyx_order_identity_mutation()') IS NOT NULL
+       OR EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='infinyx_platform_refund_order_executor')
        OR EXISTS (
          SELECT 1 FROM pg_catalog.pg_trigger
           WHERE tgname='rinovyx_refund_evidence_review_insert_lock'
@@ -122,10 +123,13 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON FUNCTION public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text) TO infinyx_app;
 
-  GRANT SELECT (tenant_id, order_id) ON public.orders TO infinyx_platform_finance_executor;
-  -- PostgreSQL requires UPDATE privilege on at least one selected column for FOR UPDATE.
-  -- order_id is immutable at the table boundary; no mutable order data is granted.
-  GRANT UPDATE (order_id) ON public.orders TO infinyx_platform_finance_executor;
+  -- Keep row-lock UPDATE rights separate from the general finance executor.
+  -- This non-login role inherits finance capabilities but owns only refund entry points.
+  CREATE ROLE infinyx_platform_refund_order_executor NOLOGIN INHERIT;
+  GRANT infinyx_platform_finance_executor TO infinyx_platform_refund_order_executor;
+  GRANT SELECT (tenant_id, order_id) ON public.orders TO infinyx_platform_refund_order_executor;
+  GRANT UPDATE ON public.orders TO infinyx_platform_refund_order_executor;
+  REVOKE UPDATE (order_id) ON public.orders FROM infinyx_platform_finance_executor;
 
   CREATE FUNCTION public.reject_rinovyx_order_identity_mutation()
   RETURNS trigger
@@ -178,7 +182,10 @@ exports.up = pgm => pgm.sql(`
   $function$;
 
   ALTER FUNCTION public.platform_lock_refund_order(uuid,text,uuid)
-    OWNER TO infinyx_platform_finance_executor;
+    OWNER TO infinyx_platform_refund_order_executor;
+  ALTER FUNCTION public.platform_complete_manual_refund(
+    uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text
+  ) OWNER TO infinyx_platform_refund_order_executor;
   REVOKE ALL ON FUNCTION public.platform_lock_refund_order(uuid,text,uuid) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_lock_refund_order(uuid,text,uuid) TO infinyx_app;
 
