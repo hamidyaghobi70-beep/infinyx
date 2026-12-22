@@ -57,8 +57,8 @@ Implementation, forward-only migration, API/UI, finance review and acceptance te
 1. Provision private staging PostgreSQL, OIDC, secrets, persistent storage, domain/DNS/TLS and ingress; validate config without printing secret values.
 2. Start the server in private-staging mode; verify schema readiness, OIDC discovery/login/callback/session/CSRF/logout and tenant isolation.
 3. Create a fresh seller workspace; create and publish a store; verify product/catalogue operations and private media fail-closed or succeed against the approved private bucket.
-4. Open marketplace on the base domain and a seller subdomain; verify search, filters, pagination, product/shop navigation and public-only buyer-assistant context.
-5. Exercise seller assistant and Rina draft flows with separate roles, tenant scope, quotas and no unapproved external calls.
+4. Open marketplace on the base domain and a seller subdomain; verify search, filters, pagination, product/shop navigation. No buyer assistant is exposed in V1.
+5. Exercise only Rina's product-marketing draft flow with tenant scope, quotas and no unapproved external calls; seller/buyer support assistants are outside V1.
 6. Run the integrated Core Engine order/delivery/objection/payment acceptance suite, including concurrency, idempotency, ledger reconciliation and tenant-isolation cases.
 7. Port the PR #332 review capability into new ordered migrations after dependency analysis; run review/moderation acceptance including receipt confirmation, payment-attestation, open-case blocking and order-state transitions.
 8. Complete backup/restore, monitoring, incident/rollback rehearsal and a final exact-SHA security review.
