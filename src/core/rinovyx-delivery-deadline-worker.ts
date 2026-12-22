@@ -91,12 +91,17 @@ export function createRinovyxDeliveryDeadlineWorkerModule(
              'public.rinovyx_auto_confirm_expired_delivery_windows(integer)',
              'EXECUTE'
            ) AS response_can_execute,
-           to_regprocedure('public.rinovyx_record_overdue_seller_deliveries(integer)') IS NOT NULL AS breach_available,
-           has_function_privilege(
-             current_user,
-             'public.rinovyx_record_overdue_seller_deliveries(integer)',
-             'EXECUTE'
-           ) AS breach_can_execute`
+           CASE WHEN $1::boolean THEN
+             to_regprocedure('public.rinovyx_record_overdue_seller_deliveries(integer)') IS NOT NULL
+           ELSE true END AS breach_available,
+           CASE WHEN $1::boolean THEN
+             has_function_privilege(
+               current_user,
+               'public.rinovyx_record_overdue_seller_deliveries(integer)',
+               'EXECUTE'
+             )
+           ELSE true END AS breach_can_execute`,
+        [enableSellerDeliveryBreachScan]
       );
       if (result.rows[0]?.response_available !== true ||
           (enableSellerDeliveryBreachScan && result.rows[0]?.breach_available !== true)) {
