@@ -1,4 +1,4 @@
-> **SUPERSEDED — NOT THE OPERATIVE V1 MODEL.** The buyer-paid service-fee model below is withdrawn. The founder's current decision is a refundable 7% buyer deposit that, after successful delivery, settles the seller's agreed 7% commission. See `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`. This file is retained as historical decision evidence only; do not implement its service-fee semantics.
+> **SUPERSEDED — HISTORICAL ONLY.** The buyer-paid service-fee model below is withdrawn. It was later replaced first by the deposit-to-commission model and then by the founder's current V1 decision: a 7% buyer deposit becomes RINOVYX revenue immediately after manual payment approval; if goods are actually returned and the seller confirms receipt, RINOVYX refunds the deposit. Buyer and seller agree directly on delivery and return terms. See `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`. Do not implement the historical service-fee or delayed-release semantics.
 
 # تصمیم مالی تاریخی V1 رینوویکس — مدل کارمزد خدمات خریدار (ملغی)
 
