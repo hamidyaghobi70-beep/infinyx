@@ -353,6 +353,8 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       }).catch(function(){return null;});
     }
   }catch(_error){attributionProofPromise=Promise.resolve(null);}
+  var resolvedAttributionProof=null;
+  attributionProofPromise.then(function(proof){resolvedAttributionProof=proof;});
   var productSearch=document.getElementById("store-product-search");
   if(productSearch){productSearch.addEventListener("input",function(){var query=productSearch.value.trim().toLocaleLowerCase();Array.prototype.forEach.call(document.querySelectorAll("#store-product-grid .product"),function(card){var haystack=(card.getAttribute("data-search")||"").toLocaleLowerCase();card.hidden=!!query&&!haystack.includes(query);});});}
 
@@ -580,14 +582,12 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         termsAccepted:true,
         shareContactWithSeller:true
       };
-      Promise.resolve(attributionProofPromise).then(function(proof){
-        if(proof)payload.attributionProof=proof;
-        return fetch("/api/public/storefront/orders",{
-          method:"POST",
-          credentials:"omit",
-          headers:{"content-type":"application/json"},
-          body:JSON.stringify(payload)
-        });
+      if(resolvedAttributionProof)payload.attributionProof=resolvedAttributionProof;
+      fetch("/api/public/storefront/orders",{
+        method:"POST",
+        credentials:"omit",
+        headers:{"content-type":"application/json"},
+        body:JSON.stringify(payload)
       }).then(function(response){
         return response.json().then(function(data){return {ok:response.ok,status:response.status,data:data};});
       }).then(function(result){
