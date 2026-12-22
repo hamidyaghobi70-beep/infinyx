@@ -532,7 +532,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
   }
   if(sellerPaymentInstructionsAction)sellerPaymentInstructionsAction.addEventListener("click",loadSellerPaymentInstructions);
   function loadBuyerDepositInstructions(){
-    if(!activeDeliveryToken||!buyerDepositInstructionsMessage)return;
+    if(!activeDeliveryToken||!buyerDepositInstructionsMessage||buyerDepositSubmitted)return;
     if(buyerDepositInstructionsAction)buyerDepositInstructionsAction.disabled=true;
     buyerDepositInstructionsMessage.textContent="در حال دریافت امن اطلاعات حساب رینوویکس…";
     if(buyerDepositInstructionsDetails){buyerDepositInstructionsDetails.replaceChildren();buyerDepositInstructionsDetails.hidden=true;}
@@ -545,9 +545,11 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       return response.json().then(function(data){return {ok:response.ok,status:response.status,data:data};});
     }).then(function(result){
       if(!result.ok){
-        buyerDepositInstructionsMessage.textContent=result.status===409
-          ?"این سفارش قبلاً پرداخت یا تکمیل شده و اطلاعات واریز دوباره نمایش داده نمی‌شود."
-          :"اطلاعات حساب رسمی رینوویکس فعلاً در دسترس نیست. تا نمایش اطلاعات معتبر، هیچ وجهی واریز نکن.";
+        buyerDepositInstructionsMessage.textContent=result.data.error==="deposit_declaration_already_submitted"
+          ?"اعلام واریز قبلاً ثبت شده و در انتظار بررسی دستی است. دوباره واریز نکن."
+          :result.status===409
+            ?"این سفارش تکمیل شده یا بیعانه آن قبلاً تأیید شده است."
+            :"اطلاعات حساب رسمی رینوویکس فعلاً در دسترس نیست. تا نمایش اطلاعات معتبر، هیچ وجهی واریز نکن.";
         return;
       }
       var instructions=result.data.instructions;
@@ -615,6 +617,8 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       buyerDepositSubmitted=true;
       buyerDepositDeclarationMessage.textContent="اعلام واریز ثبت شد و در انتظار بررسی دستی رینوویکس است. این پیام به معنی تأیید پرداخت نیست؛ تا اعلام نتیجه، دوباره واریز نکن.";
       if(buyerDepositTransferReference)buyerDepositTransferReference.disabled=true;
+      if(buyerDepositInstructionsDetails){buyerDepositInstructionsDetails.replaceChildren();buyerDepositInstructionsDetails.hidden=true;}
+      if(buyerDepositInstructionsAction)buyerDepositInstructionsAction.disabled=true;
     }).catch(function(){
       buyerDepositDeclarationMessage.textContent="نتیجه ثبت مشخص نیست. برای جلوگیری از ثبت تکراری، دوباره با همان شماره پیگیری تلاش کن.";
     }).finally(function(){
@@ -1465,6 +1469,10 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       }
       if (value.status === "order_already_completed") {
         response.status(409).json({ error: "buyer_order_already_completed" });
+        return;
+      }
+      if (value.status === "deposit_declaration_already_submitted") {
+        response.status(409).json({ error: "deposit_declaration_already_submitted" });
         return;
       }
       if (value.status === "deposit_already_verified") {
