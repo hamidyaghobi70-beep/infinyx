@@ -21,22 +21,30 @@ exports.up = pgm => pgm.sql(`
   -- buyer deposit. Keep the eight V1 category rates at 700 bps, while the
   -- seller-facing V7 terms explicitly state that this is not seller commission.
   -- Migration 148 may already have installed the universal-rate trigger.
-  CREATE OR REPLACE FUNCTION public.enforce_rinovyx_universal_commission_rate()
-  RETURNS trigger LANGUAGE plpgsql
-  SET search_path = pg_catalog, public
-  AS $function$
+  DO $migration$
   BEGIN
-    IF NEW.rate_bps IS DISTINCT FROM 700
-       OR (
-         NEW.policy_version NOT LIKE 'rinovyx-flat-7-percent-universal-categories-%'
-         AND NEW.policy_version <> 'rinovyx-buyer-deposit-immediate-revenue-v1'
-       ) THEN
-      RAISE EXCEPTION 'New RINOVYX category rates must use the approved universal 7 percent policy family or the immediate buyer-deposit policy'
-        USING ERRCODE = '23514';
+    IF to_regprocedure('public.enforce_rinovyx_universal_commission_rate()') IS NOT NULL THEN
+      EXECUTE $ddl$
+        CREATE OR REPLACE FUNCTION public.enforce_rinovyx_universal_commission_rate()
+        RETURNS trigger LANGUAGE plpgsql
+        SET search_path = pg_catalog, public
+        AS $function$
+        BEGIN
+          IF NEW.rate_bps IS DISTINCT FROM 700
+             OR (
+               NEW.policy_version NOT LIKE 'rinovyx-flat-7-percent-universal-categories-%'
+               AND NEW.policy_version <> 'rinovyx-buyer-deposit-immediate-revenue-v1'
+             ) THEN
+            RAISE EXCEPTION 'New RINOVYX category rates must use the approved universal 7 percent policy family or the immediate buyer-deposit policy'
+              USING ERRCODE = '23514';
+          END IF;
+          RETURN NEW;
+        END;
+        $function$;
+      $ddl$;
     END IF;
-    RETURN NEW;
   END;
-  $function$;
+  $migration$;
 
   INSERT INTO public.rinovyx_commission_category_rates
     (policy_version, category_code, rate_bps)
