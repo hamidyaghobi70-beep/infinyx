@@ -521,7 +521,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       if(activeDeliveryToken!==requestedToken)return;
       if(!result.ok||!result.data.order)throw new Error("order_status_unavailable");
       var order=result.data.order;
-      var statusLabels={draft:"در انتظار تأیید بیعانه",confirmed:"سفارش قطعی شده",fulfilled:"تحویل سفارش ثبت شده",cancelled:"سفارش لغو شده"};
+      var statusLabels={draft:typeof order.depositVerifiedAt==="string"?"بیعانه تأیید شد؛ در انتظار پذیرش فروشنده":"در انتظار تأیید بیعانه",confirmed:"سفارش قطعی شده",fulfilled:"تحویل سفارش ثبت شده",cancelled:"سفارش لغو شده"};
       var status=document.createElement("p");
       status.textContent="وضعیت سفارش: "+(statusLabels[order.status]||"در حال بررسی");
       orderStatusDetails.append(status);
