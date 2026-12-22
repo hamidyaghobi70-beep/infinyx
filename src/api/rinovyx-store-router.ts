@@ -36,6 +36,7 @@ interface StoreProfileRow {
   readonly id: string;
   readonly name: string;
   readonly business_description: string | null;
+  readonly business_city: string | null;
   readonly public_business_email: string | null;
   readonly public_business_phone: string | null;
   readonly website_url: string | null;
@@ -528,7 +529,7 @@ export function createRinovyxStoreRouter(
           return sellerStoreCapability.readProfile(transaction, principal);
         }
         const rows = await transaction.query<StoreProfileRow>(
-          `SELECT id, name, business_description, public_business_email,
+          `SELECT id, name, business_description, business_city, public_business_email,
                   public_business_phone, website_url, timezone, currency_code,
                   currency_minor_unit_exponent
              FROM tenants WHERE id = $1`,
@@ -546,6 +547,7 @@ export function createRinovyxStoreRouter(
           id: profile.id,
           name: profile.name,
           businessDescription: profile.business_description,
+          businessCity: profile.business_city,
           publicBusinessEmail: profile.public_business_email,
           publicBusinessPhone: profile.public_business_phone,
           websiteUrl: profile.website_url,
@@ -572,7 +574,7 @@ export function createRinovyxStoreRouter(
     }
 
     const allowed = new Set([
-      "name", "businessDescription", "publicBusinessEmail",
+      "name", "businessDescription", "businessCity", "publicBusinessEmail",
       "publicBusinessPhone", "websiteUrl", "timezone"
     ]);
     const keys = Object.keys(body);
@@ -598,6 +600,13 @@ export function createRinovyxStoreRouter(
           return;
         }
         updates.push({ column: "business_description", value });
+      } else if (key === "businessCity") {
+        const value = optionalText(raw, 100);
+        if (value === undefined) {
+          response.status(400).json({ error: "invalid_business_city" });
+          return;
+        }
+        updates.push({ column: "business_city", value });
       } else if (key === "publicBusinessEmail") {
         const value = optionalText(raw, 254);
         if (value === undefined || (value !== null && !validEmail(value))) {
@@ -643,6 +652,7 @@ export function createRinovyxStoreRouter(
           const fieldsByColumn: Record<string, RinovyxSellerStoreProfileUpdateField> = {
             name: "name",
             business_description: "businessDescription",
+            business_city: "businessCity",
             public_business_email: "publicBusinessEmail",
             public_business_phone: "publicBusinessPhone",
             website_url: "websiteUrl",
