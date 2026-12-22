@@ -19,7 +19,9 @@ describe("RINOVYX refund evidence reconciliation", () => {
   it("distinguishes exact committed evidence, mismatched evidence and confirmed absence", () => {
     expect(migration).toContain("RETURN 'matched'");
     expect(migration).toContain("RETURN 'mismatch'");
+    expect(migration).toContain("RETURN 'unreferenced'");
     expect(migration).toContain("RETURN 'absent'");
+    expect(migration).toContain("WHERE object_key=p_object_key");
     expect(migration).toContain("AND object_key=p_object_key");
     expect(migration).toContain("AND sha256=p_sha256");
     expect(migration).toContain("AND size_bytes=p_size_bytes");
@@ -34,8 +36,8 @@ describe("RINOVYX refund evidence reconciliation", () => {
       .toBeLessThan(router.indexOf("storedEvidence = await storeRinovyxRefundEvidence("));
   });
 
-  it("deletes only after a confirmed absent state and retains uncertain or mismatched evidence", () => {
-    expect(router).toContain('if (state.rows[0]?.state === "absent")');
+  it("deletes only absent or provably unreferenced objects and retains referenced mismatches", () => {
+    expect(router).toContain('state.rows[0]?.state === "absent" || state.rows[0]?.state === "unreferenced"');
     expect(router).toContain('if (result === null)');
     expect(router).toContain("reconcileUncertainRefundEvidence(");
     expect(router).toContain('outcome.kind !== "completed" && outcome.kind !== "already_completed"');
