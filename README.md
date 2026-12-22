@@ -27,10 +27,11 @@ Open implementation/founder-decision blockers: [Issue #338 — 2-hour delivery o
 ## RINOVYX V1 — approved product baseline
 
 - Launch objective: the ten-store pilot (`مسیر ۱۰ فروشگاه`) with small, home-based and online sellers.
-- Seller panel, store creation and basic storefront are free in V1; there is no mandatory seller subscription or paid plan in V1. Marketplace revenue is a flat **7% commission**.
-- Exactly eight top-level product categories are enabled; all use the same 7% rate.
-- Buyer pays a 7% refundable deposit when initiating purchase. It remains a liability until successful completion; after success it settles the seller's 7% commission. The remaining 93% is paid directly to the seller.
-- Seller delivery notice starts a **2-hour buyer confirmation/objection window**. A seller notice alone is not proof of successful delivery. A timely objection pauses deposit release. Statutory consumer rights remain separate.
+- Seller panel, store creation and basic storefront are free in V1; there is no mandatory seller subscription or paid plan.
+- Exactly eight top-level product categories are enabled; the buyer deposit is a flat **7%** for all of them.
+- Buyer pays the 7% deposit to RINOVYX. Once the payment is manually verified and recorded, it is immediately RINOVYX revenue; it is not seller commission and does not wait for delivery.
+- The remaining 93% is paid directly by the buyer to the seller. Buyer and seller agree directly on product, price, delivery, inspection and return terms; RINOVYX sets no universal delivery or return deadline and does not mediate ordinary disagreements.
+- If the goods are actually returned and the seller confirms receipt, RINOVYX refunds the 7% deposit. The V1 refund transfer is manual and separately recorded.
 - Three assistants are mandatory and separate: seller assistant, buyer assistant and marketing assistant (Rina).
 - V1 is Persian-only and RTL. The initial seller catalogue limit is 50 products; growth to 100 requires review.
 - No live deposit collection, refund execution, bank reconciliation, production migration, merge, release or deployment is authorized by this README or by a green CI run.
