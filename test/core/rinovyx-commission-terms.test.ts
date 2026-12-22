@@ -9,7 +9,10 @@ import {
   RINOVYX_COMMISSION_POLICY_V4_VERSION,
   RINOVYX_COMMISSION_POLICY_V6_TERMS,
   RINOVYX_COMMISSION_POLICY_V6_TERMS_DIGEST,
-  RINOVYX_COMMISSION_POLICY_V6_VERSION
+  RINOVYX_COMMISSION_POLICY_V6_VERSION,
+  RINOVYX_COMMISSION_POLICY_V7_TERMS,
+  RINOVYX_COMMISSION_POLICY_V7_TERMS_DIGEST,
+  RINOVYX_COMMISSION_POLICY_V7_VERSION
 } from "../../src/core/rinovyx-commission-terms.js";
 
 describe("RINOVYX direct-settlement V1 commission policy", () => {
@@ -81,5 +84,30 @@ describe("RINOVYX V1 eight-category buyer deposit policy", () => {
       "صنایع‌دستی و محصولات هنری", "زیبایی و مراقبت شخصی", "خوراکی و محصولات غذایی",
       "کودک، اسباب‌بازی و سرگرمی", "کتاب، نوشت‌افزار و لوازم تحریر"
     ]) expect(RINOVYX_COMMISSION_POLICY_V6_TERMS).toContain(label);
+  });
+});
+
+
+describe("RINOVYX V1 immediate buyer-deposit revenue policy", () => {
+  it("binds the current seller-facing terms to their exact SHA-256 digest", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V7_VERSION).toBe("rinovyx-buyer-deposit-immediate-revenue-v1");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS_DIGEST).toBe(
+      createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V7_TERMS, "utf8").digest("hex")
+    );
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS_DIGEST).toBe(
+      "322047a9aa94a331719a53303f8d4526500df899ddbb7e8d69c65a81cefdfdcc"
+    );
+  });
+
+  it("states immediate RINOVYX revenue and seller-confirmed return refund in plain terms", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("این مبلغ همان موقع درآمد RINOVYX است");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("بیعانه ۷٪ کمیسیون فروشنده نیست");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("۹۳٪ باقی‌مانده مبلغ کالا مستقیماً بین خریدار و فروشنده پرداخت می‌شود");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("خریدار و فروشنده خودشان درباره کالا، قیمت، روش و زمان تحویل");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("فروشنده دریافت کالای مرجوعی را تأیید کند");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("به‌صورت دستی و ثبت‌شده انجام می‌شود");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).not.toContain("۲ ساعت");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).not.toContain("۷۲ ساعت");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).not.toContain("کمیسیون فروشنده");
   });
 });
