@@ -554,7 +554,7 @@ export function createRinovyxStoreRouter(
           name: profile.name,
           businessDescription: profile.business_description,
           businessCity: profile.business_city,
-          businessDeliveryAddress: decryptBuyerContactField(profile.business_delivery_address_ciphertext, "address"),
+          businessDeliveryAddress: decryptBuyerContactField(profile.business_delivery_address_ciphertext, "sellerDeliveryAddress"),
           publicBusinessEmail: profile.public_business_email,
           publicBusinessPhone: profile.public_business_phone,
           websiteUrl: profile.website_url,
@@ -663,7 +663,7 @@ export function createRinovyxStoreRouter(
       execute: async transaction => {
         let updated: boolean;
         const protectedUpdates = updates.map(item => item.column === "business_delivery_address_ciphertext"
-          ? { ...item, value: encryptBuyerContactField(item.value, "address") }
+          ? { ...item, value: encryptBuyerContactField(item.value, "sellerDeliveryAddress") }
           : item);
         if (sellerStoreCapability) {
           const fieldsByColumn: Record<string, RinovyxSellerStoreProfileUpdateField> = {
