@@ -1968,8 +1968,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       await acceptanceClient.query(
         `INSERT INTO rinovyx_store_commission_policy_acceptances
            (acceptance_id, tenant_id, policy_version, accepted_by_user_id, presented_terms_digest)
-         VALUES ($1::uuid, $2, 'pilot-2026-12-v3', $3::uuid,
-                 'bd926cf6d6ad09183b37d96dc00a7766743aef22561abc62127fbfc90b9672c0')
+         VALUES ($1::uuid, $2, 'rinovyx-flat-7-percent-eight-categories-v2', $3::uuid,
+                 '8cc07f45713b6a14e96a43fc538084c44b1863cb28f589627187b45fafce5886')
          ON CONFLICT (tenant_id, policy_version) DO NOTHING`,
         [randomUUID(), tenantA, adminUserId]
       );
