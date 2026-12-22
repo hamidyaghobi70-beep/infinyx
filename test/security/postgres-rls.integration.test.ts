@@ -695,8 +695,18 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       );
       expect(competing.rows[0]?.acquired).toBe(false);
     } finally {
-      try { await client.query("ROLLBACK"); } finally { client.release(); }
+      try {
+        await client.query("ROLLBACK");
+      } finally {
+        client.release();
+        await adminPool.query("DELETE FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid", [tenantA, orderId]);
+      }
     }
+    const released = await adminPool.query<{ acquired: boolean }>(
+      "SELECT pg_try_advisory_xact_lock(hashtextextended($1::text,0)) AS acquired",
+      [evidenceReviewId]
+    );
+    expect(released.rows[0]?.acquired).toBe(true);
   });
 
   it("confirms all required private-pilot tables exist after migrations", async () => {
