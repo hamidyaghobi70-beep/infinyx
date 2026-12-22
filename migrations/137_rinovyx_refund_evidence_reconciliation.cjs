@@ -74,7 +74,7 @@ exports.up = pgm => pgm.sql(`
 `);
 
        OR p_size_bytes IS NULL OR p_size_bytes NOT BETWEEN 12 AND 5242880
-       OR p_content_type NOT IN ('application/pdf','image/jpeg','image/png','image/webp')
+       OR p_content_type IS NULL OR p_content_type NOT IN ('application/pdf','image/jpeg','image/png','image/webp')
        OR public.platform_check_permission(p_actor_user_id,'platform.finance.refund.complete') IS DISTINCT FROM 'allowed' THEN
       RAISE EXCEPTION 'Refund evidence reconciliation permission denied or invalid' USING ERRCODE='42501';
     END IF;
