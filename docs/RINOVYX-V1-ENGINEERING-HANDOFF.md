@@ -77,21 +77,17 @@ For PostgreSQL-backed checks, configure a dedicated disposable test database usi
 
 Never commit credentials, private keys, bank secrets, OTPs, personal identity data, or production connection strings.
 
-## 6. Current handoff snapshot — 2026-12-23
+## 6. Validation status and exact-head rule
 
-- Active candidate: PR #365, branch `integration/rinovyx-v1-staged-finance-20261222`.
-- PR is open, Draft, and not merged. Latest metadata review: 377 commits and 115 changed files.
-- Exact head at this review: `b3badb3bd90b787d397ea204a41ae7f6e060d23b`. Treat this SHA as a snapshot only; refresh it before starting work.
-- GitHub Actions for this exact head (pull_request event), checked during this handoff:
-  - `CI`: queued.
-  - `Core Engine v1`: queued.
-  - `RINOVYX Browser E2E`: in progress.
-- Therefore, no complete green CI result is established for this exact head. Earlier successful runs on other SHAs must not be attributed to it.
+- PR #365 is the active integration candidate. Its current head changes whenever a commit is added to this branch; therefore, do not treat a SHA written in an older handoff snapshot as current.
+- Before coding or accepting a validation result, fetch the live PR #365 metadata and record its current `head_sha`.
+- Check GitHub Actions for that exact SHA and the `pull_request` event. Record each workflow separately as queued, in progress, success, failure, or cancelled.
+- A workflow result is valid only for the exact commit SHA it tested. A green run on a prior SHA does not validate a newer commit.
 - Known pre-pilot work listed by the PR includes deadline-extension workflow with dual acceptance, versioned seller-terms acceptance after identity/phone verification, shipping-cost and delivery-evidence consistency across UI/API/contracts, end-to-end and PostgreSQL/RLS coverage for order/deposit/contact/delivery/objection/refund/retry, legal/tax/accounting and bank-account review, private staging, and investigation of the external Cloudflare Workers Builds failure.
 - The refund-evidence review also identified two focused issues to resolve or explicitly disposition: the audit event can be recorded before the private object read succeeds; and reconciliation does not consistently persist/retry a failed orphan-object deletion. Review the current code and tests before changing either path.
+- PR #365 currently contains a broad integration change. Review its diff and identify the owning module/test area before making narrow, independently validated changes; do not assume the high commit/file count means the work is fully integrated or production-ready.
 
-This snapshot records the exact head and workflow state observed during handoff preparation. Refresh both before making a release decision.
-
+This section is an operational rule, not a cached CI snapshot. Refresh live PR metadata and workflow runs whenever validation is discussed.
 ## 7. First tasks for the incoming engineer
 
 1. Read sections 1–6 of this document, then the four source-of-truth documents in section 2.
