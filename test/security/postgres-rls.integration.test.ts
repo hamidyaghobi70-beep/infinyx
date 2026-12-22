@@ -660,6 +660,45 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     }
   });
 
+  it("holds the refund evidence advisory lock through the insert transaction", async () => {
+    const evidenceReviewId = randomUUID();
+    const orderId = randomUUID();
+    const objectKey = `refund-evidence/${evidenceReviewId}/${"a".repeat(64)}`;
+    const client = await adminPool.connect();
+    try {
+      await adminPool.query(
+        `INSERT INTO orders
+           (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
+            subtotal_minor_units, total_minor_units)
+         VALUES ($1::uuid, $2, 'draft', 'USD', 2, 0, 0)`,
+        [orderId, tenantA]
+      );
+      await client.query("BEGIN");
+      await client.query(
+        `INSERT INTO public.rinovyx_refund_bank_evidence_reviews (
+           evidence_review_id, tenant_id, order_id, refund_reference, object_key,
+           content_type, size_bytes, sha256, bank_transaction_id, bank_settled_at,
+           beneficiary_account_ref, transfer_reference, amount_minor_units,
+           currency_code, reviewer_user_id, review_reason, idempotency_key
+         ) VALUES (
+           $1::uuid, $2, $3::uuid, $4, $5, 'image/png', 12, $6, $7,
+           clock_timestamp(), 'masked:account-1234', $8, 100, 'USD', $9::uuid,
+           'PostgreSQL trigger lock integration test', $10
+         )`,
+        [evidenceReviewId, tenantA, orderId, `refund-${evidenceReviewId}`, objectKey,
+         "a".repeat(64), `bank-${evidenceReviewId}`, `transfer-${evidenceReviewId}`,
+         adminUserId, `idempotency-${evidenceReviewId}`]
+      );
+      const competing = await adminPool.query<{ acquired: boolean }>(
+        "SELECT pg_try_advisory_xact_lock(hashtextextended($1::text,0)) AS acquired",
+        [evidenceReviewId]
+      );
+      expect(competing.rows[0]?.acquired).toBe(false);
+    } finally {
+      try { await client.query("ROLLBACK"); } finally { client.release(); }
+    }
+  });
+
   it("confirms all required private-pilot tables exist after migrations", async () => {
     await expect(assertRinovyxSchemaReady(adminPool)).resolves.toBeUndefined();
   });
