@@ -337,7 +337,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(response.body).toEqual({ error: "rina_conversation_unavailable" });
   });
 
-  it("allows a viewer to use the read-only seller assistant but denies the marketing assistant", async () => {
+  it("rejects the deferred seller assistant role in V1", async () => {
     const seenPermissions: string[][] = [];
     const conversationCapability = {
       turn: async (input: {
@@ -345,10 +345,7 @@ describe("RINOVYX marketing agent API boundary", () => {
         dependencies: { authorize: (principal: never) => Promise<boolean> };
       }) => {
         seenPermissions.push([...input.principal.permissions]);
-        const allowed = await input.dependencies.authorize(input.principal as never);
-        return allowed
-          ? { status: "completed", reply: "راهنمای افزودن محصول" }
-          : { status: "forbidden", code: "FORBIDDEN" };
+        return { status: "completed", reply: "must not be reached" };
       }
     } as unknown as RinovyxRinaConversationCapabilityPort;
     const { pool } = createMarketingPool("viewer");
@@ -356,26 +353,15 @@ describe("RINOVYX marketing agent API boundary", () => {
 
     const seller = await request(app).post("/marketing/agent/conversation")
       .query({ tenantId })
-      .set("Idempotency-Key", "seller-read-" + randomUUID())
+      .set("Idempotency-Key", "seller-deferred-" + randomUUID())
       .send({
         conversationId: randomUUID(),
         message: "چطور محصول اضافه کنم؟",
         assistantRole: "seller"
       });
-    expect(seller.status).toBe(200);
-    expect(seller.body).toMatchObject({ status: "completed" });
-    expect(seenPermissions).toEqual([["marketing.read"]]);
-
-    const marketing = await request(app).post("/marketing/agent/conversation")
-      .query({ tenantId })
-      .set("Idempotency-Key", "marketing-write-" + randomUUID())
-      .send({
-        conversationId: randomUUID(),
-        message: "برای محصولم متن تبلیغاتی بساز",
-        assistantRole: "marketing"
-      });
-    expect(marketing.status).toBe(404);
-    expect(marketing.body).toEqual({ error: "tenant_not_found" });
+    expect(seller.status).toBe(400);
+    expect(seller.body).toEqual({ error: "invalid_rina_conversation_fields" });
+    expect(seenPermissions).toEqual([]);
   });
 
   it("rejects unauthenticated product-copy requests", async () => {
