@@ -115,7 +115,7 @@ describe("platform finance API boundary", () => {
     const client = {
       query: vi.fn(async (sql: string) => {
         if (sql.includes("platform_check_permission")) return { rows: [{ decision: "allowed" }], rowCount: 1 };
-        if (sql.includes("platform_list_financial_settlements")) throw duplicateError;
+        if (sql.includes("platform_list_settlements")) throw duplicateError;
         return { rows: [], rowCount: 0 };
       }),
       release: vi.fn()
