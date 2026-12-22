@@ -128,7 +128,7 @@ exports.up = pgm => pgm.sql(`
   CREATE ROLE infinyx_platform_refund_order_executor NOLOGIN INHERIT BYPASSRLS;
   GRANT infinyx_platform_finance_executor TO infinyx_platform_refund_order_executor;
   GRANT SELECT (tenant_id, order_id) ON public.orders TO infinyx_platform_refund_order_executor;
-  GRANT UPDATE ON public.orders TO infinyx_platform_refund_order_executor;
+  GRANT UPDATE (status) ON public.orders TO infinyx_platform_refund_order_executor;
   REVOKE UPDATE (order_id) ON public.orders FROM infinyx_platform_finance_executor;
 
   CREATE FUNCTION public.reject_rinovyx_order_identity_mutation()
