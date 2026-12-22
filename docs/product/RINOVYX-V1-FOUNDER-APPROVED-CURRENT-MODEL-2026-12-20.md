@@ -90,17 +90,19 @@ Buyer and seller assistants are V2 scope. Keep architecture modular for later ad
 - Keep Rina usage bounded and cost-accounted with per-store quota, reservation, unknown-outcome handling and reconciliation. Do not enable paid or remote inference in V1 without explicit cost and security approval. Buyer and seller assistants are V2 scope.
 - **V1 operating model:** routine product marketing is supported by Rina; checkout, order state, inventory and fulfilment use deterministic backend workflows. An authorized RINOVYX admin manually reviews and approves buyer deposit declarations. Human oversight also remains necessary for disputes, refunds, security, fraud, legal/compliance and governance. No LLM may approve payments, refunds, delivery, revenue recognition or settlement.
 - Do not activate real-money checkout until buyer ownership, seller agreement acceptance, the V1 manual deposit-review path, refund execution, reconciliation, legal/accounting review and end-to-end staging tests pass.
-- **Additional checkout hold (Issue #339):** the current public UI discloses seller phone/address after acceptance, contains a fixed 72-hour delivery promise and defaults shipping cost to the buyer. Seller phone/address disclosure conflicts with the founder's earlier intermediary/anti-bypass direction; the safe default is no direct seller contact disclosure unless the founder explicitly overrides it. None of these UI defaults are approved terms. Do not activate public checkout until contact-sharing scope, seller-declared delivery terms, shipping allocation and valid fulfilment evidence are explicitly decided, legally reviewed and reflected consistently in UI/contracts/tests.
+- **Remaining checkout hold (Issue #339):** the founder's 2026-12-22 override has settled order-scoped contact disclosure after manual deposit approval and the 72-hour delivery commitment with mutual recorded extensions. Do not treat those two decisions as unresolved. Shipping-cost allocation, acceptable fulfilment evidence and legal/wording consistency remain open; public checkout and live-money operations stay disabled until these remaining items and all other release gates are closed.
 - Do not run a production migration, merge, release or deploy as part of this implementation branch without the required explicit approval.
 
 ## 6. Conflict-resolution rule
 
-This contract supersedes any draft that:
-- describes V1 as having only one assistant;
-- marks the buyer or seller assistant as deferred;
+This contract and the dated founder override in section 11 supersede any older draft that:
+- describes three active assistants in V1 or exposes buyer/seller assistant routes as V1 capabilities;
 - describes the buyer's 7% payment as a non-refundable buyer service fee;
 - says the buyer's 7% payment is not a deposit or cannot be refunded before successful delivery;
-- defines variable category commission rates or more than the eight approved V1 top-level categories.
+- defines variable category commission rates or more than the eight approved V1 top-level categories;
+- treats seller phone/address disclosure or the 72-hour delivery commitment as undecided for V1 after the 2026-12-22 override.
+
+The three-assistant contract and earlier Issue #339 contact/deadline hold are historical. The remaining Issue #339 work concerns shipping-cost allocation, acceptable fulfilment evidence and consistency/legal review of the final wording; it does not reopen the founder's recorded contact or 72-hour decisions.
 
 Historical migrations and immutable financial records must not be edited or deleted to make documentation appear consistent. Resolve persisted-schema differences with a reviewed forward migration and compatibility tests.
 
