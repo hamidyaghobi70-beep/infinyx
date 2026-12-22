@@ -13,8 +13,10 @@ postgresDescribe("RINOVYX manual refund idempotency PostgreSQL concurrency", () 
     if (!databaseUrl) throw new Error("PostgreSQL integration database URL is required.");
     admin = new Pool({ connectionString: databaseUrl, ssl: false, max: 4 });
     const retryUrl = new URL(databaseUrl);
-    retryUrl.searchParams.set("application_name", `rinovyx-refund-retry-${randomUUID()}`);
+    const applicationName = `rinovyx-refund-retry-${randomUUID()}`;
+    retryUrl.searchParams.set("application_name", applicationName);
     retryPool = new Pool({ connectionString: retryUrl.toString(), ssl: false, max: 1 });
+    retryPool.on("connect", client => client.query("SELECT set_config('application_name', $1, false)", [applicationName]));
   });
 
   afterAll(async () => {
@@ -96,7 +98,6 @@ postgresDescribe("RINOVYX manual refund idempotency PostgreSQL concurrency", () 
         ]
       );
 
-      const applicationName = retryPool.options.application_name;
       let waiting = false;
       const deadline = Date.now() + 10_000;
       while (Date.now() < deadline) {
