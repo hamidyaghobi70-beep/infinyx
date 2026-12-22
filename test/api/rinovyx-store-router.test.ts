@@ -83,6 +83,7 @@ describe("RINOVYX Store API boundary", () => {
       id: "tenant-a",
       name: "Pilot Store",
       business_description: "Home-made goods",
+      business_city: "Tehran",
       public_business_email: null,
       public_business_phone: null,
       website_url: null,
@@ -132,7 +133,7 @@ describe("RINOVYX Store API boundary", () => {
     const response = await request(app).get("/store/profile").query({ tenantId: "tenant-a" });
 
     expect(response.status).toBe(200);
-    expect(response.body.store).toMatchObject({ id: "tenant-a", name: "Pilot Store" });
+    expect(response.body.store).toMatchObject({ id: "tenant-a", name: "Pilot Store", businessCity: "Tehran" });
     expect(sellerStoreCapability.readProfile).toHaveBeenCalledOnce();
     expect(order).toEqual(["membership-verified", "core-profile-read"]);
     expect(releaseCount).toBe(1);
