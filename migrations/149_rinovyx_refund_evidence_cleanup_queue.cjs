@@ -35,10 +35,11 @@ exports.up = pgm => pgm.sql(`
     updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     completed_at timestamptz,
     CONSTRAINT refund_evidence_cleanup_identity_matches_key CHECK (object_key LIKE 'refund-evidence/'||evidence_review_id::text||'/%'),
-    CONSTRAINT refund_evidence_cleanup_processing_lease CHECK ((status='processing') = (claim_token IS NOT NULL AND lease_expires_at IS NOT NULL)),
+    CONSTRAINT refund_evidence_cleanup_processing_lease CHECK ((status='processing' AND claim_token IS NOT NULL AND lease_expires_at IS NOT NULL) OR (status<>'processing' AND claim_token IS NULL AND lease_expires_at IS NULL)),
     CONSTRAINT refund_evidence_cleanup_completed_timestamp CHECK ((status='completed') = (completed_at IS NOT NULL))
   );
-  CREATE INDEX rinovyx_refund_evidence_cleanup_due_idx ON public.rinovyx_refund_evidence_cleanup_jobs(next_attempt_at,created_at) WHERE status IN ('pending','processing');
+  CREATE INDEX rinovyx_refund_evidence_cleanup_due_idx ON public.rinovyx_refund_evidence_cleanup_jobs(next_attempt_at,created_at) WHERE status='pending';
+  CREATE INDEX rinovyx_refund_evidence_cleanup_lease_idx ON public.rinovyx_refund_evidence_cleanup_jobs(lease_expires_at,created_at) WHERE status='processing';
   ALTER TABLE public.rinovyx_refund_evidence_cleanup_jobs ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.rinovyx_refund_evidence_cleanup_jobs FORCE ROW LEVEL SECURITY;
   REVOKE ALL ON public.rinovyx_refund_evidence_cleanup_jobs FROM PUBLIC, infinyx_app, rinovyx_financial_worker;

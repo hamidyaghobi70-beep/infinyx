@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import {
   REFUND_EVIDENCE_MAX_BYTES,
   deleteRinovyxRefundEvidence,
+  isRinovyxRefundEvidenceStorageConfigured,
   readRinovyxRefundEvidence,
   storeRinovyxRefundEvidence
 } from "../../src/storage/rinovyx-refund-evidence-storage.js";
@@ -37,6 +38,12 @@ afterEach(() => {
 });
 
 describe("private refund evidence storage", () => {
+  it("reports readiness only when attestation and private storage credentials are valid", () => {
+    for (const [key, value] of Object.entries(config)) process.env[key] = value;
+    expect(isRinovyxRefundEvidenceStorageConfigured()).toBe(true);
+    process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = "false";
+    expect(isRinovyxRefundEvidenceStorageConfigured()).toBe(false);
+  });
   it("fails closed unless the private bucket has an explicit operator attestation", async () => {
     for (const [key, value] of Object.entries(config)) process.env[key] = value;
     process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = "false";

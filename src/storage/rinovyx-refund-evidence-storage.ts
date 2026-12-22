@@ -41,6 +41,11 @@ function privateStorageFromEnvironment() {
   catch { return null; }
 }
 
+/** Returns readiness without exposing provider credentials or making a network request. */
+export function isRinovyxRefundEvidenceStorageConfigured(): boolean {
+  return privateStorageFromEnvironment() !== null;
+}
+
 /**
  * Server-side only. Uploads refund bank evidence to the already-attested private
  * S3-compatible bucket, verifies the stored object with HEAD, and returns only
