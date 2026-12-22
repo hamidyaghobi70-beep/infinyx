@@ -26,7 +26,7 @@ describe("RINOVYX immediate buyer-deposit accounting migration", () => {
   it("requires seller-confirmed actual return before an authorized full refund", () => {
     expect(migration).toContain("'seller_return_confirmed'");
     expect(migration).toContain("rinovyx_confirm_seller_return");
-    expect(migration).toContain("Only an active seller owner or admin may confirm a returned order");
+    expect(migration).toContain("Only an active seller owner, admin or manager may confirm a returned order");
     expect(migration).toContain("V1 deposit refund requires seller-confirmed return and a full authorized refund");
     expect(migration).toContain("platform_record_rinovyx_deposit_refund");
     expect(migration).toContain("'deposit_revenue_refund'");
