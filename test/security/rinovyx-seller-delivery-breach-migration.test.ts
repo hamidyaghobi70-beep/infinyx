@@ -22,7 +22,7 @@ describe("RINOVYX 72-hour seller delivery breach migration 143", () => {
     expect(sql).toContain("seller delivery breach evidence is append-only");
   });
 
-  it("starts the 72-hour clock from confirmed_at and does not penalize orders predating policy activation", () => {
+  it("anchors the 72-hour clock to verified deposit approval and does not penalize orders predating policy activation", () => {
     const sql = sqlText();
     expect(sql).toContain("deposit.verified_at + interval '72 hours'");
     expect(sql).toContain("deposit.verified_at >= policy_effective_at");
