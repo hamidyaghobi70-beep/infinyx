@@ -5,6 +5,8 @@ import type { CoreModule, ModuleContext } from "./contracts.js";
 export interface RinovyxDeliveryDeadlineWorkerOptions {
   readonly intervalMs?: number;
   readonly batchSize?: number;
+  /** Must remain disabled until mutual extension and seller acceptance are implemented and reviewed. */
+  readonly enableSellerDeliveryBreachScan?: boolean;
 }
 
 const DEFAULT_INTERVAL_MS = 30_000;
@@ -29,6 +31,7 @@ export function createRinovyxDeliveryDeadlineWorkerModule(
 ): CoreModule {
   const intervalMs = boundedInteger(options.intervalMs, DEFAULT_INTERVAL_MS, 1_000, 300_000, "intervalMs");
   const batchSize = boundedInteger(options.batchSize, DEFAULT_BATCH_SIZE, 1, 500, "batchSize");
+  const enableSellerDeliveryBreachScan = options.enableSellerDeliveryBreachScan === true;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running: Promise<void> | undefined;
   let stopped = true;
@@ -51,13 +54,15 @@ export function createRinovyxDeliveryDeadlineWorkerModule(
         if (processed > 0) {
           logger.info({ processed }, "RINOVYX delivery response deadlines auto-confirmed");
         }
-        const breachResult = await pool.query<{ processed: number }>(
-          "SELECT public.rinovyx_record_overdue_seller_deliveries($1::integer) AS processed",
-          [batchSize]
-        );
-        const breaches = breachResult.rows[0]?.processed ?? 0;
-        if (breaches > 0) {
-          logger.info({ processed: breaches }, "RINOVYX 72-hour seller delivery breaches recorded");
+        if (enableSellerDeliveryBreachScan) {
+          const breachResult = await pool.query<{ processed: number }>(
+            "SELECT public.rinovyx_record_overdue_seller_deliveries($1::integer) AS processed",
+            [batchSize]
+          );
+          const breaches = breachResult.rows[0]?.processed ?? 0;
+          if (breaches > 0) {
+            logger.info({ processed: breaches }, "RINOVYX 72-hour seller delivery breaches recorded");
+          }
         }
 
       } catch (error) {
@@ -93,10 +98,12 @@ export function createRinovyxDeliveryDeadlineWorkerModule(
              'EXECUTE'
            ) AS breach_can_execute`
       );
-      if (result.rows[0]?.response_available !== true || result.rows[0]?.breach_available !== true) {
+      if (result.rows[0]?.response_available !== true ||
+          (enableSellerDeliveryBreachScan && result.rows[0]?.breach_available !== true)) {
         throw new Error("RINOVYX delivery deadline worker migrations are not installed.");
       }
-      if (result.rows[0]?.response_can_execute !== true || result.rows[0]?.breach_can_execute !== true) {
+      if (result.rows[0]?.response_can_execute !== true ||
+          (enableSellerDeliveryBreachScan && result.rows[0]?.breach_can_execute !== true)) {
         throw new Error("RINOVYX delivery deadline worker functions are not executable by the database role.");
       }
     },
