@@ -1,6 +1,8 @@
 # RINOVYX Automated Accounting & Deposit Settlement Design
 
-**Status:** Engineering design / implementation gate — not a live-money authorization  
+> **Current V1 override (2026-12-23):** The old two-hour delivery/objection and commission-settlement flow in this document is not the operative product model. The buyer's 7% deposit becomes RINOVYX revenue immediately after manual payment approval. If goods are actually returned and the seller confirms receipt, RINOVYX refunds the deposit. Buyer and seller agree directly on delivery and return terms. This document is retained for technical history; do not activate its obsolete settlement flow. Live payments remain disabled until a reviewed forward migration and refund implementation align the ledger with the current decision.
+
+**Status:** HISTORICAL ENGINEERING DESIGN — superseded for current V1; not a live-money authorization  
 **Date:** 2026-12-20  
 **Target:** `integration/rinovyx-v1-staged-assembly-20261220`  
 **Related:** Founder-approved current model; Issue #338; migrations 108 and 116–120.
