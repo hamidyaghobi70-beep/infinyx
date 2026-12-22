@@ -1877,7 +1877,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       try {
         const ciphertext = typeof value.deliveryAddressCiphertext === "string"
           ? value.deliveryAddressCiphertext : null;
-        deliveryAddress = decryptBuyerContactField(ciphertext, "address");
+        deliveryAddress = decryptBuyerContactField(ciphertext, "sellerDeliveryAddress");
       } catch {
         response.status(503).json({ error: "seller_contact_decryption_unavailable" });
         return;
