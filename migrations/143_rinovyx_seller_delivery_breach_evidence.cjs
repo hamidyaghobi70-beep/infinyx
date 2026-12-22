@@ -46,6 +46,17 @@ exports.up = pgm => pgm.sql(`
   GRANT SELECT ON public.rinovyx_seller_delivery_breaches TO infinyx_app;
   REVOKE ALL ON FUNCTION public.reject_rinovyx_seller_delivery_breach_mutation() FROM PUBLIC, infinyx_app;
 
+  CREATE TABLE public.rinovyx_seller_delivery_policy_state (
+    policy_id smallint PRIMARY KEY CHECK (policy_id = 1),
+    policy_version varchar(48) NOT NULL CHECK (policy_version = 'seller-delivery-v1'),
+    effective_at timestamptz NOT NULL DEFAULT clock_timestamp()
+  );
+  INSERT INTO public.rinovyx_seller_delivery_policy_state (policy_id, policy_version)
+  VALUES (1, 'seller-delivery-v1');
+
+  REVOKE ALL ON TABLE public.rinovyx_seller_delivery_policy_state FROM PUBLIC;
+  GRANT SELECT ON TABLE public.rinovyx_seller_delivery_policy_state TO infinyx_app;
+
   CREATE FUNCTION public.rinovyx_record_overdue_seller_deliveries(requested_limit integer DEFAULT 100)
   RETURNS integer
   LANGUAGE plpgsql
@@ -57,10 +68,16 @@ exports.up = pgm => pgm.sql(`
     candidate record;
     now_at timestamptz := clock_timestamp();
     processed integer := 0;
+    policy_effective_at timestamptz;
   BEGIN
     IF requested_limit IS NULL OR requested_limit NOT BETWEEN 1 AND 500 THEN
       RAISE EXCEPTION 'Invalid seller delivery breach batch size' USING ERRCODE = '22023';
     END IF;
+
+    SELECT effective_at INTO policy_effective_at
+      FROM public.rinovyx_seller_delivery_policy_state
+     WHERE policy_id = 1 AND policy_version = 'seller-delivery-v1';
+    IF NOT FOUND THEN RETURN 0; END IF;
 
     FOR candidate IN
       SELECT orders.tenant_id, orders.order_id,
@@ -70,6 +87,7 @@ exports.up = pgm => pgm.sql(`
          AND orders.status IN ('confirmed', 'fulfilled')
          AND orders.cancelled_at IS NULL
          AND orders.confirmed_at IS NOT NULL
+         AND orders.confirmed_at >= policy_effective_at
          AND orders.confirmed_at + interval '72 hours' <= now_at
          AND NOT EXISTS (
            SELECT 1
