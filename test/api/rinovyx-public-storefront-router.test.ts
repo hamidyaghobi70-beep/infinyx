@@ -26,6 +26,7 @@ describe("RINOVYX public storefront host routing", () => {
       slug: "atelier",
       name: "Atelier",
       businessDescription: "Handmade products",
+      businessCity: "Tehran",
       currencyCode: "IRR",
       currencyMinorUnitExponent: 0,
       products: [{
@@ -120,6 +121,7 @@ describe("RINOVYX public storefront host routing", () => {
       slug: "atelier",
       name: "Atelier",
       businessDescription: "Handmade products",
+      businessCity: "Tehran",
       publicBusinessEmail: "hello@example.com",
       publicBusinessPhone: "+989121234567",
       websiteUrl: "https://atelier.example.com",
@@ -142,6 +144,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(200);
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.text).toContain("<title>Handmade item | Atelier</title>");
+    expect(response.text).toContain("شهر فروشگاه: تهران");
     expect(response.text).toContain('class="store-topbar"');
     expect(response.text).toContain('src="/assets/rinovyx-official-logo.webp"');
     expect(response.text).toContain('id="store-product-search"');
@@ -351,7 +354,7 @@ describe("RINOVYX public storefront host routing", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ storefront: {
-      slug: "atelier", name: "Atelier", currencyCode: "IRR", currencyMinorUnitExponent: 0,
+      slug: "atelier", name: "Atelier", businessCity: "Tehran", currencyCode: "IRR", currencyMinorUnitExponent: 0,
       products: [{ productId: "product-1", name: "Handmade item", priceMinorUnits: "1200000" }]
     } });
     expect(response.body.storefront).not.toHaveProperty("publicBusinessEmail");
