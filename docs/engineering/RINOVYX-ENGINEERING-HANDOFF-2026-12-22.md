@@ -241,17 +241,17 @@ Migration ۱۳۹ نسبت به تعریف قبلی تابع refund در Migratio
 ### CI پس از پاکسازی
 برای head `65e6230c0863ca2532719288d04616c993f500ae`، سه workflow مربوط به CI، Core Engine و Browser E2E ایجاد شده‌اند و در آخرین poll برای head `65e6230c0863ca2532719288d04616c993f500ae` workflowهای push و pull_request ایجاد شده‌اند و تمام jobهای مشاهده‌شده در وضعیت queued بودند. تا پایان همه jobها، نتیجه سبز اعلام نشود.
 
-### نامزدهای محدود حذف شاخه پس از تأیید مالک
+### شاخه‌های دارای PR ادغام‌شده — هنوز قابل حذف اعلام نشده‌اند
 
-از بین شاخه‌های موجود، فقط این ۵ شاخه هم PR ادغام‌شده به `main` دارند و هم در PRهای باز فعلی به‌عنوان head یا base استفاده نشده‌اند. این‌ها **نامزد بررسی برای حذف** هستند، نه حذف انجام‌شده:
+۵ شاخه زیر PR ادغام‌شده به `main` دارند و در PRهای باز فعلی به‌عنوان head یا base استفاده نشده‌اند؛ اما مقایسه commit آن‌ها با `main` هنوز وضعیت `diverged` و تغییرات فایل را نشان می‌دهد. بنابراین «PR merged» به‌تنهایی برای حذف کافی نیست:
 
-- `chore/remove-unapproved-provider-references` — PR #353
-- `fix/rinovyx-rina-canonical-marketing-identity-20261221` — PR #351
-- `integration/rinovyx-v1-staged-assembly-20261220` — PR #343
-- `chore/rinovyx-neon-migration-runner-pr` — PR #162
-- `ci/security-regex-node-tests` — PR #111
+- `chore/remove-unapproved-provider-references` — PR #353؛ ۱۳ commit ahead و ۱ behind در compare فعلی.
+- `fix/rinovyx-rina-canonical-marketing-identity-20261221` — PR #351؛ ۷ ahead و ۲ behind.
+- `integration/rinovyx-v1-staged-assembly-20261220` — PR #343؛ تاریخچه بسیار متفاوت و compare محدود به ۳۰۰ فایل.
+- `chore/rinovyx-neon-migration-runner-pr` — PR #162؛ ۴ ahead و ۱۱ behind.
+- `ci/security-regex-node-tests` — PR #111؛ ۱ ahead و ۲۱ behind.
 
-پیش از حذف نهایی، باید commit tip هر شاخه و نبود وابستگی در workflowها/اسناد/اسکریپت‌ها دوباره بررسی شود. حذف remote branch نیازمند تأیید مالک است.
+**تصمیم:** هر پنج شاخه در گروه «نیازمند تطبیق blob و ancestry» می‌مانند؛ هیچ‌کدام فعلاً safe-to-delete نیستند. ابتدا باید فایل‌های متفاوت با main تطبیق داده شوند، وابستگی branchها/CI بررسی شود و سپس فهرست حذف واقعی تهیه شود.
 
 ### تصمیمات محافظتی
 - شاخه‌های merged، closed-unmerged و بدون PR هنوز حذف نشده‌اند.
