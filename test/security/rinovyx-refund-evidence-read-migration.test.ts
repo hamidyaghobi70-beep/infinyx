@@ -46,10 +46,14 @@ describe("RINOVYX private refund evidence read migration 138", () => {
   it("records the view only after the storage read and verification in the route", () => {
     const route = routerSource;
     const storageRead = route.indexOf("const bytes = await readRinovyxRefundEvidence(");
+    const failedReadGuard = route.indexOf("if (!bytes)", storageRead);
     const auditCall = route.indexOf("platform_record_manual_refund_evidence_viewed");
     const responseSend = route.indexOf("response.status(200).send(bytes)");
     expect(storageRead).toBeGreaterThan(-1);
-    expect(auditCall).toBeGreaterThan(storageRead);
+    expect(failedReadGuard).toBeGreaterThan(storageRead);
+    expect(failedReadGuard).toBeLessThan(auditCall);
+    expect(route.slice(failedReadGuard, auditCall)).toContain("storage_unavailable");
+    expect(auditCall).toBeGreaterThan(failedReadGuard);
     expect(responseSend).toBeGreaterThan(auditCall);
   });
 
