@@ -72,7 +72,7 @@ export function createRinovyxAuthenticatedApiRouter(
     orderStateTransitionCapability
   ));
   router.use(createRinovyxOrderCaseRouter(pool));
-  router.use(createRinovyxMarketingRouter(pool));
+  router.use(createRinovyxMarketingRouter());
   router.use(createRinovyxMarketingAgentRouter(pool, marketingAgentCapability, rinaConversationCapability));
   router.use(createRinovyxCommissionRouter(pool));
   router.use(createRinovyxSuspensionRouter(pool));
