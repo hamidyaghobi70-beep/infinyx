@@ -365,7 +365,7 @@ jobs:
             await pool.end();
           }
           NODE
-      - name: Upgrade historical baseline to current 144 migrations
+      - name: Upgrade historical baseline to current migration set
         run: npm run db:migrate:up
       - name: Verify universal 7% commission database enforcement
         run: |
@@ -428,7 +428,14 @@ jobs:
           import pg from 'pg';
 
           const expectedHistoricalCount = 36;
-          const expectedCurrentCount = 144;
+          const currentMigrationNames = readdirSync(path.join(process.cwd(), 'migrations'))
+            .filter((name) => name.endsWith('.cjs'))
+            .map((name) => name.replace(/\.cjs$/, ''))
+            .sort();
+          const expectedCurrentCount = currentMigrationNames.length;
+          if (new Set(currentMigrationNames).size !== expectedCurrentCount) {
+            throw new Error('Current migration source directory contains duplicate migration names.');
+          }
           const readLedger = async () => {
             const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
             try {
@@ -450,6 +457,8 @@ jobs:
           const beforeRerun = await readLedger();
           if (beforeRerun.length !== expectedCurrentCount ||
               new Set(beforeRerun).size !== expectedCurrentCount ||
+              currentMigrationNames.some((name) => !beforeRerun.includes(name)) ||
+              beforeRerun.some((name) => !currentMigrationNames.includes(name)) ||
               historicalNames.some((name) => !beforeRerun.includes(name))) {
             throw new Error(
               `Expected ${expectedCurrentCount} unique current records preserving all historical names; found ${beforeRerun.length}.`
