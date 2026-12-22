@@ -51,7 +51,7 @@ describe("RINOVYX refund evidence reconciliation", () => {
     expect(migration).toContain("CREATE ROLE infinyx_platform_refund_order_executor NOLOGIN INHERIT BYPASSRLS");
     expect(migration).toContain("GRANT infinyx_platform_finance_executor TO infinyx_platform_refund_order_executor");
     expect(migration).toContain("GRANT SELECT (tenant_id, order_id) ON public.orders TO infinyx_platform_refund_order_executor");
-    expect(migration).toContain("GRANT UPDATE ON public.orders TO infinyx_platform_refund_order_executor");
+    expect(migration).toContain("GRANT UPDATE (status) ON public.orders TO infinyx_platform_refund_order_executor");
     expect(migration).toContain("REVOKE UPDATE (order_id) ON public.orders FROM infinyx_platform_finance_executor");
     expect(migration).toContain("platform_check_permission(p_actor_user_id,'platform.finance.refund.complete') IS DISTINCT FROM 'allowed'");
     expect(migration).toContain("FROM public.orders");
