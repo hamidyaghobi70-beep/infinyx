@@ -539,6 +539,15 @@ exports.up = pgm => pgm.sql(`
       'status', orders.status,
       'fulfillmentStatus', orders.fulfillment_status,
       'buyerReceivedAt', orders.buyer_received_at,
+      'depositVerifiedAt', (
+        SELECT event.occurred_at
+          FROM public.rinovyx_deposit_ledger_events event
+         WHERE event.tenant_id = orders.tenant_id
+           AND event.order_id = orders.order_id
+           AND event.event_type = 'deposit_verified'
+         ORDER BY event.occurred_at, event.event_id
+         LIMIT 1
+      ),
       'sellerDeliveryDueAt', COALESCE((
         SELECT extension.proposed_deadline_at
           FROM public.rinovyx_delivery_deadline_extension_requests extension

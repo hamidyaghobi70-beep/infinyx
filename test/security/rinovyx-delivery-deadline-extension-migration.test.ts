@@ -51,6 +51,7 @@ describe("RINOVYX mutually accepted seller delivery deadline extensions", () => 
   it("uses only mutually accepted extensions for seller breach scoring and buyer-visible deadlines", () => {
     expect(migration).toContain("request.status = 'accepted'");
     expect(migration).toContain("COALESCE(extension.proposed_deadline_at, deposit.verified_at + interval '72 hours')");
+    expect(migration).toContain("'depositVerifiedAt'");
     expect(migration).toContain("'sellerDeliveryDueAt'");
     expect(migration).toContain("'deadlineExtension'");
   });
