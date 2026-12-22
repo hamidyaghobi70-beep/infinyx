@@ -4,7 +4,7 @@
 **Status:** CURRENT V1 ENGINEERING CONTRACT — DESIGN / PARTIAL IMPLEMENTATION; LIVE BANK FEED, REFUND EXECUTION AND FULL DELIVERY-DISPUTE WORKFLOW NOT IMPLEMENTED  
 **Decision date:** 2026-12-20
 
-> **CURRENT V1 AUTHORITY.** This contract implements the founder-approved refundable 7% buyer-deposit model. The deposit remains a refundable liability until successful order completion; after successful completion it settles the seller's 7% commission. The remaining 93% of the merchandise amount is paid directly by the buyer to the seller. It is not a separate buyer service fee. The seller's valid delivery notice starts a 2-hour buyer confirmation/objection window; a timely objection holds deposit release and commission settlement. Statutory withdrawal, return and warranty rights remain independent. See `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md` and Issue #338 for the remaining state-machine implementation.
+> **CURRENT V1 AUTHORITY.** This contract implements the founder-approved refundable 7% buyer-deposit model. The deposit remains a refundable customer-fund liability until the buyer confirms satisfaction or the server-enforced two-hour response window expires without a response or timely objection. At explicit satisfaction or no-response expiry, the same 7% deposit is released from that liability and recognized as RINOVYX's 7% seller-commission revenue; no second 7% is charged. A timely objection holds settlement. Silence is not proof of receipt and does not waive statutory withdrawal, return, warranty or consumer rights. The remaining 93% is paid directly by the buyer to the seller and is never RINOVYX revenue, custody or refund liability. A later valid complaint/return is a separate post-settlement remedy; seller responsibility for the goods and the seller-direct 93% remains with the seller. See `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md` and Issue #338 for the remaining state-machine implementation.
 
 ## 1. Approved money-flow boundary
 
@@ -41,7 +41,7 @@ The current bank account is expected to be held in the founder's legal name and 
 | seller_delivery_notice_recorded | Seller submits a valid delivery notice; server persists the authoritative timestamp and computes deadline = notice timestamp + 2 hours | Deposit remains a refundable liability; seller assertion alone is not proof of successful delivery |
 | buyer_receipt_confirmed | Verified buyer confirms receipt within the 2-hour window | Eligible for completion only if no blocking objection, cancellation, return, complaint or dispute case exists and legal/contract conditions are met |
 | buyer_objection_recorded | Buyer files an objection within the 2-hour window | Atomically place dispute hold; deposit release and commission settlement remain blocked until authorized resolution |
-| objection_window_expired | Server-side deadline worker confirms the 2-hour window elapsed without a timely objection | May proceed to completion under accepted seller terms and applicable law, provided no independent legal return/withdrawal or other blocking case exists |
+| objection_window_expired | Server-side deadline worker confirms the 2-hour window elapsed with no buyer response or timely objection | Automatically releases the refundable deposit liability and recognizes the same 7% as RINOVYX commission, provided no timely objection or other pre-settlement blocking hold exists; silence is not proof of receipt and does not waive later statutory remedies |
 | commission_settlement_recognized | Buyer confirmation or valid no-objection expiry establishes the completion path; no blocking case remains | Deposit is reclassified from refundable liability to settlement of the seller's flat 7% commission |
 | refund_initiated / refund_completed | Deposit is returned for an unsuccessful order | Full refund obligation is tracked; no commission is earned |
 
@@ -62,7 +62,7 @@ The V1 admin decision is recorded with reviewer identity, timestamp, decision an
 - V1 does not dispatch or verify refunds through an automated bank/provider connection. An authorized admin must manually execute the approved refund outside the product and record the decision/evidence; an uncertain outcome remains held for reconciliation.
 - A deposit must never be treated as earned commission merely because it was received.
 - After platform-share recognition, a return, chargeback or legally required refund requires a separately designed, versioned commission-reversal and buyer-refund workflow. Until that workflow is implemented and tested atomically, such events remain fail-closed; do not silently edit or delete the original ledger history.
-- Any open/responded cancellation, return or complaint case blocks commission recognition. The database must serialize case creation against recognition.
+- Any valid objection, cancellation or complaint hold recorded before the settlement deadline blocks ordinary commission recognition until authorized resolution. A later statutory complaint, warranty claim or legally valid return after settlement is a distinct post-sale remedy and must not be conflated with the expired ordinary response window.
 
 ## 6. Account, legal and operational controls
 
@@ -97,3 +97,13 @@ Not implemented or not proven:
 ## 8. Activation gate
 
 **NO-GO for real-money checkout.** Keep transfers disabled until runtime destination secrets are configured and validated, order-bound buyer authorization and manual admin review pass private staging, manual refund/reconciliation controls are accepted, and legal/accounting plus independent security reviews are complete. No bank feed or automated transfer integration is required or permitted for V1. A passing source CI run does not authorize real payments.
+
+
+## 8. Financial classification and post-settlement remedies — founder clarification 2026-12-20
+
+- Refundable buyer deposit: until buyer satisfaction or the no-response two-hour deadline, the received 7% is recorded as a refundable customer-fund liability, not earned revenue and not operating cash.
+- RINOVYX revenue: when the buyer confirms satisfaction, or when the server-enforced two-hour window expires without a response/timely objection, that same 7% is recognized as the platform's seller-commission revenue. It is not a second fee.
+- Seller-direct amount: the 93% balance is paid by the buyer directly to the seller at handoff. RINOVYX never holds, recognizes, refunds or settles that amount.
+- Timely complaint/objection: an objection submitted within the two-hour window blocks release and commission recognition until a governed decision. A complaint is not itself a refund transfer.
+- Post-settlement complaint/return: statutory consumer rights remain available after the operational window. The seller remains responsible for product conformity, quality, delivery and any seller-side repayment/remedy. Any legally required reversal of the platform's 7% must use the existing linked immutable reversal accounting path; the seller-direct 93% is addressed between buyer and seller. Partial refunds remain blocked until a separately approved policy exists.
+- Refund evidence: a refund request, initiated bank transfer, independently verified transfer evidence and completed refund are separate states. refund_completed is recorded only after the actual transfer is independently reconciled; uncertain outcomes remain held.

@@ -90,3 +90,10 @@ Buyer-facing status may disclose only a safe status and non-sensitive explanatio
 This document is a design contract only. It does not implement the workflow and does not authorize a refund, production migration, merge, deployment, or live-money activation.
 
 Before V1 live-money activation, require the complete implementation and exact-head CI, private-staging acceptance, independent security review, legal/accounting approval, verified bank-operating procedure, reconciliation runbook, and documented operator training. Keep partial refunds and any remedy lacking an explicit eligibility/accounting rule blocked. A legally required post-settlement full-deposit remedy must use the existing full-reversal accounting path and receive legal/accounting review before live-money activation.
+
+
+## 9. Financial classification and seller responsibility — founder-approved 2026-12-20 rule
+
+The 7% deposit has two mutually exclusive accounting states: it is a refundable customer-fund liability before ordinary completion; after explicit buyer satisfaction or server-enforced two-hour expiry without buyer response/timely objection, the same amount is released from that liability and recognized as RINOVYX's 7% commission revenue. Silence does not prove receipt or waive later statutory rights. The seller's 93% is paid directly by the buyer at handoff and is never RINOVYX revenue, custody, settlement cash or refund liability.
+
+A timely objection before settlement holds the deposit. A post-settlement complaint, warranty claim or genuine return remains a separate legal remedy: the seller is responsible for product quality/conformity and any seller-direct 93% repayment; a legally required reversal of RINOVYX's 7% must use the existing linked immutable reversal path. A complaint is not a refund, a refund request is not a transfer, and a transfer is not complete until independently reconciled. Partial refunds remain blocked until a separately approved versioned policy exists.

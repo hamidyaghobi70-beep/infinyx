@@ -66,3 +66,11 @@ The evidence object key is content-addressed under the deterministic evidence-re
 - If the database commit outcome is unknown, do not delete the private evidence object. Reconcile using the same idempotency key and evidence digest.
 - The restricted platform-finance workspace provides a bounded pending-refund queue, refund detail, buyer-beneficiary confirmation form and manual bank-evidence completion form. The private object key and raw bank account identifiers are never returned to the browser.
 - No production secret, provider bucket, live transfer, production migration or deployment is enabled by this contract.
+
+
+## 3. Successful evidence viewing and orphan cleanup
+
+- GET /api/platform/finance/refunds/{orderId}/{refundReference}/evidence first performs the permission/MFA-gated metadata lookup, then reads the private object and verifies exact byte count and SHA-256. Only after that read succeeds does the API append manual_refund_evidence_viewed to the append-only audit log. A failed, missing, truncated or digest-mismatched storage read must not create a successful-view audit event.
+- If a compensating delete is required after an upload/verification failure, rejected completion or uncertain commit, and Storage does not confirm deletion, the exact canonical object key is persisted in migration 149's PostgreSQL cleanup queue. The API does not treat an HTTP response flag as durable cleanup state.
+- The isolated rinovyx_financial_worker claims jobs while holding the same evidence-ID advisory lock used by uploads/completions, rechecks that no immutable refund-evidence row references the exact key, and records each result. Retries are bounded to eight attempts with backoff and lease expiry; exhausted jobs remain visible for operator follow-up. Storage credentials and file bytes are never stored in the queue.
+- A valid evidence row is never eligible for deletion. If a key becomes referenced, the cleanup job is marked protected and no delete is attempted.

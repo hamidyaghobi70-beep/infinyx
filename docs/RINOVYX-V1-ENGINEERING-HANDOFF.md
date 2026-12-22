@@ -110,3 +110,10 @@ The engineer should be able to answer, from this repository alone:
 - What fulfilment deadline applies? **Up to 72 hours from server-verified deposit confirmation/order visibility; the two-hour buyer response window is separate and begins after a valid seller delivery notice.**
 - What financial flow is approved? **The manually reviewed 7% refundable buyer deposit settles the seller's 7% commission after successful completion, subject to the documented completion and refund rules.**
 - Is the candidate approved for production or pilot money movement? **No. Explicit release gates and founder approval remain required.**
+
+
+### Founder-approved financial policy cross-check — 2026-12-20
+
+The detailed rule in docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md is controlling: after a valid seller delivery notice, the buyer has two hours to confirm satisfaction or object. Satisfaction releases the refundable 7% deposit and recognizes the same amount as RINOVYX's 7% commission. No buyer response by the server deadline has the same ordinary settlement effect, but is not proof of receipt and does not waive statutory rights. A timely objection holds settlement. The seller receives 93% directly from the buyer and remains responsible for goods and seller-side remedies; RINOVYX does not hold or refund that 93%. A later genuine complaint/return is separate from the operational two-hour window and any legally required platform-deposit reversal uses the linked immutable accounting path. Partial refunds remain blocked.
+
+Migration 149's orphan-evidence queue is a storage lifecycle control only; it does not initiate, approve or execute any financial refund.
