@@ -80,7 +80,7 @@ describe("RINOVYX immediate buyer-deposit migrations", () => {
     expect(migration).toContain("'deposit_revenue_recognized'");
     expect(migration).toContain("'deposit_revenue_refund'");
     expect(migration).toContain("'seller_return_confirmed'");
-    expect(migration).toContain("Only an active seller owner or admin may confirm a returned order");
+    expect(migration).toContain("Only an active seller owner, admin or manager may confirm a returned order");
     expect(migration).toContain("Platform deposit refund permission denied");
     expect(migration).toContain("manual-deposit-refund-done:");
     expect(migration).toContain("forward-only");
