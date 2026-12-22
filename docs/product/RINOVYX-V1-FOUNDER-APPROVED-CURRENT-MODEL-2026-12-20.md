@@ -69,9 +69,9 @@ The operative V1 model is a **buyer-paid 7% deposit that settles the seller's 7%
 
 The V1 commission basis is the product price stored in the immutable order snapshot; the V1 product form has no separate list-price/discount field. Shipping and separately stated tax are excluded from the merchandise basis. The current policy text is versioned as `rinovyx-flat-7-percent-eight-categories-v1`. If discount functionality or a different basis is introduced later, it requires a new policy version and seller acceptance.
 
-## 4. Three mandatory V1 assistants
+## 4. V1 assistant scope — one marketing assistant only
 
-All three assistants are required product capabilities in V1. None may be removed, merged into another, or described as deferred.
+**Founder decision 2026-12-22: V1 includes only the product-marketing assistant (Rina).** The buyer assistant and seller assistant are deferred to V2. They are not V1 launch requirements and must not be exposed as active V1 capabilities. Keep the architecture modular for later addition, but do not implement or activate those two assistants in V1.
 
 ### Seller assistant
 - Available only to the authenticated seller in that seller's tenant context.
@@ -91,15 +91,15 @@ All three assistants are required product capabilities in V1. None may be remove
 - The seller's product and store remain visually and verbally primary; RINOVYX branding remains secondary.
 - No automatic social publishing, unsolicited promotional messaging, paid ads or autonomous campaign execution in V1.
 
-The three assistants may share one provider adapter, runtime, model configuration and cost-control gateway, but each must have a distinct role, authorized context, narrowly scoped tools, tenant/privacy boundary, quota accounting and regression tests. No assistant may independently approve payments, refunds, commission recognition or other financial state transitions.
+Rina must use a narrowly scoped marketing context and tool allowlist, tenant/privacy boundaries, usage quota and regression tests. Do not allocate V1 provider usage or product UI to the deferred buyer or seller assistants. No assistant may independently approve payments, refunds, commission recognition or other financial state transitions.
 
 ## 5. V1 implementation boundaries
 
 - Persian-only user experience and right-to-left layout.
 - Keep the existing approved RINOVYX brand/logo assets; do not replace them with demo artwork.
 - Keep the initial seller catalogue limit at 50 products, with a reviewed path up to 100 for eligible stores; do not silently make catalogues unlimited.
-- Keep AI usage bounded and cost-accounted. Seller assistant and Rina currently share the conversation usage class; the anonymous buyer assistant currently has a request-rate limit but not a durable token-cost reservation. Do not enable a paid or remote provider in production until each assistant has its own budget reservation and cost reconciliation.
-- **V1 operating model:** routine marketing, buyer/seller guidance and normal order workflows should be handled by the three assistants plus deterministic backend workflows, without routine human marketers, support agents, order/receipt reviewers or payment/settlement operators. Human founder/admin oversight remains necessary for exceptional disputes, security, fraud, legal/compliance and governance. No LLM may approve payments, refunds, delivery, revenue recognition or settlement.
+- Keep Rina usage bounded and cost-accounted with per-store quota, reservation, unknown-outcome handling and reconciliation. Do not enable paid or remote inference in V1 without explicit cost and security approval. Buyer and seller assistants are V2 scope.
+- **V1 operating model:** routine product marketing is supported by Rina; checkout, order state, inventory and fulfilment use deterministic backend workflows. An authorized RINOVYX admin manually reviews and approves buyer deposit declarations. Human oversight also remains necessary for disputes, refunds, security, fraud, legal/compliance and governance. No LLM may approve payments, refunds, delivery, revenue recognition or settlement.
 - Do not activate real-money checkout until buyer ownership, seller agreement acceptance, the V1 manual deposit-review path, refund execution, reconciliation, legal/accounting review and end-to-end staging tests pass.
 - **Additional checkout hold (Issue #339):** the current public UI discloses seller phone/address after acceptance, contains a fixed 72-hour delivery promise and defaults shipping cost to the buyer. Seller phone/address disclosure conflicts with the founder's earlier intermediary/anti-bypass direction; the safe default is no direct seller contact disclosure unless the founder explicitly overrides it. None of these UI defaults are approved terms. Do not activate public checkout until contact-sharing scope, seller-declared delivery terms, shipping allocation and valid fulfilment evidence are explicitly decided, legally reviewed and reflected consistently in UI/contracts/tests.
 - Do not run a production migration, merge, release or deploy as part of this implementation branch without the required explicit approval.
