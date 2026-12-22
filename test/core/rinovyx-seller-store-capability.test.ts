@@ -53,7 +53,7 @@ function database() {
         return { rows: [{ storefront_slug: "pilot-store", storefront_status: "draft", currency_code: "IRR" } as Row], rowCount: 1 };
       }
       if (sql.includes("FROM rinovyx_store_commission_policy_acceptances")) {
-        return { rows: [{ policy_version: "pilot-2026-12-v3" } as Row], rowCount: 1 };
+        return { rows: [{ policy_version: "rinovyx-flat-7-percent-eight-categories-v2" } as Row], rowCount: 1 };
       }
       if (sql.includes("count(*) FILTER (WHERE category_code IS NULL)")) {
         return { rows: [{ active_count: 2, unclassified_count: 0 } as Row], rowCount: 1 };
