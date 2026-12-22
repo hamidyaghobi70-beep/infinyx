@@ -193,7 +193,6 @@ This addendum supersedes earlier status statements above where implementation ha
 - PR #333 and PR #334 remain separate draft pull requests against the same scope-hardening base. They are still divergent; do not merge either independently. The marketplace branch has 14 commits not in the assistant branch, while the assistant branch has 49 commits not in the marketplace branch at the time of comparison.
 - The assistant branch's CI run for commit `dbea56ee5d0acadf7b031a6e87afbb957c613591` completed successfully. Subsequent commits that brought over the canonical storefront detail route, current storefront tests and approved marketplace descriptor require a fresh CI result before acceptance.
 - The marketplace branch's earlier CI run failed two storefront assertions that no longer matched the current detail-page markup and order-disclosure copy. Those assertions were updated on the branch; a fresh CI result for the updated head is still required.
-- A Cloudflare preview build reported failure for the earlier assistant-branch commit and explicitly reported no deployment. This is not evidence of a production deployment.
 - No production merge, deployment, production migration, external AI provider activation or paid inference has been performed.
 
 ### Remaining V1 acceptance blockers

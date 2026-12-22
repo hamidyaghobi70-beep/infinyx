@@ -154,7 +154,7 @@ A passing unit test does not prove production readiness. A merged branch does no
 
 - This compass governs RINOVYX product prioritization and implementation planning in the existing `hamidyaghobi70-beep/infinyx` repository.
 - Continue from the existing RINOVYX workstream and extend verified modules; do not create a parallel repository or duplicate subsystem.
-- Do not introduce Cloudflare services, Workers, configuration or dependencies.
+- Do not add unapproved hosting providers, edge runtimes, configuration or dependencies.
 - Inspect exact current code, migrations, tests, branch diffs and CI evidence before making claims or changes.
 - Tie every implementation change to a requirement, concrete file path, test and acceptance result.
 - Do not hide, waive or infer away failing checks. Extract full logs and reproduce failures where feasible before changing code.

@@ -129,7 +129,6 @@ Remaining acceptance:
 - Perform non-production backup and restore verification with documented recovery evidence.
 - Verify security controls, rate limits, trusted proxy assumptions, storage failure behavior, audit redaction and cross-tenant isolation.
 - For private product images, verify a real private provider bucket in staging, add a trusted decode/re-encode pipeline and durable orphan-object reconciliation before enabling uploads. Seller-panel upload UX and authenticated private preview are implemented and covered by tests. Public storefront image rendering remains a separate future acceptance item and is not enabled in V1.
-- Review the Cloudflare bot's reported failed, not-deployed build for commit `3f8dac8` as a configuration anomaly; do not infer that a production deployment occurred from that bot comment.
 
 ## Latest execution update — 2026-12-13
 
@@ -137,7 +136,6 @@ Remaining acceptance:
 - Added PostgreSQL integration assertions for forced RLS, runtime-role table denial, function ACLs, token expiry/order-state binding and metadata validation.
 - PR #235 adds the separate private product-image backend path, migration 092, server-proxied upload/read delivery, SHA-256 integrity checks, replacement cleanup and cross-tenant PostgreSQL integration coverage. Its exact head `033442001300cc54eaefc88a4444535eb857e2bd` passed CI run `49127985964` and Browser E2E run `49127985984` (all ten CI jobs passed). The integration provider is mocked; no real S3/R2 bucket was contacted.
 - PR #235 remains Draft and depends on PR #233's migration sequence (084–089, 091, 093). Integrate #233 first, then rebase/synchronize #235 and reconcile the migration ledger to 89 total records before combined acceptance.
-- Cloudflare Workers build for PR #235 head `033442001300cc54eaefc88a4444535eb857e2bd` failed (build `392c5f96-b4d0-4f36-b953-ccaab82cfd71`); Cloudflare reports **Not deployed**. GitHub exposes no build diagnostic log, so the cause remains unverified. Do not equate green GitHub CI with a successful Workers build.
 - Updated historical migration-upgrade CI from 68 to 69 current migrations; run #6231 passed all 10 jobs on exact head `4c9e6dd7c621134bc1bfd341cb6ae0723399b5dc`.
 - Current policy remains unchanged: public checkout returns 503; no merge, deployment, production migration, real payment or outbound marketing.
 

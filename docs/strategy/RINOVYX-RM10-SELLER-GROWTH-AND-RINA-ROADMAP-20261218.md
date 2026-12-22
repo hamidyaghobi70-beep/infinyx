@@ -195,7 +195,7 @@ The aim is a complete, trustworthy basic transaction and seller experience, not 
 
 - Work only in the existing `hamidyaghobi70-beep/infinyx` repository.
 - Preserve the existing modular-monolith architecture and current approved identity/character contracts.
-- Do not introduce Cloudflare services, Workers, configuration or dependencies; Cloudflare is not part of the approved project architecture.
+- Do not add unapproved hosting providers, edge runtimes, configuration or dependencies.
 - Before implementation, inspect the current branch, PR, relevant modules, migrations, API routes, UI and tests. Produce a gap list tied to actual files and behavior.
 - Extend existing seller, catalogue, storefront, order, payment-evidence and marketing capabilities; avoid duplicate systems and speculative rewrites.
 - Preserve authenticated API boundaries, tenant isolation, forced RLS where applicable, least-privilege authorization, audit evidence, idempotency and bounded resource use.
