@@ -51,6 +51,9 @@ describe("RINOVYX refund evidence reconciliation", () => {
     expect(migration).toContain("platform_check_permission(p_actor_user_id,'platform.finance.refund.complete') IS DISTINCT FROM 'allowed'");
     expect(migration).toContain("FROM public.orders");
     expect(migration).toContain("FOR UPDATE");
+    expect(migration).toContain("GRANT SELECT (tenant_id, order_id) ON public.orders TO infinyx_platform_finance_executor");
+    expect(migration).toContain("GRANT UPDATE (order_id) ON public.orders TO infinyx_platform_finance_executor");
+    expect(migration).not.toContain("GRANT UPDATE ON public.orders TO infinyx_platform_finance_executor");
     expect(router).toContain("pg_advisory_xact_lock(hashtextextended($1,0))");
     expect(migration).toContain("pg_advisory_xact_lock(hashtextextended(p_evidence_review_id::text,0))");
     expect(router.indexOf(orderLock))
