@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import {
   REFUND_EVIDENCE_MAX_BYTES,
+  deleteRinovyxRefundEvidence,
   readRinovyxRefundEvidence,
   storeRinovyxRefundEvidence
 } from "../../src/storage/rinovyx-refund-evidence-storage.js";
@@ -73,18 +74,32 @@ describe("private refund evidence storage", () => {
     expect(fetch.mock.calls[1]?.[1]).toMatchObject({ method: "HEAD" });
   });
 
-  it("deletes an uploaded object when HEAD verification fails", async () => {
+  it("leaves a failed HEAD verification for database reconciliation instead of deleting a possibly committed retry", async () => {
     for (const [key, value] of Object.entries(config)) process.env[key] = value;
     const fetch = vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response(null, { status: 200 }))
       .mockResolvedValueOnce(new Response(null, {
         status: 200,
         headers: { "content-length": "1", "content-type": "application/pdf" }
-      }))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+      }));
     expect(await storeRinovyxRefundEvidence(refundId, pdf, "application/pdf")).toBeNull();
-    expect(fetch).toHaveBeenCalledTimes(3);
-    expect(fetch.mock.calls[2]?.[1]).toMatchObject({ method: "DELETE" });
+    // The route owns the evidence-ID lock and must check the exact deterministic
+    // key against committed database evidence before deciding whether to delete.
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD"]);
+  });
+
+  it("deletes only a canonical private refund evidence key and reports uncertain failures", async () => {
+    for (const [key, value] of Object.entries(config)) process.env[key] = value;
+    const key = "refund-evidence/" + refundId + "/" + "a".repeat(64);
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(null, { status: 204 }));
+    expect(await deleteRinovyxRefundEvidence(key)).toBe(true);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch.mock.calls[0]?.[1]).toMatchObject({ method: "DELETE", redirect: "error" });
+    fetch.mockResolvedValueOnce(new Response(null, { status: 500 }));
+    expect(await deleteRinovyxRefundEvidence(key)).toBe(false);
+    expect(await deleteRinovyxRefundEvidence("refund-evidence/not-a-uuid/not-a-digest")).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("returns bytes only when the stored SHA-256 and exact size match", async () => {
