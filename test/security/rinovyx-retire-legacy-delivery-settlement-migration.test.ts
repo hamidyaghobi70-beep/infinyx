@@ -6,6 +6,7 @@ const migration = await readFile(
   "utf8"
 );
 
+// Current V1 uses direct buyer-seller delivery terms and seller-confirmed deposit refunds.
 describe("RINOVYX simple V1 retires the legacy delivery settlement workflow", () => {
   it("revokes application access to the old delivery notice, buyer response and timeout worker", () => {
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_record_delivery_notice(uuid, text)");
