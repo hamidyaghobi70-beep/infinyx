@@ -30,7 +30,7 @@ describe("RINOVYX immediate buyer-deposit accounting migration", () => {
     expect(migration).toContain("V1 deposit refund requires seller-confirmed return and a full authorized refund");
     expect(migration).toContain("platform_record_rinovyx_deposit_refund");
     expect(migration).toContain("'deposit_revenue_refund'");
-    expect(migration).toContain("'4190', 'RINOVYX buyer deposit refunds', 'contra_revenue'");
+    expect(migration).toContain("'4191', 'RINOVYX buyer deposit refunds', 'contra_revenue'");
   });
 
   it("keeps historical policy accounting and all ledger/journal evidence forward-only", () => {
