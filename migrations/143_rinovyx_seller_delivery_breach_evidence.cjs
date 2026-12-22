@@ -116,7 +116,7 @@ exports.up = pgm => pgm.sql(`
             WHERE breach.tenant_id = orders.tenant_id
               AND breach.order_id = orders.order_id
          )
-       ORDER BY orders.confirmed_at, orders.tenant_id, orders.order_id
+       ORDER BY deposit.verified_at, orders.tenant_id, orders.order_id
        LIMIT requested_limit
        FOR UPDATE OF orders SKIP LOCKED
     LOOP
