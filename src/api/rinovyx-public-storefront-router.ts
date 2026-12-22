@@ -4,7 +4,7 @@ import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
 import type { Pool } from "pg";
 import { resolveRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
-import { createBuyerContactRequestDigest, createBuyerDeliveryConfirmationToken, encryptBuyerContact } from "../security/rinovyx-buyer-contact-encryption.js";
+import { createBuyerContactRequestDigest, createBuyerDeliveryConfirmationToken, decryptBuyerContactField, encryptBuyerContact } from "../security/rinovyx-buyer-contact-encryption.js";
 import { decryptSellerBankField, isValidIranianCardNumber, isValidIranianIban, normalizeIranianBankIdentifier, SellerBankDetailsEncryptionConfigurationError } from "../security/rinovyx-seller-bank-details-encryption.js";
 
 
@@ -1787,6 +1787,50 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       }
       response.status(200).json({ order: orderStatus });
     }).catch(() => response.status(503).json({ error: "public_order_status_unavailable" }));
+  });
+
+  router.post("/api/public/storefront/orders/seller-contact", orderStatusRateLimit, (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    const body: unknown = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        Object.keys(body).length !== 1 ||
+        typeof (body as Record<string, unknown>).token !== "string" ||
+        !/^[a-f0-9]{64}$/u.test((body as Record<string, unknown>).token as string)) {
+      response.status(400).json({ error: "invalid_seller_contact_token" });
+      return;
+    }
+    const tokenHash = createHash("sha256")
+      .update((body as Record<string, unknown>).token as string, "utf8")
+      .digest();
+    void pool.query<{ contact: Record<string, unknown> | null }>(
+      "SELECT public.rinovyx_get_buyer_seller_contact($1::bytea) AS contact",
+      [tokenHash]
+    ).then(result => {
+      const value = result.rows[0]?.contact ?? null;
+      if (!value) {
+        response.status(409).json({ error: "seller_contact_not_available_until_deposit_verified" });
+        return;
+      }
+      let deliveryAddress: string | null;
+      try {
+        const ciphertext = typeof value.deliveryAddressCiphertext === "string"
+          ? value.deliveryAddressCiphertext : null;
+        deliveryAddress = decryptBuyerContactField(ciphertext, "address");
+      } catch {
+        response.status(503).json({ error: "seller_contact_decryption_unavailable" });
+        return;
+      }
+      response.status(200).json({
+        contact: {
+          city: typeof value.city === "string" ? value.city : null,
+          phone: typeof value.phone === "string" ? value.phone : null,
+          email: typeof value.email === "string" ? value.email : null,
+          websiteUrl: typeof value.websiteUrl === "string" ? value.websiteUrl : null,
+          deliveryAddress
+        }
+      });
+    }).catch(() => response.status(503).json({ error: "seller_contact_unavailable" }));
   });
 
   router.post("/api/public/storefront/orders/delivery-response", receiptConfirmationRateLimit, (request: Request, response: Response): void => {
