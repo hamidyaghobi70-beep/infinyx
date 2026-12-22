@@ -125,7 +125,7 @@ exports.up = pgm => pgm.sql(`
 
   -- Keep row-lock UPDATE rights separate from the general finance executor.
   -- This non-login role inherits finance capabilities but owns only refund entry points.
-  CREATE ROLE infinyx_platform_refund_order_executor NOLOGIN INHERIT;
+  CREATE ROLE infinyx_platform_refund_order_executor NOLOGIN INHERIT BYPASSRLS;
   GRANT infinyx_platform_finance_executor TO infinyx_platform_refund_order_executor;
   GRANT SELECT (tenant_id, order_id) ON public.orders TO infinyx_platform_refund_order_executor;
   GRANT UPDATE ON public.orders TO infinyx_platform_refund_order_executor;
