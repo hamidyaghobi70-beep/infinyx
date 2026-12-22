@@ -1532,7 +1532,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const profile = await request(app)
       .get("/store/profile")
       .query({ tenantId: tenantA });
-    expect(profile.status).toBe(200);
+    expect(profile.status, JSON.stringify(profile.body)).toBe(200);
     expect(profile.body.store).toMatchObject({
       id: tenantA,
       name: "Tenant A Updated",
