@@ -24,6 +24,7 @@ describe("RINOVYX refund evidence reconciliation", () => {
     expect(migration).toContain("AND sha256=p_sha256");
     expect(migration).toContain("AND size_bytes=p_size_bytes");
     expect(migration).toContain("AND content_type=p_content_type");
+    expect(migration).toContain("p_object_key IS DISTINCT FROM 'refund-evidence/'||p_evidence_review_id::text||'/'||p_sha256");
   });
 
   it("serializes upload and reconciliation with the same deterministic transaction lock", () => {
