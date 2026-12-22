@@ -46,6 +46,8 @@ on:
       - feat/rinovyx-private-shipping-address-20261217
   pull_request:
     branches:
+      - feat/rinovyx-*
+      - docs/rinovyx-*
       # Draft Core integration PRs target the fix/rinovyx-* candidate lineage; validate the stacked head.
       - integration/rinovyx-v1-technical-candidate-20261213
       - feat/rinovyx-marketing-agent-final-copy-20261214
