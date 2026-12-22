@@ -39,6 +39,11 @@ describe("RINOVYX refund evidence reconciliation", () => {
       .toBeLessThan(router.indexOf("storedEvidence = await storeRinovyxRefundEvidence("));
   });
 
+  it("cleans up a failed storage verification when the uploaded key is provably unreferenced", () => {
+    expect(router).toContain('if (state.rows[0]?.state === "absent" || state.rows[0]?.state === "unreferenced")');
+    expect(router).toContain("const deleted = await deleteRinovyxRefundEvidence(expectedObjectKey)");
+  });
+
   it("deletes only absent or provably unreferenced objects and retains referenced mismatches", () => {
     expect(router).toContain('state.rows[0]?.state === "absent" || state.rows[0]?.state === "unreferenced"');
     expect(router).toContain('if (result === null)');
