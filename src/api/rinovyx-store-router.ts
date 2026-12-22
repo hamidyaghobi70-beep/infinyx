@@ -1520,6 +1520,21 @@ export function createRinovyxStoreRouter(
       permission: "tenant.settings.manage", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
         let result: RinovyxStorefrontPublishResult;
+        const contactProfile = sellerStoreCapability
+          ? await sellerStoreCapability.readProfile(transaction, principal)
+          : (await transaction.query<{
+              business_city: string | null;
+              public_business_phone: string | null;
+              business_delivery_address_ciphertext: string | null;
+            }>(
+              "SELECT business_city, public_business_phone, business_delivery_address_ciphertext FROM tenants WHERE id = $1 FOR UPDATE",
+              [tenantId]
+            ))[0] ?? null;
+        if (!contactProfile?.business_city ||
+            !contactProfile.public_business_phone ||
+            !contactProfile.business_delivery_address_ciphertext) {
+          return "seller_contact_required" as const;
+        }
         if (sellerStoreCapability) {
           result = await sellerStoreCapability.publishStorefront(transaction, principal);
         } else {
@@ -1581,6 +1596,7 @@ export function createRinovyxStoreRouter(
       else if (result === "policy_acceptance_required") response.status(409).json({ error: "commission_policy_acceptance_required" });
       else if (result === "products_required") response.status(409).json({ error: "active_products_required" });
       else if (result === "product_categories_required") response.status(409).json({ error: "product_categories_required" });
+      else if (result === "seller_contact_required") response.status(409).json({ error: "seller_contact_required_before_publish" });
       else response.status(200).json({
         status: "published",
         url: `https://${result.slug}.${baseDomain}`
