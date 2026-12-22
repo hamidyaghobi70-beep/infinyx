@@ -1,0 +1,109 @@
+# RINOVYX V1 — Engineering Handoff
+
+**Last reviewed:** 2026-12-23  
+**Repository:** `hamidyaghobi70-beep/infinyx`  
+**Working branch:** `integration/rinovyx-v1-staged-finance-20261222`  
+**Tracking PR:** [#365 — integrated V1 finance and deposit candidate](https://github.com/hamidyaghobi70-beep/infinyx/pull/365)  
+**PR state at review:** Open, Draft, not merged  
+**Purpose:** Give the incoming engineer one unambiguous entry point. This is a handoff guide, not a declaration of production or pilot readiness.
+
+## 1. Start here — do not branch-hop
+
+1. Work only in this repository: `hamidyaghobi70-beep/infinyx`.
+2. Check out `integration/rinovyx-v1-staged-finance-20261222`.
+3. Treat PR #365 as the active integration candidate and review surface.
+4. Do not start from old experimental branches, old PRs, or `main` unless the project owner explicitly redirects you.
+5. Do not create a parallel RINOVYX repository or a competing integration PR.
+6. Do not merge, release, deploy, run production migrations, enable live checkout, or move real money without explicit founder approval.
+
+The integration branch is the current working candidate, not an approved production baseline.
+
+## 2. Source-of-truth order
+
+When documents conflict, use this order:
+
+1. [Canonical decision register and engineering audit](audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md) — current founder decisions and known implementation gaps.
+2. [Founder-approved current V1 model](product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md) — product, categories, commission, deposit and fulfilment rules.
+3. [Buyer deposit and commission reconciliation contract](architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md) — financial state machine and engineering contract.
+4. [Master requirements and decisions](rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md) — consolidated requirements register; check its status labels and dated overrides.
+5. Domain-specific contracts under `docs/finance`, `docs/legal`, `docs/integration`, `docs/security`, and `docs/architecture`.
+6. This handoff and README are navigation aids; they do not override the decision records above.
+
+Documents explicitly marked historical, draft, superseded, or deferred are not current implementation instructions. Preserve them for audit history; do not silently revive them.
+
+## 3. V1 product baseline
+
+- Launch objective: the ten-store pilot (`مسیر ۱۰ فروشگاه`) for small, home-based, online and Instagram sellers.
+- Persian-only, RTL user experience.
+- Seller panel, store creation and basic storefront are free; no mandatory seller subscription.
+- Exactly eight top-level product categories are enabled.
+- One V1 assistant is active: Rina, for product-marketing copy assistance. Buyer/seller assistants and Companion are deferred.
+- Initial catalogue capacity: 50 products per seller; expansion to 100 requires review.
+- No paid ads, automatic social publishing, automated promotional messaging, or autonomous campaign execution in V1.
+
+## 4. Financial and order rules that must not be reinterpreted
+
+- Flat commission: exactly 7% (700 basis points) across all categories; no category-specific rate.
+- Buyer deposit: 7% of eligible merchandise subtotal, paid manually to the designated RINOVYX collection account.
+- A transfer declaration or buyer-uploaded receipt is not proof of receipt. An authorized admin must independently review the recipient-side evidence and record approval.
+- The deposit remains a refundable liability until the order meets the approved successful-completion condition. It is not operating cash before then.
+- On successful completion, that same 7% deposit settles the seller's 7% commission. Do not charge a second 7%.
+- The remaining 93% is paid directly by buyer to seller and does not pass through RINOVYX.
+- The seller has up to 72 hours after verified deposit confirmation / order visibility to deliver. Any extension requires recorded agreement by both buyer and seller.
+- Seller delivery notice alone is not proof of successful delivery. The separate two-hour buyer confirmation/objection window and applicable consumer rights still apply.
+- Contact details are order-scoped and become available only after the deposit is verified and the order is confirmed, subject to the approved access rules.
+- Live bank API/feed, PSP checkout, automatic transfer, and production money movement are not part of this V1 candidate.
+
+## 5. Technical baseline and local start
+
+- Node.js >=22.12; TypeScript strict mode; Express 5; Zod; Pino.
+- PostgreSQL migrations are forward-only; test from the supported historical baseline.
+- Vitest/Supertest, PostgreSQL/RLS integration tests and browser E2E are part of the validation surface.
+- Use the repository lockfile and Node version file.
+
+From the repository root:
+
+```sh
+nvm use
+npm ci
+npm run typecheck
+npm run build
+npm test
+npm run test:process
+npm run db:migrate:check
+```
+
+For PostgreSQL-backed checks, configure a dedicated disposable test database using the documented environment variables; never point tests at production. Run `npm run test:postgres` only when the required PostgreSQL test environment is available. Browser E2E prerequisites are defined in the workflow and browser test script.
+
+Never commit credentials, private keys, bank secrets, OTPs, personal identity data, or production connection strings.
+
+## 6. Current handoff snapshot — 2026-12-23
+
+- Active candidate: PR #365, branch `integration/rinovyx-v1-staged-finance-20261222`.
+- PR is open and Draft; it is not merged.
+- At the reviewed commit, Browser E2E workflow completed successfully.
+- At the same snapshot, `CI` and `Core Engine v1` were queued. Do not report the complete CI suite as green.
+- The PR description records earlier validation on prior SHAs; those results must not be attributed to the current head without exact-head reruns.
+- Known pre-pilot work listed by the PR includes deadline-extension workflow with dual acceptance, versioned seller-terms acceptance after identity/phone verification, shipping-cost and delivery-evidence consistency across UI/API/contracts, end-to-end and PostgreSQL/RLS coverage for order/deposit/contact/delivery/objection/refund/retry, legal/tax/accounting and bank-account review, private staging, and investigation of the external Cloudflare Workers Builds failure.
+- The refund-evidence review also identified two focused issues to resolve or explicitly disposition: the audit event can be recorded before the private object read succeeds; and reconciliation does not consistently persist/retry a failed orphan-object deletion. Review the current code and tests before changing either path.
+
+This snapshot is historical evidence for the handoff date. Always refresh PR and workflow status before making a release decision.
+
+## 7. First tasks for the incoming engineer
+
+1. Read sections 1–6 of this document, then the four source-of-truth documents in section 2.
+2. Review PR #365 diff and the current exact head; do not assume older CI results apply.
+3. Re-run the exact-head CI and record each workflow/check result separately.
+4. Resolve or document the two refund-evidence issues in section 6 without weakening authorization, audit integrity, idempotency, or storage privacy.
+5. Reconcile open blockers with the canonical decision register and PR #365; report discrepancies before expanding scope.
+6. Keep changes in the existing integration path. Do not delete historical branches or close/archive PRs as part of this handoff without owner approval.
+
+## 8. Completion criteria for this handoff
+
+The engineer should be able to answer, from this repository alone:
+
+- Which branch and PR are active? **The integration branch and PR #365.**
+- Which documents govern product and financial decisions? **The canonical register, founder-approved V1 model, reconciliation contract, and master requirements in section 2.**
+- What is in V1? **The limited scope in section 3.**
+- What financial flow is approved? **The 7% refundable buyer deposit settling the seller's 7% commission after successful completion, as described in section 4.**
+- Is the candidate approved for production or pilot money movement? **No. Explicit release gates and founder approval remain required.**
