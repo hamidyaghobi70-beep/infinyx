@@ -14,6 +14,7 @@ describe("RINOVYX universal 7% commission migration 148", () => {
     const sql = sqlText();
     expect(sql).toContain("ALTER COLUMN rate_bps SET DEFAULT 700");
     expect(sql).toContain("NEW.rate_bps IS DISTINCT FROM 700");
+    expect(sql).toContain("NEW.policy_version NOT LIKE 'rinovyx-flat-7-percent-universal-categories-%'");
     expect(sql).toContain("BEFORE INSERT ON public.rinovyx_commission_category_rates");
   });
   it("validates order-item rate snapshots against their immutable policy row", () => {

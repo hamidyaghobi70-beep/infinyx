@@ -18,8 +18,9 @@ exports.up = pgm => pgm.sql(`
   SET search_path = pg_catalog, public
   AS $function$
   BEGIN
-    IF NEW.rate_bps IS DISTINCT FROM 700 THEN
-      RAISE EXCEPTION 'Every newly published RINOVYX category commission rate must be exactly 700 basis points'
+    IF NEW.rate_bps IS DISTINCT FROM 700
+       OR NEW.policy_version NOT LIKE 'rinovyx-flat-7-percent-universal-categories-%' THEN
+      RAISE EXCEPTION 'Every newly published RINOVYX category commission rate must use the universal 7% policy family and exactly 700 basis points'
         USING ERRCODE = '23514';
     END IF;
     RETURN NEW;
