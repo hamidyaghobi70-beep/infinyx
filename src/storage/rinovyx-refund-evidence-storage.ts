@@ -103,6 +103,31 @@ export async function storeRinovyxRefundEvidence(
   }
 }
 
+
+/**
+ * Server-side compensating cleanup for a deterministic refund evidence object.
+ * Returns false on any uncertain storage outcome; callers must retain/reconcile
+ * rather than assume that the object was deleted.
+ */
+export async function deleteRinovyxRefundEvidence(objectKey: string): Promise<boolean> {
+  if (!/^refund-evidence\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/[a-f0-9]{64}$/iu.test(objectKey)) {
+    return false;
+  }
+  const storage = privateStorageFromEnvironment();
+  if (!storage) return false;
+  try {
+    const deletion = storage.createDeleteUrl(objectKey, 60);
+    const response = await fetch(deletion.url, {
+      method: "DELETE",
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000)
+    });
+    return response.ok || response.status === 404;
+  } catch {
+    return false;
+  }
+}
+
 /** Private server-side read; callers must authorize and audit before invoking. */
 export async function readRinovyxRefundEvidence(
   objectKey: string,
