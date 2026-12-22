@@ -749,7 +749,7 @@ try {
     await page.locator("#order-list").getByRole("button", { name: "ثبت ارسال" }).waitFor();
     assert.equal(apiState.orders[0].fulfillmentStatus, "preparing");
     await page.locator("#order-list").getByRole("button", { name: "ثبت ارسال" }).click();
-    await page.locator("#order-list").getByText("ارسال شده", { exact: true }).waitFor();
+    await page.locator("#order-list").getByText(/مرحله ارسال: ارسال شده/u).waitFor();
     assert.doesNotMatch(await page.locator("#order-list").textContent(), /منتظر اعلام تحویل|تأیید خریدار|مهلت پاسخ/u);
     assert.equal(apiState.orders[0].fulfillmentStatus, "dispatched");
     assert.equal(apiState.orders[0].status, "confirmed");
