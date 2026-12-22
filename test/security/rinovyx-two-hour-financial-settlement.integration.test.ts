@@ -75,7 +75,7 @@ describe("RINOVYX immediate buyer-deposit migrations", () => {
 
   it("recognizes immediate deposit revenue and permits only seller-confirmed manual refunds", () => {
     const migration = readFileSync(
-      new URL("../../migrations/150_rinovyx_immediate_deposit_recognition_and_return_refund.cjs", import.meta.url),
+      new URL("../../migrations/151_rinovyx_immediate_deposit_recognition_and_return_refund.cjs", import.meta.url),
       "utf8"
     );
     expect(migration).toContain("'deposit_revenue_recognized'");
