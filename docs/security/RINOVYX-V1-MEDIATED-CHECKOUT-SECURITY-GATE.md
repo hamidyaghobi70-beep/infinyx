@@ -30,14 +30,14 @@
 - Buyer contact data is stored in the encrypted private-contact table.
 - The deposit quote uses the 700-basis-point amount and immutable order snapshots.
 - The append-only deposit ledger denies direct application INSERT.
-- Independent bank verification, the current manual payment-approval workflow, immediate revenue recognition under the new rule, seller-confirmed-return handling and real refund execution are not yet proven complete.
+- Migrations 149/150 implement V7 policy publication, immediate revenue recognition and seller-confirmed return/refund ledger guards. The seller return API, platform refund-recording API, seller-panel confirmation button and restricted finance refund form are present in the working branch. The refund form records a transfer only after it has actually been made outside RINOVYX; it does not move money.
 - Existing delivery-confirmation and two-hour settlement code/tests belong to the superseded model and must be reviewed before reuse. Do not simply re-enable old functions or restore broad PUBLIC execution.
 
 ## Required acceptance before live checkout
 
 - Verify order and buyer ownership boundaries, tenant isolation and encrypted contact access.
-- Implement and test authorized manual payment approval and immediate deposit revenue recognition.
-- Implement and test seller confirmation of actual returned-goods receipt and the corresponding manual refund record/execution.
+- Run exact-head integration tests for authorized manual payment approval and immediate deposit revenue recognition.
+- Run exact-head integration tests for seller confirmation of actual returned-goods receipt and the corresponding manually executed, auditable refund record.
 - Verify idempotency, append-only audit events, retry safety and financial reconciliation.
 - Complete legal/accounting/bank review and private staging end-to-end tests.
 
