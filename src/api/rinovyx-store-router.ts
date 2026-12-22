@@ -1557,7 +1557,7 @@ export function createRinovyxStoreRouter(
           if (!store.currency_code) return "currency_required" as const;
           const acceptances = await transaction.query<{ policy_version: string }>(
             "SELECT policy_version FROM rinovyx_store_commission_policy_acceptances WHERE tenant_id = $1 AND policy_version = $2",
-            [tenantId, RINOVYX_COMMISSION_POLICY_V7_VERSION]
+            [tenantId, RINOVYX_COMMISSION_POLICY_V8_VERSION]
           );
           if (acceptances.length !== 1) return "policy_acceptance_required" as const;
           const products = await transaction.query<{ active_count: number; unclassified_count: number }>(
