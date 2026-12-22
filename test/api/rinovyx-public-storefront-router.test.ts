@@ -213,7 +213,9 @@ describe("RINOVYX public storefront host routing", () => {
     const checkoutEnd = response.text.indexOf("</section>", checkoutStart);
     const deliveryPanelStart = response.text.indexOf('id="delivery-response-panel"');
     expect(deliveryPanelStart).toBeGreaterThan(checkoutEnd);
-    expect(response.text).toContain("پنل ورود کد امن و کارگر پایان مهلت فعال‌اند");
+    expect(response.text).toContain("بعد از اینکه فروشنده اعلام کرد سفارش رو بهت تحویل داده");
+    expect(response.text).toContain("تحویل بسته به شرکت پستی به‌تنهایی تحویل به تو حساب نمی‌شه");
+    expect(response.text).not.toContain("API پاسخ و کارگر پایان مهلت");
     expect(response.text).not.toContain("رابط مستقل پاسخ خریدار هنوز متصل نشده‌اند");
     expect(response.text).not.toContain("مهلت تحویل حداکثر ۷۲ ساعت");
     expect(response.text).not.toContain("هزینه ارسال با خریدار است");
