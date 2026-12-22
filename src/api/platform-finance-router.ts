@@ -664,8 +664,6 @@ export function createPlatformFinanceRouter(
           response.status(503).json({ error: "refund_evidence_cleanup_pending" });
         } else if (result.kind === "storage_unavailable") {
           response.status(503).json({ error: "private_refund_evidence_storage_unavailable" });
-        } else if (false) {
-          response.status(503).json({ error: "refund_evidence_cleanup_pending" });
         } else if (result.kind === "not_found") {
           response.status(404).json({ error: "refund_not_found" });
         } else if (result.kind === "refund_not_eligible" ||
