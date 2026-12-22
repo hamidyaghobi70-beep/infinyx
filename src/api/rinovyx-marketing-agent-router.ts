@@ -315,7 +315,7 @@ export function createRinovyxMarketingAgentRouter(
     if (Object.keys(input).some(key => !["conversationId", "message", "assistantRole"].includes(key)) ||
         typeof input.conversationId !== "string" || !UUID.test(input.conversationId) ||
         typeof input.message !== "string" || !input.message.trim() || input.message.length > 4_000 ||
-        (input.assistantRole !== undefined && input.assistantRole !== "marketing" && input.assistantRole !== "seller") ||
+        (input.assistantRole !== undefined && input.assistantRole !== "marketing") ||
         /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u.test(input.message)) {
       response.status(400).json({ error: "invalid_rina_conversation_fields" });
       return;
