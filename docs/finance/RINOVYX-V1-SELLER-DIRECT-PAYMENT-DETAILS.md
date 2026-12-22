@@ -96,3 +96,16 @@ The buyer-declared 7% deposit now has a complete authorized finance-review path 
 - The existing verified-purchase notification trigger fires only after the admin-approved `deposit_verified` event commits. A buyer declaration alone never triggers it.
 
 No bank API, feed, webhook, payment gateway, PSP or automatic money movement is required for this V1 path. Future provider-backed evidence remains supported by the schema and validation contract.
+
+
+## 7. Founder-approved immediate buyer-deposit model — 2026-12-23
+
+- The 7% buyer deposit becomes RINOVYX revenue immediately after authorized manual payment verification. It is not seller commission and is not held until delivery.
+- The remaining 93% is paid directly by the buyer to the seller under their direct agreement.
+- Buyer and seller agree on delivery and return conditions themselves. RINOVYX sets no universal delivery or return deadline and does not mediate ordinary disagreements.
+- If the goods are actually returned and the seller confirms receipt, an authorized finance operator records the full 7% deposit refund after the manual transfer has actually been made.
+- Migration 149 publishes the immutable V7 policy/terms. Migration 150 implements immediate revenue recognition, seller-scoped return confirmation, full-deposit refund accounting and the MFA-protected finance record endpoint.
+- Seller confirmation endpoint: `POST /api/store/orders/:orderId/return-received`.
+- Finance refund record endpoint: `POST /api/platform/finance/deposit-refunds/:orderId/record`. The endpoint records an already-completed manual transfer; it does not initiate a bank transfer.
+- V7 unit, API-boundary and migration-structure tests have been added. Exact-head CI, PostgreSQL migration-upgrade/RLS and balanced-journal tests must pass before any live payment or refund activation.
+- No live payment, actual refund transfer, production migration, merge or deployment has been performed. Accounting/tax treatment and legal wording remain subject to qualified review before live-money activation.
