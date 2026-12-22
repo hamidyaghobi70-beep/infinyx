@@ -12,7 +12,10 @@ import {
   RINOVYX_COMMISSION_POLICY_V6_VERSION,
   RINOVYX_COMMISSION_POLICY_V7_TERMS,
   RINOVYX_COMMISSION_POLICY_V7_TERMS_DIGEST,
-  RINOVYX_COMMISSION_POLICY_V7_VERSION
+  RINOVYX_COMMISSION_POLICY_V7_VERSION,
+  RINOVYX_COMMISSION_POLICY_V8_TERMS,
+  RINOVYX_COMMISSION_POLICY_V8_TERMS_DIGEST,
+  RINOVYX_COMMISSION_POLICY_V8_VERSION
 } from "../../src/core/rinovyx-commission-terms.js";
 
 describe("RINOVYX direct-settlement V1 commission policy", () => {
@@ -108,5 +111,19 @@ describe("RINOVYX V1 current seller terms v2", () => {
     expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("مهلت ۲ ساعته خریدار");
     expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("دقیقاً ۷٪");
     expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("خوراکی و محصولات غذایی");
+  });
+});
+
+
+describe("RINOVYX universal 7% policy for current and future categories", () => {
+  it("binds the universal seller terms to their exact SHA-256 fingerprint", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V8_VERSION).toBe("rinovyx-flat-7-percent-universal-categories-v3");
+    expect(RINOVYX_COMMISSION_POLICY_V8_TERMS_DIGEST).toBe(createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V8_TERMS, "utf8").digest("hex"));
+    expect(RINOVYX_COMMISSION_POLICY_V8_TERMS_DIGEST).toBe("05a9ec418a306d85fcef7a498a2e4af62c7a7070b41f19a3f995dae759bde7c2");
+  });
+  it("applies exactly 7% to every future category with no category exception", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V8_TERMS).toContain("هر دسته‌بندی‌ای که در آینده به RINOVYX افزوده شود");
+    expect(RINOVYX_COMMISSION_POLICY_V8_TERMS).toContain("افزودن دسته‌بندی یا زیردسته جدید هرگز نرخ را تغییر نمی‌دهد");
+    expect(RINOVYX_COMMISSION_POLICY_V8_TERMS).toContain("هیچ استثنا یا نرخ متفاوتی مجاز نیست");
   });
 });

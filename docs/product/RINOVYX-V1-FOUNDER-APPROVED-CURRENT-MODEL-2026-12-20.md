@@ -21,12 +21,12 @@ V1 exposes exactly these eight top-level product categories:
 | `toys_children` | کودک، اسباب‌بازی و سرگرمی | Toys, educational games and eligible child products |
 | `books_stationery` | کتاب، نوشت‌افزار و لوازم تحریر | Books, notebooks, planners, stationery and art supplies |
 
-Do not expose additional top-level categories in V1. Category-specific subcategories may be added later without changing the commission rate. Restricted, high-risk, regulated or operationally unsuitable goods remain blocked according to applicable policy and law. Category admission does not imply legal approval of every item.
+Do not expose additional top-level categories in V1 without a reviewed taxonomy change. When categories or subcategories are added in a later release, the commission remains exactly 7%; the database rejects any newly inserted category rate other than 700 basis points. Restricted, high-risk, regulated or operationally unsuitable goods remain blocked according to applicable policy and law. Category admission does not imply legal approval of every item.
 
 ## 2. One commission rate
 
-- The commission rate is **7% (700 basis points)** for every product, seller and one of the eight categories.
-- There are no category-specific exceptions or variable rates in V1.
+- The commission rate is **exactly 7% (700 basis points)** for every product and seller, across all current categories and every category added in the future.
+- There are no category-specific exceptions or variable rates, now or when new categories are added. Adding a category or subcategory never changes the 7% rate.
 - Sales attribution window: **30 days** from a valid, auditable RINOVYX attribution event. A view or impression alone is not proof of a purchase and must not independently trigger commission attribution. The attribution evidence and timestamp must be recorded server-side; this rule does not change the flat 7% rate.
 - The rate and applicable policy version must be calculated server-side and snapshotted immutably on each order.
 - A future rate change requires a new explicit founder decision, a new policy version and prospective seller-term acceptance. It must not rewrite historical orders.
@@ -67,7 +67,7 @@ The operative V1 model is a **buyer-paid 7% deposit that settles the seller's 7%
 - The 30-day window does not change the flat 7% rate or the buyer-deposit/commission settlement sequence.
 - **Open implementation discrepancy (Issue #340):** the 30-day attribution eligibility window is distinct from the current 30-minute, single-use proof-token TTL. The current order-intent route requires proof for every order; the qualifying attribution event and behavior for missing/invalid proof remain unresolved. Do not silently shorten the 30-day policy to 30 minutes or weaken order authorization without an explicit decision.
 
-The V1 commission basis is the product price stored in the immutable order snapshot; the V1 product form has no separate list-price/discount field. Shipping and separately stated tax are excluded from the merchandise basis. The current seller-facing policy text is versioned as `rinovyx-flat-7-percent-eight-categories-v2`; the prior v1 remains immutable history. If discount functionality or a different basis is introduced later, it requires a new policy version and seller acceptance.
+The V1 commission basis is the product price stored in the immutable order snapshot; the V1 product form has no separate list-price/discount field. Shipping and separately stated tax are excluded from the merchandise basis. The current seller-facing policy text is versioned as `rinovyx-flat-7-percent-universal-categories-v3`; the prior v1 remains immutable history. If discount functionality or a different basis is introduced later, it requires a new policy version and seller acceptance.
 
 ## 4. V1 assistant scope — one marketing assistant only
 

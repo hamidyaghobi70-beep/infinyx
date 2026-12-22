@@ -10,7 +10,7 @@
 
 This contract supersedes the earlier seller-remitted commission model. RINOVYX V1 uses one buyer deposit to settle the seller's one 7% commission:
 
-- Every seller, product and category uses the same commission rate: **7% (700 basis points)**.
+- Every seller, product, all current categories and every category added in the future use exactly **7% (700 basis points)**. The database defaults new category-rate rows to 700 bps and rejects any new non-700 rate; order-item snapshots must match the immutable policy row.
 - Commission eligibility uses a **30-day** window from a valid, auditable RINOVYX attribution event. A view or impression alone is not proof of purchase and cannot independently trigger commission attribution. The event identity and timestamp must be recorded server-side; this does not restore the superseded campaign-only rule or create category-specific rates.
 - The buyer deposit is **7% of the merchandise subtotal**. Separately stated shipping and tax are excluded.
 - The buyer pays that deposit to the designated RINOVYX account. The buyer-facing label is "order deposit"; it is not a separate buyer fee.
@@ -77,7 +77,7 @@ The V1 admin decision is recorded with reviewer identity, timestamp, decision an
 
 Implemented in source/CI:
 
-- Unified immutable 7% policy for all supported categories.
+- Unified immutable 7% policy for all current and future categories, enforced by migration 148.
 - Server-side order-intent and deposit quote calculation with aggregate half-up rounding and deterministic line allocation.
 - Encrypted buyer contact storage and immutable deposit snapshots.
 - Append-only deposit ledger with uniqueness, tenant RLS and database chronology guards.

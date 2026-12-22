@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { allocateRinovyxCategoryCommissionMinorUnits, calculateRinovyxCommissionMinorUnits } from "../../src/core/rinovyx-commission-policy.js";
+import { allocateRinovyxCategoryCommissionMinorUnits, calculateRinovyxCommissionMinorUnits, calculateRinovyxV1CommissionMinorUnits, RINOVYX_V1_COMMISSION_RATE_BPS } from "../../src/core/rinovyx-commission-policy.js";
 
 describe("RINOVYX commission policy", () => {
+  it("pins all current and future V1 categories to exactly 7 percent", () => {
+    expect(RINOVYX_V1_COMMISSION_RATE_BPS).toBe(700);
+    expect(calculateRinovyxV1CommissionMinorUnits(1_000_000n)).toBe(70_000n);
+  });
+
   it("requires the caller to supply the approved rate explicitly", () => {
     expect(calculateRinovyxCommissionMinorUnits(1_000_000n, 500)).toBe(50_000n);
     expect(() => calculateRinovyxCommissionMinorUnits(1_000_000n, undefined as unknown as number)).toThrow(RangeError);
