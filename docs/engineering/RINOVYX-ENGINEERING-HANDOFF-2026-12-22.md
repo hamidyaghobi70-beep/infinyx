@@ -511,3 +511,29 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 - اجرای push روی SHA جاری: CI شماره `51169877888` و Browser E2E شماره `51169877848` در وضعیت pending هنگام آخرین بررسی بودند. برای این SHA هنوز نتیجه نهایی نداریم؛ اجرای Core Engine v1 نیز در فهرست runهای مشاهده‌شده ظاهر نشده بود.
 - اجرای قبلی SHA `4372532c395db184e20a46c457886106c870d09b` به‌دلیل commitهای بعدی پیش از تکمیل cancelled شد و قابل استناد به‌عنوان نتیجه آزمون نیست.
 - پس از اتمام runها، باید status و job logs همین SHA بررسی شوند. تا آن زمان PR #365 Draft باقی می‌ماند و هیچ ادعای CI سبز/آمادگی انتشار مجاز نیست.
+
+
+## 19) به‌روزرسانی exact-head CI و ممیزی شاخه‌ها — 2026-12-23
+
+### PR #365 — وضعیت head دقیق
+- Head بررسی‌شده: `c3a993e29126a48ff41b63a8612dd57124819067`.
+- اجرای push برای همین SHA با شناسه‌های 51169877888 (CI)، 51169877843 (Core Engine v1) و 51169877848 (Browser E2E) پس از commitهای بعدی `cancelled` شده است؛ این اجراها نتیجه تست محسوب نمی‌شوند.
+- اجرای pull_request روی همین SHA:
+  - CI: run `51169887403`؛ Dependency Security Audit، PostgreSQL RLS Integration، Keycloak/PostgreSQL BFF، Historical Migration Upgrade و matrixهای Ubuntu/Windows روی Node 22/24 موفق‌اند؛ macOS Node 24 هنوز queued است.
+  - Core Engine v1: run `51169887217`؛ Ubuntu و Windows موفق‌اند؛ macOS هنوز queued است.
+  - Browser E2E: run `51169887296`؛ Chromium/RTL و WebKit موفق‌اند.
+- بنابراین Browser E2E موفق است، اما CI و Core Engine هنوز به‌علت job صف‌مانده macOS کامل نیستند. هیچ نتیجه‌ای از SHAهای قبلی به این head تعمیم داده نمی‌شود.
+- Cloudflare Workers برای این head همچنان جداگانه بررسی‌نشده/تأییدنشده است؛ وضعیت قدیمی `Skipped / Not deployed` را نباید به‌عنوان شکست کد یا موفقیت deploy تفسیر کرد.
+
+### موجودی شاخه‌ها و PRها
+- پیمایش صفحه‌بندی‌شده GitHub برای شاخه‌های مخزن، ۳۴۰ نام شاخه را در چهار صفحه برگرداند؛ صفحه بعدی خالی بود. این عدد شامل همه نام‌گذاری‌هاست، نه فقط شاخه‌های RINOVYX.
+- جست‌وجوی PRهای باز تا ۱۰۰ نتیجه اخیر را برگرداند؛ این فهرست برای مرور عملیاتی کافی است اما به‌تنهایی جای تطبیق ancestry، commit graph و diff تمام PRها را نمی‌گیرد.
+- خوشه‌های مهم باز همچنان عبارت‌اند از: کاندید اصلی #365، سند handoff در #367، زنجیره Core #303–#322، قابلیت تصویر #290، ذخیره‌سازی محلی #301، و PRهای تاریخی/موازی قدیمی‌تر.
+- دسته‌بندی مجاز برای هر شاخه/PR: `ALREADY-IN-MAIN`، `SUPERSEDED/LEGACY`، `STACKED-DEPENDENCY`، `UNIQUE-GAP` یا `DEFERRED`. «نام مشابه»، «قدیمی بودن» یا «باز بودن PR» به‌تنهایی مبنای حذف نیست.
+
+### تصمیم ادامه پاکسازی
+1. PR #365 تنها candidate کد V1 باقی می‌ماند؛ تا تکمیل macOS و بررسی Cloudflare، Draft و بدون merge.
+2. شاخه‌های زنجیره Core و PRهای دارای dependency بدون بررسی ancestry و ترتیب وابستگی جداگانه merge یا حذف نمی‌شوند.
+3. #290 فقط برای ارزیابی gap مربوط به canonical image processing/cleanup نگه داشته می‌شود؛ #301 گزینه معماری جایگزین storage است و نباید موازی با abstraction فعلی وارد شود.
+4. PRهای #264 و اجزای Companion/buyer assistant خارج از runtime V1 هستند؛ نگهداری تاریخی/V2 با ادغام در V1 اشتباه نشود.
+5. این به‌روزرسانی فقط مستندات را روی شاخه handoff تغییر می‌دهد. هیچ branch حذف نشده، هیچ PR بسته یا merge نشده، و هیچ deployment یا migration اجرا نشده است.
