@@ -8,7 +8,7 @@ import {
 } from "../../src/core/rinovyx-commission-terms.js";
 
 const migration = await readFile(
-  new URL("../../migrations/149_rinovyx_immediate_buyer_deposit_revenue.cjs", import.meta.url),
+  new URL("../../migrations/149_rinovyx_immediate_buyer_deposit_revenue_policy.cjs", import.meta.url),
   "utf8"
 );
 
