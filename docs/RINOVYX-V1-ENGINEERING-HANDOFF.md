@@ -22,12 +22,14 @@ The integration branch is the current working candidate, not an approved product
 
 When documents conflict, use this order:
 
-1. [Canonical decision register and engineering audit](audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md) — current founder decisions and known implementation gaps.
-2. [Founder-approved current V1 model](product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md) — product, categories, commission, deposit and fulfilment rules.
-3. [Buyer deposit and commission reconciliation contract](architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md) — financial state machine and engineering contract.
+1. [Canonical decision register and engineering audit](audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md), including its dated founder overrides — current founder decisions and known implementation gaps.
+2. [Founder-approved current V1 model](product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md) — use only where it does not conflict with the newer dated overrides in the canonical register.
+3. [Buyer deposit and commission reconciliation contract](architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md) — financial state machine and engineering contract, subject to the latest founder decisions.
 4. [Master requirements and decisions](rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md) — consolidated requirements register; check its status labels and dated overrides.
 5. Domain-specific contracts under `docs/finance`, `docs/legal`, `docs/integration`, `docs/security`, and `docs/architecture`.
 6. This handoff and README are navigation aids; they do not override the decision records above.
+
+**Important conflict warning:** Some sections of the dated founder-approved model and older domain documents preserve earlier product decisions. In particular, do not implement the older three-assistant V1 scope or treat the two-hour buyer response window as the seller's delivery deadline. The canonical register's section 16 (2026-12-22) is the controlling override: Rina alone is active in V1; the seller has up to 72 hours from server-verified deposit confirmation/order visibility to deliver; the two-hour buyer confirmation/objection window starts only after a valid seller delivery notice. The later 2026-12-23 payment override in the canonical register controls V1 manual payment: no bank API/feed, PSP, automatic verification, payout or refund transfer. Read the complete dated override text before changing these flows.
 
 Documents explicitly marked historical, draft, superseded, or deferred are not current implementation instructions. Preserve them for audit history; do not silently revive them.
 
@@ -45,13 +47,13 @@ Documents explicitly marked historical, draft, superseded, or deferred are not c
 
 - Flat commission: exactly 7% (700 basis points) across all categories; no category-specific rate.
 - Buyer deposit: 7% of eligible merchandise subtotal, paid manually to the designated RINOVYX collection account.
-- A transfer declaration or buyer-uploaded receipt is not proof of receipt. An authorized admin must independently review the recipient-side evidence and record approval.
+- A transfer declaration or buyer-uploaded receipt is not proof of receipt. V1 uses manual review and an audited approval/rejection decision by an authorized admin; do not add a bank API, bank feed, PSP or automatic payment verification.
 - The deposit remains a refundable liability until the order meets the approved successful-completion condition. It is not operating cash before then.
 - On successful completion, that same 7% deposit settles the seller's 7% commission. Do not charge a second 7%.
 - The remaining 93% is paid directly by buyer to seller and does not pass through RINOVYX.
-- The seller has up to 72 hours after verified deposit confirmation / order visibility to deliver. Any extension requires recorded agreement by both buyer and seller.
-- Seller delivery notice alone is not proof of successful delivery. The separate two-hour buyer confirmation/objection window and applicable consumer rights still apply.
-- Contact details are order-scoped and become available only after the deposit is verified and the order is confirmed, subject to the approved access rules.
+- The seller has up to 72 hours after server-verified deposit confirmation and order visibility to deliver. Any extension requires recorded agreement by both buyer and seller; the extension workflow is still an implementation blocker.
+- Seller delivery notice alone is not proof of successful delivery. The separate two-hour buyer confirmation/objection window starts after a valid seller delivery notice and does not replace or shorten the 72-hour fulfilment period or applicable consumer rights.
+- Contact details are order-scoped and become available only after the deposit is manually verified and the order is confirmed, subject to the approved access rules.
 - Live bank API/feed, PSP checkout, automatic transfer, and production money movement are not part of this V1 candidate.
 
 ## 5. Technical baseline and local start
@@ -88,6 +90,7 @@ Never commit credentials, private keys, bank secrets, OTPs, personal identity da
 - PR #365 currently contains a broad integration change. Review its diff and identify the owning module/test area before making narrow, independently validated changes; do not assume the high commit/file count means the work is fully integrated or production-ready.
 
 This section is an operational rule, not a cached CI snapshot. Refresh live PR metadata and workflow runs whenever validation is discussed.
+
 ## 7. First tasks for the incoming engineer
 
 1. Read sections 1–6 of this document, then the four source-of-truth documents in section 2.
@@ -102,7 +105,8 @@ This section is an operational rule, not a cached CI snapshot. Refresh live PR m
 The engineer should be able to answer, from this repository alone:
 
 - Which branch and PR are active? **The integration branch and PR #365.**
-- Which documents govern product and financial decisions? **The canonical register, founder-approved V1 model, reconciliation contract, and master requirements in section 2.**
+- Which documents govern product and financial decisions? **The canonical register and its dated overrides first; the founder-approved V1 model, reconciliation contract, and master requirements only where consistent with those overrides.**
 - What is in V1? **The limited scope in section 3.**
-- What financial flow is approved? **The 7% refundable buyer deposit settling the seller's 7% commission after successful completion, as described in section 4.**
+- What fulfilment deadline applies? **Up to 72 hours from server-verified deposit confirmation/order visibility; the two-hour buyer response window is separate and begins after a valid seller delivery notice.**
+- What financial flow is approved? **The manually reviewed 7% refundable buyer deposit settles the seller's 7% commission after successful completion, subject to the documented completion and refund rules.**
 - Is the candidate approved for production or pilot money movement? **No. Explicit release gates and founder approval remain required.**
