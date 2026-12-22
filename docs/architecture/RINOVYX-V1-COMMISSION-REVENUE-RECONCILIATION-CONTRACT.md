@@ -36,7 +36,7 @@ The current bank account is expected to be held in the founder's legal name and 
 |---|---|---|
 | order_intent_created | Buyer submits order details and accepts buyer terms | No payment and no revenue |
 | deposit_declared | Buyer submits transfer reference/amount | Unverified claim only |
-| deposit_verified | Trusted bank evidence exactly matches the RINOVYX account and order declaration | Deposit liability is recorded; seller order may proceed |
+| deposit_verified | An authorized RINOVYX admin approves the declaration after manual review of available evidence and recipient-side account records; no bank API/provider observation is claimed | Deposit liability is recorded; seller order may proceed |
 | seller_accepted / seller_rejected | Seller accepts or rejects the order | No commission recognition |
 | seller_delivery_notice_recorded | Seller submits a valid delivery notice; server persists the authoritative timestamp and computes deadline = notice timestamp + 2 hours | Deposit remains a refundable liability; seller assertion alone is not proof of successful delivery |
 | buyer_receipt_confirmed | Verified buyer confirms receipt within the 2-hour window | Eligible for completion only if no blocking objection, cancellation, return, complaint or dispute case exists and legal/contract conditions are met |
@@ -47,32 +47,19 @@ The current bank account is expected to be held in the founder's legal name and 
 
 A seller delivery notice alone is not successful delivery. Persist the server timestamp and deadline; do not trust client clocks. A buyer objection submitted within the 2-hour window atomically places a dispute hold. Expiry without objection may advance the order only under the accepted seller terms and applicable law. The 2-hour operational window never waives or shortens statutory consumer rights.
 
-A deposit declaration, uploaded receipt image, buyer assertion or seller assertion is not independent bank evidence. The order must not be sent to the seller as paid until the trusted bank verification path has committed the deposit event.
+A buyer declaration, transfer reference, uploaded receipt image or seller assertion is not proof of payment by itself. V1 requires an authorized platform finance admin to inspect the available evidence and the recipient's own account records outside the product, then record an audited approve/reject decision with fresh MFA. The order must not proceed as paid until that manual approval commits the `deposit_verified` event.
 
-## 4. Bank-feed matching and trust requirements
+## 4. V1 manual review and future provider evidence
 
-A trusted adapter must authenticate the Bank Melli/provider feed and bind it to the designated RINOVYX destination account before invoking the pure matcher in `src/core/rinovyx-deposit-transfer.ts`.
+V1 does not use a bank API, bank feed, open banking, webhook, automatic bank observation or provider-backed transaction verification. The manual reviewer must independently compare the available recipient-side account records with the immutable order amount, configured RINOVYX destination and buyer-declared transfer reference. A receipt image or buyer-entered reference alone is never sufficient.
 
-A match requires all of the following:
-
-1. A verified provider observation, never a buyer-supplied bank transaction ID.
-2. The exact configured RINOVYX destination account.
-3. Exact positive IRR amount equal to the order's deposit.
-4. Exact normalized transfer reference associated with the order.
-5. A stable bank transaction ID and provider event identity.
-6. A valid provider settlement timestamp and a non-reversed/settled transaction state.
-7. Transactional uniqueness so one bank transaction cannot fund two orders.
-8. Idempotency and immutable payload fingerprints so retries cannot double-post or alter an earlier event.
-
-Amount/date-only matching, approximate matching, screenshot OCR, browser redirects, seller attestations and buyer-submitted references are not sufficient. Ambiguous, duplicated, delayed, reversed, partial, mismatched or unverified events remain unverified and are quarantined for exception handling.
-
-The pure matcher is a deterministic comparison helper, not a bank adapter, authenticity verifier, persistence layer or payment confirmation service.
+The V1 admin decision is recorded with reviewer identity, timestamp, decision and audit evidence. The manual `deposit_verified` event must not contain fabricated bank transaction IDs or bank settlement timestamps. Duplicate declarations, mismatched amounts/references/destination, expired credentials, repeated approvals and uncertain outcomes fail closed. The existing exact-match bank-observation helper may be retained for a future explicitly approved provider integration, but it is not a V1 dependency and must not be represented as active verification.
 
 ## 5. Refund and post-success rules
 
 - If the seller rejects, cannot supply, fails to deliver, or the transaction otherwise does not complete, the entire deposit must be refunded.
-- Refund initiation and bank-confirmed refund completion must be separate immutable events with idempotent references.
-- A refund obligation remains open until the trusted bank source confirms the outgoing transfer.
+- Refund obligation, manual transfer execution and recorded completion must be separate auditable steps with idempotent references.
+- V1 does not dispatch or verify refunds through an automated bank/provider connection. An authorized admin must manually execute the approved refund outside the product and record the decision/evidence; an uncertain outcome remains held for reconciliation.
 - A deposit must never be treated as earned commission merely because it was received.
 - After platform-share recognition, a return, chargeback or legally required refund requires a separately designed, versioned commission-reversal and buyer-refund workflow. Until that workflow is implemented and tested atomically, such events remain fail-closed; do not silently edit or delete the original ledger history.
 - Any open/responded cancellation, return or complaint case blocks commission recognition. The database must serialize case creation against recognition.
@@ -81,7 +68,7 @@ The pure matcher is a deterministic comparison helper, not a bank adapter, authe
 
 - The designated account is founder-owned but must be used exclusively for RINOVYX platform operations.
 - Do not commit account numbers, IBANs, credentials, certificates, session tokens or statement files containing personal data to the repository.
-- Obtain written Bank Melli confirmation that the account and the intended platform-deposit collection/read-only statement access are permitted for this purpose.
+- Obtain written confirmation that the designated account and manual card-to-card/IBAN collection are permitted for the intended RINOVYX use. V1 does not require read-only statement access or a bank integration.
 - Obtain legal and accounting review of the natural-person account holder's role, customer-fund holding, refund obligations, tax treatment, consumer rights and disclosure language.
 - No automatic seller suspension or enforcement is authorized by this contract.
 - No production payment activation, bank credential use, bank connection, live transfer or real refund is authorized by this engineering contract.
@@ -95,20 +82,18 @@ Implemented in source/CI:
 - Encrypted buyer contact storage and immutable deposit snapshots.
 - Append-only deposit ledger with uniqueness, tenant RLS and database chronology guards.
 - Existing financial paths remain fail-closed unless their persisted prerequisites are met; the 2-hour no-objection expiry path is a policy contract only and is not yet implemented as a server-side deadline worker or complete order state machine.
-- Pure exact-match helper for comparing a buyer deposit declaration with a bank observation.
-- Public order intent remains fail-closed for actual payment; the API responds `payment_not_enabled`.
+- Buyer-bound payment declaration API records only `payment_reported`; it never verifies payment.
+- Migration 131 and the platform finance API/UI provide audited manual admin verification/rejection with fresh MFA. Manual approval creates `deposit_verified` without fabricated bank transaction fields and triggers the existing internal notification transactionally.
+- Migration 134 and the buyer storefront UI provide order-token-authorized RINOVYX deposit instructions and transfer-reference submission. The immutable 7% amount is read from the order snapshot; account-holder/card/IBAN values are read only from runtime secrets. Missing or invalid configuration fails closed.
+- Seller receiving instructions remain separate and apply only to the direct 93% buyer-to-seller payment.
 
 Not implemented or not proven:
 
-- Official Bank Melli or approved provider feed for the actual designated account.
-- Trusted provider authentication, immutable bank-event ingestion and transactional bank transaction uniqueness.
-- A payment declaration/verification API and the authorized database append path for `deposit_verified`.
-- Automated refund execution and bank-confirmed refund evidence.
-- A verified buyer-to-order ownership channel (provider-backed OTP or an equivalent approved verification method).
-- The complete seller delivery-notice / buyer confirmation-or-objection API and server-side 2-hour deadline worker, including transactional race handling, idempotency, and the narrowly scoped ledger append function.
-- A versioned post-recognition refund/commission reversal workflow.
-- Final legal/accounting/bank approval and staging end-to-end testing.
+- Runtime secret-manager configuration and an active runtime capable of serving the official RINOVYX destination; no real account values are committed to the repository.
+- Optional declaration-bound private receipt evidence and reviewer-only access, if retained in the V1 scope.
+- A governed manual refund execution and reconciliation workflow with evidence, idempotency and uncertain-outcome handling.
+- Final legal/accounting approval, independent security review and private-staging end-to-end acceptance.
 
 ## 8. Activation gate
 
-**NO-GO for real-money checkout.** Payment remains disabled until bank feed, verified buyer ownership, payment confirmation, refunds, receipt confirmation, dispute behavior, legal/accounting review and staging acceptance are complete. A passing source CI run does not authorize real payments.
+**NO-GO for real-money checkout.** Keep transfers disabled until runtime destination secrets are configured and validated, order-bound buyer authorization and manual admin review pass private staging, manual refund/reconciliation controls are accepted, and legal/accounting plus independent security reviews are complete. No bank feed or automated transfer integration is required or permitted for V1. A passing source CI run does not authorize real payments.
