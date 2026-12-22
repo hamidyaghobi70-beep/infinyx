@@ -5,6 +5,7 @@ import type { Pool } from "pg";
 import { createRinovyxPublicStorefrontRouter } from "../../src/api/rinovyx-public-storefront-router.js";
 import { createApiApp } from "../../src/api/app.js";
 import { encryptSellerReceivingDetails } from "../../src/security/rinovyx-seller-bank-details-encryption.js";
+import { encryptBuyerContactField } from "../../src/security/rinovyx-buyer-contact-encryption.js";
 
 describe("RINOVYX public storefront host routing", () => {
   beforeEach(() => {
@@ -980,6 +981,58 @@ describe("RINOVYX public storefront host routing", () => {
       "SELECT public.rinovyx_get_public_order_status($1::bytea) AS order_status",
       [createHash("sha256").update(token, "utf8").digest()]
     );
+  });
+
+  it("discloses seller phone, email and encrypted delivery address only through a verified order token", async () => {
+    const token = "d".repeat(64);
+    const addressCiphertext = encryptBuyerContactField("تهران، خیابان نمونه، پلاک ۱۲", "address");
+    const query = vi.fn().mockResolvedValue({
+      rows: [{
+        contact: {
+          city: "تهران",
+          phone: "+989121234567",
+          email: "seller@example.test",
+          websiteUrl: "https://seller.example.test",
+          deliveryAddressCiphertext: addressCiphertext
+        }
+      }]
+    });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders/seller-contact")
+      .send({ token });
+
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["referrer-policy"]).toBe("no-referrer");
+    expect(response.body).toEqual({
+      contact: {
+        city: "تهران",
+        phone: "+989121234567",
+        email: "seller@example.test",
+        websiteUrl: "https://seller.example.test",
+        deliveryAddress: "تهران، خیابان نمونه، پلاک ۱۲"
+      }
+    });
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_get_buyer_seller_contact($1::bytea) AS contact",
+      [createHash("sha256").update(token, "utf8").digest()]
+    );
+  });
+
+  it("withholds seller contact when the order token has no verified deposit", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [{ contact: null }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders/seller-contact")
+      .send({ token: "e".repeat(64) });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "seller_contact_not_available_until_deposit_verified" });
   });
 
   it("rejects malformed buyer order status tokens without querying the database", async () => {
