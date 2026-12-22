@@ -145,6 +145,67 @@ postgresDescribe("RINOVYX manual refund idempotency PostgreSQL concurrency", () 
       });
       await retryClient.query("COMMIT");
       retryTransactionOpen = false;
+
+      const readClient = await admin.connect();
+      try {
+        await readClient.query("BEGIN");
+        await readClient.query("SELECT set_config('app.user_id', $1, true)", [actorId]);
+        await readClient.query("SET LOCAL ROLE infinyx_app");
+        const read = await readClient.query<{ result: Record<string, unknown> | null }>(
+          "SELECT public.platform_read_manual_refund_evidence($1::uuid,$2::uuid,$3::text) AS result",
+          [actorId, orderId, refundReference]
+        );
+        expect(read.rows[0]?.result).toEqual({
+          objectKey,
+          contentType,
+          sizeBytes,
+          sha256: objectDigest
+        });
+        await readClient.query("COMMIT");
+      } catch (error) {
+        await readClient.query("ROLLBACK");
+        throw error;
+      } finally {
+        readClient.release();
+      }
+
+      const readAudit = await admin.query<{ count: string }>(
+        `SELECT count(*)::text AS count
+           FROM public.security_audit_events
+          WHERE correlation_id=$1::uuid
+            AND actor_user_id=$2::uuid
+            AND resource_type='rinovyx.refund.evidence'
+            AND resource_id=$1::text
+            AND reason_code='manual_refund_evidence_viewed'`,
+        [evidenceReviewId, actorId]
+      );
+      expect(readAudit.rows[0]?.count).toBe("1");
+
+      const unauthorizedActorId = randomUUID();
+      await admin.query("INSERT INTO public.users (id) VALUES ($1::uuid)", [unauthorizedActorId]);
+      const deniedClient = await admin.connect();
+      try {
+        await deniedClient.query("BEGIN");
+        await deniedClient.query("SELECT set_config('app.user_id', $1, true)", [unauthorizedActorId]);
+        await deniedClient.query("SET LOCAL ROLE infinyx_app");
+        await expect(deniedClient.query(
+          "SELECT public.platform_read_manual_refund_evidence($1::uuid,$2::uuid,$3::text)",
+          [unauthorizedActorId, orderId, refundReference]
+        )).rejects.toMatchObject({ code: "42501" });
+        await deniedClient.query("ROLLBACK");
+      } finally {
+        deniedClient.release();
+      }
+
+      const deniedReadAudit = await admin.query<{ count: string }>(
+        `SELECT count(*)::text AS count
+           FROM public.security_audit_events
+          WHERE correlation_id=$1::uuid
+            AND resource_type='rinovyx.refund.evidence'
+            AND reason_code='manual_refund_evidence_viewed'`,
+        [evidenceReviewId]
+      );
+      expect(deniedReadAudit.rows[0]?.count).toBe("1");
     } finally {
       if (!holderCommitted) await holder.query("ROLLBACK");
       if (retryTransactionOpen) await retryClient.query("ROLLBACK").catch(() => undefined);
