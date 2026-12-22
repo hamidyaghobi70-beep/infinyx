@@ -252,8 +252,10 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("بیعانه ۷٪ طبق قاعده مصوب به‌صورت خودکار بابت کمیسیون فروشنده به رینوویکس منظور می‌شود");
     expect(response.text).toContain("این رویداد رضایت خریدار یا اثبات دریافت کالا نیست");
     expect(response.text).not.toContain("این وضعیت جایگزین رضایت صریح خریدار نیست");
-    expect(response.text).toContain("زمان تحویل، هزینه ارسال و نحوه تبادل اطلاعات تماس نیز هنوز نهایی نشده‌اند");
-    expect(response.text).toContain("این متن پیش‌نویس، قرارداد یا تعهد نهایی فروشنده محسوب نمی‌شود");
+    expect(response.text).toContain("مهلت تحویل فروشنده حداکثر ۷۲ ساعت از زمان نمایش سفارش قطعی در پنل فروشنده است");
+    expect(response.text).toContain("پس از تأیید دستی بیعانه توسط رینوویکس، اطلاعات تماس و نشانی لازم فقط برای دو طرف همان سفارش فعال می‌شود");
+    expect(response.text).toContain("تمدید مهلت فقط پس از ثبت سفارش و با توافق ثبت‌شده هر دو طرف امکان‌پذیر است");
+    expect(response.text).toContain("تا پیش از تأیید بیعانه شماره تماس و نشانی دقیق طرفین مخفی می‌ماند");
     expect(response.text).not.toContain("نرخ ثابت رینوویکس: ۷٪.");
     expect(response.text).toContain("خرید این محصول");
     expect(response.text).toContain("این بیعانه برای آماده‌سازی، بسته‌بندی و فرستادن سفارشت در نظر گرفته شده و تا زمان رسیدن سفارش به دستت، نزد ما به امانت می‌مونه.");
