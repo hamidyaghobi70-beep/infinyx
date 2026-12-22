@@ -168,7 +168,7 @@ async function newPage(workspaceResponse, contextOptions = {}) {
     releaseProfilePatch: () => releaseProfilePatch(),
     products: [], customers: [], followUps: [], orders: [], mutationHeaders: [], marketingDrafts: [], marketingHeaders: [],
     salesSuggestionHeaders: [], salesSuggestions: [], commissionSubmissions: [], onboardingRequests: [],
-    storeProfile: { name: "فروشگاه آزمایشی", businessCity: "تهران", businessDescription: "توضیح آزمایشی", publicBusinessEmail: "hello@example.com", publicBusinessPhone: "+491234567", websiteUrl: "https://example.com", timezone: "Asia/Tehran", currencyCode: "USD" },
+    storeProfile: { name: "فروشگاه آزمایشی", businessCity: "تهران", businessDeliveryAddress: "نشانی خصوصی آزمایشی", businessDescription: "توضیح آزمایشی", publicBusinessEmail: "hello@example.com", publicBusinessPhone: "+491234567", websiteUrl: "https://example.com", timezone: "Asia/Tehran", currencyCode: "USD" },
     storeProfileUpdates: [],
     members: [
       { role: "admin", status: "active" },
@@ -672,7 +672,7 @@ try {
     await page.locator("#store-profile-form button[type=submit]").click();
     await page.getByText("مشخصات فروشگاه ذخیره شد و در ویترینت نمایش داده می‌شه.", { exact: true }).waitFor();
     assert.deepEqual(test.apiState.storeProfileUpdates.at(-1), {
-      name: "فروشگاه هنری آزمایشی", businessCity: "تهران", businessDescription: "محصولات دست‌ساز و خانگی"
+      name: "فروشگاه هنری آزمایشی", businessCity: "تهران", businessDeliveryAddress: "نشانی خصوصی آزمایشی", businessDescription: "محصولات دست‌ساز و خانگی"
     });
     assert.equal(test.apiState.mutationHeaders.length, 7);
 
