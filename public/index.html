@@ -315,6 +315,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         <form class="mvp-form" id="store-profile-form">
           <label>اسم فروشگاه<input name="name" maxlength="160" required autocomplete="organization"></label>
           <label>شهر فروشگاه<input name="businessCity" maxlength="100" autocomplete="address-level2" placeholder="مثلاً تهران"></label>
+          <label class="wide">نشانی تحویل یا دریافت حضوری<textarea name="businessDeliveryAddress" maxlength="1000" rows="2" placeholder="این نشانی عمومی نیست و فقط بعد از تأیید بیعانه برای خریدار همان سفارش نمایش داده می‌شود."></textarea></label>
           <label class="wide">معرفی فروشگاه<textarea name="businessDescription" maxlength="500" rows="3" placeholder="چه محصولاتی ارائه می‌کنی؟"></textarea></label>
           <p class="mvp-hint wide">برای حفظ ارتباط امن از مسیر RINOVYX، شماره و ایمیل مستقیم فروشگاه در ویترین عمومی نمایش داده نمی‌شن. درخواست خرید از همین ویترین ثبت می‌شه.</p>
           <div class="wide"><button class="action-button" type="submit" id="store-profile-save">ذخیره مشخصات فروشگاه</button><p class="form-status" id="store-profile-status" role="status"></p></div>
@@ -1209,6 +1210,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const profileForm=$("store-profile-form");
     profileForm.elements.name.value=storeProfile?.name??"";
     profileForm.elements.businessCity.value=storeProfile?.businessCity??"";
+    profileForm.elements.businessDeliveryAddress.value=storeProfile?.businessDeliveryAddress??"";
     profileForm.elements.businessDescription.value=storeProfile?.businessDescription??"";
     const canManageStoreProfile=Boolean(selectedTenantId&&hasSelectedCapability("canManageStoreSettings"));
     Array.from(profileForm.elements).forEach(field=>{field.disabled=!canManageStoreProfile;});
@@ -1281,6 +1283,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const body={
       name:String(data.get("name")||"").trim(),
       businessCity:optional(data.get("businessCity")),
+      businessDeliveryAddress:optional(data.get("businessDeliveryAddress")),
       businessDescription:optional(data.get("businessDescription"))
     };
     try{
@@ -1289,7 +1292,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       setFormStatus("store-profile-status","مشخصات فروشگاه ذخیره شد و در ویترینت نمایش داده می‌شه.","success");
     }catch(error){
       const reason=error instanceof Error?error.message:"";
-      const messages={invalid_store_name:"اسم فروشگاه رو بررسی کن.",invalid_business_description:"معرفی فروشگاه بیشتر از ۵۰۰ نویسه نباشه.",invalid_business_city:"شهر فروشگاه رو بررسی کن."};
+      const messages={invalid_store_name:"اسم فروشگاه رو بررسی کن.",invalid_business_description:"معرفی فروشگاه بیشتر از ۵۰۰ نویسه نباشه.",invalid_business_city:"شهر فروشگاه رو بررسی کن.",invalid_business_delivery_address:"نشانی تحویل رو بررسی کن."};
       setFormStatus("store-profile-status",messages[reason]||"ذخیره مشخصات انجام نشد؛ اتصال و دسترسی رو بررسی کن.","error");
     }finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings");}
   });
