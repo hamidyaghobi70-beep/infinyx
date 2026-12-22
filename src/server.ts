@@ -5,7 +5,6 @@ import { createRinovyxSellerStoreCapability } from "./core/rinovyx-seller-store-
 import { createRinovyxOrderReadCapability } from "./core/rinovyx-order-read-capability.js";
 import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fulfillment-capability.js";
-import { createRinovyxFinancialSettlementWorkerModule } from "./core/rinovyx-financial-settlement-worker.js";
 import { createRinovyxOrderInventoryCapability } from "./core/rinovyx-order-inventory-capability.js";
 import { createRinovyxOrderStateTransitionCapability } from "./core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxMarketingAgentCapability } from "./core/rinovyx-marketing-agent-capability.js";
@@ -31,7 +30,6 @@ const config = loadConfig();
 const core = createPrivateAlphaCore(config.AUDIT_DB_PATH);
 let apiApp = defaultApp;
 let closePostgresPool: (() => Promise<void>) | undefined;
-let closeFinancialWorkerPool: (() => Promise<void>) | undefined;
 let rinovyxCoreModules: readonly CoreModule[] = [];
 
 try {
@@ -114,29 +112,6 @@ try {
       stop: () => closePostgresPool!()
     });
 
-    let financialWorkerPool: ReturnType<typeof createPostgresPool> | undefined;
-    if (config.RINOVYX_FINANCIAL_WORKER_DATABASE_URL) {
-      financialWorkerPool = createPostgresPool({
-        ...process.env,
-        DATABASE_URL: config.RINOVYX_FINANCIAL_WORKER_DATABASE_URL,
-        DATABASE_POOL_MAX: "2"
-      });
-      let closeFinancialWorkerPromise: Promise<void> | undefined;
-      closeFinancialWorkerPool = () => {
-        closeFinancialWorkerPromise ??= financialWorkerPool!.end();
-        return closeFinancialWorkerPromise;
-      };
-      // The recovery worker uses a distinct login identity. Startup fails closed
-      // if the dedicated connection cannot reach PostgreSQL or lacks its role grant.
-      await financialWorkerPool.query("SELECT 1");
-      core.register({
-        id: "rinovyx-financial-worker-postgres-pool",
-        version: "1.0.0",
-        dependencies: ["rinovyx-postgres-pool"],
-        stop: () => closeFinancialWorkerPool!()
-      });
-    }
-
     rinovyxCoreModules = [
       ...createRinovyxBusinessReadinessModules(pool),
       sellerStoreCapability.module,
@@ -147,9 +122,6 @@ try {
       orderStateTransitionCapability.module,
       marketingAgentCapability.module,
       ...(rinaConversationCapability ? [rinaConversationCapability.module] : []),
-      ...(financialWorkerPool
-        ? [createRinovyxFinancialSettlementWorkerModule(financialWorkerPool, logger)]
-        : [])
     ];
     for (const module of rinovyxCoreModules) {
       core.register(module);
@@ -182,13 +154,6 @@ try {
 } catch (error) {
   // Covers configuration/discovery/startup failures before the lifecycle
   // controller can complete its normal Core shutdown path.
-  if (closeFinancialWorkerPool) {
-    try {
-      await closeFinancialWorkerPool();
-    } catch {
-      // Preserve the original startup failure.
-    }
-  }
   if (closePostgresPool) {
     try {
       await closePostgresPool();
