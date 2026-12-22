@@ -5,7 +5,12 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const playwrightModule = process.env.PLAYWRIGHT_MODULE_PATH ?? "playwright";
-const { chromium } = require(playwrightModule);
+const { chromium, webkit } = require(playwrightModule);
+const browserEngineName = process.env.RINOVYX_BROWSER_ENGINE ?? "chromium";
+if (browserEngineName !== "chromium" && browserEngineName !== "webkit") {
+  throw new Error(`Unsupported RINOVYX_BROWSER_ENGINE: ${browserEngineName}`);
+}
+const browserEngine = browserEngineName === "webkit" ? webkit : chromium;
 
 const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
 const financeHtml = await readFile(new URL("../public/platform-finance.html", import.meta.url), "utf8");
@@ -60,7 +65,7 @@ await new Promise((resolve, reject) => {
 const address = server.address();
 if (!address || typeof address === "string") throw new Error("Browser test server did not bind.");
 const origin = `http://127.0.0.1:${address.port}`;
-const browser = await chromium.launch({ headless: true });
+const browser = await browserEngine.launch({ headless: true });
 
 const dashboard = (name = "فروشگاه آزمایشی") => ({
   generatedAt: "2026-12-05T12:00:00.000Z",
