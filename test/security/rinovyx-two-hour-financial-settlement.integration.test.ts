@@ -45,7 +45,7 @@ postgresDescribe("RINOVYX current V1 does not run the superseded two-hour settle
     const result = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_try_settle_commission(text,uuid)'::regprocedure) AS definition"
     );
-    const definition = result.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const definition = result.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(definition).toContain("return false");
     expect(definition).toContain("retired for current rinovyx v1");
     expect(definition).not.toContain("workflow_row");
