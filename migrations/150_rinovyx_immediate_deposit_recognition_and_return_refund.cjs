@@ -207,11 +207,12 @@ exports.up = pgm => pgm.sql(`
       END IF;
 
     ELSIF NEW.event_type = 'refund_initiated' THEN
-      IF NEW.amount_minor_units <> (
-        SELECT deposit_minor_units FROM public.rinovyx_deposit_order_snapshots
-         WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
-      ) THEN
-        RAISE EXCEPTION 'V1 deposit refunds must return the full 7 percent deposit'
+      IF snapshot_row.commission_policy_version = 'rinovyx-buyer-deposit-immediate-revenue-v1'
+         AND NEW.amount_minor_units <> (
+           SELECT deposit_minor_units FROM public.rinovyx_deposit_order_snapshots
+            WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+         ) THEN
+        RAISE EXCEPTION 'V7 deposit refunds must return the full 7 percent deposit'
           USING ERRCODE = '23514';
       END IF;
 
