@@ -175,7 +175,7 @@ postgresDescribe("RINOVYX manual refund idempotency PostgreSQL concurrency", () 
           WHERE correlation_id=$1::uuid
             AND actor_user_id=$2::uuid
             AND resource_type='rinovyx.refund.evidence'
-            AND resource_id=$1::text
+            AND resource_id=$1::uuid::text
             AND reason_code='manual_refund_evidence_viewed'`,
         [evidenceReviewId, actorId]
       );
