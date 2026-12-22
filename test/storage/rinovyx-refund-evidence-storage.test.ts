@@ -54,6 +54,23 @@ describe("private refund evidence storage", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("does not claim cleanup when the PUT response is lost", async () => {
+    for (const [key, value] of Object.entries(config)) process.env[key] = value;
+    const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("PUT response lost"));
+    expect(await storeRinovyxRefundEvidence(refundId, pdf, "application/pdf")).toBeNull();
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch.mock.calls[0]?.[1]).toMatchObject({ method: "PUT", redirect: "error" });
+  });
+
+  it("retains an uploaded object when HEAD verification times out", async () => {
+    for (const [key, value] of Object.entries(config)) process.env[key] = value;
+    const fetch = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockRejectedValueOnce(new Error("HEAD timed out"));
+    expect(await storeRinovyxRefundEvidence(refundId, pdf, "application/pdf")).toBeNull();
+    expect(fetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD"]);
+  });
+
   it("uploads to an opaque private key and requires matching HEAD metadata", async () => {
     for (const [key, value] of Object.entries(config)) process.env[key] = value;
     const fetch = vi.spyOn(globalThis, "fetch")
@@ -98,8 +115,10 @@ describe("private refund evidence storage", () => {
     expect(fetch.mock.calls[0]?.[1]).toMatchObject({ method: "DELETE", redirect: "error" });
     fetch.mockResolvedValueOnce(new Response(null, { status: 500 }));
     expect(await deleteRinovyxRefundEvidence(key)).toBe(false);
+    fetch.mockRejectedValueOnce(new Error("DELETE timed out"));
+    expect(await deleteRinovyxRefundEvidence(key)).toBe(false);
     expect(await deleteRinovyxRefundEvidence("refund-evidence/not-a-uuid/not-a-digest")).toBe(false);
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 
   it("returns bytes only when the stored SHA-256 and exact size match", async () => {
