@@ -797,14 +797,14 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         const currency=String(item.currency_code||"");
         const order=String(item.order_id||"");
         makeRow(list,"پورسانت ثبت‌شده",
-          "سفارش "+(order?order.slice(0,8):"—")+" · مبلغ کمیسیون ۷٪ "+amount+" "+currency+
+          "سفارش "+(order?order.slice(0,8):"—")+" · مبلغ بیعانه ۷٪ "+amount+" "+currency+
           " · ثبت گزارش فروشنده: "+dateText(item.seller_receipt_recorded_at)+
           " · وضعیت ثبت قدیمی: "+dateText(item.due_at),[]);
       });
     } catch {
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
       list.textContent="";
-      showEmpty(list,"تسویه جداگانه کمیسیون وجود ندارد","بیعانه ۷٪ پس از تأیید پرداخت درآمد رینوویکس می‌شود؛ بازپرداخت آن فقط پس از مرجوعی واقعی کالا و تأیید دریافت فروشنده انجام می‌شود.");
+      showEmpty(list,"بازپرداختی برای بیعانه ثبت نشده","بیعانه ۷٪ پس از تأیید پرداخت درآمد رینوویکس می‌شود؛ در صورت مرجوعی واقعی و تأیید دریافت فروشنده، بازگردانده می‌شود.");
     }
   }
 
