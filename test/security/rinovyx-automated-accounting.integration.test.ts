@@ -272,24 +272,16 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     expect(result.rows).toEqual([]);
   });
 
-  it("serializes accounting from the persisted delivery state and preserves the 7/93 custody boundary", async () => {
+  it("keeps the superseded commission-settlement function fail-closed", async () => {
     const settlement = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_try_settle_commission(text, uuid)'::regprocedure) AS definition"
     );
     const sql = settlement.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
-    expect(sql).toContain("for update");
-    expect(sql).toContain("workflow_row.state not in ('buyer_confirmed','auto_confirmed')");
-    expect(sql).toContain("workflow_row.deadline_at > clock_timestamp()");
-    expect(sql).toContain("event_type = 'buyer_receipt_confirmed'");
-    expect(sql).toContain("event_type = 'deposit_verified'");
-    expect(sql).toContain("event_type = 'delivered'");
-    expect(sql).toContain("event_type = 'seller_accepted'");
-    expect(sql).toContain("rinovyx_financial_settlement_holds");
-    expect(sql).toContain("commission_settlement");
-    expect(sql).toContain("'platform_share_recognized'");
-    expect(sql).toContain("'platform-share-recognized:' || requested_order::text");
-    expect(sql).toContain("source_operation = 'commission_settlement'");
-    expect(sql).not.toContain("seller_remaining_minor_units");
+    expect(sql).toContain("return false");
+    expect(sql).toContain("retired for current rinovyx v1");
+    expect(sql).not.toContain("workflow_row");
+    expect(sql).not.toContain("commission_settlement");
+    expect(sql).not.toContain("platform_share_recognized");
 
     const trigger = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_settle_after_delivery_transition()'::regprocedure) AS definition"
