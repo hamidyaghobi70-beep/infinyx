@@ -41,9 +41,12 @@ describe("RINOVYX refund evidence reconciliation", () => {
     expect(migration).toContain("EXECUTE FUNCTION public.lock_rinovyx_refund_evidence_review_insert()");
   });
 
-  it("serializes the HTTP upload before storage and shares the reconciliation lock", () => {
+  it("uses the same order-then-evidence lock order as direct database completion", () => {
+    expect(router).toContain("FOR UPDATE");
     expect(router).toContain("pg_advisory_xact_lock(hashtextextended($1,0))");
     expect(migration).toContain("pg_advisory_xact_lock(hashtextextended(p_evidence_review_id::text,0))");
+    expect(router.indexOf("FOR UPDATE"))
+      .toBeLessThan(router.indexOf("pg_advisory_xact_lock(hashtextextended($1,0))"));
     expect(router.indexOf("pg_advisory_xact_lock(hashtextextended($1,0))"))
       .toBeLessThan(router.indexOf("storedEvidence = await storeRinovyxRefundEvidence("));
   });
