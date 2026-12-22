@@ -21,6 +21,11 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # Push and pull_request events for the same branch share one verification slot.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     strategy:
