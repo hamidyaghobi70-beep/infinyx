@@ -322,9 +322,9 @@ export function createRinovyxMarketingAgentRouter(
     }
     const conversationId = input.conversationId;
     const message = input.message;
-    const assistantRole = input.assistantRole === "seller" ? "seller" : "marketing";
-    const accessPermission = assistantRole === "seller" ? "marketing.read" : "marketing.manage";
-    const systemPrompt = assistantRole === "seller" ? RINOVYX_SELLER_ASSISTANT_SYSTEM_PROMPT : undefined;
+    const assistantRole = "marketing" as const;
+    const accessPermission = "marketing.manage" as const;
+    const systemPrompt = undefined;
 
     const idempotencyKey = request.header("Idempotency-Key") ?? null;
     if (idempotencyKey === null) {
