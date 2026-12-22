@@ -79,7 +79,7 @@ exports.up = pgm => pgm.sql(`
             WHERE membership.tenant_id = NEW.tenant_id
               AND membership.internal_user_id = NEW.actor_user_id
               AND membership.status = 'active'
-              AND membership.role IN ('owner', 'admin')
+              AND membership.role IN ('owner', 'admin', 'manager')
          )
          OR NOT EXISTS (
            SELECT 1 FROM public.rinovyx_deposit_ledger_events verified
@@ -321,7 +321,7 @@ exports.up = pgm => pgm.sql(`
          AND membership.status = 'active'
          AND membership.role IN ('owner', 'admin')
     ) THEN
-      RAISE EXCEPTION 'Only an active seller owner or admin may confirm a returned order'
+      RAISE EXCEPTION 'Only an active seller owner, admin or manager may confirm a returned order'
         USING ERRCODE = '42501';
     END IF;
 
