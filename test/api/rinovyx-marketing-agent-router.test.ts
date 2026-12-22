@@ -337,7 +337,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(response.body).toEqual({ error: "rina_conversation_unavailable" });
   });
 
-  it("allows a viewer to use the read-only seller assistant but denies the marketing assistant", async () => {
+  it("rejects the retired seller-support assistant role and keeps marketing capability-gated", async () => {
     const seenPermissions: string[][] = [];
     const conversationCapability = {
       turn: async (input: {
@@ -347,14 +347,14 @@ describe("RINOVYX marketing agent API boundary", () => {
         seenPermissions.push([...input.principal.permissions]);
         const allowed = await input.dependencies.authorize(input.principal as never);
         return allowed
-          ? { status: "completed", reply: "راهنمای افزودن محصول" }
+          ? { status: "completed", reply: "پیشنهاد بازاریابی" }
           : { status: "forbidden", code: "FORBIDDEN" };
       }
     } as unknown as RinovyxRinaConversationCapabilityPort;
     const { pool } = createMarketingPool("viewer");
     const app = await createApp(pool, conversationCapability);
 
-    const seller = await request(app).post("/marketing/agent/conversation")
+    const sellerAssistant = await request(app).post("/marketing/agent/conversation")
       .query({ tenantId })
       .set("Idempotency-Key", "seller-read-" + randomUUID())
       .send({
@@ -362,20 +362,21 @@ describe("RINOVYX marketing agent API boundary", () => {
         message: "چطور محصول اضافه کنم؟",
         assistantRole: "seller"
       });
-    expect(seller.status).toBe(200);
-    expect(seller.body).toMatchObject({ status: "completed" });
-    expect(seenPermissions).toEqual([["marketing.read"]]);
+    expect(sellerAssistant.status).toBe(400);
+    expect(sellerAssistant.body).toEqual({ error: "invalid_rina_conversation_fields" });
+    expect(seenPermissions).toEqual([]);
 
     const marketing = await request(app).post("/marketing/agent/conversation")
       .query({ tenantId })
       .set("Idempotency-Key", "marketing-write-" + randomUUID())
       .send({
         conversationId: randomUUID(),
-        message: "برای محصولم متن تبلیغاتی بساز",
+        message: "برای محصولم متن بازاریابی بساز",
         assistantRole: "marketing"
       });
     expect(marketing.status).toBe(404);
     expect(marketing.body).toEqual({ error: "tenant_not_found" });
+    expect(seenPermissions).toEqual([]);
   });
 
   it("rejects unauthenticated product-copy requests", async () => {
