@@ -36,6 +36,9 @@ function createOrderPool() {
       if (sql.includes("FROM products WHERE tenant_id")) {
         return { rows: [{ product_id: productId, name: "محصول آزمایشی", sku: "SKU-1", price_minor_units: "1250000" }], rowCount: 1 };
       }
+      if (sql.includes("rinovyx_confirm_seller_return")) {
+        return { rows: [{ kind: "confirmed" }], rowCount: 1 };
+      }
       if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
           return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
         }
@@ -1083,6 +1086,20 @@ describe("RINOVYX Order API boundary", () => {
     );
     expect(calls.some(sql => sql.includes("UPDATE orders SET status"))).toBe(false);
     expect(calls.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
+  it("records seller confirmation only for the exact order's returned goods", async () => {
+    const { pool, calls } = createOrderPool();
+    const app = await appWithPool(pool);
+    const response = await request(app)
+      .post("/store/orders/00000000-0000-4000-8000-000000000050/return-received")
+      .query({ tenantId })
+      .send({});
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ returnReceived: true, idempotent: false });
+    const confirmation = calls.find(call => call.sql.includes("rinovyx_confirm_seller_return"));
+    expect(confirmation?.values).toEqual([tenantId, "00000000-0000-4000-8000-000000000050", userId]);
+    expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
   });
 
   it("blocks legacy seller fulfillment until buyer delivery confirmation is wired", async () => {
