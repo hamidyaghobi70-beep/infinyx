@@ -183,6 +183,9 @@ exports.up = pgm => pgm.sql(`
 
   ALTER FUNCTION public.platform_lock_refund_order(uuid,text,uuid)
     OWNER TO infinyx_platform_refund_order_executor;
+  ALTER FUNCTION public.platform_record_manual_refund_beneficiary(
+    uuid,uuid,text,uuid,text,text,text,text,text,text
+  ) OWNER TO infinyx_platform_refund_order_executor;
   ALTER FUNCTION public.platform_complete_manual_refund(
     uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text
   ) OWNER TO infinyx_platform_refund_order_executor;
