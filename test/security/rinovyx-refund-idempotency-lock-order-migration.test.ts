@@ -11,6 +11,7 @@ describe("RINOVYX refund idempotency lock-order migration 139", () => {
     const priorRead = migration.indexOf("SELECT * INTO existing_row");
     expect(orderLock).toBeGreaterThan(-1);
     expect(idempotencyLock).toBeGreaterThan(orderLock);
+    expect(migration).toContain("pg_catalog.hashtextextended(p_tenant_id || ':' || p_idempotency_key, 0)");
     expect(priorRead).toBeGreaterThan(idempotencyLock);
   });
 
