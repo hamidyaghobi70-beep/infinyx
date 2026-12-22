@@ -985,7 +985,7 @@ describe("RINOVYX public storefront host routing", () => {
 
   it("discloses seller phone, email and encrypted delivery address only through a verified order token", async () => {
     const token = "d".repeat(64);
-    const addressCiphertext = encryptBuyerContactField("تهران، خیابان نمونه، پلاک ۱۲", "address");
+    const addressCiphertext = encryptBuyerContactField("تهران، خیابان نمونه، پلاک ۱۲", "sellerDeliveryAddress");
     const query = vi.fn().mockResolvedValue({
       rows: [{
         contact: {
