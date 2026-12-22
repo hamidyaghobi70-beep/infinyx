@@ -39,7 +39,9 @@
 
 ## 5. Implementation status and release gate
 
-- Existing deposit ledger and order snapshots may be reused only after their semantics and state transitions are aligned with this contract.
-- Historical migrations and ledger entries are immutable. Do not rewrite history to make old commission or two-hour settlement events appear to follow this contract.
-- A reviewed forward migration and compatibility tests are required wherever persisted schema or event meanings must change.
-- Live payment, live refund, production migration, merge, release and deployment remain separately gated and are not authorized by this document.
+- Migration 149 publishes the immutable V7 seller deposit terms and 7% policy version for the eight V1 categories.
+- Migration 150 implements immediate revenue recognition on the V7 `deposit_verified` event, blocks the old commission-settlement path for V7 snapshots, adds seller-scoped `seller_return_confirmed` evidence, and posts the full refund as a contra-revenue reversal followed by the manual refund-completion journal.
+- Seller API: `POST /api/store/orders/:orderId/return-received`. Platform finance API: `POST /api/platform/finance/deposit-refunds/:orderId/record`; it requires the platform finance permission and fresh MFA. The operator must make the manual refund transfer first; the API records it and does not move money.
+- The V7 reducer and migration/API boundary tests have been added. Exact-head typecheck, unit/API tests, PostgreSQL migration-upgrade/RLS tests, trigger execution order and balanced journal verification remain mandatory before the implementation is accepted.
+- Historical migrations and ledger entries are immutable. Legacy policy snapshots retain their historical accounting path; do not rewrite history to make old commission or two-hour settlement events appear to follow this contract.
+- Live payment, live refund transfer, production migration, merge, release and deployment remain separately gated and are not authorized by this document.
