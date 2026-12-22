@@ -124,7 +124,7 @@ describe("private refund evidence storage", () => {
       headers: { "content-length": String(pdf.length), "content-type": "application/pdf" }
     }));
     expect(await readRinovyxRefundEvidence(
-      "refund-evidence/10000000-0000-4000-8000-000000000001/evidence",
+      `refund-evidence/10000000-0000-4000-8000-000000000001/${"a".repeat(64)}`,
       pdf.length,
       "0".repeat(64)
     )).toBeNull();
