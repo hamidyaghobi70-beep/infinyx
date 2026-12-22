@@ -367,6 +367,56 @@ jobs:
           NODE
       - name: Upgrade historical baseline to current 144 migrations
         run: npm run db:migrate:up
+      - name: Verify universal 7% commission database enforcement
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from 'pg';
+
+          const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+          const policyVersion = 'rinovyx-flat-7-percent-universal-categories-v3';
+          const expectRejected = async (savepoint, sql, values) => {
+            await pool.query(`SAVEPOINT ${savepoint}`);
+            let failure;
+            try { await pool.query(sql, values); } catch (error) { failure = error; }
+            await pool.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+            await pool.query(`RELEASE SAVEPOINT ${savepoint}`);
+            if (!failure || failure.code !== '23514') {
+              throw new Error(`Expected universal commission guard to reject ${savepoint} with check_violation.`);
+            }
+          };
+
+          await pool.query('BEGIN');
+          try {
+            const inserted = await pool.query(
+              `INSERT INTO public.rinovyx_commission_category_rates
+                 (policy_version, category_code)
+               VALUES ($1, 'future_category_default_test')
+               RETURNING rate_bps`,
+              [policyVersion]
+            );
+            if (inserted.rows[0]?.rate_bps !== 700) {
+              throw new Error('A future category did not receive the exact 700 bps default.');
+            }
+            await expectRejected(
+              'reject_non_7_percent',
+              `INSERT INTO public.rinovyx_commission_category_rates
+                 (policy_version, category_code, rate_bps)
+               VALUES ($1, 'future_category_bad_rate', 701)`,
+              [policyVersion]
+            );
+            await expectRejected(
+              'reject_legacy_policy_for_future_category',
+              `INSERT INTO public.rinovyx_commission_category_rates
+                 (policy_version, category_code, rate_bps)
+               VALUES ('rinovyx-flat-7-percent-eight-categories-v2', 'future_category_legacy_policy', 700)`,
+              []
+            );
+            console.log('Verified future category default 700 bps; non-700 and legacy-policy inserts are rejected.');
+          } finally {
+            await pool.query('ROLLBACK');
+            await pool.end();
+          }
+          NODE
       - name: Verify forward upgrade and rerun idempotency
         run: |
           node --input-type=module <<'NODE'
