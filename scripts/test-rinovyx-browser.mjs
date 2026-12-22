@@ -1216,7 +1216,7 @@ try {
     await manager.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.equal(await manager.page.locator("#followup-list").getByRole("button").count(), 0);
     assert.equal(await manager.page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).count(), 1);
-    assert.equal(await manager.page.locator("#seller-assistant-send").isDisabled(), false);
+    assert.equal(await manager.page.locator("#seller-assistant").count(), 0);
     assert.equal(await manager.page.locator("#rina-chat-send").isDisabled(), false);
     assert.equal(await manager.page.locator("#sales-suggest-button").count(), 0);
     await manager.context.close();
@@ -1232,7 +1232,7 @@ try {
     await editor.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.equal(await editor.page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).count(), 1);
     assert.equal(await editor.page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).count(), 0);
-    assert.equal(await editor.page.locator("#seller-assistant-send").isDisabled(), false);
+    assert.equal(await editor.page.locator("#seller-assistant").count(), 0);
     assert.equal(await editor.page.locator("#rina-chat-send").isDisabled(), false);
     await editor.context.close();
 
@@ -1241,7 +1241,7 @@ try {
     ] } });
     await restricted.page.goto(origin);
     await restricted.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
-    assert.equal(await restricted.page.locator("#seller-assistant-send").isDisabled(), true);
+    assert.equal(await restricted.page.locator("#seller-assistant").count(), 0);
     assert.equal(await restricted.page.locator("#rina-chat-send").isDisabled(), true);
     await restricted.context.close();
   }
@@ -1451,7 +1451,7 @@ try {
     await page.goto(origin);
     await page.locator("#workspace-select").selectOption("tenant-rinovyx-e2e");
     await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
-    assert.equal(await page.locator("#seller-assistant").isVisible(), false, "seller assistant must remain hidden until V2");
+    assert.equal(await page.locator("#seller-assistant").count(), 0, "seller assistant must not be mounted until V2");
     await page.locator("#rina-chat-input").fill("برای معرفی محصولم یک متن پیشنهاد بده");
     await page.locator("#rina-chat-form button[type=submit]").click();
     await page.getByText("پیشنهاد بازاریابی آماده شد؛ این متن فقط پیش‌نویس است و چیزی منتشر نشده.", { exact: true }).waitFor();
