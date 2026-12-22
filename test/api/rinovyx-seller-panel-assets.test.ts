@@ -241,6 +241,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).not.toContain("مهلت پاسخ خریدار");
     expect(page.text).not.toContain("منتظر اعلام تحویل و تأیید خریدار");
     expect(page.text).not.toContain('label:"پرونده‌های خریدار"');
+    expect(page.text).not.toContain('id="order-case-panel"');
+    expect(page.text).not.toContain("/customer-cases?tenantId=");
     expect(page.text).not.toContain("مهلت اعتراض ۲ ساعته");
     expect(page.text).not.toContain('dispatched:{value:"completed",label:"تکمیل سفارش"}');
   });
