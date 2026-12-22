@@ -47,6 +47,9 @@ describe("RINOVYX simple immediate buyer-deposit policy V7", () => {
     }
     expect(migration.match(/'rinovyx-buyer-deposit-immediate-revenue-v1', '[a-z_]+', 700/g)).toHaveLength(8);
     expect(migration).toContain("INSERT INTO public.rinovyx_commission_policy_versions");
+    expect(migration).toContain("INSERT INTO public.rinovyx_deposit_contract_versions");
+    expect(migration).toContain("'rinovyx-seller-deposit-immediate-v1'");
+    expect(migration).toContain("'322047a9aa94a331719a53303f8d4526500df899ddbb7e8d69c65a81cefdfdcc'");
     expect(migration).not.toMatch(/UPDATE public\.rinovyx_commission_policy_versions|DELETE FROM public\.rinovyx_commission_policy_versions/);
     expect(migration).toContain("forward-only");
   });
