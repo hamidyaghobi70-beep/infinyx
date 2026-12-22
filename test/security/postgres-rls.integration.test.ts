@@ -679,6 +679,19 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       [orderA, orderB, refundTenant, otherRefundTenant]
     );
 
+    const executorPrivileges = await adminPool.query<{
+      order_key_update: boolean;
+      tenant_key_update: boolean;
+    }>(
+      `SELECT
+         has_column_privilege('infinyx_platform_finance_executor', 'public.orders', 'order_id', 'UPDATE') AS order_key_update,
+         has_column_privilege('infinyx_platform_finance_executor', 'public.orders', 'tenant_id', 'UPDATE') AS tenant_key_update`
+    );
+    expect(executorPrivileges.rows[0]).toEqual({
+      order_key_update: true,
+      tenant_key_update: false
+    });
+
     const client = await appPool.connect();
     try {
       await client.query("BEGIN");
@@ -687,7 +700,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
       const directRead = await client.query(
         "SELECT order_id FROM public.orders WHERE tenant_id = $1 AND order_id = $2::uuid",
-        [tenantA, orderA]
+        [refundTenant, orderA]
       );
       expect(directRead.rows).toHaveLength(0);
 
