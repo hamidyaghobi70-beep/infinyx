@@ -9,6 +9,7 @@ describe("platform authorization policy", () => {
   it("recognizes only the explicit platform permission vocabulary", () => {
     expect(isPlatformPermission("platform.finance.payment.verify")).toBe(true);
     expect(isPlatformPermission("platform.customer.case.read")).toBe(true);
+    expect(isPlatformPermission("platform.finance.refund.complete")).toBe(true);
     expect(isPlatformPermission("platform.purchase.notification.read")).toBe(true);
     expect(isPlatformPermission("commission.payment.verify")).toBe(false);
     expect(isPlatformPermission("platform.superuser")).toBe(false);
