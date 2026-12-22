@@ -1,13 +1,13 @@
 # RINOVYX V1 — Seller Direct Payment Details
 
 **Status:** Implemented on the RINOVYX V1 integration branch; exact-head automated CI, migration rehearsal, RLS integration and browser validation passed on `39595eb9393cd8972a2c76078a9466833c904442`. Independent security review and private-staging acceptance remain pending. This is not a live payment or payout integration.
-**Scope:** Seller-owned receiving instructions for the 93% remainder paid directly by the buyer at handoff.
+**Scope:** Seller-owned receiving instructions for the 93% remainder paid directly by the buyer under the buyer-seller agreement.
 
 ## 1. Money-flow boundary
 
 - V1 has no seller payout gateway, platform wallet, or automated bank transfer.
 - The buyer pays the 7% deposit to RINOVYX through the separately controlled buyer-deposit process.
-- The buyer pays the remaining 93% directly to the seller at handoff. RINOVYX must not receive, hold, route, or recognize that 93% as platform funds.
+- The buyer pays the remaining 93% directly to the seller at the time and by the method agreed with the seller. RINOVYX must not receive, hold, route, or recognize that 93% as platform funds.
 - Seller receiving details are instructions for a direct buyer-to-seller payment only. Saving them does not create a payout, payment, escrow, reconciliation, or settlement event.
 
 ## 2. Seller-selected receiving method
@@ -16,7 +16,7 @@ Each seller workspace has one active preferred receiving method:
 
 | Method | Required seller fields | Optional fields |
 |---|---|---|
-| Cash at handoff | Method selection only | None |
+| Cash (as agreed with the seller) | Method selection only | None |
 | Card-to-card transfer | Account-holder name; valid 16-digit card number | None |
 | Bank transfer | Account-holder name; valid Iranian IBAN (IR + 24 digits) | None |
 
@@ -41,7 +41,7 @@ Account-holder name is a seller declaration, not verified KYC. Do not label it v
 - Buyer disclosure uses the existing 64-character order-bound delivery credential. The server hashes the supplied token, verifies the matching unexpired credential and accepted storefront order, and returns instructions only for that order. No client-supplied tenant or order ID is accepted.
 - The buyer's order page offers an explicit “show seller payment instructions” action. It loads the instructions through a rate-limited POST endpoint, never browser storage or a URL parameter. Responses use no-store/no-referrer headers.
 - Full bank values are decrypted only in the server process after token validation. The public storefront, catalogue, product page and unauthenticated order discovery never return seller bank details.
-- Cash instructions contain no bank fields. Card/IBAN instructions are returned only for the matching accepted order; the buyer pays the 93% directly to the seller at handoff, outside RINOVYX custody.
+- Cash instructions contain no bank fields. Card/IBAN instructions are returned only for the matching accepted order; the buyer pays the 93% directly to the seller at the agreed time, outside RINOVYX custody.
 
 ## 5. V1 UI and validation
 
