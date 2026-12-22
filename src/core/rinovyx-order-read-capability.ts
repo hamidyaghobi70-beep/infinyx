@@ -22,6 +22,7 @@ export interface RinovyxOrderRecord {
   readonly payable_total_minor_units?: string | null;
   readonly notes: string | null;
   readonly confirmed_at: Date | string | null;
+  readonly seller_delivery_due_at?: Date | string | null;
   readonly fulfilled_at: Date | string | null;
   readonly buyer_received_at?: Date | string | null;
   readonly payment_receipt_recorded?: boolean;
@@ -123,7 +124,15 @@ export function createRinovyxOrderReadCapability(): {
                 orders.acquisition_actor_snapshot, orders.currency_code,
                 orders.currency_minor_unit_exponent, orders.subtotal_minor_units::text,
                 financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
-                orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.buyer_received_at,
+                orders.notes, orders.confirmed_at,
+                (SELECT event.occurred_at + interval '72 hours'
+                   FROM public.rinovyx_deposit_ledger_events event
+                  WHERE event.tenant_id = orders.tenant_id
+                    AND event.order_id = orders.order_id
+                    AND event.event_type = 'deposit_verified'
+                  ORDER BY event.occurred_at, event.event_id
+                  LIMIT 1) AS seller_delivery_due_at,
+                orders.fulfilled_at, orders.buyer_received_at,
                 EXISTS (SELECT 1 FROM public.rinovyx_order_payment_receipts payment_receipt
                          WHERE payment_receipt.tenant_id = orders.tenant_id
                            AND payment_receipt.order_id = orders.order_id) AS payment_receipt_recorded,
@@ -132,7 +141,13 @@ export function createRinovyxOrderReadCapability(): {
            LEFT JOIN rinovyx_order_financial_snapshots AS financial_snapshot
              ON financial_snapshot.tenant_id = orders.tenant_id
             AND financial_snapshot.order_id = orders.order_id
-          WHERE orders.tenant_id = $1 AND orders.order_id = $2::uuid`,
+          WHERE orders.tenant_id = $1 AND orders.order_id = $2::uuid
+            AND (orders.order_origin IS DISTINCT FROM 'storefront' OR EXISTS (
+              SELECT 1 FROM public.rinovyx_deposit_ledger_events verified
+               WHERE verified.tenant_id = orders.tenant_id
+                 AND verified.order_id = orders.order_id
+                 AND verified.event_type = 'deposit_verified'
+            ))
         [context.tenantId, orderId]
       );
       if (!orders[0]) return null;
@@ -177,6 +192,12 @@ export function createRinovyxOrderReadCapability(): {
              ON financial_snapshot.tenant_id = orders.tenant_id
             AND financial_snapshot.order_id = orders.order_id
           WHERE orders.tenant_id = $1 AND ($2::text IS NULL OR orders.status = $2)
+            AND (orders.order_origin IS DISTINCT FROM 'storefront' OR EXISTS (
+              SELECT 1 FROM public.rinovyx_deposit_ledger_events verified
+               WHERE verified.tenant_id = orders.tenant_id
+                 AND verified.order_id = orders.order_id
+                 AND verified.event_type = 'deposit_verified'
+            ))
           ORDER BY orders.created_at DESC, orders.order_id DESC
           LIMIT 100`,
         [context.tenantId, status]
