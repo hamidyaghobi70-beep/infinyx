@@ -373,21 +373,22 @@ jobs:
           import pg from 'pg';
 
           const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+          const client = await pool.connect();
           const policyVersion = 'rinovyx-flat-7-percent-universal-categories-v3';
           const expectRejected = async (savepoint, sql, values) => {
-            await pool.query(`SAVEPOINT ${savepoint}`);
+            await client.query(`SAVEPOINT ${savepoint}`);
             let failure;
-            try { await pool.query(sql, values); } catch (error) { failure = error; }
-            await pool.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
-            await pool.query(`RELEASE SAVEPOINT ${savepoint}`);
+            try { await client.query(sql, values); } catch (error) { failure = error; }
+            await client.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+            await client.query(`RELEASE SAVEPOINT ${savepoint}`);
             if (!failure || failure.code !== '23514') {
               throw new Error(`Expected universal commission guard to reject ${savepoint} with check_violation.`);
             }
           };
 
-          await pool.query('BEGIN');
+          await client.query('BEGIN');
           try {
-            const inserted = await pool.query(
+            const inserted = await client.query(
               `INSERT INTO public.rinovyx_commission_category_rates
                  (policy_version, category_code)
                VALUES ($1, 'future_category_default_test')
@@ -413,7 +414,8 @@ jobs:
             );
             console.log('Verified future category default 700 bps; non-700 and legacy-policy inserts are rejected.');
           } finally {
-            await pool.query('ROLLBACK');
+            await client.query('ROLLBACK');
+            client.release();
             await pool.end();
           }
           NODE
