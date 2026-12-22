@@ -683,7 +683,7 @@ export function createRinovyxStoreRouter(
             protectedUpdates.map(item => ({ field: fieldsByColumn[item.column]!, value: item.value }))
           );
         } else {
-          const assignments = protectedUpdates.map((item, index) => `${item.column} = ${index + 1}::text`);
+          const assignments = protectedUpdates.map((item, index) => item.column + " = $" + (index + 1) + "::text");
           const values: unknown[] = protectedUpdates.map(item => item.value);
           values.push(tenantId);
           const rows = await transaction.query<{ id: string }>(
