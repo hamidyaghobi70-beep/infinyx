@@ -122,6 +122,9 @@ exports.up = pgm => pgm.sql(`
   GRANT EXECUTE ON FUNCTION public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text) TO infinyx_app;
 
   GRANT SELECT (tenant_id, order_id) ON public.orders TO infinyx_platform_finance_executor;
+  -- PostgreSQL requires UPDATE privilege on at least one selected column for FOR UPDATE.
+  -- order_id is immutable at the table boundary; no mutable order data is granted.
+  GRANT UPDATE (order_id) ON public.orders TO infinyx_platform_finance_executor;
 
   CREATE FUNCTION public.platform_lock_refund_order(
     p_actor_user_id uuid,
