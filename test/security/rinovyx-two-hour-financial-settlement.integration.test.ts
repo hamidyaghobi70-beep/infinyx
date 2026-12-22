@@ -58,7 +58,7 @@ postgresDescribe("RINOVYX current V1 does not run the superseded two-hour settle
 describe("RINOVYX immediate buyer-deposit migrations", () => {
   it("publishes the V7 seller contract, policy digest and all eight deposit rates", () => {
     const migration = readFileSync(
-      new URL("../../migrations/149_rinovyx_immediate_buyer_deposit_revenue_policy.cjs", import.meta.url),
+      new URL("../../migrations/149_rinovyx_immediate_buyer_deposit_revenue.cjs", import.meta.url),
       "utf8"
     );
     expect(migration).toContain("'rinovyx-seller-deposit-immediate-v1'");
