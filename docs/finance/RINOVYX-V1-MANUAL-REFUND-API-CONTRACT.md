@@ -48,7 +48,7 @@ Send the bank evidence file as the raw request body with one supported content t
 
 The API validates and uploads the file to the configured private object store, verifies the stored object's size and media type, and computes SHA-256. The database function then checks the pending refund, full deposit amount, currency, beneficiary confirmation and evidence metadata before atomically inserting the immutable evidence review, `refund_completed` ledger event, existing accounting journal effects and security audit event.
 
-The evidence object key is content-addressed under the deterministic evidence-review ID. Concurrent retries are serialized in the database using the order-row lock followed by a tenant-scoped idempotency lock and then the evidence-ID lock. Repeating the same request with the same idempotency key and same payload returns the existing completion; reusing the key for different data is rejected.
+The evidence object key is content-addressed under the deterministic evidence-review ID. Concurrent retries are serialized in the database using the order-row lock followed by a tenant-scoped idempotency lock and then the evidence-ID lock. Repeating the same request with the same idempotency key and same payload returns the existing completion; reusing the key for different data is rejected with HTTP 409.
 
 ## Operator workspace read APIs
 
