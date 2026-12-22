@@ -266,6 +266,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("/api/public/storefront/attribution-proof");
     expect(response.text).toContain('id="checkout-section"');
     expect(response.text).toContain('id="order-attribution-note"');
+    expect(response.text).toContain("اطلاعات معرفی در صورت معتبر بودن لینک ثبت می‌شود");
     expect(response.text).toContain("بدون لینک هم می‌تونی سفارشت رو ثبت کنی.");
     expect(response.text).not.toContain("checkout.hidden=!proof");
     expect(response.text).not.toContain("required.hidden=!!proof");
