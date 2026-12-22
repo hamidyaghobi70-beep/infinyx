@@ -13,6 +13,7 @@ export interface RinovyxSellerStoreProfile {
   readonly id: string;
   readonly name: string;
   readonly business_description: string | null;
+  readonly business_city: string | null;
   readonly public_business_email: string | null;
   readonly public_business_phone: string | null;
   readonly website_url: string | null;
@@ -61,6 +62,7 @@ export interface RinovyxSellerProductUpdate {
 export type RinovyxSellerStoreProfileUpdateField =
   | "name"
   | "businessDescription"
+  | "businessCity"
   | "publicBusinessEmail"
   | "publicBusinessPhone"
   | "websiteUrl"
@@ -187,7 +189,7 @@ export function createRinovyxSellerStoreCapability(): {
       if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
       const context = getTenantTransactionContext(transaction, principal);
       const rows = await transaction.query<RinovyxSellerStoreProfile>(
-        `SELECT id, name, business_description, public_business_email,
+        `SELECT id, name, business_description, business_city, public_business_email,
                 public_business_phone, website_url, timezone, currency_code,
                 currency_minor_unit_exponent
            FROM tenants WHERE id = $1`,
@@ -208,13 +210,14 @@ export function createRinovyxSellerStoreCapability(): {
       const columns: Record<RinovyxSellerStoreProfileUpdateField, string> = {
         name: "name",
         businessDescription: "business_description",
+        businessCity: "business_city",
         publicBusinessEmail: "public_business_email",
         publicBusinessPhone: "public_business_phone",
         websiteUrl: "website_url",
         timezone: "timezone"
       };
       const maximums: Partial<Record<RinovyxSellerStoreProfileUpdateField, number>> = {
-        name: 160, businessDescription: 500, publicBusinessEmail: 254,
+        name: 160, businessDescription: 500, businessCity: 100, publicBusinessEmail: 254,
         publicBusinessPhone: 32, websiteUrl: 2048, timezone: 128
       };
       const seen = new Set<RinovyxSellerStoreProfileUpdateField>();
