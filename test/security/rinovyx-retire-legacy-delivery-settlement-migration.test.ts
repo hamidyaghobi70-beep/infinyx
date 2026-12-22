@@ -25,6 +25,6 @@ describe("RINOVYX simple V1 retires the legacy delivery settlement workflow", ()
   });
 
   it("preserves historical database records and does not drop old tables", () => {
-    expect(migration).not.toMatch(/DROP TABLE|TRUNCATE|DELETE FROM public\\.rinovyx_/i);
+    expect(migration).not.toMatch(/DROP TABLE|TRUNCATE|DELETE FROM public\.rinovyx_/i);
   });
 });
