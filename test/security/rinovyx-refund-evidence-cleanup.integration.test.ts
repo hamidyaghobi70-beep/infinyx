@@ -1,7 +1,7 @@
 import {randomUUID} from "node:crypto";
 import {afterAll,beforeAll,describe,expect,it} from "vitest";
 import {Pool} from "pg";
-const databaseUrl=process.env.INFINYX_POSTGRES_INTEGRATION_URL;
+const databaseUrl=process.env.INFINYX_POSTGRES_INTEGRATION_URL ?? process.env.DATABASE_URL;
 const postgresDescribe=describe.skipIf(!databaseUrl);
 postgresDescribe("RINOVYX refund evidence cleanup worker PostgreSQL concurrency",()=>{
  let admin:Pool;
@@ -51,4 +51,42 @@ postgresDescribe("RINOVYX refund evidence cleanup worker PostgreSQL concurrency"
    await admin.query("DELETE FROM public.rinovyx_refund_evidence_cleanup_jobs WHERE cleanup_id=ANY($1::uuid[])",[[firstCleanupId,secondCleanupId]]);
   }
  });
+ it("persists a failed storage delete and recovers on a later retry",async()=>{
+  const evidenceId=randomUUID(),digest="d".repeat(64),objectKey=`refund-evidence/${evidenceId}/${digest}`;
+  const inserted=await admin.query<{cleanup_id:string}>(`INSERT INTO public.rinovyx_refund_evidence_cleanup_jobs
+   (evidence_review_id,object_key,sha256,size_bytes,content_type,reason_code)
+   VALUES($1::uuid,$2,$3,12,'application/pdf','refund_completion_rejected') RETURNING cleanup_id`,[evidenceId,objectKey,digest]);
+  const cleanupId=inserted.rows[0]!.cleanup_id,worker=await admin.connect();
+  let open=false;
+  try{
+   await worker.query("SET SESSION AUTHORIZATION rinovyx_financial_worker");await worker.query("BEGIN");open=true;
+   const first=await worker.query<{claim_token:string}>("SELECT claim_token FROM public.rinovyx_claim_refund_evidence_cleanup(1)");
+   expect(first.rows).toHaveLength(1);
+   const failed=await worker.query<{recorded:boolean}>(
+    "SELECT public.rinovyx_finish_refund_evidence_cleanup($1::uuid,$2::uuid,false,'storage_delete_failed') AS recorded",
+    [cleanupId,first.rows[0]!.claim_token]);
+   expect(failed.rows[0]?.recorded).toBe(true);await worker.query("COMMIT");open=false;
+   await worker.query("RESET SESSION AUTHORIZATION");
+   const pending=await admin.query<{status:string;attempts:number;last_error_code:string}>(
+    "SELECT status,attempts,last_error_code FROM public.rinovyx_refund_evidence_cleanup_jobs WHERE cleanup_id=$1::uuid",[cleanupId]);
+   expect(pending.rows[0]).toEqual({status:"pending",attempts:1,last_error_code:"storage_delete_failed"});
+   await admin.query("UPDATE public.rinovyx_refund_evidence_cleanup_jobs SET next_attempt_at=clock_timestamp()-interval '1 second' WHERE cleanup_id=$1::uuid",[cleanupId]);
+   await worker.query("SET SESSION AUTHORIZATION rinovyx_financial_worker");await worker.query("BEGIN");open=true;
+   const retry=await worker.query<{cleanup_id:string;claim_token:string}>("SELECT cleanup_id,claim_token FROM public.rinovyx_claim_refund_evidence_cleanup(1)");
+   expect(retry.rows).toHaveLength(1);expect(retry.rows[0]?.cleanup_id).toBe(cleanupId);
+   const recovered=await worker.query<{recorded:boolean}>(
+    "SELECT public.rinovyx_finish_refund_evidence_cleanup($1::uuid,$2::uuid,true,NULL) AS recorded",
+    [cleanupId,retry.rows[0]!.claim_token]);
+   expect(recovered.rows[0]?.recorded).toBe(true);await worker.query("COMMIT");open=false;
+   await worker.query("RESET SESSION AUTHORIZATION");
+   const completed=await admin.query<{status:string;attempts:number;last_error_code:string|null}>(
+    "SELECT status,attempts,last_error_code FROM public.rinovyx_refund_evidence_cleanup_jobs WHERE cleanup_id=$1::uuid",[cleanupId]);
+   expect(completed.rows[0]).toEqual({status:"completed",attempts:2,last_error_code:null});
+  }finally{
+   if(open)await worker.query("ROLLBACK").catch(()=>undefined);
+   await worker.query("RESET SESSION AUTHORIZATION").catch(()=>undefined);worker.release();
+   await admin.query("DELETE FROM public.rinovyx_refund_evidence_cleanup_jobs WHERE cleanup_id=$1::uuid",[cleanupId]);
+  }
+ });
+
 });
