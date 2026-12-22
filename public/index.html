@@ -1333,7 +1333,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     try{await api("/store/storefront/publish?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);setFormStatus("storefront-status","فروشگاه منتشر شد.","success");}
     catch(error){
       const reason=error instanceof Error?error.message:"";
-      const messages={store_currency_required:"ابتدا ارز فروشگاه را تعیین کنید.",commission_policy_acceptance_required:"ابتدا شرایط بیعانه و کمیسیون را مشاهده و بپذیرید.",active_products_required:"حداقل یک محصول فعال لازم است.",product_categories_required:"دسته‌بندی همه محصولات فعال را مشخص کنید.",storefront_slug_required:"ابتدا نشانی فروشگاه را ذخیره کنید."};
+      const messages={store_currency_required:"ابتدا ارز فروشگاه را تعیین کنید.",commission_policy_acceptance_required:"ابتدا شرایط بیعانه و کمیسیون را مشاهده و بپذیرید.",active_products_required:"حداقل یک محصول فعال لازم است.",product_categories_required:"دسته‌بندی همه محصولات فعال را مشخص کنید.",seller_contact_required_before_publish:"برای انتشار ویترین، شهر، شماره تماس و نشانی تحویل خصوصی فروشگاه را کامل کنید.",storefront_slug_required:"ابتدا نشانی فروشگاه را ذخیره کنید."};
       setFormStatus("storefront-status",messages[reason]||"انتشار فروشگاهم انجام نشد؛ پیش‌نیازها و دسترسی را بررسی کنید.","error");
     }finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||!storefront?.slug||storefront?.status!=="draft";}
   });
