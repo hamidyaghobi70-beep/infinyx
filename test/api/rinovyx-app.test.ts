@@ -27,7 +27,7 @@ describe("RINOVYX authenticated app composition", () => {
       apiAudience: " "
     })).rejects.toThrow("Invalid API audience configuration.");
   });
-  it("keeps the buyer assistant endpoint and UI dormant until V2", async () => {
+  it("keeps buyer and seller assistants dormant until V2", async () => {
     const [appSource, serverSource, authenticatedRouterSource, sellerPanelHtml, marketplaceHtml, marketplaceJs] = await Promise.all([
       readFile(new URL("../../src/api/rinovyx-app.ts", import.meta.url), "utf8"),
       readFile(new URL("../../src/server.ts", import.meta.url), "utf8"),
