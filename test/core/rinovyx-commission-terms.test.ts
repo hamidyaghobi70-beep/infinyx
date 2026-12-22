@@ -9,7 +9,10 @@ import {
   RINOVYX_COMMISSION_POLICY_V4_VERSION,
   RINOVYX_COMMISSION_POLICY_V6_TERMS,
   RINOVYX_COMMISSION_POLICY_V6_TERMS_DIGEST,
-  RINOVYX_COMMISSION_POLICY_V6_VERSION
+  RINOVYX_COMMISSION_POLICY_V6_VERSION,
+  RINOVYX_COMMISSION_POLICY_V7_TERMS,
+  RINOVYX_COMMISSION_POLICY_V7_TERMS_DIGEST,
+  RINOVYX_COMMISSION_POLICY_V7_VERSION
 } from "../../src/core/rinovyx-commission-terms.js";
 
 describe("RINOVYX direct-settlement V1 commission policy", () => {
@@ -81,5 +84,29 @@ describe("RINOVYX V1 eight-category buyer deposit policy", () => {
       "صنایع‌دستی و محصولات هنری", "زیبایی و مراقبت شخصی", "خوراکی و محصولات غذایی",
       "کودک، اسباب‌بازی و سرگرمی", "کتاب، نوشت‌افزار و لوازم تحریر"
     ]) expect(RINOVYX_COMMISSION_POLICY_V6_TERMS).toContain(label);
+  });
+});
+
+
+describe("RINOVYX V1 current seller terms v2", () => {
+  it("binds the current seller terms to their immutable SHA-256 fingerprint", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V7_VERSION).toBe("rinovyx-flat-7-percent-eight-categories-v2");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS_DIGEST).toBe(
+      createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V7_TERMS, "utf8").digest("hex")
+    );
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS_DIGEST).toBe(
+      "8cc07f45713b6a14e96a43fc538084c44b1863cb28f589627187b45fafce5886"
+    );
+  });
+
+  it("contains only Rina in V1 and records the 72-hour, deposit-gated delivery rules", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("فقط دستیار بازاریابی رینا");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("به نسخه دوم موکول شده‌اند");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("حداکثر ۷۲ ساعت");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("تحویل بسته به شرکت حمل‌ونقل یا ایجاد کد رهگیری به‌تنهایی تحویل به خریدار محسوب نمی‌شود");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("تأیید هر دو طرف در همان سفارش معتبر است");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("مهلت ۲ ساعته خریدار");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("دقیقاً ۷٪");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("خوراکی و محصولات غذایی");
   });
 });
