@@ -130,4 +130,46 @@ postgresDescribe("RINOVYX refund evidence cleanup worker PostgreSQL concurrency"
   }
  });
 
+
+ it("reclaims an expired lease and rejects a stale worker claim token",async()=>{
+  const evidenceId=randomUUID(),digest="f".repeat(64),objectKey=`refund-evidence/${evidenceId}/${digest}`;
+  const inserted=await admin.query<{cleanup_id:string}>(`INSERT INTO public.rinovyx_refund_evidence_cleanup_jobs
+   (evidence_review_id,object_key,sha256,size_bytes,content_type,reason_code)
+   VALUES($1::uuid,$2,$3,12,'application/pdf','uncertain_commit_reconciliation') RETURNING cleanup_id`,[evidenceId,objectKey,digest]);
+  const cleanupId=inserted.rows[0]!.cleanup_id,worker=await admin.connect();
+  let open=false;
+  try{
+   await worker.query("SET SESSION AUTHORIZATION rinovyx_financial_worker");
+   await worker.query("BEGIN");open=true;
+   const first=await worker.query<{claim_token:string}>("SELECT claim_token FROM public.rinovyx_claim_refund_evidence_cleanup(1)");
+   expect(first.rows).toHaveLength(1);
+   const staleToken=first.rows[0]!.claim_token;
+   await worker.query("COMMIT");open=false;
+   await worker.query("RESET SESSION AUTHORIZATION");
+   await admin.query("UPDATE public.rinovyx_refund_evidence_cleanup_jobs SET lease_expires_at=clock_timestamp()-interval '1 second' WHERE cleanup_id=$1::uuid",[cleanupId]);
+   await worker.query("SET SESSION AUTHORIZATION rinovyx_financial_worker");
+   await worker.query("BEGIN");open=true;
+   const reclaimed=await worker.query<{claim_token:string}>("SELECT claim_token FROM public.rinovyx_claim_refund_evidence_cleanup(1)");
+   expect(reclaimed.rows).toHaveLength(1);
+   expect(reclaimed.rows[0]!.claim_token).not.toBe(staleToken);
+   const staleFinish=await worker.query<{recorded:boolean}>(
+    "SELECT public.rinovyx_finish_refund_evidence_cleanup($1::uuid,$2::uuid,true,NULL) AS recorded",
+    [cleanupId,staleToken]);
+   expect(staleFinish.rows[0]?.recorded).toBe(false);
+   const currentFinish=await worker.query<{recorded:boolean}>(
+    "SELECT public.rinovyx_finish_refund_evidence_cleanup($1::uuid,$2::uuid,true,NULL) AS recorded",
+    [cleanupId,reclaimed.rows[0]!.claim_token]);
+   expect(currentFinish.rows[0]?.recorded).toBe(true);
+   await worker.query("COMMIT");open=false;
+   await worker.query("RESET SESSION AUTHORIZATION");
+   const completed=await admin.query<{status:string;attempts:number}>(
+    "SELECT status,attempts FROM public.rinovyx_refund_evidence_cleanup_jobs WHERE cleanup_id=$1::uuid",[cleanupId]);
+   expect(completed.rows[0]).toEqual({status:"completed",attempts:2});
+  }finally{
+   if(open)await worker.query("ROLLBACK").catch(()=>undefined);
+   await worker.query("RESET SESSION AUTHORIZATION").catch(()=>undefined);worker.release();
+   await admin.query("DELETE FROM public.rinovyx_refund_evidence_cleanup_jobs WHERE cleanup_id=$1::uuid",[cleanupId]);
+  }
+ });
+
 });
