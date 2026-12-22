@@ -28,7 +28,7 @@ exports.up = pgm => pgm.sql(`
   SET search_path = pg_catalog,public
   SET row_security = off
   AS $function$
-  DECLARE evidence public.rinovyx_refund_bank_evidence_reviews%ROWTYPE;
+  DECLARE evidence public.rinovyx_refund_bank_evidence_reviews%ROWTYPE; evidence_count integer;
   BEGIN
     IF p_actor_user_id IS NULL
        OR NULLIF(current_setting('app.user_id',true),'')::uuid IS DISTINCT FROM p_actor_user_id
@@ -39,12 +39,16 @@ exports.up = pgm => pgm.sql(`
       RAISE EXCEPTION 'Refund evidence read permission denied or invalid' USING ERRCODE='42501';
     END IF;
 
+    SELECT count(*) INTO evidence_count
+      FROM public.rinovyx_refund_bank_evidence_reviews e
+     WHERE e.order_id=p_order_id AND e.refund_reference=p_refund_reference;
+    IF evidence_count <> 1 THEN
+      RETURN NULL;
+    END IF;
+
     SELECT e.* INTO evidence
       FROM public.rinovyx_refund_bank_evidence_reviews e
-     WHERE e.order_id=p_order_id AND e.refund_reference=p_refund_reference
-     LIMIT 1;
-
-    IF NOT FOUND THEN
+     WHERE e.order_id=p_order_id AND e.refund_reference=p_refund_reference;
       RETURN NULL;
     END IF;
 
