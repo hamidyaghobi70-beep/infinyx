@@ -25,6 +25,7 @@ function database() {
     id: "tenant-a",
     name: "Pilot Store",
     business_description: "Home-made goods",
+    business_city: "Tehran",
     public_business_email: null,
     public_business_phone: null,
     website_url: null,
