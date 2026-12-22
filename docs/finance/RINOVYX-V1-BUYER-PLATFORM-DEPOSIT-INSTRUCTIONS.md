@@ -1,6 +1,6 @@
 # RINOVYX V1 — Buyer Platform Deposit Instructions
 
-**Status:** Implemented in the platform-deposit-instructions work branch; exact-head CI and staging acceptance pending. This document does not authorize real-money activation.
+**Status:** V1 implementation contract; real-money collection and settlement remain disabled. CI acceptance is separate from staging migration and operational activation. This document does not authorize a live transfer.
 
 ## Purpose and money boundary
 
@@ -41,3 +41,16 @@ Only an authorized platform finance admin, after fresh MFA, may manually inspect
 ## Activation hold
 
 If runtime secrets are missing or invalid, the buyer must be told not to transfer money. Keep live-money collection disabled until the runtime secret manager is configured, private staging is accepted, legal/accounting review is complete, independent security review passes, and the refund/reconciliation controls are accepted. No production migration, merge, deployment or live transfer is authorized by this implementation.
+
+
+## Delivery-window settlement and financial classification
+
+After the deposit has been independently verified and the order becomes final, a valid seller delivery notice starts the buyer's separate two-hour response window:
+
+- If the buyer records satisfaction, the refundable 7% customer-fund liability is released and that same 7% is recognized as RINOVYX's seller commission. No second 7% charge is created.
+- If the buyer records a valid objection within the two-hour window, deposit release and commission recognition are held until the governed case is resolved.
+- If the buyer makes no response by the server-enforced two-hour deadline, the same deposit is automatically released and recognized as RINOVYX's 7% commission under the founder-approved V1 rule. Silence is not proof of physical receipt and does not waive statutory withdrawal, return, warranty or consumer rights.
+- The seller receives the remaining 93% directly from the buyer at handoff. That amount never becomes RINOVYX custody, revenue, settlement cash or refund liability. The seller remains responsible for product quality, conformity, delivery and any seller-side repayment/remedy on that amount.
+- A valid post-settlement complaint, warranty claim or return is distinct from the ordinary two-hour operational window. Any legally required reversal of RINOVYX's 7% must use the linked immutable deposit/commission reversal path. A complaint is not a refund; a refund request is not a transfer; a transfer is not complete until independently reconciled. Partial refunds remain blocked pending a separately approved policy.
+
+Manual deposit declaration and verification remain separate from this delivery-window settlement rule. A transfer reference or uploaded receipt is a claim, not proof of payment. No real-money flow is enabled by this document.
