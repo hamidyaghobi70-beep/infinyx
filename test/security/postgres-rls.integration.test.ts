@@ -1548,7 +1548,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         publicBusinessEmail: "shop@example.test",
         timezone: "Europe/London"
       });
-    expect(profileUpdate.status).toBe(200);
+    expect(profileUpdate.status, JSON.stringify(profileUpdate.body)).toBe(200);
     expect(profileUpdate.body).toEqual({ status: "updated" });
 
     const created = await request(app)
