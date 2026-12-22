@@ -29,7 +29,7 @@ async function createApp(authenticated = true, principalUserIds: string | readon
   return app;
 }
 
-describe("RINOVYX local companion API", () => {
+describe("RINOVYX deferred V2 local companion API", () => {
   it("uses a dedicated durable rate-limit namespace in the application composition", () => {
     const store = new PostgresRateLimitStore({ query: async () => ({ rows: [] }) } as never, Buffer.alloc(32, 7), "rinovyx-companion");
     expect(store.prefix).toBe("rinovyx-companion");
