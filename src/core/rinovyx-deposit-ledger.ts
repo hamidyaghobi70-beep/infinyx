@@ -1,9 +1,10 @@
 /**
  * Legacy deposit event names are retained for database compatibility. Under the
- * current V1 decision, the buyer-paid 7% deposit remains a refundable liability
- * until successful completion, then offsets the seller's 7% commission. The
- * platform-share recognition event records that commission set-off; receiving
- * the deposit alone never recognizes platform revenue.
+ * current V1 decision, the buyer-paid 7% deposit remains a refundable customer-fund
+ * liability until buyer satisfaction or the server-enforced two-hour window expires
+ * without a response/timely objection. The same 7% then offsets the seller's commission.
+ * Silence is not proof of receipt or a waiver of later statutory rights; the seller-direct
+ * 93% is never RINOVYX revenue or refund liability.
  */
 export type RinovyxDepositLedgerEvent =
   | {
