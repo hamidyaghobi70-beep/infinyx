@@ -24,8 +24,8 @@ describe("RINOVYX 72-hour seller delivery breach migration 143", () => {
 
   it("starts the 72-hour clock from confirmed_at and does not penalize orders predating policy activation", () => {
     const sql = sqlText();
-    expect(sql).toContain("orders.confirmed_at + interval '72 hours'");
-    expect(sql).toContain("orders.confirmed_at >= policy_effective_at");
+    expect(sql).toContain("deposit.verified_at + interval '72 hours'");
+    expect(sql).toContain("deposit.verified_at >= policy_effective_at");
     expect(sql).toContain("policy_version = 'seller-delivery-v1'");
     expect(sql).toContain("effective_at timestamptz NOT NULL DEFAULT clock_timestamp()");
   });
@@ -33,7 +33,7 @@ describe("RINOVYX 72-hour seller delivery breach migration 143", () => {
   it("does not count a seller delivery notice recorded within the 72-hour deadline as a breach", () => {
     const sql = sqlText();
     expect(sql).toContain("delivered.event_type = 'seller_notice'");
-    expect(sql).toContain("delivered.occurred_at <= orders.confirmed_at + interval '72 hours'");
+    expect(sql).toContain("delivered.occurred_at <= deposit.verified_at + interval '72 hours'");
     expect(sql).toContain("FOR UPDATE OF orders SKIP LOCKED");
     expect(sql).toContain("ON CONFLICT (tenant_id, order_id) DO NOTHING");
   });
