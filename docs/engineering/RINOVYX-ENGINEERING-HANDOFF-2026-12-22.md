@@ -75,7 +75,7 @@ npm run test:postgres
 
 | PR | نقش فعلی | وضعیت و اندازه مشاهده‌شده | تصمیم مهندسی |
 |---|---|---|---|
-| [#365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) | کاندید اصلی یکپارچه‌سازی مالی/سفارش V1 | باز، Draft؛ ۱۱۲ فایل، ۶٬۷۰۰ اضافه و ۱٬۱۸۱ حذف؛ ۳۵۲ commit؛ شاخه `integration/rinovyx-v1-staged-finance-20261222`؛ head فعلی: `375cd9cf41cc390b9ab004020128bf9e43661785` | تنها کاندید اصلی کد فعلی؛ هنوز baseline پذیرفته‌شده یا آماده انتشار نیست. |
+| [#365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) | کاندید اصلی یکپارچه‌سازی مالی/سفارش V1 | باز، Draft؛ ۱۱۲ فایل، ۶٬۷۰۰ اضافه و ۱٬۱۸۱ حذف؛ ۳۵۳ commit؛ شاخه `integration/rinovyx-v1-staged-finance-20261222`؛ head فعلی: `f85bcf9f79c1232451cc3e3951deb89aadea39fe` | تنها کاندید اصلی کد فعلی؛ هنوز baseline پذیرفته‌شده یا آماده انتشار نیست. |
 | [#324](https://github.com/hamidyaghobi70-beep/infinyx/pull/324) | مسیر قدیمی Rina و پایلوت فروشنده | باز، Draft؛ ۱۲۵ فایل، ۱۰٬۸۴۰ اضافه و ۶۰۲ حذف | ادغام یکجای آن ممنوع؛ فقط gapهای لازم با تطبیق فایل و رفتار استخراج شوند. |
 | [#322](https://github.com/hamidyaghobi70-beep/infinyx/pull/322) | انتقال خواندن داشبورد به Core capability | باز، Draft؛ ۱۰ فایل، ۳۶۵ اضافه و ۱۵۱ حذف | فقط refactor داشبورد پس از اثبات gap و بررسی مجوزها/تست‌ها قابل استخراج است. |
 | [#367](https://github.com/hamidyaghobi70-beep/infinyx/pull/367) | همین بسته تحویل مهندسی | باز، Draft؛ مستندات و README | PR مستندات است؛ با PR کد #365 ادغام مفهومی نشود و مستقل بازبینی شود. |
@@ -150,9 +150,9 @@ Migration ۱۳۹ نسبت به تعریف قبلی تابع refund در Migratio
 
 ## 8) وضعیت CI و محدودیت ادعا
 
-برای head فعلی #365 یعنی `375cd9cf41cc390b9ab004020128bf9e43661785`، در refresh پس از ثبت اصلاحات کمیسیون:
+برای head فعلی #365 یعنی `f85bcf9f79c1232451cc3e3951deb89aadea39fe`، در refresh پس از ثبت اصلاحات کمیسیون:
 - CI و Core Engine v1 هنوز queued هستند؛ Browser E2E نیز در check-runهای exact-head در صف است. نتیجه نهایی این SHA هنوز وجود ندارد.
-- check خارجی `Workers Builds: infinyx` از Cloudflare Workers and Pages روی همین SHA با نتیجه failure ثبت شده است. Build ID ثبت‌شده `412d3fac-dd6e-40d9-9038-dfa13ed912e6` است؛ علت دقیق از خلاصه GitHub مشخص نیست و باید از گزارش build در داشبورد Cloudflare بررسی شود.
+- check خارجی `Workers Builds: infinyx` از Cloudflare Workers and Pages روی همین SHA با نتیجه failure ثبت شده است. Build ID ثبت‌شده `2ae04ef3-dfc1-48f8-9f17-51d90a2d0c34` است؛ علت دقیق از خلاصه GitHub مشخص نیست و باید از گزارش build در داشبورد Cloudflare بررسی شود.
 - بنابراین وضعیت فعلی «اعتبارسنجی در انتظار نتیجه و build خارجی ناموفق» است؛ نه «همه تست‌ها سبز» و نه «آماده انتشار». تا روشن‌شدن علت Cloudflare و موفقیت jobهای exact-head، تحویل عملیاتی/انتشار تأیید نمی‌شود.
 
 هر گزارش تست باید SHA، نام workflow، نتیجه هر job و محیط اجرا را ثبت کند. نتایج SHA قدیمی به head جدید تعمیم داده نشود.
@@ -271,10 +271,10 @@ Migration ۱۳۹ نسبت به تعریف قبلی تابع refund در Migratio
 | مخزن | `hamidyaghobi70-beep/infinyx`؛ هیچ مخزن موازی برای RINOVYX ساخته نشود |
 | baseline | شاخه `main`، commit `3f22c5d04c765bb25bc2022ca0d6a71af4d10971` در زمان refresh |
 | کاندید کد V1 | PR #365، شاخه `integration/rinovyx-v1-staged-finance-20261222` |
-| SHA فعلی PR #365 پس از اعمال سیاست ۷٪ برای دسته‌های فعلی و آینده | `375cd9cf41cc390b9ab004020128bf9e43661785` |
+| SHA فعلی PR #365 پس از اعمال سیاست ۷٪ برای دسته‌های فعلی و آینده | `f85bcf9f79c1232451cc3e3951deb89aadea39fe` |
 | اندازه PR #365 در همان refresh | ۳۵۲ commit، ۱۱۲ فایل، ۶٬۷۰۰ اضافه و ۱٬۱۸۱ حذف |
 | سند راهبری | PR #367، شاخه `docs/rinovyx-engineering-handoff-20261222` |
-| CI روی SHA فعلی | CI: queued؛ Core Engine v1: queued؛ Browser E2E: queued؛ Cloudflare Workers Builds: failure (Build ID `412d3fac-dd6e-40d9-9038-dfa13ed912e6`)؛ هیچ نتیجه سبزی برای این SHA تأیید نشده |
+| CI روی SHA فعلی | CI: queued؛ Core Engine v1: queued؛ Browser E2E: queued؛ Cloudflare Workers Builds: failure (Build ID `2ae04ef3-dfc1-48f8-9f17-51d90a2d0c34`)؛ هیچ نتیجه سبزی برای این SHA تأیید نشده |
 | مجوزهای عملیاتی | Merge، deploy، release، migration تولیدی و عملیات مالی واقعی مجاز نیستند |
 
 **قانون SHA:** پیش از هر کار، head فعلی PR #365 و آخرین runهای همان SHA دوباره از GitHub خوانده شوند. اگر SHA تغییر کرده، تمام وضعیت CI قبلی stale است. SHA قدیمی این سند فقط سابقه است، نه مجوز یا baseline تست.
