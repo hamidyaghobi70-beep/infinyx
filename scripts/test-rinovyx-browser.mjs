@@ -1357,7 +1357,7 @@ try {
     await page.goto(origin + "/marketplace");
     await page.getByRole("heading", { name: "بازارچه دوست‌داشتنی رینوویکس" }).waitFor();
     await page.getByText("اینجا ویترین کسب‌وکارهای کوچک و خانگی کنار هم دیده می‌شن؛ هر غرفه با سلیقه و داستان خودش. با گشت‌وگذار توی این بازارچه، از سازنده‌ها و فروشنده‌های مستقل حمایت کن.", { exact: true }).waitFor();
-    await page.getByRole("heading", { name: "دستیار هوشمند خریدار" }).waitFor();
+    assert.equal(await page.locator("#buyer-assistant").isVisible(), false, "buyer assistant must remain hidden until V2");
     await page.getByRole("heading", { name: "شمع دست‌ساز" }).waitFor();
     assert.equal(await page.locator("#marketplace-products .product").count(), 6);
     assert.equal(await page.locator("#marketplace-products").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length), 1,
@@ -1370,16 +1370,7 @@ try {
     assert.equal(new URL(catalogueRequests[0].url).searchParams.get("limit"), "12");
     assert.equal(await page.locator("html").getAttribute("lang"), "fa");
     assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
-    await page.locator("#buyer-chat-input").fill("یک شمع معطر می‌خوام");
-    await page.locator("#buyer-chat-send").click();
-    await page.getByText("یک شمع دست‌ساز از فروشگاه آتلیه پیدا کردم.", { exact: true }).waitFor();
-    assert.equal(buyerRequests.length, 1);
-    assert.equal(buyerRequests[0].method, "POST");
-    assert.equal(buyerRequests[0].body.message, "یک شمع معطر می‌خوام");
-    assert.equal(await page.locator("#buyer-chat-products a.more").getAttribute("href"),
-      "https://atelier.rinovyx.test/products/" + productId, "buyer-assistant recommendations must use the configured marketplace domain");
-    assert.equal(Object.hasOwn(buyerRequests[0].body, "tenantId"), false,
-      "buyer assistant requests must not accept or send a tenant selector");
+    assert.equal(buyerRequests.length, 0, "V1 must not send buyer-assistant requests");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       "marketplace must not overflow a narrow mobile viewport");
     assert.equal(await page.locator("#marketplace-products .product").count(), 6,
@@ -1460,22 +1451,19 @@ try {
     await page.goto(origin);
     await page.locator("#workspace-select").selectOption("tenant-rinovyx-e2e");
     await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
-    await page.locator("#seller-assistant-input").fill("چه محصولاتی در فروشگاهم ثبت شده؟");
-    await page.locator("#seller-assistant-form button[type=submit]").click();
-    await page.getByText("فقط پروفایل و کاتالوگ همین فروشگاه را می‌خوانم؛ برای تغییرات از پنل اقدام کن.", { exact: true }).waitFor();
+    assert.equal(await page.locator("#seller-assistant").isVisible(), false, "seller assistant must remain hidden until V2");
     await page.locator("#rina-chat-input").fill("برای معرفی محصولم یک متن پیشنهاد بده");
     await page.locator("#rina-chat-form button[type=submit]").click();
     await page.getByText("پیشنهاد بازاریابی آماده شد؛ این متن فقط پیش‌نویس است و چیزی منتشر نشده.", { exact: true }).waitFor();
-    assert.equal(conversations.length, 2);
-    assert.equal(conversations[0].body.assistantRole, "seller");
-    assert.equal(conversations[1].body.assistantRole, undefined);
+    assert.equal(conversations.length, 1);
+    assert.equal(conversations[0].body.assistantRole, undefined);
     assert.ok(conversations.every(item => item.method === "POST" && item.headers["idempotency-key"]),
       "assistant conversations must use POST and an idempotency key");
     assert.ok(conversations.every(item => new URL(item.url).searchParams.get("tenantId") === "tenant-rinovyx-e2e"));
     await test.context.close();
   }
 
-  console.log("RINOVYX browser E2E passed: marketplace catalogue, public storefront profile editing, buyer assistant, seller read-only assistant, Rina draft-only conversation, companion chat, CSRF, safe text rendering, mobile layout, seller workspace, buyer-deposit checkout disclosures, platform finance controls, MFA step-up, permission-denied and responsive RTL states.");
+  console.log("RINOVYX browser E2E passed: marketplace catalogue, public storefront profile editing, Rina-only marketing conversation, companion chat, CSRF, safe text rendering, mobile layout, seller workspace, buyer-deposit checkout disclosures, platform finance controls, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
