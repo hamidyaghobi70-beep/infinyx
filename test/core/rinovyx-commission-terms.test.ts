@@ -108,6 +108,6 @@ describe("RINOVYX V1 immediate buyer-deposit revenue policy", () => {
     expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("به‌صورت دستی و ثبت‌شده انجام می‌شود");
     expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).not.toContain("۲ ساعت");
     expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).not.toContain("۷۲ ساعت");
-    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).not.toContain("کمیسیون فروشنده");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).not.toContain("تسویه کمیسیون ۷٪");
   });
 });
