@@ -14,7 +14,7 @@ describe("RINOVYX current V1 seller terms policy migration 147", () => {
   it("publishes a new immutable seller terms version without changing the flat 7% rates", () => {
     const sql = sqlText();
     expect(sql).toContain("'rinovyx-flat-7-percent-eight-categories-v2'");
-    expect(sql).toContain("'8cc07f45713b6a14e96a43fc538084c44b1863cb28f589627187b45fafce5886'");
+    expect(sql).toContain("'49148a8e56977db9cfc4bfee7cb0b96b67281e5eae912160e14ec08e3f823a27'");
     const categories = [
       "apparel_bags_shoes", "jewelry_accessories", "home_kitchen_decor",
       "handicrafts_art", "beauty_personal_care", "food_grocery",
