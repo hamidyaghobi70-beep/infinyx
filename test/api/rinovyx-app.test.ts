@@ -42,8 +42,8 @@ describe("RINOVYX authenticated app composition", () => {
     expect(appSource).not.toContain("buyerAssistantProvider");
     expect(serverSource).not.toContain("buyerAssistantProvider");
     expect(authenticatedRouterSource).not.toContain("createRinovyxSalesAssistantRouter");
-    expect(dashboardRouterSource.match(/verified\\.event_type = 'deposit_verified'/gu)).toHaveLength(3);
-    expect(dashboardRouterSource).not.toMatch(/FROM orders WHERE tenant_id = \\$1/u);
+    expect(dashboardRouterSource.match(/verified[.]event_type = 'deposit_verified'/gu)).toHaveLength(3);
+    expect(dashboardRouterSource).not.toMatch(/FROM orders WHERE tenant_id = [$]1/u);
     expect(sellerPanelHtml).not.toContain("seller-assistant");
     expect(sellerPanelHtml).not.toContain("seller-reply-form");
     expect(marketplaceHtml).not.toContain("buyer-assistant");
