@@ -27,7 +27,7 @@ describe("RINOVYX public storefront host routing", () => {
       slug: "atelier",
       name: "Atelier",
       businessDescription: "Handmade products",
-      businessCity: "Tehran",
+      businessCity: "تهران",
       currencyCode: "IRR",
       currencyMinorUnitExponent: 0,
       products: [{
@@ -122,7 +122,7 @@ describe("RINOVYX public storefront host routing", () => {
       slug: "atelier",
       name: "Atelier",
       businessDescription: "Handmade products",
-      businessCity: "Tehran",
+      businessCity: "تهران",
       publicBusinessEmail: "hello@example.com",
       publicBusinessPhone: "+989121234567",
       websiteUrl: "https://atelier.example.com",
@@ -337,7 +337,7 @@ describe("RINOVYX public storefront host routing", () => {
     const storefront = {
       slug: "atelier",
       name: "Atelier",
-      businessCity: "Tehran",
+      businessCity: "تهران",
       publicBusinessEmail: "hello@example.com",
       publicBusinessPhone: "+989121234567",
       websiteUrl: "https://atelier.example.com",
@@ -356,7 +356,7 @@ describe("RINOVYX public storefront host routing", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ storefront: {
-      slug: "atelier", name: "Atelier", businessCity: "Tehran", currencyCode: "IRR", currencyMinorUnitExponent: 0,
+      slug: "atelier", name: "Atelier", businessCity: "تهران", currencyCode: "IRR", currencyMinorUnitExponent: 0,
       products: [{ productId: "product-1", name: "Handmade item", priceMinorUnits: "1200000" }]
     } });
     expect(response.body.storefront).not.toHaveProperty("publicBusinessEmail");
