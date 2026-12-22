@@ -42,15 +42,14 @@ postgresDescribe("RINOVYX current V1 does not run the superseded two-hour settle
     }]);
   });
 
-  it("keeps the legacy commission settlement function as a fail-closed no-op", async () => {
+  it("blocks V7 orders from the legacy seller-commission settlement path", async () => {
     const result = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_try_settle_commission(text,uuid)'::regprocedure) AS definition"
     );
     const definition = result.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(definition).toContain("return false");
-    expect(definition).toContain("retired for current rinovyx v1");
-    expect(definition).not.toContain("workflow_row");
-    expect(definition).not.toContain("commission_settlement");
+    expect(definition).toContain("rinovyx-buyer-deposit-immediate-revenue-v1");
+    expect(definition).toContain("rinovyx_try_settle_commission_legacy_v1");
   });
 });
 
@@ -87,16 +86,15 @@ describe("RINOVYX immediate buyer-deposit migrations", () => {
     expect(migration).toContain("forward-only");
   });
 
-  it("retires the old delivery-response and two-hour commission execution paths", () => {
+  it("retires the old delivery-response, timeout and commission-recovery entry points", () => {
     const migration = readFileSync(
-      new URL("../../migrations/150_rinovyx_retire_legacy_delivery_settlement.cjs", import.meta.url),
+      new URL("../../migrations/149_rinovyx_immediate_buyer_deposit_revenue.cjs", import.meta.url),
       "utf8"
     );
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_record_delivery_notice(uuid, text)");
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_submit_buyer_delivery_response(bytea, text, text)");
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(integer)");
     expect(migration).toContain("REVOKE EXECUTE ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer)");
-    expect(migration).toContain("RETURN false;");
-    expect(migration).toContain("forward-only");
+    expect(migration).toContain("Migration 149 is forward-only");
   });
 });
