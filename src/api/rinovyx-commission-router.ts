@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { RINOVYX_COMMISSION_POLICY_V6_TERMS, RINOVYX_COMMISSION_POLICY_V6_TERMS_DIGEST, RINOVYX_COMMISSION_POLICY_V6_VERSION } from "../core/rinovyx-commission-terms.js";
+import { RINOVYX_COMMISSION_POLICY_V7_TERMS, RINOVYX_COMMISSION_POLICY_V7_TERMS_DIGEST, RINOVYX_COMMISSION_POLICY_V7_VERSION } from "../core/rinovyx-commission-terms.js";
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
@@ -88,7 +88,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
-  // V1 collects a refundable 7% buyer deposit; after successful delivery it offsets the seller's 7% RINOVYX commission. The remaining 93% is settled directly with the seller.
+  // V1 collects a 7% buyer deposit. Once manually verified, it is immediately recognized as RINOVYX revenue; if goods are actually returned and the seller confirms receipt, the deposit is refunded.
   // Legacy seller-remittance, daily settlement and manual payment-review routes
   // must not create a second seller-paid commission obligation.
   router.use((request: Request, response: Response, next) => {
@@ -124,7 +124,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           policy_version: string; title: string; terms_digest: string; effective_at: Date | string;
         }>(
           "SELECT policy_version, title, terms_digest, effective_at FROM rinovyx_commission_policy_versions WHERE policy_version = $1 AND effective_at <= now()",
-          [RINOVYX_COMMISSION_POLICY_V6_VERSION]
+          [RINOVYX_COMMISSION_POLICY_V7_VERSION]
         );
         if (!policies[0]) return null;
         const rates = await transaction.query<{ category_code: string; rate_bps: number }>(
@@ -139,7 +139,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       }
     }).then(result => {
       if (!result) { response.status(404).json({ error: "commission_policy_unavailable" }); return; }
-      if (result.policy.terms_digest !== RINOVYX_COMMISSION_POLICY_V6_TERMS_DIGEST) {
+      if (result.policy.terms_digest !== RINOVYX_COMMISSION_POLICY_V7_TERMS_DIGEST) {
         response.status(409).json({ error: "commission_policy_terms_digest_mismatch" }); return;
       }
       response.status(200).json({
@@ -149,8 +149,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           termsDigest: result.policy.terms_digest,
           effectiveAt: result.policy.effective_at instanceof Date
             ? result.policy.effective_at.toISOString() : new Date(result.policy.effective_at).toISOString(),
-          basis: "کمیسیون از قیمت ثبت‌شده کالا پیش از تخفیف فروشگاه محاسبه می‌شود؛ تخفیف فروشگاه نرخ یا مبلغ مبنای کمیسیون را کاهش نمی‌دهد. مالیات و هزینه ارسال جداگانه در مبنا نیستند.",
-          termsText: RINOVYX_COMMISSION_POLICY_V6_TERMS,
+          basis: "بیعانه ۷٪ از مبلغ مبنای کالا محاسبه می‌شود؛ هزینه ارسال و مالیات جداگانه در مبنا نیستند. پس از تأیید پرداخت، بیعانه فوراً درآمد RINOVYX است و کمیسیون فروشنده نیست.",
+          termsText: RINOVYX_COMMISSION_POLICY_V7_TERMS,
           rates: result.rates.map(item => ({ categoryCode: item.category_code, ratePercent: item.rate_bps / 100 })),
           acceptedAt: result.acceptance === null ? null :
             result.acceptance.accepted_at instanceof Date
@@ -213,7 +213,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
   });
 
   // Merchant self-service rate changes remain disabled. Sellers can view the
-  // Founder-approved immutable pilot schedule and record explicit acceptance.
+  // current immutable buyer-deposit terms and record explicit acceptance.
   router.post("/commission/rates", (_request: Request, response: Response): void => {
     response.status(404).json({ error: "commission_rate_operation_not_available" });
   });
