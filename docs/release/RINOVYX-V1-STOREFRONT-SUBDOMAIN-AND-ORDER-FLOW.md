@@ -1,6 +1,6 @@
 # RINOVYX V1 — Independent Storefront Subdomains
 
-> **CURRENT V1 OVERRIDE (2026-12-23):** Any earlier wording below about seller commission, RINOVYX not receiving buyer funds, platform mediation, or a universal delivery/objection deadline is superseded. Current model: buyer pays a 7% deposit to RINOVYX; after manual approval it is immediately RINOVYX revenue. Buyer pays the remaining 93% directly to the seller. Buyer and seller agree directly on delivery, inspection and returns. If goods are actually returned and the seller confirms receipt, RINOVYX refunds the 7% deposit. Payment remains disabled until ledger recognition, seller-confirmed refund handling, bank/legal review and staging tests are complete.
+> **CURRENT V1 OVERRIDE (2026-12-23):** Any earlier wording below about seller commission, RINOVYX not receiving buyer funds, platform mediation, or a universal delivery/objection deadline is superseded. Current model: buyer pays a 7% deposit to RINOVYX; after manual approval it is immediately RINOVYX revenue. Buyer pays the remaining 93% directly to the seller. Buyer and seller agree directly on delivery, inspection and returns. If goods are actually returned and the seller confirms receipt, RINOVYX refunds the 7% deposit. Database revenue recognition, seller-return confirmation and manual refund-recording paths are implemented in migrations 149/150 and the working APIs. Payment remains disabled until exact-head end-to-end tests, bank/legal review and staging acceptance are complete.
 
 ## Address model
 
@@ -55,7 +55,7 @@ Public order submission remains fail-closed with `503 mediated_checkout_not_read
 3. An authoritative, independently verifiable source for customer-to-seller payment confirmation. An uploaded image or seller assertion alone is not verification.
 4. Idempotent buyer order submission and recoverable buyer access token delivery.
 5. End-to-end receipt evidence upload, status, review and secure retrieval tied to the same buyer-authorized order.
-6. Full cancellation, return, refund, complaint, inventory and privacy acceptance tests.
+6. Seller-confirmed return and manual deposit-refund tests, inventory and privacy acceptance tests; ordinary buyer-seller disputes remain outside RINOVYX.
 
 No public checkout, real payment collection or production activation is authorized by this document.
 
@@ -65,7 +65,7 @@ No public checkout, real payment collection or production activation is authoriz
 This decision supersedes older mediated-checkout and verified-seller-bank-instruction language in this document.
 
 - The storefront is a catalog and enquiry/order-intent surface; it does not collect or process product payments.
-- Buyer and seller agree and settle the product transaction directly, outside RINOVYX. The seller owns all payment collection, confirmation, delivery, cancellation, returns and refunds.
+- Buyer pays the 7% deposit to RINOVYX and pays the remaining 93% directly to the seller. Buyer and seller agree directly on delivery, inspection and return terms. The seller remains responsible for product quality and fulfilment; RINOVYX does not mediate ordinary disagreements.
 - RINOVYX records only the sale facts needed for commission calculation and audit, with clear seller-reported provenance. It does not verify or guarantee buyer-to-seller payment.
 - Seller commission payments and subscription fees are the only payment classes payable to RINOVYX. They are platform revenue, not customer purchase funds.
 - Do not display unverified seller bank details as platform-approved instructions. Do not create buyer receipt upload or buyer-payment verification as a V1 launch dependency.
@@ -77,7 +77,7 @@ This decision supersedes older mediated-checkout and verified-seller-bank-instru
 
 The public `POST /api/public/storefront/orders` endpoint now records a non-payment seller-directed order intent. It requires the buyer to accept direct seller settlement and separately consent to sharing the submitted name/contact details with that seller. The server validates selected active products, quantities, stock, the seller's accepted V3 terms and a request idempotency key. The database creates a draft storefront order and immutable product/category/commission-policy snapshots. Buyer contact and shipping details remain unavailable to seller accounts until the order is confirmed or fulfilled; cancelled and draft orders never disclose these fields.
 
-This endpoint does not initiate payment, receive buyer funds, create buyer receipt evidence, issue a buyer receipt token, or trigger a platform financial review. The buyer pays the seller directly outside RINOVYX. Seller confirmation, fulfilment and seller-reported payment attestation remain distinct subsequent actions. The current rate limiter is process-local and is not suitable for multi-instance public production; a shared limiter is still a release requirement.
+This endpoint does not itself initiate or verify payment. The buyer's 7% deposit is paid to RINOVYX through the separate manual declaration/verification path; the remaining 93% is paid directly to the seller. Seller return confirmation is a separate, order-scoped action; a platform refund is recorded only after the manual transfer has actually been made. The current rate limiter is process-local and is not suitable for multi-instance public production; a shared limiter is still a release requirement.
 
 
 ## Seller-reported payment evidence UI — 2026-12-19
