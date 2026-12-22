@@ -293,27 +293,17 @@ describe("RINOVYX seller panel presentation assets", () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
     expect(page.text).not.toContain('href="#seller-assistant"');
-    expect(page.text).toContain('id="seller-assistant" hidden');
-    expect(page.text).toContain('id="seller-assistant-form"');
-    expect(page.text).toContain('id="seller-reply-form"');
-    expect(page.text).toContain('id="seller-reply-product"');
-    expect(page.text).toContain('products.map(item => ({ id: item.productId, name: item.name }))');
-    expect(page.text).toContain('hasSelectedCapability("canSuggestSalesReplies")');
-    expect(page.text).toContain('api("/marketing/agent/reply-suggestion?tenantId="');
-    expect(page.text).toContain("suggestion.externalMessageSent !== false");
-    expect(page.text).toContain("این فقط پیش‌نویس است؛ پیام برای مشتری ارسال نشده است.");
-    expect(page.text).toContain('assistantRole: "seller"');
+    expect(page.text).not.toContain('id="seller-assistant"');
     expect(page.text).toContain("function clearTenantAssistantUi()");
     expect(page.text).toContain("tenantContextGeneration += 1");
-    expect(page.text).toContain("sellerAssistantConversationId = null");
     expect(page.text).toContain("rinaConversationId = null");
-    expect(page.text.match(/const conversationGeneration = tenantContextGeneration;/g) ?? []).toHaveLength(2);
+    expect(page.text.match(/const conversationGeneration = tenantContextGeneration;/g) ?? []).toHaveLength(1);
     expect(page.text.match(/conversationGeneration !== tenantContextGeneration \|\| tenantId !== selectedTenantId/g) ?? []).toHaveLength(4);
     expect(page.text).toContain('id="marketing-agent"');
     expect(page.text).toContain('href="#marketing-agent"');
     const marketplace = await request(app).get("/marketplace");
     expect(marketplace.status).toBe(200);
-    expect(marketplace.text).toContain('id="buyer-assistant" hidden');
+    expect(marketplace.text).not.toContain('id="buyer-assistant"');
     for (const code of [
       "apparel_bags_shoes", "jewelry_accessories", "home_kitchen_decor",
       "handicrafts_art", "beauty_personal_care", "food_grocery",
