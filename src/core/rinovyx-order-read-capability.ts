@@ -243,14 +243,14 @@ export function createRinovyxOrderReadCapability(): {
         status: RinovyxOrderStatus;
         fulfillment_status: "not_started" | "preparing" | "dispatched" | "completed";
       }>(
-        "SELECT orders.status, orders.fulfillment_status FROM orders
+        `SELECT orders.status, orders.fulfillment_status FROM orders
           WHERE orders.tenant_id = $1 AND orders.order_id = $2::uuid
             AND (orders.order_origin IS DISTINCT FROM 'storefront' OR EXISTS (
               SELECT 1 FROM public.rinovyx_deposit_ledger_events verified
                WHERE verified.tenant_id = orders.tenant_id
                  AND verified.order_id = orders.order_id
                  AND verified.event_type = 'deposit_verified'
-            ))",
+            ))`,
         [context.tenantId, orderId]
       );
       if (!orders[0]) return null;
