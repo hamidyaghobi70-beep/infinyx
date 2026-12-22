@@ -138,5 +138,6 @@ $("refresh-notifications").addEventListener("click",loadNotifications);
 loadNotifications();
 loadDepositQueue();
 window.setInterval(()=>{if(!busy)loadNotifications();if(!busy&&!depositBusy)loadDepositQueue()},30000);
-loadQueue()})();
+// Legacy seller-commission queue is not loaded in V1.
+})();
 </script></body></html>
