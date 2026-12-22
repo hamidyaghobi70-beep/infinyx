@@ -96,6 +96,46 @@ describe("platform finance API boundary", () => {
     );
   });
 
+  it("returns a conflict response for duplicate financial idempotency keys", async () => {
+    const now = new Date("2026-12-22T10:00:00.000Z");
+    const session = markVerifiedWebSession({
+      userId: "10000000-0000-4000-8000-000000000001",
+      issuer: "https://identity.infinyx.test",
+      subject: "finance-staff",
+      idleExpiresAt: new Date(now.getTime() + 60_000),
+      absoluteExpiresAt: new Date(now.getTime() + 300_000),
+      mfaAssurance: {
+        authTime: Math.floor(now.getTime() / 1000),
+        acr: "urn:rinovyx:loa:2",
+        amr: ["pwd", "otp"]
+      }
+    });
+    const principal = createWebSessionAuthenticatedPrincipal(session, "infinyx-api", now);
+    const duplicateError = Object.assign(new Error("duplicate idempotency key"), { code: "23505" });
+    const client = {
+      query: vi.fn(async (sql: string) => {
+        if (sql.includes("platform_check_permission")) return { rows: [{ decision: "allowed" }], rowCount: 1 };
+        if (sql.includes("platform_list_financial_settlements")) throw duplicateError;
+        return { rows: [], rowCount: 0 };
+      }),
+      release: vi.fn()
+    };
+    const pool = { connect: vi.fn(async () => client), query: vi.fn() };
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createPlatformFinanceRouter(pool as never));
+
+    const response = await request(app).get("/finance/settlements");
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "platform_finance_conflict" });
+    expect(client.query).toHaveBeenCalledWith("ROLLBACK");
+  });
+
   it("rejects unauthenticated finance capability reads before acquiring a database connection", async () => {
     const pool = { connect: vi.fn(), query: vi.fn() };
     const app = express();
