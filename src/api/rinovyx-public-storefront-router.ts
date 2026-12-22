@@ -463,14 +463,16 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
   var activeDeliveryToken=null;
   function loadBuyerSellerContact(){
     if(!activeDeliveryToken||!sellerContactDetails)return;
+    var requestedToken=activeDeliveryToken;
     sellerContactDetails.replaceChildren();
     sellerContactDetails.hidden=true;
     fetch("/api/public/storefront/orders/seller-contact",{
       method:"POST",credentials:"omit",headers:{"content-type":"application/json"},
-      body:JSON.stringify({token:activeDeliveryToken})
+      body:JSON.stringify({token:requestedToken})
     }).then(function(response){
       return response.json().then(function(data){return {ok:response.ok,status:response.status,data:data};});
     }).then(function(result){
+      if(activeDeliveryToken!==requestedToken)return;
       if(!result.ok){
         if(result.status===409)return;
         throw new Error("seller_contact_unavailable");
@@ -505,15 +507,17 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
   }
   function loadPublicOrderStatus(){
     if(!activeDeliveryToken||!orderStatusMessage||!orderStatusDetails)return;
+    var requestedToken=activeDeliveryToken;
     orderStatusMessage.textContent="در حال دریافت وضعیت سفارش…";
     orderStatusDetails.replaceChildren();
     orderStatusDetails.hidden=true;
     fetch("/api/public/storefront/orders/current-status",{
       method:"POST",credentials:"omit",headers:{"content-type":"application/json"},
-      body:JSON.stringify({token:activeDeliveryToken})
+      body:JSON.stringify({token:requestedToken})
     }).then(function(response){
       return response.json().then(function(data){return {ok:response.ok,data:data};});
     }).then(function(result){
+      if(activeDeliveryToken!==requestedToken)return;
       if(!result.ok||!result.data.order)throw new Error("order_status_unavailable");
       var order=result.data.order;
       var statusLabels={draft:"در انتظار تأیید بیعانه",confirmed:"سفارش قطعی شده",fulfilled:"تحویل سفارش ثبت شده",cancelled:"سفارش لغو شده"};
