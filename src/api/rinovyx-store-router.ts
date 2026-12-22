@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import express, { Router, type Request, type Response as ExpressResponse, type RequestHandler, type ErrorRequestHandler } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { decryptBuyerContactField, encryptBuyerContactField } from "../security/rinovyx-buyer-contact-encryption.js";
 import { recordRinovyxSellerActivity } from "../core/rinovyx-seller-activity-evidence.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import {
@@ -37,6 +38,7 @@ interface StoreProfileRow {
   readonly name: string;
   readonly business_description: string | null;
   readonly business_city: string | null;
+  readonly business_delivery_address_ciphertext: string | null;
   readonly public_business_email: string | null;
   readonly public_business_phone: string | null;
   readonly website_url: string | null;
@@ -529,7 +531,7 @@ export function createRinovyxStoreRouter(
           return sellerStoreCapability.readProfile(transaction, principal);
         }
         const rows = await transaction.query<StoreProfileRow>(
-          `SELECT id, name, business_description, business_city, public_business_email,
+          `SELECT id, name, business_description, business_city, business_delivery_address_ciphertext, public_business_email,
                   public_business_phone, website_url, timezone, currency_code,
                   currency_minor_unit_exponent
              FROM tenants WHERE id = $1`,
@@ -548,6 +550,7 @@ export function createRinovyxStoreRouter(
           name: profile.name,
           businessDescription: profile.business_description,
           businessCity: profile.business_city,
+          businessDeliveryAddress: decryptBuyerContactField(profile.business_delivery_address_ciphertext, "address"),
           publicBusinessEmail: profile.public_business_email,
           publicBusinessPhone: profile.public_business_phone,
           websiteUrl: profile.website_url,
@@ -574,7 +577,7 @@ export function createRinovyxStoreRouter(
     }
 
     const allowed = new Set([
-      "name", "businessDescription", "businessCity", "publicBusinessEmail",
+      "name", "businessDescription", "businessCity", "businessDeliveryAddress", "publicBusinessEmail",
       "publicBusinessPhone", "websiteUrl", "timezone"
     ]);
     const keys = Object.keys(body);
@@ -607,6 +610,13 @@ export function createRinovyxStoreRouter(
           return;
         }
         updates.push({ column: "business_city", value });
+      } else if (key === "businessDeliveryAddress") {
+        const value = optionalText(raw, 1000);
+        if (value === undefined) {
+          response.status(400).json({ error: "invalid_business_delivery_address" });
+          return;
+        }
+        updates.push({ column: "business_delivery_address_ciphertext", value });
       } else if (key === "publicBusinessEmail") {
         const value = optionalText(raw, 254);
         if (value === undefined || (value !== null && !validEmail(value))) {
@@ -648,11 +658,15 @@ export function createRinovyxStoreRouter(
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
         let updated: boolean;
+        const protectedUpdates = updates.map(item => item.column === "business_delivery_address_ciphertext"
+          ? { ...item, value: encryptBuyerContactField(item.value, "address") }
+          : item);
         if (sellerStoreCapability) {
           const fieldsByColumn: Record<string, RinovyxSellerStoreProfileUpdateField> = {
             name: "name",
             business_description: "businessDescription",
             business_city: "businessCity",
+            business_delivery_address_ciphertext: "businessDeliveryAddressCiphertext",
             public_business_email: "publicBusinessEmail",
             public_business_phone: "publicBusinessPhone",
             website_url: "websiteUrl",
@@ -661,11 +675,11 @@ export function createRinovyxStoreRouter(
           updated = await sellerStoreCapability.updateProfile(
             transaction,
             principal,
-            updates.map(item => ({ field: fieldsByColumn[item.column]!, value: item.value }))
+            protectedUpdates.map(item => ({ field: fieldsByColumn[item.column]!, value: item.value }))
           );
         } else {
-          const assignments = updates.map((item, index) => `${item.column} = $${index + 1}`);
-          const values: unknown[] = updates.map(item => item.value);
+          const assignments = protectedUpdates.map((item, index) => `${item.column} = ${index + 1}`);
+          const values: unknown[] = protectedUpdates.map(item => item.value);
           values.push(tenantId);
           const rows = await transaction.query<{ id: string }>(
             `UPDATE tenants SET ${assignments.join(", ")}
