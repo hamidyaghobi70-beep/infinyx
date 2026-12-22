@@ -502,6 +502,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         sellerContactDetails.hidden=false;
       }
     }).catch(function(){
+      if(activeDeliveryToken!==requestedToken)return;
       if(orderStatusMessage)orderStatusMessage.textContent="وضعیت سفارش دریافت شد؛ اطلاعات تماس فروشنده فعلاً در دسترس نیست.";
     });
   }
@@ -537,6 +538,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       if(order.status==="confirmed"||order.status==="fulfilled")loadBuyerSellerContact();
       orderStatusMessage.textContent="وضعیت سفارش با موفقیت دریافت شد.";
     }).catch(function(){
+      if(activeDeliveryToken!==requestedToken)return;
       orderStatusMessage.textContent="دریافت وضعیت سفارش انجام نشد؛ دوباره تلاش کن.";
     });
   }
@@ -547,6 +549,14 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     if(sellerContactDetails){sellerContactDetails.replaceChildren();sellerContactDetails.hidden=true;}
     if(orderStatusDetails){orderStatusDetails.replaceChildren();orderStatusDetails.hidden=true;}
     if(orderStatusMessage)orderStatusMessage.textContent="";
+    if(sellerPaymentInstructionsDetails){sellerPaymentInstructionsDetails.replaceChildren();sellerPaymentInstructionsDetails.hidden=true;}
+    if(sellerPaymentInstructionsMessage)sellerPaymentInstructionsMessage.textContent="";
+    if(buyerDepositInstructionsDetails){buyerDepositInstructionsDetails.replaceChildren();buyerDepositInstructionsDetails.hidden=true;}
+    if(buyerDepositInstructionsMessage)buyerDepositInstructionsMessage.textContent="";
+    if(buyerDepositDeclarationMessage)buyerDepositDeclarationMessage.textContent="";
+    if(buyerDepositTransferReference)buyerDepositTransferReference.value="";
+    buyerDepositSubmitted=false;
+    buyerDepositDeclarationKey=null;
     document.getElementById("delivery-confirm-action").disabled=!valid;
     document.getElementById("delivery-object-action").disabled=!valid;
     if(sellerPaymentInstructionsAction)sellerPaymentInstructionsAction.disabled=!valid;
