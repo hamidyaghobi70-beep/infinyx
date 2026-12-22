@@ -71,7 +71,7 @@ exports.up = pgm => pgm.sql(`
   CREATE FUNCTION public.rinovyx_claim_refund_evidence_cleanup(p_batch_size integer)
   RETURNS TABLE(cleanup_id uuid,evidence_review_id uuid,object_key text,claim_token uuid)
   LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public SET row_security=off AS $function$
-  DECLARE candidate record; claimed record;
+  DECLARE candidate record; claimed record; claimed_count integer := 0;
   BEGIN
     IF NOT pg_catalog.pg_has_role(session_user,'rinovyx_financial_worker','MEMBER') OR p_batch_size NOT BETWEEN 1 AND 50 THEN
       RAISE EXCEPTION 'Refund evidence cleanup worker denied or invalid batch' USING ERRCODE='42501';
@@ -80,7 +80,7 @@ exports.up = pgm => pgm.sql(`
       SELECT j.cleanup_id,j.evidence_review_id,j.object_key FROM public.rinovyx_refund_evidence_cleanup_jobs j
        WHERE j.attempts<j.max_attempts
          AND ((j.status='pending' AND j.next_attempt_at<=clock_timestamp()) OR (j.status='processing' AND j.lease_expires_at<=clock_timestamp()))
-       ORDER BY j.next_attempt_at,j.created_at LIMIT p_batch_size
+       ORDER BY j.next_attempt_at,j.created_at LIMIT LEAST(p_batch_size * 20,1000)
     LOOP
       -- Never let one active worker block the whole queue behind an evidence ID.
       -- The transaction keeps the acquired lock through storage I/O and result persistence.
@@ -101,6 +101,8 @@ exports.up = pgm => pgm.sql(`
       END IF;
       cleanup_id:=claimed.cleanup_id; evidence_review_id:=claimed.evidence_review_id;
       object_key:=claimed.object_key; claim_token:=claimed.claim_token; RETURN NEXT;
+      claimed_count:=claimed_count+1;
+      EXIT WHEN claimed_count>=p_batch_size;
     END LOOP;
   END;
   $function$;
