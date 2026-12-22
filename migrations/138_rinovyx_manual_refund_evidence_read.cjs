@@ -7,8 +7,9 @@ exports.shorthands = undefined;
 exports.up = pgm => pgm.sql(`
   DO $preflight$
   BEGIN
-    IF to_regprocedure('public.platform_read_manual_refund_evidence(uuid,uuid,text)') IS NOT NULL THEN
-      RAISE EXCEPTION 'Refund evidence read function already exists; refusing unknown definition';
+    IF to_regprocedure('public.platform_read_manual_refund_evidence(uuid,uuid,text)') IS NOT NULL
+       OR to_regprocedure('public.platform_record_manual_refund_evidence_viewed(uuid,uuid)') IS NOT NULL THEN
+      RAISE EXCEPTION 'Refund evidence read/audit function already exists; refusing unknown definition';
     END IF;
     IF to_regclass('public.rinovyx_refund_bank_evidence_reviews') IS NULL
        OR to_regclass('public.security_audit_events') IS NULL
@@ -50,15 +51,11 @@ exports.up = pgm => pgm.sql(`
       FROM public.rinovyx_refund_bank_evidence_reviews e
      WHERE e.order_id=p_order_id AND e.refund_reference=p_refund_reference;
 
-    INSERT INTO public.security_audit_events
-      (event_id,event_type,outcome,correlation_id,actor_user_id,tenant_id,
-       resource_type,resource_id,reason_code,occurred_at)
-    VALUES
-      (gen_random_uuid(),'privileged.action','succeeded',evidence.evidence_review_id,
-       p_actor_user_id,evidence.tenant_id,'rinovyx.refund.evidence',
-       evidence.evidence_review_id::text,'manual_refund_evidence_viewed',clock_timestamp());
+    -- The route records the view event only after private object bytes have
+    -- been fetched and verified successfully. A metadata lookup is not a view.
 
     RETURN jsonb_build_object(
+      'evidenceReviewId',evidence.evidence_review_id,
       'objectKey',evidence.object_key,
       'contentType',evidence.content_type,
       'sizeBytes',evidence.size_bytes,
@@ -72,8 +69,55 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON FUNCTION public.platform_read_manual_refund_evidence(uuid,uuid,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_read_manual_refund_evidence(uuid,uuid,text) TO infinyx_app;
 
+  CREATE FUNCTION public.platform_record_manual_refund_evidence_viewed(
+    p_actor_user_id uuid,
+    p_evidence_review_id uuid
+  ) RETURNS boolean
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog,public
+  SET row_security = off
+  AS $function$
+  DECLARE evidence_tenant_id text; evidence_count integer;
+  BEGIN
+    IF p_actor_user_id IS NULL
+       OR NULLIF(current_setting('app.user_id',true),'')::uuid IS DISTINCT FROM p_actor_user_id
+       OR p_evidence_review_id IS NULL
+       OR public.platform_check_permission(p_actor_user_id,'platform.finance.refund.complete') IS DISTINCT FROM 'allowed' THEN
+      RAISE EXCEPTION 'Refund evidence view audit permission denied or invalid' USING ERRCODE='42501';
+    END IF;
+
+    SELECT count(*) INTO evidence_count
+      FROM public.rinovyx_refund_bank_evidence_reviews e
+     WHERE e.evidence_review_id=p_evidence_review_id;
+    IF evidence_count <> 1 THEN
+      RETURN false;
+    END IF;
+
+    SELECT e.tenant_id INTO evidence_tenant_id
+      FROM public.rinovyx_refund_bank_evidence_reviews e
+     WHERE e.evidence_review_id=p_evidence_review_id;
+
+    INSERT INTO public.security_audit_events
+      (event_id,event_type,outcome,correlation_id,actor_user_id,tenant_id,
+       resource_type,resource_id,reason_code,occurred_at)
+    VALUES
+      (gen_random_uuid(),'privileged.action','succeeded',p_evidence_review_id,
+       p_actor_user_id,evidence_tenant_id,'rinovyx.refund.evidence',
+       p_evidence_review_id::text,'manual_refund_evidence_viewed',clock_timestamp());
+
+    RETURN true;
+  END;
+  $function$;
+
+  ALTER FUNCTION public.platform_record_manual_refund_evidence_viewed(uuid,uuid)
+    OWNER TO infinyx_platform_finance_executor;
+  REVOKE ALL ON FUNCTION public.platform_record_manual_refund_evidence_viewed(uuid,uuid) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION public.platform_record_manual_refund_evidence_viewed(uuid,uuid) TO infinyx_app;
+
   COMMENT ON FUNCTION public.platform_read_manual_refund_evidence(uuid,uuid,text) IS
-    'Permission-checked and audited lookup of private refund evidence metadata; never returns bytes, public URLs or storage credentials.';
+    'Permission-checked lookup of private refund evidence metadata; never returns bytes, public URLs or storage credentials.';
+  COMMENT ON FUNCTION public.platform_record_manual_refund_evidence_viewed(uuid,uuid) IS
+    'Append-only audit event for a private refund evidence view, called only after the application has fetched and verified the stored bytes.';
 `);
 
 exports.down = () => {
