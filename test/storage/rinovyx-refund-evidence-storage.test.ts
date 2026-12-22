@@ -67,7 +67,7 @@ describe("private refund evidence storage", () => {
       sizeBytes: pdf.length,
       sha256: createHash("sha256").update(pdf).digest("hex")
     });
-    expect(stored?.objectKey).toMatch(/^refund-evidence\/10000000-0000-4000-8000-000000000001\/[0-9a-f-]{36}$/u);
+    expect(stored?.objectKey).toMatch(/^refund-evidence\/10000000-0000-4000-8000-000000000001\/[a-f0-9]{64}$/u);
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch.mock.calls[0]?.[1]).toMatchObject({ method: "PUT" });
     expect(fetch.mock.calls[1]?.[1]).toMatchObject({ method: "HEAD" });
