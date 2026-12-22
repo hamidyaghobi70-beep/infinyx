@@ -147,7 +147,7 @@ async function reconcileUncertainRefundEvidence(
       [principal.userId, evidenceReviewId, evidence.objectKey, evidence.sha256,
        evidence.sizeBytes, evidence.contentType]
     );
-    if (state.rows[0]?.state === "absent") {
+    if (state.rows[0]?.state === "absent" || state.rows[0]?.state === "unreferenced") {
       // The reconciliation function's advisory lock remains held through deletion
       // and COMMIT, preventing a concurrent retry from uploading the same object.
       await deleteRinovyxRefundEvidence(evidence.objectKey);
