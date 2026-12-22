@@ -686,19 +686,28 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
     const executorPrivileges = await adminPool.query<{
       finance_executor_can_update: boolean;
-      refund_executor_can_update: boolean;
+      refund_executor_has_table_update: boolean;
+      refund_executor_can_update_status: boolean;
+      refund_executor_can_update_order_id: boolean;
+      refund_executor_can_update_tenant_id: boolean;
       refund_executor_can_login: boolean;
       refund_executor_bypasses_rls: boolean;
     }>(
       `SELECT
          has_table_privilege('infinyx_platform_finance_executor', 'public.orders', 'UPDATE') AS finance_executor_can_update,
-         has_table_privilege('infinyx_platform_refund_order_executor', 'public.orders', 'UPDATE') AS refund_executor_can_update,
+         has_table_privilege('infinyx_platform_refund_order_executor', 'public.orders', 'UPDATE') AS refund_executor_has_table_update,
+         has_column_privilege('infinyx_platform_refund_order_executor', 'public.orders', 'status', 'UPDATE') AS refund_executor_can_update_status,
+         has_column_privilege('infinyx_platform_refund_order_executor', 'public.orders', 'order_id', 'UPDATE') AS refund_executor_can_update_order_id,
+         has_column_privilege('infinyx_platform_refund_order_executor', 'public.orders', 'tenant_id', 'UPDATE') AS refund_executor_can_update_tenant_id,
          (SELECT rolcanlogin FROM pg_catalog.pg_roles WHERE rolname='infinyx_platform_refund_order_executor') AS refund_executor_can_login,
          (SELECT rolbypassrls FROM pg_catalog.pg_roles WHERE rolname='infinyx_platform_refund_order_executor') AS refund_executor_bypasses_rls`
     );
     expect(executorPrivileges.rows[0]).toEqual({
       finance_executor_can_update: false,
-      refund_executor_can_update: true,
+      refund_executor_has_table_update: false,
+      refund_executor_can_update_status: true,
+      refund_executor_can_update_order_id: false,
+      refund_executor_can_update_tenant_id: false,
       refund_executor_can_login: false,
       refund_executor_bypasses_rls: true
     });
