@@ -8,15 +8,15 @@ const postgresDescribe = describe.skipIf(!databaseUrl);
 postgresDescribe("RINOVYX manual refund idempotency PostgreSQL concurrency", () => {
   let admin: Pool;
   let retryPool: Pool;
+  let retryApplicationName: string;
 
   beforeAll(() => {
     if (!databaseUrl) throw new Error("PostgreSQL integration database URL is required.");
     admin = new Pool({ connectionString: databaseUrl, ssl: false, max: 4 });
     const retryUrl = new URL(databaseUrl);
-    const applicationName = `rinovyx-refund-retry-${randomUUID()}`;
-    retryUrl.searchParams.set("application_name", applicationName);
+    retryApplicationName = `rinovyx-refund-retry-${randomUUID()}`;
+    retryUrl.searchParams.set("application_name", retryApplicationName);
     retryPool = new Pool({ connectionString: retryUrl.toString(), ssl: false, max: 1 });
-    retryPool.on("connect", client => client.query("SELECT set_config('application_name', $1, false)", [applicationName]));
   });
 
   afterAll(async () => {
@@ -108,7 +108,7 @@ postgresDescribe("RINOVYX manual refund idempotency PostgreSQL concurrency", () 
                 AND wait_event_type='Lock'
                 AND query ILIKE '%platform_complete_manual_refund%'
            ) AS waiting`,
-          [applicationName]
+          [retryApplicationName]
         );
         if (activity.rows[0]?.waiting) {
           waiting = true;
