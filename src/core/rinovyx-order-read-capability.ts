@@ -147,7 +147,7 @@ export function createRinovyxOrderReadCapability(): {
                WHERE verified.tenant_id = orders.tenant_id
                  AND verified.order_id = orders.order_id
                  AND verified.event_type = 'deposit_verified'
-            ))
+            ))`,
         [context.tenantId, orderId]
       );
       if (!orders[0]) return null;
