@@ -75,7 +75,7 @@ npm run test:postgres
 
 | PR | نقش فعلی | وضعیت و اندازه مشاهده‌شده | تصمیم مهندسی |
 |---|---|---|---|
-| [#365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) | کاندید اصلی یکپارچه‌سازی مالی/سفارش V1 | باز، Draft؛ ۱۱۳ فایل، ۶٬۷۹۳ اضافه و ۱٬۲۲۰ حذف؛ ۳۶۱ commit؛ شاخه `integration/rinovyx-v1-staged-finance-20261222`؛ head فعلی: `213e009a6e71eb731fbb1b560c063bbb451fde0d` | تنها کاندید اصلی کد فعلی؛ هنوز baseline پذیرفته‌شده یا آماده انتشار نیست. |
+| [#365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) | کاندید اصلی یکپارچه‌سازی مالی/سفارش V1 | باز، Draft؛ ۱۱۵ فایل، ۶٬۸۳۷ اضافه و ۱٬۲۳۶ حذف؛ ۳۷۰ commit؛ شاخه `integration/rinovyx-v1-staged-finance-20261222`؛ head فعلی در اصلاحیه انتهای سند ثبت می‌شود. | تنها کاندید اصلی کد فعلی؛ هنوز baseline پذیرفته‌شده یا آماده انتشار نیست. |
 | [#324](https://github.com/hamidyaghobi70-beep/infinyx/pull/324) | مسیر قدیمی Rina و پایلوت فروشنده | باز، Draft؛ ۱۲۵ فایل، ۱۰٬۸۴۰ اضافه و ۶۰۲ حذف | ادغام یکجای آن ممنوع؛ فقط gapهای لازم با تطبیق فایل و رفتار استخراج شوند. |
 | [#322](https://github.com/hamidyaghobi70-beep/infinyx/pull/322) | انتقال خواندن داشبورد به Core capability | باز، Draft؛ ۱۰ فایل، ۳۶۵ اضافه و ۱۵۱ حذف | فقط refactor داشبورد پس از اثبات gap و بررسی مجوزها/تست‌ها قابل استخراج است. |
 | [#367](https://github.com/hamidyaghobi70-beep/infinyx/pull/367) | همین بسته تحویل مهندسی | باز، Draft؛ مستندات و README | PR مستندات است؛ با PR کد #365 ادغام مفهومی نشود و مستقل بازبینی شود. |
@@ -469,3 +469,33 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 ### محدودیت ممیزی
 - PR #365 با main در snapshot فعلی ۳۶۱ commit جلو و صفر commit عقب است؛ تعداد تغییرات ۱۱۳ فایل است.
 - هیچ merge، حذف branch، migration تولیدی، deployment یا عملیات مالی واقعی انجام نشده است.
+
+
+## 17) اصلاحیه ممیزی مخزن و CI — 2026-12-23
+
+این بخش وضعیت جاری را به‌روزرسانی می‌کند و بر snapshotهای قدیمی‌تر همین سند اولویت دارد.
+
+### وضعیت جاری PR #365
+- PR #365 همچنان Draft و تنها کاندید یکپارچه کد V1 است؛ هنوز baseline پذیرفته‌شده یا مجوز merge/release نیست.
+- Head جاری پس از اصلاح دو خطای TypeScript: `4372532c395db184e20a46c457886106c870d09b`.
+- شاخه نسبت به `main`: ۳۷۰ commit جلو، صفر عقب؛ ۱۱۵ فایل تغییرکرده، ۶٬۸۳۷ اضافه و ۱٬۲۳۶ حذف.
+- دو فایل `src/api/rinovyx-store-router.ts` و `src/core/rinovyx-seller-store-capability.ts` نسخه قدیمی `RINOVYX_COMMISSION_POLICY_V7_VERSION` را مصرف می‌کردند، در حالی که نسخه جاری شرایط جهانی ۷٪ در همان فایل‌ها با نام `RINOVYX_COMMISSION_POLICY_V8_VERSION` وارد شده بود. هر دو ارجاع به V8 اصلاح شدند.
+- commitهای اصلاح: `970fbcfd2c46b7b63e8fb8b8c6b1e4aca53f5f8b` و head نهایی این اصلاحیه `4372532c395db184e20a46c457886106c870d09b`.
+
+### نتیجه اجرای دقیق SHA قبلی
+- اجرای CI روی SHA `9724c4446c5bc4057a82f937727a52eabf1e0854` شکست خورد؛ علت اصلی در Ubuntu Node 22/24 و Windows Node 22/24، دو خطای TypeScript مربوط به نام ثابت V7 در دو فایل بالا بود.
+- تست واقعی Keycloak OIDC در همان run با موفقیت تمام شد: ۲ تست از ۲ تست.
+- PostgreSQL RLS Integration، ارتقای baseline تاریخی migration و Dependency Security Audit موفق شدند.
+- مراحل build و تست‌های وابسته در jobهایی که typecheck در آن‌ها شکست خورد اجرا نشدند؛ بنابراین آن run را نمی‌توان CI کامل موفق دانست.
+
+### وضعیت اجرای exact-head جدید
+- برای SHA جاری `4372532c395db184e20a46c457886106c870d09b`، runهای تازه ثبت شده‌اند: CI شماره `51169503759` در صف، Core Engine v1 شماره `51169504337` در صف، و Browser E2E شماره `51169503845` در حال اجرا.
+- تا تکمیل همین runها، هیچ نتیجه موفق یا ناموفق جدیدی به SHA جاری نسبت داده نمی‌شود.
+- Cloudflare Workers باید جداگانه روی همین SHA بررسی شود؛ نتیجه قدیمی Cloudflare جایگزین وضعیت exact-head نیست.
+
+### دستور ادامه پاکسازی
+1. ابتدا CI دقیق SHA جاری را کامل کنید و هر خطای تازه را از log همان job استخراج کنید.
+2. پس از سبزشدن typecheck/build، آزمون‌های کامل unit/API، PostgreSQL/RLS، migration upgrade، Keycloak و Browser E2E را فقط بر اساس نتیجه همین SHA ثبت کنید.
+3. نقشه PRهای باز را به چهار وضعیت قطعی دسته‌بندی کنید: already-in-main، superseded/legacy، stacked dependency، unique gap. بستن یا حذف کورکورانه ممنوع است.
+4. PRهای #297، #303، #307 و #324 را مستقل ادغام نکنید؛ ابتدا فقط gapهای اثبات‌شده را در candidate اصلی تعیین تکلیف کنید.
+5. هیچ merge، حذف branch، migration تولیدی، deployment یا عملیات مالی واقعی بدون گیت‌های پذیرش و مجوز جداگانه انجام نشود.
