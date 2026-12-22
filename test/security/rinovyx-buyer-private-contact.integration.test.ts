@@ -446,7 +446,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
              has_function_privilege('infinyx_app', 'public.rinovyx_get_buyer_seller_contact(bytea)', 'EXECUTE') AS runtime_execute
     `);
     expect(sellerContact.rows[0]!.definition).toMatch(/event_type = 'deposit_verified'/iu);
-    expect(sellerContact.rows[0]!.definition).toMatch(/expires_at >? clock_timestamp\(\)/iu);
+    expect(sellerContact.rows[0]!.definition).toMatch(/expires_at\s*<=\s*clock_timestamp\(\)/iu);
     expect(sellerContact.rows[0]!.definition).toMatch(/business_delivery_address_ciphertext/iu);
     expect(sellerContact.rows[0]!.public_execute).toBe(false);
     expect(sellerContact.rows[0]!.runtime_execute).toBe(true);
