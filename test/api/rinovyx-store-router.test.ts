@@ -173,7 +173,10 @@ describe("RINOVYX Store API boundary", () => {
     const sellerStoreCapability = {
       updateProfile: vi.fn(async (_transaction: unknown, _principal: unknown, updates: unknown) => {
         order.push("core-profile-updated");
-        expect(updates).toEqual([{ field: "name", value: "Updated Pilot Store" }]);
+        expect(updates).toEqual([
+          { field: "name", value: "Updated Pilot Store" },
+          { field: "businessCity", value: "Tehran" }
+        ]);
         return true;
       }),
       readStorefront: vi.fn(async () => ({
@@ -212,7 +215,7 @@ describe("RINOVYX Store API boundary", () => {
       app.use(createRinovyxStoreRouter(pool as never, sellerStoreCapability));
 
       const profile = await request(app).patch("/store/profile")
-        .query({ tenantId: "tenant-a" }).send({ name: "Updated Pilot Store" });
+        .query({ tenantId: "tenant-a" }).send({ name: "Updated Pilot Store", businessCity: "Tehran" });
       const readStorefront = await request(app).get("/store/storefront")
         .query({ tenantId: "tenant-a" });
       const configureStorefront = await request(app).patch("/store/storefront")
