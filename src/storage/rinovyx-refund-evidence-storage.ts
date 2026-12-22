@@ -61,7 +61,6 @@ export async function storeRinovyxRefundEvidence(
 
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const objectKey = `refund-evidence/${refundId}/${sha256}`;
-  let uploaded = false;
   try {
     const put = storage.createUploadUrl(objectKey, 300);
     const putResponse = await fetch(put.url, {
@@ -72,7 +71,6 @@ export async function storeRinovyxRefundEvidence(
       signal: AbortSignal.timeout(15_000)
     });
     if (!putResponse.ok) throw new Error("Refund evidence upload failed.");
-    uploaded = true;
 
     const head = storage.createHeadUrl(objectKey, 60);
     const headResponse = await fetch(head.url, {
@@ -87,18 +85,9 @@ export async function storeRinovyxRefundEvidence(
     }
     return { objectKey, contentType: detected, sizeBytes: bytes.length, sha256 };
   } catch {
-    if (uploaded) {
-      try {
-        const deletion = storage.createDeleteUrl(objectKey, 60);
-        await fetch(deletion.url, {
-          method: "DELETE",
-          redirect: "error",
-          signal: AbortSignal.timeout(10_000)
-        });
-      } catch {
-        // A failed cleanup leaves an unreferenced private object, never a public one.
-      }
-    }
+    // Do not delete here: the deterministic key may already be referenced by a
+    // committed retry. The caller must reconcile the exact key against the
+    // database while holding the evidence-ID advisory lock before cleanup.
     return null;
   }
 }
