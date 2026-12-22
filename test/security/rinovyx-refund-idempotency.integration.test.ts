@@ -65,7 +65,7 @@ postgresDescribe("RINOVYX manual refund idempotency PostgreSQL concurrency", () 
       `INSERT INTO public.orders
          (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
           subtotal_minor_units, total_minor_units)
-       VALUES ($1::uuid, $2, 'draft', 'USD', 2, 1000, 1000)`,
+       VALUES ($1::uuid, $2, 'draft', 'USD', 2, 0, 0)`,
       [orderId, tenantId]
     );
 
