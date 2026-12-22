@@ -45,4 +45,10 @@ describe("RINOVYX manual refund bank evidence migration", () => {
     expect(sql).not.toContain("pg_net");
     expect(sql).not.toContain("http_post");
   });
+  it("uses closed anchored validation patterns for bank transaction and transfer references",()=>{
+    const sql=sqlText();
+    expect(sql).toContain("bank_transaction_id varchar(128) NOT NULL CHECK (bank_transaction_id ~ '^[A-Za-z0-9._:-]{4,128}$')");
+    expect(sql).toContain("transfer_reference varchar(128) NOT NULL CHECK (transfer_reference ~ '^[A-Za-z0-9._:-]{4,128}$')");
+  });
+
 });
