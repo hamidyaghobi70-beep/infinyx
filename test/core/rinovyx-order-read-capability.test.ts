@@ -237,6 +237,8 @@ describe("RINOVYX Core order-read capability", () => {
     const orderQuery = db.calls.find(call => call.sql.includes("FROM orders"));
     const historyQuery = db.calls.find(call => call.sql.includes("FROM rinovyx_order_fulfillment_events"));
     expect(orderQuery?.values).toEqual(["tenant-a", orderId]);
+    expect(orderQuery?.sql).toContain("orders.order_origin IS DISTINCT FROM 'storefront'");
+    expect(orderQuery?.sql).toContain("event.event_type = 'deposit_verified'");
     expect(historyQuery?.values).toEqual(["tenant-a", orderId]);
     expect(db.releaseCount).toBe(1);
 
