@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 
@@ -50,5 +51,23 @@ postgresDescribe("RINOVYX current V1 does not run the superseded two-hour settle
     expect(definition).toContain("retired for current rinovyx v1");
     expect(definition).not.toContain("workflow_row");
     expect(definition).not.toContain("commission_settlement");
+  });
+});
+
+
+describe("RINOVYX immediate buyer-deposit migration", () => {
+  it("publishes the V7 policy digest and retires the old two-hour settlement path", () => {
+    const migration = readFileSync(
+      new URL("../../migrations/149_rinovyx_immediate_buyer_deposit_revenue.cjs", import.meta.url),
+      "utf8"
+    );
+    expect(migration).toContain("'rinovyx-buyer-deposit-immediate-revenue-v1'");
+    expect(migration).toContain("'322047a9aa94a331719a53303f8d4526500df899ddbb7e8d69c65a81cefdfdcc'");
+    expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_record_delivery_notice(uuid, text)");
+    expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_submit_buyer_delivery_response(bytea, text, text)");
+    expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(integer)");
+    expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer)");
+    expect(migration).toContain("RETURN false;");
+    expect(migration).toContain("forward-only");
   });
 });
