@@ -594,6 +594,15 @@ export function createPlatformFinanceRouter(
         const result = await withPlatformTransaction(
           pool, request, response, "platform.finance.refund.complete",
           async client => {
+            // Match the database function's lock order: order row first, then
+            // evidence ID. This prevents a direct DB completion (order -> evidence)
+            // from deadlocking with this HTTP path (evidence -> order).
+            const lockedOrder = await client.query(
+              "SELECT order_id FROM public.orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE",
+              [tenantId, orderId]
+            );
+            if (lockedOrder.rowCount === 0) return { kind: "not_found" };
+
             // Serialize upload, completion and uncertain-outcome reconciliation by
             // deterministic evidence ID. The lock is held until transaction end.
             await client.query(
