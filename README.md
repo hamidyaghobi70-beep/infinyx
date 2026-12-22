@@ -28,7 +28,7 @@ Read these references first for product, finance, category, assistant and fulfil
 
 When an older document conflicts with these current references, treat it as historical only. Do not revive superseded commission, service-fee, category, assistant or fulfilment rules. Preserve historical decision records and mark them clearly as superseded.
 
-Open implementation blockers remain tracked in Issues #338–#340. Founder decisions for assistant scope, post-deposit contact disclosure, seller city visibility and the 72-hour delivery commitment are recorded in the dated override section of the canonical V1 model; implementation must be reconciled to that source before activation. The 72-hour seller-breach scoring scan is disabled by default and can only be enabled in explicit private staging until dual-approved deadline extensions and seller-term acceptance are implemented and reviewed; the independent two-hour buyer response worker is separate.
+Open implementation blockers remain tracked in Issues #338–#340. Founder decisions for assistant scope, post-deposit contact disclosure, seller city visibility and the 72-hour delivery commitment are recorded in the dated override section of the canonical V1 model; implementation must be reconciled to that source before activation. The 72-hour seller-breach scoring scan is disabled by default and can only be enabled in explicit private staging after the dual-approved deadline-extension workflow (implemented in PR #365, pending final CI and staging acceptance) and seller-term acceptance are reviewed; the independent two-hour buyer response worker is separate.
 
 ## RINOVYX V1 — approved product baseline
 
