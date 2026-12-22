@@ -679,6 +679,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       [orderA, orderB, refundTenant, otherRefundTenant]
     );
 
+    await expect(adminPool.query(
+      "UPDATE public.orders SET order_id = $1::uuid WHERE tenant_id = $2 AND order_id = $3::uuid",
+      [randomUUID(), refundTenant, orderA]
+    )).rejects.toMatchObject({ code: "23514" });
+
     const executorPrivileges = await adminPool.query<{
       order_key_update: boolean;
       tenant_key_update: boolean;
