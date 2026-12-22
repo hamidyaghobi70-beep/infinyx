@@ -1,5 +1,5 @@
 # بسته تحویل مهندسی RINOVYX V1
-**شناسه:** RINOVYX-ENGINEERING-HANDOFF-2026-12-22-R2  
+**شناسه:** RINOVYX-ENGINEERING-HANDOFF-2026-12-22-R3  
 **آخرین بازبینی مخزن:** 2026-12-22  
 **مخزن رسمی:** `hamidyaghobi70-beep/infinyx`  
 **محصول:** RINOVYX  
@@ -75,7 +75,7 @@ npm run test:postgres
 
 | PR | نقش فعلی | وضعیت و اندازه مشاهده‌شده | تصمیم مهندسی |
 |---|---|---|---|
-| [#365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) | کاندید اصلی یکپارچه‌سازی مالی/سفارش V1 | باز، Draft؛ ۱۰۸ فایل، ۶٬۴۵۸ اضافه و ۱٬۱۷۰ حذف؛ شاخه `integration/rinovyx-v1-staged-finance-20261222`؛ head در snapshot: `a815b758a34175e324a8e8e077bdbb63fa5811c7` | تنها کاندید اصلی کد فعلی؛ هنوز baseline پذیرفته‌شده یا آماده انتشار نیست. |
+| [#365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) | کاندید اصلی یکپارچه‌سازی مالی/سفارش V1 | باز، Draft؛ ۱۱۲ فایل، ۶٬۷۰۰ اضافه و ۱٬۱۸۱ حذف؛ ۳۵۲ commit؛ شاخه `integration/rinovyx-v1-staged-finance-20261222`؛ head فعلی: `375cd9cf41cc390b9ab004020128bf9e43661785` | تنها کاندید اصلی کد فعلی؛ هنوز baseline پذیرفته‌شده یا آماده انتشار نیست. |
 | [#324](https://github.com/hamidyaghobi70-beep/infinyx/pull/324) | مسیر قدیمی Rina و پایلوت فروشنده | باز، Draft؛ ۱۲۵ فایل، ۱۰٬۸۴۰ اضافه و ۶۰۲ حذف | ادغام یکجای آن ممنوع؛ فقط gapهای لازم با تطبیق فایل و رفتار استخراج شوند. |
 | [#322](https://github.com/hamidyaghobi70-beep/infinyx/pull/322) | انتقال خواندن داشبورد به Core capability | باز، Draft؛ ۱۰ فایل، ۳۶۵ اضافه و ۱۵۱ حذف | فقط refactor داشبورد پس از اثبات gap و بررسی مجوزها/تست‌ها قابل استخراج است. |
 | [#367](https://github.com/hamidyaghobi70-beep/infinyx/pull/367) | همین بسته تحویل مهندسی | باز، Draft؛ مستندات و README | PR مستندات است؛ با PR کد #365 ادغام مفهومی نشود و مستقل بازبینی شود. |
@@ -124,7 +124,7 @@ npm run test:postgres
 ### 6.2 ترتیب قفل refund
 Migration ۱۳۹ نسبت به تعریف قبلی تابع refund در Migration ۱۳۵، ترتیب قفل‌گذاری را اصلاح می‌کند تا retry هم‌زمان پس از انتظار روی قفل سفارش، نتیجه commit‌شده را ببیند. تست PostgreSQL هم برای retry و lock انتظار وجود دارد. این تکرار را بدون بررسی حذف نکنید؛ تغییر رفتاری و حفاظتی است.
 
-### 6.3 Migrationهای ۱۳۲ تا ۱۴۷
+### 6.3 Migrationهای ۱۳۲ تا ۱۴۸
 این بازه شامل چند جریان مرتبط است: attribution/deposit، manual refund/evidence، contact disclosure، delivery deadline و seller terms. شماره‌های متوالی به معنی قابلیت‌های مستقل یا duplicate خودکار نیستند. پیش از هر حذف یا squash:
 1. schema diff هر migration را ثبت کنید.
 2. ترتیب وابستگی و امکان upgrade از baseline را بررسی کنید.
@@ -150,11 +150,10 @@ Migration ۱۳۹ نسبت به تعریف قبلی تابع refund در Migratio
 
 ## 8) وضعیت CI و محدودیت ادعا
 
-برای head ثبت‌شده #365 یعنی `db1c42edeb2040fe2df8939c5db6dc9e7d36e764`، در آخرین بررسی:
-- workflowهای CI، Core Engine و Browser E2E ایجاد شده‌اند.
-- jobهای CI و Core و Browser در صف/در حال اجرا بودند؛ نتیجه نهایی قابل استناد برای این head در دسترس نبود.
-- بنابراین وضعیت درست «CI در انتظار نتیجه» است؛ نه «همه تست‌ها سبز».
-- یک check خارجی با نام Cloudflare Workers Builds در بررسی قبلی ناموفق گزارش شده بود؛ ارتباط آن با مسیر deploy این candidate و علت شکست هنوز اثبات نشده است. در workflowهای CI/Core بررسی‌شده، job صریح Cloudflare/Workers پیدا نشد. آن را تا زمان بررسی منبع check، blocker انتشار یا اثبات deployment تلقی نکنید.
+برای head فعلی #365 یعنی `375cd9cf41cc390b9ab004020128bf9e43661785`، در refresh پس از ثبت اصلاحات کمیسیون:
+- CI و Core Engine v1 هنوز queued هستند؛ Browser E2E نیز در check-runهای exact-head در صف است. نتیجه نهایی این SHA هنوز وجود ندارد.
+- check خارجی `Workers Builds: infinyx` از Cloudflare Workers and Pages روی همین SHA با نتیجه failure ثبت شده است. Build ID ثبت‌شده `412d3fac-dd6e-40d9-9038-dfa13ed912e6` است؛ علت دقیق از خلاصه GitHub مشخص نیست و باید از گزارش build در داشبورد Cloudflare بررسی شود.
+- بنابراین وضعیت فعلی «اعتبارسنجی در انتظار نتیجه و build خارجی ناموفق» است؛ نه «همه تست‌ها سبز» و نه «آماده انتشار». تا روشن‌شدن علت Cloudflare و موفقیت jobهای exact-head، تحویل عملیاتی/انتشار تأیید نمی‌شود.
 
 هر گزارش تست باید SHA، نام workflow، نتیجه هر job و محیط اجرا را ثبت کند. نتایج SHA قدیمی به head جدید تعمیم داده نشود.
 
@@ -272,10 +271,10 @@ Migration ۱۳۹ نسبت به تعریف قبلی تابع refund در Migratio
 | مخزن | `hamidyaghobi70-beep/infinyx`؛ هیچ مخزن موازی برای RINOVYX ساخته نشود |
 | baseline | شاخه `main`، commit `3f22c5d04c765bb25bc2022ca0d6a71af4d10971` در زمان refresh |
 | کاندید کد V1 | PR #365، شاخه `integration/rinovyx-v1-staged-finance-20261222` |
-| SHA فعلی PR #365 پس از اصلاح آزمون و یکپارچه‌سازی triggerها | `f80e2122c874fc74737432e3994fbd278d770715` |
-| اندازه PR #365 در همان refresh | ۳۵۱ commit، ۱۰۸ فایل، ۶٬۴۷۲ اضافه و ۱٬۱۷۲ حذف |
+| SHA فعلی PR #365 پس از اعمال سیاست ۷٪ برای دسته‌های فعلی و آینده | `375cd9cf41cc390b9ab004020128bf9e43661785` |
+| اندازه PR #365 در همان refresh | ۳۵۲ commit، ۱۱۲ فایل، ۶٬۷۰۰ اضافه و ۱٬۱۸۱ حذف |
 | سند راهبری | PR #367، شاخه `docs/rinovyx-engineering-handoff-20261222` |
-| CI روی SHA فعلی | CI: queued؛ Core Engine v1: queued؛ Browser E2E: queued؛ check خارجی Workers Builds ناموفق است و علت/مالکیت آن هنوز روشن نیست؛ هیچ نتیجه سبزی برای این SHA تأیید نشده |
+| CI روی SHA فعلی | CI: queued؛ Core Engine v1: queued؛ Browser E2E: queued؛ Cloudflare Workers Builds: failure (Build ID `412d3fac-dd6e-40d9-9038-dfa13ed912e6`)؛ هیچ نتیجه سبزی برای این SHA تأیید نشده |
 | مجوزهای عملیاتی | Merge، deploy، release، migration تولیدی و عملیات مالی واقعی مجاز نیستند |
 
 **قانون SHA:** پیش از هر کار، head فعلی PR #365 و آخرین runهای همان SHA دوباره از GitHub خوانده شوند. اگر SHA تغییر کرده، تمام وضعیت CI قبلی stale است. SHA قدیمی این سند فقط سابقه است، نه مجوز یا baseline تست.
@@ -290,9 +289,9 @@ Migration ۱۳۹ نسبت به تعریف قبلی تابع refund در Migratio
 
 GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت کرده است. check از GitHub App رسمی `cloudflare-workers-and-pages` با نام سرویس `infinyx` و محیط `production` آمده؛ توضیح خود App می‌گوید پس از merge شدن PR، کد را به Cloudflare deploy می‌کند و مجوزهای App شامل `contents:write`، `deployments:write`، `pull_requests:write` و `administration:write` است. build مربوط به SHA فعلی ناموفق بوده است. این مدرک وجود اتصال App و سرویس را نشان می‌دهد، نه موفقیت deployment؛ تاریخچه deployment از اتصال GitHub در دسترس این ممیزی نبود. چون این وضعیت با فرض قبلی «Cloudflare راه‌اندازی نشده» مغایرت دارد، پیش از هر merge/release باید مالکیت حساب، سرویس `infinyx`، مقصد production و نیاز/عدم‌نیاز به این اتصال بررسی شود. هیچ تنظیمی تغییر نکرده و این PR مجوز قطع اتصال یا deployment نیست.
 
-### مغایرت سیاست مالی که باید پیش از پذیرش بسته شود
+### سیاست کمیسیون جاری — یکسان برای همه دسته‌ها
 
-در SHA فعلی PR #365، مهاجرت ۱۴۷ نسخه `rinovyx-flat-7-percent-eight-categories-v2` را با نرخ ۷۰۰ واحد پایه برای هر هشت دسته ثبت می‌کند و تست مهاجرت نیز همین مقدار ثابت را الزام می‌کند. در گفت‌وگوهای بعدی، جهت بازبینی نرخ‌های دسته‌ای مطرح شده است؛ بنابراین سند/کد flat-7 فعلی را بدون تطبیق با آخرین تصمیم بنیان‌گذار، نرخ نهایی و مجاز اجرا تلقی نکنید. **۷٪ بیعانه خریدار به‌تنهایی اثبات نمی‌کند که کمیسیون نهایی همه دسته‌ها نیز باید ۷٪ باشد.** تا قفل‌شدن جدول نرخ و رابطه دقیق آن با مبلغ بیعانه، migration ۱۴۷ و قرارداد فروشنده مانع پذیرش مالی هستند؛ migration forward-only را حذف یا بازنویسی نکنید و اصلاح را فقط با نسخه/مهاجرت آینده و تست سازگار طراحی کنید.
+تصمیم قطعی بنیان‌گذار: کمیسیون تمام دسته‌های فعلی و هر دسته‌ای که در آینده به RINOVYX افزوده شود، دقیقاً ۷٪ (۷۰۰ واحد پایه) است؛ هیچ استثنا یا نرخ دسته‌ای مجاز نیست. نسخه جاری قرارداد فروشنده `rinovyx-flat-7-percent-universal-categories-v3` است. Migration 148 نرخ پیش‌فرض ۷۰۰ را ثبت می‌کند، درج نرخ جدید غیر از ۷۰۰ را در جدول سیاست رد می‌کند و snapshot نرخ هر قلم سفارش را با ردیف سیاست immutable تطبیق می‌دهد. Migrationهای قبلی و نرخ‌های غیر۷٪ صرفاً تاریخچه‌اند و نباید بازنویسی شوند. اضافه‌کردن دسته در آینده همچنان نیازمند گسترش کنترل‌شده taxonomy و درج ردیف ۷۰۰ است.
 
 ### نقشه راه واحد؛ هر مورد فقط یک بار پیگیری شود
 
@@ -300,7 +299,7 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 |---:|---|---|---|
 | ۰ | تثبیت baseline | SHA دقیق main/#365، فهرست workflow و نتایج هر job | نیازمند refresh در شروع نشست |
 | ۱ | ممیزی هم‌پوشانی کد | ماتریس قابلیت ← مالک Core/API/UI/DB/test و فایل‌های تکراری | باز |
-| ۲ | مهاجرت‌ها ۱۲۷ تا ۱۴۷ | جدول تغییر schema/function/privilege، وابستگی، forward-only و upgrade test | باز؛ حذف یا squash ممنوع |
+| ۲ | مهاجرت‌ها ۱۲۷ تا ۱۴۸ | جدول تغییر schema/function/privilege، وابستگی، forward-only و upgrade test | باز؛ حذف یا squash ممنوع |
 | ۳ | سفارش و بیعانه | state machine واحد از intent تا deposit_verified و فعال‌شدن دسترسی دو طرف | باز تا اثبات E2E |
 | ۴ | تماس و حریم خصوصی | تست عدم افشا پیش از بیعانه و افشای order-scoped پس از تأیید | باز تا اثبات API + DB + browser |
 | ۵ | تحویل و اختلاف | clock قطعی ۷۲ ساعت، تمدید دوطرفه، اعلام تحویل و پنجره مستقل دو ساعته | باز؛ اسکن breach خاموش بماند |

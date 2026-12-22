@@ -32,7 +32,7 @@ Open implementation/founder-decision blockers: [Issue #338 — 2-hour delivery o
 
 - Launch objective: the ten-store pilot (`مسیر ۱۰ فروشگاه`) with small, home-based and online sellers.
 - Seller panel, store creation and basic storefront are free in V1; there is no mandatory seller subscription or paid plan in V1. Marketplace revenue is a flat **7% commission**.
-- Exactly eight top-level product categories are enabled; all use the same 7% rate.
+- Exactly eight top-level product categories are enabled in V1. Every current and future category uses exactly 7%; migration 148 enforces the rate for all newly inserted category-policy rows.
 - Buyer pays a 7% refundable deposit when initiating purchase. It remains a liability until successful completion; after success it settles the seller's 7% commission. The remaining 93% is paid directly to the seller.
 - Seller delivery notice starts a **2-hour buyer confirmation/objection window**. A seller notice alone is not proof of successful delivery. A timely objection pauses deposit release. Statutory consumer rights remain separate.
 - Only one assistant is active in V1: Rina, the product-marketing assistant. Separate buyer and seller assistants are deferred beyond V1.
