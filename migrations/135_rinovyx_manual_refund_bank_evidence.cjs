@@ -252,10 +252,10 @@ exports.up = pgm => pgm.sql(`
        OR p_object_key !~ ('^refund-evidence/'||p_evidence_review_id::text||'/[a-f0-9]{64}$')
        OR p_content_type NOT IN ('application/pdf','image/jpeg','image/png','image/webp')
        OR p_size_bytes NOT BETWEEN 12 AND 5242880 OR p_sha256 !~ '^[a-f0-9]{64}$'
-       OR p_bank_transaction_id !~ '^[A-Za-z0-9._:-]{4,128}
+       OR p_bank_transaction_id !~ '^[A-Za-z0-9._:-]{4,128}$'
        OR p_bank_settled_at IS NULL OR p_bank_settled_at > clock_timestamp()+interval '5 minutes'
        OR p_beneficiary_account_ref !~ '^(masked|bankref):[A-Za-z0-9._-]{4,96}$'
-       OR p_transfer_reference !~ '^[A-Za-z0-9._:-]{4,128}
+       OR p_transfer_reference !~ '^[A-Za-z0-9._:-]{4,128}$'
        OR p_amount_minor_units IS NULL OR p_amount_minor_units < 1
        OR p_currency_code !~ '^[A-Z]{3}$'
        OR p_review_reason IS NULL OR length(btrim(p_review_reason)) NOT BETWEEN 8 AND 500
