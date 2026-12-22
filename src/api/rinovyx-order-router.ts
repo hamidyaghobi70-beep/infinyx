@@ -39,6 +39,7 @@ interface OrderRow {
   readonly payable_total_minor_units?: string | null;
   readonly notes: string | null;
   readonly confirmed_at: Date | string | null;
+  readonly seller_delivery_due_at?: Date | string | null;
   readonly fulfilled_at: Date | string | null;
   readonly buyer_received_at?: Date | string | null;
   readonly payment_receipt_recorded?: boolean;
@@ -91,8 +92,8 @@ function iso(value: Date | string | null): string | null {
 }
 function serialize(row: OrderRow) {
   const confirmedAt = iso(row.confirmed_at);
-  const sellerDeliveryDueAt = row.order_origin === "storefront" && confirmedAt !== null
-    ? new Date(Date.parse(confirmedAt) + 72 * 60 * 60 * 1000).toISOString()
+  const sellerDeliveryDueAt = row.order_origin === "storefront" && row.status !== "cancelled"
+    ? iso(row.seller_delivery_due_at ?? null)
     : null;
   return {
     orderId: row.order_id, customerId: row.customer_id, status: row.status, fulfillmentStatus: row.fulfillment_status, orderOrigin: row.order_origin ?? null,
