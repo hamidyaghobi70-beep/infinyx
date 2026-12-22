@@ -89,6 +89,8 @@ async function withPlatformTransaction<T>(
       response.status(404).json({ error: "platform_resource_not_found" });
     } else if (code === "22023") {
       response.status(400).json({ error: "invalid_platform_finance_request" });
+    } else if (code === "23505") {
+      response.status(409).json({ error: "platform_finance_conflict" });
     } else {
       response.status(503).json({ error: "platform_finance_unavailable" });
     }
