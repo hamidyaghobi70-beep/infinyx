@@ -83,8 +83,10 @@ describe("RINOVYX delivery deadline worker", () => {
     await worker.initialize?.({} as never);
     await worker.start?.({} as never);
     expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[0]?.[0]).toContain("CASE WHEN $1::boolean THEN");
+    expect(query.mock.calls[0]?.[1]).toEqual([false]);
     expect(query.mock.calls[1]?.[0]).toContain("rinovyx_auto_confirm_expired_delivery_windows");
-    expect(query.mock.calls.some(call => String(call[0]).includes("rinovyx_record_overdue_seller_deliveries"))).toBe(false);
+    expect(query.mock.calls[1]?.[0]).not.toContain("rinovyx_record_overdue_seller_deliveries");
     await worker.stop?.({} as never);
   });
 
