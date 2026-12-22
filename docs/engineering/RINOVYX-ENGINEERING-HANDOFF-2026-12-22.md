@@ -163,7 +163,7 @@ Head مورد بررسی: `ce86463a828cc633ca7af3f2e370d8c834ad78a1`.
 - آزمون واقعی DB برای دسته آینده: نرخ پیش‌فرض ۷۰۰ bps، رد نرخ ۷۰۱ bps و رد درج دسته جدید زیر policy قدیمی.
 
 موارد هنوز در انتظار:
-- Browser E2E Chromium و WebKit در حال اجرا هستند.
+- Browser E2E Chromium و WebKit هر دو روی همین SHA با نتیجه success تمام شده‌اند.
 - jobهای macOS در صف هستند؛ نتیجه exact-head آن‌ها هنوز ثبت نشده است.
 - check خارجی `Workers Builds: infinyx` از Cloudflare Workers and Pages روی همین SHA ناموفق است؛ Build ID: `f87d5aa1-2884-4dc8-b039-29004778536b`. جزئیات علت از GitHub در دسترس نیست و داشبورد Cloudflare قابل خواندن از اتصال فعلی نیست.
 
