@@ -1144,7 +1144,7 @@ try {
     await manager.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.equal(await manager.page.locator("#followup-list").getByRole("button").count(), 0);
     assert.equal(await manager.page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).count(), 1);
-    assert.equal(await manager.page.locator("#seller-assistant-send").isDisabled(), false);
+    assert.equal(await manager.page.locator("#seller-assistant").isHidden(), true);
     assert.equal(await manager.page.locator("#rina-chat-send").isDisabled(), false);
     assert.equal(await manager.page.locator("#sales-suggest-button").count(), 0);
     await manager.context.close();
@@ -1160,7 +1160,7 @@ try {
     await editor.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.equal(await editor.page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).count(), 1);
     assert.equal(await editor.page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).count(), 0);
-    assert.equal(await editor.page.locator("#seller-assistant-send").isDisabled(), false);
+    assert.equal(await editor.page.locator("#seller-assistant").isHidden(), true);
     assert.equal(await editor.page.locator("#rina-chat-send").isDisabled(), false);
     await editor.context.close();
 
@@ -1169,7 +1169,7 @@ try {
     ] } });
     await restricted.page.goto(origin);
     await restricted.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
-    assert.equal(await restricted.page.locator("#seller-assistant-send").isDisabled(), true);
+    assert.equal(await restricted.page.locator("#seller-assistant").isHidden(), true);
     assert.equal(await restricted.page.locator("#rina-chat-send").isDisabled(), true);
     await restricted.context.close();
   }
@@ -1298,16 +1298,9 @@ try {
     assert.equal(new URL(catalogueRequests[0].url).searchParams.get("limit"), "12");
     assert.equal(await page.locator("html").getAttribute("lang"), "fa");
     assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
-    await page.locator("#buyer-chat-input").fill("یک شمع معطر می‌خوام");
-    await page.locator("#buyer-chat-send").click();
-    await page.getByText("یک شمع دست‌ساز از فروشگاه آتلیه پیدا کردم.", { exact: true }).waitFor();
-    assert.equal(buyerRequests.length, 1);
-    assert.equal(buyerRequests[0].method, "POST");
-    assert.equal(buyerRequests[0].body.message, "یک شمع معطر می‌خوام");
-    assert.equal(await page.locator("#buyer-chat-products a.more").getAttribute("href"),
-      "https://atelier.rinovyx.test/products/" + productId, "buyer-assistant recommendations must use the configured marketplace domain");
-    assert.equal(Object.hasOwn(buyerRequests[0].body, "tenantId"), false,
-      "buyer assistant requests must not accept or send a tenant selector");
+    assert.equal(await page.locator("#buyer-assistant").isHidden(), true);
+    assert.equal(await page.locator('a[href="#buyer-assistant"]').count(), 0);
+    assert.equal(buyerRequests.length, 0, "buyer assistant is not exposed in V1");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       "marketplace must not overflow a narrow mobile viewport");
     assert.equal(await page.locator("#marketplace-products .product").count(), 6,
@@ -1380,23 +1373,18 @@ try {
       conversations.push({ url: request.url(), method: request.method(), body, headers: request.headers() });
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
         status: "completed",
-        reply: body.assistantRole === "seller"
-          ? "فقط پروفایل و کاتالوگ همین فروشگاه را می‌خوانم؛ برای تغییرات از پنل اقدام کن."
-          : "پیشنهاد بازاریابی آماده شد؛ این متن فقط پیش‌نویس است و چیزی منتشر نشده."
+        reply: "پیشنهاد بازاریابی آماده شد؛ این متن فقط پیش‌نویس است و چیزی منتشر نشده."
       }) });
     });
     await page.goto(origin);
     await page.locator("#workspace-select").selectOption("tenant-rinovyx-e2e");
     await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
-    await page.locator("#seller-assistant-input").fill("چه محصولاتی در فروشگاهم ثبت شده؟");
-    await page.locator("#seller-assistant-form button[type=submit]").click();
-    await page.getByText("فقط پروفایل و کاتالوگ همین فروشگاه را می‌خوانم؛ برای تغییرات از پنل اقدام کن.", { exact: true }).waitFor();
+    assert.equal(await page.locator("#seller-assistant").isHidden(), true);
     await page.locator("#rina-chat-input").fill("برای معرفی محصولم یک متن پیشنهاد بده");
     await page.locator("#rina-chat-form button[type=submit]").click();
     await page.getByText("پیشنهاد بازاریابی آماده شد؛ این متن فقط پیش‌نویس است و چیزی منتشر نشده.", { exact: true }).waitFor();
-    assert.equal(conversations.length, 2);
-    assert.equal(conversations[0].body.assistantRole, "seller");
-    assert.equal(conversations[1].body.assistantRole, undefined);
+    assert.equal(conversations.length, 1);
+    assert.equal(conversations[0].body.assistantRole, undefined);
     assert.ok(conversations.every(item => item.method === "POST" && item.headers["idempotency-key"]),
       "assistant conversations must use POST and an idempotency key");
     assert.ok(conversations.every(item => new URL(item.url).searchParams.get("tenantId") === "tenant-rinovyx-e2e"));
