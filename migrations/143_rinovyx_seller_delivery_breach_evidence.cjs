@@ -81,21 +81,29 @@ exports.up = pgm => pgm.sql(`
 
     FOR candidate IN
       SELECT orders.tenant_id, orders.order_id,
-             orders.confirmed_at + interval '72 hours' AS deadline_at
+             deposit.verified_at + interval '72 hours' AS deadline_at
         FROM public.orders orders
+        JOIN LATERAL (
+          SELECT event.occurred_at AS verified_at
+            FROM public.rinovyx_deposit_ledger_events event
+           WHERE event.tenant_id = orders.tenant_id
+             AND event.order_id = orders.order_id
+             AND event.event_type = 'deposit_verified'
+           ORDER BY event.occurred_at, event.event_id
+           LIMIT 1
+        ) deposit ON true
        WHERE orders.order_origin = 'storefront'
          AND orders.status IN ('confirmed', 'fulfilled')
          AND orders.cancelled_at IS NULL
-         AND orders.confirmed_at IS NOT NULL
-         AND orders.confirmed_at >= policy_effective_at
-         AND orders.confirmed_at + interval '72 hours' <= now_at
+         AND deposit.verified_at >= policy_effective_at
+         AND deposit.verified_at + interval '72 hours' <= now_at
          AND NOT EXISTS (
            SELECT 1
              FROM public.rinovyx_delivery_confirmation_events delivered
             WHERE delivered.tenant_id = orders.tenant_id
               AND delivered.order_id = orders.order_id
               AND delivered.event_type = 'seller_notice'
-              AND delivered.occurred_at <= orders.confirmed_at + interval '72 hours'
+              AND delivered.occurred_at <= deposit.verified_at + interval '72 hours'
          )
          AND NOT EXISTS (
            SELECT 1 FROM public.rinovyx_seller_delivery_breaches breach
