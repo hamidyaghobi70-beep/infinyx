@@ -40,5 +40,8 @@ describe("RINOVYX refund evidence reconciliation", () => {
     expect(router).toContain("reconcileUncertainRefundEvidence(");
     expect(router).toContain('outcome.kind !== "completed" && outcome.kind !== "already_completed"');
     expect(router).toContain("cleanupPending: !deleted");
+    expect(router).toContain("if (!storedEvidence)");
+    expect(router).toContain("expectedObjectKey");
+    expect(router).toContain("platform_refund_evidence_reconciliation_state(");
   });
 });
