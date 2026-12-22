@@ -123,7 +123,7 @@ export async function readRinovyxRefundEvidence(
   expectedSizeBytes: number,
   expectedSha256: string
 ): Promise<Buffer | null> {
-  if (!/^refund-evidence\\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\/[a-f0-9]{64}$/iu.test(objectKey) ||
+  if (!/^refund-evidence\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/[a-f0-9]{64}$/iu.test(objectKey) ||
       !Number.isSafeInteger(expectedSizeBytes) || expectedSizeBytes < 1 ||
       expectedSizeBytes > REFUND_EVIDENCE_MAX_BYTES ||
       !/^[a-f0-9]{64}$/u.test(expectedSha256)) return null;
