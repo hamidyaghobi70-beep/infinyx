@@ -1,14 +1,19 @@
-import { Router, type Request, type Response } from "express";
+import express, { Router, type Request, type Response } from "express";
 import type { Pool, PoolClient } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { authorizePlatformPermission, type PlatformPermission } from "../security/platform-authorization.js";
 import { isFreshPlatformFinanceMfa, validatePlatformFinanceMfaPolicy, type PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
+import { createHash } from "node:crypto";
+import { storeRinovyxRefundEvidence } from "../storage/rinovyx-refund-evidence-storage.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
 type PlatformFunctionResult = {
   readonly kind: string;
   readonly statementId?: string;
+  readonly evidenceReviewId?: string;
+  readonly confirmationId?: string;
+  readonly ledgerEventId?: string;
 };
 
 async function withPlatformTransaction<T>(
@@ -55,7 +60,8 @@ async function withPlatformTransaction<T>(
       return null;
     }
     if ((permission === "platform.finance.payment.verify" ||
-         permission === "platform.finance.payment.reject") &&
+         permission === "platform.finance.payment.reject" ||
+         permission === "platform.finance.refund.complete") &&
         !isFreshPlatformFinanceMfa(principal.mfaAssurance, mfaPolicy, now())) {
       await client.query("ROLLBACK");
       open = false;
@@ -97,6 +103,23 @@ function bodyObject(request: Request): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown>
     : null;
+}
+
+
+
+function stableRefundOperationId(...parts: readonly string[]): string {
+  const chars = createHash("sha256").update(parts.join("\\u0000"), "utf8").digest("hex").slice(0, 32).split("");
+  chars[12] = "5";
+  chars[16] = ((Number.parseInt(chars[16]!, 16) & 0x3) | 0x8).toString(16);
+  const value = chars.join("");
+  return `${value.slice(0,8)}-${value.slice(8,12)}-${value.slice(12,16)}-${value.slice(16,20)}-${value.slice(20)}`;
+}
+
+function headerValue(request: Request, name: string, maxLength: number, pattern: RegExp): string | null {
+  const value = request.get(name);
+  if (typeof value !== "string" || value.length < 1 || value.length > maxLength ||
+      !pattern.test(value) || /[\x00-\x1F\x7F-\x9F]/u.test(value)) return null;
+  return value;
 }
 
 function paymentId(request: Request, response: Response): string | null {
@@ -371,6 +394,189 @@ export function createPlatformFinanceRouter(
       }
     });
   });
+
+
+
+  router.post("/finance/refunds/:orderId/beneficiary", (request: Request, response: Response): void => {
+    const orderId = request.params.orderId;
+    const body = bodyObject(request);
+    if (typeof orderId !== "string" || !UUID.test(orderId) || !body ||
+        Object.keys(body).sort().join(",") !== [
+          "beneficiaryAccountRef", "buyerConfirmationRef", "confirmationMethod",
+          "confirmationReason", "idempotencyKey", "refundReference", "tenantId"
+        ].sort().join(",")) {
+      response.status(400).json({ error: "invalid_refund_beneficiary_confirmation" });
+      return;
+    }
+    const tenantId = typeof body.tenantId === "string" && /^[A-Za-z0-9._:-]{1,128}$/u.test(body.tenantId)
+      ? body.tenantId : null;
+    const refundReference = typeof body.refundReference === "string" && /^[A-Za-z0-9._:-]{4,96}$/u.test(body.refundReference)
+      ? body.refundReference : null;
+    const beneficiaryAccountRef = typeof body.beneficiaryAccountRef === "string" &&
+      /^(?:masked|bankref):[A-Za-z0-9._-]{4,96}$/u.test(body.beneficiaryAccountRef) ? body.beneficiaryAccountRef : null;
+    const confirmationMethod = ["authenticated_portal", "verified_support_call", "verified_email"].includes(String(body.confirmationMethod))
+      ? String(body.confirmationMethod) : null;
+    const buyerConfirmationRef = typeof body.buyerConfirmationRef === "string" &&
+      /^[A-Za-z0-9._:-]{32,128}$/u.test(body.buyerConfirmationRef) ? body.buyerConfirmationRef : null;
+    const confirmationReason = typeof body.confirmationReason === "string" &&
+      body.confirmationReason.trim().length >= 8 && body.confirmationReason.length <= 500 &&
+      !/[\x00-\x1F\x7F-\x9F]/u.test(body.confirmationReason)
+      ? body.confirmationReason.trim() : null;
+    const idempotencyKey = typeof body.idempotencyKey === "string" &&
+      /^[A-Za-z0-9._:-]{32,128}$/u.test(body.idempotencyKey) ? body.idempotencyKey : null;
+    if (!tenantId || !refundReference || !beneficiaryAccountRef || !confirmationMethod ||
+        !buyerConfirmationRef || !confirmationReason || !idempotencyKey) {
+      response.status(400).json({ error: "invalid_refund_beneficiary_confirmation_fields" });
+      return;
+    }
+
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.refund.complete",
+      async client => {
+        const result = await client.query<{ result: PlatformFunctionResult }>(
+          `SELECT public.platform_record_manual_refund_beneficiary(
+             $1::uuid, $2::uuid, $3::text, $4::uuid, $5::text,
+             $6::text, $7::text, $8::text, $9::text, $10::text
+           ) AS result`,
+          [
+            getAuthenticatedPrincipal(request)!.userId, stableRefundOperationId("beneficiary", tenantId, orderId, refundReference, idempotencyKey), tenantId, orderId,
+            refundReference, beneficiaryAccountRef, confirmationMethod,
+            buyerConfirmationRef, confirmationReason, idempotencyKey
+          ]
+        );
+        return result.rows[0]?.result ?? { kind: "not_found" };
+      },
+      mfaPolicy,
+      now
+    ).then(result => {
+      if (result === null) return;
+      if (result.kind === "not_found") {
+        response.status(404).json({ error: "refund_not_found" });
+      } else if (result.kind === "refund_not_pending") {
+        response.status(409).json({ error: "refund_not_pending" });
+      } else if (result.kind === "confirmed" || result.kind === "already_confirmed") {
+        response.status(result.kind === "already_confirmed" ? 200 : 201).json({
+          confirmed: true,
+          idempotent: result.kind === "already_confirmed",
+          confirmationId: result.confirmationId
+        });
+      } else {
+        response.status(409).json({ error: "refund_beneficiary_not_confirmable" });
+      }
+    });
+  });
+
+  router.post(
+    "/finance/refunds/:orderId/complete",
+    (request: Request, response: Response, next): void => {
+      if (!getAuthenticatedPrincipal(request)) {
+        response.status(401).json({ error: "unauthorized" });
+        return;
+      }
+      next();
+    },
+    express.raw({
+      type: ["application/pdf", "image/jpeg", "image/png", "image/webp"],
+      limit: "5mb",
+      inflate: false
+    }),
+    (request: Request, response: Response): void => {
+      const orderId = request.params.orderId;
+      if (typeof orderId !== "string" || !UUID.test(orderId)) {
+        response.status(400).json({ error: "invalid_order_id" });
+        return;
+      }
+      if (!Buffer.isBuffer(request.body)) {
+        response.status(400).json({ error: "refund_bank_evidence_required" });
+        return;
+      }
+      const refundReference = headerValue(request, "x-rinovyx-refund-reference", 96, /^[A-Za-z0-9._:-]{4,96}$/u);
+      const bankTransactionId = headerValue(request, "x-rinovyx-bank-transaction-id", 128, /^[A-Za-z0-9._:-]{4,128}$/u);
+      const bankSettledAt = headerValue(request, "x-rinovyx-bank-settled-at", 40, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/u);
+      const beneficiaryAccountRef = headerValue(request, "x-rinovyx-beneficiary-account-ref", 128, /^(?:masked|bankref):[A-Za-z0-9._-]{4,96}$/u);
+      const transferReference = headerValue(request, "x-rinovyx-transfer-reference", 128, /^[A-Za-z0-9._:-]{4,128}$/u);
+      const reviewReason = headerValue(request, "x-rinovyx-review-reason", 500, /^[^\x00-\x1F\x7F-\x9F]{8,500}$/u);
+      const idempotencyKey = headerValue(request, "idempotency-key", 128, /^[A-Za-z0-9._:-]{32,128}$/u);
+      const amount = headerValue(request, "x-rinovyx-refund-amount-minor-units", 19, /^[1-9][0-9]{0,18}$/u);
+      const currency = headerValue(request, "x-rinovyx-currency-code", 3, /^[A-Z]{3}$/u);
+      const tenantId = headerValue(request, "x-rinovyx-tenant-id", 128, /^[A-Za-z0-9._:-]{1,128}$/u);
+      const settledDate = bankSettledAt ? new Date(bankSettledAt) : null;
+      let amountValid = false;
+      try {
+        amountValid = amount !== null && BigInt(amount) <= 9223372036854775807n;
+      } catch { amountValid = false; }
+      if (!refundReference || !bankTransactionId || !bankSettledAt || !settledDate ||
+          !Number.isFinite(settledDate.getTime()) || settledDate.getTime() > now().getTime() + 300_000 ||
+          !beneficiaryAccountRef || !transferReference || !reviewReason || !idempotencyKey ||
+          !amountValid || !currency || !tenantId) {
+        response.status(400).json({ error: "invalid_refund_bank_evidence_metadata" });
+        return;
+      }
+      const contentType = request.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+      if (!contentType || !["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(contentType)) {
+        response.status(415).json({ error: "unsupported_refund_evidence_type" });
+        return;
+      }
+
+      const evidenceReviewId = stableRefundOperationId("evidence", tenantId, orderId, refundReference, idempotencyKey);
+      void (async () => {
+        // Authorize and require fresh MFA before storing any evidence bytes.
+        const authorized = await withPlatformTransaction(
+          pool, request, response, "platform.finance.refund.complete",
+          async () => true, mfaPolicy, now
+        );
+        if (authorized !== true) return;
+
+        const stored = await storeRinovyxRefundEvidence(evidenceReviewId, request.body as Buffer, contentType);
+        if (!stored) {
+          response.status(503).json({ error: "private_refund_evidence_storage_unavailable" });
+          return;
+        }
+
+        const result = await withPlatformTransaction(
+          pool, request, response, "platform.finance.refund.complete",
+          async client => {
+            const dbResult = await client.query<{ result: PlatformFunctionResult }>(
+              `SELECT public.platform_complete_manual_refund(
+                 $1::uuid, $2::uuid, $3::text, $4::uuid, $5::text, $6::text,
+                 $7::text, $8::integer, $9::text, $10::text, $11::timestamptz,
+                 $12::text, $13::text, $14::bigint, $15::text, $16::text, $17::text
+               ) AS result`,
+              [
+                getAuthenticatedPrincipal(request)!.userId, evidenceReviewId,
+                tenantId, orderId, refundReference,
+                stored.objectKey, stored.contentType, stored.sizeBytes, stored.sha256,
+                bankTransactionId, settledDate, beneficiaryAccountRef, transferReference,
+                amount, currency, reviewReason, idempotencyKey
+              ]
+            );
+            return dbResult.rows[0]?.result ?? { kind: "not_found" };
+          },
+          mfaPolicy,
+          now
+        );
+        if (result === null) return;
+        if (result.kind === "not_found") {
+          response.status(404).json({ error: "refund_not_found" });
+        } else if (result.kind === "refund_not_eligible" ||
+                   result.kind === "refund_not_pending" ||
+                   result.kind === "refund_beneficiary_unconfirmed") {
+          response.status(409).json({ error: result.kind });
+        } else if (result.kind === "completed" || result.kind === "already_completed") {
+          response.status(result.kind === "already_completed" ? 200 : 201).json({
+            completed: true,
+            idempotent: result.kind === "already_completed",
+            evidenceReviewId: result.evidenceReviewId ?? evidenceReviewId,
+            ledgerEventId: result.ledgerEventId
+          });
+        } else {
+          response.status(409).json({ error: "refund_not_completable" });
+        }
+      })().catch(() => {
+        if (!response.headersSent) response.status(503).json({ error: "platform_finance_unavailable" });
+      });
+    }
+  );
 
   return router;
 }
