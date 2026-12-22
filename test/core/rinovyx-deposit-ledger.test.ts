@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   reduceRinovyxDepositLedger,
   RinovyxDepositLedgerError,
+  reduceRinovyxImmediateDepositLedger,
+  RinovyxImmediateDepositError,
   type RinovyxDepositLedgerEvent
 } from "../../src/core/rinovyx-deposit-ledger.js";
 
@@ -144,5 +146,79 @@ describe("RINOVYX append-only deposit ledger reducer", () => {
     expect(() => reduceRinovyxDepositLedger("o1", [
       { type: "order_delivered", eventId: "e1", idempotencyKey: "i1", orderId: "o1", occurredAt: "2026-12-20T11:00:00.000Z" }
     ])).toThrow(RinovyxDepositLedgerError);
+  });
+});
+
+
+describe("RINOVYX V1 immediate buyer-deposit ledger", () => {
+  const verified = {
+    type: "deposit_verified" as const,
+    eventId: "v7-e1", idempotencyKey: "v7-i1",
+    orderId: "v7-order", amountMinorUnits: "7000",
+    occurredAt: "2026-12-23T10:00:00.000Z"
+  };
+
+  it("recognizes the deposit as RINOVYX revenue immediately after manual verification", () => {
+    const state = reduceRinovyxImmediateDepositLedger("v7-order", [verified]);
+    expect(state.verifiedDepositMinorUnits).toBe("7000");
+    expect(state.revenueRecognizedMinorUnits).toBe("7000");
+    expect(state.depositVerifiedAt).toBe(verified.occurredAt);
+    expect(state.sellerReturnConfirmedAt).toBeNull();
+    expect(state.refundCompletedMinorUnits).toBe("0");
+  });
+
+  it("does not require delivery or a buyer two-hour acceptance event", () => {
+    const state = reduceRinovyxImmediateDepositLedger("v7-order", [verified]);
+    expect(state.revenueRecognizedMinorUnits).toBe("7000");
+    expect(state.lastEventId).toBe("v7-e1");
+  });
+
+  it("requires seller confirmation before refund and refunds the full deposit once", () => {
+    const returned = {
+      type: "seller_return_confirmed" as const,
+      eventId: "v7-e2", idempotencyKey: "v7-i2",
+      orderId: "v7-order", occurredAt: "2026-12-23T11:00:00.000Z"
+    };
+    const initiated = {
+      type: "refund_initiated" as const,
+      eventId: "v7-e3", idempotencyKey: "v7-i3",
+      orderId: "v7-order", amountMinorUnits: "7000",
+      refundReference: "refund-v7-1", occurredAt: "2026-12-23T11:05:00.000Z"
+    };
+    const completed = {
+      type: "refund_completed" as const,
+      eventId: "v7-e4", idempotencyKey: "v7-i4",
+      orderId: "v7-order", amountMinorUnits: "7000",
+      refundReference: "refund-v7-1", occurredAt: "2026-12-23T11:10:00.000Z"
+    };
+
+    expect(() => reduceRinovyxImmediateDepositLedger("v7-order", [verified, initiated]))
+      .toThrow(new RinovyxImmediateDepositError("seller_return_confirmation_required"));
+
+    const state = reduceRinovyxImmediateDepositLedger("v7-order", [verified, returned, initiated, completed]);
+    expect(state.sellerReturnConfirmedAt).toBe(returned.occurredAt);
+    expect(state.refundInitiatedMinorUnits).toBe("7000");
+    expect(state.refundCompletedMinorUnits).toBe("7000");
+    expect(state.revenueRecognizedMinorUnits).toBe("0");
+  });
+
+  it("rejects partial refunds and duplicate return confirmations", () => {
+    const returned = {
+      type: "seller_return_confirmed" as const,
+      eventId: "v7-e2", idempotencyKey: "v7-i2",
+      orderId: "v7-order", occurredAt: "2026-12-23T11:00:00.000Z"
+    };
+    const partial = {
+      type: "refund_initiated" as const,
+      eventId: "v7-e3", idempotencyKey: "v7-i3",
+      orderId: "v7-order", amountMinorUnits: "3500",
+      refundReference: "refund-v7-2", occurredAt: "2026-12-23T11:05:00.000Z"
+    };
+    expect(() => reduceRinovyxImmediateDepositLedger("v7-order", [verified, returned, partial]))
+      .toThrow(new RinovyxImmediateDepositError("refund_amount_mismatch"));
+    expect(() => reduceRinovyxImmediateDepositLedger("v7-order", [
+      verified, returned,
+      { ...returned, eventId: "v7-e3", idempotencyKey: "v7-i3" }
+    ])).toThrow(new RinovyxImmediateDepositError("seller_return_already_confirmed"));
   });
 });
