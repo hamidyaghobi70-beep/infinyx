@@ -6,7 +6,6 @@ import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-rou
 import { createRinovyxPublicStorefrontRouter } from "./rinovyx-public-storefront-router.js";
 import { createRinovyxBuyerAssistantRouter } from "./rinovyx-buyer-assistant-router.js";
 import type { RinovyxRinaLanguageProvider } from "../core/rinovyx-rina-conversation-runtime.js";
-import { createRinovyxBuyerOrderCaseRouter } from "./rinovyx-buyer-order-case-router.js";
 import { createRinovyxPublicAgenticApi } from "./rinovyx-public-agentic-api-router.js";
 import { createRinovyxAgenticApiKeyManagementRouter } from "./rinovyx-agentic-api-key-management-router.js";
 import type { RinovyxSellerStoreCapabilityPort } from "../core/rinovyx-seller-store-capability.js";
@@ -78,7 +77,6 @@ export async function createRinovyxAuthenticatedApiApp(
     )
   }));
   publicRouter.use(createRinovyxBuyerAssistantRouter(options.pool, options.buyerAssistantProvider, buyerAssistantRateLimitStore));
-  publicRouter.use(createRinovyxBuyerOrderCaseRouter(options.pool));
   const agenticPublicApi = options.publicAgenticApiEnabled === true
     ? createRinovyxPublicAgenticApi(options.pool, options.rateLimitHashKey)
     : undefined;
