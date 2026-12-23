@@ -660,7 +660,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       ...(body === undefined ? {} : { body:JSON.stringify(body) }) });
     const payload = await response.json().catch(() => ({}));
     if (response.status === 401) { signedOut(); throw new Error("session_required"); }
-    if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "request_failed");
+    if (!response.ok) throw Object.assign(new Error(typeof payload.error === "string" ? payload.error : "request_failed"), { payload });
     return payload;
   }
   function readSellerReferralCookie() {
@@ -1077,8 +1077,12 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           setFormStatus("order-status",deadline&&!Number.isNaN(deadline.getTime())?"اعلام تحویل ثبت شد؛ مهلت پاسخ خریدار تا "+deadline.toLocaleString("fa-IR")+" است.":"اعلام تحویل ثبت شد؛ مهلت پاسخ خریدار دو ساعت است.","success");
         }catch(error){
           if(error&&error.message==="delivery_notice_already_recorded"){
-            try{await loadDashboard(selectedTenantId);setFormStatus("order-status","اعلام تحویل قبلاً ثبت شده؛ وضعیت سفارش به‌روز شد.","success");}
-            catch{setFormStatus("order-status","اعلام تحویل قبلاً ثبت شده است؛ برای دیدن آخرین وضعیت، سفارش‌ها را تازه‌سازی کنید.","success");}
+            try{await loadDashboard(selectedTenantId);}catch{}
+            const replayPayload=error&&error.payload&&typeof error.payload==="object"?error.payload:{};
+            const replayDeadline=typeof replayPayload.deadlineAt==="string"?new Date(replayPayload.deadlineAt):null;
+            setFormStatus("order-status",replayDeadline&&!Number.isNaN(replayDeadline.getTime())
+              ?"اعلام تحویل قبلاً ثبت شده؛ مهلت پاسخ خریدار تا "+replayDeadline.toLocaleString("fa-IR")+" است."
+              :"اعلام تحویل قبلاً ثبت شده است؛ وضعیت سفارش به‌روز شد.","success");
             return;
           }
           setFormStatus("order-status","ثبت اعلام تحویل انجام نشد؛ وضعیت سفارش و دسترسی را بررسی کنید.","error");
