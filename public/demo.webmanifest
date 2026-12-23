@@ -1,8 +1,8 @@
 {
   "id": "/demo",
-  "name": "RINOVYX | Private Demo",
+  "name": "RINOVYX | Interactive Test",
   "short_name": "RINOVYX",
-  "description": "نسخه آزمایشی خصوصی پنل RINOVYX",
+  "description": "محیط تعاملی آزمایش رابط RINOVYX",
   "lang": "fa",
   "dir": "rtl",
   "start_url": "/demo",
@@ -12,12 +12,6 @@
   "background_color": "#090c14",
   "theme_color": "#090c14",
   "icons": [
-    {
-      "src": "/demo-apple-touch-icon.png",
-      "sizes": "180x180",
-      "type": "image/png",
-      "purpose": "any"
-    },
     {
       "src": "/demo-icon.svg",
       "sizes": "any",
