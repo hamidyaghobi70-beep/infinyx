@@ -258,19 +258,19 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('function activateDeliveryToken(token)');
     expect(response.text).toContain('activateDeliveryToken(result.data.deliveryConfirmationToken)');
     expect(response.text).toContain('کدی را که هنگام ثبت سفارش دریافت کردی دوباره وارد کن');
-    expect(response.text).toContain("بیعانه ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست.");
-    expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید.");
-    expect(response.text).toContain("خریدار از زمان ثبت معتبر آن ۲ ساعت فرصت دارد دریافت را تأیید یا اعتراض ثبت کند.");
-    expect(response.text).toContain("حقوق قانونی انصراف، مرجوعی، ضمانت و حمایت مصرف‌کننده را از بین نمی‌برد.");
+    expect(response.text).toContain("بیعانه خرید برابر ۷٪ مبلغ کالاهاست.");
+    expect(response.text).toContain("فروشنده ۹۳٪ باقیمانده مبلغ کالا را مستقیماً از خریدار دریافت می‌کند.");
+    expect(response.text).toContain("پس از ثبت معتبر اعلام تحویل، خریدار دو ساعت فرصت دارد دریافت را تأیید کند یا اعتراض ثبت کند.");
+    expect(response.text).toContain("پایان این مهلت به‌تنهایی اثبات تحویل یا اسقاط حقوق قانونی خریدار نیست.");
     expect(response.text).toContain("استرداد احتمالی بیعانه فقط در صورت احراز مبنای معتبر و از مسیر برگشت حسابداری مجاز انجام می‌شود.");
 
     expect(response.text).toContain("کل بیعانه درآمد رینوویکس محسوب می‌شود؛ این مبلغ وجه امانی یا طلب فروشنده نیست.");
     expect(response.text).not.toContain("کمیسیون فروشنده");
     expect(response.text).not.toContain("بیعانه قابل‌استرداد");
-    expect(response.text).toContain("این قاعده عملیاتی به معنی رضایت خریدار یا اثبات دریافت کالا نیست");
+    expect(response.text).toContain("این وضعیت فقط عملیاتی است و به‌تنهایی اثبات تحویل یا رضایت خریدار نیست.");
     expect(response.text).not.toContain("این وضعیت جایگزین رضایت صریح خریدار نیست");
     expect(response.text).not.toContain("اگر فروشنده تا پایان مهلت ۷۲ ساعته کالا رو به دستت نرسونه، تخلفش ثبت می‌شه");
-    expect(response.text).toContain("بعد از تأیید دستی بیعانه توسط رینوویکس، اطلاعات تماس و نشانی لازم فقط برای خریدار و فروشنده همون سفارش نمایش داده می‌شه");
+    expect(response.text).toContain("اطلاعات تماس و نشانی دقیق فقط در چارچوب سفارش و برای طرفین همان سفارش نمایش داده می‌شود.");
     expect(response.text).not.toContain("تمدید مهلت فقط پس از ثبت سفارش و با توافق ثبت‌شده هر دو طرف امکان‌پذیر است");
     expect(response.text).toContain("تا پیش از تأیید بیعانه شماره تماس و نشانی دقیق طرفین مخفی می‌ماند");
     expect(response.text).not.toContain("نرخ ثابت رینوویکس: ۷٪.");
