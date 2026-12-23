@@ -75,6 +75,21 @@ describe("Rina dual-track prospect discovery", () => {
     });
     expect(results.map(item => item.status)).toEqual(["no_sources", "no_sources"]);
     expect(discover).not.toHaveBeenCalled();
+
+    const expired = await discoverRinovyxRinaProspects({
+      adapters: [{
+        source: "instagram", enabled: true,
+        authorization: {
+          businessUseApproved: true, approvalReference: "EXPIRED-APPROVAL",
+          expiresAt: "2026-12-22T00:00:00.000Z"
+        },
+        supportedModes: ["related_pages", "buyer_intent"], maxResults: 10, discover
+      }],
+      query: "کیف", category: "apparel_bags_shoes",
+      now: new Date("2026-12-23T11:00:00.000Z")
+    });
+    expect(expired.map(item => item.status)).toEqual(["no_sources", "no_sources"]);
+    expect(discover).not.toHaveBeenCalled();
   });
 
   it("does not call an adapter for discovery modes it does not support", async () => {
