@@ -1000,7 +1000,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
            (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id)
          VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid),
                 ($5::uuid, $6, $7, 'store', 'seller_social', $4::uuid)`,
-        [linkA, tenantA, linkCodeA, adminUserId, linkB, tenantB, linkCodeB]
+        [linkA, attributionTenantA, linkCodeA, adminUserId, linkB, attributionTenantB, linkCodeB]
       );
       await adminPool.query(
         `INSERT INTO rinovyx_storefront_attribution_touches
