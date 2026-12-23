@@ -52,6 +52,7 @@ Every platform adapter must declare source, enabled/authorized state, supported 
 - Seller API: `GET /marketing/agent/leads` and `POST /marketing/agent/leads/:leadId/review`. Approval records seller review only; it does not authorize outreach, publish content or contact anyone.
 - Seller-facing lead queue routes are now mounted in the marketing-agent router with authenticated-principal checks, tenant membership/RLS enforcement through the durable queue, bounded list limits, UUID validation and explicit approve/reject decisions.
 - Dual-track prospect orchestration is implemented in `src/core/rinovyx-rina-prospect-discovery.ts`: it runs `related_pages` and `buyer_intent` as separate bounded tracks, isolates connector failures, filters source identity and business-use permission, applies explainable scoring, and reports `no_sources` rather than claiming a search occurred.
+- Worker-facing pipeline `src/core/rinovyx-rina-prospect-pipeline.ts` now connects both tracks to the existing durable seller queue through an authenticated seller scope; it persists only candidates eligible for review and does not expose an unauthenticated ingestion endpoint.
 - Unit coverage for both tracks and API coverage for the seller review queue have been added.
 - Campaign performance reporting already exists for registered campaigns and recorded orders, but it does not yet prove that a lead discovered by Rina caused a specific order.
 
