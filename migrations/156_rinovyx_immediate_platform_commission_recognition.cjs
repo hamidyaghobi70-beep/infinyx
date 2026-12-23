@@ -351,7 +351,7 @@ BEGIN
     NEW.tenant_id, NEW.order_id, NEW.event_id, 'commission_settlement',
     snapshot_row.currency_code, snapshot_row.commission_policy_version,
     '2100', 'Buyer deposit liability', 'liability',
-    '4100', 'Seller commission revenue', 'revenue',
+    '4100', 'RINOVYX platform commission revenue', 'revenue',
     NEW.amount_minor_units, NULL
   );
 
