@@ -743,7 +743,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         return;
       }
       delete deliveryResponseKeys[action];
-      var labels={buyer_confirmed:"دریافت سفارش با موفقیت تأیید شد.",objection_open:"اعتراض ثبت شد و بررسی سفارش در جریان است.",late_objection:"اعتراض دیرهنگام ثبت و برای بررسی نگهداری شد.",auto_confirmed:"مهلت پاسخ پایان یافته است و بیعانه طبق قاعده دوساعته بابت کمیسیون رینوویکس منظور شده است؛ این ثبت خودکار به معنی رضایت یا اثبات دریافت کالا نیست. اگر اعتراضی داری، آن را ثبت کن."};
+      var labels={buyer_confirmed:"دریافت سفارش با موفقیت تأیید شد.",objection_open:"اعتراض ثبت شد و بررسی سفارش در جریان است.",late_objection:"اعتراض دیرهنگام ثبت و برای بررسی نگهداری شد.",auto_confirmed:"مهلت دو ساعته پاسخ به اعلام تحویل پایان یافته است؛ این وضعیت فقط عملیاتی است و به‌تنهایی اثبات تحویل یا رضایت خریدار نیست. بیعانه پس از تأیید دستی دریافت، درآمد رینوویکس شده است. اگر اعتراضی داری، آن را ثبت کن."};
       deliveryResponseMessage.textContent=labels[result.data.status]||"پاسخ ثبت شد: "+result.data.status;
       if(result.data.status==="buyer_confirmed"||result.data.status==="objection_open"||result.data.status==="late_objection"){
         document.getElementById("delivery-confirm-action").disabled=true;
