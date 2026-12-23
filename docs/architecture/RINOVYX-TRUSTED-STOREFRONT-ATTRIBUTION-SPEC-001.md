@@ -43,19 +43,19 @@ A seller-owned attribution is valid only when all of the following are true:
 
 Input: exactly `{ referralCode }`. The server resolves the store slug from the validated request host.
 
-Output on success: `{ proof }` with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+Output on success: `{ proof }` with `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, and a `Set-Cookie` header for the opaque visitor key.
 
-The server validates the link and creates a short-lived proof row. It returns no tenant ID, campaign metadata, customer data, or link internals. Invalid link/store combinations return a generic not-attributable response. Apply a strict per-IP rate limit and avoid logging the raw proof or referral code.
+The server validates the link and creates the 30-minute proof plus an immutable 30-day tenant/link touch. The random visitor key is host-only, HttpOnly, SameSite=Lax, Secure on HTTPS, and scoped to `/api/public/storefront`; the raw value is returned only in the cookie header and is never exposed to JavaScript or stored in PostgreSQL. Only its SHA-256 digest is persisted. The endpoint returns no tenant ID, campaign metadata, customer data, or link internals. Invalid link/store combinations return a generic not-attributable response. Apply a strict per-IP rate limit and avoid logging the raw proof, visitor key, or referral code.
 
 ### Consume proof
 
-The storefront order-intent payload may include optional `attributionProof`. The API validates its shape and passes only its SHA-256 digest to the database function. The database consumes it atomically with the order intent. Idempotent replay of the same order-intent key returns the original order result and does not consume or reassign proof a second time.
+The storefront order-intent payload may include optional `attributionProof`. The API validates its shape and passes only its SHA-256 digest to the database function. Independently, the API reads the HttpOnly visitor cookie and passes only its SHA-256 digest to the continuity-aware writer. The database consumes a valid short proof atomically; if no valid short proof is present, it may use the latest same-tenant 30-day touch. Idempotent replay of the same order-intent key returns the original order result and does not consume or reassign proof a second time.
 
 If the proof is absent or invalid, the order may still be recorded with unknown provenance. No buyer-facing copy may promise seller contact handoff unless the order's trusted provenance actually qualifies.
 
 ## 4. Database invariants
 
-- Add a proof table with a unique proof digest, tenant/link foreign keys, `issued_at`, `expires_at`, and nullable `consumed_at` / `consumed_order_id`.
+- Keep the 30-minute proof table with a unique proof digest, tenant/link foreign keys, `issued_at`, `expires_at`, and nullable `consumed_at` / `consumed_order_id`; migration 160 adds a separate immutable 30-day touch table keyed by tenant and visitor digest.
 - Enforce tenant-scoped foreign keys and RLS for both proof and 30-day touch evidence. Revoke direct table access from PUBLIC and `infinyx_app`. A narrowly scoped SECURITY DEFINER issuance function writes the touch; the existing SECURITY DEFINER encrypted order writer invokes the SECURITY INVOKER attribution trigger within its trusted transaction.
 - The order wrapper sets transaction-local proof and visitor digests; the `BEFORE INSERT` trigger locks and consumes a valid 30-minute proof (`FOR UPDATE`) or, if absent/invalid, selects the latest same-tenant 30-day touch by visitor digest. The raw cookie value never reaches PostgreSQL.
 - Proof consumption, customer creation, provenance write, order creation, immutable snapshot, and idempotency record must commit or roll back together. The trigger updates customer provenance before the existing immutable order-provenance snapshot trigger runs.
