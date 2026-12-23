@@ -26,7 +26,7 @@ describe("RINOVYX OTP RLS authorization migration 154", () => {
     const sql = migrationSql();
     expect(sql).toContain("DROP POLICY IF EXISTS rinovyx_phone_otp_challenges_tenant_user_policy");
     expect(sql).toContain("DROP POLICY IF EXISTS rinovyx_phone_otp_events_tenant_user_read_policy");
-    expect((sql.match(/rinovyx_phone_otp_actor_is_active_owner_admin/g) ?? []).length).toBe(3);
+    expect((sql.match(/AND public\\.rinovyx_phone_otp_actor_is_active_owner_admin\\(/g) ?? []).length).toBe(3);
     expect(sql).not.toContain("EXISTS (SELECT 1 FROM public.tenant_memberships membership");
   });
 
