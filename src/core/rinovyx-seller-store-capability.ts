@@ -1,4 +1,4 @@
-import { RINOVYX_COMMISSION_POLICY_V9_VERSION } from "./rinovyx-commission-terms.js";
+import { RINOVYX_COMMISSION_POLICY_V10_VERSION } from "./rinovyx-commission-terms.js";
 import { randomUUID } from "node:crypto";
 import type { AuthenticatedPrincipal } from "./authenticated-principal.js";
 import type { CoreModule } from "./contracts.js";
@@ -306,7 +306,7 @@ export function createRinovyxSellerStoreCapability(): {
       if (!store.currency_code) return "currency_required" as const;
       const acceptances = await transaction.query<{ policy_version: string }>(
         "SELECT policy_version FROM rinovyx_store_commission_policy_acceptances WHERE tenant_id = $1 AND policy_version = $2",
-        [context.tenantId, RINOVYX_COMMISSION_POLICY_V9_VERSION]
+        [context.tenantId, RINOVYX_COMMISSION_POLICY_V10_VERSION]
       );
       if (acceptances.length !== 1) return "policy_acceptance_required" as const;
       const products = await transaction.query<{ active_count: number; unclassified_count: number }>(

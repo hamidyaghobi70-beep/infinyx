@@ -18,7 +18,10 @@ import {
   RINOVYX_COMMISSION_POLICY_V8_VERSION,
   RINOVYX_COMMISSION_POLICY_V9_TERMS,
   RINOVYX_COMMISSION_POLICY_V9_TERMS_DIGEST,
-  RINOVYX_COMMISSION_POLICY_V9_VERSION
+  RINOVYX_COMMISSION_POLICY_V9_VERSION,
+  RINOVYX_COMMISSION_POLICY_V10_TERMS,
+  RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST,
+  RINOVYX_COMMISSION_POLICY_V10_VERSION
 } from "../../src/core/rinovyx-commission-terms.js";
 
 describe("RINOVYX direct-settlement V1 commission policy", () => {
@@ -156,5 +159,24 @@ describe("RINOVYX current immediate platform revenue policy v4", () => {
     expect(RINOVYX_COMMISSION_POLICY_V9_TERMS).toContain("هزینه ارسال");
     expect(RINOVYX_COMMISSION_POLICY_V9_TERMS).toContain("revenue reversal تغییرناپذیر و مرتبط با journal اصلی");
     expect(RINOVYX_COMMISSION_POLICY_V9_TERMS).toContain("حقوق قانونی خریدار");
+  });
+});
+
+
+describe("RINOVYX current seller autonomy policy v5", () => {
+  it("binds the current policy to its immutable SHA-256 digest and version", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V10_VERSION).toBe("rinovyx-flat-7-percent-universal-categories-v5");
+    expect(RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST).toBe(
+      createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V10_TERMS, "utf8").digest("hex")
+    );
+    expect(RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST).toBe("9938d49e76f5c958537db468045ecbef243aa25af142b972f39cc76e94e1494f");
+  });
+
+  it("leaves delivery terms and costs to direct seller-buyer agreement without a platform deadline", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V10_TERMS).toContain("صرفاً با توافق مستقیم فروشنده و خریدار تعیین می‌شود");
+    expect(RINOVYX_COMMISSION_POLICY_V10_TERMS).toContain("رینوویکس برای تحویل کالا مهلت ثابت تعیین یا مدیریت نمی‌کند");
+    expect(RINOVYX_COMMISSION_POLICY_V10_TERMS).not.toContain("۷۲ ساعت");
+    expect(RINOVYX_COMMISSION_POLICY_V10_TERMS).toContain("خریدار دو ساعت برای تأیید دریافت یا ثبت اعتراض فرصت دارد");
+    expect(RINOVYX_COMMISSION_POLICY_V10_TERMS).toContain("کل مبلغ ۷٪ فوراً درآمد RINOVYX محسوب می‌شود");
   });
 });

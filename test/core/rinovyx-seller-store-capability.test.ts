@@ -18,7 +18,7 @@ const principal = await createTestPrincipal({
   tenantId: "tenant-a"
 });
 
-function database(acceptedPolicyVersion = "rinovyx-flat-7-percent-universal-categories-v4") {
+function database(acceptedPolicyVersion = "rinovyx-flat-7-percent-universal-categories-v5") {
   const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
   let releaseCount = 0;
   const profile = {
@@ -286,7 +286,7 @@ describe("RINOVYX Core seller-store capability", () => {
     expect(publicationQuery?.values).toEqual(["tenant-a"]);
     expect(db.calls.some(call => call.sql.includes("UPDATE tenants SET storefront_status = 'published'"))).toBe(true);
     const policyAcceptanceQuery = db.calls.find(call => call.sql.includes("FROM rinovyx_store_commission_policy_acceptances"));
-    expect(policyAcceptanceQuery?.values).toEqual(["tenant-a", "rinovyx-flat-7-percent-universal-categories-v4"]);
+    expect(policyAcceptanceQuery?.values).toEqual(["tenant-a", "rinovyx-flat-7-percent-universal-categories-v5"]);
     expect(db.calls.some(call => call.sql.includes("UPDATE tenants SET storefront_status = 'draft'"))).toBe(true);
 
     await expect(
@@ -309,7 +309,7 @@ describe("RINOVYX Core seller-store capability", () => {
     registerSellerStoreCoreModules(core, capability);
     await core.initialize();
     await core.start();
-    const db = database("rinovyx-flat-7-percent-universal-categories-v3");
+    const db = database("rinovyx-flat-7-percent-universal-categories-v4");
 
     const result = await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
       capability.port.publishStorefront(transaction, principal)
@@ -317,7 +317,7 @@ describe("RINOVYX Core seller-store capability", () => {
 
     expect(result).toBe("policy_acceptance_required");
     const policyAcceptanceQuery = db.calls.find(call => call.sql.includes("FROM rinovyx_store_commission_policy_acceptances"));
-    expect(policyAcceptanceQuery?.values).toEqual(["tenant-a", "rinovyx-flat-7-percent-universal-categories-v4"]);
+    expect(policyAcceptanceQuery?.values).toEqual(["tenant-a", "rinovyx-flat-7-percent-universal-categories-v5"]);
     expect(db.calls.some(call => call.sql.includes("UPDATE tenants SET storefront_status = 'published'"))).toBe(false);
 
     await core.stop();
