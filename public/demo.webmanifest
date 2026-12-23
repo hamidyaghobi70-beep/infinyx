@@ -1,11 +1,11 @@
 {
-  "id": "/demo.html",
+  "id": "/demo",
   "name": "RINOVYX | Interactive Test",
   "short_name": "RINOVYX",
   "description": "محیط تعاملی آزمایش رابط RINOVYX",
   "lang": "fa",
   "dir": "rtl",
-  "start_url": "/demo.html",
+  "start_url": "/demo",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
