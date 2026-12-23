@@ -1,4 +1,4 @@
-import { RINOVYX_COMMISSION_POLICY_V8_VERSION } from "./rinovyx-commission-terms.js";
+import { RINOVYX_COMMISSION_POLICY_V9_VERSION } from "./rinovyx-commission-terms.js";
 import { randomUUID } from "node:crypto";
 import type { AuthenticatedPrincipal } from "./authenticated-principal.js";
 import type { CoreModule } from "./contracts.js";
