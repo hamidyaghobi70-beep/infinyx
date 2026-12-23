@@ -163,6 +163,10 @@ async function newPage(workspaceResponse, contextOptions = {}) {
   let profilePatchStartedResolve;
   const profilePatchStarted = new Promise(resolve => { profilePatchStartedResolve = resolve; });
   const profilePatchGate = new Promise(resolve => { releaseProfilePatch = resolve; });
+  await page.route("**/auth/session", async route => {
+    await route.fulfill({ status: 200, contentType: "application/json",
+      body: JSON.stringify({ authenticated: true, csrfToken: "browser-test-csrf" }) });
+  });
   const apiState = {
     csrfToken: "browser-test-csrf",
     sessionRequests: 0,
