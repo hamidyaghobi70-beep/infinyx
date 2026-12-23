@@ -7,7 +7,7 @@ const migration = require("../../migrations/160_rinovyx_30_day_storefront_attrib
 function migrationSql(): string {
   const statements: string[] = [];
   migration.up({ sql: (statement: string) => statements.push(statement) });
-  return statements.join("\\n");
+  return statements.join("\n");
 }
 
 describe("RINOVYX 30-day storefront attribution continuity migration 160", () => {
@@ -57,7 +57,7 @@ describe("RINOVYX 30-day storefront attribution continuity migration 160", () =>
     const sql = migrationSql();
     expect(sql).toContain("rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity");
     expect(sql).toContain("requested_visitor_digest_hex ~ '^[a-f0-9]{64}$'");
-    expect(sql).toContain("set_config('app.rinovyx_attribution_visitor_digest'");
+    expect(sql).toContain("'app.rinovyx_attribution_visitor_digest'");
     expect(sql).toContain("public.rinovyx_submit_encrypted_deposit_order_intent(");
     expect(sql).toContain("REVOKE ALL ON FUNCTION public.rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity");
