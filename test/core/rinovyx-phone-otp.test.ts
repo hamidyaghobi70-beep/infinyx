@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createRinovyxPhoneOtpChallenge,
+  createRinovyxPhoneOtpVerificationProof,
   normalizeRinovyxE164PhoneNumber,
   RinovyxPhoneOtpConfigurationError,
   RINOVYX_PHONE_OTP_TTL_MS,
@@ -89,6 +90,38 @@ describe("RINOVYX seller phone OTP core", () => {
     })).toBe(false);
     const otherPhone = createRinovyxPhoneOtpChallenge({ ...subject, phoneE164: "+989121234568" });
     expect(otherPhone.challenge.phoneFingerprint).not.toBe(generated.challenge.phoneFingerprint);
+  });
+
+  it("creates a keyed verification proof without exposing the stored challenge digest", () => {
+    const generated = createRinovyxPhoneOtpChallenge(subject);
+    const proof = createRinovyxPhoneOtpVerificationProof({
+      code: generated.code,
+      eventId: generated.challenge.eventId,
+      tenantId: generated.challenge.tenantId,
+      userId: generated.challenge.userId,
+      phoneE164: generated.challenge.phoneE164,
+      secrets
+    });
+    expect(proof?.phoneFingerprint).toBe(generated.challenge.phoneFingerprint);
+    expect(proof?.candidateDigest).toEqual(generated.challenge.codeDigest);
+    expect(proof?.candidateDigest.toString("utf8")).not.toContain(generated.code);
+    const wrongProof = createRinovyxPhoneOtpVerificationProof({
+      code: "000000",
+      eventId: generated.challenge.eventId,
+      tenantId: generated.challenge.tenantId,
+      userId: generated.challenge.userId,
+      phoneE164: generated.challenge.phoneE164,
+      secrets
+    });
+    expect(wrongProof?.candidateDigest).not.toEqual(generated.challenge.codeDigest);
+    expect(createRinovyxPhoneOtpVerificationProof({
+      code: generated.code,
+      eventId: generated.challenge.eventId,
+      tenantId: generated.challenge.tenantId,
+      userId: generated.challenge.userId,
+      phoneE164: "09121234567",
+      secrets
+    })).toBeNull();
   });
 
   it("uses a separate keyed phone fingerprint rather than a plain phone hash", () => {
