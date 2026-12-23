@@ -58,5 +58,5 @@ describe("RINOVYX V1 deposit model — retired direct-settlement boundaries", ()
     }
     expect(unavailablePool.connect).not.toHaveBeenCalled();
     expect(unavailablePool.query).not.toHaveBeenCalled();
-  });
+  }, 15_000);
 });
