@@ -47,7 +47,8 @@ exports.up = pgm => pgm.sql(`
     CONSTRAINT rinovyx_phone_otp_terminal_state_check
       CHECK (NOT (verified_at IS NOT NULL AND superseded_at IS NOT NULL)),
     CONSTRAINT rinovyx_phone_otp_superseded_check
-      CHECK (superseded_at IS NULL OR (superseded_at >= created_at AND superseded_at <= clock_timestamp()))
+      CHECK (superseded_at IS NULL OR superseded_at >= created_at),
+    CONSTRAINT rinovyx_phone_otp_tenant_event_unique UNIQUE (tenant_id,event_id)
   );
 
   CREATE UNIQUE INDEX rinovyx_phone_otp_one_active_challenge_idx
@@ -70,8 +71,6 @@ exports.up = pgm => pgm.sql(`
       REFERENCES public.rinovyx_phone_otp_challenges(tenant_id,event_id) ON DELETE RESTRICT
   );
 
-  ALTER TABLE public.rinovyx_phone_otp_challenges
-    ADD CONSTRAINT rinovyx_phone_otp_tenant_event_unique UNIQUE (tenant_id,event_id);
   CREATE INDEX rinovyx_phone_otp_events_subject_idx
     ON public.rinovyx_phone_otp_events(tenant_id,user_id,occurred_at);
 
@@ -88,12 +87,12 @@ exports.up = pgm => pgm.sql(`
     USING (tenant_id=current_setting('app.tenant_id',true)
        AND user_id=NULLIF(current_setting('app.user_id',true),'')::uuid
        AND EXISTS (SELECT 1 FROM public.tenant_memberships membership
-         WHERE membership.tenant_id=tenant_id AND membership.internal_user_id=user_id
+         WHERE membership.tenant_id=rinovyx_phone_otp_challenges.tenant_id AND membership.internal_user_id=rinovyx_phone_otp_challenges.user_id
            AND membership.status='active' AND membership.role IN ('owner','admin')))
     WITH CHECK (tenant_id=current_setting('app.tenant_id',true)
        AND user_id=NULLIF(current_setting('app.user_id',true),'')::uuid
        AND EXISTS (SELECT 1 FROM public.tenant_memberships membership
-         WHERE membership.tenant_id=tenant_id AND membership.internal_user_id=user_id
+         WHERE membership.tenant_id=rinovyx_phone_otp_challenges.tenant_id AND membership.internal_user_id=rinovyx_phone_otp_challenges.user_id
            AND membership.status='active' AND membership.role IN ('owner','admin')));
 
   CREATE POLICY rinovyx_phone_otp_events_tenant_user_read_policy
@@ -117,13 +116,13 @@ exports.up = pgm => pgm.sql(`
        OR (OLD.verified_at IS NOT NULL AND NEW IS DISTINCT FROM OLD)
        OR (OLD.superseded_at IS NOT NULL AND NEW IS DISTINCT FROM OLD)
        OR (OLD.verified_at IS NULL AND NEW.verified_at IS NOT NULL AND
-           (NEW.consumed_at IS DISTINCT FROM NEW.verified_at OR NEW.verified_at < OLD.created_at OR NEW.verified_at >= OLD.expires_at))
+           (NEW.consumed_at IS DISTINCT FROM NEW.verified_at OR NEW.verified_at < OLD.created_at OR NEW.verified_at >= OLD.expires_at OR NEW.verified_at > clock_timestamp()))
        OR (OLD.verified_at IS NOT NULL AND NEW.verified_at IS DISTINCT FROM OLD.verified_at)
        OR (OLD.superseded_at IS NOT NULL AND NEW.superseded_at IS DISTINCT FROM OLD.superseded_at)
        OR (OLD.delivery_status IN ('accepted','rejected') AND NEW.delivery_status IS DISTINCT FROM OLD.delivery_status)
        OR (OLD.delivery_status='unknown' AND NEW.delivery_status NOT IN ('unknown','accepted','rejected'))
        OR (OLD.provider_message_ref IS NOT NULL AND NEW.provider_message_ref IS DISTINCT FROM OLD.provider_message_ref)
-       OR (NEW.superseded_at IS NOT NULL AND OLD.superseded_at IS NULL AND NEW.verified_at IS NOT NULL) THEN
+       OR (NEW.superseded_at IS NOT NULL AND OLD.superseded_at IS NULL AND (NEW.verified_at IS NOT NULL OR NEW.superseded_at > clock_timestamp())) THEN
       RAISE EXCEPTION 'Invalid RINOVYX phone OTP challenge transition' USING ERRCODE='23514';
     END IF;
     RETURN NEW;
@@ -154,17 +153,17 @@ exports.up = pgm => pgm.sql(`
     ELSE
       IF NEW.delivery_status IS DISTINCT FROM OLD.delivery_status THEN
         audit_type:=CASE NEW.delivery_status WHEN 'accepted' THEN 'delivery_accepted' WHEN 'rejected' THEN 'delivery_rejected' ELSE 'delivery_unknown' END;
-      ELSIF NEW.verification_attempts=OLD.verification_attempts+1 THEN
-        audit_type:='verification_failed';
-      ELSIF NEW.verified_at IS DISTINCT FROM OLD.verified_at AND NEW.verified_at IS NOT NULL THEN
-        audit_type:='verified';
-      ELSIF NEW.superseded_at IS DISTINCT FROM OLD.superseded_at AND NEW.superseded_at IS NOT NULL THEN
-        audit_type:='superseded';
+        INSERT INTO public.rinovyx_phone_otp_events(challenge_event_id,tenant_id,user_id,event_type) VALUES(NEW.event_id,NEW.tenant_id,NEW.user_id,audit_type);
       END IF;
-    END IF;
-    IF audit_type IS NOT NULL THEN
-      INSERT INTO public.rinovyx_phone_otp_events(challenge_event_id,tenant_id,user_id,event_type)
-      VALUES(NEW.event_id,NEW.tenant_id,NEW.user_id,audit_type);
+      IF NEW.verification_attempts=OLD.verification_attempts+1 THEN
+        INSERT INTO public.rinovyx_phone_otp_events(challenge_event_id,tenant_id,user_id,event_type) VALUES(NEW.event_id,NEW.tenant_id,NEW.user_id,'verification_failed');
+      END IF;
+      IF NEW.verified_at IS DISTINCT FROM OLD.verified_at AND NEW.verified_at IS NOT NULL THEN
+        INSERT INTO public.rinovyx_phone_otp_events(challenge_event_id,tenant_id,user_id,event_type) VALUES(NEW.event_id,NEW.tenant_id,NEW.user_id,'verified');
+      END IF;
+      IF NEW.superseded_at IS DISTINCT FROM OLD.superseded_at AND NEW.superseded_at IS NOT NULL THEN
+        INSERT INTO public.rinovyx_phone_otp_events(challenge_event_id,tenant_id,user_id,event_type) VALUES(NEW.event_id,NEW.tenant_id,NEW.user_id,'superseded');
+      END IF;
     END IF;
     RETURN NEW;
   END;
