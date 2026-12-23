@@ -1244,8 +1244,11 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const card=method==="card_to_card";
     const iban=method==="iban_transfer";
     $("seller-receiving-holder-wrap").hidden=cash;
+    $("seller-receiving-holder-wrap").style.display=cash?"none":"";
     $("seller-receiving-card-wrap").hidden=!card;
+    $("seller-receiving-card-wrap").style.display=card?"":"none";
     $("seller-receiving-iban-wrap").hidden=!iban;
+    $("seller-receiving-iban-wrap").style.display=iban?"":"none";
     form.elements.accountHolderName.required=!cash;
     form.elements.cardNumber.required=card;
     form.elements.iban.required=iban;
