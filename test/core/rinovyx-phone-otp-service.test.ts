@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   RinovyxPhoneOtpService,
   type RinovyxPhoneOtpRepository
@@ -11,7 +11,7 @@ const secrets: RinovyxPhoneOtpSecrets = {
 };
 const now = new Date("2026-12-23T00:00:00.000Z");
 
-function harness(delivery: "accepted" | "rejected" | "unknown" = "accepted") {
+function harness(delivery: "accepted" | "rejected" | "unknown" = "accepted", providerOverride?: RinovyxSmsProvider) {
   let challenge: RinovyxPhoneOtpChallenge | null = null;
   let deliveredCode: string | null = null;
   let sends = 0;
@@ -42,7 +42,7 @@ function harness(delivery: "accepted" | "rejected" | "unknown" = "accepted") {
     }
   };
 
-  const provider: RinovyxSmsProvider = {
+  const provider: RinovyxSmsProvider = providerOverride ?? {
     async sendVerificationCode(input) {
       sends += 1;
       deliveredCode = input.code;
@@ -85,6 +85,47 @@ describe("RINOVYX provider-neutral seller phone OTP service", () => {
     h.createResult = "rate_limited";
     await expect(h.service.issue({
       tenantId: "tenant-otp-test", userId: "seller-otp-test", phoneE164: "+989121234567", now
+    })).resolves.toEqual({ status: "rate_limited" });
+    expect(h.sends).toBe(0);
+  });
+
+  it("treats a bounded provider timeout as unknown and never retries automatically", async () => {
+    vi.useFakeTimers();
+    let sends = 0;
+    const hangingProvider: RinovyxSmsProvider = {
+      async sendVerificationCode() {
+        sends += 1;
+        return new Promise(() => undefined);
+      }
+    };
+    try {
+      const h = harness("accepted", hangingProvider);
+      const pending = h.service.issue({
+        tenantId: "tenant-otp-test", userId: "seller-otp-test",
+        phoneE164: "+989121234567", now
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(8_000);
+      const result = await pending;
+      expect(result.status).toBe("delivery_unknown");
+      expect(sends).toBe(1);
+      expect(h.deliveryEvents).toEqual([{ status: "unknown" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("preserves cooldown and rate-limit decisions from durable storage", async () => {
+    const h = harness();
+    h.createResult = "cooldown";
+    await expect(h.service.issue({
+      tenantId: "tenant-otp-test", userId: "seller-otp-test",
+      phoneE164: "+989121234567", now
+    })).resolves.toEqual({ status: "cooldown" });
+    h.createResult = "rate_limited";
+    await expect(h.service.issue({
+      tenantId: "tenant-otp-test", userId: "seller-otp-test",
+      phoneE164: "+989121234567", now
     })).resolves.toEqual({ status: "rate_limited" });
     expect(h.sends).toBe(0);
   });
