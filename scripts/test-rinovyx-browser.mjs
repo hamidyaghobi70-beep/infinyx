@@ -381,7 +381,7 @@ async function newPage(workspaceResponse, contextOptions = {}) {
   await page.route("**/api/store/**", async route => {
     const request = route.request();
     const method = request.method();
-    const path = new URL(request.url()).pathname;
+    const path = new URL(request.url()).pathname.replace(/\/+$/u, "") || "/";
     let status = 200;
     let payload = {};
     if (method !== "GET") {
