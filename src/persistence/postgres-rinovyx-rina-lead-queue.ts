@@ -142,7 +142,7 @@ export function createPostgresRinovyxRinaLeadQueue(input: {
       });
     },
 
-    async review(scope: { readonly tenantId: string; readonly subjectId: string; readonly leadId: string }, decision: RinovyxRinaLeadReviewDecision): Promise<{ readonly crmCustomerId: string } | null> {
+    async review(scope: { readonly tenantId: string; readonly subjectId: string; readonly leadId: string }, decision: RinovyxRinaLeadReviewDecision): Promise<{ readonly crmCustomerId: string | null } | null> {
       assertScope(scope.tenantId, scope.subjectId, input.principal);
       if (!UUID.test(scope.leadId) || (decision !== "approved" && decision !== "rejected")) {
         throw new TypeError("Rina lead review decision is invalid.");
@@ -179,7 +179,7 @@ export function createPostgresRinovyxRinaLeadQueue(input: {
             "نشانه قصد: " + lead.intent,
             "تطابق دسته: " + lead.category_match,
             "شواهد: " + lead.reasons.join(" | ")
-          ].join("\\n").slice(0, 1000);
+          ].join("\n").slice(0, 1000);
           await transaction.query(
             `INSERT INTO public.customers
                (customer_id, tenant_id, record_type, name, email, phone, source, notes)
@@ -197,7 +197,7 @@ export function createPostgresRinovyxRinaLeadQueue(input: {
             decision === "approved" ? "review_approved" : "review_rejected", decision,
             JSON.stringify(crmCustomerId ? { crmCustomerId } : {})]
         );
-        return { crmCustomerId: crmCustomerId ?? "" };
+        return { crmCustomerId };
       });
     }
   });
