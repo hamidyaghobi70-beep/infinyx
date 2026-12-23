@@ -136,7 +136,7 @@ describe("RINOVYX provider-neutral seller phone OTP service", () => {
     if (issued.status !== "sent") throw new Error("Expected mocked SMS delivery.");
     await expect(h.service.verify({
       eventId: issued.eventId, tenantId: "tenant-otp-test", userId: "seller-otp-test",
-      code: "000000", now: new Date(now.getTime() + 1_000)
+      code: h.deliveredCode === "000000" ? "000001" : "000000", now: new Date(now.getTime() + 1_000)
     })).resolves.toEqual({ status: "invalid" });
     expect(h.failedAttempts).toBe(1);
     expect(h.consumed).toBe(false);
