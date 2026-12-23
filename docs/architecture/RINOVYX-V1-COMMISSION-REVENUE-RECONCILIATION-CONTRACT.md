@@ -107,3 +107,16 @@ Not implemented or not proven:
 - Timely complaint/objection: an objection submitted within the two-hour window blocks release and commission recognition until a governed decision. A complaint is not itself a refund transfer.
 - Post-settlement complaint/return: statutory consumer rights remain available after the operational window. The seller remains responsible for product conformity, quality, delivery and any seller-side repayment/remedy. Any legally required reversal of the platform's 7% must use the existing linked immutable reversal accounting path; the seller-direct 93% is addressed between buyer and seller. Partial refunds remain blocked until a separately approved policy exists.
 - Refund evidence: a refund request, initiated bank transfer, independently verified transfer evidence and completed refund are separate states. refund_completed is recorded only after the actual transfer is independently reconciled; uncertain outcomes remain held.
+
+## Founder override — immediate platform revenue recognition (2026-12-23)
+
+This override supersedes conflicting recognition timing and money-boundary statements elsewhere in this contract:
+
+- RINOVYX provides infrastructure only and does not manage the seller's commercial or fulfilment operations. Price, discounts, packaging, delivery method and shipping cost are set solely by the seller and buyer agreement; RINOVYX does not collect or settle those amounts.
+- The buyer pays the fixed 7% of eligible merchandise value to RINOVYX as the order deposit. Upon actual receipt, confirmed by the authorized V1 manual review and committed `deposit_verified` event, the entire 7% is recognized as RINOVYX platform revenue immediately. It is not held for the seller and is not contingent on delivery or the two-hour response window. The seller pays no second 7%.
+- The remaining 93% is paid directly by the buyer to the seller and is outside RINOVYX custody, revenue, expenses and settlement operations.
+- Delivery and the two-hour buyer confirmation/objection window govern operational order status and case handling, not the timing of the platform's 7% revenue recognition.
+- Any refund legally/contractually owed from the platform's 7% is a separate, explicitly authorized and auditable revenue reversal linked to the original recognition journal. It does not create custody or refund responsibility for the seller-direct 93%.
+- A buyer declaration or receipt image is not receipt of money. Revenue recognition follows only verified receipt, never the buyer's unverified claim.
+
+The existing deferred-recognition SQL functions, ledger reducer, journal triggers and tests are implementation gaps against this override. Reconcile them through additive forward-only migrations; never mutate historic journal batches. This document does not authorize live transfers, production migrations, merge or deployment.
