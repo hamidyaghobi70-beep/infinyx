@@ -78,3 +78,12 @@ The SMS gate is closed only when:
 6. seller activation and deposit acceptance consume the verified phone event and remain tenant-isolated.
 
 Until then, seller phone verification and live seller activation remain blocked.
+
+## 9. Founder-approved sequencing override — 2026-12-23
+
+The founder has deferred provider-specific SMS delivery work to a later stage. For the current RINOVYX V1 integration phase:
+- Keep the OTP core and provider port provider-neutral; continue mock-backed automated tests and security hardening.
+- Do not select or provision a paid provider, add live credentials, register a sender/template, send real SMS, or run a delivery smoke test.
+- With no provider configured, challenge issuance must continue to fail closed. No static/shared OTP, manual verification flag, synthetic challenge, or fabricated acceptance evidence may be introduced.
+- The provider adapter, provider account/runtime-secret configuration, and controlled delivery smoke test remain deferred implementation tasks.
+- This sequencing override does not remove the product requirement for verified seller phone ownership before the gated seller deposit-terms acceptance/activation flow. That activation gate remains closed until the provider stage is completed and validated.
