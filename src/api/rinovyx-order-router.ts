@@ -39,8 +39,6 @@ interface OrderRow {
   readonly payable_total_minor_units?: string | null;
   readonly notes: string | null;
   readonly confirmed_at: Date | string | null;
-  readonly seller_delivery_due_at?: Date | string | null;
-  readonly seller_delivery_deadline_extension_status?: "pending" | "accepted" | "expired" | null;
   readonly fulfilled_at: Date | string | null;
   readonly buyer_received_at?: Date | string | null;
   readonly payment_receipt_recorded?: boolean;
