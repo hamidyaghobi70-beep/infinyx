@@ -17,7 +17,7 @@ describe("Rina dual-track prospect discovery", () => {
   it("runs related-page and buyer-intent searches as separate bounded tracks", async () => {
     const discover = vi.fn(async (_input: { readonly mode: "related_pages" | "buyer_intent"; readonly query: string; readonly category: string; readonly limit: number; readonly signal: AbortSignal }) => [signal]);
     const adapters: RinovyxRinaProspectAdapter[] = [
-      { source: "instagram", enabled: true, discover }
+      { source: "instagram", enabled: true, authorization: { businessUseApproved: true, approvalReference: "META-REVIEW-001" }, supportedModes: ["related_pages", "buyer_intent"], maxResults: 10, discover }
     ];
     const results = await discoverRinovyxRinaProspects({
       adapters, query: "کیف چرمی", category: "apparel_bags_shoes",
@@ -31,7 +31,7 @@ describe("Rina dual-track prospect discovery", () => {
 
   it("does not claim a search occurred when no approved source is enabled", async () => {
     const results = await discoverRinovyxRinaProspects({
-      adapters: [{ source: "instagram", enabled: false, discover: async () => [signal] }],
+      adapters: [{ source: "instagram", enabled: false, authorization: { businessUseApproved: true, approvalReference: "META-REVIEW-001" }, supportedModes: ["related_pages", "buyer_intent"], maxResults: 10, discover: async () => [signal] }],
       query: "کیف", category: "apparel_bags_shoes"
     });
     expect(results.map(item => item.status)).toEqual(["no_sources", "no_sources"]);
@@ -42,6 +42,9 @@ describe("Rina dual-track prospect discovery", () => {
     const adapter: RinovyxRinaProspectAdapter = {
       source: "instagram",
       enabled: true,
+      authorization: { businessUseApproved: true, approvalReference: "META-REVIEW-001" },
+      supportedModes: ["related_pages", "buyer_intent"],
+      maxResults: 10,
       discover: async ({ mode }) => {
         if (mode === "related_pages") throw new Error("provider unavailable");
         return [signal, { ...signal, sourceAllowsBusinessUse: false }];
@@ -55,14 +58,49 @@ describe("Rina dual-track prospect discovery", () => {
   });
 
   it("rejects unbounded seller input and adapter fan-out", async () => {
-    const adapter: RinovyxRinaProspectAdapter = { source: "instagram", enabled: true, discover: async () => [] };
+    const adapter: RinovyxRinaProspectAdapter = { source: "instagram", enabled: true, authorization: { businessUseApproved: true, approvalReference: "META-REVIEW-001" }, supportedModes: ["related_pages", "buyer_intent"], maxResults: 10, discover: async () => [] };
     await expect(discoverRinovyxRinaProspects({ adapters: [adapter], query: "x".repeat(161), category: "bags" })).rejects.toThrow();
     await expect(discoverRinovyxRinaProspects({ adapters: Array(8).fill(adapter), query: "کیف", category: "bags" })).rejects.toThrow();
   });
+  it("fails closed when commercial-use approval is missing or expired", async () => {
+    const discover = vi.fn(async () => [signal]);
+    const results = await discoverRinovyxRinaProspects({
+      adapters: [{
+        source: "instagram", enabled: true,
+        authorization: { businessUseApproved: false, approvalReference: "NOT-APPROVED" },
+        supportedModes: ["related_pages", "buyer_intent"], maxResults: 10, discover
+      }],
+      query: "کیف", category: "apparel_bags_shoes",
+      now: new Date("2026-12-23T11:00:00.000Z")
+    });
+    expect(results.map(item => item.status)).toEqual(["no_sources", "no_sources"]);
+    expect(discover).not.toHaveBeenCalled();
+  });
+
+  it("does not call an adapter for discovery modes it does not support", async () => {
+    const discover = vi.fn(async () => [signal]);
+    const results = await discoverRinovyxRinaProspects({
+      adapters: [{
+        source: "instagram", enabled: true,
+        authorization: { businessUseApproved: true, approvalReference: "META-REVIEW-001" },
+        supportedModes: ["buyer_intent"], maxResults: 3, discover
+      }],
+      query: "کیف", category: "apparel_bags_shoes",
+      now: new Date("2026-12-23T11:00:00.000Z")
+    });
+    expect(results[0]).toMatchObject({ status: "no_sources", sourcesQueried: 0 });
+    expect(results[1]).toMatchObject({ status: "completed", sourcesQueried: 1 });
+    expect(discover).toHaveBeenCalledTimes(1);
+    expect(discover.mock.calls[0]?.[0]).toMatchObject({ mode: "buyer_intent", limit: 3 });
+  });
+
   it("times out a stalled provider without blocking the other discovery track", async () => {
     const adapter: RinovyxRinaProspectAdapter = {
       source: "instagram",
       enabled: true,
+      authorization: { businessUseApproved: true, approvalReference: "META-REVIEW-001" },
+      supportedModes: ["related_pages", "buyer_intent"],
+      maxResults: 10,
       discover: async ({ mode }) => mode === "related_pages"
         ? new Promise<readonly RinovyxRinaLeadSignal[]>(() => undefined)
         : [signal]
