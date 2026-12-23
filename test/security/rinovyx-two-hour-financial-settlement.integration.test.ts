@@ -358,7 +358,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
         sellerRemainingMinorUnits?: number;
       };
     }>(
-      `SELECT public.rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity(
+      `SELECT public.rinovyx_submit_storefront_order_intent_with_attribution(
          $1::text, $2::text, $3::text, $4::text, $5::text, $6::text, $7::text,
          $8::jsonb, $9::text, $10::text, $11::text, $12::boolean, $13::text, $14::text
        ) AS result`,
@@ -1193,7 +1193,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       `v1.${"A".repeat(16)}.${"B".repeat(22)}.${randomBytes(16).toString("base64url")}`;
     async function submitWithVisitorDigest(visitorDigest: string) {
       const result = await appPool.query<{ result: { orderId: string } }>(
-        `SELECT public.rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity(
+        `SELECT public.rinovyx_submit_storefront_order_intent_with_attribution(
            $1::text, $2::text, $3::text, $4::text, $5::text, $6::text, $7::text,
            $8::jsonb, $9::text, $10::text, $11::text, $12::boolean, $13::text, $14::text
          ) AS result`,
