@@ -476,3 +476,13 @@ body:has(.layout) input:focus-visible,body:has(.layout) select:focus-visible,bod
   outline:3px solid rgba(22,191,197,.55)!important;outline-offset:3px!important
 }
 @media(max-width:760px){body:has(.layout) .sidebar{background:linear-gradient(100deg,#fff,#fbf5ff)!important}}
+
+body:has(.layout) .seller-terms-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+body:has(.layout) .seller-terms-summary article{padding:14px;border:1px solid #e8d9f1;border-radius:14px;background:linear-gradient(145deg,#fff,#fbf5ff)}
+body:has(.layout) .seller-terms-summary article:nth-child(4n+1){border-top:3px solid #914cff}
+body:has(.layout) .seller-terms-summary article:nth-child(4n+2){border-top:3px solid #e94ca8}
+body:has(.layout) .seller-terms-summary article:nth-child(4n+3){border-top:3px solid #347de5}
+body:has(.layout) .seller-terms-summary article:nth-child(4n){border-top:3px solid #16bfc5}
+body:has(.layout) .seller-terms-summary strong{display:block;color:#542b70;font-size:13px;margin-bottom:5px}
+body:has(.layout) .seller-terms-summary p{margin:0;color:#6b5b73;font-size:12px;line-height:1.9}
+@media(max-width:620px){body:has(.layout) .seller-terms-summary{grid-template-columns:1fr}}
