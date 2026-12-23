@@ -38,9 +38,26 @@ export async function runRinovyxRinaProspectPipeline(input: {
     category: input.category,
     ...(input.now ? { now: input.now } : {})
   });
-  const eligible = tracks.flatMap(track => track.candidates
-    .filter(candidate => candidate.assessment.eligibleForSellerReview)
-    .map(candidate => candidate.signal));
+  // A single public post may qualify in both tracks. Keep the strongest
+  // assessment once per source+canonical URL before the durable queue write.
+  const eligibleByFingerprint = new Map<string, {
+    readonly signal: import("./rinovyx-rina-lead-scoring.js").RinovyxRinaLeadSignal;
+    readonly score: number;
+  }>();
+  for (const candidate of tracks.flatMap(track => track.candidates)
+    .filter(item => item.assessment.eligibleForSellerReview)) {
+    const url = new URL(candidate.signal.publicUrl);
+    url.hash = "";
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^(utm_|fbclid$|gclid$|igshid$)/iu.test(key)) url.searchParams.delete(key);
+    }
+    const fingerprint = candidate.signal.source + ":" + url.toString().replace(/\/$/u, "");
+    const current = eligibleByFingerprint.get(fingerprint);
+    if (!current || candidate.assessment.score > current.score) {
+      eligibleByFingerprint.set(fingerprint, { signal: candidate.signal, score: candidate.assessment.score });
+    }
+  }
+  const eligible = [...eligibleByFingerprint.values()].map(item => item.signal);
   const persistence = eligible.length === 0
     ? { inserted: 0, refreshed: 0 }
     : await input.queue.ingest(
