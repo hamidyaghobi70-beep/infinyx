@@ -50,12 +50,15 @@ Every platform adapter must declare source, enabled/authorized state, supported 
 - Provider-neutral multi-source discovery coordinator with adapter limits, timeout, source identity checks and partial-source reporting.
 - Durable PostgreSQL lead review queue (migration 102), tenant/user RLS, 30-day expiry, deduplication, review-state transitions and append-only review events.
 - Seller API: `GET /marketing/agent/leads` and `POST /marketing/agent/leads/:leadId/review`. Approval records seller review only; it does not authorize outreach, publish content or contact anyone.
+- Seller-facing lead queue routes are now mounted in the marketing-agent router with authenticated-principal checks, tenant membership/RLS enforcement through the durable queue, bounded list limits, UUID validation and explicit approve/reject decisions.
+- Dual-track prospect orchestration is implemented in `src/core/rinovyx-rina-prospect-discovery.ts`: it runs `related_pages` and `buyer_intent` as separate bounded tracks, isolates connector failures, filters source identity and business-use permission, applies explainable scoring, and reports `no_sources` rather than claiming a search occurred.
+- Unit coverage for both tracks and API coverage for the seller review queue have been added.
 - Campaign performance reporting already exists for registered campaigns and recorded orders, but it does not yet prove that a lead discovered by Rina caused a specific order.
 
 ## Remaining blockers before full agent readiness
 
-1. **Live source adapters:** no approved live Instagram, Facebook, TikTok, LinkedIn, Telegram or web-search adapter is connected. This requires the relevant provider app, permissions and credentials.
-2. **Ingestion wiring:** the discovery coordinator and durable queue exist, but no production scheduler/worker currently calls approved adapters and ingests their results. No live prospect search has been performed.
+1. **Live source adapters:** no approved live Instagram, Facebook, TikTok, LinkedIn, Telegram or web-search adapter is connected. The dual-track coordinator is provider-neutral; an approved provider adapter and credentials are still required.
+2. **Ingestion wiring:** no production scheduler/worker currently calls approved adapters and persists the resulting candidates into the durable queue. No live prospect search has been performed.
 3. **Seller evidence model:** fulfilment/service-area and offer evidence need a complete, verified source before Rina can rank every lead with seller-specific confidence.
 4. **Outcome attribution:** link a reviewed lead to seller-approved contact, reply, order, direct seller payment attestation, refunds and net commission. Existing campaign analytics is not equivalent to per-lead conversion attribution.
 5. **Lifecycle operations:** scheduled expiry/deletion, source withdrawal handling, adapter health, rate-limit telemetry and operational alerts.
