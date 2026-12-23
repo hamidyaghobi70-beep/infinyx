@@ -473,18 +473,6 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           </article>
           <h3>بیعانه خرید رینوویکس</h3>
           <p class="panel-sub">خریدار ۷٪ مبلغ مبنا را به رینوویکس می‌پردازد و پس از تأیید واقعی دریافت و ثبت `deposit_verified`، این مبلغ فوراً درآمد پلتفرم می‌شود. فروشنده ۹۳٪ باقی‌مانده را مستقیماً از خریدار دریافت می‌کند. اعلام تحویل و پنجره دو ساعته تأیید یا اعتراض فقط برای وضعیت سفارش و رسیدگی به اختلاف هستند؛ این رویدادها درآمد ۷٪ را معلق، آزاد یا شناسایی نمی‌کنند. هر استرداد معتبر از سهم ۷٪ پلتفرم، پس از شناسایی درآمد، با معکوس‌سازی مالی مجاز و مرتبط با journal اصلی ثبت می‌شود. حقوق قانونی خریدار درباره انصراف، کالای معیوب یا مغایر، ضمانت و مرجوعی محفوظ است.</p>
-          <div class="mvp-list" id="commission-receivable-list" hidden><div class="empty"><strong>در انتظار دریافت اطلاعات</strong><span>سررسید هر فروش پس از ثبت گزارش فروشنده نمایش داده می‌شود.</span></div></div>
-          <div class="mvp-list" id="commission-statement-list" hidden><div class="empty"><strong>در انتظار انتخاب فروشگاه</strong><span>پس از دریافت اطلاعات معتبر، صورتحساب‌ها نمایش داده می‌شوند.</span></div></div>
-          <p class="form-status" id="commission-statement-status" role="status" hidden></p>
-          <div id="commission-payment-form-container" hidden>
-            <h3>ثبت درخواست بررسی واریز</h3>
-            <p class="panel-sub" id="commission-payment-summary"></p>
-            <form class="mvp-form" id="commission-payment-form">
-              <label class="wide">شناسه پیگیری بانکی (اختیاری)<input name="paymentReference" maxlength="160" autocomplete="off"></label>
-              <label class="wide">توضیح یا اطلاعات تکمیلی (اختیاری)<textarea name="evidenceNote" maxlength="1000"></textarea></label>
-              <div class="wide"><button class="action-button" id="commission-payment-submit" type="submit">ثبت درخواست بررسی واریز</button><button class="retry-button" id="commission-payment-cancel" type="button">انصراف</button><p class="form-status" id="commission-payment-status" role="status"></p></div>
-            </form>
-          </div>
           <p class="mvp-hint">این پذیرش فقط ثبت مطالعه سیاست مالی است و جایگزین قرارداد حقوقی همکاری و شرایط مستقل بیعانه نیست. ثبت پذیرش قرارداد بیعانه پس از تکمیل احراز هویت و انتشار نسخه تأییدشده فعال می‌شود.</p>
         </article>
       </section>
@@ -649,7 +637,6 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   let commissionPolicy = null;
   let currentMarketingDraft = null;
   let pendingMarketingRequest = null;
-  let activeCommissionSubmission = null;
   let activePhoneOtpEventId = null;
   let activePhoneOtpPhone = null;
   let verifiedPhoneOtpPhone = null;
@@ -733,123 +720,6 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       ["product-status","customer-status","followup-status","order-status"].forEach(id=>setFormStatus(id,"بارگذاری داده‌های عملیاتی انجام نشد؛ دسترسی و اتصال را بررسی کنید.","error"));
     }
   }
-  function formatCommissionMinorUnits(value, exponent) {
-    try {
-      const amount=BigInt(value);
-      const digits=Math.max(0,Math.min(3,Number(exponent)||0));
-      const scale=10n**BigInt(digits);
-      const whole=amount/scale;
-      if(!digits)return whole.toString();
-      const fraction=(amount%scale).toString().padStart(digits,"0").replace(/0+$/u,"");
-      return fraction?whole.toString()+"."+fraction:whole.toString();
-    } catch { return "—"; }
-  }
-  async function loadCommissionStatements(tenantId,generation) {
-    const list=$("commission-statement-list");
-    try {
-      const result=await api("/commission/statements?tenantId="+encodeURIComponent(tenantId));
-      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      const statements=Array.isArray(result.statements)?result.statements:[];
-      list.textContent="";
-      if(!statements.length)showEmpty(list,"صورتحسابی ثبت نشده است","صورتحساب یا بدهی کمیسیون فروشنده در مدل جاری V1 وجود ندارد؛ درآمد ۷٪ رینوویکس پس از تأیید واقعی دریافت ثبت می‌شود.");
-      const labels={open:"در حال محاسبه",closed:"بسته‌شده و در انتظار تسویه",settled:"تسویه‌شده",disputed:"دارای اختلاف",partially_settled:"تسویه بخشی"};
-      statements.forEach(item=>{
-        const exponent=Number(item.currency_minor_unit_exponent)||0;
-        const payable=formatCommissionMinorUnits(item.payable_amount_minor_units,exponent);
-        const payableMinor=String(item.payable_amount_minor_units??"0");
-        const gross=formatCommissionMinorUnits(item.gross_commission_minor_units,exponent);
-        const due=formatCommissionMinorUnits(item.amount_due_minor_units,exponent);
-        const stateLabel=item.has_pending_payment_submission===true?"در انتظار بررسی مسئول مالی":(labels[item.state]||item.state||"نامشخص");
-        const actions=[];
-        if(item.state==="closed"&&item.has_pending_payment_submission!==true&&/^[0-9]+$/u.test(payableMinor)&&BigInt(payableMinor)>0n&&hasSelectedCapability("canManageCommissions")){
-          actions.push({label:"ثبت درخواست بررسی واریز",run:()=>{
-            activeCommissionSubmission={statementId:String(item.statement_id),amountMinorUnits:payableMinor,currencyCode:String(item.currency_code||""),idempotencyKey:crypto.randomUUID()};
-            $("commission-payment-summary").textContent="مبلغ دقیق قابل پرداخت: "+payable+" "+String(item.currency_code||"")+" · دوره "+String(item.settlement_date||"—")+". پس از انتقال بانکی، شناسه پیگیری را در صورت وجود وارد کنید.";
-            $("commission-payment-form-container").hidden=false;
-            $("commission-payment-form").reset();
-            setFormStatus("commission-payment-status","");
-          }});
-        }
-        makeRow(list,stateLabel,
-          "دوره "+String(item.settlement_date||"—")+" · پورسانت "+gross+" "+String(item.currency_code||"")+
-          " · مانده قابل پرداخت "+payable+" "+String(item.currency_code||"")+
-          " · مبلغ صورتحساب "+due+" "+String(item.currency_code||""),actions);
-      });
-      setFormStatus("commission-statement-status","اطلاعات صورتحساب از سرویس احراز هویت‌شده دریافت شد. تأیید واریز مستقل است.","success");
-    } catch(error) {
-      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      list.textContent="";
-      showEmpty(list,"صورتحساب در دسترس نیست","گردش صورتحساب و پرداخت کمیسیون جداگانه فروشنده در V1 غیرفعال است.");
-      setFormStatus("commission-statement-status","بارگذاری صورتحساب انجام نشد؛ پس از تکمیل زیرساخت پایگاه داده دوباره بررسی می‌شود.","error");
-    }
-  }
-  async function loadCommissionReceivables(tenantId,generation) {
-    const list=$("commission-receivable-list");
-    try {
-      const result=await api("/commission/receivables?tenantId="+encodeURIComponent(tenantId));
-      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      const receivables=Array.isArray(result.receivables)?result.receivables:[];
-      list.textContent="";
-      if(!receivables.length)showEmpty(list,"صورتحساب فروشنده در V1 غیرفعال است","درآمد ۷٪ رینوویکس بلافاصله پس از تأیید واقعی دریافت و ثبت `deposit_verified` شناسایی می‌شود. فروشنده بابت همان سفارش کمیسیون جداگانه‌ای نمی‌پردازد؛ ۹۳٪ را مستقیم از خریدار دریافت می‌کند.");
-      const dateText=value=>{
-        const timestamp=Date.parse(String(value??""));
-        return Number.isFinite(timestamp)
-          ?new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date(timestamp))
-          :"—";
-      };
-      receivables.forEach(item=>{
-        const amount=formatCommissionMinorUnits(item.commission_minor_units,item.currency_minor_unit_exponent);
-        const currency=String(item.currency_code||"");
-        const order=String(item.order_id||"");
-        makeRow(list,"پورسانت ثبت‌شده",
-          "سفارش "+(order?order.slice(0,8):"—")+" · مبلغ کمیسیون ۷٪ "+amount+" "+currency+
-          " · ثبت گزارش فروشنده: "+dateText(item.seller_receipt_recorded_at)+
-          " · وضعیت ثبت قدیمی: "+dateText(item.due_at),[]);
-      });
-    } catch {
-      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      list.textContent="";
-      showEmpty(list,"تسویه جداگانه کمیسیون وجود ندارد","درآمد ۷٪ رینوویکس پیش‌تر و هنگام ثبت `deposit_verified` شناسایی شده است؛ مهلت دو ساعته فقط عملیاتی است.");
-    }
-  }
-
-  $("commission-payment-cancel").addEventListener("click",()=>{
-    activeCommissionSubmission=null;
-    $("commission-payment-form-container").hidden=true;
-    $("commission-payment-form").reset();
-    setFormStatus("commission-payment-status","");
-  });
-  $("commission-payment-form").addEventListener("submit",async event=>{
-    event.preventDefault();
-    if(!selectedTenantId||!activeCommissionSubmission||!hasSelectedCapability("canManageCommissions"))return;
-    const button=$("commission-payment-submit");
-    const data=new FormData($("commission-payment-form"));
-    button.disabled=true;
-    setFormStatus("commission-payment-status","در حال ثبت درخواست برای بررسی مستقل…");
-    try{
-      const submission=activeCommissionSubmission;
-      const result=await api("/commission/statements/"+encodeURIComponent(submission.statementId)+"/payment-submissions?tenantId="+encodeURIComponent(selectedTenantId),"POST",{
-        amountMinorUnits:submission.amountMinorUnits,
-        currencyCode:submission.currencyCode,
-        paymentReference:String(data.get("paymentReference")||"").trim()||undefined,
-        evidenceNote:String(data.get("evidenceNote")||"").trim()||undefined,
-        idempotencyKey:submission.idempotencyKey
-      });
-      if(!result.submission||result.submission.state!=="submitted"||result.verificationRequired!==true)throw new Error("invalid_submission_response");
-      activeCommissionSubmission=null;
-      $("commission-payment-form-container").hidden=true;
-      $("commission-payment-form").reset();
-      await loadCommissionStatements(selectedTenantId,requestGeneration);
-      setFormStatus("commission-statement-status","درخواست ثبت شد و در انتظار بررسی مسئول مالی مستقل است. ثبت درخواست به معنی تأیید واریز نیست.","success");
-    }catch(error){
-      const reason=error instanceof Error?error.message:"";
-      const message=reason==="payment_submission_already_pending"?"برای این صورتحساب درخواست بررسیِ در انتظار وجود دارد."
-        :reason==="statement_amount_or_currency_mismatch"?"مانده صورتحساب تغییر کرده است؛ فهرست را دوباره بارگذاری کنید."
-        :"ثبت درخواست انجام نشد؛ اطلاعات و دسترسی را بررسی کنید.";
-      setFormStatus("commission-payment-status",message,"error");
-    }finally{button.disabled=false;}
-  });
-
   async function loadOrderCases(orderId) {
     const tenantId=selectedTenantId;
     const generation=requestGeneration;
