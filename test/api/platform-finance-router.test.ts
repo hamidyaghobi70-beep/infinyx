@@ -56,7 +56,7 @@ describe("platform finance API boundary", () => {
       subject: "finance-staff",
       idleExpiresAt: new Date("2026-12-07T10:01:00.000Z"),
       absoluteExpiresAt: new Date("2026-12-07T10:05:00.000Z"),
-      mfaAssurance: { authTime: 0, acr: "urn:rinovyx:loa:2", amr: ["pwd", "otp"] }
+      mfaAssurance: { authTime: Math.floor(new Date("2026-12-07T10:00:00.000Z").getTime() / 1000), acr: "urn:rinovyx:loa:2", amr: ["pwd", "otp"] }
     }), "infinyx-api", new Date("2026-12-07T10:00:00.000Z"));
     const pool = { connect: vi.fn(), query: vi.fn() };
     const app = express();
@@ -78,7 +78,7 @@ describe("platform finance API boundary", () => {
       subject: "finance-staff",
       idleExpiresAt: new Date("2026-12-07T10:01:00.000Z"),
       absoluteExpiresAt: new Date("2026-12-07T10:05:00.000Z"),
-      mfaAssurance: { authTime: 0, acr: "urn:rinovyx:loa:2", amr: ["pwd", "otp"] }
+      mfaAssurance: { authTime: Math.floor(new Date("2026-12-07T10:00:00.000Z").getTime() / 1000), acr: "urn:rinovyx:loa:2", amr: ["pwd", "otp"] }
     }), "infinyx-api", new Date("2026-12-07T10:00:00.000Z"));
     const pool = { connect: vi.fn(), query: vi.fn() };
     const app = express();
@@ -111,7 +111,7 @@ describe("platform finance API boundary", () => {
       subject: "finance-staff",
       idleExpiresAt: new Date("2026-12-07T10:01:00.000Z"),
       absoluteExpiresAt: new Date("2026-12-07T10:05:00.000Z"),
-      mfaAssurance: { authTime: 0, acr: "urn:rinovyx:loa:2", amr: ["pwd", "otp"] }
+      mfaAssurance: { authTime: Math.floor(new Date("2026-12-07T10:00:00.000Z").getTime() / 1000), acr: "urn:rinovyx:loa:2", amr: ["pwd", "otp"] }
     }), "infinyx-api", new Date("2026-12-07T10:00:00.000Z"));
     const pool = { connect: vi.fn(), query: vi.fn() };
     const app = express();
