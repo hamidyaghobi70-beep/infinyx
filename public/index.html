@@ -1396,7 +1396,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         const priorityLabels={high:"اولویت بالا",medium:"اولویت متوسط",low:"اولویت پایین"};
         const detail=[sourceLabels[lead.source]||lead.source,priorityLabels[lead.priority]||lead.priority,"امتیاز "+lead.score,"نشانه: "+lead.intent,...(Array.isArray(lead.reasons)?lead.reasons:[])].join(" · ");
         makeRow(list,detail,lead.publicUrl,[
-          {label:"تأیید فرصت",run:()=>reviewRinaProspect(lead.leadId,"approved")},
+          {label:"تأیید و ثبت در CRM",run:()=>reviewRinaProspect(lead.leadId,"approved")},
           {label:"رد",run:()=>reviewRinaProspect(lead.leadId,"rejected")},
           {label:"بازکردن منبع",run:()=>window.open(lead.publicUrl,"_blank","noopener,noreferrer")}
         ]);
@@ -1415,7 +1415,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       if(generation===requestGeneration&&tenantId===selectedTenantId)await loadRinaProspects();
     }catch{
       if(generation===requestGeneration&&tenantId===selectedTenantId)
-        setFormStatus("rina-prospect-status","ثبت تصمیم انجام نشد؛ دوباره تلاش کن.","error");
+        setFormStatus("rina-prospect-status","ثبت تصمیم یا انتقال به CRM انجام نشد؛ مجوز و اتصال فروشگاه را بررسی کن.","error");
     }
   }
   $("rina-prospect-refresh").addEventListener("click",loadRinaProspects);
