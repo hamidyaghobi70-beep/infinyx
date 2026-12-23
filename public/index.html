@@ -264,7 +264,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         <a class="active" href="#overview"><span class="nav-icon">⌂</span>داشبورد</a>
         <a href="#order-workflow"><span class="nav-icon">▤</span>سفارش‌ها</a>
          <a href="#storefront-management"><span class="nav-icon">↗</span>فروشگاه مستقل</a>
-        <a href="#customer-workflow"><span class="nav-icon">♙</span>فرصت‌های خرید و فروش</a>
+        <a href="#customer-workflow"><span class="nav-icon">♙</span>مشتری‌های احتمالی</a>
         <a href="#product-workflow"><span class="nav-icon">◇</span>محصولات</a>
         <a href="#followup-workflow"><span class="nav-icon">◷</span>پیگیری‌ها</a>
         <a href="#marketing-agent"><span class="nav-icon">✦</span>رینا؛ بازاریابی</a>
@@ -345,7 +345,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       <section id="customers" aria-labelledby="stats-title">
         <div class="section-head"><h2 id="stats-title">خلاصه وضعیت</h2><span>آمار بعد از انتخاب فروشگاهت نمایش داده می‌شه</span></div>
         <div class="stats">
-          <article class="stat"><div class="stat-top"><span class="stat-label">فرصت‌های خرید و فروش</span><span class="stat-icon" aria-hidden="true">♧</span></div><div class="stat-value" id="metric-leads">—</div><div class="stat-foot">مشتریان بالقوه در حال پیگیری</div></article>
+          <article class="stat"><div class="stat-top"><span class="stat-label">مشتری‌های احتمالی</span><span class="stat-icon" aria-hidden="true">♧</span></div><div class="stat-value" id="metric-leads">—</div><div class="stat-foot">مشتریان بالقوه در حال پیگیری</div></article>
           <article class="stat"><div class="stat-top"><span class="stat-label">مشتریان فعال</span><span class="stat-icon" aria-hidden="true">♙</span></div><div class="stat-value" id="metric-customers">—</div><div class="stat-foot">مشتریان ثبت‌شده فروشگاه</div></article>
           <article class="stat" id="products"><div class="stat-top"><span class="stat-label">محصولات فعال</span><span class="stat-icon" aria-hidden="true">◇</span></div><div class="stat-value" id="metric-products">—</div><div class="stat-foot">محصولات قابل عرضه</div></article>
           <article class="stat"><div class="stat-top"><span class="stat-label">پیگیری‌های باز</span><span class="stat-icon" aria-hidden="true">◷</span></div><div class="stat-value" id="metric-followups">—</div><div class="stat-foot">کارهای نیازمند اقدام</div></article>
@@ -356,7 +356,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         <div class="columns">
           <article class="panel">
             <h3>چند نفر از مشتری‌های احتمالی، مشتری شدن؟</h3>
-            <div class="panel-sub">نسبت فرصت‌های خرید و فروش ۳۰ روز اخیر که تاکنون به مشتری تبدیل شده‌اند</div>
+            <div class="panel-sub">نسبت مشتری‌های احتمالی ۳۰ روز اخیر که تاکنون به مشتری تبدیل شده‌اند</div>
             <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px">
               <div class="stat"><div class="stat-label">فرصت ایجادشده</div><div class="stat-value" id="acquisition-leads">—</div></div>
               <div class="stat"><div class="stat-label">تبدیل‌شده</div><div class="stat-value" id="acquisition-converted">—</div></div>
@@ -365,7 +365,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             <div class="footnote">این نرخ بر اساس زمان ایجاد فرصت محاسبه می‌شود؛ تبدیل‌های ثبت‌شده پیش از افزودن زمان‌سنجی جدید در این شاخص قابل بازسازی نیستند.</div>
           </article>
           <article class="panel">
-            <h3>عملکرد کمپین‌ها</h3>
+            <h3>نتیجه لینک‌های معرفی</h3>
             <div class="panel-sub">فقط فرصت‌های دارای کد منبع معتبر و تبدیل ثبت‌شده</div>
             <div class="mvp-list" id="campaign-funnel-list"><div class="empty">در انتظار داده‌های کمپین</div></div>
           </article>
@@ -437,7 +437,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         <div class="section-head"><h2 id="order-workflow-title">ثبت سفارش</h2><span>ثبت سفارش یعنی ثبت اطلاعات؛ نه دریافت پول</span></div>
         <div class="mvp-grid"><article class="panel"><h3>ثبت سفارش جدید</h3><div class="panel-sub">برای هر سفارش یک محصول و تعدادش رو وارد کن.</div>
           <form class="mvp-form" id="order-form"><label class="wide">مشتری (اختیاری)<select name="customerId"><option value="">بدون اتصال به مشتری</option></select></label><label class="wide">محصول<select name="productId" required><option value="">اول یک محصول ثبت کن</option></select></label><label>تعداد<input name="quantity" type="number" min="1" max="2147483647" step="1" value="1" required></label><label class="wide">یادداشت برای خودت<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit" id="order-submit">ثبت سفارش</button><p class="form-status" id="order-status" role="status"></p></div></form>
-        </article><article class="panel"><h3>سفارش‌های اخیر</h3><div class="panel-sub">تأیید سفارش، snapshot قیمت و اقلام را تثبیت می‌کند.</div><div class="mvp-list" id="order-list"></div></article></div>
+        </article><article class="panel"><h3>سفارش‌های اخیر</h3><div class="panel-sub">با تأیید سفارش، قیمت و محصول‌های همون سفارش ثابت می‌شن.</div><div class="mvp-list" id="order-list"></div></article></div>
         <article class="panel" id="order-case-panel" hidden>
           <div class="section-head"><h3>درخواست‌های خریدار</h3><span id="order-case-order"></span></div>
           <div class="panel-sub">پاسخ‌ها ساختاریافته‌اند؛ اطلاعات تماس، نشانی یا پیام آزاد خریدار نمایش داده نمی‌شود. بستن پرونده به‌معنی لغو سفارش یا بازپرداخت وجه نیست.</div>
@@ -485,7 +485,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             </form>
             <p class="mvp-hint">این کد فقط نشون می‌ده به این شماره دسترسی داری؛ جای احراز هویت رسمی رو نمی‌گیره.</p>
           </article>
-          <h3>سهم ۷٪ رینوویکس</h3>
+          <h3>تقسیم مبلغ خرید</h3>
           <p class="panel-sub">خریدار ۷٪ مبلغ مبنا را به رینوویکس می‌پردازد و بعد از اینکه دریافت واقعی این مبلغ بررسی و تأیید شد، ۷٪ درآمد رینوویکس می‌شه. فروشنده ۹۳٪ باقی‌مانده را مستقیماً از خریدار دریافت می‌کند. اعلام تحویل و پنجره دو ساعته تأیید یا اعتراض فقط برای وضعیت سفارش و رسیدگی به اختلاف هستند؛ این رویدادها درآمد ۷٪ را معلق، آزاد یا شناسایی نمی‌کنند. اگر طبق قانون لازم باشه سهم ۷٪ برگردونده بشه، اصلاح مالی با مجوز و همراه با سابقه اصلی ثبت می‌شه. حقوق قانونی خریدار درباره انصراف، کالای معیوب یا مغایر، ضمانت و مرجوعی محفوظ است.</p>
           <p class="mvp-hint">این بخش فقط شرایط مالی رو توضیح می‌ده؛ قرارداد کامل همکاری جداست. پذیرش قرارداد اصلی بعد از تأیید هویت و بررسی حقوقی متن نهایی فعال می‌شه.</p>
         </article>
@@ -526,15 +526,15 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         </div>
         <div class="footnote">این متن‌ها فقط پیش‌نویس‌اند؛ هیچ کمپین، پیام یا محتوایی خودکار منتشر یا ارسال نمی‌شود. متن را بررسی کن و خودت در کانال‌های کسب‌وکارت به اشتراک بگذار.</div>
         <article class="panel" style="margin-top:14px" hidden>
-          <div class="section-head"><h3>عملکرد کمپین‌ها</h3><button class="retry-button" id="marketing-performance-refresh" type="button" disabled>به‌روزرسانی گزارش</button></div>
-          <div class="panel-sub">فرصت‌های خرید و فروش، مشتریان و سفارش‌های منتسب از طریق کد کمپین</div>
+          <div class="section-head"><h3>نتیجه لینک‌های معرفی</h3><button class="retry-button" id="marketing-performance-refresh" type="button" disabled>به‌روزرسانی گزارش</button></div>
+          <div class="panel-sub">مشتری‌های احتمالی، مشتریان و سفارش‌های منتسب از طریق کد کمپین</div>
           <div class="mvp-list" id="marketing-performance-list"><div class="empty"><strong>گزارش هنوز بارگذاری نشده است</strong><span>پس از انتخاب فروشگاه، داده‌های انتسابی نمایش داده می‌شوند.</span></div></div>
           <p class="form-status" id="marketing-performance-status" role="status"></p>
           <p class="mvp-hint">مبالغ سفارش، مبلغ ثبت‌شده‌اند و به معنی پرداخت قطعی نیستند. هزینه تبلیغات و ROAS تا اتصال داده معتبر هزینه در این گزارش محاسبه نمی‌شود.</p>
         </article>
         <div class="mvp-grid" style="margin-top:14px" hidden>
           <article class="panel">
-            <div class="section-head"><h3>تحلیل عملکرد فروشگاه</h3><button class="retry-button" id="agent-analysis-refresh" type="button" disabled>به‌روزرسانی تحلیل</button></div>
+            <div class="section-head"><h3>خلاصه عملکرد فروشگاه</h3><button class="retry-button" id="agent-analysis-refresh" type="button" disabled>به‌روزرسانی تحلیل</button></div>
             <div class="panel-sub">تحلیل فقط‌خواندنی ۳۰ روز اخیر بر اساس اطلاعات ثبت‌شده همین فروشگاه</div>
             <div class="mvp-list" id="agent-analysis-output"><div class="empty"><strong>تحلیل هنوز بارگذاری نشده است</strong><span>پس از انتخاب فروشگاه، داده‌های واقعی از API دریافت می‌شوند.</span></div></div>
             <p class="form-status" id="agent-analysis-status" role="status"></p>
@@ -1542,7 +1542,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     if(!tenantId)return;
     const button=$("marketing-performance-refresh");
     button.disabled=true;
-    setFormStatus("marketing-performance-status","در حال دریافت عملکرد کمپین‌ها…");
+    setFormStatus("marketing-performance-status","در حال دریافت نتیجه لینک‌های معرفی…");
     try{
       const result=await api("/marketing/agent/performance?tenantId="+encodeURIComponent(tenantId));
       if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
@@ -1893,7 +1893,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     } catch (error) {
       if (generation !== requestGeneration) return;
       clearDashboard();
-      setState("سرویس موقتاً در دسترس نیست", "نتونستیم اطلاعات فروشگاهت رو بگیریم", "اطلاعات قبلی پاک شد. اتصال را بررسی و دوباره تلاش کنید.");
+      setState("سرویس موقتاً در دسترس نیست", "نتونستیم اطلاعات فروشگاهت رو بگیریم", "اطلاعات قبلی پاک شد. اتصال رو بررسی کن و دوباره تلاش کن.");
     }
   }
   function signedOut() {
