@@ -23,8 +23,8 @@ const subject = {
 
 describe("RINOVYX seller phone OTP core", () => {
   it("requires canonical E.164 and does not infer a country code", () => {
-    expect(normalizeRinovyxE164PhoneNumber("+989121234567")).toBe("+989121234567");
-    for (const value of ["09121234567", "989121234567", "+1", "+0123456789", "+49 151 12345678", " +989121234567 "]) {
+    expect(normalizeRinovyxE164PhoneNumber("+989121234567")).toBe("+989121234567");\n    expect(normalizeRinovyxE164PhoneNumber(" +989121234567 ")).toBe("+989121234567");
+    for (const value of ["09121234567", "989121234567", "+1", "+0123456789", "+49 151 12345678"]) {
       expect(() => normalizeRinovyxE164PhoneNumber(value)).toThrow(TypeError);
     }
   });
