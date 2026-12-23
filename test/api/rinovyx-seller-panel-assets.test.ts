@@ -279,13 +279,13 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(navigation.status).toBe(200);
     expect(navigation.text).toContain('id = "seller-deposit-terms"');
     expect(navigation.text).toContain('settingsRequest(tenantPath("/commission/policy"))');
-    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-universal-categories-v3"');
-    expect(navigation.text).toContain("بیعانه خرید و کمیسیون ثابت ۷٪");
-    expect(navigation.text).toContain("خریدار هنگام ثبت خرید ۷٪ مبلغ کالا را به‌عنوان بیعانه قابل‌استرداد می‌پردازد");
+    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-universal-categories-v4"');
+    expect(navigation.text).toContain("بیعانه خرید و سهم ثابت پلتفرم ۷٪");
+    expect(navigation.text).toContain("خریدار هنگام خرید ۷٪ مبلغ مبنای کالا را به رینوویکس می‌پردازد");
     expect(navigation.text).toContain("پذیرش قرارداد مستقل پس از تکمیل احراز هویت معتبر");
     expect(navigation.text).toContain("depositTermsButton.disabled = true");
     expect(navigation.text).toContain("مشاهده این پیش‌نویس به معنی پذیرش قرارداد نیست");
-    expect(navigation.text).toContain("شرایط بیعانه و کمیسیون فروشنده");
+    expect(navigation.text).toContain("شرایط بیعانه و سهم پلتفرم");
     expect(navigation.text).not.toContain("کارمزد خدمات ثابت ۷٪");
     expect(navigation.text).not.toContain("rinovyx-service-fee-7-percent-v1");
     expect(navigation.text).not.toContain('depositTermsButton.disabled = false');
@@ -312,8 +312,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).not.toContain('hasSelectedCapability("canRecordOrderPaymentReceipt")');
     expect(page.text).not.toContain('"/payment-receipt?tenantId="');
     expect(page.text).toContain("بیعانه خرید رینوویکس");
-    expect(page.text).toContain("بیعانه تا تکمیل موفق سفارش بدهی قابل‌استرداد رینوویکس است");
-    expect(page.text).toContain("مهلت اعتراض ۲ ساعته بدون اعتراض");
+    expect(page.text).toContain("پس از تأیید واقعی دریافت و ثبت `deposit_verified`، این مبلغ فوراً درآمد پلتفرم می‌شود");
+    expect(page.text).toContain("پنجره دو ساعته تأیید یا اعتراض فقط برای وضعیت سفارش و رسیدگی به اختلاف هستند");
     expect(page.text).toContain("حقوق قانونی خریدار");
   });
 
