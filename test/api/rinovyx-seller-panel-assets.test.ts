@@ -311,6 +311,10 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.status).toBe(200);
     expect(page.text).not.toContain('hasSelectedCapability("canRecordOrderPaymentReceipt")');
     expect(page.text).not.toContain('"/payment-receipt?tenantId="');
+    expect(page.text).not.toContain('id="commission-payment-form"');
+    expect(page.text).not.toContain('id="commission-statement-list"');
+    expect(page.text).not.toContain("/commission/statements");
+    expect(page.text).not.toContain("/commission/receivables");
     expect(page.text).toContain("بیعانه خرید رینوویکس");
     expect(page.text).toContain("پس از تأیید واقعی دریافت و ثبت `deposit_verified`، این مبلغ فوراً درآمد پلتفرم می‌شود");
     expect(page.text).toContain("پنجره دو ساعته تأیید یا اعتراض فقط برای وضعیت سفارش و رسیدگی به اختلاف هستند");
