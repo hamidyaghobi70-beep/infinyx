@@ -218,11 +218,11 @@
   receivingLink.append(create("span", "nav-icon", "٪"), document.createTextNode("چطور پولت رو می‌گیری؟ وجه"));
 
   const groups = [
-    { title: "نمای کلی", links: ["#overview"] },
+    { title: "خانه", links: ["#overview"] },
     { title: "فروشگاه من", links: ["#storefront-management", "#product-workflow", "#order-workflow", "#customer-workflow", "#followup-workflow"] },
     { title: "معرفی و رشد فروشگاه", links: ["#marketing-agent", "#growth-engine"] },
     { title: "سهم رینوویکس", links: ["#commission-workflow", "#seller-deposit-terms", "#seller-receiving-details"] },
-    { title: "حساب و دسترسی", links: ["#seller-account-settings"] }
+    { title: "حساب من", links: ["#seller-account-settings"] }
   ];
   const existing = new Map(Array.from(nav.querySelectorAll("a[href^='#']")).map(link => [link.getAttribute("href"), link]));
   existing.set("#seller-deposit-terms", depositTermsLink);
@@ -249,7 +249,7 @@
     const glyph = document.createElement("span");
     glyph.setAttribute("aria-hidden", "true");
     glyph.textContent = open ? "×" : "☰";
-    menu.replaceChildren(glyph, document.createTextNode(open ? " بستن مسیرها" : " مسیرهای پنل"));
+    menu.replaceChildren(glyph, document.createTextNode(open ? " بستن مسیرها" : " بخش‌های فروشگاه"));
   };
   setMenuLabel(false);
   brand.insertAdjacentElement("afterend", menu);
@@ -550,7 +550,7 @@
     const generation = settingsGeneration;
     const button = receivingForm.querySelector('button[type="submit"]');
     button.disabled = true;
-    setStatus(receivingStatus, "در حال ذخیره امن اطلاعات…");
+    setStatus(receivingStatus, "داریم اطلاعاتت رو امن ذخیره می‌کنیم…");
     const method = receivingMethod.value;
     const body = { method };
     if (method !== "cash_on_handoff") {
@@ -564,16 +564,16 @@
         receivingForm.reset();
         updateReceivingFields();
         setStatus(receivingStatus, result.method === "card_to_card"
-          ? "اطلاعات کارت به‌صورت رمزنگاری‌شده ذخیره شد؛ چهار رقم پایانی: " + result.cardLastFour
+          ? "اطلاعات کارتت امن ذخیره شد؛ چهار رقم آخر: " + result.cardLastFour
           : result.method === "iban_transfer"
-            ? "اطلاعات شبا به‌صورت رمزنگاری‌شده ذخیره شد؛ چهار رقم پایانی: " + result.ibanLastFour
+            ? "اطلاعات شبات امن ذخیره شد؛ چهار رقم آخر: " + result.ibanLastFour
             : "چطور پولت رو می‌گیری؟ نقدی هنگام تحویل ذخیره شد.", "success");
       }
     } catch (error) {
       const message = error?.message === "receiving_details_encryption_unavailable"
-        ? "ذخیره امن فعلاً فعال نیست؛ کلید رمزنگاری محیط سرویس پیکربندی نشده است."
+        ? "ذخیره امن فعلاً آماده نیست؛ تنظیمات امنیتی سرویس کامل نشده."
         : error?.message === "tenant_not_found" ? "دسترسی به این فروشگاه تأیید نشد."
-          : "اطلاعات معتبر نیست یا ذخیره انجام نشد؛ شماره کارت و شبا را بررسی کنید.";
+          : "اطلاعات درست نیست یا ذخیره نشد؛ شماره کارت یا شبا رو بررسی کن.";
       if (generation === settingsGeneration && activeTenantId === tenantId) setStatus(receivingStatus, message, "error");
     } finally {
       if (generation === settingsGeneration && activeTenantId === tenantId) button.disabled = !hasWorkspaceCapability("canManageStoreSettings");
@@ -586,7 +586,7 @@
     const generation = settingsGeneration;
     const button = profileForm.querySelector('button[type="submit"]');
     button.disabled = true;
-    setStatus(profileStatus, "در حال ذخیره تغییرات…");
+    setStatus(profileStatus, "داریم تغییرات رو ذخیره می‌کنیم…");
     const body = {
       name: valueOf(profileForm, "name"),
       businessDescription: valueOf(profileForm, "businessDescription") || null,
