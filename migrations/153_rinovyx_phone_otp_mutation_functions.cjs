@@ -20,7 +20,9 @@ exports.up = pgm => pgm.sql(`
   END;
   $preflight$;
 
-  REVOKE UPDATE,SELECT ON public.rinovyx_phone_otp_challenges FROM infinyx_app;
+  REVOKE UPDATE,SELECT,INSERT ON public.rinovyx_phone_otp_challenges FROM infinyx_app;
+  GRANT INSERT (event_id,tenant_id,user_id,phone_fingerprint,purpose,code_digest,expires_at)
+    ON public.rinovyx_phone_otp_challenges TO infinyx_app;
   GRANT SELECT (event_id,tenant_id,user_id,phone_fingerprint,purpose,delivery_status,
     provider_message_ref,verification_attempts,created_at,expires_at,verified_at,consumed_at,superseded_at)
     ON public.rinovyx_phone_otp_challenges TO infinyx_app;
