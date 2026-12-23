@@ -64,11 +64,13 @@ export function createRinovyxBusinessReadinessModules(
       version: "1.0.0",
       dependencies: ["rinovyx-order-fulfillment"],
       tables: [
-        "rinovyx_store_commission_rate_rules",
-        "rinovyx_commission_assessments",
-        "rinovyx_financial_ledger",
-        "rinovyx_commission_disputes",
-        "rinovyx_commission_adjustments"
+        "rinovyx_financial_accounts",
+        "rinovyx_financial_journal_batches",
+        "rinovyx_financial_journal_lines",
+        "rinovyx_financial_outbox",
+        "rinovyx_deposit_declaration_reviews",
+        "rinovyx_refund_beneficiary_confirmations",
+        "rinovyx_refund_bank_evidence_reviews"
       ]
     },
     {
