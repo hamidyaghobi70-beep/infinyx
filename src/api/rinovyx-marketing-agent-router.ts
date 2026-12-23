@@ -651,7 +651,7 @@ export function createRinovyxMarketingAgentRouter(
     const tenantId = tenantSelector(request, response);
     if (!tenantId) return;
     const rawLimit = request.query.limit;
-    if (rawLimit !== undefined && (typeof rawLimit !== "string" || !/^\\d{1,2}$/u.test(rawLimit))) {
+    if (rawLimit !== undefined && (typeof rawLimit !== "string" || !/^\d{1,2}$/u.test(rawLimit))) {
       response.status(400).json({ error: "invalid_limit" }); return;
     }
     const queue = createPostgresRinovyxRinaLeadQueue({ pool, principal, auditSink, correlationId: randomUUID() });
