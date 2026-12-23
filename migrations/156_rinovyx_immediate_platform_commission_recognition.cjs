@@ -2,7 +2,7 @@ exports.shorthands = undefined;
 
 /**
  * Founder override 2026-12-23:
- * recognize RINOVYX's fixed 7% platform commission immediately when the
+ * recognize RINOVYX's fixed seven percent platform commission immediately when the
  * deposit is actually received and manually verified. Delivery/2-hour
  * confirmation remains operational only. Full-deposit refunds use the
  * existing linked commission-reversal accounting path.
@@ -225,7 +225,7 @@ CREATE OR REPLACE FUNCTION public.validate_rinovyx_deposit_ledger_event()
             RAISE EXCEPTION 'Buyer receipt confirmation requires a delivered order and may be recorded only once' USING ERRCODE = '23514';
           END IF;
         ELSIF NEW.event_type = 'platform_share_recognized' THEN
-          -- The 7% is platform revenue immediately after verified receipt.
+          -- The seven percent is platform revenue immediately after verified receipt.
           -- Delivery and buyer-response workflows do not gate recognition.
           PERFORM 1 FROM public.orders
            WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
@@ -248,7 +248,7 @@ CREATE OR REPLACE FUNCTION public.validate_rinovyx_deposit_ledger_event()
             RAISE EXCEPTION 'Platform share revenue may be recognized only once' USING ERRCODE = '23514';
           END IF;
           IF NEW.amount_minor_units <> expected_amount THEN
-            RAISE EXCEPTION 'Platform share must equal the fixed 7% deposit amount' USING ERRCODE = '23514';
+            RAISE EXCEPTION 'Platform share must equal the fixed seven percent deposit amount' USING ERRCODE = '23514';
           END IF;
         END IF;
   
@@ -267,7 +267,7 @@ BEGIN
     RETURN NEW;
   END IF;
   -- The deposit-ledger validator above proves prior verified receipt and
-  -- exact 7% amount. No delivery workflow is a revenue-recognition gate.
+  -- exact seven percent amount. No delivery workflow is a revenue-recognition gate.
   RETURN NEW;
 END;
 $function$;
@@ -290,7 +290,7 @@ BEGIN
     FROM public.rinovyx_deposit_order_snapshots
    WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id;
   IF NOT FOUND OR snapshot_row.deposit_minor_units <> NEW.amount_minor_units THEN
-    RAISE EXCEPTION 'Verified deposit must match immutable 7% order snapshot'
+    RAISE EXCEPTION 'Verified deposit must match immutable seven percent order snapshot'
       USING ERRCODE = '23514';
   END IF;
 
@@ -393,7 +393,7 @@ REVOKE ALL ON FUNCTION public.rinovyx_post_immediate_platform_commission() FROM 
 REVOKE ALL ON FUNCTION public.guard_rinovyx_delivery_confirmation_financial_release() FROM PUBLIC;
 
 COMMENT ON FUNCTION public.rinovyx_recognize_platform_share_on_verified_deposit() IS
-  'Creates the immutable platform-share event immediately after a manually verified 7% deposit.';
+  'Creates the immutable platform-share event immediately after a manually verified seven percent deposit.';
 COMMENT ON FUNCTION public.rinovyx_post_immediate_platform_commission() IS
   'Posts the balanced commission revenue journal immediately on verified deposit receipt; delivery is not a recognition gate.';
 `);
