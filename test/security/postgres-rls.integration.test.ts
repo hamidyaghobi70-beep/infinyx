@@ -987,97 +987,104 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const proofDigest = "e".repeat(64);
     const orderA = randomUUID();
     const orderB = randomUUID();
+    const attributionTenantA = `attribution-a-${randomUUID()}`;
+    const attributionTenantB = `attribution-b-${randomUUID()}`;
 
     try {
-    await adminPool.query(
-      `INSERT INTO rinovyx_growth_links
-         (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id)
-       VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid),
-              ($5::uuid, $6, $7, 'store', 'seller_social', $4::uuid)`,
-      [linkA, tenantA, linkCodeA, adminUserId, linkB, tenantB, linkCodeB]
-    );
-    await adminPool.query(
-      `INSERT INTO rinovyx_storefront_attribution_touches
-         (tenant_id, link_id, visitor_digest_hex, channel, issued_at, expires_at)
-       VALUES
-         ($1, $2::uuid, $3, 'seller_social', $4::timestamptz, $4::timestamptz + interval '30 days'),
-         ($1, $2::uuid, $5, 'seller_social', $6::timestamptz, $6::timestamptz + interval '30 days'),
-         ($1, $2::uuid, $7, 'seller_social', $8::timestamptz, $8::timestamptz + interval '30 days'),
-         ($1, $2::uuid, $9, 'seller_social', $10::timestamptz, $10::timestamptz + interval '30 days'),
-         ($11, $12::uuid, $9, 'seller_social', $10::timestamptz, $10::timestamptz + interval '30 days')`,
-      [tenantA, linkA, digest29, new Date(anchor.getTime()-29*day), digest30, new Date(anchor.getTime()-30*day),
-       digest31, new Date(anchor.getTime()-31*day), sharedDigest, anchor, tenantB, linkB]
-    );
+        await adminPool.query(
+          "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, 'USD', 2), ($3, $4, 'USD', 2)",
+          [attributionTenantA, "Attribution Tenant A", attributionTenantB, "Attribution Tenant B"]
+        );
+        await adminPool.query(
+        `INSERT INTO rinovyx_growth_links
+           (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id)
+         VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid),
+                ($5::uuid, $6, $7, 'store', 'seller_social', $4::uuid)`,
+        [linkA, tenantA, linkCodeA, adminUserId, linkB, tenantB, linkCodeB]
+      );
+      await adminPool.query(
+        `INSERT INTO rinovyx_storefront_attribution_touches
+           (tenant_id, link_id, visitor_digest_hex, channel, issued_at, expires_at)
+         VALUES
+           ($1, $2::uuid, $3, 'seller_social', $4::timestamptz, $4::timestamptz + interval '30 days'),
+           ($1, $2::uuid, $5, 'seller_social', $6::timestamptz, $6::timestamptz + interval '30 days'),
+           ($1, $2::uuid, $7, 'seller_social', $8::timestamptz, $8::timestamptz + interval '30 days'),
+           ($1, $2::uuid, $9, 'seller_social', $10::timestamptz, $10::timestamptz + interval '30 days'),
+           ($11, $12::uuid, $9, 'seller_social', $10::timestamptz, $10::timestamptz + interval '30 days')`,
+        [attributionTenantA, linkA, digest29, new Date(anchor.getTime()-29*day), digest30, new Date(anchor.getTime()-30*day),
+         digest31, new Date(anchor.getTime()-31*day), sharedDigest, anchor, attributionTenantB, linkB]
+      );
 
-    const eligible = (tenantId: string, digest: string) => adminPool.query<{link_id:string}>(
-      `SELECT link_id::text AS link_id
-         FROM rinovyx_storefront_attribution_touches
-        WHERE tenant_id=$1 AND visitor_digest_hex=$2
-          AND channel='seller_social' AND expires_at > $3::timestamptz
-        ORDER BY issued_at DESC, touch_id DESC LIMIT 1`,
-      [tenantId, digest, anchor]
-    );
-    expect((await eligible(tenantA,digest29)).rows).toEqual([{link_id:linkA}]);
-    expect((await eligible(tenantA,digest30)).rows).toEqual([]);
-    expect((await eligible(tenantA,digest31)).rows).toEqual([]);
-    expect((await eligible(tenantA,sharedDigest)).rows).toEqual([{link_id:linkA}]);
-    expect((await eligible(tenantB,sharedDigest)).rows).toEqual([{link_id:linkB}]);
+      const eligible = (tenantId: string, digest: string) => adminPool.query<{link_id:string}>(
+        `SELECT link_id::text AS link_id
+           FROM rinovyx_storefront_attribution_touches
+          WHERE tenant_id=$1 AND visitor_digest_hex=$2
+            AND channel='seller_social' AND expires_at > $3::timestamptz
+          ORDER BY issued_at DESC, touch_id DESC LIMIT 1`,
+        [tenantId, digest, anchor]
+      );
+      expect((await eligible(attributionTenantA,digest29)).rows).toEqual([{link_id:linkA}]);
+      expect((await eligible(attributionTenantA,digest30)).rows).toEqual([]);
+      expect((await eligible(attributionTenantA,digest31)).rows).toEqual([]);
+      expect((await eligible(attributionTenantA,sharedDigest)).rows).toEqual([{link_id:linkA}]);
+      expect((await eligible(attributionTenantB,sharedDigest)).rows).toEqual([{link_id:linkB}]);
 
-    const tableSecurity = await adminPool.query(
-      `SELECT relation.relrowsecurity AS rls_enabled,
-              relation.relforcerowsecurity AS rls_forced,
-              has_table_privilege('infinyx_app', relation.oid, 'SELECT') AS app_can_select
-         FROM pg_class relation
-        WHERE relation.oid='public.rinovyx_storefront_attribution_touches'::regclass`
-    );
-    expect(tableSecurity.rows).toEqual([{rls_enabled:true,rls_forced:true,app_can_select:false}]);
+      const tableSecurity = await adminPool.query(
+        `SELECT relation.relrowsecurity AS rls_enabled,
+                relation.relforcerowsecurity AS rls_forced,
+                has_table_privilege('infinyx_app', relation.oid, 'SELECT') AS app_can_select
+           FROM pg_class relation
+          WHERE relation.oid='public.rinovyx_storefront_attribution_touches'::regclass`
+      );
+      expect(tableSecurity.rows).toEqual([{rls_enabled:true,rls_forced:true,app_can_select:false}]);
 
-    await adminPool.query(
-      `INSERT INTO orders
-         (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
-          subtotal_minor_units, total_minor_units)
-       VALUES ($1::uuid,$2,'draft','USD',2,0,0),($3::uuid,$4,'draft','USD',2,0,0)`,
-      [orderA,tenantA,orderB,tenantB]
-    );
-    await adminPool.query(
-      `INSERT INTO rinovyx_storefront_attribution_proofs
-         (proof_digest_hex,tenant_id,link_id,issued_at,expires_at)
-       VALUES ($1,$2,$3::uuid,$4::timestamptz,$4::timestamptz+interval '30 minutes')`,
-      [proofDigest,tenantA,linkA,anchor]
-    );
-    const crossTenantConsume = await adminPool.query(
-      `UPDATE rinovyx_storefront_attribution_proofs
-          SET consumed_at=$1::timestamptz,consumed_order_id=$2::uuid
-        WHERE proof_digest_hex=$3 AND tenant_id=$4
-          AND consumed_at IS NULL AND consumed_order_id IS NULL
-        RETURNING proof_digest_hex`,
-      [anchor,orderB,proofDigest,tenantB]
-    );
-    const firstUse = await adminPool.query(
-      `UPDATE rinovyx_storefront_attribution_proofs
-          SET consumed_at=$1::timestamptz,consumed_order_id=$2::uuid
-        WHERE proof_digest_hex=$3 AND tenant_id=$4
-          AND consumed_at IS NULL AND consumed_order_id IS NULL
-        RETURNING proof_digest_hex`,
-      [anchor,orderA,proofDigest,tenantA]
-    );
-    const replay = await adminPool.query(
-      `UPDATE rinovyx_storefront_attribution_proofs
-          SET consumed_at=$1::timestamptz,consumed_order_id=$2::uuid
-        WHERE proof_digest_hex=$3 AND tenant_id=$4
-          AND consumed_at IS NULL AND consumed_order_id IS NULL
-        RETURNING proof_digest_hex`,
-      [new Date(anchor.getTime()+1),orderB,proofDigest,tenantA]
-    );
-    expect(crossTenantConsume.rowCount).toBe(0);
-    expect(firstUse.rowCount).toBe(1);
-    expect(replay.rowCount).toBe(0);
-    const persistedProof = await adminPool.query(
-      `SELECT tenant_id,consumed_order_id::text AS consumed_order_id
-         FROM rinovyx_storefront_attribution_proofs WHERE proof_digest_hex=$1`,
-      [proofDigest]
-    );
-    expect(persistedProof.rows).toEqual([{tenant_id:tenantA,consumed_order_id:orderA}]);
+      await adminPool.query(
+        `INSERT INTO orders
+           (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
+            subtotal_minor_units, total_minor_units)
+         VALUES ($1::uuid,$2,'draft','USD',2,0,0),($3::uuid,$4,'draft','USD',2,0,0)`,
+        [orderA,attributionTenantA,orderB,attributionTenantB]
+      );
+      await adminPool.query(
+        `INSERT INTO rinovyx_storefront_attribution_proofs
+           (proof_digest_hex,tenant_id,link_id,issued_at,expires_at)
+         VALUES ($1,$2,$3::uuid,$4::timestamptz,$4::timestamptz+interval '30 minutes')`,
+        [proofDigest,attributionTenantA,linkA,anchor]
+      );
+      const crossTenantConsume = await adminPool.query(
+        `UPDATE rinovyx_storefront_attribution_proofs
+            SET consumed_at=$1::timestamptz,consumed_order_id=$2::uuid
+          WHERE proof_digest_hex=$3 AND tenant_id=$4
+            AND consumed_at IS NULL AND consumed_order_id IS NULL
+          RETURNING proof_digest_hex`,
+        [anchor,orderB,proofDigest,attributionTenantB]
+      );
+      const firstUse = await adminPool.query(
+        `UPDATE rinovyx_storefront_attribution_proofs
+            SET consumed_at=$1::timestamptz,consumed_order_id=$2::uuid
+          WHERE proof_digest_hex=$3 AND tenant_id=$4
+            AND consumed_at IS NULL AND consumed_order_id IS NULL
+          RETURNING proof_digest_hex`,
+        [anchor,orderA,proofDigest,attributionTenantA]
+      );
+      const replay = await adminPool.query(
+        `UPDATE rinovyx_storefront_attribution_proofs
+            SET consumed_at=$1::timestamptz,consumed_order_id=$2::uuid
+          WHERE proof_digest_hex=$3 AND tenant_id=$4
+            AND consumed_at IS NULL AND consumed_order_id IS NULL
+          RETURNING proof_digest_hex`,
+        [new Date(anchor.getTime()+1),orderB,proofDigest,attributionTenantA]
+      );
+      expect(crossTenantConsume.rowCount).toBe(0);
+      expect(firstUse.rowCount).toBe(1);
+      expect(replay.rowCount).toBe(0);
+      const persistedProof = await adminPool.query(
+        `SELECT tenant_id,consumed_order_id::text AS consumed_order_id
+           FROM rinovyx_storefront_attribution_proofs WHERE proof_digest_hex=$1`,
+        [proofDigest]
+      );
+      expect(persistedProof.rows).toEqual([{tenant_id:attributionTenantA,consumed_order_id:orderA}]);
+
     } finally {
       await adminPool.query(
         "DELETE FROM rinovyx_storefront_attribution_proofs WHERE proof_digest_hex = $1",
@@ -1085,7 +1092,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       );
       await adminPool.query(
         "DELETE FROM orders WHERE (tenant_id = $1 AND order_id = $2::uuid) OR (tenant_id = $3 AND order_id = $4::uuid)",
-        [tenantA, orderA, tenantB, orderB]
+        [attributionTenantA, orderA, attributionTenantB, orderB]
       );
     }
   });
