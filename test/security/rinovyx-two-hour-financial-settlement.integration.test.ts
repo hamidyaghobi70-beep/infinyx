@@ -577,7 +577,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     });
   }, 30_000);
 
-  it("settles the exact verified deposit after timeout with one balanced journal and one outbox event", async () => {
+  it("keeps the already-recognized 7% revenue unchanged after the two-hour delivery response window", async () => {
     const { tenantId, orderId } = await createEligibleFinancialOrder(3);
     const processed = await admin.query<{ processed: number }>(
       "SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100) AS processed"
@@ -656,13 +656,19 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     expect(repeated.rows[0]).toEqual({ events: "1", batches: "1", outbox: "1" });
   }, 30_000);
 
-  it("does not settle before the deadline and does not settle after a timely buyer objection", async () => {
+  it("recognizes the 7% at verified receipt and keeps buyer objections operationally independent", async () => {
     const beforeDeadline = await createEligibleFinancialOrder(1);
-    const early = await admin.query<{ settled: boolean }>(
-      "SELECT public.rinovyx_try_settle_commission($1, $2::uuid) AS settled",
+    const before = await admin.query<{ settlements: string; recognized: string }>(
+      `SELECT
+         (SELECT count(*)::text FROM public.rinovyx_financial_journal_batches
+           WHERE tenant_id = $1 AND order_id = $2::uuid
+             AND source_operation = 'commission_settlement') AS settlements,
+         (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = $1 AND order_id = $2::uuid
+             AND event_type = 'platform_share_recognized') AS recognized`,
       [beforeDeadline.tenantId, beforeDeadline.orderId]
     );
-    expect(early.rows[0]?.settled).toBe(false);
+    expect(before.rows[0]).toEqual({ settlements: "1", recognized: "1" });
 
     const buyerResponse = await admin.query<{ result: { status: string; replayed: boolean } }>(
       "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, 'object_delivery', $2::text) AS result",
@@ -674,22 +680,27 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       "SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100) AS processed"
     );
     expect(worker.rows[0]?.processed).toBeGreaterThanOrEqual(0);
-    const blocked = await admin.query<{ state: string; cases: string; settlements: string }>(
+    const blocked = await admin.query<{ state: string; cases: string; settlements: string; recognized: string }>(
       `SELECT workflow.state,
               (SELECT count(*)::text FROM public.rinovyx_public_order_cases buyer_case
                 WHERE buyer_case.tenant_id = workflow.tenant_id AND buyer_case.order_id = workflow.order_id
                   AND buyer_case.state IN ('open','responded')) AS cases,
               (SELECT count(*)::text FROM public.rinovyx_financial_journal_batches batch
                 WHERE batch.tenant_id = workflow.tenant_id AND batch.order_id = workflow.order_id
-                  AND batch.source_operation = 'commission_settlement') AS settlements
+                  AND batch.source_operation = 'commission_settlement') AS settlements,
+              (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events event
+                WHERE event.tenant_id = workflow.tenant_id AND event.order_id = workflow.order_id
+                  AND event.event_type = 'platform_share_recognized') AS recognized
          FROM public.rinovyx_delivery_confirmation_workflows workflow
         WHERE workflow.tenant_id = $1 AND workflow.order_id = $2::uuid`,
       [beforeDeadline.tenantId, beforeDeadline.orderId]
     );
-    expect(blocked.rows[0]).toEqual({ state: "objection_open", cases: "1", settlements: "0" });
+    expect(blocked.rows[0]).toEqual({
+      state: "objection_open", cases: "1", settlements: "1", recognized: "1"
+    });
   }, 30_000);
 
-  it("keeps timeout auto-confirmation operational but blocks settlement while a financial hold is active", async () => {
+  it("keeps timeout auto-confirmation operational while a financial hold does not defer platform revenue", async () => {
     const { tenantId, orderId } = await createEligibleFinancialOrder(3, true);
     await admin.query("SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100)");
     const result = await admin.query<{ state: string; settlements: string; recognized: string }>(
@@ -704,7 +715,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
         WHERE workflow.tenant_id = $1 AND workflow.order_id = $2::uuid`,
       [tenantId, orderId]
     );
-    expect(result.rows[0]).toEqual({ state: "auto_confirmed", settlements: "0", recognized: "0" });
+    expect(result.rows[0]).toEqual({ state: "auto_confirmed", settlements: "1", recognized: "1" });
   }, 30_000);
 
   it("keeps the financial settlement exactly-once when a buyer response races a worker-first timeout commit", async () => {
@@ -804,7 +815,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     }
   }, 30_000);
 
-  it("lets a buyer-first objection win before the financial timeout worker and leaves no settlement artifacts", async () => {
+  it("lets a buyer-first objection win operationally without reversing already-recognized platform revenue", async () => {
     const { tenantId, orderId, tokenHash } = await createEligibleFinancialOrder(3);
     const buyer = await admin.connect();
     const worker = await admin.connect();
@@ -856,9 +867,9 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       );
       expect(final.rows[0]).toEqual({
         workflow_state: "late_objection",
-        recognized_events: "0",
-        settlement_batches: "0",
-        outbox_events: "0",
+        recognized_events: "1",
+        settlement_batches: "1",
+        outbox_events: "1",
         complaint_cases: "1"
       });
     } finally {
