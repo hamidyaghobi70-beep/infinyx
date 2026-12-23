@@ -915,6 +915,89 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
 
 
 
+  it("keeps the original public delivery deadline until the buyer accepts a seller extension", async () => {
+    const { tenantId, orderId, tokenHash, sellerUserId } =
+      await createEligibleFinancialOrder(3, false, false, "valid", false);
+    const before = await appPool.query<{ status: {
+      sellerDeliveryDueAt: string;
+      deadlineExtension: { status: string } | null;
+    } }>(
+      "SELECT public.rinovyx_get_public_order_status($1::bytea) AS status",
+      [tokenHash]
+    );
+    const originalDeadline = before.rows[0]?.status.sellerDeliveryDueAt;
+    expect(originalDeadline).toBeTruthy();
+
+    const seller = await appPool.connect();
+    let transactionOpen = false;
+    let pending: { status: string; requestId: string; proposedDeadlineAt: string };
+    try {
+      await seller.query("BEGIN");
+      transactionOpen = true;
+      await seller.query(
+        "SELECT set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)",
+        [tenantId, sellerUserId]
+      );
+      const request = await seller.query<{ result: {
+        status: string; requestId: string; proposedDeadlineAt: string;
+      } }>(
+        "SELECT public.rinovyx_request_seller_delivery_deadline_extension($1::uuid, 36, $2, $3) AS result",
+        [orderId, "A verified supplier delay requires additional preparation time.", `seller-public-deadline:${randomUUID()}`]
+      );
+      pending = request.rows[0]!.result;
+      expect(pending.status).toBe("pending");
+      await seller.query("COMMIT");
+      transactionOpen = false;
+    } finally {
+      if (transactionOpen) await seller.query("ROLLBACK").catch(() => undefined);
+      seller.release();
+    }
+
+    const whilePending = await appPool.query<{ status: {
+      sellerDeliveryDueAt: string;
+      deadlineExtension: {
+        status: string;
+        requestId: string;
+        proposedDeadlineAt: string;
+      } | null;
+    } }>(
+      "SELECT public.rinovyx_get_public_order_status($1::bytea) AS status",
+      [tokenHash]
+    );
+    expect(whilePending.rows[0]?.status.sellerDeliveryDueAt).toBe(originalDeadline);
+    expect(whilePending.rows[0]?.status.deadlineExtension).toMatchObject({
+      status: "pending",
+      requestId: pending!.requestId,
+      proposedDeadlineAt: pending!.proposedDeadlineAt
+    });
+
+    const accepted = await appPool.query<{ result: { status: string; replayed: boolean } }>(
+      "SELECT public.rinovyx_accept_seller_delivery_deadline_extension($1::bytea, $2::uuid, $3::text) AS result",
+      [tokenHash, pending!.requestId, `buyer-public-deadline:${randomUUID()}`]
+    );
+    expect(accepted.rows[0]?.result).toMatchObject({ status: "accepted", replayed: false });
+
+    const afterAcceptance = await appPool.query<{ status: {
+      sellerDeliveryDueAt: string;
+      deadlineExtension: {
+        status: string;
+        requestId: string;
+        proposedDeadlineAt: string;
+        buyerAcceptedAt: string | null;
+      } | null;
+    } }>(
+      "SELECT public.rinovyx_get_public_order_status($1::bytea) AS status",
+      [tokenHash]
+    );
+    expect(afterAcceptance.rows[0]?.status.sellerDeliveryDueAt).toBe(pending!.proposedDeadlineAt);
+    expect(afterAcceptance.rows[0]?.status.deadlineExtension).toMatchObject({
+      status: "accepted",
+      requestId: pending!.requestId,
+      proposedDeadlineAt: pending!.proposedDeadlineAt
+    });
+    expect(afterAcceptance.rows[0]?.status.deadlineExtension?.buyerAcceptedAt).toBeTruthy();
+  }, 30_000);
+
   it("allows repeated dual-approved deadline extensions beyond 72 cumulative hours while limiting each request to 72 hours", async () => {
     const { tenantId, orderId, tokenHash, sellerUserId } =
       await createEligibleFinancialOrder(3, false, false, "valid", false);
