@@ -219,11 +219,9 @@ PR #337 در شاخه کاری فوق Draft و ادغام‌نشده است. آ�
 - این تغییرات فقط روی شاخه کاندید PR #365 انجام شده‌اند؛ Migrationها، داده تاریخی و main تغییر نکرده‌اند. نتیجه CI فقط پس از اجرای مجدد روی head نهایی معتبر است.
 
 
-### تفکیک مالی الزام‌آور برای تفسیر اسناد — 2026-12-20
+### Superseded financial timing note — removed 2026-12-23
 
-برای جلوگیری از اختلاط درآمد پلتفرم با وجوه مشتری و مسئولیت فروشنده، توضیح صریح بخش ۳ مدل مصوب بنیان‌گذار مرجع است: بیعانه ۷٪ تا تأیید رضایت یا پایان مهلت دو ساعته بدون پاسخ/اعتراض به‌موقع، بدهی قابل‌استرداد مشتری است؛ پس از آن همان ۷٪ درآمد کمیسیون RINOVYX می‌شود. مبلغ ۹۳٪ مستقیماً به فروشنده پرداخت می‌شود و هرگز وجه، درآمد یا بدهی بازپرداخت RINOVYX نیست. اعتراض در مهلت، تسویه را hold می‌کند. شکایت/مرجوعی معتبر پس از تسویه، مسیر حقوقی پس از فروش است؛ فروشنده مسئول کالا و مبلغ مستقیم دریافتی است و هر reversal لازم برای سهم ۷٪ پلتفرم باید از مسیر linked immutable reversal انجام شود. سکوت، حقوق قانونی را ساقط نمی‌کند.
-
-ثبت درخواست بازپرداخت، دستور انتقال، مشاهده شواهد انتقال و تکمیل بازپرداخت چهار مفهوم جدا هستند. هیچ refund تا تطبیق مستقل انتقال واقعی completed نیست؛ هیچ شکایتی به‌تنهایی refund محسوب نمی‌شود.
+The former deferred-recognition rule (holding the 7% as a customer liability until buyer satisfaction or two-hour expiry) is obsolete and is no longer an implementation rule. The controlling financial model is the immediate 7% platform-revenue recognition on verified receipt described in the founder override immediately below. Delivery and the two-hour buyer response window are operational only. Retain no code or product behavior that revives deferred recognition.
 
 ## Founder override — platform-only role and immediate 7% revenue recognition (2026-12-23)
 
