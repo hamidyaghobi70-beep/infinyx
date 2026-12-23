@@ -415,6 +415,7 @@ describe("RINOVYX public storefront host routing", () => {
     const response = await request(app)
       .post("/api/public/storefront/attribution-proof")
       .set("Host", "atelier.rinovyx.ir")
+      .set("X-Forwarded-Proto", "https")
       .send({ referralCode: "ABCDEF0123456789" });
 
     expect(response.status).toBe(201);
@@ -431,6 +432,7 @@ describe("RINOVYX public storefront host routing", () => {
     const visitorMatch = /^rvx_attribution_visitor=([A-Za-z0-9_-]{43});/u.exec(setCookie);
     expect(visitorMatch?.[1]).toMatch(/^[A-Za-z0-9_-]{43}$/u);
     expect(setCookie).toContain("HttpOnly");
+    expect(setCookie).toContain("Secure");
     expect(setCookie).toContain("Path=/api/public/storefront");
     expect(setCookie).toContain("SameSite=Lax");
     expect(setCookie).toContain("Max-Age=2592000");
