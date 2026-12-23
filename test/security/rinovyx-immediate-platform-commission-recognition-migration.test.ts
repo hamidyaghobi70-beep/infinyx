@@ -25,7 +25,7 @@ describe("RINOVYX immediate 7% platform commission recognition migration 156", (
     expect(sql).toContain("when (new.event_type = 'platform_share_recognized')");
     expect(sql).toContain("'commission_settlement'");
     expect(sql).toContain("'2100', 'buyer deposit liability', 'liability'");
-    expect(sql).toContain("'4100', 'seller commission revenue', 'revenue'");
+    expect(sql).toContain("'4100', 'rinovyx platform commission revenue', 'revenue'");
     expect(sql).toContain("'commission-settled:' || new.order_id::text");
     expect(sql).toContain("'recognition', 'deposit_received'");
   });
