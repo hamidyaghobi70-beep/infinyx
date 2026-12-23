@@ -430,6 +430,11 @@ describe("RINOVYX public storefront host routing", () => {
     const setCookie = response.headers["set-cookie"]?.[0] ?? "";
     const visitorMatch = /^rvx_attribution_visitor=([A-Za-z0-9_-]{43});/u.exec(setCookie);
     expect(visitorMatch?.[1]).toMatch(/^[A-Za-z0-9_-]{43}$/u);
+    expect(JSON.stringify(response.body)).not.toContain(visitorMatch![1]!);
+    const nonCookieHeaders = Object.fromEntries(
+      Object.entries(response.headers).filter(([name]) => name.toLowerCase() !== "set-cookie")
+    );
+    expect(JSON.stringify(nonCookieHeaders)).not.toContain(visitorMatch![1]!);
     expect(setCookie).toContain("HttpOnly");
     expect(setCookie).toContain("Secure");
     expect(setCookie).toContain("Path=/api/public/storefront");

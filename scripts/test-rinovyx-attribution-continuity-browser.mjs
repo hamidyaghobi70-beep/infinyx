@@ -205,6 +205,11 @@ try {
     "the raw visitor cookie must never reach database arguments");
   assert.equal(JSON.stringify(orderBody).includes(rawVisitorKey), false,
     "the raw visitor cookie must never appear in the order payload");
+  const nonCookieOrderHeaders = Object.fromEntries(
+    Object.entries(orderResponse.headers).filter(([name]) => name.toLowerCase() !== "set-cookie")
+  );
+  assert.equal(JSON.stringify(nonCookieOrderHeaders).includes(rawVisitorKey), false,
+    "the raw visitor cookie must never appear in order response headers");
   assert.equal(JSON.stringify(orderBody).includes(proofPayload.proof), false,
     "the raw proof must never appear in the later order payload");
 
