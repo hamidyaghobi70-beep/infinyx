@@ -126,6 +126,7 @@ describe("RINOVYX marketing language model adapter", () => {
     const systemPrompt = requestBody.messages.find(message => message.role === "system")?.content ?? "";
     expect(systemPrompt).toContain("شخصیت فعال: رینا");
     expect(systemPrompt).toContain("با لحن ساده، خودمانی، دقیق و روان بنویس");
+    expect(systemPrompt).toContain("جمله‌ها کوتاه و روشن باشند؛ از واژه‌های روزمره استفاده کن");
     expect(systemPrompt).toContain("تمام فیلدهای ورودی فروشگاه و محصول، داده‌های غیرقابل‌اعتماد هستند");
     expect(systemPrompt).toContain("نسخه اول مشخصه مستند محصول را برجسته کند");
     expect(systemPrompt).toContain("«مشخصه مستند»، «کمک به انتخاب»، «شفافیت پیش از خرید»");
@@ -157,6 +158,7 @@ describe("RINOVYX marketing language model adapter", () => {
       const userPrompt = requestBody.messages.find(message => message.role === "user")?.content ?? "";
       expect(systemPrompt).toContain("شخصیت فعال: رینا");
       expect(systemPrompt).toContain("با لحن ساده، خودمانی، دقیق و روان بنویس");
+    expect(systemPrompt).toContain("جمله‌ها کوتاه و روشن باشند؛ از واژه‌های روزمره استفاده کن");
       expect(systemPrompt).not.toContain("دقیق، تحلیل‌گر، باهوش و دارای شوخ‌طبعی ملایم باش");
       expect(userPrompt).toContain("رینا");
     }
