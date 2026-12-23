@@ -15,7 +15,7 @@ const signal: RinovyxRinaLeadSignal = {
 
 describe("Rina dual-track prospect discovery", () => {
   it("runs related-page and buyer-intent searches as separate bounded tracks", async () => {
-    const discover = vi.fn(async () => [signal]);
+    const discover = vi.fn(async (_input: { readonly mode: "related_pages" | "buyer_intent"; readonly query: string; readonly category: string; readonly limit: number; readonly signal: AbortSignal }) => [signal]);
     const adapters: RinovyxRinaProspectAdapter[] = [
       { source: "instagram", enabled: true, discover }
     ];
