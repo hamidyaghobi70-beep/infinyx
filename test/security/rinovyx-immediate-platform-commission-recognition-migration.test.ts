@@ -51,6 +51,8 @@ describe("RINOVYX immediate 7% platform commission recognition migration 156", (
     expect(compatibilityWorker).not.toContain("rinovyx_post_financial_batch");
     expect(compatibilityWorker).not.toContain("deadline_at");
     expect(compatibilityWorker).not.toContain("delivered");
+    expect(sql).toContain("revoke all on function public.rinovyx_process_pending_commission_settlements(integer) from public, infinyx_app, rinovyx_financial_worker");
+    expect(sql).toContain("revoke all on function public.rinovyx_try_settle_commission(text, uuid) from public, infinyx_app, rinovyx_financial_worker");
   });
 
   it("removes the two-hour workflow from the financial-release trigger and remains forward-only", () => {
