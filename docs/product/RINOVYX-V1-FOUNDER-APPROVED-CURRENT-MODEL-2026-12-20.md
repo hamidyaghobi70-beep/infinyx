@@ -39,14 +39,14 @@ The operative V1 model is a **buyer-paid 7% platform deposit that becomes RINOVY
 2. The buyer manually transfers the 7% to the designated RINOVYX collection account and submits a transfer reference. A declaration or receipt image is not proof of receipt.
 3. An authorized RINOVYX admin manually checks available evidence and recipient-side account records. Only approval that commits the immutable `deposit_verified` event confirms receipt and triggers immediate recognition of the full 7% as RINOVYX platform revenue.
 4. The seller receives the remaining 93% directly from the buyer. This amount is outside RINOVYX custody, revenue, expenses, settlement and refund operations. RINOVYX does not charge the seller a second 7%.
-5. The 72-hour delivery commitment and the two-hour buyer confirmation/objection window govern operational order status and case handling only. Neither defers nor triggers recognition of the 7%.
+5. Delivery timing and method are agreed directly between seller and buyer. The two-hour buyer confirmation/objection window governs operational order status and case handling only; it does not determine recognition of the 7%.
 6. A valid legal/contractual refund from the platform's 7% is a separately authorized and auditable revenue reversal linked to the original immutable journal. The seller-direct 93% is never part of that reversal.
 7. Price, discounts, packaging, delivery method, shipping cost and other commercial terms are agreed directly between seller and buyer. RINOVYX does not set or manage them.
 8. Deposit verification, delivery notice, buyer response, objections, case review and any refund/reversal are separate immutable, auditable events. Retries must be idempotent and unknown payment outcomes fail closed.
 
 ### Delivery and buyer response workflow
 
-- The seller has up to 72 hours from server-verified deposit confirmation/order visibility to deliver, subject to recorded mutual extensions where supported.
+- Delivery timing, method, place and cost are agreed directly between seller and buyer. RINOVYX imposes no fixed delivery deadline, extension workflow or automatic seller-delay penalty.
 - A valid seller delivery notice starts the separate two-hour buyer confirmation/objection window.
 - Buyer confirmation, objection or timeout updates operational order/case status only. It never releases, recognizes or defers the already-recognized 7% platform revenue.
 - An objection or complaint enters the governed case-review path. Any valid platform-share refund requires the separately authorized revenue-reversal path.
@@ -83,7 +83,7 @@ Buyer and seller assistants are V2 scope. Keep architecture modular for later ad
 - Keep Rina usage bounded and cost-accounted with per-store quota, reservation, unknown-outcome handling and reconciliation. Do not enable paid or remote inference in V1 without explicit cost and security approval. Buyer and seller assistants are V2 scope.
 - **V1 operating model:** routine product marketing is supported by Rina; checkout, order state, inventory and fulfilment use deterministic backend workflows. An authorized RINOVYX admin manually reviews and approves buyer deposit declarations. Human oversight also remains necessary for disputes, refunds, security, fraud, legal/compliance and governance. No LLM may approve payments, refunds, delivery, revenue recognition or settlement.
 - Do not activate real-money checkout until buyer ownership, seller agreement acceptance, the V1 manual deposit-review path, refund execution, reconciliation, legal/accounting review and end-to-end staging tests pass.
-- **Remaining checkout hold (Issue #339):** the founder's 2026-12-22 override has settled order-scoped contact disclosure after manual deposit approval and the 72-hour delivery commitment with mutual recorded extensions. Do not treat those two decisions as unresolved. Shipping-cost allocation, acceptable fulfilment evidence and legal/wording consistency remain open; public checkout and live-money operations stay disabled until these remaining items and all other release gates are closed.
+- **Remaining checkout hold (Issue #339):** order-scoped contact disclosure after manual deposit approval is settled. The founder's 2026-12-23 override also settles delivery timing and method as a direct seller-buyer agreement; RINOVYX imposes no fixed deadline, extensions or automatic delay penalties. Acceptable fulfilment evidence and legal/wording consistency remain open; public checkout and live-money operations stay disabled until these and all other release gates are closed.
 - Do not run a production migration, merge, release or deploy as part of this implementation branch without the required explicit approval.
 
 ## 6. Conflict-resolution rule
@@ -93,9 +93,9 @@ This contract and the dated founder override in section 11 supersede any older d
 - describes the buyer's 7% payment as a non-refundable buyer service fee;
 - says the buyer's 7% payment is not a deposit or cannot be refunded before successful delivery;
 - defines variable category commission rates or more than the eight approved V1 top-level categories;
-- treats seller phone/address disclosure or the 72-hour delivery commitment as undecided for V1 after the 2026-12-22 override.
+- treats order-scoped seller/buyer contact disclosure as undecided after the 2026-12-22 override, or revives the superseded 72-hour platform delivery deadline after the 2026-12-23 override.
 
-The three-assistant contract and earlier Issue #339 contact/deadline hold are historical. The remaining Issue #339 work concerns shipping-cost allocation, acceptable fulfilment evidence and consistency/legal review of the final wording; it does not reopen the founder's recorded contact or 72-hour decisions.
+The three-assistant contract and earlier Issue #339 contact hold are historical. The remaining Issue #339 work concerns acceptable fulfilment evidence and consistency/legal review of the final wording; delivery time, method, place and cost remain a direct seller-buyer agreement and are not a RINOVYX policy or operational gate.
 
 Historical migrations and immutable financial records must not be edited or deleted to make documentation appear consistent. Resolve persisted-schema differences with a reviewed forward migration and compatibility tests.
 
@@ -142,14 +142,11 @@ Historical migrations and immutable financial records must not be edited or dele
 - Disclosure is order-scoped: only the buyer and seller associated with that approved order may access the relevant details. No other buyer or seller may access them.
 - The existing consent, encryption, authentication, tenant isolation and audit controls remain required. The disclosure gate must be tied to the authoritative server-side deposit-approval event, not merely to a client flag, order-intent creation, seller attribution, or buyer declaration. If the current implementation has additional gates that prevent disclosure after an approved deposit, reconcile them through reviewed forward-only changes; do not weaken tenant or order ownership checks.
 
-### Seller delivery commitment — 72 hours
-- The seller agreement must state that, once the manually approved deposit causes the confirmed order to appear in the seller's panel, the seller has **72 hours** to deliver the purchased goods into the buyer's possession.
-- The 72-hour clock starts from the authoritative server timestamp when the approved order becomes visible/available to the seller, not from the buyer's initial purchase-button click or unverified payment declaration.
-- The seller may choose any practical delivery method, including post, Tipax, Snapp, courier, in-person delivery or another method agreed by the parties. The commitment is delivery to the buyer, not merely handing a parcel to a carrier or generating a tracking number.
-- After the order is confirmed and contact details are disclosed, the seller and buyer may agree to a different delivery deadline. The agreement must be recorded against that order with the agreed deadline and both parties' acknowledgement. The buyer is not asked to negotiate or record an extension before placing the order or paying the deposit.
-- If the seller does not deliver within the applicable deadline and no later agreement is recorded, record a delivery breach and a negative seller/store rating event. Repeated breaches may inform seller restrictions under a separately versioned enforcement policy.
-- The system must retain the original deadline, any agreed replacement deadline, who accepted the change, timestamps, delivery evidence and any resulting breach. A carrier handoff alone must not be recorded as successful delivery.
-- The two-hour buyer response window after the seller's delivery notice is a separate post-delivery workflow; it does not replace, shorten or start the 72-hour fulfilment deadline.
+### Historical seller delivery deadline — SUPERSEDED 2026-12-23
+
+The former platform-imposed 72-hour deadline, mutual extension workflow and automatic seller-breach scoring are superseded by the founder's 2026-12-23 decision. Delivery timing, method, place and cost are agreed directly between seller and buyer. RINOVYX must not impose a default deadline, require an extension workflow, or apply automatic penalties based on a platform deadline.
+
+Migration 159 retires application execution privileges for the former deadline-management functions. Historical migrations, records and evidence remain immutable; do not restore or reactivate the retired workflow. The valid seller delivery notice and separate two-hour buyer confirmation/objection workflow remain active for operational order and case handling only.
 
 ### Implementation and activation boundary
 - Update the seller agreement, buyer-facing checkout terms, seller order panel, buyer order panel, contact-access functions and regression tests to match this override.
@@ -176,3 +173,14 @@ This decision supersedes earlier V1 statements that SMS infrastructure is not re
 - **No live sends by default:** local tests use a mock provider. Production SMS sending remains disabled until a provider account is provisioned and its credentials are placed in the runtime secret manager. No provider account purchase, credit top-up, or live message send is authorized by this decision.
 - **Existing acceptance contract alignment:** the implementation must supply the existing immutable deposit-acceptance evidence fields verified_phone_sha256, otp_event_id and phone_verified_at; it must not treat phone OTP as a substitute for any separate identity verification requirement represented by identity_verification_ref and identity_verified_at.
 
+
+
+## 13. Founder override — delivery is a direct seller-buyer agreement (2026-12-23)
+
+This decision supersedes every earlier 72-hour delivery commitment, platform deadline, mutual extension workflow, seller-breach scan and automatic delay-penalty statement in this document or any older V1 draft.
+
+- Delivery timing, method, place, shipping cost and other fulfilment terms are agreed directly between the seller and buyer.
+- RINOVYX provides the sales platform and records relevant order events; it does not set, price, manage or enforce the seller's commercial delivery terms.
+- RINOVYX must not impose a fixed delivery deadline, require a platform extension workflow, or automatically penalize a seller for missing a platform-defined deadline.
+- A valid seller delivery notice starts the separate two-hour buyer confirmation/objection workflow. This workflow supports order-status and case handling only and does not determine when the 7% platform revenue is recognized.
+- Migration 159 retires the former platform deadline-management database functions. Preserve historical migrations and evidence; do not restore the retired runtime behavior.
