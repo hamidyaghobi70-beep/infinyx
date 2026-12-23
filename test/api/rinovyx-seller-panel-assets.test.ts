@@ -27,6 +27,15 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text.match(/id="seller-marketplace-entry"/g)).toHaveLength(1);
   });
 
+  it("shows the immediate RINOVYX deposit revenue model without seller delivery deadlines", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain("بیعانه خرید ۷٪ است و پس از تأیید واقعی دریافت توسط مدیر مجاز، فوراً درآمد رینوویکس می‌شود");
+    expect(page.text).toContain("مهلت دو ساعته فقط وضعیت عملیاتی سفارش و اعتراض را تغییر می‌دهد");
+    expect(page.text).not.toContain("پس از تحویل موفق، بابت کمیسیون فروشنده منظور می‌شود");
+    expect(page.text).not.toContain("مهلت تحویل فروشنده");
+  });
+
   it("provides an authenticated logout control wired to the OIDC BFF CSRF boundary", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
