@@ -78,6 +78,7 @@ describe("RINOVYX seller phone OTP persistence migration 152", () => {
     expect(sql).toContain("FOR UPDATE");
     expect(sql).toContain("rinovyx_constant_time_bytea_equal");
     expect(sql).toContain("verification_attempts=verification_attempts+1");
+    expect(sql).toContain("delivery_status NOT IN ('accepted','unknown')");
     expect(sql).toContain("verification_attempts+1 >= 5");
     expect(sql).toContain("verified_at=verified_time,consumed_at=verified_time");
   });
