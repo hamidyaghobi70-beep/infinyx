@@ -140,6 +140,7 @@ describe("RINOVYX provider-neutral seller phone OTP service", () => {
   });
 
   it("returns a generic invalid result for a foreign tenant or user", async () => {
+    const now = new Date("2026-12-23T00:00:00.000Z");
     const h = harness();
     const issued = await h.service.issue({
       tenantId: "tenant-otp-test", userId: "seller-otp-test", phoneE164: "+989121234567", now
