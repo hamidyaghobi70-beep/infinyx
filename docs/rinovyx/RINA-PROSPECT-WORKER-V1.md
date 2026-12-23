@@ -1,0 +1,58 @@
+# Rina Prospect Worker — Internal V1 Contract
+
+## Status
+
+The bounded, lifecycle-managed worker orchestration module is implemented in
+`src/core/rinovyx-rina-prospect-worker.ts`. It is intentionally not registered
+in the HTTP server runtime yet. This is not a live discovery service and must
+not be represented as one.
+
+## Worker cycle
+
+1. Ask the injected seller-target port for a bounded set of sellers who have
+   explicitly enabled prospect discovery.
+2. Validate tenant, user UUID, query and category bounds; collapse duplicate
+   tenant/user targets.
+3. Resolve currently approved and unexpired provider adapters for that seller.
+4. Execute the existing two-track pipeline (`related_pages` and
+   `buyer_intent`) with its independent adapter timeouts, source business-use
+   approval checks, scoring, freshness checks and URL deduplication.
+5. Persist qualified candidates through a seller-scoped queue port only.
+6. Continue processing other sellers after a seller-specific provider or queue
+   failure; report aggregate counts without exposing prospect content in logs.
+
+The worker uses bounded concurrency (default 2, maximum 5), bounded target
+batches (default 25, maximum 100), a minimum one-minute schedule interval and
+exponential backoff after failures. It does not send messages, follow accounts,
+publish content, or approve CRM promotion.
+
+## Required production wiring gates
+
+The module deliberately uses injected ports. Before server or dedicated worker
+registration, implement and test all of the following:
+
+- A dedicated non-owner PostgreSQL worker login with narrowly granted access.
+- A tenant/user-scoped seller opt-in and target query that cannot enumerate
+  disabled sellers or cross tenant boundaries.
+- A worker-safe queue persistence adapter. The current
+  `createPostgresRinovyxRinaLeadQueue` requires an authenticated user principal
+  and `marketing.manage`; a background worker must not fabricate a user
+  principal or bypass RLS to reuse it.
+- A server-side connector registry that validates provider business-use approval,
+  approval reference, expiry, supported discovery modes, per-provider result
+  caps, credentials and provider-specific rate limits.
+- A durable usage/rate-limit ledger and retry/circuit-breaker policy. In-memory
+  scheduling is only a wake-up trigger; it is not a source of truth for quotas,
+  leases or durable work.
+- Explicit runtime configuration and operational activation after the dedicated
+  identity and staging database are available.
+
+No connector credentials, Meta application, OAuth grant, live provider, database
+migration or external service is configured by this change. With no approved
+connectors, the worker creates no candidates and performs no queue write.
+
+## Tests
+
+`test/core/rinovyx-rina-prospect-worker.test.ts` covers tenant-scoped queue
+selection, no-source/no-fake-lead behavior, seller failure isolation, malformed
+seller target rejection and safe scheduling bounds.
