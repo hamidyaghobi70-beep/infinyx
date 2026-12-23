@@ -17,9 +17,7 @@ exports.up = pgm => pgm.sql(`
       cardinality(discovery_modes) BETWEEN 1 AND 2 AND
       discovery_modes <@ ARRAY['related_pages','buyer_intent']::text[] AND
       array_position(discovery_modes,NULL) IS NULL AND
-      cardinality(discovery_modes) = (
-        SELECT count(DISTINCT mode) FROM unnest(discovery_modes) AS item(mode)
-      )
+      (cardinality(discovery_modes) = 1 OR discovery_modes[1] <> discovery_modes[2])
     )
   );
 
