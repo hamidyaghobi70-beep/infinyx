@@ -26,7 +26,7 @@ describe("RINOVYX OTP API durable abuse-limit wiring", () => {
     ]) {
       expect(routerSource).toContain(fragment);
     }
-    const route = routeMiddlewareList('router.post("/phone-verification/challenges"');
+    const route = routeMiddlewareList('router.post(\n    "/phone-verification/challenges",');
     for (const middleware of [
       "accountSendLimit", "userSendLimit", "tenantSendLimit", "phoneSendLimit", "ipSendLimit"
     ]) {
@@ -43,7 +43,7 @@ describe("RINOVYX OTP API durable abuse-limit wiring", () => {
     ]) {
       expect(routerSource).toContain(fragment);
     }
-    const route = routeMiddlewareList('router.post("/phone-verification/challenges"');
+    const route = routeMiddlewareList('router.post(\n    "/phone-verification/challenges",');
     for (const middleware of [
       "accountDailySendLimit", "userDailySendLimit", "tenantDailySendLimit",
       "phoneDailySendLimit", "ipDailySendLimit"
@@ -59,7 +59,7 @@ describe("RINOVYX OTP API durable abuse-limit wiring", () => {
     ]) {
       expect(routerSource).toContain(fragment);
     }
-    const route = routeMiddlewareList('router.post("/phone-verification/challenges/:eventId/verify"');
+    const route = routeMiddlewareList('router.post(\n    "/phone-verification/challenges/:eventId/verify",');
     for (const middleware of [
       "verifyLimit", "verifyUserLimit", "verifyTenantLimit", "verifyPhoneLimit", "verifyIpLimit"
     ]) {
