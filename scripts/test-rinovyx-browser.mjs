@@ -1090,7 +1090,7 @@ try {
     await menu.click();
     await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).getByRole("link", { name: /سفارش‌ها/ }).click();
     assert.equal(await page.locator("#seller-primary-nav").evaluate(node => node.classList.contains("is-open")), false);
-    assert.equal(await page.locator('#seller-primary-nav a[href="#order-workflow"]').getAttribute("aria-current"), "location");
+    await page.waitForFunction(() => document.querySelector('#seller-primary-nav a[href="#order-workflow"]')?.getAttribute("aria-current") === "location");
     apiState.members.push({ role: "__proto__", status: "unexpected" });
     await page.reload();
     await page.locator("#seller-members-list .seller-member-row").nth(2).waitFor();
@@ -1117,7 +1117,7 @@ try {
     await page.locator("#seller-profile-form [name=name]").fill("فروشگاه به‌روزشده");
     await page.locator("#seller-profile-form [name=businessDescription]").fill("معرفی جدید");
     await page.locator("#seller-profile-form button[type=submit]").click();
-    await page.getByText("اطلاعات فروشگاه با موفقیت ذخیره شد.").waitFor();
+    await page.getByText("اطلاعات فروشگاهت ذخیره شد.").waitFor();
     assert.equal(apiState.storeProfileUpdates.length, 1);
     assert.equal(apiState.storeProfileUpdates[0].name, "فروشگاه به‌روزشده");
     assert.equal(apiState.storeProfileUpdates[0].businessDescription, "معرفی جدید");
