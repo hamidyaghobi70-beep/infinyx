@@ -253,35 +253,17 @@ describe("RINOVYX seller fulfilment API", () => {
     expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
   });
 
-  it("records a seller-proposed delivery extension inside the authorized tenant transaction", async () => {
+  it("retires platform-managed delivery deadlines and extensions without touching order data", async () => {
     const { pool, calls } = createFulfillmentPool();
-    const orderId = "00000000-0000-4000-8000-000000000050";
     const app = await authenticatedApp(pool);
     const response = await request(app)
-      .post("/store/orders/" + orderId + "/delivery-deadline-extension")
+      .post("/store/orders/00000000-0000-4000-8000-000000000050/delivery-deadline-extension")
       .query({ tenantId: "tenant-a" })
-      .send({
-        extensionHours: 24,
-        reason: "Carrier pickup was delayed",
-        idempotencyKey: "delivery-extension-key-0001"
-      });
+      .send({ extensionHours: 24, reason: "No platform deadline", idempotencyKey: "delivery-extension-key-0001" });
 
-    expect(response.status).toBe(201);
-    expect(response.body.status).toBe("pending");
-    expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
-    expect(calls.some(call => call.sql.includes("rinovyx_request_seller_delivery_deadline_extension"))).toBe(true);
-    expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
-  });
-
-  it("rejects malformed delivery extension requests before database access", async () => {
-    const app = await authenticatedApp();
-    const url = "/store/orders/00000000-0000-4000-8000-000000000050/delivery-deadline-extension";
-    const malformed = await request(app).post(url).query({ tenantId: "tenant-a" })
-      .send({ extensionHours: 73, reason: "short", idempotencyKey: "short" });
-    const extra = await request(app).post(url).query({ tenantId: "tenant-a" })
-      .send({ extensionHours: 12, reason: "A valid reason here", idempotencyKey: "delivery-extension-key-0002", buyerAccepted: true });
-    expect(malformed.status).toBe(400);
-    expect(extra.status).toBe(400);
+    expect(response.status).toBe(410);
+    expect(response.body).toEqual({ error: "platform_delivery_deadline_management_retired" });
+    expect(calls).toHaveLength(0);
   });
 
   it("maps an already-recorded delivery notice to a recoverable conflict", async () => {
