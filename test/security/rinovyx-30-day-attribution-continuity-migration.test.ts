@@ -55,12 +55,12 @@ describe("RINOVYX 30-day storefront attribution continuity migration 160", () =>
 
   it("passes only a digest through the trusted order writer and clears transaction-local context", () => {
     const sql = migrationSql();
-    expect(sql).toContain("rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity");
+    expect(sql).toContain("rinovyx_submit_storefront_order_intent_with_attribution");
     expect(sql).toContain("requested_visitor_digest_hex ~ '^[a-f0-9]{64}$'");
     expect(sql).toContain("'app.rinovyx_attribution_visitor_digest'");
     expect(sql).toContain("public.rinovyx_submit_encrypted_deposit_order_intent(");
-    expect(sql).toContain("REVOKE ALL ON FUNCTION public.rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity");
-    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity");
+    expect(sql).toContain("REVOKE ALL ON FUNCTION public.rinovyx_submit_storefront_order_intent_with_attribution");
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_submit_storefront_order_intent_with_attribution");
   });
 
   it("is forward-only so historical attribution evidence cannot be removed", () => {
