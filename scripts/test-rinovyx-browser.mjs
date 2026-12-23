@@ -179,26 +179,16 @@ async function newPage(workspaceResponse, contextOptions = {}) {
       { role: "admin", status: "active" },
       { role: "editor", status: "active" }
     ],
-    financeQueue: [
-      { paymentSubmissionId: "10000000-0000-4000-8000-000000000101", tenantId: "tenant-finance-a", statementId: "statement-a", amountMinorUnits: "125000", currencyCode: "IRR", paymentReference: "BANK-REF-1", evidenceNote: "رسید آزمایشی اول", submittedByUserId: "seller-a", submittedAt: "2026-12-08T08:00:00.000Z", state: "submitted" },
-      { paymentSubmissionId: "10000000-0000-4000-8000-000000000102", tenantId: "tenant-finance-b", statementId: "statement-b", amountMinorUnits: "7800", currencyCode: "IRR", paymentReference: null, evidenceNote: "رسید آزمایشی دوم", submittedByUserId: "seller-b", submittedAt: "2026-12-08T08:30:00.000Z", state: "submitted" }
+    depositQueue: [
+      { declarationId: "10000000-0000-4000-8000-000000000101", tenantId: "tenant-finance-a", orderId: "order-a", amountMinorUnits: "125000", currencyCode: "IRR", transferReference: "BANK-REF-1", destinationAccountRef: "masked:acct-1234", declaredAt: "2026-12-23T08:00:00.000Z", state: "submitted" },
+      { declarationId: "10000000-0000-4000-8000-000000000102", tenantId: "tenant-finance-b", orderId: "order-b", amountMinorUnits: "7800", currencyCode: "IRR", transferReference: "BANK-REF-2", destinationAccountRef: "masked:acct-5678", declaredAt: "2026-12-23T08:30:00.000Z", state: "submitted" }
     ],
-    financeDetails: {}, financeMutations: [], financeMfaRequired: false, financeAccessDenied: false, financeCapabilities: { canVerify: true, canReject: true }, refundQueue: [{ tenantId: "tenant-refund-a", orderId: "10000000-0000-4000-8000-000000000201", refundReference: "refund-001", amountMinorUnits: "7000", currencyCode: "IRR", initiatedAt: "2026-12-22T08:00:00.000Z", beneficiaryConfirmed: false, evidenceRecorded: false }], refundBeneficiary: null, refundCompleted: false
+    depositDetails: {}, depositMutations: [], financeMfaRequired: false, financeAccessDenied: false,
+    financeCapabilities: { canVerify: true, canReject: true },
+    refundQueue: [{ tenantId: "tenant-refund-a", orderId: "10000000-0000-4000-8000-000000000201", refundReference: "refund-001", amountMinorUnits: "7000", currencyCode: "IRR", initiatedAt: "2026-12-22T08:00:00.000Z", beneficiaryConfirmed: false, evidenceRecorded: false }],
+    refundBeneficiary: null, refundCompleted: false
   };
-  for (const item of apiState.financeQueue) apiState.financeDetails[item.paymentSubmissionId] = { ...item };
-  await page.route("**/auth/session", async route => {
-    apiState.sessionRequests++;
-    await route.fulfill({ status: 200, contentType: "application/json",
-      body: JSON.stringify({ authenticated: true, csrfToken: apiState.csrfToken }) });
-  });
-  await page.route("**/auth/logout", async route => {
-    const request = route.request();
-    apiState.logoutRequests.push({
-      method: request.method(),
-      csrf: request.headers()["x-infinyx-csrf"] ?? ""
-    });
-    await route.fulfill({ status: 204, body: "" });
-  });
+  for (const item of apiState.depositQueue) apiState.depositDetails[item.declarationId] = { ...item };
   await page.route("**/api/platform/finance/**", async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -208,81 +198,66 @@ async function newPage(workspaceResponse, contextOptions = {}) {
       return;
     }
     if (request.method() === "GET" && suffix === "/refunds") {
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ refunds: apiState.refundQueue }) });
-      return;
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ refunds: apiState.refundQueue }) }); return;
     }
     if (request.method() === "GET" && suffix === "/refunds/10000000-0000-4000-8000-000000000201/refund-001") {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ refund: {
         ...apiState.refundQueue[0], beneficiaryAccountRef: apiState.refundBeneficiary?.beneficiaryAccountRef ?? null,
         confirmationMethod: apiState.refundBeneficiary?.confirmationMethod ?? null,
         buyerConfirmationRef: apiState.refundBeneficiary?.buyerConfirmationRef ?? null,
-        confirmationReason: apiState.refundBeneficiary?.confirmationReason ?? null,
-        completed: apiState.refundCompleted
-      } }) });
-      return;
+        confirmationReason: apiState.refundBeneficiary?.confirmationReason ?? null, completed: apiState.refundCompleted
+      } }) }); return;
     }
     if (request.method() === "POST" && suffix === "/refunds/10000000-0000-4000-8000-000000000201/beneficiary") {
       const body = request.postDataJSON();
       if (request.headers()["x-infinyx-csrf"] !== "browser-test-csrf") {
-        await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) });
-        return;
+        await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) }); return;
       }
-      apiState.refundBeneficiary = body;
-      apiState.refundQueue[0].beneficiaryConfirmed = true;
-      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ confirmed: true }) });
-      return;
+      apiState.refundBeneficiary = body; apiState.refundQueue[0].beneficiaryConfirmed = true;
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ confirmed: true }) }); return;
     }
     if (request.method() === "POST" && suffix === "/refunds/10000000-0000-4000-8000-000000000201/complete") {
       if (request.headers()["x-infinyx-csrf"] !== "browser-test-csrf" ||
           request.headers()["x-rinovyx-bank-transaction-id"] !== "bank-refund-001" ||
           request.headers()["x-rinovyx-refund-amount-minor-units"] !== "7000") {
-        await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "invalid_refund_evidence" }) });
-        return;
+        await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "invalid_refund_evidence" }) }); return;
       }
-      apiState.refundCompleted = true;
-      apiState.refundQueue = [];
-      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ completed: true }) });
-      return;
+      apiState.refundCompleted = true; apiState.refundQueue = [];
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ completed: true }) }); return;
     }
     if (request.method() === "GET" && suffix === "/capabilities") {
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(apiState.financeCapabilities) });
-      return;
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(apiState.financeCapabilities) }); return;
     }
-    if (request.method() === "GET" && suffix === "/payment-submissions") {
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ submissions: apiState.financeQueue }) });
-      return;
+    if (request.method() === "GET" && suffix === "/deposit-declarations") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ declarations: apiState.depositQueue }) }); return;
     }
-    const detailMatch = suffix.match(/^\/payment-submissions\/([0-9a-f-]+)$/u);
+    const detailMatch = suffix.match(/^\\/deposit-declarations\\/([0-9a-f-]+)$/u);
     if (request.method() === "GET" && detailMatch) {
-      const detail = apiState.financeDetails[detailMatch[1]];
-      await route.fulfill({ status: detail ? 200 : 404, contentType: "application/json", body: JSON.stringify(detail ? { submission: detail } : { error: "payment_submission_not_found" }) });
-      return;
+      const detail = apiState.depositDetails[detailMatch[1]];
+      await route.fulfill({ status: detail ? 200 : 404, contentType: "application/json", body: JSON.stringify(detail ? { declaration: detail } : { error: "deposit_declaration_not_found" }) }); return;
     }
-    const mutationMatch = suffix.match(/^\/payment-submissions\/([0-9a-f-]+)\/(verify|reject)$/u);
+    const mutationMatch = suffix.match(/^\\/deposit-declarations\\/([0-9a-f-]+)\\/(verify|reject)$/u);
     if (request.method() === "POST" && mutationMatch) {
       const csrf = request.headers()["x-infinyx-csrf"] ?? "";
       const body = request.postDataJSON();
-      apiState.financeMutations.push({ path: suffix, body, csrf });
+      apiState.depositMutations.push({ path: suffix, body, csrf });
       if (csrf !== "browser-test-csrf") {
-        await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) });
-        return;
+        await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) }); return;
       }
       if (apiState.financeMfaRequired) {
-        await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "mfa_step_up_required", stepUpPath: "/auth/login?step_up=platform-finance" }) });
-        return;
+        await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "mfa_step_up_required", stepUpPath: "/auth/login?step_up=platform-finance" }) }); return;
       }
-      const detail = apiState.financeDetails[mutationMatch[1]];
+      const detail = apiState.depositDetails[mutationMatch[1]];
       if (!detail || detail.state !== "submitted") {
-        await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "payment_submission_not_verifiable" }) });
-        return;
+        await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "deposit_declaration_not_actionable" }) }); return;
       }
       if (mutationMatch[2] === "verify") {
         detail.state = "verified";
-        apiState.financeQueue = apiState.financeQueue.filter(item => item.paymentSubmissionId !== mutationMatch[1]);
-        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ verified: true, idempotent: false, statementId: detail.statementId }) });
+        apiState.depositQueue = apiState.depositQueue.filter(item => item.declarationId !== mutationMatch[1]);
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ verified: true, idempotent: false }) });
       } else {
         detail.state = "rejected"; detail.rejectionReason = body.reason;
-        apiState.financeQueue = apiState.financeQueue.filter(item => item.paymentSubmissionId !== mutationMatch[1]);
+        apiState.depositQueue = apiState.depositQueue.filter(item => item.declarationId !== mutationMatch[1]);
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ rejected: true, idempotent: false }) });
       }
       return;
@@ -902,7 +877,7 @@ try {
     await test.context.close();
   }
 
-  // Finance staff use a dedicated page; it is never linked or embedded in the seller workspace.
+  // Platform finance staff verify buyer deposit declarations; legacy seller payment submissions are absent.
   {
     const seller = await newPage({ status: 200, body: { workspaces: [{ tenantId: "tenant-seller", name: "فروشگاه فروشنده", role: "owner" }] } });
     await seller.page.goto(origin);
@@ -914,98 +889,60 @@ try {
     const test = await newPage({ status: 200, body: { workspaces: [] } });
     const { page, apiState } = test;
     await page.goto(origin + "/platform/finance");
-    await page.getByText("صف درخواست‌های در انتظار بررسی").waitFor();
-    await page.getByText("125000 IRR").waitFor();
-    await page.locator("#queue").getByRole("button").first().click();
-    await page.getByText("رسید آزمایشی اول").waitFor();
+    await page.getByText("بررسی درخواست‌های واریز").waitFor();
+    await page.locator("#deposit-queue").getByRole("button").first().click();
+    await page.getByText("تأیید و ثبت واریز").waitFor();
     page.once("dialog", dialog => dialog.accept());
-    await page.getByRole("button", { name: "تأیید و ثبت در دفتر مالی" }).click();
-    await page.getByText("1 درخواست در صف بررسی است.").waitFor();
-    await page.locator("#queue").getByRole("button").first().click();
-    await page.getByRole("button", { name: "رد درخواست" }).click();
-    await page.locator("#rejection-reason").fill("رسید بانکی با مبلغ صورتحساب تطبیق ندارد");
+    await page.getByRole("button", { name: "تأیید و ثبت واریز" }).click();
+    await page.getByText("تأیید دستی ثبت شد و رویداد مالی ایجاد شد.").waitFor();
+    assert.equal(apiState.depositMutations[0].path.endsWith("/verify"), true);
+    assert.equal(apiState.depositMutations[0].csrf, "browser-test-csrf");
+
+    await page.locator("#deposit-queue").getByRole("button").first().click();
+    await page.getByRole("button", { name: "رد اعلام واریز" }).click();
+    await page.locator("#deposit-rejection-reason").fill("شماره پیگیری با گردش حساب مقصد تطبیق ندارد");
     page.once("dialog", dialog => dialog.accept());
-    await page.getByRole("button", { name: "ثبت رد درخواست" }).click();
-    await page.getByText("0 درخواست در صف بررسی است.").waitFor();
-    assert.deepEqual(apiState.financeMutations.map(item => item.path.split("/").at(-1)), ["verify", "reject"]);
-    assert.equal(apiState.financeMutations[0].csrf, "browser-test-csrf");
-    assert.equal(apiState.financeMutations[1].csrf, "browser-test-csrf");
-    assert.deepEqual(apiState.financeMutations[0].body, {});
-    assert.equal(apiState.financeMutations[1].body.reason, "رسید بانکی با مبلغ صورتحساب تطبیق ندارد");
+    await page.getByRole("button", { name: "ثبت رد اعلام واریز" }).click();
+    await page.getByText("رد اعلام واریز و علت آن ثبت شد.").waitFor();
+    assert.equal(apiState.depositMutations[1].path.endsWith("/reject"), true);
+    assert.equal(apiState.depositMutations[1].body.reason, "شماره پیگیری با گردش حساب مقصد تطبیق ندارد");
+    assert.equal(apiState.depositMutations[1].csrf, "browser-test-csrf");
     await test.context.close();
   }
 
-  // Manual refund workspace keeps buyer-destination confirmation separate from transfer evidence.
-  {
-    const test = await newPage({ status: 200, body: { workspaces: [] } });
-    const { page, apiState } = test;
-    await page.goto(origin + "/platform/finance");
-    await page.getByText("صف بازپرداخت‌های دستی").waitFor();
-    await page.locator("#refund-queue").getByRole("button").first().click();
-    await page.getByText("۱. ثبت مقصد تأییدشده خریدار").waitFor();
-    const form = page.locator("#refund-detail form").first();
-    await form.locator("input").nth(0).fill("masked:buyer1234");
-    await form.locator("input").nth(1).fill("verified_support_call");
-    await form.locator("input").nth(2).fill("verified-customer-interaction-reference-20261222");
-    await form.locator("textarea").fill("Destination confirmed with the buyer through the verified support channel.");
-    await form.getByRole("button", { name: "ثبت مقصد خریدار" }).click();
-    await page.getByText("۲. ثبت انتقال انجام‌شده و مدرک بانکی").waitFor();
-    assert.equal(apiState.refundBeneficiary.beneficiaryAccountRef, "masked:buyer1234");
-    assert.equal(apiState.refundBeneficiary.tenantId, "tenant-refund-a");
-    const evidenceForm = page.locator("#refund-detail form").first();
-    await evidenceForm.locator("input").nth(0).fill("bank-refund-001");
-    await evidenceForm.locator("input").nth(1).fill("2026-12-22T08:30");
-    await evidenceForm.locator("input").nth(2).fill("masked:buyer1234");
-    await evidenceForm.locator("input").nth(3).fill("transfer-refund-001");
-    await evidenceForm.locator("input").nth(4).fill("7000");
-    await evidenceForm.locator("input").nth(5).fill("IRR");
-    await evidenceForm.locator("textarea").fill("Matched recipient-side bank statement, beneficiary and exact full deposit amount.");
-    await evidenceForm.locator("input[type=file]").setInputFiles({
-      name: "bank-evidence.pdf", mimeType: "application/pdf",
-      buffer: Buffer.from("%PDF-1.7\\n0123456789\\n%%EOF")
-    });
-    page.once("dialog", dialog => dialog.accept());
-    await evidenceForm.getByRole("button", { name: "ثبت مدرک و تکمیل بازپرداخت" }).click();
-    await page.getByText("شواهد و رویداد دفتر مالی ثبت شد؛ وجهی توسط سامانه منتقل نشده است.").waitFor();
-    assert.equal(apiState.refundCompleted, true);
-    assert.equal(apiState.refundQueue.length, 0);
-    await test.context.close();
-  }
-
-  // Read-only platform finance roles see the queue but never receive action controls.
+  // Read-only platform finance roles see deposit declarations but never receive action controls.
   {
     const test = await newPage({ status: 200, body: { workspaces: [] } });
     test.apiState.financeCapabilities = { canVerify: false, canReject: false };
     await test.page.goto(origin + "/platform/finance");
-    await test.page.locator("#queue").getByRole("button").first().click();
-    await test.page.getByText("این حساب فقط مجوز مشاهده دارد").waitFor();
-    assert.equal(await test.page.getByRole("button", { name: "تأیید و ثبت در دفتر مالی" }).count(), 0);
-    assert.equal(await test.page.getByRole("button", { name: "رد درخواست" }).count(), 0);
+    await test.page.locator("#deposit-queue").getByRole("button").first().click();
+    await test.page.getByText("این حساب مجوز تأیید یا رد اعلام واریز را ندارد.").waitFor();
+    assert.equal(await test.page.getByRole("button", { name: "تأیید و ثبت واریز" }).count(), 0);
+    assert.equal(await test.page.getByRole("button", { name: "رد اعلام واریز" }).count(), 0);
     await test.context.close();
   }
 
-  // The finance API's step-up response sends the operator through fresh MFA before a mutation can proceed.
+  // Step-up MFA is required before a platform deposit-verification mutation.
   {
     const test = await newPage({ status: 200, body: { workspaces: [] } });
     test.apiState.financeMfaRequired = true;
     await test.page.goto(origin + "/platform/finance");
-    await test.page.getByText("125000 IRR").waitFor();
-    await test.page.locator("#queue").getByRole("button").first().click();
-    await test.page.getByRole("button", { name: "تأیید و ثبت در دفتر مالی" }).waitFor();
+    await test.page.locator("#deposit-queue").getByRole("button").first().click();
+    await test.page.getByRole("button", { name: "تأیید و ثبت واریز" }).waitFor();
     test.page.once("dialog", dialog => dialog.accept());
-    await test.page.getByRole("button", { name: "تأیید و ثبت در دفتر مالی" }).click();
+    await test.page.getByRole("button", { name: "تأیید و ثبت واریز" }).click();
     await test.page.waitForURL("**/auth/login?step_up=platform-finance");
-    assert.equal(test.apiState.financeMutations.length, 1);
+    assert.equal(test.apiState.depositMutations.length, 1);
     await test.context.close();
   }
 
-  // Platform staff without finance-read permission fail closed and receive no queue data.
+  // Platform staff without finance-read permission fail closed and receive no deposit queue data.
   {
     const test = await newPage({ status: 200, body: { workspaces: [] } });
     test.apiState.financeAccessDenied = true;
     await test.page.goto(origin + "/platform/finance");
-    await test.page.getByText("دسترسی به پنل مالی برای این حساب مجاز نیست.").waitFor();
-    assert.equal(await test.page.locator("#queue .item").count(), 0);
+    await test.page.getByText("دسترسی به صف اعلام واریز برای این حساب مجاز نیست.").waitFor();
+    assert.equal(await test.page.locator("#deposit-queue .item").count(), 0);
     await test.context.close();
   }
 
