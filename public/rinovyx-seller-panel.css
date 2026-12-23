@@ -495,3 +495,6 @@ body:has(.layout) .stat:nth-child(5n+4){border-top-color:#20bfc5!important}
 body:has(.layout) .stat:nth-child(5n){border-top-color:#d6a52a!important}
 body:has(.layout) .seller-terms-summary article:nth-child(5n){border-top-color:#d6a52a!important}
 body:has(.layout) .date-chip{border-color:#f0d99b!important;background:#fff9e8!important;color:#86611b!important}
+
+/* Native hidden state must win over the seller form's display:grid label styling. */
+body:has(.layout) .seller-receiving-details label[hidden]{display:none!important}
