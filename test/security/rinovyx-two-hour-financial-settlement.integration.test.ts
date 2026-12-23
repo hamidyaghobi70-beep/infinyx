@@ -264,8 +264,8 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       );
       if (proofState !== "missing") {
         const proof = await seed.query<{ issued: boolean }>(
-          "SELECT public.rinovyx_issue_storefront_attribution_proof($1, $2, $3) AS issued",
-          [storeSlug, linkCode, attributionProofDigest]
+          "SELECT public.rinovyx_issue_storefront_attribution_proof_with_continuity($1, $2, $3, $4) AS issued",
+          [storeSlug, linkCode, attributionProofDigest, randomBytes(32).toString("hex")]
         );
         if (proof.rows[0]?.issued !== true) {
           throw new Error("Could not issue the trusted seller-social attribution proof for the timeout fixture.");
