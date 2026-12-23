@@ -1,8 +1,7 @@
 import {
   createRinovyxPhoneOtpChallenge,
   normalizeRinovyxE164PhoneNumber,
-  verifyRinovyxPhoneOtpCode,
-  type RinovyxPhoneOtpChallenge,
+  createRinovyxPhoneOtpVerificationProof,
   type RinovyxPhoneOtpSecrets,
   type RinovyxSmsProvider
 } from "./rinovyx-phone-otp.js";
@@ -27,27 +26,15 @@ export interface RinovyxPhoneOtpRepository {
     readonly status: "accepted" | "rejected" | "unknown";
     readonly providerMessageRef?: string;
   }): Promise<void>;
-  /** Must scope lookup to the authenticated tenant and user and return only unexpired, non-consumed challenges whose delivery was accepted or remains uncertain. */
-  readChallenge(input: {
-    readonly eventId: string;
-    readonly tenantId: string;
-    readonly userId: string;
-  }): Promise<RinovyxPhoneOtpChallenge | null>;
-  /** Must increment atomically and lock/supersede at the configured attempt ceiling. */
-  recordFailedAttempt(input: {
-    readonly eventId: string;
-    readonly tenantId: string;
-    readonly userId: string;
-    readonly attemptedAt: Date;
-  }): Promise<void>;
-  /** Must consume exactly once with a conditional update in the same DB transaction. */
-  consumeChallenge(input: {
+  /** Must compare both keyed proofs, increment failed attempts and consume atomically without returning the stored digest. */
+  verifyProof(input: {
     readonly eventId: string;
     readonly tenantId: string;
     readonly userId: string;
     readonly phoneFingerprint: string;
-    readonly consumedAt: Date;
-  }): Promise<boolean>;
+    readonly candidateDigest: Buffer;
+    readonly attemptedAt: Date;
+  }): Promise<Date | null>;
 }
 
 export interface RinovyxPhoneOtpServiceOptions {
@@ -117,49 +104,38 @@ export class RinovyxPhoneOtpService {
     readonly eventId: string;
     readonly tenantId: string;
     readonly userId: string;
+    readonly phoneE164: string;
     readonly code: string;
     readonly now?: Date;
   }): Promise<RinovyxPhoneOtpAttemptResult> {
     const now = input.now ? new Date(input.now.getTime()) : new Date();
     if (!Number.isFinite(now.getTime())) return { status: "invalid" };
 
-    const challenge = await this.options.repository.readChallenge({
+    const proof = createRinovyxPhoneOtpVerificationProof({
       eventId: input.eventId,
       tenantId: input.tenantId,
-      userId: input.userId
-    });
-    if (!challenge) return { status: "invalid" };
-
-    const valid = verifyRinovyxPhoneOtpCode({
+      userId: input.userId,
+      phoneE164: input.phoneE164,
       code: input.code,
-      challenge,
-      secrets: this.options.secrets,
-      now
+      secrets: this.options.secrets
     });
-    if (!valid) {
-      await this.options.repository.recordFailedAttempt({
-        eventId: challenge.eventId,
-        tenantId: input.tenantId,
-        userId: input.userId,
-        attemptedAt: now
-      });
-      return { status: "invalid" };
-    }
+    if (!proof) return { status: "invalid" };
 
-    const consumed = await this.options.repository.consumeChallenge({
-      eventId: challenge.eventId,
+    const verifiedAt = await this.options.repository.verifyProof({
+      eventId: input.eventId,
       tenantId: input.tenantId,
       userId: input.userId,
-      phoneFingerprint: challenge.phoneFingerprint,
-      consumedAt: now
+      phoneFingerprint: proof.phoneFingerprint,
+      candidateDigest: proof.candidateDigest,
+      attemptedAt: now
     });
-    if (!consumed) return { status: "invalid" };
+    if (!verifiedAt) return { status: "invalid" };
 
     return {
       status: "verified",
-      eventId: challenge.eventId,
-      phoneFingerprint: challenge.phoneFingerprint,
-      verifiedAt: now
+      eventId: input.eventId,
+      phoneFingerprint: proof.phoneFingerprint,
+      verifiedAt
     };
   }
 }
