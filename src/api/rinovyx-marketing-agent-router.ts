@@ -643,6 +643,102 @@ export function createRinovyxMarketingAgentRouter(
   });
 
 
+  // Seller consent is explicit and disabled by default. This preference controls
+  // eligibility only; it does not activate sources or imply a live search.
+  router.get("/marketing/agent/prospect-preferences", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool,
+      principal,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "marketing.read",
+      audit: { sink: auditSink, correlationId },
+      execute: async transaction => {
+        const rows = await transaction.query<{
+          enabled: boolean;
+          discovery_modes: string[];
+        }>(
+          `SELECT enabled, discovery_modes
+             FROM public.rinovyx_rina_prospect_preferences
+            WHERE tenant_id = $1 AND user_id = $2::uuid
+            LIMIT 1`,
+          [tenantId, principal.userId]
+        );
+        return rows[0] ?? { enabled: false, discovery_modes: ["related_pages", "buyer_intent"] };
+      }
+    }).then(preferences => response.status(200).json({
+      enabled: preferences.enabled,
+      discoveryModes: preferences.discovery_modes
+    })).catch(error => fail(response, error));
+  });
+
+  router.put("/marketing/agent/prospect-preferences", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    const body: unknown = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      response.status(400).json({ error: "invalid_prospect_preferences" }); return;
+    }
+    const input = body as Record<string, unknown>;
+    const allowedKeys = new Set(["enabled", "discoveryModes"]);
+    const modes = input.discoveryModes === undefined
+      ? ["related_pages", "buyer_intent"]
+      : input.discoveryModes;
+    if (Object.keys(input).some(key => !allowedKeys.has(key)) ||
+        typeof input.enabled !== "boolean" ||
+        !Array.isArray(modes) || modes.length < 1 || modes.length > 2 ||
+        modes.some(mode => mode !== "related_pages" && mode !== "buyer_intent") ||
+        new Set(modes).size !== modes.length) {
+      response.status(400).json({ error: "invalid_prospect_preferences" }); return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool,
+      principal,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "marketing.manage",
+      audit: { sink: auditSink, correlationId },
+      execute: async transaction => {
+        const rows = await transaction.query<{
+          enabled: boolean;
+          discovery_modes: string[];
+        }>(
+          `INSERT INTO public.rinovyx_rina_prospect_preferences
+             (tenant_id,user_id,enabled,discovery_modes)
+           VALUES ($1,$2::uuid,$3,$4::text[])
+           ON CONFLICT (tenant_id,user_id) DO UPDATE
+             SET enabled = EXCLUDED.enabled,
+                 discovery_modes = EXCLUDED.discovery_modes,
+                 updated_at = clock_timestamp()
+           RETURNING enabled, discovery_modes`,
+          [tenantId, principal.userId, input.enabled, modes]
+        );
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action",
+          outcome: "succeeded",
+          correlationId,
+          actorUserId: principal.userId,
+          tenantId,
+          resourceType: "rinovyx.rina.prospect_preferences",
+          resourceId: principal.userId
+        }, transaction);
+        return rows[0];
+      }
+    }).then(preferences => response.status(200).json({
+      saved: true,
+      enabled: preferences.enabled,
+      discoveryModes: preferences.discovery_modes
+    })).catch(error => fail(response, error));
+  });
+
   // Seller-facing Rina prospect review queue. Discovery ingestion is intentionally
   // worker-only; these routes expose only tenant-scoped public evidence pointers.
   router.get("/marketing/agent/leads", (request: Request, response: Response): void => {
