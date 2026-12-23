@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authenticated-router.js";
 
 describe("RINOVYX authenticated API router", () => {
-  it("composes the approved manual MVP endpoints under the protected /api mount", () => {
+  it("composes only the current buyer-paid platform finance and active seller endpoints", () => {
     const pool = { connect() {}, query() {} } as unknown as Pool;
     const router = createRinovyxAuthenticatedApiRouter(pool);
     const mounted = router.stack.flatMap(layer => layer.handle.stack ?? []);
@@ -96,10 +96,6 @@ describe("RINOVYX authenticated API router", () => {
     expect(routes.some(route => String(route.path).startsWith("/commission/adjustments"))).toBe(false);
     expect(routes.some(route => String(route.path).startsWith("/commission/suspensions"))).toBe(false);
     expect(routes.some(route => String(route.path).startsWith("/commission/statements"))).toBe(false);
-    return;
-    /*
-
-    */
   });
 
   it("exposes the Rina marketing assistant without deferred buyer and seller assistants", () => {
