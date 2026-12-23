@@ -673,7 +673,7 @@ export function createRinovyxMarketingAgentRouter(
     }
     const queue = createPostgresRinovyxRinaLeadQueue({ pool, principal, auditSink, correlationId: randomUUID() });
     void queue.review({ tenantId, subjectId: principal.userId, leadId }, (body as { decision: "approved" | "rejected" }).decision)
-      .then(updated => response.status(updated ? 200 : 404).json(updated ? { reviewed: true } : { error: "lead_not_found" }))
+      .then(updated => response.status(updated ? 200 : 404).json(updated ? { reviewed: true, crmCustomerId: updated.crmCustomerId } : { error: "lead_not_found" }))
       .catch(error => fail(response, error));
   });
 
