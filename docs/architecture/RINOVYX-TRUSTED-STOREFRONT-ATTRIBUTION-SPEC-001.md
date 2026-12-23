@@ -30,7 +30,7 @@ A seller-owned attribution is valid only when all of the following are true:
 - The proof is short-lived (30 minutes), single-use, and consumed by a `BEFORE INSERT` order trigger in the same database transaction that creates the customer and order.
 - The database revalidates tenant, storefront, link ownership/status/expiry and proof expiry at consumption time. It must not trust client-supplied tenant, channel, campaign owner, or acquisition class.
 - The customer provenance and immutable order snapshot are written from the validated proof inside that same transaction.
-- A missing, malformed, expired, replayed, disabled-link, or cross-tenant proof does not fail an otherwise valid order; it leaves provenance as `unknown`. It must never fall back to seller-entered CRM source code.
+- A missing, malformed, expired, replayed, disabled-link, or cross-tenant short proof does not fail an otherwise valid order. If a valid same-tenant 30-day touch exists, that durable event may establish seller-owned provenance; if neither proof nor touch qualifies, provenance remains `unknown`. It must never fall back to seller-entered CRM source code.
 - A valid proof may classify only `seller_owned_channel`; it cannot create `rinovyx_agent` or `rinovyx_platform` attribution. Those require separate platform-controlled writers.
 - Attribution proof is functional commerce evidence, not analytics. A buyer who declines analytics cookies must still be able to submit an order; the referral proof flow must not require a visitor analytics ID, analytics event, or analytics consent.
 - The proof is not a bearer credential for reading an order, viewing buyer data, changing an order, or authorizing contact disclosure by itself.
@@ -51,7 +51,7 @@ The server validates the link and creates the 30-minute proof plus an immutable 
 
 The storefront order-intent payload may include optional `attributionProof`. The API validates its shape and passes only its SHA-256 digest to the database function. Independently, the API reads the HttpOnly visitor cookie and passes only its SHA-256 digest to the continuity-aware writer. The database consumes a valid short proof atomically; if no valid short proof is present, it may use the latest same-tenant 30-day touch. Idempotent replay of the same order-intent key returns the original order result and does not consume or reassign proof a second time.
 
-If the proof is absent or invalid, the order may still be recorded with unknown provenance. No buyer-facing copy may promise seller contact handoff unless the order's trusted provenance actually qualifies.
+If the proof is absent or invalid, the database may use the latest same-tenant touch still inside its 30-day window. If neither source qualifies, the order is still recorded with unknown provenance. No buyer-facing copy may promise seller contact handoff unless the order's trusted provenance actually qualifies.
 
 ## 4. Database invariants
 
@@ -74,7 +74,9 @@ Positive:
 - The raw visitor cookie is never persisted, returned in the order payload, or exposed to client-side JavaScript.
 
 Negative:
-- Missing proof, malformed proof, expired proof, replayed proof, disabled/expired link, unknown link, slug/link tenant mismatch, cross-tenant proof, and tampered digest all result in unknown provenance.
+- Missing, malformed, expired or replayed short proof results in unknown provenance only when no valid same-tenant 30-day touch exists.
+- A touch issued from a disabled, expired, unknown or cross-tenant link must never be created; a touch from another tenant or outside its 30-day expiry must never qualify.
+- A malformed/tampered visitor digest or a visitor digest with no matching tenant-bound touch leaves provenance unknown.
 - A failed order transaction does not leave a proof consumed.
 - Replaying an idempotency key returns the same order and does not create a second order or alter provenance.
 - Seller CRM `sourceCode` alone cannot elevate provenance.
