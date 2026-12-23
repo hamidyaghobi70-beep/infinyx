@@ -1141,6 +1141,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     try {
       await buyer.query("BEGIN");
       buyerOpen = true;
+      await buyer.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
       const buyerPidResult = await buyer.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
       const buyerPid = buyerPidResult.rows[0]!.pid;
       await buyer.query(

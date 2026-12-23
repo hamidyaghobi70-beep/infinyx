@@ -62,8 +62,10 @@ exports.up = pgm => pgm.sql(`
      WHERE token_hash = requested_token_hash
      FOR UPDATE;
     now_at := clock_timestamp();
-    IF NOT FOUND
-       OR token_row.tenant_id IS DISTINCT FROM token_identity.tenant_id
+    IF NOT FOUND THEN
+      RETURN jsonb_build_object('status','credential_unavailable');
+    END IF;
+    IF token_row.tenant_id IS DISTINCT FROM token_identity.tenant_id
        OR token_row.order_id IS DISTINCT FROM token_identity.order_id
        OR token_row.expires_at <= now_at
        OR token_row.confirmed_at IS NOT NULL THEN
