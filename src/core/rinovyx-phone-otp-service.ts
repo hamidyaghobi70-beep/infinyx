@@ -7,8 +7,8 @@ import {
 } from "./rinovyx-phone-otp.js";
 
 export type RinovyxPhoneOtpIssueResult =
-  | { readonly status: "accepted"; readonly eventId: string; readonly expiresAt: Date }
-  | { readonly status: "delivery_rejected" | "delivery_unknown" | "rate_limited" | "cooldown" };
+  | { readonly status: "accepted" | "delivery_unknown"; readonly eventId: string; readonly expiresAt: Date }
+  | { readonly status: "delivery_rejected" | "rate_limited" | "cooldown" };
 
 export type RinovyxPhoneOtpAttemptResult =
   | { readonly status: "verified"; readonly eventId: string; readonly phoneFingerprint: string; readonly verifiedAt: Date }
@@ -102,11 +102,13 @@ export class RinovyxPhoneOtpService {
     } catch {
       // The provider may already have accepted the message. Do not retry here:
       // the delivery result is uncertain and a second send could duplicate it.
-      return { status: "delivery_unknown" };
+      return { status: "delivery_unknown", eventId: generated.challenge.eventId, expiresAt: generated.challenge.expiresAt };
     }
 
     if (delivery.status !== "accepted") {
-      return { status: delivery.status === "rejected" ? "delivery_rejected" : "delivery_unknown" };
+      return delivery.status === "rejected"
+        ? { status: "delivery_rejected" }
+        : { status: "delivery_unknown", eventId: generated.challenge.eventId, expiresAt: generated.challenge.expiresAt };
     }
     return {
       status: "accepted",
