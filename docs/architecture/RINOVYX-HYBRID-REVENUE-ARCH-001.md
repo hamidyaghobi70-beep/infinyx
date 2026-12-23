@@ -1,5 +1,8 @@
 > **FUTURE-RELEASE ARCHITECTURE — NOT THE CURRENT RINOVYX V1 REVENUE MODEL (2026-12-20).** Current V1 is commission-only: no mandatory seller subscription or paid entitlement plan. The only approved V1 marketplace revenue is the flat 7% commission settled from the refundable buyer deposit after successful delivery. This hybrid subscription architecture is retained for possible later evaluation; it does not authorize subscriptions, prices, paid features, billing, checkout or production activation.
 
+> **SUPERSEDED — historical reference only (2026-12-23).** This document describes the retired seller-paid commission / receivable / statement / settlement / suspension / dispute / adjustment model. It is not an active V1 product or implementation contract. The controlling model is the buyer-paid 7% platform deposit, recognized as RINOVYX revenue only after actual receipt is verified and `deposit_verified` is committed; the seller independently receives the remaining 93% directly from the buyer. Current finance operations are buyer-deposit verification and separately authorized platform-share refunds/revenue reversals. Do not revive the seller-remittance model from this historical document. See `docs/RINOVYX-V1-ENGINEERING-HANDOFF.md` and `docs/finance/RINOVYX-AUTOMATED-ACCOUNTING-AND-SETTLEMENT-DESIGN-001.md`.
+
+
 # RINOVYX — Hybrid Revenue & Subscription Architecture
 
 **Document ID:** RINOVYX-HYBRID-REVENUE-ARCH-001  
