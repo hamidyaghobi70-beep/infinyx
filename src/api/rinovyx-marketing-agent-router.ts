@@ -19,6 +19,7 @@ import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceErro
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
+import { createPostgresRinovyxRinaLeadQueue } from "../persistence/postgres-rinovyx-rina-lead-queue.js";
 
 interface ProductContextRow {
   readonly store_name: string;
@@ -641,6 +642,40 @@ export function createRinovyxMarketingAgentRouter(
     }).catch(error => fail(response, error));
   });
 
+
+  // Seller-facing Rina prospect review queue. Discovery ingestion is intentionally
+  // worker-only; these routes expose only tenant-scoped public evidence pointers.
+  router.get("/marketing/agent/leads", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    const rawLimit = request.query.limit;
+    if (rawLimit !== undefined && (typeof rawLimit !== "string" || !/^\\d{1,2}$/u.test(rawLimit))) {
+      response.status(400).json({ error: "invalid_limit" }); return;
+    }
+    const queue = createPostgresRinovyxRinaLeadQueue({ pool, principal, auditSink, correlationId: randomUUID() });
+    void queue.listPending({ tenantId, subjectId: principal.userId }, rawLimit === undefined ? 30 : Number(rawLimit))
+      .then(leads => response.status(200).json({ leads, count: leads.length }))
+      .catch(error => fail(response, error));
+  });
+
+  router.post("/marketing/agent/leads/:leadId/review", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    const leadId = request.params.leadId;
+    const body: unknown = request.body;
+    if (typeof leadId !== "string" || !UUID.test(leadId) || !body || typeof body !== "object" || Array.isArray(body) ||
+        !["approved", "rejected"].includes(String((body as Record<string, unknown>).decision))) {
+      response.status(400).json({ error: "invalid_lead_review" }); return;
+    }
+    const queue = createPostgresRinovyxRinaLeadQueue({ pool, principal, auditSink, correlationId: randomUUID() });
+    void queue.review({ tenantId, subjectId: principal.userId, leadId }, (body as { decision: "approved" | "rejected" }).decision)
+      .then(updated => response.status(updated ? 200 : 404).json(updated ? { reviewed: true } : { error: "lead_not_found" }))
+      .catch(error => fail(response, error));
+  });
 
   // V1 deliberately excludes campaign-to-order attribution and performance claims.
   router.get("/marketing/agent/performance", (request: Request, response: Response): void => {
