@@ -433,6 +433,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(setCookie).toContain("HttpOnly");
     expect(setCookie).toContain("Secure");
     expect(setCookie).toContain("Path=/api/public/storefront");
+    expect(setCookie).not.toContain("Domain=");
     expect(setCookie).toContain("SameSite=Lax");
     expect(setCookie).toContain("Max-Age=2592000");
     expect(query.mock.calls[0]?.[1]?.[3]).toBe(
