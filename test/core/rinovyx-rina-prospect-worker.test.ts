@@ -3,8 +3,8 @@ import { createRinovyxRinaProspectWorkerModule } from "../../src/core/rinovyx-ri
 import type { RinovyxRinaLeadSignal } from "../../src/core/rinovyx-rina-lead-scoring.js";
 
 const sellers = [
-  { tenantId: "tenant-a", subjectId: "11111111-1111-4111-8111-111111111111", query: "کیف چرمی", category: "apparel_bags_shoes" },
-  { tenantId: "tenant-b", subjectId: "22222222-2222-4222-8222-222222222222", query: "کفش", category: "apparel_bags_shoes" }
+  { tenantId: "tenant-a", subjectId: "11111111-1111-4111-8111-111111111111", query: "کیف چرمی", category: "apparel_bags_shoes", discoveryModes: ["related_pages", "buyer_intent"] },
+  { tenantId: "tenant-b", subjectId: "22222222-2222-4222-8222-222222222222", query: "کفش", category: "apparel_bags_shoes", discoveryModes: ["buyer_intent"] }
 ];
 
 const signal: RinovyxRinaLeadSignal = {
