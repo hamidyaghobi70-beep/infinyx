@@ -399,7 +399,26 @@ LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, public
 SET row_security = off
 AS $function$
+DECLARE
+  previous_tenant_context text;
 BEGIN
+  IF requested_tenant IS NULL OR btrim(requested_tenant) = '' OR requested_order IS NULL THEN
+    RETURN false;
+  END IF;
+
+  previous_tenant_context := current_setting('app.tenant_id', true);
+  PERFORM set_config('app.tenant_id', requested_tenant, true);
+  PERFORM 1
+    FROM public.orders
+   WHERE tenant_id = requested_tenant
+     AND order_id = requested_order
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    PERFORM set_config('app.tenant_id', COALESCE(previous_tenant_context, ''), true);
+    RETURN false;
+  END IF;
+
+  PERFORM set_config('app.tenant_id', COALESCE(previous_tenant_context, ''), true);
   RETURN EXISTS (
     SELECT 1
       FROM public.rinovyx_financial_journal_batches
@@ -407,6 +426,9 @@ BEGIN
        AND order_id = requested_order
        AND source_operation = 'commission_settlement'
   );
+EXCEPTION WHEN OTHERS THEN
+  PERFORM set_config('app.tenant_id', COALESCE(previous_tenant_context, ''), true);
+  RAISE;
 END;
 $function$;
 
@@ -416,6 +438,7 @@ COMMENT ON FUNCTION public.rinovyx_try_settle_commission(text, uuid) IS
 REVOKE ALL ON FUNCTION public.rinovyx_recognize_platform_share_on_verified_deposit() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.rinovyx_post_immediate_platform_commission() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.guard_rinovyx_delivery_confirmation_financial_release() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.rinovyx_try_settle_commission(text, uuid) FROM PUBLIC, infinyx_app;
 
 COMMENT ON FUNCTION public.rinovyx_recognize_platform_share_on_verified_deposit() IS
   'Creates the immutable platform-share event immediately after a manually verified seven percent deposit.';
