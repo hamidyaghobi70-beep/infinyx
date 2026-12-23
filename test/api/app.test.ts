@@ -105,7 +105,7 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain("/assets/rinovyx-official-logo.webp");
     expect(response.text).toContain("مربا و خوراکی خونگی");
     expect(response.text).toContain("شیرینی و نون خونگی");
-    expect(response.text).toContain("منم غرفه دارم");
+    expect(response.text).toContain("منم فروشگاه دارم");
     expect(response.text).toContain("یه عنوان و متن خوشگل‌تر");
     expect(response.text).toContain("متن رو خودت می‌بینی و هر وقت خواستی");
     expect(response.text).not.toContain("عکس محصولتو مرتب و خوش‌رنگ می‌کنه");
@@ -138,7 +138,7 @@ describe("HTTP foundation", () => {
       request(app).get("/marketplace")
     ]);
     expect(seller.status).toBe(200);
-    expect(seller.text).toContain("داشبورد فروشگاه");
+    expect(seller.text).toContain("<title>رینوویکس | فروشگاه من</title>");
     expect(seller.text).toContain('id="auth-entry"');
     expect(marketplace.status).toBe(200);
     expect(marketplace.text).toContain("بازارچه <em>دوست‌داشتنی</em> رینوویکس");
