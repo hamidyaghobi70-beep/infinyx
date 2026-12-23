@@ -20,6 +20,7 @@ import { createRinovyxWorkspaceRouter } from "./rinovyx-workspace-router.js";
 import { createPlatformFinanceRouter } from "./platform-finance-router.js";
 import { createPlatformCaseReviewRouter } from "./platform-case-review-router.js";
 import { createPlatformPurchaseNotificationRouter } from "./platform-purchase-notification-router.js";
+import { createRinovyxPhoneOtpRouter, type RinovyxPhoneOtpRouterOptions } from "./rinovyx-phone-otp-router.js";
 import type { PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
 import type { RinovyxSellerStoreCapabilityPort } from "../core/rinovyx-seller-store-capability.js";
 import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
@@ -49,7 +50,8 @@ export function createRinovyxAuthenticatedApiRouter(
   orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort,
   marketingAgentCapability?: RinovyxMarketingAgentCapabilityPort,
   orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort,
-  rinaConversationCapability?: RinovyxRinaConversationCapabilityPort
+  rinaConversationCapability?: RinovyxRinaConversationCapabilityPort,
+  phoneOtpOptions?: RinovyxPhoneOtpRouterOptions
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -78,5 +80,6 @@ export function createRinovyxAuthenticatedApiRouter(
   router.use(createRinovyxSuspensionRouter(pool));
   router.use(createRinovyxDisputeRouter(pool));
   router.use(createRinovyxAdjustmentRouter(pool));
+  if (phoneOtpOptions) router.use(createRinovyxPhoneOtpRouter(pool, phoneOtpOptions));
   return router;
 }
