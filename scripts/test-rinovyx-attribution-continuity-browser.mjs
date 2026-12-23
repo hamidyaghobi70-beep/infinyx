@@ -92,14 +92,12 @@ await new Promise((resolve, reject) => {
 });
 const address = server.address();
 if (!address || typeof address === "string") throw new Error("Express test server did not bind.");
-const origin = `http://127.0.0.1:${address.port}`;
-const hostHeader = `atelier.rinovyx.test:${address.port}`;
+const origin = `http://atelier.rinovyx.test:${address.port}`;
 const browser = await browserEngine.launch({ headless: true });
 
 try {
   const context = await browser.newContext({
-    viewport: { width: 1280, height: 900 },
-    extraHTTPHeaders: { Host: hostHeader }
+    viewport: { width: 1280, height: 900 }
   });
   const page = await context.newPage();
   const pageErrors = [];
