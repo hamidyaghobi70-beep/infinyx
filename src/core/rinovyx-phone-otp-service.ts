@@ -2,6 +2,7 @@ import {
   createRinovyxPhoneOtpChallenge,
   normalizeRinovyxE164PhoneNumber,
   createRinovyxPhoneOtpVerificationProof,
+  type RinovyxPhoneOtpChallenge,
   type RinovyxPhoneOtpSecrets,
   type RinovyxSmsProvider
 } from "./rinovyx-phone-otp.js";
