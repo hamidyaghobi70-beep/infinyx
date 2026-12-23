@@ -260,7 +260,7 @@ export function createRinovyxPhoneOtpRouter(pool: Pool, options: RinovyxPhoneOtp
           }
           const consumed = await transaction.query<{ verified_at: Date | string }>(
             `UPDATE public.rinovyx_phone_otp_challenges
-                SET verified_at=statement_timestamp(), consumed_at=statement_timestamp()
+                SET verified_at=date_trunc('milliseconds',statement_timestamp()), consumed_at=date_trunc('milliseconds',statement_timestamp())
               WHERE event_id=$1::uuid AND tenant_id=$2 AND user_id=$3::uuid
                 AND verified_at IS NULL AND consumed_at IS NULL AND superseded_at IS NULL
                 AND expires_at > statement_timestamp() AND verification_attempts < 5
