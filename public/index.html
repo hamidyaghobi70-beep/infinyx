@@ -453,7 +453,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           </article>
           <article class="panel" id="seller-phone-verification" style="margin-top:14px" hidden>
             <h3>تأیید مالکیت شماره موبایل فروشنده</h3>
-            <p class="panel-sub">شماره موبایل حساب فروشنده باید پیش از پذیرش قرارداد نسخه‌دار بیعانه تأیید شود. شماره را با کد کشور و به شکل بین‌المللی وارد کنید؛ با کد کشور؛ کشور شماره از روی زبان یا موقعیت حدس زده نمی‌شود.</p>
+            <p class="panel-sub">شماره موبایل حساب فروشنده باید پیش از پذیرش قرارداد نسخه‌دار بیعانه تأیید شود. شماره را با کد کشور و در قالب بین‌المللی E.164 وارد کنید؛ کشور شماره از روی زبان یا موقعیت حدس زده نمی‌شود.</p>
             <form class="mvp-form" id="seller-phone-otp-form">
               <label class="wide">شماره موبایل حساب فروشنده
                 <input id="seller-phone-otp-phone" name="phoneE164" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="+" required>
@@ -1326,7 +1326,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       $("seller-phone-otp-code-wrap").hidden=!activePhoneOtpEventId;
       $("seller-phone-otp-code").value="";
       $("seller-phone-otp-verify").disabled=!activePhoneOtpEventId;
-      setFormStatus("seller-phone-otp-status",result.status==="code_sent"?"کد تأیید ارسال شد؛ تا پنج دقیقه فرصت دارید.":"درخواست ارسال ثبت شد؛ وضعیت تحویل در حال بررسی است.","success");
+      setFormStatus("seller-phone-otp-status",result.status==="send_accepted"?"درخواست ارسال توسط سرویس پذیرفته شد؛ پیامک را بررسی کنید.":"نتیجه ارسال هنوز مشخص نیست؛ اگر کد نرسید، پس از پایان محدودیت دوباره درخواست دهید.","success");
     }catch(error){
       const reason=error instanceof Error?error.message:"";
       const copy=reason==="phone_verification_unavailable"
