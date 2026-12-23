@@ -380,8 +380,9 @@ describe("RINOVYX Order API boundary", () => {
       status: "confirmed",
       total: "125000",
       currencyCode: "IRR",
-      sellerDeliveryDueAt: "2026-12-19T08:00:00.000Z"
     });
+    expect(response.body.orders[0]).not.toHaveProperty("sellerDeliveryDueAt");
+    expect(response.body.orders[0]).not.toHaveProperty("deliveryDeadlineExtensionStatus");
     expect(capability.readOrders).toHaveBeenCalledOnce();
     expect(capability.readOrders.mock.calls[0]).toHaveLength(3);
     expect(calls.some(call => call.sql.includes("infinyx_get_current_tenant_membership"))).toBe(true);
