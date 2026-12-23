@@ -18,6 +18,11 @@ exports.up = pgm => pgm.sql(`
     public.rinovyx_daily_settlement_items,
     public.rinovyx_daily_settlement_adjustment_allocations,
     public.rinovyx_commission_adjustments,
+    public.rinovyx_commission_disputes,
+    public.rinovyx_commission_assessments,
+    public.rinovyx_store_commission_rate_rules,
+    public.rinovyx_commission_suspension_outbox,
+    public.rinovyx_merchant_service_suspensions,
     public.rinovyx_financial_ledger,
     public.rinovyx_settlement_payment_submissions
   FROM PUBLIC, infinyx_app;
