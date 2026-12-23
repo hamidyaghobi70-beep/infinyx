@@ -154,3 +154,15 @@ Migration 149's orphan-evidence queue is a storage lifecycle control only; it do
 - The API must remain fail-closed when no provider is configured. Do not add a bypass, synthetic OTP, manually fabricated verification reference, or weaken migration 152's immutable seller-acceptance evidence.
 - This deferral is an implementation sequencing decision, not a cancellation of the approved product requirement: seller phone ownership verification remains mandatory before the gated seller deposit-terms acceptance/activation flow. Therefore the SMS-provider gate remains an explicit pre-activation blocker until the later provider stage is completed and tested.
 - Continue all other independent pilot-readiness work; do not let provider selection block finance, order, delivery, refund, seller-panel, PostgreSQL/RLS, browser or general CI remediation.
+
+## Latest founder override — controlling platform and finance boundary (2026-12-23)
+
+This override is newer than the earlier V1 baseline and supersedes any conflicting text above or in linked older documents:
+
+- RINOVYX supplies the sales infrastructure only. It does not run or manage seller operations and does not set seller prices, discounts, shipping, packaging, delivery method, fees or other commercial terms. These remain between seller and buyer.
+- RINOVYX does not enter the seller's income/expenses and never receives or accounts for the seller-direct remaining 93%. The seller collects that remainder directly from the buyer.
+- The buyer pays the fixed 7% platform commission as the order deposit. After actual receipt is confirmed and `deposit_verified` is committed through V1's authorized manual review, the full 7% is RINOVYX revenue immediately. It is not held as seller funds and is not made contingent on delivery confirmation or the two-hour window. No second 7% is charged.
+- The 72-hour delivery commitment and two-hour buyer response/objection window remain operational order workflows; they do not determine when the 7% revenue is recognized. A legally/contractually valid platform-deposit refund is a separate governed reversal of the 7% revenue. Seller-direct funds remain outside RINOVYX.
+- Shipping-cost allocation is not a RINOVYX decision or pilot gate. Delivery evidence remains relevant only to order-status and buyer-case handling.
+
+**Implementation status:** the current ledger reducer, migration 121/124/127 settlement path, and several legal/finance documents still encode the superseded deferred-recognition model. They must be changed with forward-only migrations, updated accounting semantics, and tests. Do not claim this new rule is implemented until exact-head PostgreSQL/RLS and accounting integration tests pass. Historical financial journals must remain immutable. The existing no-live-money, no-production-migration, no-merge and no-deploy boundary remains unchanged.
