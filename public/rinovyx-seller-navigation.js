@@ -120,6 +120,19 @@
   depositTermsHead.append(depositTermsTitle, create("span", "", "سهم رینوویکس از هر خرید: ۷٪"));
   const depositTermsPanel = create("article", "panel seller-deposit-terms-panel");
   const depositTermsIntro = create("p", "panel-sub", "رینوویکس ابزار فروشگاه، ویترین، ثبت سفارش و معرفی محصول رو در اختیارت می‌ذاره. سهم رینوویکس ۷٪ مبلغ کالاست و ۹۳٪ باقی‌مونده رو مستقیم از خریدار می‌گیری. بعد از اینکه دریافت ۷٪ واقعاً تأیید و ثبت شد، این مبلغ درآمد رینوویکسه. رینوویکس قیمت، ارسال و توافق تو با مشتری رو مدیریت نمی‌کنه. متن پایین شرایط فعلی سهم رینوویکسه؛ قرارداد کامل همکاری جداگانه بررسی و نهایی می‌شه.");
+  const depositTermsSummary = create("div", "seller-terms-summary");
+  const summaryItems = [
+    ["سهم رینوویکس", "۷٪ از مبلغ کالا؛ فقط یک‌بار."],
+    ["پول فروشنده", "۹۳٪ باقی‌مانده رو مستقیم از خریدار می‌گیری."],
+    ["ارسال و تحویل", "زمان، روش و هزینه رو خودت با خریدار هماهنگ می‌کنی."],
+    ["بعد از اعلام تحویل", "خریدار ۲ ساعت فرصت داره دریافت رو تأیید کنه یا اعتراض ثبت کنه."]
+  ];
+  for (const [title, description] of summaryItems) {
+    const item = create("article", "");
+    item.append(create("strong", "", title), create("p", "", description));
+    depositTermsSummary.append(item);
+  }
+  const depositTermsSummaryNote = create("p", "mvp-hint", "این فقط خلاصه ساده‌ست. متن کامل و رسمی شرایط رو پایین‌تر بخون. فعلاً پرداخت واقعی داخل رینوویکس فعال نیست؛ هیچ پولی به مسیر تأییدنشده واریز نکن.");
   const depositTermsStatus = create("p", "form-status", "برای دیدن شرایط، اول فروشگاهت رو انتخاب کن.");
   depositTermsStatus.id = "seller-deposit-terms-status";
   depositTermsStatus.setAttribute("role", "status");
@@ -131,7 +144,7 @@
   depositTermsButton.disabled = true;
   const depositTermsGate = create("p", "mvp-hint", "فعلاً امضای قرارداد از اینجا فعال نیست. اول باید هویتت تأیید و متن نهایی از نظر حقوقی بررسی بشه. دیدن این پیش‌نویس به معنی قبول قرارداد نیست.");
   depositTermsAcceptance.append(depositTermsButton, depositTermsGate);
-  depositTermsPanel.append(depositTermsIntro, depositTermsStatus, depositTermsBody, depositTermsAcceptance);
+  depositTermsPanel.append(depositTermsIntro, depositTermsSummary, depositTermsSummaryNote, depositTermsStatus, depositTermsBody, depositTermsAcceptance);
   depositTermsSection.append(depositTermsHead, depositTermsPanel);
   const commissionSection = document.getElementById("commission-workflow");
   if (commissionSection?.parentNode) commissionSection.insertAdjacentElement("afterend", depositTermsSection);
