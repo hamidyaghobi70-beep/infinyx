@@ -509,7 +509,15 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         <article class="panel" id="rina-prospect-panel" aria-labelledby="rina-prospect-title">
           <div class="section-head"><h3 id="rina-prospect-title">شکارچی هوشمند مشتری</h3><button class="retry-button" id="rina-prospect-refresh" type="button" disabled>به‌روزرسانی سرنخ‌ها</button></div>
           <p class="panel-sub">رینا دو مسیر را پشتیبانی می‌کند: کشف صفحات و فروشگاه‌های مرتبط برای جذب مشتری، و شناسایی محتوای عمومی دارای نشانه قصد خرید. فرصت‌ها پس از دریافت از منابع مجاز، با دلیل و اولویت برای بررسی تو نمایش داده می‌شوند.</p>
-          <p class="mvp-hint">اتصال زنده منابع اجتماعی هنوز نیازمند ثبت و تأیید API رسمی است. تا آن زمان، نبود سرنخ به معنی انجام‌شدن جست‌وجو نیست.</p>
+          <p class="mvp-hint">با فعال‌کردن این گزینه، به رینا اجازه می‌دهی در آینده از منابع عمومی و مجاز برای کشف صفحات مرتبط و نشانه‌های قصد خرید استفاده کند. فعال‌سازی این گزینه به‌تنهایی به معنی اتصال منبع یا شروع جست‌وجوی زنده نیست.</p>
+          <div class="form-row">
+            <label class="checkbox-label" for="rina-prospect-enabled">
+              <input id="rina-prospect-enabled" type="checkbox" disabled>
+              اجازه کشف فرصت‌های مشتری برای این فروشگاه
+            </label>
+            <button class="retry-button" id="rina-prospect-preferences-save" type="button" disabled>ذخیره اجازه</button>
+          </div>
+          <p class="form-status" id="rina-prospect-preferences-status" role="status">برای تنظیم اجازه کشف، فروشگاهت را انتخاب کن.</p>
           <p class="form-status" id="rina-prospect-status" role="status">برای مشاهده سرنخ‌های ثبت‌شده، فروشگاهت را انتخاب کن.</p>
           <div class="mvp-list" id="rina-prospect-list" aria-live="polite"></div>
         </article>
@@ -740,6 +748,9 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         ? receivingResponse.details : null;
       renderMvpData();
       $("rina-prospect-refresh").disabled=!hasSelectedCapability("canManageMarketing");
+      $("rina-prospect-enabled").disabled=!hasSelectedCapability("canManageMarketing");
+      $("rina-prospect-preferences-save").disabled=!hasSelectedCapability("canManageMarketing");
+      void loadRinaProspectPreferences();
     } catch {
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
       products=[];customers=[];followUps=[];orders=[];storefront=null;storeProfile=null;sellerReceivingDetails=null;commissionPolicy=null;renderMvpData();
@@ -1374,6 +1385,58 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   void bindCreateForm("customer-form","customer-status","/store/customers",d=>({recordType:String(d.get("recordType")||"lead"),name:String(d.get("name")||""),email:String(d.get("email")||"")||null,phone:String(d.get("phone")||"")||null,source:String(d.get("source")||"unknown"),sourceCode:String(d.get("sourceCode")||"").trim().toUpperCase()||null,notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("followup-form","followup-status","/store/follow-ups",d=>({customerId:String(d.get("customerId")||""),title:String(d.get("title")||""),dueAt:String(d.get("dueAt")||""),notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("order-form","order-status","/store/orders",d=>({customerId:String(d.get("customerId")||"")||null,notes:String(d.get("notes")||"")||null,items:[{productId:String(d.get("productId")||""),quantity:Number(d.get("quantity"))}]}));
+  async function loadRinaProspectPreferences(){
+    const tenantId=selectedTenantId;
+    const generation=requestGeneration;
+    const enabledInput=$("rina-prospect-enabled");
+    const saveButton=$("rina-prospect-preferences-save");
+    if(!tenantId||!hasSelectedCapability("canManageMarketing"))return;
+    enabledInput.disabled=true;saveButton.disabled=true;
+    setFormStatus("rina-prospect-preferences-status","در حال دریافت تنظیمات اجازه کشف…");
+    try{
+      const result=await api("/marketing/agent/prospect-preferences?tenantId="+encodeURIComponent(tenantId));
+      if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
+      enabledInput.checked=result.enabled===true;
+      enabledInput.disabled=false;saveButton.disabled=false;
+      setFormStatus("rina-prospect-preferences-status",enabledInput.checked
+        ?"اجازه کشف برای این فروشگاه ثبت شده است؛ اتصال منبع همچنان جداگانه لازم است."
+        :"کشف فرصت‌ها برای این فروشگاه غیرفعال است.");
+    }catch{
+      if(generation===requestGeneration&&tenantId===selectedTenantId){
+        enabledInput.disabled=true;saveButton.disabled=true;
+        setFormStatus("rina-prospect-preferences-status","تنظیم اجازه کشف دریافت نشد؛ اتصال و دسترسی فروشگاه را بررسی کن.","error");
+      }
+    }
+  }
+  async function saveRinaProspectPreferences(){
+    const tenantId=selectedTenantId;
+    const generation=requestGeneration;
+    const enabledInput=$("rina-prospect-enabled");
+    const saveButton=$("rina-prospect-preferences-save");
+    if(!tenantId||!hasSelectedCapability("canManageMarketing")||enabledInput.disabled)return;
+    const enabled=enabledInput.checked;
+    enabledInput.disabled=true;saveButton.disabled=true;
+    setFormStatus("rina-prospect-preferences-status","در حال ذخیره اجازه کشف…");
+    try{
+      const result=await api("/marketing/agent/prospect-preferences?tenantId="+encodeURIComponent(tenantId),"PUT",{
+        enabled,
+        discoveryModes:["related_pages","buyer_intent"]
+      });
+      if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
+      enabledInput.checked=result.enabled===true;
+      enabledInput.disabled=false;saveButton.disabled=false;
+      setFormStatus("rina-prospect-preferences-status",result.enabled
+        ?"اجازه هر دو مسیر کشف برای این فروشگاه ذخیره شد. جست‌وجوی زنده تا اتصال منابع آغاز نمی‌شود."
+        :"اجازه کشف برای این فروشگاه غیرفعال شد.");
+    }catch{
+      if(generation===requestGeneration&&tenantId===selectedTenantId){
+        enabledInput.checked=!enabled;
+        enabledInput.disabled=false;saveButton.disabled=false;
+        setFormStatus("rina-prospect-preferences-status","ذخیره اجازه کشف انجام نشد؛ تنظیم قبلی حفظ شده است.","error");
+      }
+    }
+  }
+  $("rina-prospect-preferences-save").addEventListener("click",saveRinaProspectPreferences);
   async function loadRinaProspects(){
     const tenantId=selectedTenantId;
     const generation=requestGeneration;
