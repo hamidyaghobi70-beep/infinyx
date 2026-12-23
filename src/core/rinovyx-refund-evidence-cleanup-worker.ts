@@ -3,7 +3,12 @@ import type { Pool, PoolClient } from "pg";
 import type { CoreModule, ModuleContext } from "./contracts.js";
 import { deleteRinovyxRefundEvidence } from "../storage/rinovyx-refund-evidence-storage.js";
 
-export interface RinovyxRefundEvidenceCleanupWorkerOptions { readonly intervalMs?: number; readonly batchSize?: number; }
+export interface RinovyxRefundEvidenceCleanupWorkerOptions {
+  readonly intervalMs?: number;
+  readonly batchSize?: number;
+  /** Injectable storage boundary for deterministic tests; production defaults to the private object-storage adapter. */
+  readonly deleteEvidence?: (objectKey: string) => Promise<boolean>;
+}
 const DEFAULT_INTERVAL_MS=30_000, DEFAULT_BATCH_SIZE=10;
 function boundedInteger(value:number|undefined,fallback:number,min:number,max:number,name:string):number {
   const resolved=value??fallback;
@@ -17,6 +22,7 @@ export function createRinovyxRefundEvidenceCleanupWorkerModule(
 ):CoreModule {
   const intervalMs=boundedInteger(options.intervalMs,DEFAULT_INTERVAL_MS,1_000,300_000,"intervalMs");
   const batchSize=boundedInteger(options.batchSize,DEFAULT_BATCH_SIZE,1,50,"batchSize");
+  const deleteEvidence=options.deleteEvidence??deleteRinovyxRefundEvidence;
   let timer:ReturnType<typeof setTimeout>|undefined,running:Promise<void>|undefined,stopped=true;
   const schedule=():void=>{if(stopped)return;timer=setTimeout(()=>{void runBatch()},intervalMs);timer.unref?.()};
   const runBatch=async():Promise<void>=>{
@@ -29,7 +35,7 @@ export function createRinovyxRefundEvidenceCleanupWorkerModule(
           "SELECT * FROM public.rinovyx_claim_refund_evidence_cleanup($1::integer)",[batchSize]);
         let completed=0,deferred=0;
         for(const job of jobs.rows) {
-          const deleted=await deleteRinovyxRefundEvidence(job.object_key);
+          const deleted=await deleteEvidence(job.object_key);
           const recorded=await client.query<{recorded:boolean}>(
             "SELECT public.rinovyx_finish_refund_evidence_cleanup($1::uuid,$2::uuid,$3::boolean,$4::text) AS recorded",
             [job.cleanup_id,job.claim_token,deleted,deleted?null:"storage_delete_failed"]);
