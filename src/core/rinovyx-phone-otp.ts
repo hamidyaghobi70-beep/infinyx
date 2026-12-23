@@ -83,9 +83,7 @@ export function createRinovyxPhoneOtpChallenge(input: {
   const code = randomInt(0, 10 ** OTP_DIGITS).toString().padStart(OTP_DIGITS, "0");
   const expiresAt = new Date(createdAt.getTime() + RINOVYX_PHONE_OTP_TTL_MS);
   const purpose: RinovyxPhoneOtpPurpose = "seller_deposit_terms";
-  const phoneFingerprint = createHmac("sha256", input.secrets.phoneFingerprintHmacKey)
-    .update(phoneE164, "utf8")
-    .digest("hex");
+  const phoneFingerprint = createPhoneFingerprint(phoneE164, input.secrets.phoneFingerprintHmacKey);
   const codeDigest = digestCode({
     code,
     eventId,
@@ -123,7 +121,11 @@ export function verifyRinovyxPhoneOtpCode(input: {
   if (typeof input.code !== "string" || !OTP_PATTERN.test(input.code)) return false;
 
   const now = input.now ? input.now.getTime() : Date.now();
-  if (!Number.isFinite(now) || now >= input.challenge.expiresAt.getTime()) return false;
+  const createdAt = input.challenge.createdAt instanceof Date ? input.challenge.createdAt.getTime() : NaN;
+  const expiresAt = input.challenge.expiresAt instanceof Date ? input.challenge.expiresAt.getTime() : NaN;
+  if (!Number.isFinite(now) || !Number.isFinite(createdAt) || !Number.isFinite(expiresAt) ||
+      now < createdAt || now >= expiresAt ||
+      expiresAt <= createdAt || expiresAt - createdAt > RINOVYX_PHONE_OTP_TTL_MS) return false;
   if (input.challenge.purpose !== "seller_deposit_terms" ||
       !isOpaqueId(input.challenge.eventId) ||
       !isOpaqueId(input.challenge.tenantId) ||
@@ -152,6 +154,10 @@ export function verifyRinovyxPhoneOtpCode(input: {
     secret: input.secrets.challengeHmacKey
   });
   return timingSafeEqual(expected, input.challenge.codeDigest);
+}
+
+function createPhoneFingerprint(phoneE164: string, secret: Buffer): string {
+  return createHmac("sha256", secret).update(phoneE164, "utf8").digest("hex");
 }
 
 function digestCode(input: {
