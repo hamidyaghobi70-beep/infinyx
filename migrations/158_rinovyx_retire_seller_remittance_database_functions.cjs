@@ -13,6 +13,14 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON FUNCTION public.platform_get_payment_submission(uuid, uuid) FROM PUBLIC, infinyx_app;
   REVOKE ALL ON FUNCTION public.platform_verify_payment(uuid, uuid) FROM PUBLIC, infinyx_app;
   REVOKE ALL ON FUNCTION public.platform_reject_payment(uuid, uuid, text) FROM PUBLIC, infinyx_app;
+  REVOKE ALL ON TABLE
+    public.rinovyx_daily_settlement_statements,
+    public.rinovyx_daily_settlement_items,
+    public.rinovyx_daily_settlement_adjustment_allocations,
+    public.rinovyx_commission_adjustments,
+    public.rinovyx_financial_ledger,
+    public.rinovyx_settlement_payment_submissions
+  FROM PUBLIC, infinyx_app;
 `);
 
 exports.down = () => {
