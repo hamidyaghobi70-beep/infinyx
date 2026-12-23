@@ -228,9 +228,9 @@ This is an implementation specification, not a claim that manual verification is
 
 ## 9. Post-settlement complaint, seller liability and financial classification
 
-The approved two-hour no-response rule is the ordinary settlement trigger, not a waiver of post-sale rights. Before explicit buyer satisfaction or no-response expiry, the 7% deposit is a refundable customer-fund liability. After either valid trigger, the same 7% is recognized as RINOVYX commission revenue. The seller-direct 93% never enters RINOVYX custody, revenue or refund liabilities.
+The current model recognizes the entire 7% as RINOVYX platform revenue immediately after actual receipt is confirmed by authorized manual review and `deposit_verified` is committed. The two-hour buyer response window is operational only and does not defer recognition. The seller-direct 93% never enters RINOVYX custody, revenue or refund liabilities.
 
-A timely objection before settlement holds the deposit and commission recognition. A genuine complaint, warranty claim or legally valid return after settlement remains a separate post-sale remedy. The seller remains responsible for product quality, conformity, delivery and any remedy owed on the 93% received directly. Any legally required reversal of RINOVYX's 7% must use the linked immutable deposit/commission reversal path. A complaint is not a refund; a refund request is not a transfer; a transfer is not complete until independently reconciled. Partial refunds remain blocked until a separately approved policy exists.
+A timely objection enters the operational case-review flow but does not reverse or defer the already-recognized platform 7%. A genuine complaint, warranty claim or legally valid return is handled under applicable law and the relevant seller/platform responsibility. Any valid reversal of RINOVYX's 7% must use the linked immutable revenue-reversal path. The seller-direct 93% remains exclusively between buyer and seller. A complaint is not a refund; a refund request is not a transfer; a transfer is not complete until independently reconciled. Partial refunds remain blocked until a separately approved policy exists.
 
 ## Founder override — immediate 7% platform revenue (2026-12-23)
 
