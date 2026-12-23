@@ -321,6 +321,20 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           <div class="wide"><button class="action-button" type="submit" id="store-profile-save">ذخیره مشخصات فروشگاه</button><p class="form-status" id="store-profile-status" role="status"></p></div>
         </form>
         <div class="divider-line" aria-hidden="true"></div>
+        <section aria-labelledby="seller-receiving-title">
+          <h3 id="seller-receiving-title">روش دریافت مستقیم مبلغ باقی‌مانده</h3>
+          <p class="panel-sub">خریدار ۹۳٪ باقی‌مانده را مستقیماً به خودت پرداخت می‌کند؛ این اطلاعات فقط در سفارش پذیرفته‌شده و برای همان خریدار نمایش داده می‌شود. رینوویکس وجه فروشنده را دریافت یا نگهداری نمی‌کند.</p>
+          <p class="mvp-hint" id="seller-receiving-current" role="status">هنوز روش دریافت ثبت نشده است.</p>
+          <form class="mvp-form" id="seller-receiving-form">
+            <label>روش دریافت<select name="method" id="seller-receiving-method" required><option value="cash_on_handoff">نقدی هنگام تحویل</option><option value="card_to_card">کارت‌به‌کارت</option><option value="iban_transfer">واریز به شماره شبا</option></select></label>
+            <label id="seller-receiving-holder-wrap" hidden>نام صاحب حساب<input name="accountHolderName" maxlength="160" autocomplete="off"></label>
+            <label id="seller-receiving-card-wrap" hidden>شماره کارت<input name="cardNumber" type="text" inputmode="numeric" dir="ltr" maxlength="24" autocomplete="off" placeholder="شماره ۱۶ رقمی کارت"></label>
+            <label id="seller-receiving-iban-wrap" hidden>شماره شبا<input name="iban" type="text" inputmode="text" dir="ltr" maxlength="34" autocomplete="off" placeholder="IR و ۲۴ رقم"></label>
+            <p class="mvp-hint wide">برای امنیت، شماره کامل کارت یا شبا قبلی قابل نمایش نیست. هنگام تغییر روش یا اطلاعات بانکی، مقدار کامل جدید را دوباره وارد کن. اطلاعات بانکی با کلید اختصاصی رمزنگاری می‌شوند و در صورت آماده نبودن کلید، ذخیره انجام نمی‌شود.</p>
+            <div class="wide"><button class="action-button" type="submit" id="seller-receiving-save">ذخیره روش دریافت</button><p class="form-status" id="seller-receiving-status" role="status"></p></div>
+          </form>
+        </section>
+        <div class="divider-line" aria-hidden="true"></div>
         <form class="mvp-form" id="storefront-form">
           <label>نشانی اختصاصی فروشگاه<input name="slug" maxlength="40" minlength="2" pattern="[a-z0-9][a-z0-9-]{0,38}[a-z0-9]" placeholder="my-store" required autocapitalize="off" spellcheck="false"></label>
           <div class="wide"><button class="action-button" type="submit" id="storefront-save">ذخیره نشانی</button><p class="form-status" id="storefront-status" role="status"></p></div>
@@ -634,6 +648,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   let orders = [];
   let storefront = null;
   let storeProfile = null;
+  let sellerReceivingDetails = null;
   let commissionPolicy = null;
   let currentMarketingDraft = null;
   let pendingMarketingRequest = null;
@@ -702,10 +717,11 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         api("/store/follow-ups"+query+"&status=open"),api("/store/orders"+query)
       ]);
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      const [storefrontResponse,profileResponse,policyResponse]=await Promise.all([
+      const [storefrontResponse,profileResponse,policyResponse,receivingResponse]=await Promise.all([
         api("/store/storefront"+query).catch(()=>({storefront:null})),
         api("/store/profile"+query).catch(()=>({store:null})),
-        api("/commission/policy"+query).catch(()=>({policy:null}))
+        api("/commission/policy"+query).catch(()=>({policy:null})),
+        api("/store/receiving-details"+query).catch(()=>({configured:false,details:null}))
       ]);
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
       products=Array.isArray(p.products)?p.products:[];customers=Array.isArray(c.customers)?c.customers:[];
@@ -713,10 +729,12 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       storefront=storefrontResponse.storefront??null;
       storeProfile=profileResponse.store??null;
       commissionPolicy=policyResponse.policy??null;
+      sellerReceivingDetails=receivingResponse.configured===true&&receivingResponse.details&&typeof receivingResponse.details==="object"
+        ? receivingResponse.details : null;
       renderMvpData();
     } catch {
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      products=[];customers=[];followUps=[];orders=[];storefront=null;storeProfile=null;commissionPolicy=null;renderMvpData();
+      products=[];customers=[];followUps=[];orders=[];storefront=null;storeProfile=null;sellerReceivingDetails=null;commissionPolicy=null;renderMvpData();
       ["product-status","customer-status","followup-status","order-status"].forEach(id=>setFormStatus(id,"بارگذاری داده‌های عملیاتی انجام نشد؛ دسترسی و اتصال را بررسی کنید.","error"));
     }
   }
@@ -1086,6 +1104,23 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     profileForm.elements.businessDeliveryAddress.value=storeProfile?.businessDeliveryAddress??"";
     profileForm.elements.businessDescription.value=storeProfile?.businessDescription??"";
     const canManageStoreProfile=Boolean(selectedTenantId&&hasSelectedCapability("canManageStoreSettings"));
+    const receivingForm=$("seller-receiving-form");
+    const receivingMethod=sellerReceivingDetails?.method||"cash_on_handoff";
+    receivingForm.elements.method.value=receivingMethod;
+    receivingForm.elements.accountHolderName.value="";
+    receivingForm.elements.cardNumber.value="";
+    receivingForm.elements.iban.value="";
+    const receivingLabels={cash_on_handoff:"نقدی هنگام تحویل",card_to_card:"کارت‌به‌کارت",iban_transfer:"واریز به شبا"};
+    const receivingSuffix=receivingMethod==="card_to_card"&&sellerReceivingDetails?.cardLastFour
+      ?" · پایان کارت: "+sellerReceivingDetails.cardLastFour
+      :receivingMethod==="iban_transfer"&&sellerReceivingDetails?.ibanLastFour
+        ?" · پایان شبا: "+sellerReceivingDetails.ibanLastFour:"";
+    $("seller-receiving-current").textContent=sellerReceivingDetails
+      ?"روش فعلی: "+(receivingLabels[receivingMethod]||"ثبت‌شده")+receivingSuffix+" · نسخه "+String(sellerReceivingDetails.version||"—")
+      :"هنوز روش دریافت ثبت نشده است.";
+    updateSellerReceivingFields();
+    Array.from(receivingForm.elements).forEach(field=>{field.disabled=!canManageStoreProfile;});
+    $("seller-receiving-save").disabled=!canManageStoreProfile;
     $("seller-phone-verification").hidden=!canManageStoreProfile;
     $("seller-phone-otp-send").disabled=!canManageStoreProfile;
     $("seller-phone-otp-verify").disabled=!canManageStoreProfile||!activePhoneOtpEventId||Boolean(verifiedPhoneOtpPhone);
@@ -1199,6 +1234,52 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         :"کد نادرست، منقضی یا نامعتبر است؛ حداکثر پنج تلاش مجاز است.","error");
     }finally{
       button.disabled=!selectedTenantId||!activePhoneOtpEventId||Boolean(verifiedPhoneOtpPhone)||!hasSelectedCapability("canManageStoreSettings");
+    }
+  });
+  function updateSellerReceivingFields(){
+    const form=$("seller-receiving-form");
+    if(!form)return;
+    const method=form.elements.method.value;
+    const cash=method==="cash_on_handoff";
+    const card=method==="card_to_card";
+    const iban=method==="iban_transfer";
+    $("seller-receiving-holder-wrap").hidden=cash;
+    $("seller-receiving-card-wrap").hidden=!card;
+    $("seller-receiving-iban-wrap").hidden=!iban;
+    form.elements.accountHolderName.required=!cash;
+    form.elements.cardNumber.required=card;
+    form.elements.iban.required=iban;
+  }
+  $("seller-receiving-method").addEventListener("change",updateSellerReceivingFields);
+  $("seller-receiving-form").addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!selectedTenantId||!hasSelectedCapability("canManageStoreSettings"))return;
+    const form=event.currentTarget;
+    const button=$("seller-receiving-save");button.disabled=true;
+    const method=form.elements.method.value;
+    const body={method};
+    if(method==="card_to_card"){
+      body.accountHolderName=form.elements.accountHolderName.value.trim();
+      body.cardNumber=form.elements.cardNumber.value.trim();
+    }else if(method==="iban_transfer"){
+      body.accountHolderName=form.elements.accountHolderName.value.trim();
+      body.iban=form.elements.iban.value.trim();
+    }
+    setFormStatus("seller-receiving-status","در حال ذخیره امن اطلاعات…");
+    try{
+      await api("/store/receiving-details?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",body);
+      await loadDashboard(selectedTenantId);
+      setFormStatus("seller-receiving-status","روش دریافت مستقیم با موفقیت ذخیره شد.","success");
+    }catch(error){
+      const reason=error instanceof Error?error.message:"";
+      const messages={
+        invalid_receiving_details:"نام صاحب حساب و شماره کارت یا شبای معتبر را بررسی کن.",
+        receiving_details_encryption_unavailable:"کلید رمزنگاری اختصاصی هنوز در محیط اجرا تنظیم نشده است؛ تا زمان تنظیم امن آن، اطلاعات بانکی ذخیره نمی‌شود.",
+        permission_denied:"برای تغییر روش دریافت، مجوز مدیریت تنظیمات فروشگاه لازم است."
+      };
+      setFormStatus("seller-receiving-status",messages[reason]||"ذخیره انجام نشد؛ ورودی‌ها، دسترسی و اتصال را بررسی کن.","error");
+    }finally{
+      button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings");
     }
   });
   $("store-profile-form").addEventListener("submit",async event=>{
@@ -1530,7 +1611,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     cell.colSpan = 4; cell.className = "empty";
     cell.textContent = "برای نمایش سفارش‌ها، داده معتبر داشبورد لازم است.";
     row.append(cell); $("recent-orders").append(row);
-    ["product-status","customer-status","followup-status","order-status","order-case-status","store-profile-status"].forEach(id => setFormStatus(id, ""));
+    ["product-status","customer-status","followup-status","order-status","order-case-status","store-profile-status","seller-receiving-status"].forEach(id => setFormStatus(id, ""));
     if($("order-case-panel"))$("order-case-panel").hidden=true;
     renderMvpData();
     currentMarketingDraft=null;
