@@ -7,7 +7,7 @@ const migration = require("../../migrations/156_rinovyx_immediate_platform_commi
 function migrationSql(): string {
   const statements: string[] = [];
   migration.up({ sql: (statement: string) => statements.push(statement) });
-  return statements.join("\\n").replace(/\\s+/gu, " ").toLowerCase();
+  return statements.join("\n").replace(/\s+/gu, " ").toLowerCase();
 }
 
 describe("RINOVYX immediate 7% platform commission recognition migration 156", () => {
