@@ -128,6 +128,34 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(published.rows[0]?.count).toBe("0");
   });
 
+  it("keeps 30-day attribution touch rows private to the trusted database path", async () => {
+    const privileges = await admin.query<{
+      can_select: boolean;
+      can_insert: boolean;
+      can_update: boolean;
+      can_delete: boolean;
+      can_issue_legacy_proof: boolean;
+      can_issue_continuity_proof: boolean;
+    }>(
+      `SELECT
+         has_table_privilege($1, 'public.rinovyx_storefront_attribution_touches', 'SELECT') AS can_select,
+         has_table_privilege($1, 'public.rinovyx_storefront_attribution_touches', 'INSERT') AS can_insert,
+         has_table_privilege($1, 'public.rinovyx_storefront_attribution_touches', 'UPDATE') AS can_update,
+         has_table_privilege($1, 'public.rinovyx_storefront_attribution_touches', 'DELETE') AS can_delete,
+         has_function_privilege($1, 'public.rinovyx_issue_storefront_attribution_proof(text,character varying,text)', 'EXECUTE') AS can_issue_legacy_proof,
+         has_function_privilege($1, 'public.rinovyx_issue_storefront_attribution_proof_with_continuity(text,character varying,text,text)', 'EXECUTE') AS can_issue_continuity_proof`,
+      [role]
+    );
+    expect(privileges.rows[0]).toEqual({
+      can_select: false,
+      can_insert: false,
+      can_update: false,
+      can_delete: false,
+      can_issue_legacy_proof: false,
+      can_issue_continuity_proof: true
+    });
+  });
+
   it("uses deterministic half-up integer arithmetic for deposit snapshots", async () => {
     const result = await admin.query<{ seven_percent: string; half_up: string }>(
       `SELECT public.rinovyx_calculate_deposit_minor_units(1000000, 700)::text AS seven_percent,
