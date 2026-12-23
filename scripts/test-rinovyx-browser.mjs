@@ -408,7 +408,7 @@ async function newPage(workspaceResponse, contextOptions = {}) {
             changedAt: "2026-12-23T12:00:00.000Z"
           }
         };
-        payload = { status: "saved", method: body.method, version: String(apiState.receivingDetailUpdates.length) };
+        payload = { status: "saved", method: body.method, cardLastFour: apiState.receivingDetails.details.cardLastFour, ibanLastFour: apiState.receivingDetails.details.ibanLastFour, version: String(apiState.receivingDetailUpdates.length) };
       } else { status = 405; }
     } else if (status === 200 && path === "/api/store/profile") {
       if (method === "GET") payload = { store: apiState.storeProfile };
