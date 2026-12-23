@@ -123,7 +123,7 @@ try {
   assert.match(issuedCookie, /Max-Age=2592000/u);
   assert.match(issuedCookie, /HttpOnly/u);
   assert.match(issuedCookie, /SameSite=Lax/u);
-  const cookiesAfterLanding = await context.cookies(origin);
+  const cookiesAfterLanding = await context.cookies();
   const visitorCookie = cookiesAfterLanding.find(cookie => cookie.name === "rvx_attribution_visitor");
   assert.ok(visitorCookie, "the browser must retain the host-only continuity cookie");
   assert.equal(visitorCookie.httpOnly, true);
