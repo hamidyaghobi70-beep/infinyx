@@ -1295,7 +1295,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       ? createHash("sha256").update(visitorKey, "utf8").digest("hex")
       : "";
     void pool.query<{ result: { orderId: string; replayed: boolean } }>(
-      `SELECT public.rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity(
+      `SELECT public.rinovyx_submit_storefront_order_intent_with_attribution(
         $1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13, $14
       ) AS result`,
       [
