@@ -95,6 +95,15 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
           rowCount: matchesTenant ? 1 : 0
         };
       }
+      if (sql.includes("FROM public.rinovyx_rina_prospect_preferences")) {
+        return { rows: [], rowCount: 0 };
+      }
+      if (sql.includes("INSERT INTO public.rinovyx_rina_prospect_preferences")) {
+        return {
+          rows: [{ enabled: values?.[2] === true, discovery_modes: values?.[3] ?? ["related_pages", "buyer_intent"] }],
+          rowCount: 1
+        };
+      }
       if (sql.includes("FROM products p JOIN tenants t")) {
         return {
           rows: [{
@@ -219,6 +228,56 @@ async function createApp(pool: unknown, conversationCapability?: RinovyxRinaConv
 }
 
 describe("RINOVYX marketing agent API boundary", () => {
+  it("defaults prospect discovery consent to disabled and keeps preferences tenant-scoped", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const response = await request(app).get("/marketing/agent/prospect-preferences").query({ tenantId });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      enabled: false,
+      discoveryModes: ["related_pages", "buyer_intent"]
+    });
+    const query = statements.find(sql => sql.includes("FROM public.rinovyx_rina_prospect_preferences")) ?? "";
+    expect(query).toContain("tenant_id = $1 AND user_id = $2::uuid");
+  });
+
+  it("saves explicit seller opt-in with both discovery modes and audit", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const response = await request(app).put("/marketing/agent/prospect-preferences")
+      .query({ tenantId })
+      .send({ enabled: true, discoveryModes: ["related_pages", "buyer_intent"] });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      saved: true,
+      enabled: true,
+      discoveryModes: ["related_pages", "buyer_intent"]
+    });
+    expect(statements.some(sql => sql.includes("INSERT INTO public.rinovyx_rina_prospect_preferences"))).toBe(true);
+    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
+  it("rejects malformed, duplicate or unknown prospect preference fields", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const duplicate = await request(app).put("/marketing/agent/prospect-preferences")
+      .query({ tenantId }).send({ enabled: true, discoveryModes: ["buyer_intent", "buyer_intent"] });
+    const unknown = await request(app).put("/marketing/agent/prospect-preferences")
+      .query({ tenantId }).send({ enabled: true, discoveryModes: ["related_pages"], sendMessages: true });
+    expect(duplicate.status).toBe(400);
+    expect(unknown.status).toBe(400);
+    expect(statements.some(sql => sql.includes("INSERT INTO public.rinovyx_rina_prospect_preferences"))).toBe(false);
+  });
+
+  it("denies prospect discovery opt-in changes to viewers", async () => {
+    const { pool, statements } = createMarketingPool("viewer");
+    const app = await createApp(pool);
+    const response = await request(app).put("/marketing/agent/prospect-preferences")
+      .query({ tenantId }).send({ enabled: true });
+    expect(response.status).toBe(404);
+    expect(statements.some(sql => sql.includes("INSERT INTO public.rinovyx_rina_prospect_preferences"))).toBe(false);
+  });
+
   it("exposes the tenant-scoped seller lead queue and rejects unknown review records", async () => {
     const { pool, statements } = createMarketingPool("manager");
     const app = await createApp(pool);
