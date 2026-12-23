@@ -138,8 +138,8 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
       await setup.query("BEGIN");
       await setup.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
       const proof = await setup.query<{ issued: boolean }>(
-        "SELECT public.rinovyx_issue_storefront_attribution_proof($1, $2, $3) AS issued",
-        [storeSlug, linkCode, proofDigest]
+        "SELECT public.rinovyx_issue_storefront_attribution_proof_with_continuity($1, $2, $3, $4) AS issued",
+        [storeSlug, linkCode, proofDigest, randomBytes(32).toString("hex")]
       );
       if (proof.rows[0]?.issued !== true) {
         throw new Error("Could not issue the trusted seller-social attribution proof for the race fixture.");
