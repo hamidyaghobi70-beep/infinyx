@@ -110,6 +110,41 @@ export function createRinovyxPhoneOtpChallenge(input: {
   };
 }
 
+export interface RinovyxPhoneOtpVerificationProof {
+  readonly phoneFingerprint: string;
+  readonly candidateDigest: Buffer;
+}
+
+/** Builds a keyed proof for the database verifier without reading the stored OTP digest. */
+export function createRinovyxPhoneOtpVerificationProof(input: {
+  readonly code: string;
+  readonly eventId: string;
+  readonly tenantId: string;
+  readonly userId: string;
+  readonly phoneE164: string;
+  readonly secrets: RinovyxPhoneOtpSecrets;
+}): RinovyxPhoneOtpVerificationProof | null {
+  assertSecret(input.secrets.challengeHmacKey);
+  assertSecret(input.secrets.phoneFingerprintHmacKey);
+  if (typeof input.code !== "string" || !OTP_PATTERN.test(input.code) ||
+      !isOpaqueId(input.eventId) || !isOpaqueId(input.tenantId) || !isOpaqueId(input.userId)) return null;
+  let phoneE164: string;
+  try { phoneE164 = normalizeRinovyxE164PhoneNumber(input.phoneE164); }
+  catch { return null; }
+  return Object.freeze({
+    phoneFingerprint: createPhoneFingerprint(phoneE164, input.secrets.phoneFingerprintHmacKey),
+    candidateDigest: digestCode({
+      code: input.code,
+      eventId: input.eventId,
+      tenantId: input.tenantId,
+      userId: input.userId,
+      phoneE164,
+      purpose: "seller_deposit_terms",
+      secret: input.secrets.challengeHmacKey
+    })
+  });
+}
+
 export function verifyRinovyxPhoneOtpCode(input: {
   readonly code: string;
   readonly challenge: RinovyxPhoneOtpChallenge;
