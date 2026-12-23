@@ -238,7 +238,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('submitDeliveryResponse("confirm_receipt")');
     expect(response.text).toContain('submitDeliveryResponse("object_delivery")');
     expect(response.text).toContain('else if(result.data.status==="auto_confirmed")');
-    expect(response.text).toContain('auto_confirmed:"مهلت پاسخ پایان یافته است و بیعانه طبق قاعده دوساعته بابت کمیسیون رینوویکس منظور شده است؛ این ثبت خودکار به معنی رضایت یا اثبات دریافت کالا نیست. اگر اعتراضی داری، آن را ثبت کن."');
+    expect(response.text).toContain('auto_confirmed:"مهلت دو ساعته پاسخ به اعلام تحویل پایان یافته است؛ این وضعیت فقط عملیاتی است و به‌تنهایی اثبات تحویل یا رضایت خریدار نیست. بیعانه پس از تأیید دستی دریافت، درآمد رینوویکس شده است. اگر اعتراضی داری، آن را ثبت کن."');
     expect(response.text).toContain('Keep the late-objection path available after operational auto-confirmation.');
     expect(response.text).toContain('id="delivery-token-recovery"');
     expect(response.text).toContain('type="password" dir="ltr" autocomplete="off"');
@@ -1015,7 +1015,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(200);
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.headers["referrer-policy"]).toBe("no-referrer");
-    expect(response.body).toEqual({ order });
+    expect(response.body).toEqual({ order: { orderId: order.orderId, status: order.status, depositVerifiedAt: order.depositVerifiedAt } });
     expect(query).toHaveBeenCalledWith(
       "SELECT public.rinovyx_get_public_order_status($1::bytea) AS order_status",
       [createHash("sha256").update(token, "utf8").digest()]
