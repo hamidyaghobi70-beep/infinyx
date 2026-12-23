@@ -262,9 +262,11 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید.");
     expect(response.text).toContain("خریدار از زمان ثبت معتبر آن ۲ ساعت فرصت دارد دریافت را تأیید یا اعتراض ثبت کند.");
     expect(response.text).toContain("حقوق قانونی انصراف، مرجوعی، ضمانت و حمایت مصرف‌کننده را از بین نمی‌برد.");
-    expect(response.text).toContain("اعتراض به‌موقع، آزادسازی بیعانه و منظورکردن آن بابت کمیسیون را تا تعیین تکلیف متوقف می‌کند.");
+    expect(response.text).toContain("استرداد احتمالی بیعانه فقط در صورت احراز مبنای معتبر و از مسیر برگشت حسابداری مجاز انجام می‌شود.");
 
-    expect(response.text).toContain("بیعانه ۷٪ طبق قاعده مصوب به‌صورت خودکار بابت کمیسیون فروشنده به رینوویکس منظور می‌شود");
+    expect(response.text).toContain("کل بیعانه درآمد رینوویکس محسوب می‌شود؛ این مبلغ وجه امانی یا طلب فروشنده نیست.");
+    expect(response.text).not.toContain("کمیسیون فروشنده");
+    expect(response.text).not.toContain("بیعانه قابل‌استرداد");
     expect(response.text).toContain("این قاعده عملیاتی به معنی رضایت خریدار یا اثبات دریافت کالا نیست");
     expect(response.text).not.toContain("این وضعیت جایگزین رضایت صریح خریدار نیست");
     expect(response.text).not.toContain("اگر فروشنده تا پایان مهلت ۷۲ ساعته کالا رو به دستت نرسونه، تخلفش ثبت می‌شه");
