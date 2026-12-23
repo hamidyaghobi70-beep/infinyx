@@ -86,6 +86,8 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/marketing/agent/catalog/:productId", methods: ["get"] },
       { path: "/marketing/agent/conversation", methods: ["post"] },
       { path: "/marketing/agent/draft", methods: ["post"] },
+      { path: "/marketing/agent/leads", methods: ["get"] },
+      { path: "/marketing/agent/leads/:leadId/review", methods: ["post"] },
       { path: "/marketing/agent/performance", methods: ["get"] },
       { path: "/commission/policy", methods: ["get"] },
       { path: "/commission/policy/accept", methods: ["post"] },
@@ -110,8 +112,8 @@ describe("RINOVYX authenticated API router", () => {
 
     expect(paths).not.toContain("/companion/turn");
     expect(paths).toContain("/marketing/agent/draft");
-    expect(paths).not.toContain("/marketing/agent/leads");
-    expect(paths).not.toContain("/marketing/agent/leads/:leadId/review");
+    expect(paths).toContain("/marketing/agent/leads");
+    expect(paths).toContain("/marketing/agent/leads/:leadId/review");
     expect(paths).toContain("/marketing/agent/conversation");
     expect(paths).toContain("/marketing/agent/performance");
     expect(paths).not.toContain("/marketing/agent/analysis/summary");
