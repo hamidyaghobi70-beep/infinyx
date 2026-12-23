@@ -1,9 +1,9 @@
 # RINOVYX V1 — Manual Refund Governance Design
 
-**Status:** implementation contract; not authorization to execute refunds or activate live money  
+**Status:** implemented in the PR #365 integration candidate; exact-head CI/private-staging/legal acceptance remain separate gates. This document does not authorize live transfers or activation.  
 **Scope:** full refund of the RINOVYX 7% buyer deposit only  
 **Policy authority:** `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`  
-**Related:** Issue #348; PR #355
+**Related:** Issue #348; integrated candidate PR #365
 
 ## 1. V1 operating boundary
 
@@ -22,7 +22,7 @@ For the initial V1 implementation:
 - Before commission settlement, an eligible unsuccessful order may enter the full-deposit refund path.
 - After commission settlement, only a full-deposit reversal is supported by the existing accounting design: migrations 122/124 enforce the full-deposit boundary and migration 121 posts the linked commission-reversal journal atomically. This is the technical path for a legally valid post-settlement remedy; it does not itself decide legal eligibility.
 - Partial refunds, partial returns, partial delivery allocation, chargeback allocation, and pro-rata calculations remain blocked until a separately approved, versioned policy defines their accounting and legal treatment.
-- The manual refund authorization, transfer evidence and reconciliation workflow is still missing. Preserve all original journals and record reversals as new immutable entries.
+- The manual refund operator workflow is implemented in PR #365: dedicated role/permission, MFA-gated queue/detail reads, immutable buyer-beneficiary confirmation, private bank-evidence upload/readback, exact amount/currency/beneficiary checks, idempotent completion, immutable ledger/journal reversal and uncertain-outcome reconciliation. Preserve all original journals and record reversals as new immutable entries.
 
 The API and database must independently enforce eligibility. UI hiding is not an authorization control.
 
@@ -30,9 +30,9 @@ The API and database must independently enforce eligibility. UI hiding is not an
 
 Use distinct append-only records/events. Do not overwrite an earlier state or mutate the original deposit/settlement journal.
 
-Existing financial primitives must be reused, not duplicated: the immutable deposit ledger already defines `refund_initiated` and `refund_completed`, and migration 121 atomically creates the corresponding refund-obligation/refund-completion journal effects (plus a linked commission reversal when already settled). These are accounting events, not a complete human workflow.
+Existing financial primitives are reused, not duplicated: the immutable deposit ledger defines `refund_initiated` and `refund_completed`, and the existing accounting path atomically posts the linked full-deposit reversal journal. PR #365 adds the human workflow around those events without creating a parallel ledger.
 
-The missing operational workflow should record a refund request/review decision and a manual transfer attempt as separately audited workflow metadata, then append the existing `refund_initiated` event at the approved point and `refund_completed` only after the transfer is independently reconciled. Do not invent replacement ledger event names or a second accounting ledger. Any exception/unknown outcome must be a hold on the workflow; it must not create a second transfer attempt automatically.
+The implemented workflow records a pending refund initiated by the governed order/case path, captures immutable buyer-beneficiary confirmation, and appends `refund_completed` only after a human operator has independently checked recipient-side bank evidence and submitted the matching private evidence through the MFA-gated endpoint. It reuses the existing ledger and journal events. Any exception/unknown outcome remains held for reconciliation; it must not create a second transfer attempt automatically. See `docs/finance/RINOVYX-V1-MANUAL-REFUND-API-CONTRACT.md`.
 
 A request may be rejected before transfer. A transfer attempt with uncertain outcome must remain held for reconciliation; do not issue a second transfer with a new reference until the first outcome is resolved. A failed/returned transfer is not a completed refund.
 
@@ -64,32 +64,23 @@ Do not store bank credentials, session cookies, card security codes, or raw acco
 
 ## 6. UI requirements
 
-The finance panel must show the refund lifecycle as separate statuses: requested, approved, rejected, transfer recorded, completed, and exception/held. It must display the immutable amount and order reference, the reason, reviewer identity, and evidence status.
+The restricted platform-finance workspace provides a bounded pending-refund queue, refund detail, buyer-beneficiary confirmation form and manual bank-evidence completion form. It displays the immutable refund amount/reference and masked beneficiary/evidence review state; private object keys and raw bank identifiers are not sent to the browser.
 
-The completion action must be unavailable until transfer evidence is attached and independently checked. The UI must state clearly that recording a request or transfer attempt does not mean the buyer has received the money.
+The completion action is available only through the dedicated refund-operator permission and fresh MFA, and the database requires beneficiary confirmation plus validated bank-evidence metadata. The operator must independently inspect recipient-side records before submitting; the application does not initiate the transfer.
 
-Buyer-facing status may disclose only a safe status and non-sensitive explanation. It must never expose internal reviewer notes, bank evidence, private object references, or account data.
+Any buyer-facing status must disclose only a safe status and non-sensitive explanation. Internal reviewer notes, bank evidence, private object references, and account data remain finance-only.
 
-## 7. Required tests before implementation acceptance
+## 7. Implemented verification surface and remaining acceptance
 
-- Full pre-settlement deposit refund succeeds once and posts balanced journal effects.
-- No verified deposit, invalid order state, or ineligible refund cannot use the refund path; pre- and post-settlement full-deposit paths both reconcile to their respective existing accounting entries.
-- Partial and over-amount refunds are rejected.
-- Duplicate request, duplicate transfer reference and duplicate completion are idempotently rejected or return the prior result.
-- Concurrent approvals/completions serialize; only one operation can complete.
-- If a later approved policy requires separation of duties, requester/approver identity separation is enforced in PostgreSQL, not only in the UI.
-- Missing/stale MFA, revoked staff, insufficient permission and cross-tenant access are denied.
-- Missing, malformed, mismatched or untrusted evidence cannot complete a refund.
-- An uncertain transfer outcome enters a held exception and cannot trigger a second transfer.
-- Transaction rollback leaves no partial ledger, journal, state or audit effect.
-- Evidence is private, access is MFA-gated and every view/download is audited.
-- Browser/API tests prove the UI cannot mark a refund completed by itself.
+Implemented coverage includes `test/api/platform-finance-router.test.ts`, `test/security/rinovyx-manual-refund-bank-evidence-migration.test.ts`, `test/security/rinovyx-manual-refund-operator-reads-migration.test.ts`, `test/security/rinovyx-refund-idempotency.integration.test.ts`, `test/security/rinovyx-refund-evidence-read-migration.test.ts`, `test/security/rinovyx-refund-evidence-cleanup.integration.test.ts`, `test/security/rinovyx-refund-evidence-cleanup.test.ts`, `test/storage/rinovyx-refund-evidence-storage.test.ts`, and related ledger/reconciliation tests. These cover authorization/MFA, tenant scoping, immutable evidence, amount/beneficiary matching, idempotency, lock ordering, evidence readback/audit ordering, cleanup recovery and ledger reversal.
+
+Remaining acceptance is exact-head CI, private-staging verification against the actual private object store, synthetic recipient-side bank-record rehearsal, backup/recovery rehearsal, independent security review and legal/accounting approval. No real transfer is initiated by the application.
 
 ## 8. Release gates
 
-This document is a design contract only. It does not implement the workflow and does not authorize a refund, production migration, merge, deployment, or live-money activation.
+The workflow is implemented in the PR #365 candidate, but this document does not authorize a refund, production migration, merge, deployment, or live-money activation.
 
-Before V1 live-money activation, require the complete implementation and exact-head CI, private-staging acceptance, independent security review, legal/accounting approval, verified bank-operating procedure, reconciliation runbook, and documented operator training. Keep partial refunds and any remedy lacking an explicit eligibility/accounting rule blocked. A legally required post-settlement full-deposit remedy must use the existing full-reversal accounting path and receive legal/accounting review before live-money activation.
+Before V1 live-money activation, require exact-head CI, private-staging acceptance, independent security review, legal/accounting approval, verified bank-operating procedure, reconciliation runbook, and documented operator training. Keep partial refunds and any remedy lacking an explicit eligibility/accounting rule blocked. A legally required post-settlement full-deposit remedy must use the existing full-reversal accounting path and receive legal/accounting review before live-money activation.
 
 
 ## 9. Financial classification and seller responsibility — founder-approved 2026-12-20 rule
