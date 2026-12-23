@@ -173,6 +173,23 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       verify(second.challenge.eventId,second.challenge.phoneE164,second.code)
     ]);
     expect(concurrentAttempts.filter(result => result?.verified).length).toBe(1);
+
+    // If the provider accepted a send but its delivery-status write was uncertain,
+    // a valid code still proves phone possession. An explicit provider rejection does not.
+    const uncertainDelivery = await insertChallenge("+4915112345680", "pending");
+    expect((await verify(
+      uncertainDelivery.challenge.eventId,
+      uncertainDelivery.challenge.phoneE164,
+      uncertainDelivery.code
+    ))?.verified).toBe(true);
+
+    const rejectedDelivery = await insertChallenge("+4915112345681", "rejected");
+    expect((await verify(
+      rejectedDelivery.challenge.eventId,
+      rejectedDelivery.challenge.phoneE164,
+      rejectedDelivery.code
+    ))?.verified).toBe(false);
+
     const evidence = await admin.query<{
       verification_attempts: number;
       verified_at: Date | string | null;
