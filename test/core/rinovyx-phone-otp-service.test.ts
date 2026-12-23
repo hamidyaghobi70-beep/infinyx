@@ -75,7 +75,7 @@ describe("RINOVYX provider-neutral seller phone OTP service", () => {
       phoneE164: "+989121234567",
       now
     });
-    expect(result.status).toBe("sent");
+    expect(result.status).toBe("accepted");
     expect(h.challenge?.codeDigest).toBeInstanceOf(Buffer);
     expect(h.challenge).not.toHaveProperty("code");
     expect(h.deliveredCode).toMatch(/^[0-9]{6}$/u);
@@ -108,8 +108,8 @@ describe("RINOVYX provider-neutral seller phone OTP service", () => {
     const issued = await h.service.issue({
       tenantId: "tenant-otp-test", userId: "seller-otp-test", phoneE164: "+989121234567", now
     });
-    expect(issued.status).toBe("sent");
-    if (issued.status !== "sent") return;
+    expect(issued.status).toBe("accepted");
+    if (issued.status !== "accepted") return;
 
     const verified = await h.service.verify({
       eventId: issued.eventId, tenantId: "tenant-otp-test", userId: "seller-otp-test",
@@ -133,7 +133,7 @@ describe("RINOVYX provider-neutral seller phone OTP service", () => {
     const issued = await h.service.issue({
       tenantId: "tenant-otp-test", userId: "seller-otp-test", phoneE164: "+989121234567", now
     });
-    if (issued.status !== "sent") throw new Error("Expected mocked SMS delivery.");
+    if (issued.status !== "accepted") throw new Error("Expected provider acceptance.");
     await expect(h.service.verify({
       eventId: issued.eventId, tenantId: "tenant-otp-test", userId: "seller-otp-test",
       code: h.deliveredCode === "000000" ? "000001" : "000000", now: new Date(now.getTime() + 1_000)
@@ -147,7 +147,7 @@ describe("RINOVYX provider-neutral seller phone OTP service", () => {
     const issued = await h.service.issue({
       tenantId: "tenant-otp-test", userId: "seller-otp-test", phoneE164: "+989121234567", now
     });
-    if (issued.status !== "sent") throw new Error("Expected mocked SMS delivery.");
+    if (issued.status !== "accepted") throw new Error("Expected mocked SMS delivery.");
     await expect(h.service.verify({
       eventId: issued.eventId, tenantId: "other-tenant", userId: "seller-otp-test",
       code: h.deliveredCode!, now
