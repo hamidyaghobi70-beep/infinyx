@@ -136,3 +136,12 @@ Migration 149's orphan-evidence queue is a storage lifecycle control only; it do
 - A pending request is invalidated if the seller dispatches, the order is cancelled, or a delivery notice is recorded; buyer acceptance serializes against the order row so a stale request cannot extend a deadline after delivery begins.
 
 - The buyer's pending-request view includes the seller's stated reason, and latest-request reads are indexed by tenant/order/request time.
+
+
+## SMS provider deferral — founder decision (2026-12-23)
+
+- Founder decision: defer provider selection, account provisioning, API credentials, sender/template registration, provider adapter activation and live delivery smoke testing to a later stage. Do not spend money, create a paid SMS account, or send real messages in this phase.
+- Continue provider-neutral OTP core, durable challenge storage, keyed fingerprints/digests, tenant/user binding, abuse limits, audit evidence and mock-provider tests where they do not depend on a live provider.
+- The API must remain fail-closed when no provider is configured. Do not add a bypass, synthetic OTP, manually fabricated verification reference, or weaken migration 152's immutable seller-acceptance evidence.
+- This deferral is an implementation sequencing decision, not a cancellation of the approved product requirement: seller phone ownership verification remains mandatory before the gated seller deposit-terms acceptance/activation flow. Therefore the SMS-provider gate remains an explicit pre-activation blocker until the later provider stage is completed and tested.
+- Continue all other independent pilot-readiness work; do not let provider selection block finance, order, delivery, refund, seller-panel, PostgreSQL/RLS, browser or general CI remediation.
