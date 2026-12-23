@@ -201,15 +201,6 @@ function headerValue(request: Request, name: string, maxLength: number, pattern:
   return value;
 }
 
-function paymentId(request: Request, response: Response): string | null {
-  const value = request.params.paymentSubmissionId;
-  if (typeof value !== "string" || !UUID.test(value)) {
-    response.status(400).json({ error: "invalid_payment_submission_id" });
-    return null;
-  }
-  return value;
-}
-
 export function createPlatformFinanceRouter(
   pool: Pool,
   mfaPolicy?: PlatformFinanceMfaPolicy,
