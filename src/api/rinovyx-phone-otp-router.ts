@@ -3,28 +3,13 @@ import express, { Router, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
-import { createRinovyxPhoneOtpChallenge, normalizeRinovyxE164PhoneNumber, verifyRinovyxPhoneOtpCode, type RinovyxPhoneOtpSecrets, type RinovyxSmsProvider } from "../core/rinovyx-phone-otp.js";
+import { createRinovyxPhoneOtpChallenge, createRinovyxPhoneOtpVerificationProof, normalizeRinovyxE164PhoneNumber, type RinovyxPhoneOtpSecrets, type RinovyxSmsProvider } from "../core/rinovyx-phone-otp.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { PostgresRateLimitStore } from "../persistence/postgres-rate-limit-store.js";
 import { TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 
-interface OtpChallengeRow {
-  readonly event_id: string;
-  readonly tenant_id: string;
-  readonly user_id: string;
-  readonly phone_fingerprint: string;
-  readonly purpose: "seller_deposit_terms";
-  readonly code_digest: Buffer;
-  readonly delivery_status: "pending" | "accepted" | "rejected" | "unknown";
-  readonly verification_attempts: number;
-  readonly created_at: Date | string;
-  readonly expires_at: Date | string;
-  readonly verified_at: Date | string | null;
-  readonly consumed_at: Date | string | null;
-  readonly superseded_at: Date | string | null;
-}
 
 export interface RinovyxPhoneOtpRouterOptions {
   readonly provider?: RinovyxSmsProvider;
@@ -168,9 +153,7 @@ export function createRinovyxPhoneOtpRouter(pool: Pool, options: RinovyxPhoneOtp
           );
           if (Number(phoneCount[0]?.count ?? "0") >= 10) throw new OtpRateLimitError();
           await transaction.query(
-            `UPDATE public.rinovyx_phone_otp_challenges SET superseded_at=statement_timestamp()
-              WHERE tenant_id=$1 AND user_id=$2::uuid AND purpose=$3
-                AND verified_at IS NULL AND superseded_at IS NULL`,
+            `SELECT public.rinovyx_supersede_phone_otp_challenges($1,$2::uuid,$3)`,
             [tenantId, principal.userId, "seller_deposit_terms"]
           );
           await transaction.query(
@@ -209,12 +192,8 @@ export function createRinovyxPhoneOtpRouter(pool: Pool, options: RinovyxPhoneOtp
         permission: "tenant.settings.manage", audit: { sink: auditSink, correlationId: randomUUID() },
         execute: async transaction => {
           await transaction.query(
-            `UPDATE public.rinovyx_phone_otp_challenges
-                SET delivery_status=$4, provider_message_ref=COALESCE(provider_message_ref,$5)
-              WHERE event_id=$1::uuid AND tenant_id=$2 AND user_id=$3::uuid
-                AND verified_at IS NULL AND superseded_at IS NULL
-                AND (delivery_status='pending' OR (delivery_status='unknown' AND $4 IN ('accepted','rejected')))`,
-            [generated.challenge.eventId, tenantId, principal.userId, delivery.status, delivery.providerMessageRef]
+            `SELECT public.rinovyx_set_phone_otp_delivery($1,$2::uuid,$3::uuid,$4,$5)`,
+            [tenantId, principal.userId, generated.challenge.eventId, delivery.status, delivery.providerMessageRef]
           );
         }
       });
@@ -256,52 +235,18 @@ export function createRinovyxPhoneOtpRouter(pool: Pool, options: RinovyxPhoneOtp
         pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
         permission: "tenant.settings.manage", audit: { sink: auditSink, correlationId },
         execute: async transaction => {
-          const rows = await transaction.query<OtpChallengeRow>(
-            `SELECT event_id::text AS event_id,tenant_id,user_id::text AS user_id,phone_fingerprint,
-                    purpose,code_digest,delivery_status,verification_attempts,created_at,expires_at,
-                    verified_at,consumed_at,superseded_at
-               FROM public.rinovyx_phone_otp_challenges
-              WHERE event_id=$1::uuid AND tenant_id=$2 AND user_id=$3::uuid FOR UPDATE`,
-            [eventId, tenantId, principal.userId]
+          const proof = createRinovyxPhoneOtpVerificationProof({
+            code, eventId, tenantId, userId: principal.userId, phoneE164, secrets: options.secrets!
+          });
+          if (!proof) return { verified: false as const };
+          const rows = await transaction.query<{ result: { verified: boolean; verifiedAt?: string } }>(
+            `SELECT public.rinovyx_verify_phone_otp_challenge($1,$2::uuid,$3::uuid,$4,$5) AS result`,
+            [tenantId, principal.userId, eventId, proof.phoneFingerprint, proof.candidateDigest]
           );
-          const row = rows[0];
-          if (!row || row.delivery_status === "rejected" || row.verified_at || row.consumed_at || row.superseded_at ||
-              row.verification_attempts >= 5 || new Date(row.expires_at).getTime() <= Date.now()) return { verified: false as const };
-          let valid = false;
-          try {
-            valid = verifyRinovyxPhoneOtpCode({
-              code, secrets: options.secrets!,
-              challenge: {
-                eventId: row.event_id, tenantId: row.tenant_id, userId: row.user_id,
-                phoneE164: normalizeRinovyxE164PhoneNumber(phoneE164),
-                phoneFingerprint: row.phone_fingerprint, purpose: row.purpose,
-                codeDigest: row.code_digest, createdAt: new Date(row.created_at), expiresAt: new Date(row.expires_at)
-              }
-            });
-          } catch { valid = false; }
-          if (!valid) {
-            await transaction.query(
-              `UPDATE public.rinovyx_phone_otp_challenges
-                  SET verification_attempts=verification_attempts+1,
-                      superseded_at=CASE WHEN verification_attempts+1 >= 5 THEN statement_timestamp() ELSE superseded_at END
-                WHERE event_id=$1::uuid AND tenant_id=$2 AND user_id=$3::uuid
-                  AND verified_at IS NULL AND superseded_at IS NULL AND expires_at > statement_timestamp()
-                  AND verification_attempts < 5`,
-              [eventId, tenantId, principal.userId]
-            );
-            return { verified: false as const };
-          }
-          const consumed = await transaction.query<{ verified_at: Date | string }>(
-            `UPDATE public.rinovyx_phone_otp_challenges
-                SET verified_at=date_trunc('milliseconds',statement_timestamp()), consumed_at=date_trunc('milliseconds',statement_timestamp())
-              WHERE event_id=$1::uuid AND tenant_id=$2 AND user_id=$3::uuid
-                AND verified_at IS NULL AND consumed_at IS NULL AND superseded_at IS NULL
-                AND expires_at > statement_timestamp() AND verification_attempts < 5
-              RETURNING verified_at`,
-            [eventId, tenantId, principal.userId]
-          );
-          if (!consumed[0]) return { verified: false as const };
-          return { verified: true as const, verifiedAt: new Date(consumed[0].verified_at).toISOString() };
+          const result = rows[0]?.result;
+          if (!result?.verified || typeof result.verifiedAt !== "string" ||
+              !Number.isFinite(Date.parse(result.verifiedAt))) return { verified: false as const };
+          return { verified: true as const, verifiedAt: new Date(result.verifiedAt).toISOString() };
         }
       });
       if (!outcome.verified) {
