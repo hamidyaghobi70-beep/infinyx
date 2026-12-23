@@ -1,5 +1,8 @@
 # RINOVYX — DEC-FIN-09 Commission Due, Overdue Review and Store Restriction Policy
 
+> **SUPERSEDED — historical reference only (2026-12-23).** This document describes the retired seller-paid commission / receivable / statement / settlement / suspension / dispute / adjustment model. It is not an active V1 product or implementation contract. The controlling model is the buyer-paid 7% platform deposit, recognized as RINOVYX revenue only after actual receipt is verified and `deposit_verified` is committed; the seller independently receives the remaining 93% directly from the buyer. Current finance operations are buyer-deposit verification and separately authorized platform-share refunds/revenue reversals. Do not revive the seller-remittance model from this historical document. See `docs/RINOVYX-V1-ENGINEERING-HANDOFF.md` and `docs/finance/RINOVYX-AUTOMATED-ACCOUNTING-AND-SETTLEMENT-DESIGN-001.md`.
+
+
 > **SUPERSEDED FOR V1 (2026-12-20).** This policy concerns overdue seller-paid commission. Under the approved V1 model, the buyer's 7% deposit settles the seller's 7% commission after successful delivery and buyer receipt confirmation. No 24-hour overdue commission process or automatic suspension applies.
 
 **ID:** RINOVYX-DEC-FIN-09 | **Revision:** R0.1.0  
