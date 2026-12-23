@@ -100,7 +100,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(script.status).toBe(200);
     expect(() => new Script(script.text)).not.toThrow();
     expect(script.text).toContain("paginationRetryRequired=true");
-    expect(script.text).toContain("بارگذاری دوباره محصولات");
+    expect(script.text).toContain("دوباره تلاش کن");
     expect(script.text).toContain("!paginationRetryRequired&&offset+limit<total");
     expect(script.text).toContain("!loading&&!paginationRetryRequired&&offset+limit<total&&pagination.getBoundingClientRect()");
     expect(script.text).toContain("offset=Math.max(0,offset-limit)");
@@ -186,7 +186,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     new Script(response.text).runInNewContext(context);
     await settle();
     const initialRetry = elements["marketplace-pagination"].children[0];
-    expect(initialRetry.textContent).toBe("بارگذاری دوباره بازارچه");
+    expect(initialRetry.textContent).toBe("دوباره تلاش کن");
     expect(elements["marketplace-pagination"].hidden).toBe(false);
 
     queue.push({ ok: true, data: page([product("store-a", "01"), product("store-b", "02")]) });
@@ -219,7 +219,7 @@ describe("RINOVYX seller panel presentation assets", () => {
       "https://store-d.rinovyx.test"
     ]);
     const retry = elements["marketplace-pagination"].children[0];
-    expect(retry.textContent).toBe("بارگذاری دوباره محصولات");
+    expect(retry.textContent).toBe("دوباره تلاش کن");
 
     queue.push({ ok: true, data: page([product("store-e", "06")]) });
     retry.listeners.click();
@@ -236,8 +236,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.headers["content-type"]).toContain("application/javascript");
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
     expect(() => new Script(response.text)).not.toThrow();
-    expect(response.text).toContain("مدیریت فروشگاه");
-    expect(response.text).toContain("رشد کسب‌وکار");
+    expect(response.text).toContain("seller-nav-group-title");
+    expect(response.text).toContain("معرفی و رشد فروشگاه");
     expect(response.text).toContain("aria-current");
     expect(response.text).toContain("IntersectionObserver");
     expect(response.text).toContain("detectedTimezone");
@@ -285,13 +285,13 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(navigation.status).toBe(200);
     expect(navigation.text).toContain('id = "seller-deposit-terms"');
     expect(navigation.text).toContain('settingsRequest(tenantPath("/commission/policy"))');
-    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-universal-categories-v5"');
-    expect(navigation.text).toContain("بیعانه خرید و سهم ثابت پلتفرم ۷٪");
-    expect(navigation.text).toContain("خریدار هنگام خرید ۷٪ مبلغ مبنای کالا را به رینوویکس می‌پردازد");
-    expect(navigation.text).toContain("پذیرش قرارداد مستقل پس از تکمیل احراز هویت معتبر");
+    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-universal-categories-v8"');
+    expect(navigation.text).toContain("سهم رینوویکس ۷٪ مبلغ کالاست");
+    expect(navigation.text).toContain("۹۳٪ باقی‌مونده رو مستقیم از خریدار می‌گیری");
+    expect(navigation.text).toContain("اول باید هویتت تأیید و متن نهایی از نظر حقوقی بررسی بشه");
     expect(navigation.text).toContain("depositTermsButton.disabled = true");
-    expect(navigation.text).toContain("مشاهده این پیش‌نویس به معنی پذیرش قرارداد نیست");
-    expect(navigation.text).toContain("شرایط بیعانه و سهم پلتفرم");
+    expect(navigation.text).toContain("دیدن این پیش‌نویس به معنی قبول قرارداد نیست");
+    expect(navigation.text).toContain("قرارداد و کارمزد");
     expect(navigation.text).not.toContain("کارمزد خدمات ثابت ۷٪");
     expect(navigation.text).not.toContain("rinovyx-service-fee-7-percent-v1");
     expect(navigation.text).not.toContain('depositTermsButton.disabled = false');
@@ -301,8 +301,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
     expect(page.text).toContain('id="order-shipping-panel"');
-    expect(page.text).toContain("لینک اصلی فروشگاه با کانال شبکه‌های اجتماعی فروشنده");
-    expect(page.text).toContain("لینک رهگیری‌شده «شبکه‌های اجتماعی فروشنده»");
+    expect(page.text).toContain('option value="store">لینک اصلی فروشگاه');
+    expect(page.text).toContain('option value="seller_social">اینستاگرام و شبکه‌های اجتماعی');
     expect(page.text).toContain("اطلاعات ارسال");
     expect(page.text).toContain('if(hasSelectedCapability("canReadBuyerContact") && item.orderOrigin==="storefront")actions.push');
     expect(page.text).not.toContain('if(canUpdateOrders && item.orderOrigin==="storefront")actions.push({label:"اطلاعات ارسال"');
@@ -321,9 +321,9 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).not.toContain('id="commission-statement-list"');
     expect(page.text).not.toContain("/commission/statements");
     expect(page.text).not.toContain("/commission/receivables");
-    expect(page.text).toContain("بیعانه خرید رینوویکس");
-    expect(page.text).toContain("پس از تأیید واقعی دریافت و ثبت `deposit_verified`، این مبلغ فوراً درآمد پلتفرم می‌شود");
-    expect(page.text).toContain("پنجره دو ساعته تأیید یا اعتراض فقط برای وضعیت سفارش و رسیدگی به اختلاف هستند");
+    expect(page.text).toContain("بیعانه خرید ۷٪ است و پس از تأیید واقعی دریافت توسط مدیر مجاز، فوراً درآمد رینوویکس می‌شود");
+    expect(page.text).toContain("مهلت دو ساعته فقط وضعیت عملیاتی سفارش و اعتراض را تغییر می‌دهد");
+    expect(page.text).toContain("حقوق قانونی خریدار");
     expect(page.text).toContain("حقوق قانونی خریدار");
   });
 
@@ -354,7 +354,7 @@ describe("RINOVYX seller panel presentation assets", () => {
   it("exposes Rina as the V1 marketing assistant with chat and product-copy tools", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
-    expect(page.text).toContain("رینا؛ دستیار بازاریابی محصول");
+    expect(page.text).toContain("رینا؛ بازاریابی");
     expect(page.text).toContain('id="rina-chat-form"');
     expect(page.text).toContain('id="rina-chat-input"');
     expect(page.text).toContain('id="marketing-agent-form"');
