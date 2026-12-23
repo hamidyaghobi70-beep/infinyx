@@ -576,6 +576,40 @@ describe("RINOVYX public storefront host routing", () => {
     );
   });
 
+  it("never logs the raw visitor cookie when an order-intent database result is malformed", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const visitorKey = "L".repeat(43);
+    const query = vi.fn().mockResolvedValue({
+      rows: [{ result: { visitorKey } }]
+    });
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .set("Cookie", "rvx_attribution_visitor=" + visitorKey)
+      .send({
+        name: "Buyer",
+        phone: "+44123456789",
+        address: "Sample address",
+        postalCode: "1234567890",
+        email: "buyer@example.com",
+        notes: "Please contact me",
+        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
+        idempotencyKey: "order-intent-log-redaction-0001",
+        termsVersion: "storefront-deposit-v1",
+        termsAccepted: true,
+        shareContactWithSeller: true
+      });
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_intent_unavailable" });
+    expect(JSON.stringify(errorLog.mock.calls)).not.toContain(visitorKey);
+  });
+
   it("returns a server-calculated deposit quote without creating an order", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const rawQuote = {

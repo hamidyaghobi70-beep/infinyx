@@ -1322,7 +1322,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
           !Array.isArray((outcome as Record<string, unknown>).depositLines)) {
         if (process.env.NODE_ENV === "test") {
           console.error("RINOVYX order-intent returned an invalid database result", {
-            rowCount: result.rowCount, rawOutcome
+            rowCount: result.rowCount
           });
         }
         response.status(503).json({ error: "order_intent_unavailable" }); return;
