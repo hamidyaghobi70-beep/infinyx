@@ -119,6 +119,24 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
          VALUES ($1, $2, $3, clock_timestamp() - interval '1 day')`,
         [contractVersion, contractSnapshot, contractDigest]
       );
+      const otpEventId = randomUUID();
+      const verifiedPhoneFingerprint = randomBytes(32).toString("hex");
+      const otpCreatedAt = new Date(now - 2 * 60 * 1000);
+      const otpExpiresAt = new Date(now + 3 * 60 * 1000);
+      const otpVerifiedAt = new Date(now - 60 * 1000);
+      await seed.query(
+        `INSERT INTO public.rinovyx_phone_otp_challenges
+           (event_id,tenant_id,user_id,phone_fingerprint,purpose,code_digest,
+            created_at,expires_at)
+         VALUES ($1::uuid,$2,$3::uuid,$4,'seller_deposit_terms',$5,$6,$7)`,
+        [otpEventId, tenantId, sellerUserId, verifiedPhoneFingerprint, randomBytes(32), otpCreatedAt, otpExpiresAt]
+      );
+      await seed.query(
+        `UPDATE public.rinovyx_phone_otp_challenges
+            SET delivery_status='accepted',verified_at=$2,consumed_at=$2
+          WHERE event_id=$1::uuid`,
+        [otpEventId, otpVerifiedAt]
+      );
       await seed.query(
         `INSERT INTO public.rinovyx_store_deposit_terms_acceptances
            (acceptance_id, tenant_id, accepted_by_user_id, contract_version,
@@ -126,13 +144,12 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
             accepted_rate_terms_digest, verified_phone_sha256, otp_event_id,
             identity_verification_ref, identity_verified_at, phone_verified_at)
          VALUES ($1::uuid, $2, $3::uuid, $4, $5, $6, $7, $8, $9, $10, $11,
-                 clock_timestamp() - interval '2 minutes',
-                 clock_timestamp() - interval '1 minute')`,
+                 clock_timestamp() - interval '2 minutes', $12)`,
         [
           termsAcceptanceId, tenantId, sellerUserId, contractVersion,
           contractSnapshot, contractDigest, policyVersion, policyDigest,
-          randomBytes(32).toString("hex"), `otp-${randomUUID()}`,
-          `identity-${randomUUID()}`
+          verifiedPhoneFingerprint, otpEventId,
+          `identity-${randomUUID()}`, otpVerifiedAt
         ]
       );
       await seed.query(
