@@ -191,9 +191,11 @@ PR #337 در شاخه کاری فوق Draft و ادغام‌نشده است. آ�
 - رینا و هیچ LLM دیگری مجاز به تأیید پرداخت، refund، تحویل موفق، شناسایی درآمد یا تسویه کمیسیون نیستند؛ این‌ها فقط backend قطعی و قابل‌ممیزی هستند.
 - مسیر مالی V1 بر پایه اعلام و بررسی دستی بیعانه است؛ هیچ درگاه بانکی یا اتصال خودکار بانکی در V1 فعال نیست. هر workflow مالی فقط پس از تست idempotency، reconciliation، audit و recovery و گیت حقوقی/عملیاتی مربوط قابل فعال‌سازی است.
 
-## 16. Founder override — assistant scope, contact disclosure and 72-hour fulfilment (2026-12-22)
+## 16. Historical founder override — assistant scope, contact disclosure and 72-hour fulfilment (2026-12-22; delivery provisions superseded 2026-12-23)
 
 این بخش، تصمیم صریح و جدیدتر بنیان‌گذار است و بندهای متعارض قبلی همین رجیستر، Issue #339 و اسناد تاریخی را برای V1 supersede می‌کند. مرجع کامل و اجرایی آن بخش ۱۱ سند مدل جاری است.
+
+**یادداشت وضعیت:** تصمیم‌های دامنه دستیار و افشای اطلاعات تماس این بخش همچنان معتبرند؛ تمام بندهای مربوط به مهلت ثابت ۷۲ ساعته، تمدید مهلت و امتیازدهی تخلف تحویل با override مورخ 2026-12-23 در بخش پایانی این رجیستر superseded شده‌اند و نباید مبنای runtime باشند.
 
 - **دامنه دستیارها:** فقط دستیار بازاریابی رینا در V1 فعال است؛ دستیار خریدار و فروشنده به V2 موکول شده‌اند. قرارداد سه‌دستیار قبلی صرفاً تاریخچه است.
 - **افشای اطلاعات تماس:** تا ثبت تأیید دستی بیعانه ۷٪ توسط مدیر مالی مجاز، هیچ‌یک از طرفین اطلاعات تماس خصوصی طرف مقابل را نمی‌بیند. شهر فروشنده می‌تواند عمومی باشد؛ تلفن و نشانی دقیق عمومی نیست. پس از تأیید بیعانه و نمایش سفارش تأییدشده، فقط خریدار و فروشنده همان سفارش به اطلاعات ضروری یکدیگر دسترسی order-scoped دارند.
@@ -235,3 +237,16 @@ This dated override supersedes every earlier conflicting statement in this regis
 - Shipping cost/method is not a RINOVYX policy decision or release gate. The platform may display seller-provided terms for buyer awareness, but must not calculate, impose, negotiate, collect or settle shipping charges.
 
 Engineering consequence/status: the TypeScript ledger reducer and unit tests have been updated, and migration 156 adds immediate revenue recognition from verified receipt using a new immutable platform-share event and balanced journal. The 2-hour workflow remains operational only. Exact-head PostgreSQL/RLS and accounting integration validation is still required. Remaining stale descriptions must be reconciled; historical journal entries and snapshots must never be rewritten. No real-money activation, production migration, merge or deployment is authorized by this override.
+
+## Founder override — delivery terms remain a direct seller-buyer agreement (2026-12-23)
+
+این override جدیدتر، تمام تصمیم‌ها و متن‌های قبلی درباره deadline ثابت ۷۲ ساعته، تمدید مهلت تحویل و امتیازدهی/جریمه تأخیر فروشنده را supersede می‌کند؛ از جمله بندهای تحویل در بخش ۱۶ و هر سند محصول، قرارداد یا معماری که با این مرز تعارض دارد.
+
+- **توافق تحویل:** زمان، روش، محل، هزینه و جزئیات تحویل فقط با توافق مستقیم فروشنده و خریدار تعیین می‌شود. RINOVYX برای تحویل deadline ثابت ۷۲ ساعته یا مهلت تجاری دیگری تعیین نمی‌کند.
+- **عدم مدیریت عملیات فروشنده:** RINOVYX روش ارسال، بسته‌بندی، شرکت حمل‌ونقل، هزینه، زمان تحویل یا توافق تجاری طرفین را تعیین، قیمت‌گذاری، مذاکره یا مدیریت نمی‌کند و بر مبنای deadline عمومی پلتفرم، امتیاز منفی یا جریمه خودکار اعمال نمی‌کند.
+- **اعلام تحویل و دو ساعت:** اعلام تحویل فروشنده صرفاً ثبت ادعای تحویل است و به‌تنهایی اثبات تحویل موفق نیست. پنجره دو ساعته پاسخ/اعتراض خریدار پس از ثبت معتبر اعلام تحویل آغاز می‌شود و فقط گردش‌کار عملیاتی سفارش/پرونده است؛ حقوق قانونی خریدار محفوظ می‌ماند.
+- **مرز مالی:** این تغییر هیچ اثری بر شناسایی فوری درآمد ۷٪ پس از دریافت واقعی و ثبت `deposit_verified` ندارد. ۹۳٪ باقیمانده همچنان مستقیماً بین خریدار و فروشنده پرداخت می‌شود و خارج از حسابداری RINOVYX است.
+- **پیامد مهندسی:** endpoint و UI تمدید deadline پلتفرم‌محور و worker امتیازدهی تأخیر از runtime خارج می‌شوند؛ مجوز اجرای توابع دیتابیس مربوط revoke می‌شود. migrationها، جداول و شواهد تاریخی immutable حفظ می‌شوند و هیچ حذف مخرب یا بازنویسی سوابق مجاز نیست. migration 159 این retirement را به‌صورت forward-only تعریف می‌کند.
+- **گیت پایلوت:** روش/زمان ارسال و تحویل توافق تجاری RINOVYX نیست و گیت پایلوت محسوب نمی‌شود. آزمون اعلام تحویل، پنجره دو ساعته، اعتراض، refund معتبر، امنیت و staging همچنان در محدوده پلتفرم باقی می‌مانند.
+
+این override مجوز merge، deploy، اجرای migration روی staging/production، فعال‌سازی پرداخت واقعی یا ارسال پیامک واقعی نیست.
