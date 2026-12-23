@@ -258,7 +258,7 @@ async function newPage(workspaceResponse, contextOptions = {}) {
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ verified: true, idempotent: false }) });
       } else {
         detail.state = "rejected"; detail.rejectionReason = body.reason;
-        apiState.depositQueue = apiState.depositQueue.filter(item => item.declarationId !== mutationMatch[1]);
+        apiState.depositQueue = apiState.depositQueue.filter(item => item.declarationId !== mutationMatch[2]);
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ rejected: true, idempotent: false }) });
       }
       return;
