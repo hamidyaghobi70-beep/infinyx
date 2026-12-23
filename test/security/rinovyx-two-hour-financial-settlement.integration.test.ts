@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createRinovyxPhoneOtpChallenge, createRinovyxPhoneOtpVerificationProof } from "../../src/core/rinovyx-phone-otp.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 
@@ -61,6 +62,112 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       can_read_metadata: true,
       can_execute_verifier: true
     });
+  });
+
+  it("atomically consumes OTP proofs once and records failed attempts without exposing the digest", async () => {
+    const tenantId = `rinovyx-otp-${randomUUID()}`;
+    const userId = randomUUID();
+    const secrets = {
+      challengeHmacKey: randomBytes(32),
+      phoneFingerprintHmacKey: randomBytes(32)
+    };
+    await admin.query("BEGIN");
+    try {
+      await admin.query(
+        `INSERT INTO public.tenants (id,name,currency_code,currency_minor_unit_exponent)
+         VALUES ($1,'OTP integration fixture','EUR',2)`,
+        [tenantId]
+      );
+      await admin.query("INSERT INTO public.users (id) VALUES ($1::uuid)", [userId]);
+      await admin.query(
+        `INSERT INTO public.tenant_memberships
+           (tenant_id,user_id,internal_user_id,role,status)
+         VALUES ($1,$2,$2::uuid,'owner','active')`,
+        [tenantId,userId]
+      );
+      await admin.query("COMMIT");
+    } catch (error) {
+      await admin.query("ROLLBACK");
+      throw error;
+    }
+
+    async function insertChallenge(phoneE164: string) {
+      const generated = createRinovyxPhoneOtpChallenge({ tenantId, userId, phoneE164, secrets });
+      const client = await appPool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT set_config('app.tenant_id',$1,true)", [tenantId]);
+        await client.query("SELECT set_config('app.user_id',$1,true)", [userId]);
+        await client.query(
+          `INSERT INTO public.rinovyx_phone_otp_challenges
+             (event_id,tenant_id,user_id,phone_fingerprint,purpose,code_digest,expires_at)
+           VALUES ($1::uuid,$2,$3::uuid,$4,'seller_deposit_terms',$5,
+                   statement_timestamp()+interval '5 minutes')`,
+          [generated.challenge.eventId,tenantId,userId,generated.challenge.phoneFingerprint,generated.challenge.codeDigest]
+        );
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+      return generated;
+    }
+
+    async function verify(eventId: string, phoneE164: string, code: string) {
+      const proof = createRinovyxPhoneOtpVerificationProof({
+        code,eventId,tenantId,userId,phoneE164,secrets
+      });
+      if (!proof) throw new Error("Test OTP proof generation failed.");
+      const client = await appPool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT set_config('app.tenant_id',$1,true)", [tenantId]);
+        await client.query("SELECT set_config('app.user_id',$1,true)", [userId]);
+        const result = await client.query<{ result: { verified: boolean; verifiedAt?: string } }>(
+          `SELECT public.rinovyx_verify_phone_otp_challenge($1,$2::uuid,$3::uuid,$4,$5) AS result`,
+          [tenantId,userId,eventId,proof.phoneFingerprint,proof.candidateDigest]
+        );
+        await client.query("COMMIT");
+        return result.rows[0]?.result;
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
+
+    const first = await insertChallenge("+4915112345678");
+    const wrongCode = first.code === "000000" ? "000001" : "000000";
+    expect((await verify(first.challenge.eventId,first.challenge.phoneE164,wrongCode))?.verified).toBe(false);
+    const accepted = await verify(first.challenge.eventId,first.challenge.phoneE164,first.code);
+    expect(accepted?.verified).toBe(true);
+    expect(typeof accepted?.verifiedAt).toBe("string");
+    expect((await verify(first.challenge.eventId,first.challenge.phoneE164,first.code))?.verified).toBe(false);
+
+    const second = await insertChallenge("+4915112345679");
+    expect((await verify(second.challenge.eventId,second.challenge.phoneE164,second.code))?.verified).toBe(true);
+    const evidence = await admin.query<{
+      verification_attempts: number;
+      verified_at: Date | string | null;
+      consumed_at: Date | string | null;
+      event_types: string[];
+    }>(
+      `SELECT challenge.verification_attempts,challenge.verified_at,challenge.consumed_at,
+              ARRAY(SELECT event.event_type FROM public.rinovyx_phone_otp_events event
+                     WHERE event.challenge_event_id=challenge.event_id ORDER BY event.occurred_at) AS event_types
+         FROM public.rinovyx_phone_otp_challenges challenge
+        WHERE challenge.event_id=$1::uuid`,
+      [first.challenge.eventId]
+    );
+    expect(evidence.rows[0]?.verification_attempts).toBe(1);
+    expect(evidence.rows[0]?.verified_at).not.toBeNull();
+    expect(new Date(evidence.rows[0]!.verified_at!).toISOString()).toBe(
+      new Date(evidence.rows[0]!.consumed_at!).toISOString()
+    );
+    expect(evidence.rows[0]?.event_types).toEqual(["challenge_created","verification_failed","verified"]);
   });
 
   async function createEligibleFinancialOrder(
