@@ -1291,11 +1291,11 @@ try {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
         items: [
           { productId, storeSlug: "atelier", storeName: "کارگاه آتلیه", name: "شمع دست‌ساز", description: "شمع معطر دست‌ساز", categoryCode: "handicrafts_art", priceMinorUnits: "1200000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
-          { productId: "00000000-0000-4000-8000-000000000003", storeSlug: "atelier", storeName: "مزه‌های خونه", name: "مربای بهارنارنج خونگی", description: "مربای خونگی با عطر بهارنارنج", categoryCode: "food_grocery", priceMinorUnits: "280000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
-          { productId: "00000000-0000-4000-8000-000000000004", storeSlug: "atelier", storeName: "دست‌دوزک", name: "کیف پارچه‌ای دست‌دوز", description: "کیف سبک و رنگی، دوخته‌شده با دست", categoryCode: "apparel_bags_shoes", priceMinorUnits: "850000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
-          { productId: "00000000-0000-4000-8000-000000000005", storeSlug: "atelier", storeName: "رنگین‌کمان", name: "گوشواره رنگی", description: "یه جفت گوشواره سبک و خوش‌رنگ", categoryCode: "jewelry_accessories", priceMinorUnits: "390000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
-          { productId: "00000000-0000-4000-8000-000000000006", storeSlug: "atelier", storeName: "صابونک", name: "صابون دست‌ساز", description: "صابون دست‌ساز با رایحه ملایم", categoryCode: "beauty_personal_care", priceMinorUnits: "190000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
-          { productId: "00000000-0000-4000-8000-000000000007", storeSlug: "atelier", storeName: "خونه‌پز", name: "کوکی خونگی", description: "کوکی تازه و خونگی", categoryCode: "food_grocery", priceMinorUnits: "220000", currencyCode: "IRR", currencyMinorUnitExponent: 0 }
+          { productId: "00000000-0000-4000-8000-000000000003", storeSlug: "mazzehaye-khune", storeName: "مزه‌های خونه", name: "مربای بهارنارنج خونگی", description: "مربای خونگی با عطر بهارنارنج", categoryCode: "food_grocery", priceMinorUnits: "280000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+          { productId: "00000000-0000-4000-8000-000000000004", storeSlug: "dastdoozak", storeName: "دست‌دوزک", name: "کیف پارچه‌ای دست‌دوز", description: "کیف سبک و رنگی، دوخته‌شده با دست", categoryCode: "apparel_bags_shoes", priceMinorUnits: "850000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+          { productId: "00000000-0000-4000-8000-000000000005", storeSlug: "ranginkaman", storeName: "رنگین‌کمان", name: "گوشواره رنگی", description: "یه جفت گوشواره سبک و خوش‌رنگ", categoryCode: "jewelry_accessories", priceMinorUnits: "390000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+          { productId: "00000000-0000-4000-8000-000000000006", storeSlug: "saboonak", storeName: "صابونک", name: "صابون دست‌ساز", description: "صابون دست‌ساز با رایحه ملایم", categoryCode: "beauty_personal_care", priceMinorUnits: "190000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+          { productId: "00000000-0000-4000-8000-000000000007", storeSlug: "khonehpaz", storeName: "خونه‌پز", name: "کوکی خونگی", description: "کوکی تازه و خونگی", categoryCode: "food_grocery", priceMinorUnits: "220000", currencyCode: "IRR", currencyMinorUnitExponent: 0 }
         ],
         total: 1, limit: 12, offset: 0, categories: ["handicrafts_art"]
       }) });
@@ -1324,6 +1324,10 @@ try {
       "https://atelier.rinovyx.test/products/" + productId, "product discovery must use the configured marketplace domain");
     assert.equal(await page.locator("#marketplace-shops .shop").first().getAttribute("href"),
       "https://atelier.rinovyx.test", "shop discovery must use the configured marketplace domain");
+    assert.equal(await page.locator("#marketplace-shops .shop").count(), 6,
+      "marketplace discovery must surface distinct sellers, not just the originating storefront");
+    assert.equal(await page.locator("#marketplace-shops .shop").nth(1).getAttribute("href"),
+      "https://mazzehaye-khune.rinovyx.test", "buyers must be able to discover and visit a different seller");
     assert.equal(new URL(catalogueRequests[0].url).searchParams.get("limit"), "12");
     assert.equal(await page.locator("html").getAttribute("lang"), "fa");
     assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
