@@ -1110,6 +1110,31 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     try {
       await buyerEvidence.query("BEGIN");
       await buyerEvidence.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      const sellerAcceptedAt = new Date(noticeAt.getTime() - 60_000);
+      await buyerEvidence.query(
+        `INSERT INTO public.rinovyx_deposit_ledger_events
+           (event_id, tenant_id, order_id, event_type, idempotency_key,
+            actor_type, actor_user_id, occurred_at)
+         VALUES ($1::uuid, $2, $3::uuid, 'seller_accepted', $4,
+                 'seller', $5::uuid, $6)`,
+        [randomUUID(), tenantId, orderId, `seller-accepted-deadlock-test:${randomUUID()}`,
+         sellerUserId, sellerAcceptedAt]
+      );
+      await buyerEvidence.query(
+        `UPDATE public.orders
+            SET fulfillment_status = 'dispatched', updated_at = clock_timestamp()
+          WHERE tenant_id = $1 AND order_id = $2::uuid`,
+        [tenantId, orderId]
+      );
+      await buyerEvidence.query(
+        `INSERT INTO public.rinovyx_deposit_ledger_events
+           (event_id, tenant_id, order_id, event_type, idempotency_key,
+            actor_type, actor_user_id, occurred_at)
+         VALUES ($1::uuid, $2, $3::uuid, 'delivered', $4,
+                 'seller', $5::uuid, $6)`,
+        [randomUUID(), tenantId, orderId, `delivery-notice-deadlock-test:${randomUUID()}`,
+         sellerUserId, noticeAt]
+      );
       await buyerEvidence.query(
         `INSERT INTO public.rinovyx_delivery_confirmation_workflows
            (tenant_id, order_id, state, notice_at, deadline_at)
