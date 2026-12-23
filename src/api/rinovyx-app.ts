@@ -15,6 +15,7 @@ import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-
 import type { RinovyxOrderStateTransitionCapabilityPort } from "../core/rinovyx-order-state-transition-capability.js";
 import type { RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
 import type { RinovyxRinaConversationCapabilityPort } from "../core/rinovyx-rina-conversation-capability.js";
+import type { RinovyxPhoneOtpSecrets, RinovyxSmsProvider } from "../core/rinovyx-phone-otp.js";
 
 export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router" | "agenticPublicApi"> & {
   /** External bearer-key API remains off unless an operator explicitly opts in. */
@@ -36,6 +37,10 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
   readonly marketingAgentCapability?: RinovyxMarketingAgentCapabilityPort;
   /** Core-lifecycle-owned Rina multi-turn conversation capability. */
   readonly rinaConversationCapability?: RinovyxRinaConversationCapabilityPort;
+  /** Optional provider-neutral SMS delivery port; omitted until a provider is configured. */
+  readonly phoneOtpProvider?: RinovyxSmsProvider;
+  /** Dedicated OTP HMAC keys; never reuse session or rate-limit keys. */
+  readonly phoneOtpSecrets?: RinovyxPhoneOtpSecrets;
 };
 
 /**
@@ -59,7 +64,12 @@ export async function createRinovyxAuthenticatedApiApp(
     options.orderInventoryCapability,
     options.marketingAgentCapability,
     options.orderStateTransitionCapability,
-    options.rinaConversationCapability
+    options.rinaConversationCapability,
+    {
+      ...(options.phoneOtpProvider ? { provider: options.phoneOtpProvider } : {}),
+      ...(options.phoneOtpSecrets ? { secrets: options.phoneOtpSecrets } : {}),
+      rateLimitHashKey: options.rateLimitHashKey
+    }
   );
   router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();
