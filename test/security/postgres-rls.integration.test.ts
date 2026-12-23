@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -983,7 +983,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const digest29 = "a".repeat(64);
     const digest30 = "b".repeat(64);
     const digest31 = "c".repeat(64);
-    const sharedDigest = "d".repeat(64);
+    const rawVisitorKey = randomBytes(32).toString("base64url");
+    const sharedDigest = createHash("sha256").update(rawVisitorKey, "utf8").digest("hex");
     const proofDigest = "e".repeat(64);
     const orderA = randomUUID();
     const orderB = randomUUID();
@@ -1028,6 +1029,27 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect((await eligible(attributionTenantA,digest31)).rows).toEqual([]);
       expect((await eligible(attributionTenantA,sharedDigest)).rows).toEqual([{link_id:linkA}]);
       expect((await eligible(attributionTenantB,sharedDigest)).rows).toEqual([{link_id:linkB}]);
+
+      const rawCookiePersistence = await adminPool.query<{ raw_cookie_persisted: boolean }>(
+        `SELECT EXISTS (
+           SELECT 1
+             FROM (
+               SELECT to_jsonb(touch)::text AS row_payload
+                 FROM public.rinovyx_storefront_attribution_touches touch
+               UNION ALL
+               SELECT to_jsonb(proof)::text
+                 FROM public.rinovyx_storefront_attribution_proofs proof
+               UNION ALL
+               SELECT to_jsonb(order_row)::text
+                 FROM public.orders order_row
+                WHERE (order_row.tenant_id = $2 AND order_row.order_id = $3::uuid)
+                   OR (order_row.tenant_id = $4 AND order_row.order_id = $5::uuid)
+             ) persisted
+            WHERE persisted.row_payload LIKE '%' || $1 || '%'
+         ) AS raw_cookie_persisted`,
+        [rawVisitorKey, attributionTenantA, orderA, attributionTenantB, orderB]
+      );
+      expect(rawCookiePersistence.rows[0]?.raw_cookie_persisted).toBe(false);
 
       const tableSecurity = await adminPool.query(
         `SELECT relation.relrowsecurity AS rls_enabled,
