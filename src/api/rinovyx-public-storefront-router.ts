@@ -10,6 +10,17 @@ import { decryptSellerBankField, isValidIranianCardNumber, isValidIranianIban, n
 
 const PUBLIC_STORE_SLUG = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/u;
 const GROWTH_LINK_CODE = /^[A-F0-9]{16,24}$/u;
+const ATTRIBUTION_VISITOR_COOKIE = "rvx_attribution_visitor";
+
+function readAttributionVisitorKey(request: Request): string | null {
+  const cookieHeader = request.get("cookie") ?? "";
+  const matches = cookieHeader.split(";")
+    .map(part => part.trim())
+    .filter(part => part.startsWith(ATTRIBUTION_VISITOR_COOKIE + "="));
+  if (matches.length !== 1) return null;
+  const value = matches[0]!.slice(ATTRIBUTION_VISITOR_COOKIE.length + 1);
+  return /^[A-Za-z0-9_-]{43}$/u.test(value) ? value : null;
+}
 
 function isRinovyxBaseHost(request: Request, configuredDomain: string | undefined): boolean {
   if (typeof configuredDomain !== "string" || configuredDomain.length < 1) return false;
@@ -360,7 +371,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     if(referralCode && /^[A-F0-9]{16,24}$/.test(referralCode)){
       attributionProofPromise=fetch("/api/public/storefront/attribution-proof",{
         method:"POST",
-        credentials:"omit",
+        credentials:"same-origin",
         headers:{"content-type":"application/json"},
         body:JSON.stringify({referralCode:referralCode})
       }).then(function(response){
@@ -368,8 +379,6 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       }).catch(function(){return null;});
     }
   }catch(_error){attributionProofPromise=Promise.resolve(null);}
-  var resolvedAttributionProof=null;
-  attributionProofPromise.then(function(proof){resolvedAttributionProof=proof;});
   var productSearch=document.getElementById("store-product-search");
   if(productSearch){productSearch.addEventListener("input",function(){var query=productSearch.value.trim().toLocaleLowerCase();Array.prototype.forEach.call(document.querySelectorAll("#store-product-grid .product"),function(card){var haystack=(card.getAttribute("data-search")||"").toLocaleLowerCase();card.hidden=!!query&&!haystack.includes(query);});});}
 
@@ -765,7 +774,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
   var orderMessage=document.getElementById("message");
   var pendingIdempotencyKey=null;
   if(orderForm){
-    orderForm.addEventListener("submit",function(event){
+    orderForm.addEventListener("submit",async function(event){
       event.preventDefault();
       orderMessage.textContent="";
       var selected=selectedOrderItems();
@@ -793,10 +802,11 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         termsAccepted:true,
         shareContactWithSeller:true
       };
-      if(resolvedAttributionProof)payload.attributionProof=resolvedAttributionProof;
+      var attributionProof=await attributionProofPromise;
+      if(attributionProof)payload.attributionProof=attributionProof;
       fetch("/api/public/storefront/orders",{
         method:"POST",
-        credentials:"omit",
+        credentials:"same-origin",
         headers:{"content-type":"application/json"},
         body:JSON.stringify(payload)
       }).then(function(response){
@@ -1065,14 +1075,22 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     }
     const proof = randomBytes(32).toString("base64url");
     const proofDigest = createHash("sha256").update(proof, "utf8").digest("hex");
+    const visitorKey = readAttributionVisitorKey(request) ?? randomBytes(32).toString("base64url");
+    const visitorDigest = createHash("sha256").update(visitorKey, "utf8").digest("hex");
     void pool.query<{ issued: boolean }>(
-      "SELECT public.rinovyx_issue_storefront_attribution_proof($1, $2, $3) AS issued",
-      [slug, value.referralCode, proofDigest]
+      "SELECT public.rinovyx_issue_storefront_attribution_proof_with_continuity($1, $2, $3, $4) AS issued",
+      [slug, value.referralCode, proofDigest, visitorDigest]
     ).then(result => {
       if (result.rows[0]?.issued !== true) {
         response.status(404).json({ error: "attribution_not_available" });
         return;
       }
+      const secureAttribute = request.secure ? "; Secure" : "";
+      response.append(
+        "Set-Cookie",
+        ATTRIBUTION_VISITOR_COOKIE + "=" + visitorKey +
+          "; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax" + secureAttribute
+      );
       response.status(201).json({ proof });
     }).catch(() => response.status(503).json({ error: "attribution_unavailable" }));
   });
@@ -1272,15 +1290,19 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     const attributionProofDigest = attributionProof
       ? createHash("sha256").update(attributionProof, "utf8").digest("hex")
       : "";
+    const visitorKey = readAttributionVisitorKey(request);
+    const attributionVisitorDigest = visitorKey
+      ? createHash("sha256").update(visitorKey, "utf8").digest("hex")
+      : "";
     void pool.query<{ result: { orderId: string; replayed: boolean } }>(
-      `SELECT public.rinovyx_submit_encrypted_deposit_order_intent(
-        $1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13
+      `SELECT public.rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity(
+        $1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13, $14
       ) AS result`,
       [
         slug, encryptedContact.name, encryptedContact.email, encryptedContact.phone, encryptedContact.notes,
         encryptedContact.address, encryptedContact.postalCode, JSON.stringify(items),
         idempotencyKey, requestDigest, value.termsVersion,
-        value.shareContactWithSeller, attributionProofDigest
+        value.shareContactWithSeller, attributionProofDigest, attributionVisitorDigest
       ]
     ).then(async result => {
       const rawOutcome: unknown = result.rows[0]?.result;
