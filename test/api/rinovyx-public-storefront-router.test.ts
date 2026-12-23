@@ -438,6 +438,36 @@ describe("RINOVYX public storefront host routing", () => {
     );
   });
 
+  it("reuses and refreshes the same opaque host-only visitor cookie on repeat referral visits", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn().mockResolvedValue({ rows: [{ issued: true }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const first = await request(app)
+      .post("/api/public/storefront/attribution-proof")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({ referralCode: "ABCDEF0123456789" });
+    const firstCookie = first.headers["set-cookie"]?.[0] ?? "";
+    const visitorMatch = /^rvx_attribution_visitor=([A-Za-z0-9_-]{43});/u.exec(firstCookie);
+    expect(visitorMatch?.[1]).toBeTruthy();
+
+    const second = await request(app)
+      .post("/api/public/storefront/attribution-proof")
+      .set("Host", "atelier.rinovyx.ir")
+      .set("Cookie", "rvx_attribution_visitor=" + visitorMatch![1])
+      .send({ referralCode: "ABCDEF0123456789" });
+
+    expect(second.status).toBe(201);
+    expect(second.headers["set-cookie"]?.[0]).toContain("rvx_attribution_visitor=" + visitorMatch![1]);
+    expect(query).toHaveBeenCalledTimes(2);
+    const expectedDigest = createHash("sha256").update(visitorMatch![1]!, "utf8").digest("hex");
+    expect(query.mock.calls[0]?.[1]?.[3]).toBe(expectedDigest);
+    expect(query.mock.calls[1]?.[1]?.[3]).toBe(expectedDigest);
+    expect(second.body.proof).not.toBe(first.body.proof);
+  });
+
   it("does not issue attribution proofs for invalid referrals or unknown stores", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const query = vi.fn();
