@@ -173,6 +173,12 @@ async function newPage(workspaceResponse, contextOptions = {}) {
     await route.fulfill({ status: 200, contentType: "application/json",
       body: JSON.stringify({ authenticated: true, csrfToken: "browser-test-csrf" }) });
   });
+  await page.route("**/auth/logout", async route => {
+    const request = route.request();
+    apiState.logoutRequests.push({ method: request.method(), csrf: request.headers()["x-infinyx-csrf"] ?? "" });
+    const valid = request.method() === "POST" && request.headers()["x-infinyx-csrf"] === "browser-test-csrf";
+    await route.fulfill({ status: valid ? 200 : 403, contentType: "application/json", body: JSON.stringify(valid ? { loggedOut: true } : { error: "csrf_rejected" }) });
+  });
   const apiState = {
     csrfToken: "browser-test-csrf",
     sessionRequests: 0,
