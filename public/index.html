@@ -330,7 +330,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             <label id="seller-receiving-holder-wrap" hidden>نام صاحب حساب<input name="accountHolderName" maxlength="160" autocomplete="off"></label>
             <label id="seller-receiving-card-wrap" hidden>شماره کارت<input name="cardNumber" type="text" inputmode="numeric" dir="ltr" maxlength="24" autocomplete="off" placeholder="شماره ۱۶ رقمی کارت"></label>
             <label id="seller-receiving-iban-wrap" hidden>شماره شبا<input name="iban" type="text" inputmode="text" dir="ltr" maxlength="34" autocomplete="off" placeholder="IR و ۲۴ رقم"></label>
-            <p class="mvp-hint wide">برای امنیت، شماره کامل کارت یا شبا قبلی قابل نمایش نیست. هنگام تغییر روش یا اطلاعات بانکی، مقدار کامل جدید را دوباره وارد کن. اطلاعات بانکی با کلید اختصاصی رمزنگاری می‌شوند و در صورت آماده نبودن کلید، ذخیره انجام نمی‌شود.</p>
+            <p class="mvp-hint wide">برای امنیت، شماره کامل کارت یا شبا قبلی قابل نمایش نیست. هنگام تغییر روش یا اطلاعات بانکی، مقدار کامل جدید را دوباره وارد کن. تنظیمات دریافت با کلید اختصاصی رمزنگاری می‌شوند و تا زمان آماده‌بودن کلید، ذخیره انجام نمی‌شود.</p>
             <div class="wide"><button class="action-button" type="submit" id="seller-receiving-save">ذخیره روش دریافت</button><p class="form-status" id="seller-receiving-status" role="status"></p></div>
           </form>
         </section>
@@ -1250,7 +1250,13 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     form.elements.cardNumber.required=card;
     form.elements.iban.required=iban;
   }
-  $("seller-receiving-method").addEventListener("change",updateSellerReceivingFields);
+  $("seller-receiving-method").addEventListener("change",()=>{
+    const method=$("seller-receiving-method").value;
+    if(method!=="card_to_card")$("seller-receiving-form").elements.cardNumber.value="";
+    if(method!=="iban_transfer")$("seller-receiving-form").elements.iban.value="";
+    if(method==="cash_on_handoff")$("seller-receiving-form").elements.accountHolderName.value="";
+    updateSellerReceivingFields();
+  });
   $("seller-receiving-form").addEventListener("submit",async event=>{
     event.preventDefault();
     if(!selectedTenantId||!hasSelectedCapability("canManageStoreSettings"))return;
@@ -1599,7 +1605,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   }
 
   const clearDashboard = () => {
-    products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; storeProfile=null; commissionPolicy=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceCapabilities=null;
+    products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; storeProfile=null; sellerReceivingDetails=null; commissionPolicy=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceCapabilities=null;
     ["leads","customers","products","followups"].forEach(id => $("metric-"+id).textContent = "—");
     ["draft","confirmed","fulfilled","cancelled"].forEach(id => $("order-"+id).textContent = "—");
     ["open","overdue","due","completed"].forEach(id => $("follow-"+id).textContent = "—");
