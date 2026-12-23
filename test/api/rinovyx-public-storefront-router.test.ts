@@ -573,6 +573,26 @@ describe("RINOVYX public storefront host routing", () => {
     ]);
   });
 
+  it("blocks deposit quotes until the seller accepts the currently published contract and rate policy", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const databaseError = Object.assign(
+      new Error("Store has not accepted the currently published V1 deposit seller terms"),
+      { code: "23514" }
+    );
+    const query = vi.fn().mockRejectedValue(databaseError);
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/deposit-quote")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({ items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }] });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "seller_deposit_terms_not_accepted" });
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects duplicate product UUIDs regardless of hexadecimal case before querying the database", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const query = vi.fn();
