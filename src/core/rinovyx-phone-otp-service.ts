@@ -40,7 +40,7 @@ export interface RinovyxPhoneOtpRepository {
 
 export interface RinovyxPhoneOtpServiceOptions {
   readonly repository: RinovyxPhoneOtpRepository;
-  readonly provider: RinovyxSmsProvider;
+  readonly provider?: RinovyxSmsProvider;
   readonly secrets: RinovyxPhoneOtpSecrets;
 }
 
@@ -61,7 +61,7 @@ async function sendWithBoundedTimeout(
 
 export class RinovyxPhoneOtpService {
   constructor(private readonly options: RinovyxPhoneOtpServiceOptions) {
-    if (!options?.repository || !options?.provider || !options?.secrets) {
+    if (!options?.repository || !options?.secrets) {
       throw new TypeError("RINOVYX phone OTP dependencies are required.");
     }
   }
@@ -72,6 +72,7 @@ export class RinovyxPhoneOtpService {
     readonly phoneE164: string;
     readonly now?: Date;
   }): Promise<RinovyxPhoneOtpIssueResult> {
+    if (!this.options.provider) throw new TypeError("RINOVYX SMS provider is not configured.");
     const phoneE164 = normalizeRinovyxE164PhoneNumber(input.phoneE164);
     const generated = createRinovyxPhoneOtpChallenge({
       tenantId: input.tenantId,
@@ -85,7 +86,7 @@ export class RinovyxPhoneOtpService {
 
     let delivery: Awaited<ReturnType<RinovyxSmsProvider["sendVerificationCode"]>>;
     try {
-      delivery = await sendWithBoundedTimeout(this.options.provider, {
+      delivery = await sendWithBoundedTimeout(this.options.provider!, {
         destinationE164: phoneE164,
         code: generated.code,
         idempotencyKey: generated.challenge.eventId
