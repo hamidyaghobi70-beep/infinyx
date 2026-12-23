@@ -26,9 +26,11 @@ describe("Rina dual-track prospect pipeline", () => {
       now: new Date("2026-12-23T11:00:00.000Z")
     });
     expect(result.tracks).toHaveLength(2);
-    expect(result.persistence).toEqual({ inserted: 2, refreshed: 0 });
+    // The same public URL returned by both discovery tracks is persisted once.
+    expect(result.persistence).toEqual({ inserted: 1, refreshed: 0 });
     expect(ingest).toHaveBeenCalledTimes(1);
     expect(ingest.mock.calls[0]?.[0]).toEqual({ tenantId: "tenant-1", subjectId: "user-1" });
+    expect(ingest.mock.calls[0]?.[1]).toHaveLength(1);
   });
 
   it("does not call persistence when no approved sources are available", async () => {
