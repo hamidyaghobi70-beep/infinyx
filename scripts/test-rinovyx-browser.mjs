@@ -1354,7 +1354,7 @@ try {
     await page.route("**/api/public/marketplace/stores/**/image", route => route.fulfill({ status: 404, body: "" }));
     await page.goto(origin + "/marketplace");
     await page.getByRole("heading", { name: "بازارچه دوست‌داشتنی رینوویکس" }).waitFor();
-    await page.getByText("اینجا ویترین کسب‌وکارهای کوچک و خانگی کنار هم دیده می‌شن؛ هر غرفه با سلیقه و داستان خودش. با گشت‌وگذار توی این بازارچه، از سازنده‌ها و فروشنده‌های مستقل حمایت کن.", { exact: true }).waitFor();
+    await page.getByText("اینجا ویترین کسب‌وکارهای کوچک و خانگی کنار هم دیده می‌شن؛ هر فروشگاه با سلیقه و داستان خودش. با گشت‌وگذار توی این بازارچه، از سازنده‌ها و فروشنده‌های مستقل حمایت کن.", { exact: true }).waitFor();
     assert.equal(await page.locator("#buyer-assistant").isVisible(), false, "buyer assistant must remain hidden until V2");
     await page.getByRole("heading", { name: "شمع دست‌ساز" }).waitFor();
     assert.equal(await page.locator("#marketplace-products .product").count(), 6);
