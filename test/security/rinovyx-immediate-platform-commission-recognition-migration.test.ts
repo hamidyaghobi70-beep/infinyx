@@ -41,6 +41,18 @@ describe("RINOVYX immediate 7% platform commission recognition migration 156", (
     expect(recognitionGuard).not.toContain("deadline_at");
   });
 
+  it("neutralizes the historical delivery-time settlement worker", () => {
+    const sql = migrationSql();
+    const compatibilityWorker = sql.split("create or replace function public.rinovyx_try_settle_commission(")[1]
+      ?.split("$function$;")[0] ?? "";
+    expect(compatibilityWorker).toContain("return exists");
+    expect(compatibilityWorker).toContain("source_operation = 'commission_settlement'");
+    expect(compatibilityWorker).not.toContain("insert into public.rinovyx_deposit_ledger_events");
+    expect(compatibilityWorker).not.toContain("rinovyx_post_financial_batch");
+    expect(compatibilityWorker).not.toContain("deadline_at");
+    expect(compatibilityWorker).not.toContain("delivered");
+  });
+
   it("removes the two-hour workflow from the financial-release trigger and remains forward-only", () => {
     const sql = migrationSql();
     const guard = sql.split("create or replace function public.guard_rinovyx_delivery_confirmation_financial_release()")[1]
