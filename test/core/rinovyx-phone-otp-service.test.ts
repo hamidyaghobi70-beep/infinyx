@@ -28,20 +28,17 @@ function harness(delivery: "accepted" | "rejected" | "unknown" = "accepted") {
     async recordDelivery(value) {
       deliveryEvents.push({ status: value.status, ...(value.providerMessageRef ? { providerMessageRef: value.providerMessageRef } : {}) });
     },
-    async readChallenge(input) {
-      if (!challenge || consumed || challenge.eventId !== input.eventId ||
-          challenge.tenantId !== input.tenantId || challenge.userId !== input.userId) return null;
-      return challenge;
-    },
-    async recordFailedAttempt() {
-      failedAttempts += 1;
-    },
-    async consumeChallenge(input) {
+    async verifyProof(input) {
       if (!challenge || consumed || challenge.eventId !== input.eventId ||
           challenge.tenantId !== input.tenantId || challenge.userId !== input.userId ||
-          challenge.phoneFingerprint !== input.phoneFingerprint) return false;
+          challenge.expiresAt.getTime() <= input.attemptedAt.getTime()) return null;
+      if (challenge.phoneFingerprint !== input.phoneFingerprint ||
+          !challenge.codeDigest.equals(input.candidateDigest)) {
+        failedAttempts += 1;
+        return null;
+      }
       consumed = true;
-      return true;
+      return input.attemptedAt;
     }
   };
 
@@ -113,7 +110,7 @@ describe("RINOVYX provider-neutral seller phone OTP service", () => {
 
     const verified = await h.service.verify({
       eventId: issued.eventId, tenantId: "tenant-otp-test", userId: "seller-otp-test",
-      code: h.deliveredCode!, now: new Date(now.getTime() + 1_000)
+      phoneE164: "+989121234567", code: h.deliveredCode!, now: new Date(now.getTime() + 1_000)
     });
     expect(verified.status).toBe("verified");
     if (verified.status === "verified") {
@@ -136,7 +133,7 @@ describe("RINOVYX provider-neutral seller phone OTP service", () => {
     if (issued.status !== "accepted") throw new Error("Expected provider acceptance.");
     await expect(h.service.verify({
       eventId: issued.eventId, tenantId: "tenant-otp-test", userId: "seller-otp-test",
-      code: h.deliveredCode === "000000" ? "000001" : "000000", now: new Date(now.getTime() + 1_000)
+      phoneE164: "+989121234567", code: h.deliveredCode === "000000" ? "000001" : "000000", now: new Date(now.getTime() + 1_000)
     })).resolves.toEqual({ status: "invalid" });
     expect(h.failedAttempts).toBe(1);
     expect(h.consumed).toBe(false);
@@ -150,7 +147,7 @@ describe("RINOVYX provider-neutral seller phone OTP service", () => {
     if (issued.status !== "accepted") throw new Error("Expected mocked SMS delivery.");
     await expect(h.service.verify({
       eventId: issued.eventId, tenantId: "other-tenant", userId: "seller-otp-test",
-      code: h.deliveredCode!, now
+      phoneE164: "+989121234567", code: h.deliveredCode!, now
     })).resolves.toEqual({ status: "invalid" });
     expect(h.failedAttempts).toBe(0);
   });
