@@ -94,9 +94,9 @@ Before V1 live-money activation, require the complete implementation and exact-h
 
 ## 9. Financial classification and seller responsibility — founder-approved 2026-12-20 rule
 
-The 7% deposit has two mutually exclusive accounting states: it is a refundable customer-fund liability before ordinary completion; after explicit buyer satisfaction or server-enforced two-hour expiry without buyer response/timely objection, the same amount is released from that liability and recognized as RINOVYX's 7% commission revenue. Silence does not prove receipt or waive later statutory rights. The seller's 93% is paid directly by the buyer at handoff and is never RINOVYX revenue, custody, settlement cash or refund liability.
+The current model recognizes the buyer-paid 7% as RINOVYX platform revenue immediately after actual receipt is confirmed by authorized manual review and `deposit_verified` is committed. Delivery, buyer satisfaction and the two-hour response window do not defer recognition. The seller's 93% is paid directly by the buyer and is never RINOVYX revenue, custody, settlement cash or refund liability.
 
-A timely objection before settlement holds the deposit. A post-settlement complaint, warranty claim or genuine return remains a separate legal remedy: the seller is responsible for product quality/conformity and any seller-direct 93% repayment; a legally required reversal of RINOVYX's 7% must use the existing linked immutable reversal path. A complaint is not a refund, a refund request is not a transfer, and a transfer is not complete until independently reconciled. Partial refunds remain blocked until a separately approved versioned policy exists.
+An objection or complaint enters the operational case-review flow and does not defer recognition of the platform 7%. A valid platform-share refund is a separate, authorized and auditable revenue reversal linked to the original journal. Seller-side product remedies and any repayment of the seller-direct 93% remain between buyer and seller. A complaint is not a refund, a refund request is not a transfer, and a transfer is not complete until independently reconciled. Partial refunds remain blocked until a separately approved versioned policy exists.
 
 ## Founder override — refund governance after immediate 7% revenue recognition (2026-12-23)
 
