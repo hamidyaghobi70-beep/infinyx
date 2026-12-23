@@ -1,0 +1,62 @@
+import { describe, expect, it, vi } from "vitest";
+import { discoverRinovyxRinaProspects, type RinovyxRinaProspectAdapter } from "../../src/core/rinovyx-rina-prospect-discovery.js";
+import type { RinovyxRinaLeadSignal } from "../../src/core/rinovyx-rina-lead-scoring.js";
+
+const signal: RinovyxRinaLeadSignal = {
+  source: "instagram",
+  publicUrl: "https://www.instagram.com/p/public-evidence/",
+  observedAt: "2026-12-23T10:00:00.000Z",
+  categoryMatch: "exact",
+  intent: "asking_for_price",
+  sellerCanFulfil: true,
+  sourceAllowsBusinessUse: true,
+  explicitBusinessContactInvitation: true
+};
+
+describe("Rina dual-track prospect discovery", () => {
+  it("runs related-page and buyer-intent searches as separate bounded tracks", async () => {
+    const discover = vi.fn(async () => [signal]);
+    const adapters: RinovyxRinaProspectAdapter[] = [
+      { source: "instagram", enabled: true, discover }
+    ];
+    const results = await discoverRinovyxRinaProspects({
+      adapters, query: "کیف چرمی", category: "apparel_bags_shoes",
+      now: new Date("2026-12-23T11:00:00.000Z")
+    });
+    expect(results.map(item => item.mode)).toEqual(["related_pages", "buyer_intent"]);
+    expect(results.every(item => item.status === "completed" && item.candidates.length === 1)).toBe(true);
+    expect(discover).toHaveBeenCalledTimes(2);
+    expect(discover.mock.calls.map(call => call[0].mode)).toEqual(["related_pages", "buyer_intent"]);
+  });
+
+  it("does not claim a search occurred when no approved source is enabled", async () => {
+    const results = await discoverRinovyxRinaProspects({
+      adapters: [{ source: "instagram", enabled: false, discover: async () => [signal] }],
+      query: "کیف", category: "apparel_bags_shoes"
+    });
+    expect(results.map(item => item.status)).toEqual(["no_sources", "no_sources"]);
+    expect(results.every(item => item.sourcesQueried === 0 && item.candidates.length === 0)).toBe(true);
+  });
+
+  it("isolates source failure per track and filters unauthorized source results", async () => {
+    const adapter: RinovyxRinaProspectAdapter = {
+      source: "instagram",
+      enabled: true,
+      discover: async ({ mode }) => {
+        if (mode === "related_pages") throw new Error("provider unavailable");
+        return [signal, { ...signal, sourceAllowsBusinessUse: false }];
+      }
+    };
+    const results = await discoverRinovyxRinaProspects({
+      adapters: [adapter], query: "کیف", category: "apparel_bags_shoes"
+    });
+    expect(results[0]).toMatchObject({ status: "partial", sourcesUnavailable: ["instagram"], candidates: [] });
+    expect(results[1]).toMatchObject({ status: "completed", candidates: [{ signal }] });
+  });
+
+  it("rejects unbounded seller input and adapter fan-out", async () => {
+    const adapter: RinovyxRinaProspectAdapter = { source: "instagram", enabled: true, discover: async () => [] };
+    await expect(discoverRinovyxRinaProspects({ adapters: [adapter], query: "x".repeat(161), category: "bags" })).rejects.toThrow();
+    await expect(discoverRinovyxRinaProspects({ adapters: Array(8).fill(adapter), query: "کیف", category: "bags" })).rejects.toThrow();
+  });
+});
