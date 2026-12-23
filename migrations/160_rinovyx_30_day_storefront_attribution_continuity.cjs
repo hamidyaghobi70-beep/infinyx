@@ -74,7 +74,7 @@ exports.up = pgm => pgm.sql(`
   DECLARE
     resolved_tenant_id text;
     resolved_link_id uuid;
-    issued_at timestamptz := clock_timestamp();
+    issued_at timestamptz;
   BEGIN
     IF requested_slug IS NULL OR requested_slug !~ '^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$'
        OR requested_link_code IS NULL OR requested_link_code !~ '^[A-F0-9]{16,24}$'
@@ -94,13 +94,15 @@ exports.up = pgm => pgm.sql(`
        AND tenant.storefront_status = 'published'
        AND growth_link.link_code = requested_link_code
        AND growth_link.disabled_at IS NULL
-       AND (growth_link.expires_at IS NULL OR growth_link.expires_at > issued_at)
+       AND (growth_link.expires_at IS NULL OR growth_link.expires_at > clock_timestamp())
        AND growth_link.channel = 'seller_social'
      FOR SHARE OF tenant, growth_link;
 
     IF resolved_tenant_id IS NULL THEN
       RETURN false;
     END IF;
+
+    issued_at := clock_timestamp();
 
     INSERT INTO public.rinovyx_storefront_attribution_proofs
       (proof_digest_hex, tenant_id, link_id, issued_at, expires_at)
