@@ -115,9 +115,9 @@
   depositTermsSection.id = "seller-deposit-terms";
   depositTermsSection.setAttribute("aria-labelledby", "seller-deposit-terms-title");
   const depositTermsHead = create("div", "section-head");
-  const depositTermsTitle = create("h2", "", "شرایط بیعانه و کمیسیون فروشنده");
+  const depositTermsTitle = create("h2", "", "شرایط بیعانه و سهم پلتفرم");
   depositTermsTitle.id = "seller-deposit-terms-title";
-  depositTermsHead.append(depositTermsTitle, create("span", "", "بیعانه خرید و کمیسیون ثابت ۷٪"));
+  depositTermsHead.append(depositTermsTitle, create("span", "", "بیعانه خرید و سهم ثابت پلتفرم ۷٪"));
   const depositTermsPanel = create("article", "panel seller-deposit-terms-panel");
   const depositTermsIntro = create("p", "panel-sub", "رینوویکس پنل فروشندگی، ویترین و زیرساخت سفارش را بدون اشتراک ماهانه در اختیارت می‌گذارد. خریدار هنگام خرید ۷٪ مبلغ مبنای کالا را به رینوویکس می‌پردازد؛ پس از تأیید واقعی دریافت و ثبت `deposit_verified`، کل این مبلغ فوراً درآمد رینوویکس است. فروشنده ۹۳٪ باقیمانده را مستقیماً از خریدار می‌گیرد و بابت همان سفارش ۷٪ دوم نمی‌پردازد. تحویل و مهلت دو ساعته فقط برای وضعیت سفارش و رسیدگی به اعتراض است و زمان شناسایی درآمد را تغییر نمی‌دهد. متن زیر شرایط جاری همکاری است؛ پذیرش قرارداد مستقل پس از تکمیل احراز هویت و انتشار نسخه نهایی فعال می‌شود.");
   const depositTermsStatus = create("p", "form-status", "برای مشاهده نسخه قرارداد، ابتدا یک فروشگاه انتخاب کنید.");
