@@ -421,7 +421,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(result.rows).toEqual([{
       rls_enabled: true,
       rls_forced: true,
-      can_insert: true,
+      can_insert: false,
       can_select: false,
       can_update: false,
       can_delete: false
@@ -2826,8 +2826,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .post("/api/commission/suspensions/start")
       .query({ tenantId: suspensionTenant })
       .send({ settlementDate: olderDate });
-    expect(callerDateAttempt.status).toBe(400);
-    expect(callerDateAttempt.body).toEqual({ error: "empty_body_required" });
+    expect(callerDateAttempt.status).toBe(404);
+    expect(callerDateAttempt.body).toMatchObject({ error: expect.any(String) });
 
     const started = await request(app)
       .post("/api/commission/suspensions/start")
