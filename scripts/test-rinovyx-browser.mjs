@@ -402,8 +402,8 @@ async function newPage(workspaceResponse, contextOptions = {}) {
           configured: true,
           details: {
             method: body.method,
-            cardLastFour: typeof body.cardNumber === "string" ? body.cardNumber.replace(/\\D/gu, "").slice(-4) || null : null,
-            ibanLastFour: typeof body.iban === "string" ? body.iban.replace(/\\D/gu, "").slice(-4) || null : null,
+            cardLastFour: typeof body.cardNumber === "string" ? body.cardNumber.replace(/\D/gu, "").slice(-4) || null : null,
+            ibanLastFour: typeof body.iban === "string" ? body.iban.replace(/\D/gu, "").slice(-4) || null : null,
             version: String(apiState.receivingDetailUpdates.length),
             changedAt: "2026-12-23T12:00:00.000Z"
           }
