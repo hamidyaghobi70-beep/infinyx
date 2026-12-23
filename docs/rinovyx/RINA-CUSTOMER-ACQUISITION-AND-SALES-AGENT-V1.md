@@ -70,3 +70,11 @@ Every platform adapter must declare source, enabled/authorized state, supported 
 ## Release rule
 
 Rina is not a live autonomous prospecting agent until at least one approved source adapter is connected, ingestion is scheduled, leads persist with evidence and seller review, per-lead paid-order outcomes can be measured, and the full security/CI/E2E gates pass. RM10 V1 still forbids automated cold messages, social publishing and paid promotion.
+
+## CRM promotion on explicit approval
+
+- A seller pressing **«تأیید و ثبت در CRM»** explicitly authorizes creating a CRM lead.
+- CRM creation and the append-only review event commit atomically in the tenant scope.
+- Only public source URL and qualification evidence are stored; no private contact details are inferred.
+- Only pending leads can be approved, preventing duplicate CRM creation on retries.
+- Approval requires `customer.create`; rejection requires `marketing.manage`. No outreach is sent.
