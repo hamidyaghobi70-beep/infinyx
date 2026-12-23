@@ -32,6 +32,11 @@ describe("RINOVYX retired seller remittance database functions migration 158", (
       "rinovyx_daily_settlement_items",
       "rinovyx_daily_settlement_adjustment_allocations",
       "rinovyx_commission_adjustments",
+      "rinovyx_commission_disputes",
+      "rinovyx_commission_assessments",
+      "rinovyx_store_commission_rate_rules",
+      "rinovyx_commission_suspension_outbox",
+      "rinovyx_merchant_service_suspensions",
       "rinovyx_financial_ledger",
       "rinovyx_settlement_payment_submissions"
     ]) {
