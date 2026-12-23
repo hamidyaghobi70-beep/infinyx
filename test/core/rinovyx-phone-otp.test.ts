@@ -115,6 +115,33 @@ describe("RINOVYX seller phone OTP core", () => {
     })).toThrow(TypeError);
   });
 
+  it("rejects tampered phone fingerprints, future challenges and extended expiries", () => {
+    const generated = createRinovyxPhoneOtpChallenge(subject);
+    const tamperedFingerprint = {
+      ...generated.challenge,
+      phoneFingerprint: "a".repeat(64)
+    };
+    expect(verifyRinovyxPhoneOtpCode({
+      code: generated.code, challenge: tamperedFingerprint, secrets, now: createdAt
+    })).toBe(false);
+
+    const futureChallenge = {
+      ...generated.challenge,
+      createdAt: new Date(createdAt.getTime() + 1_000)
+    };
+    expect(verifyRinovyxPhoneOtpCode({
+      code: generated.code, challenge: futureChallenge, secrets, now: createdAt
+    })).toBe(false);
+
+    const extendedExpiry = {
+      ...generated.challenge,
+      expiresAt: new Date(createdAt.getTime() + RINOVYX_PHONE_OTP_TTL_MS + 1)
+    };
+    expect(verifyRinovyxPhoneOtpCode({
+      code: generated.code, challenge: extendedExpiry, secrets, now: createdAt
+    })).toBe(false);
+  });
+
   it("rejects a malformed challenge payload", () => {
     const generated = createRinovyxPhoneOtpChallenge(subject);
     const malformed = {
