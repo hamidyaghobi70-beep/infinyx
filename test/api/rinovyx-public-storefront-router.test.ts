@@ -550,7 +550,7 @@ describe("RINOVYX public storefront host routing", () => {
       createHash("sha256").update(response.body.deliveryConfirmationToken, "utf8").digest()
     );
     expect(query.mock.calls[1]?.[1]).not.toContain(response.body.deliveryConfirmationToken);
-    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity");
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_storefront_order_intent_with_attribution");
     expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
     expect(query.mock.calls[0]?.[1]?.[1]).toMatch(/^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$/u);
     expect(query.mock.calls[0]?.[1]?.[1]).not.toBe("Buyer");
