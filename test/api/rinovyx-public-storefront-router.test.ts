@@ -171,7 +171,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(missing.text).toContain("در حال حاضر منتشر نشده");
   });
 
-  it("renders products with refundable buyer-deposit and direct seller-settlement disclosure", async () => {
+  it("renders products with immediate RINOVYX deposit revenue and direct seller settlement", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const storefront = {
       slug: "atelier",
@@ -306,10 +306,10 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).not.toContain("Promise.resolve(attributionProofPromise).then");
     expect(response.text).toContain("storefront-deposit-v1");
     expect(response.text).toContain("ثبت سفارش و بیعانه");
-    expect(response.text).toContain("بیعانه ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست");
+    expect(response.text).toContain("بیعانه خرید برابر ۷٪ مبلغ کالاهاست.");
 
 
-    expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید");
+    expect(response.text).toContain("فروشنده ۹۳٪ باقیمانده مبلغ کالا را مستقیماً از خریدار دریافت می‌کند.");
 
     expect(response.text).not.toContain("پرداخت فقط هنگام تحویل");
   });
