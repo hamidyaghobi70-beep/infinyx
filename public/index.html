@@ -506,6 +506,13 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           </form>
           <p class="mvp-hint">رینا برات متن و پیشنهاد آماده می‌کنه؛ خودش چیزی منتشر نمی‌کنه، پیام نمی‌فرسته و قیمت یا موجودی رو عوض نمی‌کنه. اگر فعلاً در دسترس نباشه، بهت می‌گه.</p>
         </article>
+        <article class="panel" id="rina-prospect-panel" aria-labelledby="rina-prospect-title">
+          <div class="section-head"><h3 id="rina-prospect-title">شکارچی هوشمند مشتری</h3><button class="retry-button" id="rina-prospect-refresh" type="button" disabled>به‌روزرسانی سرنخ‌ها</button></div>
+          <p class="panel-sub">رینا دو مسیر را پشتیبانی می‌کند: کشف صفحات و فروشگاه‌های مرتبط برای جذب مشتری، و شناسایی محتوای عمومی دارای نشانه قصد خرید. فرصت‌ها پس از دریافت از منابع مجاز، با دلیل و اولویت برای بررسی تو نمایش داده می‌شوند.</p>
+          <p class="mvp-hint">اتصال زنده منابع اجتماعی هنوز نیازمند ثبت و تأیید API رسمی است. تا آن زمان، نبود سرنخ به معنی انجام‌شدن جست‌وجو نیست.</p>
+          <p class="form-status" id="rina-prospect-status" role="status">برای مشاهده سرنخ‌های ثبت‌شده، فروشگاهت را انتخاب کن.</p>
+          <div class="mvp-list" id="rina-prospect-list" aria-live="polite"></div>
+        </article>
         <div class="mvp-grid">
           <article class="panel">
             <h3>نوشتن متن معرفی محصول</h3>
@@ -1366,7 +1373,52 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   void bindCreateForm("customer-form","customer-status","/store/customers",d=>({recordType:String(d.get("recordType")||"lead"),name:String(d.get("name")||""),email:String(d.get("email")||"")||null,phone:String(d.get("phone")||"")||null,source:String(d.get("source")||"unknown"),sourceCode:String(d.get("sourceCode")||"").trim().toUpperCase()||null,notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("followup-form","followup-status","/store/follow-ups",d=>({customerId:String(d.get("customerId")||""),title:String(d.get("title")||""),dueAt:String(d.get("dueAt")||""),notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("order-form","order-status","/store/orders",d=>({customerId:String(d.get("customerId")||"")||null,notes:String(d.get("notes")||"")||null,items:[{productId:String(d.get("productId")||""),quantity:Number(d.get("quantity"))}]}));
-  $("marketing-agent-form").addEventListener("submit",async event=>{
+  async function loadRinaProspects(){
+    const tenantId=selectedTenantId;
+    const generation=requestGeneration;
+    const button=$("rina-prospect-refresh");
+    const list=$("rina-prospect-list");
+    if(!tenantId||!hasSelectedCapability("canManageMarketing"))return;
+    button.disabled=true;list.textContent="";
+    setFormStatus("rina-prospect-status","در حال دریافت سرنخ‌های تأییدنشده…");
+    try{
+      const result=await api("/marketing/agent/leads?tenantId="+encodeURIComponent(tenantId));
+      if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
+      const leads=Array.isArray(result.leads)?result.leads:[];
+      if(!leads.length){
+        setFormStatus("rina-prospect-status","هنوز سرنخی ثبت نشده است. برای جست‌وجوی زنده، اتصال منبع مجاز باید پس از تأیید API فعال شود.");
+        return;
+      }
+      setFormStatus("rina-prospect-status",leads.length+" سرنخ برای بررسی تو آماده است.");
+      leads.forEach(lead=>{
+        const sourceLabels={instagram:"اینستاگرام",facebook:"فیسبوک",tiktok:"تیک‌تاک",telegram:"تلگرام",linkedin:"لینکدین",web:"وب",seller_referral:"معرفی فروشنده"};
+        const priorityLabels={high:"اولویت بالا",medium:"اولویت متوسط",low:"اولویت پایین"};
+        const detail=[sourceLabels[lead.source]||lead.source,priorityLabels[lead.priority]||lead.priority,"امتیاز "+lead.score,"نشانه: "+lead.intent,...(Array.isArray(lead.reasons)?lead.reasons:[])].join(" · ");
+        makeRow(list,detail,lead.publicUrl,[
+          {label:"تأیید فرصت",run:()=>reviewRinaProspect(lead.leadId,"approved")},
+          {label:"رد",run:()=>reviewRinaProspect(lead.leadId,"rejected")},
+          {label:"بازکردن منبع",run:()=>window.open(lead.publicUrl,"_blank","noopener,noreferrer")}
+        ]);
+      });
+    }catch{
+      if(generation===requestGeneration&&tenantId===selectedTenantId)
+        setFormStatus("rina-prospect-status","دریافت سرنخ‌ها انجام نشد؛ اتصال و دسترسی فروشگاه را بررسی کن.","error");
+    }finally{
+      if(generation===requestGeneration&&tenantId===selectedTenantId)button.disabled=false;
+    }
+  }
+  async function reviewRinaProspect(leadId,decision){
+    const tenantId=selectedTenantId,generation=requestGeneration;
+    try{
+      await api("/marketing/agent/leads/"+encodeURIComponent(leadId)+"/review?tenantId="+encodeURIComponent(tenantId),"POST",{decision});
+      if(generation===requestGeneration&&tenantId===selectedTenantId)await loadRinaProspects();
+    }catch{
+      if(generation===requestGeneration&&tenantId===selectedTenantId)
+        setFormStatus("rina-prospect-status","ثبت تصمیم انجام نشد؛ دوباره تلاش کن.","error");
+    }
+  }
+  $("rina-prospect-refresh").addEventListener("click",loadRinaProspects);
+    $("marketing-agent-form").addEventListener("submit",async event=>{
     event.preventDefault();
     if(!selectedTenantId||!products.length||!hasSelectedCapability("canManageMarketing"))return;
     const form=$("marketing-agent-form");
