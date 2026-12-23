@@ -532,4 +532,38 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     expect(duplicateCount.rows[0]?.count).toBe(1);
   });
 
+
+  it("records a seller rejection without creating a CRM lead", async () => {
+    const leadId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO public.rinovyx_rina_leads
+         (lead_id, tenant_id, user_id, source, source_fingerprint, public_url, observed_at,
+          intent, category_match, seller_can_fulfil, score, priority, reasons)
+       VALUES ($1::uuid, $2, $3::uuid, 'web', $4, $5, clock_timestamp(),
+               'general_interest', 'adjacent', true, 48, 'low', $6::jsonb)`,
+      [leadId, tenantId, userId, randomBytes(32).toString("hex"),
+       "https://example.com/public-interest-signal",
+       JSON.stringify(["محتوای عمومی مرتبط؛ قصد خرید قطعی احراز نشده"])]
+    );
+
+    const rejected = await request(app)
+      .post(`/marketing/agent/leads/${leadId}/review`)
+      .query({ tenantId })
+      .send({ decision: "rejected" });
+    expect(rejected.status, JSON.stringify(rejected.body)).toBe(200);
+    expect(rejected.body).toEqual({ reviewed: true, crmCustomerId: null });
+
+    const crm = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM public.customers WHERE tenant_id = $1 AND name = $2",
+      [tenantId, "سرنخ رینا · " + leadId.slice(0, 8)]
+    );
+    expect(crm.rows[0]?.count).toBe(0);
+
+    const event = await adminPool.query<{ event_type: string; next_state: string }>(
+      `SELECT event_type, next_state FROM public.rinovyx_rina_lead_events
+        WHERE tenant_id = $1 AND lead_id = $2::uuid ORDER BY created_at DESC LIMIT 1`,
+      [tenantId, leadId]
+    );
+    expect(event.rows[0]).toEqual({ event_type: "review_rejected", next_state: "rejected" });
+  });
 });
