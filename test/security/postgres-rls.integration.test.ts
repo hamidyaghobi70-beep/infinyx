@@ -988,6 +988,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const orderA = randomUUID();
     const orderB = randomUUID();
 
+    try {
     await adminPool.query(
       `INSERT INTO rinovyx_growth_links
          (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id)
@@ -1077,6 +1078,16 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       [proofDigest]
     );
     expect(persistedProof.rows).toEqual([{tenant_id:tenantA,consumed_order_id:orderA}]);
+    } finally {
+      await adminPool.query(
+        "DELETE FROM rinovyx_storefront_attribution_proofs WHERE proof_digest_hex = $1",
+        [proofDigest]
+      );
+      await adminPool.query(
+        "DELETE FROM orders WHERE (tenant_id = $1 AND order_id = $2::uuid) OR (tenant_id = $3 AND order_id = $4::uuid)",
+        [tenantA, orderA, tenantB, orderB]
+      );
+    }
   });
 
   it("enforces append-only commission rate history at the PostgreSQL layer", async () => {
