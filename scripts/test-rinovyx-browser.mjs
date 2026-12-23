@@ -564,11 +564,8 @@ try {
     assert.equal(await page.locator("#recorded-totals").textContent(), "USD 1234.56");
     assert.match(await page.locator("#recent-orders").textContent(), /39\.90/u);
     assert.match(await page.locator("#upcoming-followups").textContent(), /مشتری فروشگاه ب/u);
-    await page.locator("#commission-statement-list").waitFor();
-    assert.doesNotMatch(await page.locator("#commission-statement-list").textContent(), /در انتظار تسویه|مبلغ قابل پرداخت/u);
-    assert.equal(await page.locator("#commission-statement-list").getByRole("button", { name: "ثبت درخواست بررسی واریز" }).count(), 0,
-      "the buyer-paid deposit offsets the seller's 7% commission; no second seller remittance is requested");
-    assert.equal(test.apiState.commissionSubmissions.length, 0);
+    assert.equal(await page.locator("#commission-statement-list").count(), 0,
+      "the retired seller commission statement workflow is not rendered in the V1 seller dashboard");
 
     // Dashboard loading and the permission-derived button state are asynchronous.
     await page.waitForFunction(() => {
