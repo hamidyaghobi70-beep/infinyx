@@ -99,7 +99,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
         WHERE n.nspname = 'public'
           AND p.proname IN (
             'rinovyx_submit_encrypted_deposit_order_intent',
-            'rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity',
+            'rinovyx_submit_storefront_order_intent_with_attribution',
             'rinovyx_quote_public_storefront_deposit',
             'rinovyx_record_delivery_notice',
             'rinovyx_submit_buyer_delivery_response',
@@ -114,7 +114,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       { proname: "rinovyx_record_delivery_notice", security_definer: true, can_execute: true },
       { proname: "rinovyx_submit_buyer_delivery_response", security_definer: true, can_execute: true },
       { proname: "rinovyx_submit_encrypted_deposit_order_intent", security_definer: true, can_execute: true },
-      { proname: "rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity", security_definer: false, can_execute: true }
+      { proname: "rinovyx_submit_storefront_order_intent_with_attribution", security_definer: false, can_execute: true }
     ].sort((left, right) => left.proname.localeCompare(right.proname)));
     const helperPrivilege = await admin.query<{ can_execute: boolean }>(
       "SELECT has_function_privilege($1, 'public.rinovyx_calculate_deposit_minor_units(bigint,integer)', 'EXECUTE') AS can_execute",
