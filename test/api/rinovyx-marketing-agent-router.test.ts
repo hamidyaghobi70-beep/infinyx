@@ -219,13 +219,27 @@ async function createApp(pool: unknown, conversationCapability?: RinovyxRinaConv
 }
 
 describe("RINOVYX marketing agent API boundary", () => {
-  it("keeps deferred lead-discovery and lead-review routes out of the V1 API", async () => {
-    const app = await createApp(unavailablePool);
+  it("exposes the tenant-scoped seller lead queue and rejects unknown review records", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
     const list = await request(app).get("/marketing/agent/leads").query({ tenantId });
+    expect(list.status).toBe(200);
+    expect(list.body).toEqual({ leads: [], count: 0 });
+    expect(statements.some(sql => sql.includes("FROM public.rinovyx_rina_leads"))).toBe(true);
+
     const review = await request(app).post("/marketing/agent/leads/" + randomUUID() + "/review")
       .query({ tenantId }).send({ decision: "approved" });
-    expect(list.status).toBe(404);
     expect(review.status).toBe(404);
+  });
+
+  it("validates seller lead queue limits and review payloads", async () => {
+    const { pool } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const invalidLimit = await request(app).get("/marketing/agent/leads").query({ tenantId, limit: "999" });
+    const invalidReview = await request(app).post("/marketing/agent/leads/" + randomUUID() + "/review")
+      .query({ tenantId }).send({ decision: "send_message" });
+    expect(invalidLimit.status).toBe(400);
+    expect(invalidReview.status).toBe(400);
   });
 
   it("exposes a bounded, tenant-scoped catalog search tool for Rina", async () => {
