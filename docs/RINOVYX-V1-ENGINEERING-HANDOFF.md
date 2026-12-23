@@ -111,13 +111,13 @@ The engineer should be able to answer, from this repository alone:
 - Which documents govern product and financial decisions? **The canonical register and its dated overrides first; the founder-approved V1 model, reconciliation contract, and master requirements only where consistent with those overrides.**
 - What is in V1? **The limited scope in section 3.**
 - What fulfilment deadline applies? **Up to 72 hours from server-verified deposit confirmation/order visibility; the two-hour buyer response window is separate and begins after a valid seller delivery notice.**
-- What financial flow is approved? **The manually reviewed 7% refundable buyer deposit settles the seller's 7% commission after successful completion, subject to the documented completion and refund rules.**
+- What financial flow is approved? **After authorized manual review confirms actual receipt and commits `deposit_verified`, the full 7% is immediately RINOVYX platform revenue. The seller receives the remaining 93% directly from the buyer; delivery and the two-hour response window are operational only.**
 - Is the candidate approved for production or pilot money movement? **No. Explicit release gates and founder approval remain required.**
 
 
-### Founder-approved financial policy cross-check — 2026-12-20
+### Current financial policy — 2026-12-23
 
-The detailed rule in docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md is controlling: after a valid seller delivery notice, the buyer has two hours to confirm satisfaction or object. Satisfaction releases the refundable 7% deposit and recognizes the same amount as RINOVYX's 7% commission. No buyer response by the server deadline has the same ordinary settlement effect, but is not proof of receipt and does not waive statutory rights. A timely objection holds settlement. The seller receives 93% directly from the buyer and remains responsible for goods and seller-side remedies; RINOVYX does not hold or refund that 93%. A later genuine complaint/return is separate from the operational two-hour window and any legally required platform-deposit reversal uses the linked immutable accounting path. Partial refunds remain blocked.
+The controlling financial policy is the immediate-recognition override in the canonical decision register and reconciliation contract. Upon actual receipt confirmed by authorized manual review and immutable `deposit_verified`, the entire 7% is immediately RINOVYX platform revenue. It is not a seller liability and is not held until delivery or timeout. The seller receives the remaining 93% directly from the buyer, outside RINOVYX custody and accounting. Delivery timing and the two-hour buyer response/objection window govern operational order status and case handling only. Any valid platform-share refund is a separately authorized, auditable revenue reversal linked to the original journal; the seller-direct 93% is never included. Older deferred-recognition language is obsolete and must not guide implementation.
 
 Migration 149's orphan-evidence queue is a storage lifecycle control only; it does not initiate, approve or execute any financial refund.
 
