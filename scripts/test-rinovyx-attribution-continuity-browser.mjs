@@ -117,7 +117,8 @@ try {
   assert.match(proofPayload.proof, /^[A-Za-z0-9_-]{43}$/u);
   const proofDigest = createHash("sha256").update(proofPayload.proof, "utf8").digest("hex");
 
-  const issuedCookie = (proofResponse.headers()["set-cookie"] ?? "");
+  const proofResponseHeaders = await proofResponse.allHeaders();
+  const issuedCookie = proofResponseHeaders["set-cookie"] ?? "";
   assert.match(issuedCookie, /rvx_attribution_visitor=[A-Za-z0-9_-]{43}/u);
   assert.match(issuedCookie, /Path=\/api\/public\/storefront/u);
   assert.match(issuedCookie, /Max-Age=2592000/u);
@@ -164,7 +165,7 @@ try {
   const orderBody = orderRequest.postDataJSON();
   assert.equal(Object.hasOwn(orderBody, "attributionProof"), false,
     "the later visit must not depend on the first page's in-memory short proof");
-  assert.equal(orderRequest.headers().cookie?.includes("rvx_attribution_visitor="), true,
+  assert.equal((await orderRequest.allHeaders()).cookie?.includes("rvx_attribution_visitor="), true,
     "the same-origin order request must carry the HttpOnly continuity cookie");
 
   const orderDbCall = queryCalls.find(call =>
