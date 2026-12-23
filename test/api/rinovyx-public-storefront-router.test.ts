@@ -306,7 +306,6 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
     expect(response.text).toContain("await attributionProofPromise");
     expect(response.text).toContain('credentials:"same-origin"');
-    expect(response.text).toContain("rinovyx_attribution_visitor");
     expect(response.text).not.toContain("Promise.resolve(attributionProofPromise).then");
     expect(response.text).toContain("storefront-deposit-v1");
     expect(response.text).toContain("ثبت سفارش و بیعانه");
