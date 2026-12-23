@@ -332,6 +332,10 @@ BEGIN
     INTO snapshot_row
     FROM public.rinovyx_deposit_order_snapshots
    WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Immediate platform commission requires an immutable order snapshot'
+      USING ERRCODE = '23514';
+  END IF;
   SELECT amount_minor_units INTO verified_amount
     FROM public.rinovyx_deposit_ledger_events
    WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
@@ -347,7 +351,7 @@ BEGIN
     NEW.tenant_id, NEW.order_id, NEW.event_id, 'commission_settlement',
     snapshot_row.currency_code, snapshot_row.commission_policy_version,
     '2100', 'Buyer deposit liability', 'liability',
-    '4100', 'RINOVYX platform commission revenue', 'revenue',
+    '4100', 'Seller commission revenue', 'revenue',
     NEW.amount_minor_units, NULL
   );
 
