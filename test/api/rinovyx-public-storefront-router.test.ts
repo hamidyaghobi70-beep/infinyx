@@ -765,14 +765,20 @@ describe("RINOVYX public storefront host routing", () => {
         idempotencyKey: "order-intent-key-000012",
         attributionProof: "A".repeat(43)
       });
+    const visitorKey = "C".repeat(43);
+    const continuity = await request(app).post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .set("Cookie", "rvx_attribution_visitor=" + visitorKey)
+      .send({ ...common, idempotencyKey: "order-intent-key-000013" });
 
     expect(missing.status).toBe(201);
     expect(malformed.status).toBe(201);
     expect(expiredOrReplayed.status).toBe(201);
+    expect(continuity.status).toBe(201);
     expect(missing.body.orderId).toBe(orderOutcome.orderId);
     expect(malformed.body.orderId).toBe(orderOutcome.orderId);
     expect(expiredOrReplayed.body.orderId).toBe(orderOutcome.orderId);
-    expect(query).toHaveBeenCalledTimes(6);
+    expect(query).toHaveBeenCalledTimes(8);
     expect(query.mock.calls[0]?.[1]?.[12]).toBe("");
     expect(query.mock.calls[2]?.[1]?.[12]).toBe("");
     expect(query.mock.calls[4]?.[1]?.[12]).toBe(
@@ -781,9 +787,14 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query.mock.calls[0]?.[1]?.[13]).toBe("");
     expect(query.mock.calls[2]?.[1]?.[13]).toBe("");
     expect(query.mock.calls[4]?.[1]?.[13]).toBe("");
+    expect(query.mock.calls[6]?.[1]?.[12]).toBe("");
+    expect(query.mock.calls[6]?.[1]?.[13]).toBe(
+      createHash("sha256").update(visitorKey, "utf8").digest("hex")
+    );
     expect(query.mock.calls[1]?.[0]).toContain("rinovyx_issue_buyer_delivery_confirmation");
     expect(query.mock.calls[3]?.[0]).toContain("rinovyx_issue_buyer_delivery_confirmation");
     expect(query.mock.calls[5]?.[0]).toContain("rinovyx_issue_buyer_delivery_confirmation");
+    expect(query.mock.calls[7]?.[0]).toContain("rinovyx_issue_buyer_delivery_confirmation");
   });
 
   it("rejects an empty order intent before database access", async () => {
