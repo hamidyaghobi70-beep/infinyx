@@ -192,6 +192,8 @@ async function newPage(workspaceResponse, contextOptions = {}) {
     salesSuggestionHeaders: [], salesSuggestions: [], commissionSubmissions: [], onboardingRequests: [],
     storeProfile: { name: "فروشگاه آزمایشی", businessCity: "تهران", businessDeliveryAddress: "نشانی خصوصی آزمایشی", businessDescription: "توضیح آزمایشی", publicBusinessEmail: "hello@example.com", publicBusinessPhone: "+491234567", websiteUrl: "https://example.com", timezone: "Asia/Tehran", currencyCode: "USD" },
     storeProfileUpdates: [],
+    receivingDetails: { configured: false, details: null },
+    receivingDetailUpdates: [],
     members: [
       { role: "admin", status: "active" },
       { role: "editor", status: "active" }
@@ -391,7 +393,24 @@ async function newPage(workspaceResponse, contextOptions = {}) {
         status = 403; payload = { error: "csrf_rejected" };
       }
     }
-    if (status === 200 && path === "/api/store/profile") {
+    if (status === 200 && path === "/api/store/receiving-details") {
+      if (method === "GET") payload = apiState.receivingDetails;
+      else if (method === "PATCH") {
+        const body = request.postDataJSON();
+        apiState.receivingDetailUpdates.push(body);
+        apiState.receivingDetails = {
+          configured: true,
+          details: {
+            method: body.method,
+            cardLastFour: typeof body.cardNumber === "string" ? body.cardNumber.replace(/\\D/gu, "").slice(-4) || null : null,
+            ibanLastFour: typeof body.iban === "string" ? body.iban.replace(/\\D/gu, "").slice(-4) || null : null,
+            version: String(apiState.receivingDetailUpdates.length),
+            changedAt: "2026-12-23T12:00:00.000Z"
+          }
+        };
+        payload = { status: "saved", method: body.method, version: String(apiState.receivingDetailUpdates.length) };
+      } else { status = 405; }
+    } else if (status === 200 && path === "/api/store/profile") {
       if (method === "GET") payload = { store: apiState.storeProfile };
       else if (method === "PATCH") {
         if (apiState.holdNextProfilePatch) {
@@ -670,6 +689,26 @@ try {
       name: "فروشگاه هنری آزمایشی", businessCity: "تهران", businessDeliveryAddress: "نشانی خصوصی آزمایشی", businessDescription: "محصولات دست‌ساز و خانگی"
     });
     assert.equal(test.apiState.mutationHeaders.length, 7);
+
+    // Seller direct-payment instructions are editable only by a settings manager;
+    // full bank identifiers are sent only on the explicit save and never returned to the UI.
+    assert.equal(await page.locator("#seller-receiving-method").inputValue(), "cash_on_handoff");
+    assert.equal(await page.locator("#seller-receiving-holder-wrap").isHidden(), true);
+    await page.locator("#seller-receiving-method").selectOption("card_to_card");
+    assert.equal(await page.locator("#seller-receiving-holder-wrap").isVisible(), true);
+    await page.locator("#seller-receiving-form [name=accountHolderName]").fill("فروشنده آزمایشی");
+    await page.locator("#seller-receiving-form [name=cardNumber]").fill("6037999309248265");
+    await page.locator("#seller-receiving-form button[type=submit]").click();
+    await page.getByText("روش دریافت مستقیم با موفقیت ذخیره شد.", { exact: true }).waitFor();
+    assert.deepEqual(test.apiState.receivingDetailUpdates.at(-1), {
+      method: "card_to_card", accountHolderName: "فروشنده آزمایشی", cardNumber: "6037999309248265"
+    });
+    assert.match(await page.locator("#seller-receiving-current").textContent(), /پایان کارت: ۸۲۶۵|پایان کارت: 8265/u);
+    assert.doesNotMatch(await page.locator("#seller-receiving-current").textContent(), /6037999309248265/u);
+    assert.equal(await page.locator("#seller-receiving-form [name=cardNumber]").inputValue(), "",
+      "full bank identifiers must not be reloaded into the browser after saving");
+    assert.equal(test.apiState.mutationHeaders.at(-1), "browser-test-csrf");
+    assert.equal(test.apiState.mutationHeaders.length, 8);
 
     // A failed workspace switch clears the previous Store's sensitive dashboard values.
     test.setDashboardFailure("tenant-a");
