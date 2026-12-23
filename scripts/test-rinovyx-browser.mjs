@@ -1072,11 +1072,11 @@ try {
     await page.locator("#seller-account-settings").waitFor();
     assert.equal(await page.locator("#seller-profile-form").count(), 1);
     assert.equal(await page.locator("#seller-members-list").count(), 1);
-    assert.ok(await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /محصولات/ }).count());
-    assert.ok(await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /تنظیمات حساب/ }).count());
-    await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /محصولات/ }).click();
+    assert.ok(await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).getByRole("link", { name: /محصولات/ }).count());
+    assert.ok(await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).getByRole("link", { name: /تنظیمات حساب/ }).count());
+    await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).getByRole("link", { name: /محصولات/ }).click();
     await page.waitForURL("**/#product-workflow");
-    assert.equal(await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).locator('a[href="#product-workflow"]').getAttribute("aria-current"), "location");
+    assert.equal(await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).locator('a[href="#product-workflow"]').getAttribute("aria-current"), "location");
     await page.setViewportSize({ width: 375, height: 812 });
     const menu = page.locator(".seller-mobile-menu");
     await menu.waitFor({ state: "visible" });
@@ -1088,7 +1088,7 @@ try {
     assert.equal(await page.evaluate(() => document.activeElement?.classList.contains("seller-mobile-menu")), true,
       "closing the mobile seller navigation must restore focus to its toggle");
     await menu.click();
-    await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /سفارش‌ها/ }).click();
+    await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).getByRole("link", { name: /سفارش‌ها/ }).click();
     assert.equal(await page.locator("#seller-primary-nav").evaluate(node => node.classList.contains("is-open")), false);
     assert.equal(await page.locator('#seller-primary-nav a[href="#order-workflow"]').getAttribute("aria-current"), "location");
     apiState.members.push({ role: "__proto__", status: "unexpected" });
