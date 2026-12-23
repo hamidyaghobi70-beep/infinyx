@@ -656,6 +656,46 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     expect(repeated.rows[0]).toEqual({ events: "1", batches: "1", outbox: "1" });
   }, 30_000);
 
+  it("recognizes the platform 7% before seller acceptance or delivery begins", async () => {
+    const { tenantId, orderId } = await createEligibleFinancialOrder(1, false, false, "valid", false);
+    const result = await admin.query<{
+      recognized_events: string;
+      settlement_batches: string;
+      seller_acceptances: string;
+      delivery_events: string;
+      delivery_workflows: string;
+      recognized_amount: string;
+    }>(
+      `SELECT
+         (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = $1 AND order_id = $2::uuid
+             AND event_type = 'platform_share_recognized') AS recognized_events,
+         (SELECT count(*)::text FROM public.rinovyx_financial_journal_batches
+           WHERE tenant_id = $1 AND order_id = $2::uuid
+             AND source_operation = 'commission_settlement') AS settlement_batches,
+         (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = $1 AND order_id = $2::uuid
+             AND event_type = 'seller_accepted') AS seller_acceptances,
+         (SELECT count(*)::text FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = $1 AND order_id = $2::uuid
+             AND event_type = 'delivered') AS delivery_events,
+         (SELECT count(*)::text FROM public.rinovyx_delivery_confirmation_workflows
+           WHERE tenant_id = $1 AND order_id = $2::uuid) AS delivery_workflows,
+         (SELECT amount_minor_units::text FROM public.rinovyx_deposit_ledger_events
+           WHERE tenant_id = $1 AND order_id = $2::uuid
+             AND event_type = 'platform_share_recognized') AS recognized_amount`,
+      [tenantId, orderId]
+    );
+    expect(result.rows[0]).toEqual({
+      recognized_events: "1",
+      settlement_batches: "1",
+      seller_acceptances: "0",
+      delivery_events: "0",
+      delivery_workflows: "0",
+      recognized_amount: String(depositMinorUnits)
+    });
+  }, 30_000);
+
   it("recognizes the 7% at verified receipt and keeps buyer objections operationally independent", async () => {
     const beforeDeadline = await createEligibleFinancialOrder(1);
     const before = await admin.query<{ settlements: string; recognized: string }>(
