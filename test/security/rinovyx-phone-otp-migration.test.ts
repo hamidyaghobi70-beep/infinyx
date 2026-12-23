@@ -3,10 +3,17 @@ import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 const migration = require("../../migrations/152_rinovyx_seller_phone_otp_challenges.cjs");
+const mutationMigration = require("../../migrations/153_rinovyx_phone_otp_mutation_functions.cjs");
 
 function sqlText(): string {
   const statements: string[] = [];
   migration.up({ sql: (statement: string) => statements.push(statement) });
+  return statements.join("\\n");
+}
+
+function mutationSqlText(): string {
+  const statements: string[] = [];
+  mutationMigration.up({ sql: (statement: string) => statements.push(statement) });
   return statements.join("\\n");
 }
 
@@ -52,7 +59,29 @@ describe("RINOVYX seller phone OTP persistence migration 152", () => {
     expect(sql).toContain("FOR SHARE");
   });
 
-  it("keeps the migration forward-only", () => {
+  it("keeps migration 152 forward-only", () => {
     expect(() => migration.down({ sql: () => undefined })).toThrow(/forward-only/);
+  });
+
+  it("prevents the application role from reading OTP digests or directly mutating challenges", () => {
+    const sql = mutationSqlText();
+    expect(sql).toContain("REVOKE UPDATE,SELECT ON public.rinovyx_phone_otp_challenges FROM infinyx_app");
+    expect(sql).toContain("GRANT SELECT (event_id,tenant_id,user_id,phone_fingerprint,purpose,delivery_status");
+    expect(sql).toContain("REVOKE ALL ON FUNCTION public.rinovyx_verify_phone_otp_challenge");
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_verify_phone_otp_challenge");
+    expect(sql).not.toContain("GRANT SELECT (event_id,tenant_id,user_id,phone_fingerprint,purpose,code_digest");
+  });
+
+  it("uses atomic row locking, constant-time digest comparison and single-use database consumption", () => {
+    const sql = mutationSqlText();
+    expect(sql).toContain("FOR UPDATE");
+    expect(sql).toContain("rinovyx_constant_time_bytea_equal");
+    expect(sql).toContain("verification_attempts=verification_attempts+1");
+    expect(sql).toContain("verification_attempts+1 >= 5");
+    expect(sql).toContain("verified_at=verified_time,consumed_at=verified_time");
+  });
+
+  it("keeps migration 153 forward-only", () => {
+    expect(() => mutationMigration.down({ sql: () => undefined })).toThrow(/forward-only/);
   });
 });
