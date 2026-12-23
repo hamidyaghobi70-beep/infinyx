@@ -61,13 +61,36 @@ export function createRinovyxPhoneOtpRouter(pool: Pool, options: RinovyxPhoneOtp
     windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
     store: new PostgresRateLimitStore(pool, options.rateLimitHashKey, "rinovyx-otp-ip-send")
   });
+  const accountDailySendLimit = rateLimit({
+    windowMs: 24 * 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
+    store: new PostgresRateLimitStore(pool, options.rateLimitHashKey, "rinovyx-otp-account-daily"),
+    keyGenerator: request => `${getAuthenticatedPrincipal(request)?.userId ?? "unauth"}:${safeTenantId(request.body?.tenantId)}`
+  });
+  const phoneDailySendLimit = rateLimit({
+    windowMs: 24 * 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
+    store: new PostgresRateLimitStore(pool, options.rateLimitHashKey, "rinovyx-otp-phone-daily"),
+    keyGenerator: request => phoneRateKey(request.body?.phoneE164, options.rateLimitHashKey)
+  });
+  const ipDailySendLimit = rateLimit({
+    windowMs: 24 * 60 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false,
+    store: new PostgresRateLimitStore(pool, options.rateLimitHashKey, "rinovyx-otp-ip-daily")
+  });
   const verifyLimit = rateLimit({
     windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
     store: new PostgresRateLimitStore(pool, options.rateLimitHashKey, "rinovyx-otp-verify-account"),
     keyGenerator: request => `${getAuthenticatedPrincipal(request)?.userId ?? "unauth"}:${safeTenantId(request.body?.tenantId)}`
   });
+  const verifyPhoneLimit = rateLimit({
+    windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
+    store: new PostgresRateLimitStore(pool, options.rateLimitHashKey, "rinovyx-otp-verify-phone"),
+    keyGenerator: request => phoneRateKey(request.body?.phoneE164, options.rateLimitHashKey)
+  });
+  const verifyIpLimit = rateLimit({
+    windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false,
+    store: new PostgresRateLimitStore(pool, options.rateLimitHashKey, "rinovyx-otp-verify-ip")
+  });
 
-  router.post("/phone-verification/challenges", accountSendLimit, phoneSendLimit, ipSendLimit, async (request: Request, response: Response): Promise<void> => {
+  router.post("/phone-verification/challenges", accountSendLimit, phoneSendLimit, ipSendLimit, accountDailySendLimit, phoneDailySendLimit, ipDailySendLimit, async (request: Request, response: Response): Promise<void> => {
     response.setHeader("Cache-Control", "no-store");
     const principal = getAuthenticatedPrincipal(request);
     const tenantId = safeTenantId(request.body?.tenantId);
@@ -177,7 +200,7 @@ export function createRinovyxPhoneOtpRouter(pool: Pool, options: RinovyxPhoneOtp
     });
   });
 
-  router.post("/phone-verification/challenges/:eventId/verify", verifyLimit, async (request: Request, response: Response): Promise<void> => {
+  router.post("/phone-verification/challenges/:eventId/verify", verifyLimit, verifyPhoneLimit, verifyIpLimit, async (request: Request, response: Response): Promise<void> => {
     response.setHeader("Cache-Control", "no-store");
     const principal = getAuthenticatedPrincipal(request);
     const tenantId = safeTenantId(request.body?.tenantId);
