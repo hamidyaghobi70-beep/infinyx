@@ -1113,7 +1113,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       await buyerEvidence.query(
         `INSERT INTO public.rinovyx_delivery_confirmation_workflows
            (tenant_id, order_id, state, notice_at, deadline_at)
-         VALUES ($1, $2::uuid, 'awaiting_buyer', $3, $3 + interval '2 hours')`,
+         VALUES ($1, $2::uuid, 'awaiting_buyer', $3::timestamptz, $3::timestamptz + interval '2 hours')`,
         [tenantId, orderId, noticeAt]
       );
       await buyerEvidence.query(
