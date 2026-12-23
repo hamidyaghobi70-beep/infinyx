@@ -17,6 +17,7 @@ const financeHtml = await readFile(new URL("../public/platform-finance.html", im
 const companionHtml = await readFile(new URL("../public/companion.html", import.meta.url), "utf8");
 const companionJs = await readFile(new URL("../public/companion.js", import.meta.url), "utf8");
 const sellerPanelCss = await readFile(new URL("../public/rinovyx-seller-panel.css", import.meta.url), "utf8");
+const neonIdentityCss = await readFile(new URL("../public/rinovyx-neon-identity.css", import.meta.url), "utf8");
 const sellerNavigationJs = await readFile(new URL("../public/rinovyx-seller-navigation.js", import.meta.url), "utf8");
 const marketplaceHtml = await readFile(new URL("../public/marketplace.html", import.meta.url), "utf8");
 const marketplaceLogo = await readFile(new URL("../public/assets/rinovyx-official-logo.webp", import.meta.url));
@@ -26,6 +27,11 @@ const server = createServer((request, response) => {
   if (pathname === "/companion.js") {
     response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'" });
     response.end(companionJs);
+    return;
+  }
+  if (pathname === "/rinovyx-neon-identity.css") {
+    response.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(neonIdentityCss);
     return;
   }
   if (pathname === "/rinovyx-seller-panel.css") {
