@@ -739,6 +739,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       sellerReceivingDetails=receivingResponse.configured===true&&receivingResponse.details&&typeof receivingResponse.details==="object"
         ? receivingResponse.details : null;
       renderMvpData();
+      $("rina-prospect-refresh").disabled=!hasSelectedCapability("canManageMarketing");
     } catch {
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
       products=[];customers=[];followUps=[];orders=[];storefront=null;storeProfile=null;sellerReceivingDetails=null;commissionPolicy=null;renderMvpData();
