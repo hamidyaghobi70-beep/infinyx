@@ -220,6 +220,24 @@ export function createPlatformFinanceRouter(
   }
   if (mfaPolicy !== undefined) validatePlatformFinanceMfaPolicy(mfaPolicy);
   const router = Router();
+  // Seller-paid commission reviews and remittance settlements are retired in V1.
+  // Buyer-deposit verification and platform-share refunds use the dedicated routes below.
+  router.use((request: Request, response: Response, next) => {
+    const path = request.path;
+    const retired =
+      (request.method === "GET" && (
+        path === "/finance/commission-reviews" ||
+        path === "/finance/settlements" ||
+        path === "/finance/payment-submissions"
+      )) ||
+      path.startsWith("/finance/payment-submissions/");
+    if (!retired) { next(); return; }
+    if (!getAuthenticatedPrincipal(request)) {
+      response.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    response.status(410).json({ error: "seller_commission_remittance_not_in_v1" });
+  });
 
   router.get("/finance/commission-reviews", (request: Request, response: Response): void => {
     void withPlatformTransaction(
