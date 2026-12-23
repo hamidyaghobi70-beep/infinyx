@@ -7,6 +7,10 @@ The bounded, lifecycle-managed worker orchestration module is implemented in
 in the HTTP server runtime yet. This is not a live discovery service and must
 not be represented as one.
 
+## Seller consent
+
+Migration 162 adds `rinovyx_rina_prospect_preferences`, disabled by default and scoped by tenant/user under forced RLS. The seller panel now exposes an explicit opt-in control for both discovery tracks. The authenticated API reads preferences with `marketing.read` and changes them with `marketing.manage`; successful changes are recorded in the security audit stream. Opt-in is permission to consider the seller for future discovery, not evidence that a source is connected or a search has run.
+
 ## Worker cycle
 
 1. Ask the injected seller-target port for a bounded set of sellers who have
@@ -32,8 +36,9 @@ The module deliberately uses injected ports. Before server or dedicated worker
 registration, implement and test all of the following:
 
 - A dedicated non-owner PostgreSQL worker login with narrowly granted access.
-- A tenant/user-scoped seller opt-in and target query that cannot enumerate
-  disabled sellers or cross tenant boundaries.
+- A worker-only target query that reads only enabled seller preferences and
+  cannot enumerate disabled sellers or cross tenant boundaries. The seller
+  consent table and UI/API are now implemented; the background query is not.
 - A worker-safe queue persistence adapter. The current
   `createPostgresRinovyxRinaLeadQueue` requires an authenticated user principal
   and `marketing.manage`; a background worker must not fabricate a user
