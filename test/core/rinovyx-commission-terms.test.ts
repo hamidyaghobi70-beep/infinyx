@@ -15,7 +15,10 @@ import {
   RINOVYX_COMMISSION_POLICY_V7_VERSION,
   RINOVYX_COMMISSION_POLICY_V8_TERMS,
   RINOVYX_COMMISSION_POLICY_V8_TERMS_DIGEST,
-  RINOVYX_COMMISSION_POLICY_V8_VERSION
+  RINOVYX_COMMISSION_POLICY_V8_VERSION,
+  RINOVYX_COMMISSION_POLICY_V9_TERMS,
+  RINOVYX_COMMISSION_POLICY_V9_TERMS_DIGEST,
+  RINOVYX_COMMISSION_POLICY_V9_VERSION
 } from "../../src/core/rinovyx-commission-terms.js";
 
 describe("RINOVYX direct-settlement V1 commission policy", () => {
@@ -115,7 +118,7 @@ describe("RINOVYX V1 current seller terms v2", () => {
 });
 
 
-describe("RINOVYX universal 7% policy for current and future categories", () => {
+describe("RINOVYX historical universal 7% policy v3", () => {
   it("binds the universal seller terms to their exact SHA-256 fingerprint", () => {
     expect(RINOVYX_COMMISSION_POLICY_V8_VERSION).toBe("rinovyx-flat-7-percent-universal-categories-v3");
     expect(RINOVYX_COMMISSION_POLICY_V8_TERMS_DIGEST).toBe(createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V8_TERMS, "utf8").digest("hex"));
@@ -125,5 +128,33 @@ describe("RINOVYX universal 7% policy for current and future categories", () => 
     expect(RINOVYX_COMMISSION_POLICY_V8_TERMS).toContain("هر دسته‌بندی‌ای که در آینده به RINOVYX افزوده شود");
     expect(RINOVYX_COMMISSION_POLICY_V8_TERMS).toContain("افزودن دسته‌بندی یا زیردسته جدید هرگز نرخ را تغییر نمی‌دهد");
     expect(RINOVYX_COMMISSION_POLICY_V8_TERMS).toContain("هیچ استثنا یا نرخ متفاوتی مجاز نیست");
+  });
+});
+
+
+describe("RINOVYX current immediate platform revenue policy v4", () => {
+  it("binds the current seller terms to the published SHA-256 digest and policy version", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V9_VERSION).toBe("rinovyx-flat-7-percent-universal-categories-v4");
+    expect(RINOVYX_COMMISSION_POLICY_V9_TERMS_DIGEST).toBe(
+      createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V9_TERMS, "utf8").digest("hex")
+    );
+    expect(RINOVYX_COMMISSION_POLICY_V9_TERMS_DIGEST).toBe(
+      "94bdc8d191b3180ef88c6807a3cd5350c07e3838dc97a9aeff7fb1cc33460a53"
+    );
+  });
+
+  it("recognizes the 7% as platform revenue immediately on verified receipt", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V9_TERMS).toContain("کل مبلغ ۷٪ فوراً درآمد RINOVYX محسوب می‌شود");
+    expect(RINOVYX_COMMISSION_POLICY_V9_TERMS).toContain("رویداد تغییرناپذیر deposit_verified");
+    expect(RINOVYX_COMMISSION_POLICY_V9_TERMS).toContain("شناسایی درآمد به پذیرش سفارش توسط فروشنده، تحویل کالا، تأیید خریدار یا پایان مهلت دو ساعته وابسته نیست");
+    expect(RINOVYX_COMMISSION_POLICY_V9_TERMS).toContain("فروشنده ۹۳٪ باقیمانده مبلغ کالا را مستقیماً از خریدار دریافت می‌کند");
+    expect(RINOVYX_COMMISSION_POLICY_V9_TERMS).toContain("هیچ نرخ استثنا یا کمیسیون دوم از فروشنده وجود ندارد");
+  });
+
+  it("keeps delivery, objections, seller autonomy and legal remedies outside revenue timing", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V9_TERMS).toContain("هیچ‌یک درآمد ۷٪ را ایجاد، آزاد، معلق یا به تعویق نمی‌اندازد");
+    expect(RINOVYX_COMMISSION_POLICY_V9_TERMS).toContain("هزینه ارسال");
+    expect(RINOVYX_COMMISSION_POLICY_V9_TERMS).toContain("revenue reversal تغییرناپذیر و مرتبط با journal اصلی");
+    expect(RINOVYX_COMMISSION_POLICY_V9_TERMS).toContain("حقوق قانونی خریدار");
   });
 });
