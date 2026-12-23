@@ -1140,7 +1140,7 @@ try {
     const { page, apiState } = test;
     await page.goto(origin);
     await page.locator("#workspace-select").selectOption("tenant-a");
-    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاهت آماده‌ست.").waitFor();
     apiState.rejectNextStoreWriteAsUnauthenticated = true;
     await page.locator("#seller-profile-form [name=name]").fill("تلاش اول");
     await page.locator("#seller-profile-form button[type=submit]").click();
@@ -1166,7 +1166,7 @@ try {
     await page.goto(origin);
     await page.getByText("یک فروشگاه را انتخاب کنید").waitFor();
     await page.locator("#workspace-select").selectOption("tenant-a");
-    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاهت آماده‌ست.").waitFor();
     apiState.holdNextProfilePatch = true;
     await page.locator("#seller-profile-form [name=name]").fill("تغییر فروشگاه الف");
     await page.locator("#seller-profile-form button[type=submit]").click();
@@ -1452,7 +1452,7 @@ try {
     });
     await page.goto(origin);
     await page.locator("#workspace-select").selectOption("tenant-rinovyx-e2e");
-    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاهت آماده‌ست.").waitFor();
     assert.equal(await page.locator("#seller-assistant").count(), 0, "seller assistant must not be mounted until V2");
     await page.locator("#rina-chat-input").fill("برای معرفی محصولم یک متن پیشنهاد بده");
     await page.locator("#rina-chat-form button[type=submit]").click();
