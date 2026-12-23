@@ -29,7 +29,7 @@ describe("RINOVYX business readiness modules", () => {
     await core.start();
 
     expect(core.state).toBe("running");
-    expect(query).toHaveBeenCalledTimes(23);
+    expect(query).toHaveBeenCalledTimes(25);
     expect(query).toHaveBeenCalledWith(
       "SELECT to_regprocedure($1) IS NOT NULL AS present",
       ["public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)"]
