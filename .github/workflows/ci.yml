@@ -83,8 +83,8 @@ permissions:
   contents: read
 
 concurrency:
-  # Push and pull_request events for the same branch share one verification slot.
-  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  # Keep push and pull_request runs isolated; a shared cancel-in-progress key can cancel the required PR validation.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
