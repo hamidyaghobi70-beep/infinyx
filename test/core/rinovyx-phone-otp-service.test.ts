@@ -121,7 +121,7 @@ describe("RINOVYX provider-neutral seller phone OTP service", () => {
 
     await expect(h.service.verify({
       eventId: issued.eventId, tenantId: "tenant-otp-test", userId: "seller-otp-test",
-      code: h.deliveredCode!, now: new Date(now.getTime() + 2_000)
+      phoneE164: "+989121234567", code: h.deliveredCode!, now: new Date(now.getTime() + 2_000)
     })).resolves.toEqual({ status: "invalid" });
   });
 
