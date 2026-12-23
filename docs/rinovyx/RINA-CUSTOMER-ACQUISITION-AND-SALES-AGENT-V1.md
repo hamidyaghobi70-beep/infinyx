@@ -21,6 +21,10 @@ Rina is the evidence-led customer-acquisition agent for each seller. Its north-s
 
 Every platform adapter must declare source, enabled/authorized state, an explicit server-side commercial-use approval reference and expiry, supported discovery modes, bounded result count, rate limits, freshness, pagination and deletion behavior. The coordinator must refuse connectors without current approval and must not invoke unsupported discovery modes. Results must be normalized to the lead-signal schema and include a public permalink and observation timestamp. Tenant identity and credentials are injected server-side and never accepted from model arguments.
 
+## Official Meta Instagram connector boundary
+
+The detailed Meta Graph API boundary and prerequisites are recorded in `docs/rinovyx/RINA-META-GRAPH-API-CONNECTOR-BOUNDARY.md`. The official Graph API is not a general Instagram keyword/profile search engine: Business Discovery needs a known professional-account username, while hashtag search only returns public hashtagged media. Broad discovery therefore needs another approved commercial source or seller-provided seeds. A Meta token alone is not sufficient to activate the full two-track hunter.
+
 ## Platform coverage policy
 
 - Instagram/Facebook: approved Meta Graph API capabilities and permissions only. No unrestricted public keyword search or personal-account crawling.
