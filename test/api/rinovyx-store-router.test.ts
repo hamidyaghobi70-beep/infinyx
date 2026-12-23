@@ -934,7 +934,7 @@ describe("RINOVYX Store API boundary", () => {
         .set("Content-Type", "image/png")
         .send(png);
       expect(response.status).toBe(503);
-      expect(response.body).toEqual({ error: "private_object_storage_unavailable" });
+      expect(response.body).toEqual({ error: "product_image_security_pipeline_unavailable" });
     } finally {
       if (previous === undefined) delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
       else process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = previous;
