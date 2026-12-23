@@ -43,6 +43,21 @@ export interface RinovyxPhoneOtpServiceOptions {
   readonly secrets: RinovyxPhoneOtpSecrets;
 }
 
+async function sendWithBoundedTimeout(
+  provider: RinovyxSmsProvider,
+  input: { readonly destinationE164: string; readonly code: string; readonly idempotencyKey: string }
+): Promise<Awaited<ReturnType<RinovyxSmsProvider["sendVerificationCode"]>>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error("SMS provider timeout.")), 8_000);
+    });
+    return await Promise.race([provider.sendVerificationCode(input), timeout]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 export class RinovyxPhoneOtpService {
   constructor(private readonly options: RinovyxPhoneOtpServiceOptions) {
     if (!options?.repository || !options?.provider || !options?.secrets) {
@@ -69,7 +84,7 @@ export class RinovyxPhoneOtpService {
 
     let delivery: Awaited<ReturnType<RinovyxSmsProvider["sendVerificationCode"]>>;
     try {
-      delivery = await this.options.provider.sendVerificationCode({
+      delivery = await sendWithBoundedTimeout(this.options.provider, {
         destinationE164: phoneE164,
         code: generated.code,
         idempotencyKey: generated.challenge.eventId
