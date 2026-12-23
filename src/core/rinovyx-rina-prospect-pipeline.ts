@@ -1,6 +1,7 @@
 import {
   discoverRinovyxRinaProspects,
   type RinovyxRinaProspectAdapter,
+  type RinovyxRinaProspectMode,
   type RinovyxRinaProspectResult
 } from "./rinovyx-rina-prospect-discovery.js";
 
@@ -21,6 +22,7 @@ export async function runRinovyxRinaProspectPipeline(input: {
   readonly subjectId: string;
   readonly query: string;
   readonly category: string;
+  readonly discoveryModes?: readonly RinovyxRinaProspectMode[];
   readonly adapters: readonly RinovyxRinaProspectAdapter[];
   readonly queue: RinovyxRinaProspectQueuePort;
   readonly now?: Date;
@@ -36,6 +38,7 @@ export async function runRinovyxRinaProspectPipeline(input: {
     adapters: input.adapters,
     query: input.query,
     category: input.category,
+    ...(input.discoveryModes ? { modes: input.discoveryModes } : {}),
     ...(input.now ? { now: input.now } : {})
   });
   // A single public post may qualify in both tracks. Keep the strongest
