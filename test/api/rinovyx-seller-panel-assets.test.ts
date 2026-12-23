@@ -285,7 +285,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(navigation.status).toBe(200);
     expect(navigation.text).toContain('id = "seller-deposit-terms"');
     expect(navigation.text).toContain('settingsRequest(tenantPath("/commission/policy"))');
-    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-universal-categories-v4"');
+    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-universal-categories-v5"');
     expect(navigation.text).toContain("بیعانه خرید و سهم ثابت پلتفرم ۷٪");
     expect(navigation.text).toContain("خریدار هنگام خرید ۷٪ مبلغ مبنای کالا را به رینوویکس می‌پردازد");
     expect(navigation.text).toContain("پذیرش قرارداد مستقل پس از تکمیل احراز هویت معتبر");
