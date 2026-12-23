@@ -91,6 +91,10 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/commission/policy/accept", methods: ["post"] },
     ]);
     expect(routes).not.toContainEqual(expect.objectContaining({ path: "/finance/settlements" }));
+    expect(routes).not.toContainEqual(expect.objectContaining({ path: "/finance/commission-reviews" }));
+    expect(routes).not.toContainEqual(expect.objectContaining({ path: "/commission/receivables" }));
+    expect(routes).not.toContainEqual(expect.objectContaining({ path: "/commission/rates" }));
+    expect(routes.some(route => String(route.path).startsWith("/commission/orders/"))).toBe(false);
     expect(routes).not.toContainEqual(expect.objectContaining({ path: "/finance/payment-submissions" }));
     expect(routes.some(route => String(route.path).startsWith("/commission/disputes"))).toBe(false);
     expect(routes.some(route => String(route.path).startsWith("/commission/adjustments"))).toBe(false);
