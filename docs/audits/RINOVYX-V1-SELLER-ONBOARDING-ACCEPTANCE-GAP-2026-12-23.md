@@ -56,4 +56,3 @@ Therefore, the current status is **foundation implemented; onboarding workflow a
 - No production database was changed.
 - No real SMS, payment, refund or bank transfer was initiated.
 - No historical migration was edited.
-- No Cloudflare resource or integration is part of RINOVYX; an unrelated external check named `Workers Builds: infinyx` is excluded from RINOVYX acceptance criteria.
