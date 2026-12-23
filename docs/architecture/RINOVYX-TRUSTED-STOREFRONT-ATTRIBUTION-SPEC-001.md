@@ -1,11 +1,11 @@
 # RINOVYX Trusted Storefront Attribution — Implementation Specification
 
-- Status: Implemented in draft PR #233; awaiting exact-head CI, PostgreSQL migration upgrade, and browser E2E validation.
-- Parent candidate: `ca7606a86c082763a0b5fae662d2f1354ed53394` (PR #228).
+- Status: Integrated into the RINOVYX V1 candidate in PR #365; 30-day cross-visit attribution continuity remains an explicit implementation gap.
+- Current candidate: `hamidyaghobi70-beep/infinyx`, branch `integration/rinovyx-v1-staged-finance-20261222` (PR #365).
 - Scope: bind seller-owned referral evidence to a public storefront order without relying on seller-entered CRM claims or analytics consent.
 - Safety: this document does not enable storefront publishing, checkout, payments, contact disclosure, migrations, or deployment.
 
-> **CURRENT V1 POLICY RECONCILIATION — 2026-12-20.** The 30-minute, single-use proof token described in this specification is a short-lived order-intent security credential; it is not the founder-approved 30-day attribution eligibility window. The 30-day policy is recorded in the current-model contract. The current public order-intent route's requirement for proof on every order also needs reconciliation with this specification's unknown-provenance fallback. Track both discrepancies in [Issue #340](https://github.com/hamidyaghobi70-beep/infinyx/issues/340). Buyer/seller contact disclosure is a separate, unapproved decision tracked in [Issue #339](https://github.com/hamidyaghobi70-beep/infinyx/issues/339).
+> **FOUNDER POLICY RECONCILIATION — 2026-12-23.** The qualifying event is a server-validated seller-owned referral landing/click: the public proof-issuance endpoint resolves the storefront host and active seller-owned link, then records the server issuance time (`issued_at`). Views, impressions, analytics-only events, and seller-entered CRM codes do not qualify. The 30-day eligibility window is measured from that durable event timestamp; the 30-minute single-use proof remains a separate order-intent security credential and is never extended to 30 days. Migrations 132–133 allow otherwise-valid orders to proceed with immutable `unknown` provenance when proof is absent, malformed, expired, replayed, or unavailable. **Implementation gap:** current code binds a valid proof only while its 30-minute token is valid; it does not yet preserve referral continuity across visits for the full 30-day policy window. No referral commission/reward is enabled in V1. Attribution does not prove payment or delivery and does not unlock contact disclosure. See Issue #340 for remaining implementation acceptance.
 
 
 ## 1. Existing behavior and defect
@@ -94,11 +94,13 @@ The existing `shareContactWithSeller` acceptance must not be interpreted as proo
 7. Run migration-upgrade, PostgreSQL RLS, API integration, and browser E2E suites on the exact head.
 8. Keep the PR draft and storefront fail-closed pending Founder review.
 
-## 8. Implementation status in draft PR #233
+## 8. Implementation status in RINOVYX V1 integration PR #365
 
-The current implementation adds migration 084, the public proof-issuance route, a SECURITY DEFINER wrapper around the existing encrypted order writer, a transaction-local proof digest, a `BEFORE INSERT` order trigger, browser-memory handoff, and API/migration contract tests. Seller-entered CRM campaign codes can still associate a lead with a campaign for CRM organization, but the provenance writer returns false and the CRM route no longer invokes it. Those CRM records remain `unknown` for acquisition provenance and do not unlock buyer contact. Buyer-facing copy makes seller contact disclosure conditional on verified seller-owned referral provenance.
+The integrated candidate contains migration 084, the public proof-issuance route, the transaction-local proof digest, the atomic order trigger, browser-memory proof handoff, and API/migration tests. Migrations 132–133 restore the approved unknown-provenance fallback: a missing, malformed, expired, replayed, or unavailable proof does not reject an otherwise-valid order; it leaves acquisition provenance `unknown`. A valid, active, tenant-bound seller-social proof may still be consumed atomically and record seller-owned provenance. Seller-entered CRM codes remain organizational CRM data only and cannot establish acquisition provenance.
 
-Migration-upgrade and Browser E2E passed on an earlier candidate head. PostgreSQL RLS and direct-settlement integration checks exposed compatibility failures; the current branch contains fixes and is awaiting a fresh exact-head run. No production migration has been run. Do not treat the draft PR or passing source-level tests as approval to publish storefronts or disclose buyer contact.
+The 30-day policy's qualifying event is now explicit: successful server-side validation and issuance of a seller-owned referral proof, timestamped by the database. However, the current 30-minute token flow does not provide durable cross-visit continuity for the entire 30-day window. That separate persistence/continuity mechanism and its inside/outside-window tests remain unimplemented. This is a known limitation, not a reason to lengthen the single-use bearer proof. Referral commissions/rewards remain outside V1. Unknown provenance neither grants nor blocks order-scoped contact after the separate authoritative deposit-approval gate; attribution itself never grants contact access.
+
+On parent candidate `5ccd9f31442fe5437277574210a5cd641e15ee37`, Browser E2E, PostgreSQL RLS integration, and historical migration upgrade completed successfully; macOS Node 24 jobs remained queued and the external Cloudflare Workers Builds check failed. Recheck exact-head evidence after this documentation commit. No production migration, merge, or deployment has been run.
 
 ## 9. Explicit non-goals
 
