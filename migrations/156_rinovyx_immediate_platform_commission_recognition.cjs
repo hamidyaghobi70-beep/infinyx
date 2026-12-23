@@ -388,6 +388,31 @@ CREATE TRIGGER zzz_rinovyx_immediate_platform_commission_accounting
   WHEN (NEW.event_type = 'platform_share_recognized')
   EXECUTE FUNCTION public.rinovyx_post_immediate_platform_commission();
 
+-- The historical two-hour worker remains wired for operational compatibility.
+-- It may observe the already-posted journal, but it must never create a new
+-- recognition event or journal from delivery/timeout state.
+CREATE OR REPLACE FUNCTION public.rinovyx_try_settle_commission(
+  requested_tenant text,
+  requested_order uuid
+) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public
+SET row_security = off
+AS $function$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1
+      FROM public.rinovyx_financial_journal_batches
+     WHERE tenant_id = requested_tenant
+       AND order_id = requested_order
+       AND source_operation = 'commission_settlement'
+  );
+END;
+$function$;
+
+COMMENT ON FUNCTION public.rinovyx_try_settle_commission(text, uuid) IS
+  'Compatibility-only lookup: returns whether immediate deposit-receipt recognition already posted; delivery and timeout never create revenue.';
+
 REVOKE ALL ON FUNCTION public.rinovyx_recognize_platform_share_on_verified_deposit() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.rinovyx_post_immediate_platform_commission() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.guard_rinovyx_delivery_confirmation_financial_release() FROM PUBLIC;
