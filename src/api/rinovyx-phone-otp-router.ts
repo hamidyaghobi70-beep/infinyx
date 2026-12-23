@@ -190,7 +190,7 @@ export function createRinovyxPhoneOtpRouter(pool: Pool, options: RinovyxPhoneOtp
 
     let delivery: { status: "accepted" | "rejected" | "unknown"; providerMessageRef: string | null };
     try {
-      const result = await options.provider.sendVerificationCode({
+      const result = await sendWithBoundedTimeout(options.provider, {
         destinationE164: generated.challenge.phoneE164, code: generated.code,
         idempotencyKey: generated.challenge.eventId
       });
@@ -315,6 +315,21 @@ export function createRinovyxPhoneOtpRouter(pool: Pool, options: RinovyxPhoneOtp
   });
 
   return router;
+}
+
+async function sendWithBoundedTimeout(
+  provider: RinovyxSmsProvider,
+  input: { readonly destinationE164: string; readonly code: string; readonly idempotencyKey: string }
+): Promise<Awaited<ReturnType<RinovyxSmsProvider["sendVerificationCode"]>>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error("SMS provider timeout.")), 8_000);
+    });
+    return await Promise.race([provider.sendVerificationCode(input), timeout]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 function safeTenantId(value: unknown): string {
