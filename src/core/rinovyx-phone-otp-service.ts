@@ -8,8 +8,11 @@ import {
 } from "./rinovyx-phone-otp.js";
 
 export type RinovyxPhoneOtpIssueResult =
-  | { readonly status: "accepted" | "delivery_unknown"; readonly eventId: string; readonly expiresAt: Date }
-  | { readonly status: "delivery_rejected" | "rate_limited" | "cooldown" };
+  | { readonly status: "accepted"; readonly eventId: string; readonly expiresAt: Date }
+  | { readonly status: "delivery_unknown"; readonly eventId: string; readonly expiresAt: Date }
+  | { readonly status: "delivery_rejected" }
+  | { readonly status: "rate_limited" }
+  | { readonly status: "cooldown" };
 
 export type RinovyxPhoneOtpAttemptResult =
   | { readonly status: "verified"; readonly eventId: string; readonly phoneFingerprint: string; readonly verifiedAt: Date }
