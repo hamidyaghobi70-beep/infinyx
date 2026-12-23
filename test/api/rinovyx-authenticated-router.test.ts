@@ -15,17 +15,11 @@ describe("RINOVYX authenticated API router", () => {
       }));
 
     expect(routes).toEqual([
-      { path: "/finance/commission-reviews", methods: ["get"] },
-      { path: "/finance/settlements", methods: ["get"] },
       { path: "/finance/capabilities", methods: ["get"] },
       { path: "/finance/deposit-declarations", methods: ["get"] },
       { path: "/finance/deposit-declarations/:declarationId", methods: ["get"] },
       { path: "/finance/deposit-declarations/:declarationId/verify", methods: ["post"] },
       { path: "/finance/deposit-declarations/:declarationId/reject", methods: ["post"] },
-      { path: "/finance/payment-submissions", methods: ["get"] },
-      { path: "/finance/payment-submissions/:paymentSubmissionId", methods: ["get"] },
-      { path: "/finance/payment-submissions/:paymentSubmissionId/verify", methods: ["post"] },
-      { path: "/finance/payment-submissions/:paymentSubmissionId/reject", methods: ["post"] },
       { path: "/finance/refunds", methods: ["get"] },
       { path: "/finance/refunds/:orderId/:refundReference", methods: ["get"] },
       { path: "/finance/refunds/:orderId/:refundReference/evidence", methods: ["get"] },
@@ -95,24 +89,17 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/marketing/agent/performance", methods: ["get"] },
       { path: "/commission/policy", methods: ["get"] },
       { path: "/commission/policy/accept", methods: ["post"] },
-      { path: "/commission/rates", methods: ["post"] },
-      { path: "/commission/statements", methods: ["get"] },
-      { path: "/commission/receivables", methods: ["get"] },
-      { path: "/commission/orders/:orderId/assess", methods: ["post"] },
-      { path: "/commission/settlements/close", methods: ["post"] },
-      { path: "/commission/statements/:statementId/payment-submissions", methods: ["post"] },
-      { path: "/commission/payment-submissions/:paymentSubmissionId/verify", methods: ["post"] },
-      { path: "/commission/payment-submissions/:paymentSubmissionId/reject", methods: ["post"] },
-      { path: "/commission/suspensions/start", methods: ["post"] },
-      { path: "/commission/suspensions/reactivate", methods: ["post"] },
-      { path: "/commission/disputes", methods: ["get"] },
-      { path: "/commission/assessments/:assessmentId/disputes", methods: ["post"] },
-      { path: "/commission/disputes/:disputeId/review", methods: ["post"] },
-      { path: "/commission/adjustments", methods: ["get"] },
-      { path: "/commission/disputes/:disputeId/adjustments", methods: ["post"] },
-      { path: "/commission/adjustments/:adjustmentId/approve", methods: ["post"] },
-      { path: "/commission/adjustments/:adjustmentId/post", methods: ["post"] }
     ]);
+    expect(routes).not.toContainEqual(expect.objectContaining({ path: "/finance/settlements" }));
+    expect(routes).not.toContainEqual(expect.objectContaining({ path: "/finance/payment-submissions" }));
+    expect(routes.some(route => String(route.path).startsWith("/commission/disputes"))).toBe(false);
+    expect(routes.some(route => String(route.path).startsWith("/commission/adjustments"))).toBe(false);
+    expect(routes.some(route => String(route.path).startsWith("/commission/suspensions"))).toBe(false);
+    expect(routes.some(route => String(route.path).startsWith("/commission/statements"))).toBe(false);
+    return;
+    /*
+
+    */
   });
 
   it("exposes the Rina marketing assistant without deferred buyer and seller assistants", () => {
