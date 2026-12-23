@@ -20,6 +20,27 @@ exports.up = pgm => pgm.sql(`
   END;
   $preflight$;
 
+  CREATE FUNCTION public.rinovyx_phone_otp_actor_authorized(requested_tenant_id text,requested_user_id uuid)
+  RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path=pg_catalog,public SET row_security=off
+  AS $function$
+    SELECT requested_tenant_id IS NOT NULL AND requested_user_id IS NOT NULL
+       AND current_setting('app.tenant_id',true) IS NOT DISTINCT FROM requested_tenant_id
+       AND current_setting('app.user_id',true) IS NOT DISTINCT FROM requested_user_id::text
+       AND EXISTS (SELECT 1 FROM public.tenant_memberships membership
+         WHERE membership.tenant_id=requested_tenant_id AND membership.internal_user_id=requested_user_id
+           AND membership.status='active' AND membership.role IN ('owner','admin'));
+  $function$;
+
+  DROP POLICY rinovyx_phone_otp_challenges_tenant_user_policy
+    ON public.rinovyx_phone_otp_challenges;
+  CREATE POLICY rinovyx_phone_otp_challenges_tenant_user_policy
+    ON public.rinovyx_phone_otp_challenges FOR ALL TO infinyx_app
+    USING (public.rinovyx_phone_otp_actor_authorized(tenant_id,user_id))
+    WITH CHECK (public.rinovyx_phone_otp_actor_authorized(tenant_id,user_id));
+
+  REVOKE ALL ON FUNCTION public.rinovyx_phone_otp_actor_authorized(text,uuid) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION public.rinovyx_phone_otp_actor_authorized(text,uuid) TO infinyx_app;
   REVOKE UPDATE,SELECT,INSERT ON public.rinovyx_phone_otp_challenges FROM infinyx_app;
   GRANT INSERT (event_id,tenant_id,user_id,phone_fingerprint,purpose,code_digest,expires_at)
     ON public.rinovyx_phone_otp_challenges TO infinyx_app;
