@@ -40,7 +40,7 @@ function fingerprint(signal: RinovyxRinaLeadSignal): string {
   return createHash("sha256").update(signal.source + ":" + canonical, "utf8").digest("hex");
 }
 
-/** Durable seller review queue. Approval records review only; it never sends a message or publishes content. */
+/** Durable seller review queue. Explicit approval atomically creates a CRM lead; neither review action sends a message or publishes content. */
 export function createPostgresRinovyxRinaLeadQueue(input: {
   readonly pool: PostgresPoolLike;
   readonly principal: AuthenticatedPrincipal;
