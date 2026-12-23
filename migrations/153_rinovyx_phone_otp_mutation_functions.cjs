@@ -125,7 +125,7 @@ exports.up = pgm => pgm.sql(`
       RETURN jsonb_build_object('verified',false);
     END IF;
     IF challenge_row.verified_at IS NOT NULL OR challenge_row.consumed_at IS NOT NULL
-       OR challenge_row.superseded_at IS NOT NULL OR challenge_row.delivery_status='rejected'
+       OR challenge_row.superseded_at IS NOT NULL OR challenge_row.delivery_status NOT IN ('accepted','unknown')
        OR challenge_row.verification_attempts >= 5 OR challenge_row.expires_at <= clock_timestamp() THEN
       RETURN jsonb_build_object('verified',false);
     END IF;
