@@ -59,4 +59,19 @@ describe("Rina dual-track prospect discovery", () => {
     await expect(discoverRinovyxRinaProspects({ adapters: [adapter], query: "x".repeat(161), category: "bags" })).rejects.toThrow();
     await expect(discoverRinovyxRinaProspects({ adapters: Array(8).fill(adapter), query: "کیف", category: "bags" })).rejects.toThrow();
   });
+  it("times out a stalled provider without blocking the other discovery track", async () => {
+    const adapter: RinovyxRinaProspectAdapter = {
+      source: "instagram",
+      enabled: true,
+      discover: async ({ mode }) => mode === "related_pages"
+        ? new Promise<readonly RinovyxRinaLeadSignal[]>(() => undefined)
+        : [signal]
+    };
+    const results = await discoverRinovyxRinaProspects({
+      adapters: [adapter], query: "کیف", category: "apparel_bags_shoes", timeoutMs: 250,
+      now: new Date("2026-12-23T11:00:00.000Z")
+    });
+    expect(results[0]).toMatchObject({ status: "partial", sourcesUnavailable: ["instagram"], candidates: [] });
+    expect(results[1]).toMatchObject({ status: "completed", candidates: [{ signal }] });
+  });
 });
