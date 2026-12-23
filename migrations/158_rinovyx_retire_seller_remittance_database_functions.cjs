@@ -25,7 +25,7 @@ exports.up = pgm => pgm.sql(`
     public.rinovyx_merchant_service_suspensions,
     public.rinovyx_financial_ledger,
     public.rinovyx_settlement_payment_submissions
-  FROM PUBLIC, infinyx_app;
+  FROM PUBLIC, infinyx_app, infinyx_platform_finance_executor;
 `);
 
 exports.down = () => {
