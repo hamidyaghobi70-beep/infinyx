@@ -18,8 +18,8 @@ Migration 162 adds `rinovyx_rina_prospect_preferences`, disabled by default and 
 2. Validate tenant, user UUID, query and category bounds; collapse duplicate
    tenant/user targets.
 3. Resolve currently approved and unexpired provider adapters for that seller.
-4. Execute the existing two-track pipeline (`related_pages` and
-   `buyer_intent`) with its independent adapter timeouts, source business-use
+4. Execute only the seller-selected tracks (`related_pages` and/or
+   `buyer_intent`) with independent adapter timeouts, source business-use
    approval checks, scoring, freshness checks and URL deduplication.
 5. Persist qualified candidates through a seller-scoped queue port only.
 6. Continue processing other sellers after a seller-specific provider or queue
