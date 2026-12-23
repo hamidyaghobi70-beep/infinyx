@@ -299,7 +299,11 @@ describe("RINOVYX seller fulfilment API", () => {
       .query({ tenantId: "tenant-a" })
       .send({ idempotencyKey: "delivery-notice-key-0002" });
     expect(response.status).toBe(409);
-    expect(response.body).toEqual({ error: "delivery_notice_already_recorded" });
+    expect(response.body).toEqual({
+      error: "delivery_notice_already_recorded",
+      noticeAt: "2026-12-20T18:00:00.000Z",
+      deadlineAt: "2026-12-20T20:00:00.000Z"
+    });
     expect(recordDeliveryNotice).toHaveBeenCalledOnce();
   });
 
