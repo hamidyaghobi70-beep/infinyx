@@ -35,6 +35,34 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     await admin?.end();
   });
 
+  it("keeps OTP digests and challenge mutation outside direct application-role privileges", async () => {
+    const privileges = await admin.query<{
+      can_read_digest: boolean;
+      can_update_challenge: boolean;
+      can_insert_verified_at: boolean;
+      can_insert_digest: boolean;
+      can_read_metadata: boolean;
+      can_execute_verifier: boolean;
+    }>(
+      `SELECT
+         has_column_privilege($1,'public.rinovyx_phone_otp_challenges','code_digest','SELECT') AS can_read_digest,
+         has_table_privilege($1,'public.rinovyx_phone_otp_challenges','UPDATE') AS can_update_challenge,
+         has_column_privilege($1,'public.rinovyx_phone_otp_challenges','verified_at','INSERT') AS can_insert_verified_at,
+         has_column_privilege($1,'public.rinovyx_phone_otp_challenges','code_digest','INSERT') AS can_insert_digest,
+         has_column_privilege($1,'public.rinovyx_phone_otp_challenges','phone_fingerprint','SELECT') AS can_read_metadata,
+         has_function_privilege($1,'public.rinovyx_verify_phone_otp_challenge(text,uuid,uuid,text,bytea)','EXECUTE') AS can_execute_verifier`,
+      [fixtureRoleName]
+    );
+    expect(privileges.rows[0]).toEqual({
+      can_read_digest: false,
+      can_update_challenge: false,
+      can_insert_verified_at: false,
+      can_insert_digest: true,
+      can_read_metadata: true,
+      can_execute_verifier: true
+    });
+  });
+
   async function createEligibleFinancialOrder(
     noticeAgeHours: number,
     withActiveHold = false,
