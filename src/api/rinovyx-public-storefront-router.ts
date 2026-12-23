@@ -1089,7 +1089,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       response.append(
         "Set-Cookie",
         ATTRIBUTION_VISITOR_COOKIE + "=" + visitorKey +
-          "; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax" + secureAttribute
+          "; Path=/api/public/storefront; Max-Age=2592000; HttpOnly; SameSite=Lax" + secureAttribute
       );
       response.status(201).json({ proof });
     }).catch(() => response.status(503).json({ error: "attribution_unavailable" }));
