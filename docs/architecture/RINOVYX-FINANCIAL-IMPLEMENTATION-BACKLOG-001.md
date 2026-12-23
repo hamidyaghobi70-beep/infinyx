@@ -1,5 +1,8 @@
 > **HISTORICAL IMPLEMENTATION BACKLOG — POLICY BASELINE SUPERSEDED FOR CURRENT V1 (2026-12-20).** The DEC-FIN-01/02/04/05/09 decisions recorded below belong to an earlier commercial model (campaign-only attribution, net-after-discount basis, per-store rates, subscription trial and 24-hour seller remittance). Do not implement those conflicting policies for current V1. Current policy is defined by `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md` and the canonical decision register. Technical patterns that remain compatible (append-only ledger, idempotency, tenant isolation, UNKNOWN_OUTCOME and reconciliation) may be reused after review.
 
+> **SUPERSEDED — historical reference only (2026-12-23).** This document describes the retired seller-paid commission / receivable / statement / settlement / suspension / dispute / adjustment model. It is not an active V1 product or implementation contract. The controlling model is the buyer-paid 7% platform deposit, recognized as RINOVYX revenue only after actual receipt is verified and `deposit_verified` is committed; the seller independently receives the remaining 93% directly from the buyer. Current finance operations are buyer-deposit verification and separately authorized platform-share refunds/revenue reversals. Do not revive the seller-remittance model from this historical document. See `docs/RINOVYX-V1-ENGINEERING-HANDOFF.md` and `docs/finance/RINOVYX-AUTOMATED-ACCOUNTING-AND-SETTLEMENT-DESIGN-001.md`.
+
+
 # RINOVYX Financial Implementation Backlog
 **ID:** RINOVYX-FIN-BACKLOG-001 | **Revision:** R0.1.0
 **Status:** DRAFT — NOT APPROVED FOR IMPLEMENTATION
