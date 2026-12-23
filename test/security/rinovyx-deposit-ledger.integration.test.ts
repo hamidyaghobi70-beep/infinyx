@@ -305,9 +305,12 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const normalizedSettlement = settlement.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedSettlement).toContain("set_config('app.tenant_id', requested_tenant, true)");
     expect(normalizedSettlement).toContain("coalesce(previous_tenant_context, '')");
-    expect(normalizedSettlement).toContain("'platform_share_recognized'");
-    expect(normalizedSettlement).toContain("'platform-share-recognized:' || requested_order::text");
+    expect(normalizedSettlement).toContain("for update");
+    expect(normalizedSettlement).toContain("return exists");
     expect(normalizedSettlement).toContain("source_operation = 'commission_settlement'");
+    expect(normalizedSettlement).not.toContain("deadline_at");
+    expect(normalizedSettlement).not.toContain("insert into public.rinovyx_deposit_ledger_events");
+    expect(normalizedSettlement).not.toContain("rinovyx_post_financial_batch");
 
     const buyerResponse = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_submit_buyer_delivery_response(bytea,text,text)'::regprocedure) AS definition"
