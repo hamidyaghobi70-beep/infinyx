@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const migration = require("../../migrations/154_rinovyx_phone_otp_rls_authorization.cjs");
+const migration = require("../../migrations/154_rinovyx_phone_otp_membership_rls_helper.cjs");
 
 function migrationSql(): string {
   const statements: string[] = [];
@@ -26,14 +26,14 @@ describe("RINOVYX OTP RLS authorization migration 154", () => {
     const sql = migrationSql();
     expect(sql).toContain("DROP POLICY rinovyx_phone_otp_challenges_tenant_user_policy");
     expect(sql).toContain("DROP POLICY rinovyx_phone_otp_events_tenant_user_read_policy");
-    expect(sql.match(/rinovyx_phone_otp_actor_is_seller_admin\(tenant_id,user_id\)/gu)?.length).toBe(3);
+    expect(sql.match(/rinovyx_phone_otp_actor_is_active_owner_admin\(tenant_id,user_id\)/gu)?.length).toBe(3);
     expect(sql).not.toContain("EXISTS (SELECT 1 FROM public.tenant_memberships membership");
   });
 
   it("grants only function execution and keeps the migration forward-only", () => {
     const sql = migrationSql();
-    expect(sql).toContain("REVOKE ALL ON FUNCTION public.rinovyx_phone_otp_actor_is_seller_admin(text,uuid) FROM PUBLIC");
-    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_phone_otp_actor_is_seller_admin(text,uuid) TO infinyx_app");
+    expect(sql).toContain("REVOKE ALL ON FUNCTION public.rinovyx_phone_otp_actor_is_active_owner_admin(text,uuid) FROM PUBLIC");
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_phone_otp_actor_is_active_owner_admin(text,uuid) TO infinyx_app");
     expect(() => migration.down({ sql: () => undefined })).toThrow(/forward-only/);
   });
 });
