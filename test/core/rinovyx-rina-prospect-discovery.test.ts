@@ -29,6 +29,25 @@ describe("Rina dual-track prospect discovery", () => {
     expect(discover.mock.calls.map(call => call[0].mode)).toEqual(["related_pages", "buyer_intent"]);
   });
 
+  it("runs only the discovery modes explicitly enabled by the seller", async () => {
+    const discover = vi.fn(async () => [signal]);
+    const results = await discoverRinovyxRinaProspects({
+      adapters: [{
+        source: "instagram", enabled: true,
+        authorization: { businessUseApproved: true, approvalReference: "META-REVIEW-001" },
+        supportedModes: ["related_pages", "buyer_intent"], maxResults: 5, discover
+      }],
+      query: "کیف", category: "apparel_bags_shoes", modes: ["buyer_intent"]
+    });
+    expect(results.map(item => item.mode)).toEqual(["buyer_intent"]);
+    expect(discover).toHaveBeenCalledTimes(1);
+    expect(discover.mock.calls[0]?.[0].mode).toBe("buyer_intent");
+    await expect(discoverRinovyxRinaProspects({
+      adapters: [], query: "کیف", category: "apparel_bags_shoes",
+      modes: ["buyer_intent", "buyer_intent"]
+    })).rejects.toThrow(/modes/);
+  });
+
   it("does not claim a search occurred when no approved source is enabled", async () => {
     const results = await discoverRinovyxRinaProspects({
       adapters: [{ source: "instagram", enabled: false, authorization: { businessUseApproved: true, approvalReference: "META-REVIEW-001" }, supportedModes: ["related_pages", "buyer_intent"], maxResults: 10, discover: async () => [signal] }],
