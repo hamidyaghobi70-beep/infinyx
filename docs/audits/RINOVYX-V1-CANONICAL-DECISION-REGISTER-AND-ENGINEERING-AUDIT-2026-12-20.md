@@ -278,3 +278,21 @@ Engineering consequence/status: the TypeScript ledger reducer and unit tests hav
 The seller onboarding foundation is not yet a complete, releasable workflow. Phone OTP primitives, tenant-bound persistence, append-only evidence, RLS, rate limiting and authenticated API composition exist. The SMS provider and dedicated OTP secrets remain host-injected configuration and have not been proven live. The deposit acceptance database model requires both a recent single-use phone OTP proof and an identity-verification reference, but the repository still lacks a complete seller-facing contract publication/acceptance flow and an identity-verification adapter. The seller terms document remains a legal/accounting draft.
 
 Do not mark seller onboarding, identity verification or SMS delivery complete based only on the database schema and OTP foundation. Close the exact approval, policy-version publication, acceptance UI/API, real provider staging test, identity evidence and end-to-end test sequence in `docs/audits/RINOVYX-V1-SELLER-ONBOARDING-ACCEPTANCE-GAP-2026-12-23.md`. This gate does not authorize paid provider activation, production migration, merge, deployment or live-money operations.
+
+## 17. Cross-store marketplace implementation verification — 2026-12-23
+
+A source-level reinspection of the current branch confirms that the public marketplace is no longer only a static shell. The earlier scope-inventory statement describing a static-only homepage is a historical snapshot and must not be used to describe the current branch.
+
+Verified implementation on this branch:
+- Migration 105 defines `public.rinovyx_get_public_marketplace_catalogue(search, category, limit, offset)` as a read-only, bounded public projection. It returns only products belonging to published storefronts that are not archived, are explicitly active, and have positive stock (or use the repository's null-stock semantics). It returns a narrow public projection and no caller-supplied tenant selector.
+- `src/api/rinovyx-public-storefront-router.ts` exposes `GET /api/public/marketplace/catalogue` and `GET /api/public/marketplace/config`. The routes require the configured marketplace base host, reject repeated/non-scalar query parameters, bound search/category/pagination input, and fail closed on database errors.
+- `public/marketplace.js` consumes the catalogue endpoint, renders real product cards and store links, supports text/category filtering and bounded pagination, and provides retry behaviour. It uses DOM text nodes for catalogue fields rather than interpolating public product data into HTML.
+- API tests cover the trusted-host boundary, successful bounded catalogue projection, and invalid pagination/filter input. Migration tests cover the database function definition and its public-data restrictions.
+
+Remaining runtime acceptance conditions:
+- This source review does not prove that migration 105 or the full prerequisite migration chain has been applied to the intended Neon staging branch.
+- It does not prove that `RINOVYX_BASE_DOMAIN`, DNS, TLS, per-store host routing or public product images are configured on the intended host.
+- A zero-result catalogue may be the correct result when no eligible published products exist; do not insert demo products or label fixtures as live seller inventory.
+- Re-run the catalogue API, image-serving, search/category and browser tests against the private staging deployment after the approved staging migration and host configuration are available.
+
+No database was changed and no public deployment was performed during this verification.
