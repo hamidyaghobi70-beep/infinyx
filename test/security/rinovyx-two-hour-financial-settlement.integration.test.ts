@@ -1078,4 +1078,120 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
   });
 
 
+
+  it("serializes buyer delivery response and extension acceptance without token/order deadlock", async () => {
+    const { tenantId, orderId, tokenHash, sellerUserId } =
+      await createEligibleFinancialOrder(3, false, false, "valid", false);
+    const seller = await appPool.connect();
+    let sellerOpen = false;
+    let pendingRequestId = "";
+    try {
+      await seller.query("BEGIN");
+      sellerOpen = true;
+      await seller.query(
+        "SELECT set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)",
+        [tenantId, sellerUserId]
+      );
+      const request = await seller.query<{ result: { status: string; requestId: string } }>(
+        "SELECT public.rinovyx_request_seller_delivery_deadline_extension($1::uuid, 12, $2, $3) AS result",
+        [orderId, "A documented carrier delay requires additional preparation time.", `seller-deadlock-test:${randomUUID()}`]
+      );
+      expect(request.rows[0]?.result.status).toBe("pending");
+      pendingRequestId = request.rows[0]!.result.requestId;
+      await seller.query("COMMIT");
+      sellerOpen = false;
+    } finally {
+      if (sellerOpen) await seller.query("ROLLBACK").catch(() => undefined);
+      seller.release();
+    }
+
+    const noticeAt = new Date();
+    const buyerEvidence = await admin.connect();
+    try {
+      await buyerEvidence.query("BEGIN");
+      await buyerEvidence.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await buyerEvidence.query(
+        `INSERT INTO public.rinovyx_delivery_confirmation_workflows
+           (tenant_id, order_id, state, notice_at, deadline_at)
+         VALUES ($1, $2::uuid, 'awaiting_buyer', $3, $3 + interval '2 hours')`,
+        [tenantId, orderId, noticeAt]
+      );
+      await buyerEvidence.query(
+        `INSERT INTO public.rinovyx_delivery_confirmation_events
+           (event_id, tenant_id, order_id, event_type, actor_type,
+            actor_user_id, idempotency_key, details, occurred_at)
+         VALUES ($1::uuid, $2, $3::uuid, 'seller_notice', 'seller',
+                 $4::uuid, $5, jsonb_build_object('deadlineAt', $6::timestamptz), $7)`,
+        [randomUUID(), tenantId, orderId, sellerUserId,
+         `seller-notice-deadlock-test:${randomUUID()}`,
+         new Date(noticeAt.getTime() + 2 * 60 * 60 * 1000).toISOString(), noticeAt]
+      );
+      await buyerEvidence.query("COMMIT");
+    } catch (error) {
+      await buyerEvidence.query("ROLLBACK");
+      throw error;
+    } finally {
+      buyerEvidence.release();
+    }
+
+    const buyer = await admin.connect();
+    const extension = await appPool.connect();
+    let buyerOpen = false;
+    let acceptancePromise: Promise<{ rows: Array<{ result: { status: string } }> }> | undefined;
+    try {
+      await buyer.query("BEGIN");
+      buyerOpen = true;
+      const buyerPidResult = await buyer.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+      const buyerPid = buyerPidResult.rows[0]!.pid;
+      await buyer.query(
+        "SELECT order_id FROM public.orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE",
+        [tenantId, orderId]
+      );
+      const extensionPidResult = await extension.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+      const extensionPid = extensionPidResult.rows[0]!.pid;
+      acceptancePromise = extension.query<{ result: { status: string } }>(
+        "SELECT public.rinovyx_accept_seller_delivery_deadline_extension($1::bytea, $2::uuid, $3::text) AS result",
+        [tokenHash, pendingRequestId, `buyer-deadlock-test:${randomUUID()}`]
+      );
+
+      let blockedByBuyer = false;
+      for (let attempt = 0; attempt < 120; attempt += 1) {
+        const waitState = await admin.query<{ blocked: boolean }>(
+          "SELECT $2::int = ANY(pg_blocking_pids(pid)) AS blocked FROM pg_stat_activity WHERE pid = $1::int",
+          [extensionPid, buyerPid]
+        );
+        if (waitState.rows[0]?.blocked === true) {
+          blockedByBuyer = true;
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      expect(blockedByBuyer).toBe(true);
+
+      const buyerResponse = await buyer.query<{ result: { status: string; replayed: boolean } }>(
+        "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, 'confirm_receipt', $2::text) AS result",
+        [tokenHash, `buyer-confirm-deadlock-test:${randomUUID()}`]
+      );
+      expect(buyerResponse.rows[0]?.result).toMatchObject({ status: "buyer_confirmed", replayed: false });
+      await buyer.query("COMMIT");
+      buyerOpen = false;
+
+      const acceptance = await acceptancePromise;
+      expect(acceptance.rows[0]?.result.status).toBe("credential_unavailable");
+
+      await admin.query("SELECT public.rinovyx_record_overdue_seller_deliveries(100)");
+      const persisted = await admin.query<{ status: string }>(
+        "SELECT status FROM public.rinovyx_delivery_deadline_extension_requests WHERE tenant_id = $1 AND order_id = $2::uuid",
+        [tenantId, orderId]
+      );
+      expect(persisted.rows[0]?.status).toBe("expired");
+    } finally {
+      if (buyerOpen) await buyer.query("ROLLBACK").catch(() => undefined);
+      if (acceptancePromise) await acceptancePromise.catch(() => undefined);
+      buyer.release();
+      extension.release();
+    }
+  }, 30_000);
+
+
 });

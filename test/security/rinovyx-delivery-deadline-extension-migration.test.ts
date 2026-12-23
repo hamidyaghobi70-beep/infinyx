@@ -5,6 +5,10 @@ const migration = readFileSync(
   "migrations/150_rinovyx_mutual_delivery_deadline_extensions.cjs",
   "utf8"
 );
+const lockOrderMigration = readFileSync(
+  "migrations/151_rinovyx_deadline_extension_lock_order.cjs",
+  "utf8"
+);
 
 describe("RINOVYX mutually accepted seller delivery deadline extensions", () => {
   it("stores seller requests and buyer acceptance as distinct immutable evidence", () => {
@@ -67,5 +71,28 @@ describe("RINOVYX mutually accepted seller delivery deadline extensions", () => 
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_accept_seller_delivery_deadline_extension");
     expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_accept_seller_delivery_deadline_extension");
     expect(migration).toContain("forward-only");
+  });
+
+  it("uses the buyer-response lock order (order before token) to avoid a deadlock", () => {
+    const functionStart = lockOrderMigration.indexOf(
+      "CREATE OR REPLACE FUNCTION public.rinovyx_accept_seller_delivery_deadline_extension"
+    );
+    const functionEnd = lockOrderMigration.indexOf(
+      "REVOKE ALL ON FUNCTION public.rinovyx_accept_seller_delivery_deadline_extension",
+      functionStart
+    );
+    expect(functionStart).toBeGreaterThanOrEqual(0);
+    expect(functionEnd).toBeGreaterThan(functionStart);
+    const body = lockOrderMigration.slice(functionStart, functionEnd);
+    const initialTokenRead = body.indexOf("FROM public.rinovyx_public_order_receipt_confirmations");
+    const orderLock = body.indexOf("FROM public.orders", initialTokenRead);
+    const tokenLock = body.indexOf("FOR UPDATE", body.indexOf("FROM public.rinovyx_public_order_receipt_confirmations", initialTokenRead + 1));
+    expect(initialTokenRead).toBeGreaterThanOrEqual(0);
+    expect(orderLock).toBeGreaterThan(initialTokenRead);
+    expect(tokenLock).toBeGreaterThan(orderLock);
+    expect(body.slice(initialTokenRead, orderLock)).not.toContain("FOR UPDATE");
+    expect(body.slice(orderLock, tokenLock)).toContain("FOR UPDATE");
+    expect(body).toContain("token_row.confirmed_at IS NOT NULL");
+    expect(body).toContain("token_row.expires_at <= now_at");
   });
 });
