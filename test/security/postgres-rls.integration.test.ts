@@ -195,7 +195,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       accessKeyId: process.env.RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID,
       secretAccessKey: process.env.RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY,
       region: process.env.RINOVYX_OBJECT_STORAGE_REGION,
-      privateBucketConfirmed: process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED
+      privateBucketConfirmed: process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED,
+      imageSecurityPipelineConfirmed: process.env.RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED
     };
     const storageEnvironment = {
       RINOVYX_OBJECT_STORAGE_ENDPOINT: "https://storage.example.test",
@@ -203,7 +204,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID: "integration-access",
       RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY: "integration-secret",
       RINOVYX_OBJECT_STORAGE_REGION: "eu-central-1",
-      RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED: "true"
+      RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED: "true",
+      RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED: "true"
     };
 
     await adminPool.query(
@@ -392,7 +394,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
           accessKeyId: "RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID",
           secretAccessKey: "RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY",
           region: "RINOVYX_OBJECT_STORAGE_REGION",
-          privateBucketConfirmed: "RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED"
+          privateBucketConfirmed: "RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED",
+          imageSecurityPipelineConfirmed: "RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED"
         } as const)[key as keyof typeof previousEnvironment];
         if (value === undefined) delete process.env[environmentKey];
         else process.env[environmentKey] = value;
