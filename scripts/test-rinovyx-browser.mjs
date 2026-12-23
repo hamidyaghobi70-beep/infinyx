@@ -1073,7 +1073,7 @@ try {
     assert.equal(await page.locator("#seller-profile-form").count(), 1);
     assert.equal(await page.locator("#seller-members-list").count(), 1);
     assert.ok(await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).getByRole("link", { name: /محصولات/ }).count());
-    assert.ok(await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).getByRole("link", { name: /تنظیمات حساب/ }).count());
+    assert.ok(await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).getByRole("link", { name: /حساب من/ }).count());
     await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).getByRole("link", { name: /محصولات/ }).click();
     await page.waitForURL("**/#product-workflow");
     assert.equal(await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).locator('a[href="#product-workflow"]').getAttribute("aria-current"), "location");
