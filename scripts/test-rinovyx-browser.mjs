@@ -1149,7 +1149,7 @@ try {
       "workspace bootstrap and the independent settings client each obtain their own session token");
     await page.locator("#seller-profile-form [name=name]").fill("تلاش دوم");
     await page.locator("#seller-profile-form button[type=submit]").click();
-    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه با موفقیت ذخیره شد.").waitFor();
+    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاهت ذخیره شد.").waitFor();
     assert.equal(apiState.sessionRequests, 3,
       "the next write must fetch a fresh CSRF token after a 401 response");
     assert.equal(apiState.storeProfileUpdates.length, 1);
