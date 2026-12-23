@@ -19,6 +19,13 @@ describe("RINOVYX platform finance manual deposit review UI", () => {
     expect(page).toContain('api("/deposit-declarations/"+encodeURIComponent(id)+"/reject","POST",{reason})');
   });
 
+  it("does not render the retired seller-paid commission and remittance queue", () => {
+    expect(page).not.toContain('id="queue-title"');
+    expect(page).not.toContain("/payment-submissions");
+    expect(page).not.toContain("loadQueue();");
+    expect(page).not.toContain("صف درخواست‌های در انتظار بررسی");
+  });
+
   it("warns that a buyer declaration or receipt is not payment proof", () => {
     expect(page).toContain("رسید یا شماره پیگیری به‌تنهایی تأیید پرداخت نیست");
     expect(page).toContain("تطبیق واریز واقعی در حساب مقصد");
