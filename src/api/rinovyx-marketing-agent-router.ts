@@ -730,7 +730,9 @@ export function createRinovyxMarketingAgentRouter(
           resourceType: "rinovyx.rina.prospect_preferences",
           resourceId: principal.userId
         }, transaction);
-        return rows[0];
+        const saved = rows[0];
+        if (!saved) throw new Error("Rina prospect preferences were not persisted.");
+        return saved;
       }
     }).then(preferences => response.status(200).json({
       saved: true,
