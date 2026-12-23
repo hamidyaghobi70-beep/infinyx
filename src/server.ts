@@ -6,7 +6,6 @@ import { createRinovyxOrderReadCapability } from "./core/rinovyx-order-read-capa
 import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fulfillment-capability.js";
 import { createRinovyxDeliveryDeadlineWorkerModule } from "./core/rinovyx-delivery-deadline-worker.js";
-import { createRinovyxFinancialSettlementWorkerModule } from "./core/rinovyx-financial-settlement-worker.js";
 import { createRinovyxRefundEvidenceCleanupWorkerModule } from "./core/rinovyx-refund-evidence-cleanup-worker.js";
 import { isRinovyxRefundEvidenceStorageConfigured } from "./storage/rinovyx-refund-evidence-storage.js";
 import { createRinovyxOrderInventoryCapability } from "./core/rinovyx-order-inventory-capability.js";
@@ -154,7 +153,6 @@ try {
       }),
       ...(financialWorkerPool
         ? [
-            createRinovyxFinancialSettlementWorkerModule(financialWorkerPool, logger),
             ...(isRinovyxRefundEvidenceStorageConfigured()
               ? [createRinovyxRefundEvidenceCleanupWorkerModule(financialWorkerPool, logger)]
               : [])
