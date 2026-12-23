@@ -135,6 +135,13 @@ export function verifyRinovyxPhoneOtpCode(input: {
     return false;
   }
 
+  const expectedPhoneFingerprint = createHmac("sha256", input.secrets.phoneFingerprintHmacKey)
+    .update(input.challenge.phoneE164, "utf8")
+    .digest();
+  const actualPhoneFingerprint = Buffer.from(input.challenge.phoneFingerprint, "hex");
+  if (actualPhoneFingerprint.length !== expectedPhoneFingerprint.length ||
+      !timingSafeEqual(expectedPhoneFingerprint, actualPhoneFingerprint)) return false;
+
   const expected = digestCode({
     code: input.code,
     eventId: input.challenge.eventId,
