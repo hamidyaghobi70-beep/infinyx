@@ -23,8 +23,8 @@ The integration branch is the current working candidate, not an approved product
 When documents conflict, use this order:
 
 1. [Canonical decision register and engineering audit](audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md), including its dated founder overrides — current founder decisions and known implementation gaps.
-2. [Founder-approved current V1 model](product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md) — use only where it does not conflict with the newer dated overrides in the canonical register.
-3. [Buyer deposit and commission reconciliation contract](architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md) — financial state machine and engineering contract, subject to the latest founder decisions.
+2. [Buyer deposit and commission reconciliation contract](architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md) — current financial state machine and engineering contract.
+3. [Founder-approved current V1 model](product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md) — consolidated product scope, with all superseded financial timing removed.
 4. [Master requirements and decisions](rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md) — consolidated requirements register; check its status labels and dated overrides.
 5. Domain-specific contracts under `docs/finance`, `docs/legal`, `docs/integration`, `docs/security`, and `docs/architecture`.
 6. This handoff and README are navigation aids; they do not override the decision records above.
@@ -48,8 +48,8 @@ Documents explicitly marked historical, draft, superseded, or deferred are not c
 - Flat commission: exactly 7% (700 basis points) across all categories; no category-specific rate.
 - Buyer deposit: 7% of eligible merchandise subtotal, paid manually to the designated RINOVYX collection account.
 - A transfer declaration or buyer-uploaded receipt is not proof of receipt. V1 uses manual review and an audited approval/rejection decision by an authorized admin; do not add a bank API, bank feed, PSP or automatic payment verification.
-- The deposit remains a refundable liability until the order meets the approved successful-completion condition. It is not operating cash before then.
-- On successful completion, that same 7% deposit settles the seller's 7% commission. Do not charge a second 7%.
+- Immediately after actual receipt is confirmed by authorized manual review and `deposit_verified` is committed, the full 7% is recognized as RINOVYX platform revenue.
+- A valid refund of the platform 7% is a separate authorized and auditable revenue reversal linked to the original journal; delivery and the two-hour buyer response window do not defer recognition.
 - The remaining 93% is paid directly by buyer to seller and does not pass through RINOVYX.
 - The seller has up to 72 hours after server-verified deposit confirmation and order visibility to deliver. Any extension requires recorded agreement by both buyer and seller; the dual-consent workflow is implemented in migration 150 and the seller/buyer panels in PR #365, pending final exact-head CI and private-staging acceptance.
 - Seller delivery notice alone is not proof of successful delivery. The separate two-hour buyer confirmation/objection window starts after a valid seller delivery notice and does not replace or shorten the 72-hour fulfilment period or applicable consumer rights.
