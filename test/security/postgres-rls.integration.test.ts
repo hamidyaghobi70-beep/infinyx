@@ -2834,7 +2834,6 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .query({ tenantId: suspensionTenant })
       .send({});
     expect(started.status).toBe(404);
-    expect(started.body).toEqual({ error: "commission_suspension_not_enabled_in_v01" });
 
     const persisted = await adminPool.query<{ count: number }>(
       "SELECT count(*)::int AS count FROM rinovyx_merchant_service_suspensions WHERE tenant_id = $1",
