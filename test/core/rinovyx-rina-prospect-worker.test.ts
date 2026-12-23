@@ -1,0 +1,122 @@
+import { describe, expect, it, vi } from "vitest";
+import { createRinovyxRinaProspectWorkerModule } from "../../src/core/rinovyx-rina-prospect-worker.js";
+import type { RinovyxRinaLeadSignal } from "../../src/core/rinovyx-rina-lead-scoring.js";
+
+const sellers = [
+  { tenantId: "tenant-a", subjectId: "11111111-1111-4111-8111-111111111111", query: "کیف چرمی", category: "apparel_bags_shoes" },
+  { tenantId: "tenant-b", subjectId: "22222222-2222-4222-8222-222222222222", query: "کفش", category: "apparel_bags_shoes" }
+];
+
+const signal: RinovyxRinaLeadSignal = {
+  source: "web",
+  publicUrl: "https://example.org/public/buying-request",
+  observedAt: new Date().toISOString(),
+  categoryMatch: "exact",
+  intent: "looking_to_buy",
+  sellerCanFulfil: true,
+  sourceAllowsBusinessUse: true,
+  explicitBusinessContactInvitation: true
+};
+
+function logger() {
+  return { info: vi.fn(), error: vi.fn() };
+}
+
+describe("Rina prospect worker module", () => {
+  it("isolates each seller queue scope and persists only approved-source candidates", async () => {
+    const scopes: Array<{ tenantId: string; subjectId: string }> = [];
+    const ingested: Array<{ scope: { tenantId: string; subjectId: string }; signals: readonly RinovyxRinaLeadSignal[] }> = [];
+    const log = logger();
+    const module = createRinovyxRinaProspectWorkerModule({
+      listEligibleSellers: async limit => sellers.slice(0, limit),
+      getApprovedAdapters: async scope => [{
+        source: "web",
+        enabled: true,
+        authorization: { businessUseApproved: true, approvalReference: "provider-approval-2026-001" },
+        supportedModes: ["related_pages", "buyer_intent"],
+        maxResults: 5,
+        discover: async () => [signal]
+      }],
+      queueForSeller: scope => {
+        scopes.push(scope);
+        return {
+          ingest: async (actualScope, signals) => {
+            ingested.push({ scope: actualScope, signals });
+            return { inserted: signals.length, refreshed: 0 };
+          }
+        };
+      }
+    }, log, { intervalMs: 60_000, batchSize: 10, concurrency: 2 });
+
+    await module.initialize?.({} as never);
+    await module.start?.({} as never);
+    await module.stop?.({} as never);
+
+    expect(scopes).toHaveLength(2);
+    expect(new Set(scopes.map(scope => scope.tenantId))).toEqual(new Set(["tenant-a", "tenant-b"]));
+    expect(ingested).toHaveLength(2);
+    expect(ingested.map(item => item.scope.tenantId).sort()).toEqual(["tenant-a", "tenant-b"]);
+    expect(ingested.every(item => item.signals.length === 1)).toBe(true);
+    expect(log.error).not.toHaveBeenCalled();
+  });
+
+  it("does not invent leads or persist when there are no approved connectors", async () => {
+    const ingest = vi.fn();
+    const log = logger();
+    const module = createRinovyxRinaProspectWorkerModule({
+      listEligibleSellers: async () => sellers.slice(0, 1),
+      getApprovedAdapters: async () => [],
+      queueForSeller: () => ({ ingest })
+    }, log, { intervalMs: 60_000 });
+
+    await module.start?.({} as never);
+    await module.stop?.({} as never);
+
+    expect(ingest).not.toHaveBeenCalled();
+    expect(log.error).not.toHaveBeenCalled();
+  });
+
+  it("contains seller-specific failures and continues processing other tenants", async () => {
+    const visited: string[] = [];
+    const log = logger();
+    const module = createRinovyxRinaProspectWorkerModule({
+      listEligibleSellers: async () => sellers,
+      getApprovedAdapters: async scope => {
+        if (scope.tenantId === "tenant-a") throw new Error("provider unavailable");
+        return [];
+      },
+      queueForSeller: scope => {
+        visited.push(scope.tenantId);
+        return { ingest: vi.fn() };
+      }
+    }, log, { intervalMs: 60_000, concurrency: 1 });
+
+    await module.start?.({} as never);
+    await module.stop?.({} as never);
+
+    expect(visited).toEqual(["tenant-b"]);
+    expect(log.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects malformed or oversized seller targets before connector access", async () => {
+    const getAdapters = vi.fn();
+    const module = createRinovyxRinaProspectWorkerModule({
+      listEligibleSellers: async () => [{ ...sellers[0]!, subjectId: "not-a-uuid" }],
+      getApprovedAdapters: getAdapters,
+      queueForSeller: () => ({ ingest: vi.fn() })
+    }, logger());
+
+    await module.start?.({} as never);
+    await module.stop?.({} as never);
+
+    expect(getAdapters).not.toHaveBeenCalled();
+  });
+
+  it("rejects unsafe scheduling and concurrency bounds", () => {
+    expect(() => createRinovyxRinaProspectWorkerModule({
+      listEligibleSellers: async () => [],
+      getApprovedAdapters: async () => [],
+      queueForSeller: () => ({ ingest: vi.fn() })
+    }, logger(), { concurrency: 99 })).toThrow(/concurrency/);
+  });
+});
