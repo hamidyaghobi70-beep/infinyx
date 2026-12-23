@@ -77,7 +77,7 @@ exports.up = pgm => pgm.sql(`
     IF requested_tenant_id IS NULL OR requested_user_id IS NULL OR requested_event_id IS NULL
        OR current_setting('app.tenant_id',true) IS DISTINCT FROM requested_tenant_id
        OR current_setting('app.user_id',true) IS DISTINCT FROM requested_user_id::text
-       OR requested_delivery_status NOT IN ('accepted','rejected','unknown')
+       OR requested_delivery_status IS NULL OR requested_delivery_status NOT IN ('accepted','rejected','unknown')
        OR (requested_provider_message_ref IS NOT NULL AND requested_provider_message_ref !~ '^[A-Za-z0-9._:-]{1,128}$')
        OR NOT EXISTS (SELECT 1 FROM public.tenant_memberships membership
          WHERE membership.tenant_id=requested_tenant_id AND membership.internal_user_id=requested_user_id
@@ -119,7 +119,10 @@ exports.up = pgm => pgm.sql(`
       FROM public.rinovyx_phone_otp_challenges
      WHERE event_id=requested_event_id AND tenant_id=requested_tenant_id AND user_id=requested_user_id
      FOR UPDATE;
-    IF NOT FOUND OR challenge_row.verified_at IS NOT NULL OR challenge_row.consumed_at IS NOT NULL
+    IF NOT FOUND THEN
+      RETURN jsonb_build_object('verified',false);
+    END IF;
+    IF challenge_row.verified_at IS NOT NULL OR challenge_row.consumed_at IS NOT NULL
        OR challenge_row.superseded_at IS NOT NULL OR challenge_row.delivery_status='rejected'
        OR challenge_row.verification_attempts >= 5 OR challenge_row.expires_at <= clock_timestamp() THEN
       RETURN jsonb_build_object('verified',false);
