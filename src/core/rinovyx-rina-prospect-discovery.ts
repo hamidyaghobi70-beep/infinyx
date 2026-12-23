@@ -60,6 +60,7 @@ export async function discoverRinovyxRinaProspects(input: {
   readonly adapters: readonly RinovyxRinaProspectAdapter[];
   readonly query: string;
   readonly category: string;
+  readonly modes?: readonly RinovyxRinaProspectMode[];
   readonly limitPerSource?: number;
   readonly timeoutMs?: number;
   readonly now?: Date;
@@ -77,12 +78,17 @@ export async function discoverRinovyxRinaProspects(input: {
   const approved = input.adapters.filter((adapter): adapter is RinovyxRinaProspectAdapter =>
     hasApprovedConnector(adapter, now));
   const unique = [...new Map(approved.map(adapter => [adapter.source, adapter])).values()];
+  const requestedModes = input.modes ?? MODES;
+  if (!Array.isArray(requestedModes) || requestedModes.length < 1 || requestedModes.length > MODES.length ||
+      requestedModes.some(mode => !MODES.includes(mode)) || new Set(requestedModes).size !== requestedModes.length) {
+    throw new TypeError("The requested prospect discovery modes are invalid.");
+  }
   const requestedLimit = Number.isSafeInteger(input.limitPerSource)
     ? Math.max(1, Math.min(25, input.limitPerSource!)) : 10;
   const timeoutMs = Number.isSafeInteger(input.timeoutMs)
     ? Math.max(250, Math.min(15_000, input.timeoutMs!)) : 5_000;
 
-  return Promise.all(MODES.map(async mode => {
+  return Promise.all(requestedModes.map(async mode => {
     const supporting = unique.filter(adapter => adapter.supportedModes.includes(mode));
     if (supporting.length === 0) return Object.freeze({
       mode, status: "no_sources" as const, sourcesQueried: 0,
