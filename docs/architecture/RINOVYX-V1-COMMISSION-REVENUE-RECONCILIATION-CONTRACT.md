@@ -1,21 +1,21 @@
-# RINOVYX V1 — Buyer Deposit Bank Reconciliation and Commission Settlement Contract
+# RINOVYX V1 — Buyer Platform Deposit Reconciliation and Revenue Recognition Contract
 
 **Revision:** 0.3.0  
 **Status:** CURRENT V1 ENGINEERING CONTRACT — DESIGN / PARTIAL IMPLEMENTATION; LIVE BANK FEED, REFUND EXECUTION AND FULL DELIVERY-DISPUTE WORKFLOW NOT IMPLEMENTED  
-**Decision date:** 2026-12-20
+**Decision date:** 2026-12-23
 
 > **CURRENT V1 AUTHORITY — 2026-12-23.** Upon actual receipt of the buyer-paid 7%, confirmed by authorized RINOVYX manual review and immutable `deposit_verified`, the entire 7% is immediately recognized as RINOVYX platform revenue. It is not seller money, is not held pending delivery, and is not contingent on the two-hour response window. The seller receives the remaining 93% directly from the buyer; it is outside RINOVYX custody, revenue, expenses and refund operations. Delivery and the two-hour buyer response/objection window govern operational order status and case handling only. Any valid platform-share refund is a separately authorized, auditable revenue reversal linked to the original journal. This current authority supersedes every deferred-recognition, escrow, customer-fund-liability-until-delivery or seller-commission-settlement description in older drafts.
 
 ## 1. Approved money-flow boundary
 
-This contract supersedes the earlier seller-remitted commission model. RINOVYX V1 uses one buyer deposit to settle the seller's one 7% commission:
+This contract supersedes the earlier seller-remitted commission model. RINOVYX V1 uses one buyer-paid 7% platform deposit that becomes RINOVYX revenue immediately after verified receipt:
 
 - Every seller, product, all current categories and every category added in the future use exactly **7% (700 basis points)**. The database defaults new category-rate rows to 700 bps and rejects any new non-700 rate; order-item snapshots must match the immutable policy row.
 - Commission eligibility uses a **30-day** window from a valid, auditable RINOVYX attribution event. A view or impression alone is not proof of purchase and cannot independently trigger commission attribution. The event identity and timestamp must be recorded server-side; this does not restore the superseded campaign-only rule or create category-specific rates.
 - The buyer deposit is **7% of the merchandise subtotal**. Separately stated shipping and tax are excluded.
 - The buyer pays that deposit to the designated RINOVYX account. The buyer-facing label is "order deposit"; it is not a separate buyer fee.
 - The remaining merchandise amount is paid by the buyer directly to the seller. RINOVYX does not receive or transfer that remainder.
-- Upon actual receipt confirmed by authorized manual review and committed `deposit_verified`, the full 7% is immediately recognized as RINOVYX platform revenue. The seller pays no second commission.
+- Upon actual receipt confirmed by authorized manual review and committed `deposit_verified`, the full 7% is immediately recognized as RINOVYX platform revenue. The seller is not the payee or debtor for this 7% and pays no second commission.
 - A legally/contractually valid refund of the platform 7% is a separately authorized and auditable revenue reversal linked to the original journal; it is not a pre-recognition customer-liability release.
 - The seller-direct 93% is never held, settled, refunded or accounted for by RINOVYX.
 
