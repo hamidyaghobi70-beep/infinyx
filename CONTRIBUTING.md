@@ -59,6 +59,6 @@ A green CI run is not authorization. Do not merge, release, deploy, run producti
 - Rina is the only active V1 assistant.
 - Flat 7% commission across the eight approved top-level categories.
 - Buyer deposit is 7%, manually reviewed; no PSP, bank API/feed, automated payout, or automated refund transfer in V1.
-- Seller delivery deadline is up to 72 hours after verified deposit confirmation/order visibility; any extension requires recorded agreement by both parties.
+- Delivery time, method, place and cost are agreed directly by the seller and buyer. RINOVYX imposes no platform deadline, extension process or automatic seller-delay penalty. The two-hour buyer confirmation/objection window begins only after a valid seller delivery notice and is operational only.
 - The separate buyer confirmation/objection window is two hours after valid seller delivery notice.
 - Read the canonical handoff and decision register before implementing any behavior in these areas.
