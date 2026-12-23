@@ -103,7 +103,7 @@ The integrated candidate contains migrations 084, 132–133 and 160, the public 
 
 API coverage now exercises proof issuance, cookie attributes, repeat-landing continuity, digest-only handoff, and order submission without a fresh short proof. Migration 160 has dedicated security-contract tests; PostgreSQL historical-upgrade and RLS suites are running on the current head and must pass before this change is considered accepted. Referral commissions/rewards remain outside V1. Unknown provenance neither grants nor blocks order-scoped contact after the separate authoritative deposit-approval gate; attribution itself never grants contact access.
 
-On parent candidate `5ccd9f31442fe5437277574210a5cd641e15ee37`, Browser E2E, PostgreSQL RLS integration, and historical migration upgrade completed successfully; macOS Node 24 jobs remained queued and the external Cloudflare Workers Builds check failed. Recheck exact-head evidence after this documentation commit. No production migration, merge, or deployment has been run.
+On current candidate `7af3d615213dcb6f4fb2d0c2b908926c987f7418`, the CI, PostgreSQL historical migration upgrade, PostgreSQL RLS integration, and browser E2E workflows have been queued or are running. Their exact-head results must be checked before acceptance. No production migration, merge, or deployment has been run.
 
 ## 9. Explicit non-goals
 
