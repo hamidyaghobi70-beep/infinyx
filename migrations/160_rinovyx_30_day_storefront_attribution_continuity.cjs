@@ -253,7 +253,7 @@ exports.up = pgm => pgm.sql(`
   COMMENT ON FUNCTION public.rinovyx_apply_storefront_attribution_before_order_snapshot()
     IS 'Consumes a 30-minute single-use seller-social proof when present; otherwise uses the latest server-recorded tenant-bound seller-social landing touch within 30 days. Missing or unavailable evidence leaves provenance unknown; contact disclosure remains independently gated.';
 
-  CREATE FUNCTION public.rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity(
+  CREATE FUNCTION public.rinovyx_submit_storefront_order_intent_with_attribution(
     requested_slug text,
     buyer_name text,
     buyer_email text,
@@ -299,14 +299,14 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  REVOKE ALL ON FUNCTION public.rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity(
+  REVOKE ALL ON FUNCTION public.rinovyx_submit_storefront_order_intent_with_attribution(
     text, text, text, text, text, text, text, jsonb, text, text, text, boolean, text, text
   ) FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION public.rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity(
+  GRANT EXECUTE ON FUNCTION public.rinovyx_submit_storefront_order_intent_with_attribution(
     text, text, text, text, text, text, text, jsonb, text, text, text, boolean, text, text
   ) TO infinyx_app;
 
-  COMMENT ON FUNCTION public.rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity(
+  COMMENT ON FUNCTION public.rinovyx_submit_storefront_order_intent_with_attribution(
     text, text, text, text, text, text, text, jsonb, text, text, text, boolean, text, text
   ) IS 'Sets the opaque visitor digest for a tenant-bound 30-day attribution lookup, then delegates order creation and optional 30-minute proof consumption to the existing encrypted order writer.';
 `);
