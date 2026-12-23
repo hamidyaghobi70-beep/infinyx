@@ -65,7 +65,8 @@ describe("RINOVYX seller phone OTP persistence migration 152", () => {
 
   it("prevents the application role from reading OTP digests or directly mutating challenges", () => {
     const sql = mutationSqlText();
-    expect(sql).toContain("REVOKE UPDATE,SELECT ON public.rinovyx_phone_otp_challenges FROM infinyx_app");
+    expect(sql).toContain("REVOKE UPDATE,SELECT,INSERT ON public.rinovyx_phone_otp_challenges FROM infinyx_app");
+    expect(sql).toContain("GRANT INSERT (event_id,tenant_id,user_id,phone_fingerprint,purpose,code_digest,expires_at)");
     expect(sql).toContain("GRANT SELECT (event_id,tenant_id,user_id,phone_fingerprint,purpose,delivery_status");
     expect(sql).toContain("REVOKE ALL ON FUNCTION public.rinovyx_verify_phone_otp_challenge");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_verify_phone_otp_challenge");
