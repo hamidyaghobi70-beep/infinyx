@@ -15,7 +15,7 @@ import { runAuthorizedTenantOperation } from "../security/authorized-tenant-oper
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-const CONTROL = /[\\u0000-\\u001f\\u007f-\\u009f]/u;
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
 
 function tenantIdFrom(request: Request, response: Response): string | null {
   const value = request.query.tenantId;
