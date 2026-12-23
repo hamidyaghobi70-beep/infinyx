@@ -476,15 +476,17 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     });
   });
 
-  it("keeps deferred Rina prospect review routes unavailable in V1", async () => {
+  it("lists tenant-scoped Rina prospects and rejects review of an unknown lead", async () => {
     const listed = await request(app).get("/marketing/agent/leads").query({ tenantId });
-    expect(listed.status).toBe(404);
+    expect(listed.status, JSON.stringify(listed.body)).toBe(200);
+    expect(listed.body).toEqual({ leads: [], count: 0 });
 
     const reviewed = await request(app)
       .post(`/marketing/agent/leads/${randomUUID()}/review`)
       .query({ tenantId })
       .send({ decision: "approved" });
     expect(reviewed.status).toBe(404);
+    expect(reviewed.body).toEqual({ error: "lead_not_found" });
   });
 
 });
