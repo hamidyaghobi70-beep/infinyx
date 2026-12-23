@@ -243,7 +243,7 @@ describe("HTTP foundation", () => {
     expect(icon.headers["content-type"]).toContain("image/svg+xml");
     expect(icon.headers["cache-control"]).toBe("no-store");
     expect(icon.body.toString("utf8")).toContain("#24106c");
-    expect(icon.body.toString("utf8")).toContain("#12d9ff");
+    expect(icon.body.toString("utf8")).toContain("#dce4ff");
     expect(touchIcon.status).toBe(200);
     expect(touchIcon.headers["content-type"]).toContain("image/png");
     expect(touchIcon.headers["cache-control"]).toBe("no-store");
