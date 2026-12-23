@@ -23,7 +23,11 @@ describe("Rina dual-track prospect pipeline", () => {
     const result = await runRinovyxRinaProspectPipeline({
       tenantId: "tenant-1", subjectId: "user-1", query: "کیف چرمی",
       category: "apparel_bags_shoes",
-      adapters: [{ source: "instagram", enabled: true, discover }],
+      adapters: [{
+        source: "instagram", enabled: true,
+        authorization: { businessUseApproved: true, approvalReference: "META-REVIEW-001" },
+        supportedModes: ["related_pages", "buyer_intent"], maxResults: 10, discover
+      }],
       queue: { ingest },
       now: new Date("2026-12-23T11:00:00.000Z")
     });
