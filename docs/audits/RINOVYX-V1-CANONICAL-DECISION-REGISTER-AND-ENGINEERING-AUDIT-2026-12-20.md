@@ -271,3 +271,10 @@ Engineering consequence/status: the TypeScript ledger reducer and unit tests hav
 ### پرداخت V1
 - V1 از اظهار پرداخت و بازبینی دستی مجاز دریافت بیعانه استفاده می‌کند. درگاه، PSP، API یا feed بانکی، تأیید خودکار و جابه‌جایی خودکار وجه در دامنه V1 نیستند.
 - هیچ پرداخت واقعی، refund واقعی، migration روی دیتابیس زنده، merge، release یا deployment بدون تکمیل گیت‌ها و مجوز صریح بنیان‌گذار انجام نمی‌شود.
+
+
+## 16. Seller onboarding acceptance gate — audited 2026-12-23
+
+The seller onboarding foundation is not yet a complete, releasable workflow. Phone OTP primitives, tenant-bound persistence, append-only evidence, RLS, rate limiting and authenticated API composition exist. The SMS provider and dedicated OTP secrets remain host-injected configuration and have not been proven live. The deposit acceptance database model requires both a recent single-use phone OTP proof and an identity-verification reference, but the repository still lacks a complete seller-facing contract publication/acceptance flow and an identity-verification adapter. The seller terms document remains a legal/accounting draft.
+
+Do not mark seller onboarding, identity verification or SMS delivery complete based only on the database schema and OTP foundation. Close the exact approval, policy-version publication, acceptance UI/API, real provider staging test, identity evidence and end-to-end test sequence in `docs/audits/RINOVYX-V1-SELLER-ONBOARDING-ACCEPTANCE-GAP-2026-12-23.md`. This gate does not authorize paid provider activation, production migration, merge, deployment or live-money operations.
