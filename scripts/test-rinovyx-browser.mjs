@@ -1197,7 +1197,7 @@ try {
     assert.equal(await page.locator("#seller-receiving-details-form button[type=submit]").isDisabled(), true);
     assert.equal(await page.locator("#seller-members-list .seller-member-row").count(), 2);
     assert.equal(await page.locator("#seller-members-list button").count(), 0);
-    assert.match(await page.locator("#seller-members-status").textContent(), /فقط برای مشاهده/u);
+    assert.match(await page.locator("#seller-members-status").textContent(), /فهرست اعضا رو ببینی/u);
     await test.context.close();
   }
 
