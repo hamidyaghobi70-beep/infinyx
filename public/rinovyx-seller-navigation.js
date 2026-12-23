@@ -7,7 +7,7 @@
   if (!sidebar || !nav || !brand || nav.dataset.enhanced === "true") return;
   nav.dataset.enhanced = "true";
   nav.id = "seller-primary-nav";
-  nav.setAttribute("aria-label", "مسیرهای پنل فروشندگان");
+  nav.setAttribute("aria-label", "بخش‌های فروشگاهت");
 
   const main = document.querySelector("main");
   let detectedTimezone = "UTC";
@@ -22,13 +22,13 @@
     section.id = "seller-account-settings";
     section.setAttribute("aria-labelledby", "seller-account-settings-title");
     const header = create("div", "section-head");
-    const heading = create("h2", "", "تنظیمات حساب و دسترسی");
+    const heading = create("h2", "", "حساب و تنظیمات");
     heading.id = "seller-account-settings-title";
-    header.append(heading, create("span", "", "اطلاعات فروشگاه و اعضای مجاز"));
+    header.append(heading, create("span", "", "اطلاعات فروشگاه و اعضا"));
     const grid = create("div", "seller-settings-grid");
     const profilePanel = create("article", "panel");
-    profilePanel.append(create("h3", "", "اطلاعات عمومی فروشگاه"));
-    profilePanel.append(create("p", "panel-sub", "اطلاعات تماس عمومی فقط برای نمایش تجاری فروشگاه است. اطلاعات محرمانه خریداران در این بخش قرار نمی‌گیرد."));
+    profilePanel.append(create("h3", "", "اطلاعات فروشگاهت"));
+    profilePanel.append(create("p", "panel-sub", "این اطلاعات برای معرفی فروشگاهته. اطلاعات خصوصی خریدار اینجا نمایش داده نمی‌شه."));
     const profileForm = create("form", "mvp-form");
     profileForm.id = "seller-profile-form";
     const field = (labelText, name, type, maxLength, placeholder) => {
@@ -46,14 +46,14 @@
     };
     profileForm.append(
       field("نام فروشگاه", "name", "text", 160),
-      field("معرفی کوتاه کسب‌وکار", "businessDescription", "textarea", 500),
+      field("چند خط درباره فروشگاهت", "businessDescription", "textarea", 500),
       field("ایمیل عمومی", "publicBusinessEmail", "email", 254),
       field("تلفن عمومی", "publicBusinessPhone", "tel", 32),
       field("وب‌سایت", "websiteUrl", "url", 2048, "https://example.com"),
-      field("کد ارز فروشگاه (ثابت)", "currencyCode", "text", 3, "IRR")
+      field("واحد پول فروشگاه", "currencyCode", "text", 3, "IRR")
     );
     profileForm.elements.namedItem("currencyCode").readOnly = true;
-    const timezoneLabel = create("label", "", "منطقه زمانی");
+    const timezoneLabel = create("label", "", "ساعت محلی فروشگاه");
     const timezone = create("select");
     timezone.name = "timezone";
     for (const [value, label] of [["UTC","UTC"],["Asia/Tehran","تهران"],["Europe/Berlin","برلین"],["Europe/London","لندن"],["Europe/Istanbul","استانبول"],["Asia/Dubai","دبی"]]) {
@@ -79,22 +79,22 @@
     timezoneLabel.append(timezone);
     profileForm.append(timezoneLabel);
     const profileActions = create("div", "wide");
-    const save = create("button", "action-button", "ذخیره اطلاعات فروشگاه");
+    const save = create("button", "action-button", "ذخیره اطلاعات");
     save.type = "submit";
-    const profileStatus = create("p", "form-status", "برای بارگذاری اطلاعات، یک فروشگاه انتخاب کنید.");
+    const profileStatus = create("p", "form-status", "اول فروشگاهت رو انتخاب کن.");
     profileStatus.id = "seller-profile-status";
     profileStatus.setAttribute("role", "status");
     profileActions.append(save, profileStatus);
     profileForm.append(profileActions);
-    profilePanel.append(create("p", "mvp-hint", "کد ارز پس از ثبت کالا یا رویداد مالی ممکن است قفل شود؛ برای جلوگیری از تغییر ناخواسته، این مقدار فقط‌خواندنی است."));
+    profilePanel.append(create("p", "mvp-hint", "بعد از ثبت محصول یا سفارش، واحد پول دیگه قابل تغییر نیست."));
     profilePanel.append(profileForm);
 
     const membersPanel = create("article", "panel");
-    membersPanel.append(create("h3", "", "اعضای فضای کاری"));
-    membersPanel.append(create("p", "panel-sub", "نقش و وضعیت اعضا نمایش داده می‌شود. مدیریت فردی پس از فراهم‌شدن نام معتبر و قابل‌تشخیص هر عضو فعال خواهد شد."));
+    membersPanel.append(create("h3", "", "اعضای فروشگاه"));
+    membersPanel.append(create("p", "panel-sub", "اینجا می‌تونی اعضای فروشگاه و نقش هرکدوم رو ببینی."));
     const membersList = create("div", "seller-members-list");
     membersList.id = "seller-members-list";
-    membersList.append(create("div", "empty", "برای مشاهده اعضا، یک فروشگاه انتخاب کنید."));
+    membersList.append(create("div", "empty", "برای دیدن اعضا، اول فروشگاهت رو انتخاب کن."));
     const membersStatus = create("p", "form-status");
     membersStatus.id = "seller-members-status";
     membersStatus.setAttribute("role", "status");
@@ -107,7 +107,7 @@
 
     const settingsLink = create("a");
     settingsLink.href = "#seller-account-settings";
-    settingsLink.append(create("span", "nav-icon", "⚙"), document.createTextNode("تنظیمات حساب"));
+    settingsLink.append(create("span", "nav-icon", "⚙"), document.createTextNode("حساب من"));
     nav.append(settingsLink);
   }
 
@@ -115,21 +115,21 @@
   depositTermsSection.id = "seller-deposit-terms";
   depositTermsSection.setAttribute("aria-labelledby", "seller-deposit-terms-title");
   const depositTermsHead = create("div", "section-head");
-  const depositTermsTitle = create("h2", "", "شرایط بیعانه و سهم پلتفرم");
+  const depositTermsTitle = create("h2", "", "قرارداد و سهم رینوویکس");
   depositTermsTitle.id = "seller-deposit-terms-title";
-  depositTermsHead.append(depositTermsTitle, create("span", "", "بیعانه خرید و سهم ثابت پلتفرم ۷٪"));
+  depositTermsHead.append(depositTermsTitle, create("span", "", "سهم رینوویکس از هر خرید: ۷٪"));
   const depositTermsPanel = create("article", "panel seller-deposit-terms-panel");
-  const depositTermsIntro = create("p", "panel-sub", "رینوویکس پنل فروشندگی، ویترین و زیرساخت سفارش را بدون اشتراک ماهانه در اختیارت می‌گذارد. خریدار هنگام خرید ۷٪ مبلغ مبنای کالا را به رینوویکس می‌پردازد؛ پس از تأیید واقعی دریافت و ثبت `deposit_verified`، کل این مبلغ فوراً درآمد رینوویکس است. فروشنده ۹۳٪ باقیمانده را مستقیماً از خریدار می‌گیرد و بابت همان سفارش ۷٪ دوم نمی‌پردازد. تحویل و مهلت دو ساعته فقط برای وضعیت سفارش و رسیدگی به اعتراض است و زمان شناسایی درآمد را تغییر نمی‌دهد. متن زیر شرایط جاری همکاری است؛ پذیرش قرارداد مستقل پس از تکمیل احراز هویت و انتشار نسخه نهایی فعال می‌شود.");
-  const depositTermsStatus = create("p", "form-status", "برای مشاهده نسخه قرارداد، ابتدا یک فروشگاه انتخاب کنید.");
+  const depositTermsIntro = create("p", "panel-sub", "رینوویکس ابزار فروشگاه، ویترین، ثبت سفارش و معرفی محصول رو در اختیارت می‌ذاره. سهم رینوویکس ۷٪ مبلغ کالاست و ۹۳٪ باقی‌مونده رو مستقیم از خریدار می‌گیری. بعد از اینکه دریافت ۷٪ واقعاً تأیید و ثبت شد، این مبلغ درآمد رینوویکسه. رینوویکس قیمت، ارسال و توافق تو با مشتری رو مدیریت نمی‌کنه. متن پایین شرایط فعلی سهم رینوویکسه؛ قرارداد کامل همکاری جداگانه بررسی و نهایی می‌شه.");
+  const depositTermsStatus = create("p", "form-status", "برای دیدن شرایط، اول فروشگاهت رو انتخاب کن.");
   depositTermsStatus.id = "seller-deposit-terms-status";
   depositTermsStatus.setAttribute("role", "status");
   const depositTermsBody = create("pre", "seller-deposit-terms-body", "");
   depositTermsBody.id = "seller-deposit-terms-body";
   const depositTermsAcceptance = create("div", "seller-deposit-terms-acceptance");
-  const depositTermsButton = create("button", "action-button", "پذیرش الکترونیکی قرارداد");
+  const depositTermsButton = create("button", "action-button", "پذیرش قرارداد");
   depositTermsButton.type = "button";
   depositTermsButton.disabled = true;
-  const depositTermsGate = create("p", "mvp-hint", "پذیرش قرارداد مستقل پس از تکمیل احراز هویت معتبر، تأیید شماره همراه با OTP و انتشار نسخه حقوقی نهایی فعال می‌شود. مشاهده این پیش‌نویس به معنی پذیرش قرارداد نیست.");
+  const depositTermsGate = create("p", "mvp-hint", "فعلاً امضای قرارداد از اینجا فعال نیست. اول باید هویتت تأیید و متن نهایی از نظر حقوقی بررسی بشه. دیدن این پیش‌نویس به معنی قبول قرارداد نیست.");
   depositTermsAcceptance.append(depositTermsButton, depositTermsGate);
   depositTermsPanel.append(depositTermsIntro, depositTermsStatus, depositTermsBody, depositTermsAcceptance);
   depositTermsSection.append(depositTermsHead, depositTermsPanel);
@@ -144,15 +144,15 @@
   receivingSection.id = "seller-receiving-details";
   receivingSection.setAttribute("aria-labelledby", "seller-receiving-details-title");
   const receivingHead = create("div", "section-head");
-  const receivingTitle = create("h2", "", "روش دریافت باقی‌مانده مبلغ سفارش");
+  const receivingTitle = create("h2", "", "چطور پولت رو می‌گیری؟ ۹۳٪ باقی‌مونده");
   receivingTitle.id = "seller-receiving-details-title";
-  receivingHead.append(receivingTitle, create("span", "", "پرداخت مستقیم ۹۳٪ هنگام تحویل"));
+  receivingHead.append(receivingTitle, create("span", "", "۹۳٪ رو مستقیم از خریدار می‌گیری"));
   const receivingPanel = create("article", "panel");
   receivingPanel.append(create("p", "panel-sub",
-    "در نسخه اول، خریدار ۷٪ مبلغ مبنای کالا را به رینوویکس می‌پردازد و پس از تأیید واقعی دریافت، این مبلغ فوراً درآمد پلتفرم می‌شود. خریدار ۹۳٪ باقیمانده را مستقیماً به فروشنده می‌پردازد. این بخش فقط روش دریافت مستقیم فروشنده را ثبت می‌کند؛ کیف پول یا انتقال بانکی خودکار رینوویکس برای سهم فروشنده وجود ندارد."));
+    "خریدار ۹۳٪ باقی‌مونده رو مستقیم به خودت می‌ده. رینوویکس این پول رو دریافت یا نگهداری نمی‌کنه و به حسابت هم واریز نمی‌کنه. اینجا فقط می‌تونی چطور پولت رو می‌گیری؟ مستقیمت رو ثبت کنی."));
   const receivingSettingsForm = create("form", "mvp-form");
   receivingSettingsForm.id = "seller-receiving-details-form";
-  const methodLabel = create("label", "", "روش دریافت");
+  const methodLabel = create("label", "", "چطور پولت رو می‌گیری؟");
   const methodSelect = create("select");
   methodSelect.name = "method";
   for (const [value, label] of [
@@ -186,11 +186,11 @@
   ibanInput.maxLength = 32;
   ibanLabel.append(ibanInput);
   const receivingHint = create("p", "mvp-hint",
-    "اطلاعات بانکی به‌صورت رمزنگاری‌شده نگهداری می‌شود و در پنل فقط چهار رقم پایانی نمایش داده خواهد شد. برای تغییر اطلاعات بانکی باید مقدار جدید را دوباره وارد کنید.");
+    "اطلاعات بانکی‌ات رمزنگاری می‌شه. برای امنیت، فقط چهار رقم آخر رو می‌بینی؛ برای تغییرش باید شماره جدید رو کامل وارد کنی.");
   const receivingActions = create("div", "wide");
-  const receivingSave = create("button", "action-button", "ذخیره روش دریافت");
+  const receivingSave = create("button", "action-button", "ذخیره چطور پولت رو می‌گیری؟");
   receivingSave.type = "submit";
-  const receivingStatusNode = create("p", "form-status", "برای مشاهده وضعیت، ابتدا یک فروشگاه انتخاب کنید.");
+  const receivingStatusNode = create("p", "form-status", "برای دیدن وضعیت، اول فروشگاهت رو انتخاب کن.");
   receivingStatusNode.id = "seller-receiving-details-status";
   receivingStatusNode.setAttribute("role", "status");
   receivingActions.append(receivingSave, receivingStatusNode);
@@ -202,13 +202,13 @@
   else if (main) main.append(receivingSection);
   const receivingLink = create("a");
   receivingLink.href = "#seller-receiving-details";
-  receivingLink.append(create("span", "nav-icon", "٪"), document.createTextNode("روش دریافت وجه"));
+  receivingLink.append(create("span", "nav-icon", "٪"), document.createTextNode("چطور پولت رو می‌گیری؟ وجه"));
 
   const groups = [
     { title: "نمای کلی", links: ["#overview"] },
-    { title: "مدیریت فروشگاه", links: ["#storefront-management", "#product-workflow", "#order-workflow", "#customer-workflow", "#followup-workflow"] },
-    { title: "رشد کسب‌وکار", links: ["#marketing-agent", "#growth-engine"] },
-    { title: "مالی", links: ["#commission-workflow", "#seller-deposit-terms", "#seller-receiving-details"] },
+    { title: "فروشگاه من", links: ["#storefront-management", "#product-workflow", "#order-workflow", "#customer-workflow", "#followup-workflow"] },
+    { title: "معرفی و رشد فروشگاه", links: ["#marketing-agent", "#growth-engine"] },
+    { title: "سهم رینوویکس", links: ["#commission-workflow", "#seller-deposit-terms", "#seller-receiving-details"] },
     { title: "حساب و دسترسی", links: ["#seller-account-settings"] }
   ];
   const existing = new Map(Array.from(nav.querySelectorAll("a[href^='#']")).map(link => [link.getAttribute("href"), link]));
@@ -362,7 +362,7 @@
       receivingForm?.querySelectorAll("input,select").forEach(control => { control.disabled = true; });
       const receivingSave = receivingForm?.querySelector('button[type="submit"]');
       if (receivingSave) receivingSave.disabled = true;
-      setStatus(receivingStatus, "برای مشاهده روش دریافت، ابتدا یک فروشگاه انتخاب کنید.");
+      setStatus(receivingStatus, "برای مشاهده چطور پولت رو می‌گیری؟، ابتدا یک فروشگاه انتخاب کنید.");
       setStatus(profileStatus, "برای مشاهده تنظیمات، ابتدا یک فروشگاه انتخاب کنید.");
       setStatus(membersStatus, "");
       membersList?.replaceChildren(create("div", "empty", "برای مشاهده اعضا، ابتدا یک فروشگاه انتخاب کنید."));
@@ -371,7 +371,7 @@
 
     activeTenantId = tenantId;
     depositTermsBody.textContent = "";
-    setStatus(depositTermsStatus, "در حال دریافت نسخه جاری قرارداد…");
+    setStatus(depositTermsStatus, "داریم شرایط رو می‌گیریم…");
     void settingsRequest(tenantPath("/commission/policy")).then(result => {
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
       const policy = result?.policy;
@@ -380,20 +380,20 @@
       }
       depositTermsBody.textContent = policy.termsText;
       setStatus(depositTermsStatus, policy.acceptedAt
-        ? "پذیرش سیاست بیعانه و کمیسیون ۷٪ برای این فروشگاه ثبت شده است. پذیرش مستقل قرارداد بیعانه همچنان جداگانه لازم است."
-        : "نسخه شرایط بیعانه و کمیسیون ۷٪ بارگذاری شد؛ پذیرش سیاست و قرارداد همکاری باید جداگانه ثبت شوند.");
+        ? "شرایط سهم ۷٪ برای این فروشگاه ثبت شده. قرارداد کامل همکاری، مرحله جداگانه‌ای داره."
+        : "شرایط سهم ۷٪ آماده‌ست. پذیرش این شرایط با قرارداد کامل همکاری یکی نیست.");
     }).catch(error => {
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
       setStatus(depositTermsStatus, error?.message === "session_required"
-        ? "برای مشاهده قرارداد، وارد حساب فروشندگی شوید."
-        : "نسخه جاری قرارداد دریافت نشد؛ بعداً دوباره تلاش کنید.", "error");
+        ? "برای دیدن شرایط، وارد حساب فروشگاهت شو."
+        : "نتونستیم شرایط رو بارگذاری کنیم؛ دوباره تلاش کن.", "error");
     });
     if (receivingForm) {
       receivingForm.reset();
       receivingForm.querySelectorAll("input,select").forEach(control => { control.disabled = true; });
       const save = receivingForm.querySelector("button[type=submit]");
       if (save) save.disabled = true;
-      setStatus(receivingStatus, "در حال دریافت روش ثبت‌شده…");
+      setStatus(receivingStatus, "داریم روش دریافتت رو می‌گیریم…");
       void settingsRequest(tenantPath("/store/receiving-details")).then(result => {
         if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
         if (result?.configured && result.details) {
@@ -402,25 +402,25 @@
             ? "روش کارت‌به‌کارت ثبت شده است؛ شماره کارت ثبت‌شده با چهار رقم پایانی " + result.details.cardLastFour + " مشخص می‌شود."
             : result.details.method === "iban_transfer"
               ? "روش واریز به شبا ثبت شده است؛ چهار رقم پایانی شبا " + result.details.ibanLastFour + " است."
-              : "روش دریافت نقدی هنگام تحویل ثبت شده است.");
+              : "چطور پولت رو می‌گیری؟ نقدی هنگام تحویل ثبت شده است.");
         } else {
-          setStatus(receivingStatus, "هنوز روش دریافت وجهی ثبت نشده است.");
+          setStatus(receivingStatus, "هنوز چطور پولت رو می‌گیری؟ وجهی ثبت نشده است.");
         }
         receivingForm.querySelectorAll("input,select").forEach(control => { control.disabled = !canManageSettings; });
         receivingMethod.dispatchEvent(new Event("change"));
         const save = receivingForm.querySelector("button[type=submit]");
         if (save) save.disabled = !canManageSettings;
       }).catch(() => {
-        if (generation === settingsGeneration && activeTenantId === tenantId) setStatus(receivingStatus, "وضعیت روش دریافت بارگذاری نشد؛ بعداً دوباره تلاش کنید.", "error");
+        if (generation === settingsGeneration && activeTenantId === tenantId) setStatus(receivingStatus, "وضعیت چطور پولت رو می‌گیری؟ بارگذاری نشد؛ بعداً دوباره تلاش کنید.", "error");
       });
     }
     const canManageSettings = hasWorkspaceCapability("canManageStoreSettings");
     const canReadMembers = hasWorkspaceCapability("canReadMembers");
     const canManageMembers = hasWorkspaceCapability("canManageMembers");
     clearProfileFields();
-    setStatus(profileStatus, "در حال دریافت اطلاعات فروشگاه…");
+    setStatus(profileStatus, "داریم اطلاعات فروشگاهت رو می‌گیریم…");
     setStatus(membersStatus, "");
-    membersList.replaceChildren(create("div", "empty", "در حال دریافت فهرست اعضا…"));
+    membersList.replaceChildren(create("div", "empty", "داریم اعضا رو میاریم…"));
 
     const memberRequest = canReadMembers
       ? settingsRequest(tenantPath("/tenant/members"))
@@ -461,30 +461,30 @@
       const save = profileForm.querySelector('button[type="submit"]');
       if (save) save.disabled = !canManageSettings;
       setStatus(profileStatus, canManageSettings
-        ? "اطلاعات فروشگاه بارگذاری شد."
-        : "اطلاعات فروشگاه فقط برای مشاهده در دسترس است؛ تغییرات نیازمند مجوز مدیر یا مالک است.");
+        ? "اطلاعات فروشگاهت آماده‌ست."
+        : "می‌تونی اطلاعات رو ببینی؛ برای تغییرش باید مدیر یا مالک فروشگاه باشی.");
     } else {
       clearProfileFields();
       const error = profileResult.status === "rejected" ? profileResult.reason : null;
       setStatus(profileStatus, error?.message === "request_failed"
-        ? "دریافت اطلاعات ممکن نشد؛ اتصال را بررسی کنید."
-        : "برای مشاهده اطلاعات فروشگاه، عضویت فعال و مجوز خواندن لازم است.", "error");
+        ? "اطلاعات نیومد؛ اتصال اینترنتت رو بررسی کن."
+        : "برای دیدن این بخش باید عضو فعال فروشگاه باشی.", "error");
     }
 
     if (!canReadMembers) {
-      membersList.replaceChildren(create("div", "empty", "فهرست اعضا برای نقش فعلی قابل مشاهده نیست."));
-      setStatus(membersStatus, "مجوز مشاهده اعضای فضای کاری در دسترس نیست.");
+      membersList.replaceChildren(create("div", "empty", "با دسترسی فعلی نمی‌تونی فهرست اعضا رو ببینی."));
+      setStatus(membersStatus, "مجوز مشاهده اعضای فروشگاه در دسترس نیست.");
     } else if (memberResult.status === "fulfilled" && Array.isArray(memberResult.value?.members)) {
       renderMembers(memberResult.value.members);
       setStatus(membersStatus, canManageMembers
-        ? "برای جلوگیری از انتخاب اشتباه، مدیریت اعضا تا فراهم‌شدن نام معتبر هر عضو غیرفعال است."
-        : "فهرست اعضا فقط برای مشاهده در دسترس است.");
+        ? "فعلاً امکان مدیریت اعضا فعال نیست."
+        : "فعلاً فقط می‌تونی فهرست اعضا رو ببینی.");
     } else {
-      membersList.replaceChildren(create("div", "empty", "فهرست اعضا دریافت نشد."));
+      membersList.replaceChildren(create("div", "empty", "فهرست اعضا بارگذاری نشد."));
       const error = memberResult.status === "rejected" ? memberResult.reason : null;
       setStatus(membersStatus, error?.message === "request_failed"
-        ? "دریافت اعضا انجام نشد."
-        : "مجوز مشاهده اعضای فضای کاری در دسترس نیست.", "error");
+        ? "نتونستیم اعضا رو بارگذاری کنیم."
+        : "مجوز مشاهده اعضای فروشگاه در دسترس نیست.", "error");
     }
   }
 
@@ -554,7 +554,7 @@
           ? "اطلاعات کارت به‌صورت رمزنگاری‌شده ذخیره شد؛ چهار رقم پایانی: " + result.cardLastFour
           : result.method === "iban_transfer"
             ? "اطلاعات شبا به‌صورت رمزنگاری‌شده ذخیره شد؛ چهار رقم پایانی: " + result.ibanLastFour
-            : "روش دریافت نقدی هنگام تحویل ذخیره شد.", "success");
+            : "چطور پولت رو می‌گیری؟ نقدی هنگام تحویل ذخیره شد.", "success");
       }
     } catch (error) {
       const message = error?.message === "receiving_details_encryption_unavailable"
@@ -584,13 +584,13 @@
     };
     try {
       await settingsRequest("/store/profile?tenantId=" + encodeURIComponent(tenantId), "PATCH", body);
-      if (generation === settingsGeneration && activeTenantId === tenantId) setStatus(profileStatus, "اطلاعات فروشگاه با موفقیت ذخیره شد.", "success");
+      if (generation === settingsGeneration && activeTenantId === tenantId) setStatus(profileStatus, "اطلاعات فروشگاهت ذخیره شد.", "success");
     } catch (error) {
-      const message = error?.message === "invalid_store_currency" ? "کد ارز معتبر نیست."
+      const message = error?.message === "invalid_store_currency" ? "واحد پول درست نیست."
         : error?.message === "invalid_website_url" ? "نشانی وب‌سایت باید با http یا https و بدون اطلاعات ورود باشد."
-        : error?.message === "invalid_store_timezone" ? "منطقه زمانی معتبر انتخاب کنید."
-        : error?.message === "tenant_settings_manage_denied" ? "نقش شما اجازه تغییر تنظیمات فروشگاه را ندارد."
-        : "ذخیره انجام نشد؛ ممکن است تغییر ارز پس از ثبت مالی قفل شده باشد.";
+        : error?.message === "invalid_store_timezone" ? "ساعت محلی فروشگاه معتبر انتخاب کنید."
+        : error?.message === "tenant_settings_manage_denied" ? "با دسترسی فعلی نمی‌تونی این تنظیمات رو تغییر بدی."
+        : "ذخیره انجام نشد؛ ممکن است تغییر ارز پس از ثبت سهم رینوویکس قفل شده باشد.";
       if (generation === settingsGeneration && activeTenantId === tenantId) setStatus(profileStatus, message, "error");
     } finally {
       if (generation === settingsGeneration && activeTenantId === tenantId) {
