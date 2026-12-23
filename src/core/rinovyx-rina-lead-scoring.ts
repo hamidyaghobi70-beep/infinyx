@@ -74,7 +74,8 @@ function discarded(reason: string): RinovyxRinaLeadAssessment {
 
 export function assessRinovyxRinaLead(signal: RinovyxRinaLeadSignal, now = new Date()): RinovyxRinaLeadAssessment {
   if (!validSignal(signal) || !Number.isFinite(now.getTime()) || !signal.sourceAllowsBusinessUse ||
-      Date.parse(signal.observedAt) > now.getTime() + 5 * 60_000) {
+      Date.parse(signal.observedAt) > now.getTime() + 5 * 60_000 ||
+      now.getTime() - Date.parse(signal.observedAt) > 30 * 24 * 60 * 60_000) {
     return discarded("منبع یا مجوز استفاده از داده معتبر نیست.");
   }
   const reasons: string[] = [];
