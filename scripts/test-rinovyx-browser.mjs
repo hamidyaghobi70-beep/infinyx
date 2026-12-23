@@ -231,12 +231,13 @@ async function newPage(workspaceResponse, contextOptions = {}) {
     if (request.method() === "GET" && suffix === "/deposit-declarations") {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ declarations: apiState.depositQueue }) }); return;
     }
-    const detailMatch = suffix.match(/^\\/deposit-declarations\\/([0-9a-f-]+)$/u);
-    if (request.method() === "GET" && detailMatch) {
-      const detail = apiState.depositDetails[detailMatch[1]];
+    const detailParts = suffix.startsWith("/deposit-declarations/") && !suffix.endsWith("/verify") && !suffix.endsWith("/reject") ? suffix.split("/") : null;
+    if (request.method() === "GET" && detailParts?.length === 3) {
+      const detail = apiState.depositDetails[detailParts[2]];
       await route.fulfill({ status: detail ? 200 : 404, contentType: "application/json", body: JSON.stringify(detail ? { declaration: detail } : { error: "deposit_declaration_not_found" }) }); return;
     }
-    const mutationMatch = suffix.match(/^\\/deposit-declarations\\/([0-9a-f-]+)\\/(verify|reject)$/u);
+    const mutationParts = suffix.split("/");
+    const mutationMatch = mutationParts.length === 4 && mutationParts[1] === "deposit-declarations" && ["verify", "reject"].includes(mutationParts[3]) ? mutationParts : null;
     if (request.method() === "POST" && mutationMatch) {
       const csrf = request.headers()["x-infinyx-csrf"] ?? "";
       const body = request.postDataJSON();
@@ -247,13 +248,13 @@ async function newPage(workspaceResponse, contextOptions = {}) {
       if (apiState.financeMfaRequired) {
         await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "mfa_step_up_required", stepUpPath: "/auth/login?step_up=platform-finance" }) }); return;
       }
-      const detail = apiState.depositDetails[mutationMatch[1]];
+      const detail = apiState.depositDetails[mutationMatch[2]];
       if (!detail || detail.state !== "submitted") {
         await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "deposit_declaration_not_actionable" }) }); return;
       }
-      if (mutationMatch[2] === "verify") {
+      if (mutationMatch[3] === "verify") {
         detail.state = "verified";
-        apiState.depositQueue = apiState.depositQueue.filter(item => item.declarationId !== mutationMatch[1]);
+        apiState.depositQueue = apiState.depositQueue.filter(item => item.declarationId !== mutationMatch[2]);
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ verified: true, idempotent: false }) });
       } else {
         detail.state = "rejected"; detail.rejectionReason = body.reason;
