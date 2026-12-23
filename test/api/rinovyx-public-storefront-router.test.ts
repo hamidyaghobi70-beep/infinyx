@@ -304,8 +304,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).not.toContain("checkout.hidden=!proof");
     expect(response.text).not.toContain("required.hidden=!!proof");
     expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
-    expect(response.text).toContain("var resolvedAttributionProof=null");
-    expect(response.text).toContain("if(resolvedAttributionProof)payload.attributionProof=resolvedAttributionProof");
+    expect(response.text).toContain("await attributionProofPromise");
+    expect(response.text).toContain('credentials:"same-origin"');
+    expect(response.text).toContain("rinovyx_attribution_visitor");
     expect(response.text).not.toContain("Promise.resolve(attributionProofPromise).then");
     expect(response.text).toContain("storefront-deposit-v1");
     expect(response.text).toContain("ثبت سفارش و بیعانه");
@@ -421,11 +422,20 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.headers["referrer-policy"]).toBe("no-referrer");
     expect(query).toHaveBeenCalledTimes(1);
-    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_issue_storefront_attribution_proof");
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_issue_storefront_attribution_proof_with_continuity");
     expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
     expect(query.mock.calls[0]?.[1]?.[1]).toBe("ABCDEF0123456789");
     expect(query.mock.calls[0]?.[1]?.[2]).toMatch(/^[a-f0-9]{64}$/u);
     expect(query.mock.calls[0]?.[1]?.[2]).not.toBe(response.body.proof);
+    const setCookie = response.headers["set-cookie"]?.[0] ?? "";
+    const visitorMatch = /^rvx_attribution_visitor=([A-Za-z0-9_-]{43});/u.exec(setCookie);
+    expect(visitorMatch?.[1]).toMatch(/^[A-Za-z0-9_-]{43}$/u);
+    expect(setCookie).toContain("HttpOnly");
+    expect(setCookie).toContain("SameSite=Lax");
+    expect(setCookie).toContain("Max-Age=2592000");
+    expect(query.mock.calls[0]?.[1]?.[3]).toBe(
+      createHash("sha256").update(visitorMatch![1]!, "utf8").digest("hex")
+    );
   });
 
   it("does not issue attribution proofs for invalid referrals or unknown stores", async () => {
@@ -457,10 +467,12 @@ describe("RINOVYX public storefront host routing", () => {
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
+    const visitorKey = "B".repeat(43);
 
     const response = await request(app)
       .post("/api/public/storefront/orders")
       .set("Host", "atelier.rinovyx.ir")
+      .set("Cookie", "rvx_attribution_visitor=" + visitorKey)
       .send({
         name: "Buyer",
         phone: "+44123456789",
@@ -506,7 +518,7 @@ describe("RINOVYX public storefront host routing", () => {
       createHash("sha256").update(response.body.deliveryConfirmationToken, "utf8").digest()
     );
     expect(query.mock.calls[1]?.[1]).not.toContain(response.body.deliveryConfirmationToken);
-    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_encrypted_deposit_order_intent");
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity");
     expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
     expect(query.mock.calls[0]?.[1]?.[1]).toMatch(/^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$/u);
     expect(query.mock.calls[0]?.[1]?.[1]).not.toBe("Buyer");
@@ -520,6 +532,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query.mock.calls[0]?.[1]?.[11]).toBe(true);
     expect(query.mock.calls[0]?.[1]?.[12]).toBe(
       createHash("sha256").update(attributionProof, "utf8").digest("hex")
+    );
+    expect(query.mock.calls[0]?.[1]?.[13]).toBe(
+      createHash("sha256").update(visitorKey, "utf8").digest("hex")
     );
   });
 
@@ -731,6 +746,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query.mock.calls[4]?.[1]?.[12]).toBe(
       createHash("sha256").update("A".repeat(43), "utf8").digest("hex")
     );
+    expect(query.mock.calls[0]?.[1]?.[13]).toBe("");
+    expect(query.mock.calls[2]?.[1]?.[13]).toBe("");
+    expect(query.mock.calls[4]?.[1]?.[13]).toBe("");
     expect(query.mock.calls[1]?.[0]).toContain("rinovyx_issue_buyer_delivery_confirmation");
     expect(query.mock.calls[3]?.[0]).toContain("rinovyx_issue_buyer_delivery_confirmation");
     expect(query.mock.calls[5]?.[0]).toContain("rinovyx_issue_buyer_delivery_confirmation");
