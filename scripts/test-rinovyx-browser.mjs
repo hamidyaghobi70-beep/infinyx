@@ -1128,7 +1128,7 @@ try {
     assert.equal(await page.locator("#seller-members-list .seller-member-row").first().getByRole("button").count(), 0);
     assert.equal(await page.locator("#seller-members-list .seller-member-row").nth(1).getByRole("button").count(), 0,
       "member lifecycle actions must remain hidden until every member has a verified seller-facing identity");
-    assert.match(await page.locator("#seller-members-status").textContent(), /نام معتبر هر عضو/u);
+    assert.match(await page.locator("#seller-members-status").textContent(), /فعلاً امکان مدیریت اعضا فعال نیست/u);
     await test.context.close();
   }
 
