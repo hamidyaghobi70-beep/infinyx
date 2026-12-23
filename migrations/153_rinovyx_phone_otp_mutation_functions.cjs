@@ -105,7 +105,7 @@ exports.up = pgm => pgm.sql(`
   LANGUAGE plpgsql SECURITY DEFINER
   SET search_path=pg_catalog,public SET row_security=off
   AS $function$
-  DECLARE challenge_row record; proof_matches boolean := false; verified_time timestamptz;
+  DECLARE challenge_row record; phone_matches boolean := false; digest_matches boolean := false; proof_matches boolean := false; verified_time timestamptz;
   BEGIN
     IF requested_tenant_id IS NULL OR requested_user_id IS NULL OR requested_event_id IS NULL
        OR current_setting('app.tenant_id',true) IS DISTINCT FROM requested_tenant_id
@@ -131,9 +131,10 @@ exports.up = pgm => pgm.sql(`
     END IF;
     IF requested_phone_fingerprint ~ '^[a-f0-9]{64}$' AND requested_candidate_digest IS NOT NULL
        AND octet_length(requested_candidate_digest)=32 THEN
-      proof_matches := public.rinovyx_constant_time_bytea_equal(
-        decode(requested_phone_fingerprint,'hex'),decode(challenge_row.phone_fingerprint,'hex'))
-        AND public.rinovyx_constant_time_bytea_equal(requested_candidate_digest,challenge_row.code_digest);
+      phone_matches := public.rinovyx_constant_time_bytea_equal(
+        decode(requested_phone_fingerprint,'hex'),decode(challenge_row.phone_fingerprint,'hex'));
+      digest_matches := public.rinovyx_constant_time_bytea_equal(requested_candidate_digest,challenge_row.code_digest);
+      proof_matches := phone_matches AND digest_matches;
     END IF;
     IF NOT proof_matches THEN
       UPDATE public.rinovyx_phone_otp_challenges
