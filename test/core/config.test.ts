@@ -219,23 +219,12 @@ describe("Private Alpha runtime configuration", () => {
     });
   });
 
-  it("keeps seller delivery breach scoring disabled except for explicit private staging", () => {
-    expect(loadConfig(privateRuntimeEnvironment())).toMatchObject({
-      RINOVYX_SELLER_DELIVERY_BREACH_SCAN_ENABLED: false
+  it("does not expose configuration for platform-imposed seller delivery deadlines or breach scoring", () => {
+    const config = loadConfig({
+      ...privateStagingEnvironment(),
+      RINOVYX_SELLER_DELIVERY_BREACH_SCAN_ENABLED: "true"
     });
-    expect(loadConfig({
-      ...privateStagingEnvironment(),
-      RINOVYX_SELLER_DELIVERY_BREACH_SCAN_ENABLED: "true"
-    })).toMatchObject({ RINOVYX_SELLER_DELIVERY_BREACH_SCAN_ENABLED: true });
-    expect(() => loadConfig({
-      ...privateRuntimeEnvironment(),
-      RINOVYX_SELLER_DELIVERY_BREACH_SCAN_ENABLED: "true"
-    })).toThrow();
-    expect(() => loadConfig({
-      ...privateStagingEnvironment(),
-      NODE_ENV: "development",
-      RINOVYX_SELLER_DELIVERY_BREACH_SCAN_ENABLED: "true"
-    })).toThrow();
+    expect(config).not.toHaveProperty("RINOVYX_SELLER_DELIVERY_BREACH_SCAN_ENABLED");
   });
 
   it("requires complete authenticated provider configuration when Rina conversations are enabled", () => {

@@ -28,7 +28,6 @@ const environmentSchema = z.object({
   RATE_LIMIT_HASH_KEY_BASE64: z.string().optional(),
   RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY: z.string().optional(),
   RINOVYX_RINA_CONVERSATION_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
-  RINOVYX_SELLER_DELIVERY_BREACH_SCAN_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
   RINOVYX_RINA_PROVIDER_BASE_URL: z.string().min(1).max(2048).optional(),
   RINOVYX_RINA_PROVIDER_API_KEY: z.string().min(1).max(4096).optional(),
   RINOVYX_RINA_PROVIDER_MODEL: z.string().min(1).max(160).optional(),
@@ -114,15 +113,6 @@ const environmentSchema = z.object({
         message: "Private Staging requires PostgreSQL TLS with an explicit CA and DNS server name."
       });
     }
-  }
-
-  if (config.RINOVYX_SELLER_DELIVERY_BREACH_SCAN_ENABLED &&
-      (config.NODE_ENV !== "staging" || config.RINOVYX_DEPLOYMENT_ENV !== "private-staging")) {
-    context.addIssue({
-      code: "custom",
-      path: ["RINOVYX_SELLER_DELIVERY_BREACH_SCAN_ENABLED"],
-      message: "Seller delivery breach scoring is restricted to explicit private staging until mutual extension and seller acceptance are implemented and reviewed."
-    });
   }
 
   if (config.RINOVYX_RINA_CONVERSATION_ENABLED) {

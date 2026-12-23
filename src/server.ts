@@ -148,9 +148,7 @@ try {
       orderStateTransitionCapability.module,
       marketingAgentCapability.module,
       ...(rinaConversationCapability ? [rinaConversationCapability.module] : []),
-      createRinovyxDeliveryDeadlineWorkerModule(pool, logger, {
-        enableSellerDeliveryBreachScan: config.RINOVYX_SELLER_DELIVERY_BREACH_SCAN_ENABLED
-      }),
+      createRinovyxDeliveryDeadlineWorkerModule(pool, logger),
       ...(financialWorkerPool
         ? [
             ...(isRinovyxRefundEvidenceStorageConfigured()
