@@ -82,8 +82,8 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       await admin.query(
         `INSERT INTO public.tenant_memberships
            (tenant_id,user_id,internal_user_id,role,status)
-         VALUES ($1,$2,$2::uuid,'owner','active')`,
-        [tenantId,userId]
+         VALUES ($1,$2::text,$3::uuid,'owner','active')`,
+        [tenantId,userId,userId]
       );
       await admin.query("COMMIT");
     } catch (error) {
