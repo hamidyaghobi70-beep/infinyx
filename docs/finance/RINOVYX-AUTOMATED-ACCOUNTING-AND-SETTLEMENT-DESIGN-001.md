@@ -231,3 +231,16 @@ This is an implementation specification, not a claim that manual verification is
 The approved two-hour no-response rule is the ordinary settlement trigger, not a waiver of post-sale rights. Before explicit buyer satisfaction or no-response expiry, the 7% deposit is a refundable customer-fund liability. After either valid trigger, the same 7% is recognized as RINOVYX commission revenue. The seller-direct 93% never enters RINOVYX custody, revenue or refund liabilities.
 
 A timely objection before settlement holds the deposit and commission recognition. A genuine complaint, warranty claim or legally valid return after settlement remains a separate post-sale remedy. The seller remains responsible for product quality, conformity, delivery and any remedy owed on the 93% received directly. Any legally required reversal of RINOVYX's 7% must use the linked immutable deposit/commission reversal path. A complaint is not a refund; a refund request is not a transfer; a transfer is not complete until independently reconciled. Partial refunds remain blocked until a separately approved policy exists.
+
+## Founder override — immediate 7% platform revenue (2026-12-23)
+
+This section supersedes earlier timeout-based revenue-recognition steps and accounting descriptions in this design:
+
+- When the authorized manual V1 review confirms actual receipt of the buyer's 7% deposit and commits `deposit_verified`, RINOVYX immediately recognizes the entire 7% as platform commission revenue.
+- The balanced entries are: (1) on verified receipt, debit bank/payment clearing and credit deposit clearing/liability; (2) immediately thereafter, debit deposit clearing/liability and credit RINOVYX commission revenue. Both are committed atomically with immutable event and outbox evidence.
+- The 72-hour delivery commitment and two-hour buyer response/objection window are operational order/case workflows only. They do not defer revenue recognition or create a second seller commission.
+- A valid full-deposit refund is a separately governed, audited reversal linked to the original commission journal. The existing full-deposit reversal path is reused; partial refunds remain blocked.
+- The seller-direct 93% and all seller expenses, shipping, packaging and commercial arrangements remain outside RINOVYX custody and accounting. Shipping is agreed only between buyer and seller; RINOVYX does not set, collect or settle it.
+- Migration 156 in PR #365 implements the forward-only immediate-recognition path. Exact-head PostgreSQL/RLS and accounting integration tests are required before acceptance. Historical journal batches are never rewritten.
+
+This document does not authorize live transfers, production migrations, merge, deployment or live-money activation.
