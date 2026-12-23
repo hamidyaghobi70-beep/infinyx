@@ -5,6 +5,7 @@ import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js"
 import type { RinovyxSellerStoreCapabilityPort } from "../../src/core/rinovyx-seller-store-capability.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 import { decryptBuyerContactField } from "../../src/security/rinovyx-buyer-contact-encryption.js";
+import { decryptSellerBankField } from "../../src/security/rinovyx-seller-bank-details-encryption.js";
 
 const unusedPool = {
   connect: async () => { throw new Error("Database must not be accessed."); },
@@ -43,6 +44,194 @@ describe("RINOVYX Store API boundary", () => {
     expect(write.status).toBe(401);
     expect(read.headers["cache-control"]).toBe("no-store");
     expect(write.headers["cache-control"]).toBe("no-store");
+  });
+
+  it("returns only masked seller receiving details after tenant-read authorization", async () => {
+    const statements: string[] = [];
+    let releaseCount = 0;
+    const client = {
+      async query(sql: string) {
+        statements.push(sql);
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000010",
+            role: "viewer",
+            generation: 1,
+            version: "1"
+          }], rowCount: 1 };
+        }
+        if (sql.includes("FROM public.rinovyx_seller_receiving_details")) {
+          return { rows: [{
+            receiving_method: "card_to_card",
+            card_last_four: "8265",
+            iban_last_four: null,
+            version: "4",
+            changed_at: new Date("2026-12-22T10:00:00.000Z"),
+            card_number_ciphertext: "must-not-be-selected-or-returned",
+            account_holder_name_ciphertext: "must-not-be-selected-or-returned"
+          }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release() { releaseCount += 1; }
+    };
+    const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-receiving-read-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(pool as never));
+
+    const response = await request(app).get("/store/receiving-details").query({ tenantId: "tenant-a" });
+
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.body).toEqual({
+      configured: true,
+      details: {
+        method: "card_to_card",
+        cardLastFour: "8265",
+        ibanLastFour: null,
+        version: "4",
+        changedAt: "2026-12-22T10:00:00.000Z"
+      }
+    });
+    expect(JSON.stringify(response.body)).not.toContain("ciphertext");
+    expect(statements.some(sql => sql.includes("card_number_ciphertext"))).toBe(false);
+    expect(releaseCount).toBe(1);
+  });
+
+  it("encrypts seller receiving details and appends audit evidence after settings authorization", async () => {
+    const previousKey = process.env.RINOVYX_SELLER_BANK_DETAILS_ENCRYPTION_KEY;
+    process.env.RINOVYX_SELLER_BANK_DETAILS_ENCRYPTION_KEY = Buffer.alloc(32, 0x33).toString("base64");
+    const statements: Array<{ sql: string; values?: unknown[] }> = [];
+    let releaseCount = 0;
+    const client = {
+      async query(sql: string, values: unknown[] = []) {
+        statements.push({ sql, values });
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000010",
+            role: "owner",
+            generation: 1,
+            version: "1"
+          }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO public.rinovyx_seller_receiving_details")) {
+          return { rows: [{ version: "1", created: true }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release() { releaseCount += 1; }
+    };
+    const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-receiving-write-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(pool as never));
+
+    try {
+      const response = await request(app).patch("/store/receiving-details")
+        .query({ tenantId: "tenant-a" })
+        .send({
+          method: "card_to_card",
+          accountHolderName: "Seller Example",
+          cardNumber: "6037999309248265"
+        });
+
+      expect(response.status).toBe(200);
+      expect(response.headers["cache-control"]).toBe("no-store");
+      expect(response.body).toEqual({
+        status: "saved",
+        version: "1",
+        method: "card_to_card",
+        cardLastFour: "8265",
+        ibanLastFour: null
+      });
+      expect(JSON.stringify(response.body)).not.toContain("6037999309248265");
+      const save = statements.find(item => item.sql.includes("INSERT INTO public.rinovyx_seller_receiving_details"));
+      expect(save).toBeDefined();
+      expect(save!.values?.[2]).toMatch(/^v1\./u);
+      expect(save!.values?.[3]).toMatch(/^v1\./u);
+      expect(save!.values).not.toContain("Seller Example");
+      expect(save!.values).not.toContain("6037999309248265");
+      expect(decryptSellerBankField(String(save!.values?.[2]), "accountHolderName")).toBe("Seller Example");
+      expect(decryptSellerBankField(String(save!.values?.[3]), "cardNumber")).toBe("6037999309248265");
+      const audit = statements.find(item => item.sql.includes("INSERT INTO public.rinovyx_seller_receiving_detail_events"));
+      expect(audit?.values).toEqual(expect.arrayContaining(["created", "card_to_card", "1"]));
+      expect(releaseCount).toBe(1);
+    } finally {
+      if (previousKey === undefined) delete process.env.RINOVYX_SELLER_BANK_DETAILS_ENCRYPTION_KEY;
+      else process.env.RINOVYX_SELLER_BANK_DETAILS_ENCRYPTION_KEY = previousKey;
+    }
+  });
+
+  it("fails closed when seller receiving encryption is not configured", async () => {
+    const previousKey = process.env.RINOVYX_SELLER_BANK_DETAILS_ENCRYPTION_KEY;
+    delete process.env.RINOVYX_SELLER_BANK_DETAILS_ENCRYPTION_KEY;
+    const statements: string[] = [];
+    let releaseCount = 0;
+    const client = {
+      async query(sql: string) {
+        statements.push(sql);
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000010",
+            role: "owner",
+            generation: 1,
+            version: "1"
+          }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release() { releaseCount += 1; }
+    };
+    const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-receiving-key-failure-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(pool as never));
+
+    try {
+      const response = await request(app).patch("/store/receiving-details")
+        .query({ tenantId: "tenant-a" })
+        .send({ method: "card_to_card", accountHolderName: "Seller Example", cardNumber: "6037999309248265" });
+
+      expect(response.status).toBe(503);
+      expect(response.body).toEqual({ error: "receiving_details_encryption_unavailable" });
+      expect(statements.some(sql => sql.includes("INSERT INTO public.rinovyx_seller_receiving_details"))).toBe(false);
+      expect(statements).toContain("ROLLBACK");
+      expect(releaseCount).toBe(1);
+    } finally {
+      if (previousKey === undefined) delete process.env.RINOVYX_SELLER_BANK_DETAILS_ENCRYPTION_KEY;
+      else process.env.RINOVYX_SELLER_BANK_DETAILS_ENCRYPTION_KEY = previousKey;
+    }
   });
 
   it("rejects malformed seller receiving-detail payloads before database access", async () => {
