@@ -97,3 +97,11 @@ Before V1 live-money activation, require the complete implementation and exact-h
 The 7% deposit has two mutually exclusive accounting states: it is a refundable customer-fund liability before ordinary completion; after explicit buyer satisfaction or server-enforced two-hour expiry without buyer response/timely objection, the same amount is released from that liability and recognized as RINOVYX's 7% commission revenue. Silence does not prove receipt or waive later statutory rights. The seller's 93% is paid directly by the buyer at handoff and is never RINOVYX revenue, custody, settlement cash or refund liability.
 
 A timely objection before settlement holds the deposit. A post-settlement complaint, warranty claim or genuine return remains a separate legal remedy: the seller is responsible for product quality/conformity and any seller-direct 93% repayment; a legally required reversal of RINOVYX's 7% must use the existing linked immutable reversal path. A complaint is not a refund, a refund request is not a transfer, and a transfer is not complete until independently reconciled. Partial refunds remain blocked until a separately approved versioned policy exists.
+
+## Founder override — refund governance after immediate 7% revenue recognition (2026-12-23)
+
+The buyer-paid 7% is RINOVYX platform revenue immediately after actual receipt is confirmed by the authorized manual V1 review and `deposit_verified` is committed. It is not held as seller funds and does not wait for delivery confirmation or the two-hour response window.
+
+A legally/contractually valid full-deposit refund is therefore always a post-recognition revenue reversal in the current model. Reuse the existing immutable full-deposit reversal journal linked to the original commission-recognition batch. Do not use a pre-recognition customer-liability refund path for new orders under the current policy. Partial refunds remain blocked. The seller-direct 93% is never part of RINOVYX's refund amount, custody or accounting.
+
+Refund eligibility remains a separately authorized human decision supported by audit evidence and applicable contract/law. A complaint or delivery objection alone is not a completed refund, and a refund request is not a transfer. This override changes accounting timing only; it does not authorize live transfers, production migrations, merge or deployment.
