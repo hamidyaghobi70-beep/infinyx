@@ -14,7 +14,9 @@ describe("Rina dual-track prospect pipeline", () => {
     const discover = vi.fn(async (_input: {
       readonly mode: "related_pages" | "buyer_intent"; readonly query: string;
       readonly category: string; readonly limit: number; readonly signal: AbortSignal;
-    }) => [signal]);
+    }) => [_input.mode === "buyer_intent"
+      ? { ...signal, publicUrl: signal.publicUrl + "?utm_source=feed&igshid=tracking" }
+      : signal]);
     const ingest = vi.fn(async (_scope: { tenantId: string; subjectId: string }, signals: readonly RinovyxRinaLeadSignal[]) => ({
       inserted: signals.length, refreshed: 0
     }));
