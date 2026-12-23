@@ -68,7 +68,7 @@ describe("RINOVYX OTP API durable abuse-limit wiring", () => {
   });
 
   it("uses the shared PostgreSQL HMAC-keyed store for every independent limit", () => {
-    expect(routerSource.match(/new PostgresRateLimitStore\(/gu)?.length).toBe(14);
+    expect(routerSource.match(/new PostgresRateLimitStore\(/gu)?.length).toBe(15);
     expect(routerSource).not.toContain("MemoryStore");
   });
 });
