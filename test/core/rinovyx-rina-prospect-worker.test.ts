@@ -66,7 +66,7 @@ describe("Rina prospect worker module", () => {
     const module = createRinovyxRinaProspectWorkerModule({
       listEligibleSellers: async () => sellers.slice(0, 1),
       getApprovedAdapters: async () => [],
-      queueForSeller: () => ({ ingest })
+      queueForSeller: () => ({ ingest: async (...args: Parameters<typeof ingest>) => { ingest(...args); return { inserted: 0, refreshed: 0 }; } })
     }, log, { intervalMs: 60_000 });
 
     await module.start?.({} as never);
@@ -103,7 +103,7 @@ describe("Rina prospect worker module", () => {
     const module = createRinovyxRinaProspectWorkerModule({
       listEligibleSellers: async () => [{ ...sellers[0]!, subjectId: "not-a-uuid" }],
       getApprovedAdapters: getAdapters,
-      queueForSeller: () => ({ ingest: vi.fn() })
+      queueForSeller: () => ({ ingest: async () => ({ inserted: 0, refreshed: 0 }) })
     }, logger());
 
     await module.start?.({} as never);
