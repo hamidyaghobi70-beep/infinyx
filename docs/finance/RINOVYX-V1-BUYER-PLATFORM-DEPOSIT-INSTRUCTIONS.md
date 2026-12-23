@@ -47,7 +47,7 @@ If runtime secrets are missing or invalid, the buyer must be told not to transfe
 
 After the deposit has been independently verified and the order becomes final, a valid seller delivery notice starts the buyer's separate two-hour response window:
 
-- If the buyer records satisfaction, the refundable 7% customer-fund liability is released and that same 7% is recognized as RINOVYX's seller commission. No second 7% charge is created.
+- Once an authorized RINOVYX admin confirms actual receipt and commits `deposit_verified`, the full 7% is immediately recognized as RINOVYX platform revenue. This recognition does not wait for delivery, buyer satisfaction or the two-hour response deadline. No second 7% is charged.
 - If the buyer records a valid objection within the two-hour window, deposit release and commission recognition are held until the governed case is resolved.
 - If the buyer makes no response by the server-enforced two-hour deadline, the same deposit is automatically released and recognized as RINOVYX's 7% commission under the founder-approved V1 rule. Silence is not proof of physical receipt and does not waive statutory withdrawal, return, warranty or consumer rights.
 - The seller receives the remaining 93% directly from the buyer at handoff. That amount never becomes RINOVYX custody, revenue, settlement cash or refund liability. The seller remains responsible for product quality, conformity, delivery and any seller-side repayment/remedy on that amount.
