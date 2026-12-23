@@ -12,7 +12,7 @@ import {
 import { RinovyxPhoneOtpService, type RinovyxPhoneOtpRepository } from "../core/rinovyx-phone-otp-service.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { PostgresRateLimitStore } from "../persistence/postgres-rate-limit-store.js";
-import { TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
+import { TenantAuthorizationError, TenantPersistenceError, type TenantTransaction } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 
@@ -217,7 +217,7 @@ function createTenantScopedPhoneOtpRepository(
   tenantId: string,
   auditSink: PostgresSecurityAuditSink
 ): RinovyxPhoneOtpRepository {
-  const authorize = <T>(execute: (transaction: Parameters<Parameters<typeof runAuthorizedTenantOperation<T>>[0]["execute"]>[0]) => Promise<T>) =>
+  const authorize = <T>(execute: (transaction: TenantTransaction) => Promise<T>) =>
     runAuthorizedTenantOperation({
       pool, principal, tenantId, resourceTenantId: tenantId,
       permission: "tenant.settings.manage",
