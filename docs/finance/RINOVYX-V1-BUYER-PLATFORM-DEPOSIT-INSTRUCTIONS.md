@@ -54,3 +54,15 @@ After the deposit has been independently verified and the order becomes final, a
 - A valid post-settlement complaint, warranty claim or return is distinct from the ordinary two-hour operational window. Any legally required reversal of RINOVYX's 7% must use the linked immutable deposit/commission reversal path. A complaint is not a refund; a refund request is not a transfer; a transfer is not complete until independently reconciled. Partial refunds remain blocked pending a separately approved policy.
 
 Manual deposit declaration and verification remain separate from this delivery-window settlement rule. A transfer reference or uploaded receipt is a claim, not proof of payment. No real-money flow is enabled by this document.
+
+## Founder override — platform commission is revenue on receipt (2026-12-23)
+
+This dated rule supersedes the earlier "delivery-window settlement and financial classification" section above:
+
+- The 7% is RINOVYX's fixed platform commission, paid by the buyer as the order deposit. Once the designated account has actually received the funds and the authorized manual reviewer commits `deposit_verified`, the full amount is RINOVYX revenue immediately.
+- It is not a seller balance, escrow, or customer-fund liability awaiting delivery or the two-hour response deadline. The seller does not pay a second commission.
+- The remaining 93% is paid directly to the seller and is outside RINOVYX's books and custody.
+- Delivery notice, buyer confirmation and objection remain operational order/case records. They do not defer the 7% revenue recognition. A valid platform-deposit refund is a separate governed, linked reversal of the original 7% revenue recognition.
+- Shipping charges, shipping methods and fulfilment arrangements are exclusively agreed between seller and buyer. RINOVYX does not set, collect or settle them.
+
+The buyer's declaration and receipt upload remain unverified until the authorized manual review confirms actual receipt. This override changes policy but does not enable real-money collection or refund execution.
