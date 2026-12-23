@@ -431,6 +431,7 @@ describe("RINOVYX public storefront host routing", () => {
     const visitorMatch = /^rvx_attribution_visitor=([A-Za-z0-9_-]{43});/u.exec(setCookie);
     expect(visitorMatch?.[1]).toMatch(/^[A-Za-z0-9_-]{43}$/u);
     expect(setCookie).toContain("HttpOnly");
+    expect(setCookie).toContain("Path=/api/public/storefront");
     expect(setCookie).toContain("SameSite=Lax");
     expect(setCookie).toContain("Max-Age=2592000");
     expect(query.mock.calls[0]?.[1]?.[3]).toBe(
