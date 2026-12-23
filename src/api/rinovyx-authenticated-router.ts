@@ -12,7 +12,6 @@ import { createRinovyxFollowUpRouter } from "./rinovyx-follow-up-router.js";
 import { createRinovyxMarketingRouter } from "./rinovyx-marketing-router.js";
 import { createRinovyxMarketingAgentRouter } from "./rinovyx-marketing-agent-router.js";
 import { createRinovyxCommissionRouter } from "./rinovyx-commission-router.js";
-import { createRinovyxSuspensionRouter } from "./rinovyx-suspension-router.js";
 import { createRinovyxDisputeRouter } from "./rinovyx-dispute-router.js";
 import { createRinovyxAdjustmentRouter } from "./rinovyx-adjustment-router.js";
 import { createTenantRouter } from "./tenant-router.js";
@@ -77,7 +76,6 @@ export function createRinovyxAuthenticatedApiRouter(
   router.use(createRinovyxMarketingRouter());
   router.use(createRinovyxMarketingAgentRouter(pool, marketingAgentCapability, rinaConversationCapability));
   router.use(createRinovyxCommissionRouter(pool));
-  router.use(createRinovyxSuspensionRouter(pool));
   router.use(createRinovyxDisputeRouter(pool));
   router.use(createRinovyxAdjustmentRouter(pool));
   if (phoneOtpOptions) router.use(createRinovyxPhoneOtpRouter(pool, phoneOtpOptions));
