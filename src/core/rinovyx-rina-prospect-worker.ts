@@ -1,6 +1,6 @@
 import type { CoreModule, ModuleContext } from "./contracts.js";
 import type { Logger } from "pino";
-import type { RinovyxRinaProspectAdapter } from "./rinovyx-rina-prospect-discovery.js";
+import type { RinovyxRinaProspectAdapter, RinovyxRinaProspectMode } from "./rinovyx-rina-prospect-discovery.js";
 import {
   runRinovyxRinaProspectPipeline,
   type RinovyxRinaProspectQueuePort
@@ -11,6 +11,7 @@ export interface RinovyxRinaSellerDiscoveryTarget {
   readonly subjectId: string;
   readonly query: string;
   readonly category: string;
+  readonly discoveryModes: readonly RinovyxRinaProspectMode[];
 }
 
 export interface RinovyxRinaProspectWorkerPorts {
@@ -52,7 +53,10 @@ function assertTarget(target: RinovyxRinaSellerDiscoveryTarget): void {
   if (!target || typeof target.tenantId !== "string" || !target.tenantId.trim() || target.tenantId.length > 256 ||
       typeof target.subjectId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(target.subjectId) ||
       typeof target.query !== "string" || !target.query.trim() || target.query.length > 160 ||
-      typeof target.category !== "string" || !target.category.trim() || target.category.length > 80) {
+      typeof target.category !== "string" || !target.category.trim() || target.category.length > 80 ||
+      !Array.isArray(target.discoveryModes) || target.discoveryModes.length < 1 || target.discoveryModes.length > 2 ||
+      target.discoveryModes.some(mode => mode !== "related_pages" && mode !== "buyer_intent") ||
+      new Set(target.discoveryModes).size !== target.discoveryModes.length) {
     throw new TypeError("Rina worker received an invalid seller discovery target.");
   }
 }
@@ -114,6 +118,7 @@ export function createRinovyxRinaProspectWorkerModule(
             }
             const result = await runRinovyxRinaProspectPipeline({
               ...target,
+              discoveryModes: target.discoveryModes,
               adapters,
               queue: ports.queueForSeller(scope)
             });
