@@ -207,6 +207,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("product-image");
     expect(response.text).toContain("انتخاب برای خرید");
     expect(response.text).toContain("ثبت سفارش و بیعانه");
+    expect(response.text).toContain("هزینه ارسال و مالیات جدا از مبلغ کالا هستند");
+    expect(response.text).toContain("مبلغ و روش ارسال باید پیش از قطعی‌شدن سفارش جداگانه با فروشنده مشخص شود");
+    expect(response.text).toContain("هزینه ارسال و مالیات جداگانه‌اند");
     expect(response.text).toContain("/api/public/storefront/deposit-quote");
     expect(response.text).toContain('id="deposit-quote"');
     expect(response.text).toContain('id="delivery-response-panel"');
