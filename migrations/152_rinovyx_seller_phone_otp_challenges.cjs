@@ -149,7 +149,8 @@ exports.up = pgm => pgm.sql(`
   DECLARE audit_type text;
   BEGIN
     IF TG_OP='INSERT' THEN
-      audit_type:='challenge_created';
+      INSERT INTO public.rinovyx_phone_otp_events(challenge_event_id,tenant_id,user_id,event_type)
+      VALUES(NEW.event_id,NEW.tenant_id,NEW.user_id,'challenge_created');
     ELSE
       IF NEW.delivery_status IS DISTINCT FROM OLD.delivery_status THEN
         audit_type:=CASE NEW.delivery_status WHEN 'accepted' THEN 'delivery_accepted' WHEN 'rejected' THEN 'delivery_rejected' ELSE 'delivery_unknown' END;
