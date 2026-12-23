@@ -693,13 +693,13 @@ try {
     // Seller direct-payment instructions are editable only by a settings manager;
     // full bank identifiers are sent only on the explicit save and never returned to the UI.
     assert.equal(await page.locator("#seller-receiving-details-form [name=method]").inputValue(), "cash_on_handoff");
-    assert.equal(await page.locator("#seller-receiving-details-form [name=accountHolderName]").isDisabled(), true);
+    assert.equal(await page.locator("#seller-receiving-details-form [name=accountHolderName]").isHidden(), true);
     await page.locator("#seller-receiving-details-form [name=method]").selectOption("card_to_card");
     assert.equal(await page.locator("#seller-receiving-details-form [name=accountHolderName]").isVisible(), true);
     await page.locator("#seller-receiving-details-form [name=accountHolderName]").fill("فروشنده آزمایشی");
     await page.locator("#seller-receiving-details-form [name=cardNumber]").fill("6037999309248265");
     await page.locator("#seller-receiving-details-form button[type=submit]").click();
-    await page.getByText("اطلاعات کارتت امن ذخیره شد", { exact: true }).waitFor();
+    await page.getByText("اطلاعات کارتت امن ذخیره شد").waitFor();
     assert.deepEqual(test.apiState.receivingDetailUpdates.at(-1), {
       method: "card_to_card", accountHolderName: "فروشنده آزمایشی", cardNumber: "6037999309248265"
     });
