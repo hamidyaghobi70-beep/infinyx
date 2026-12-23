@@ -438,7 +438,8 @@ COMMENT ON FUNCTION public.rinovyx_try_settle_commission(text, uuid) IS
 REVOKE ALL ON FUNCTION public.rinovyx_recognize_platform_share_on_verified_deposit() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.rinovyx_post_immediate_platform_commission() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.guard_rinovyx_delivery_confirmation_financial_release() FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.rinovyx_try_settle_commission(text, uuid) FROM PUBLIC, infinyx_app;
+REVOKE ALL ON FUNCTION public.rinovyx_try_settle_commission(text, uuid) FROM PUBLIC, infinyx_app, rinovyx_financial_worker;
+REVOKE ALL ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer) FROM PUBLIC, infinyx_app, rinovyx_financial_worker;
 
 COMMENT ON FUNCTION public.rinovyx_recognize_platform_share_on_verified_deposit() IS
   'Creates the immutable platform-share event immediately after a manually verified seven percent deposit.';
