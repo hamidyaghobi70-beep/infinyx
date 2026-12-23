@@ -486,3 +486,12 @@ body:has(.layout) .seller-terms-summary article:nth-child(4n){border-top:3px sol
 body:has(.layout) .seller-terms-summary strong{display:block;color:#542b70;font-size:13px;margin-bottom:5px}
 body:has(.layout) .seller-terms-summary p{margin:0;color:#6b5b73;font-size:12px;line-height:1.9}
 @media(max-width:620px){body:has(.layout) .seller-terms-summary{grid-template-columns:1fr}}
+
+/* Complete the requested five-colour family with warm red and gold accents. */
+body:has(.layout) .stat:nth-child(5n+1){border-top-color:#914cff!important}
+body:has(.layout) .stat:nth-child(5n+2){border-top-color:#ff3f68!important}
+body:has(.layout) .stat:nth-child(5n+3){border-top-color:#3478ff!important}
+body:has(.layout) .stat:nth-child(5n+4){border-top-color:#20bfc5!important}
+body:has(.layout) .stat:nth-child(5n){border-top-color:#d6a52a!important}
+body:has(.layout) .seller-terms-summary article:nth-child(5n){border-top-color:#d6a52a!important}
+body:has(.layout) .date-chip{border-color:#f0d99b!important;background:#fff9e8!important;color:#86611b!important}
