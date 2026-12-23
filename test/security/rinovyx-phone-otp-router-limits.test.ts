@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const routerSource = readFileSync("src/api/rinovyx-phone-otp-router.ts", "utf8");
+const routerSource = readFileSync("src/api/rinovyx-phone-otp-router.ts", "utf8").replace(/\r\n/gu, "\n");
 
 function routeMiddlewareList(routeStart: string): string {
   const start = routerSource.indexOf(routeStart);
