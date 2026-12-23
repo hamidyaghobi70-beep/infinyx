@@ -19,7 +19,7 @@ Rina is the evidence-led customer-acquisition agent for each seller. Its north-s
 
 ## Source connector contract
 
-Every platform adapter must declare source, enabled/authorized state, supported discovery methods, business-use permission, rate limits, freshness, pagination and deletion behavior. Results must be normalized to the lead-signal schema and include a public permalink and observation timestamp. Tenant identity and credentials are injected server-side and never accepted from model arguments.
+Every platform adapter must declare source, enabled/authorized state, an explicit server-side commercial-use approval reference and expiry, supported discovery modes, bounded result count, rate limits, freshness, pagination and deletion behavior. The coordinator must refuse connectors without current approval and must not invoke unsupported discovery modes. Results must be normalized to the lead-signal schema and include a public permalink and observation timestamp. Tenant identity and credentials are injected server-side and never accepted from model arguments.
 
 ## Platform coverage policy
 
@@ -46,8 +46,8 @@ Every platform adapter must declare source, enabled/authorized state, supported 
 - Tenant/user-scoped PostgreSQL conversation persistence (migration 101).
 - Tenant-bound profile and catalog reads; strict model tool allowlist.
 - Evidence-based marketing plan and product-specific channel draft tools. Draft only; no external publication.
-- Explainable lead qualification with runtime schema checks, canonical URL deduplication, freshness and fulfilment scoring.
-- Provider-neutral multi-source discovery coordinator with adapter limits, timeout, source identity checks and partial-source reporting.
+- Explainable lead qualification with runtime schema checks, canonical URL deduplication, a 30-day evidence-age ceiling, freshness and fulfilment scoring.
+- Provider-neutral multi-source discovery coordinator with explicit commercial-use approval metadata, approval expiry, per-adapter supported modes/result caps, timeout, source identity checks and partial-source reporting.
 - Durable PostgreSQL lead review queue (migration 102), tenant/user RLS, 30-day expiry, deduplication, review-state transitions and append-only review events.
 - Seller API: `GET /marketing/agent/leads` and `POST /marketing/agent/leads/:leadId/review`. Explicit seller approval atomically creates a tenant-scoped CRM lead and append-only review event; it does not authorize outreach, publish content or contact anyone.
 - Seller-facing lead queue routes are now mounted in the marketing-agent router with authenticated-principal checks, tenant membership/RLS enforcement through the durable queue, bounded list limits, UUID validation and explicit approve/reject decisions.
