@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101827">
-  <meta name="description" content="پیش‌نمایش پنل مدیریت فروشگاه RINOVYX">
-  <title>RINOVYX | داشبورد فروشگاه</title>
+  <meta name="description" content="پنل ساده فروشگاهت در رینوویکس">
+  <title>رینوویکس | فروشگاه من</title>
   <style>
     :root{color-scheme:dark;--bg:#0b1220;--surface:#111c2d;--surface2:#17253a;--line:#26384f;--text:#eef4fc;--muted:#91a3bb;--cyan:#65d4e5;--green:#65d6a2;--amber:#f0c779;--red:#ee8c8c;--radius:18px}
     *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 80% -20%,#1b4057 0,transparent 42%),var(--bg);color:var(--text);font-family:Tahoma,"Segoe UI",sans-serif}
@@ -254,7 +254,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
 </head>
 <body>
   <div class="layout">
-    <aside class="sidebar" aria-label="ناوبری اصلی">
+    <aside class="sidebar" aria-label="بخش‌های فروشگاه">
       <a class="brand" href="#overview" aria-label="RINOVYX، صفحه اصلی">
         <span class="logo" aria-hidden="true"><img src="/assets/rinovyx-official-logo.webp" alt="" width="43" height="43"></span>
         <span><strong>RINOVYX</strong><small>همه‌چیز فروشگاهت، یک‌جا</small></span>
@@ -268,82 +268,82 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         <a href="#product-workflow"><span class="nav-icon">◇</span>محصولات</a>
         <a href="#followup-workflow"><span class="nav-icon">◷</span>پیگیری‌ها</a>
         <a href="#marketing-agent"><span class="nav-icon">✦</span>رینا؛ بازاریابی</a>
-        <a href="#growth-engine"><span class="nav-icon">↗</span>رشد و معرفی فروشگاه</a>
-        <a href="#commission-workflow"><span class="nav-icon">٪</span>سیاست بیعانه و سهم پلتفرم</a>
+        <a href="#growth-engine"><span class="nav-icon">↗</span>رشد و چند خط درباره فروشگاهت</a>
+        <a href="#commission-workflow"><span class="nav-icon">٪</span>سهم ۷٪ رینوویکس</a>
       </nav>
-      <div class="side-note"><b>پنل فروشگاهت فروشگاه</b><p>پس از اتصال امن حساب و انتخاب فروشگاه، اطلاعات واقعی همین‌جا نمایش داده می‌شود.</p></div>
+      <div class="side-note"><b>فروشگاهت، همه‌چیزش همین‌جاست</b><p>وقتی وارد حسابت بشی و فروشگاهت رو انتخاب کنی، اطلاعات همین‌جا میاد.</p></div>
     </aside>
     <main>
       <header class="topbar">
         <div class="crumb">RINOVYX <span aria-hidden="true">/</span> پنل فروشگاهت <span aria-hidden="true">/</span> داشبورد</div>
         <div class="top-actions">
-          <a class="auth-entry" id="auth-entry" href="/auth/login"><span class="auth-entry-icon" aria-hidden="true">↗</span><span>بیا فروشگاهتو بساز</span></a><button class="auth-entry" id="logout-action" type="button" hidden>خروج از حساب</button>
-          <span class="mode" id="connection-state" role="status"><i aria-hidden="true"></i>در حال بررسی نشست امن</span><label class="workspace-control" for="workspace-select">فروشگاه <select id="workspace-select" disabled><option value="">در حال بارگذاری…</option></select></label><button class="retry-button" id="retry-load" type="button">تلاش دوباره</button>
+          <a class="auth-entry" id="auth-entry" href="/auth/login"><span class="auth-entry-icon" aria-hidden="true">↗</span><span>ساخت فروشگاه من</span></a><button class="auth-entry" id="logout-action" type="button" hidden>خروج</button>
+          <span class="mode" id="connection-state" role="status"><i aria-hidden="true"></i>داریم حسابت رو بررسی می‌کنیم</span><label class="workspace-control" for="workspace-select">فروشگاه من <select id="workspace-select" disabled><option value="">کمی صبر کن…</option></select></label><button class="retry-button" id="retry-load" type="button">تلاش دوباره</button>
           <div class="profile"><span class="avatar" aria-hidden="true">R</span><span>حساب فروشگاه</span></div>
         </div>
       </header>
       <section id="overview" aria-labelledby="page-title">
         <div class="heading">
-          <div><div class="eyebrow">STORE OVERVIEW</div><h1 id="page-title">نمای کلی فروشگاه</h1><p>وضعیت مشتریان، محصولات، سفارش‌ها و کارهای پیگیری در یک نگاه.</p></div>
-          <div class="date-chip">نمایش بر اساس منطقه زمانی فروشگاه</div>
+          <div><div class="eyebrow">STORE OVERVIEW</div><h1 id="page-title">خلاصه فروشگاهت</h1><p>مشتری‌ها، محصول‌ها، سفارش‌ها و کارهات رو یک‌جا ببین.</p></div>
+          <div class="date-chip">نمایش بر اساس ساعت محلی فروشگاه فروشگاه</div>
         </div>
         <div class="notice" id="connection-notice" role="status">
           <span class="notice-mark" aria-hidden="true">!</span>
-          <div><b id="notice-title">در حال بررسی دسترسی فروشگاه‌ها</b><p id="notice-message">اطلاعات فقط پس از تأیید نشست و انتخاب فروشگاه از API امن بارگذاری می‌شود.</p></div>
+          <div><b id="notice-title">داریم فروشگاهت رو بررسی می‌کنیم</b><p id="notice-message">بعد از ورود و انتخاب فروشگاه، اطلاعاتت اینجا نمایش داده می‌شه.</p></div>
         </div>
-        <section class="seller-quickstart" id="seller-quickstart" aria-label="شروع سریع فروشندگی">
-          <div><div class="eyebrow">شروع سریع</div><h2>فروشگاهت رو بساز</h2><p>فقط اسم فروشگاهت رو وارد کن؛ بعد محصولت رو اضافه کن و لینکت رو برای مشتری‌ها بفرست. همین‌قدر ساده.</p></div>
+        <section class="seller-quickstart" id="seller-quickstart" aria-label="شروع کار فروشندگی">
+          <div><div class="eyebrow">شروع کار</div><h2>فروشگاهت رو بساز</h2><p>فقط اسم فروشگاهت رو وارد کن؛ بعد محصولت رو اضافه کن و لینکت رو برای مشتری‌ها بفرست. همین‌قدر ساده.</p></div>
           <div class="seller-quickstart-actions">
             <a class="seller-quickstart-primary" id="seller-quickstart-action" href="/auth/login"><span>شروع رایگان</span>ساخت فروشگاه من</a>
           </div>
         </section>
       </section>
       <section id="workspace-onboarding" class="panel" hidden aria-labelledby="workspace-onboarding-title">
-        <h2 id="workspace-onboarding-title">ساخت فروشگاه جدید</h2>
-        <p class="panel-sub">فروشگاه و عضویت مالک در یک تراکنش امن ساخته می‌شوند. ارز را آگاهانه انتخاب کنید؛ پس از ثبت محصول یا سفارش، تغییر ارز قفل می‌شود.</p>
+        <h2 id="workspace-onboarding-title">بیا فروشگاهت رو بسازیم</h2>
+        <p class="panel-sub">اسم فروشگاه و واحد پولش رو با دقت انتخاب کن. بعد از ثبت محصول یا سفارش، واحد پول دیگه قابل تغییر نیست.</p>
         <form class="mvp-form" id="workspace-create-form">
-          <label>نام فروشگاه<input name="name" maxlength="160" required autocomplete="organization"></label>
-          <label>منطقه زمانی<select name="timezone"><option value="UTC" selected>UTC</option><option value="Asia/Tehran">تهران (Asia/Tehran)</option><option value="Europe/London">لندن (Europe/London)</option><option value="Europe/Istanbul">استانبول (Europe/Istanbul)</option><option value="Asia/Dubai">دبی (Asia/Dubai)</option></select></label>
-          <label>کد ارز ISO 4217<input name="currencyCode" maxlength="3" minlength="3" pattern="[A-Za-z]{3}" placeholder="IRR" required autocapitalize="characters"></label>
-          <div class="wide"><button class="action-button" type="submit">ایجاد فروشگاه</button><p class="form-status" id="workspace-create-status" role="status"></p></div>
+          <label>اسم فروشگاه<input name="name" maxlength="160" required autocomplete="organization"></label>
+          <label>ساعت محلی فروشگاه<select name="timezone"><option value="UTC" selected>UTC</option><option value="Asia/Tehran">تهران (Asia/Tehran)</option><option value="Europe/London">لندن (Europe/London)</option><option value="Europe/Istanbul">استانبول (Europe/Istanbul)</option><option value="Asia/Dubai">دبی (Asia/Dubai)</option></select></label>
+          <label>واحد پول فروشگاه<input name="currencyCode" maxlength="3" minlength="3" pattern="[A-Za-z]{3}" placeholder="IRR" required autocapitalize="characters"></label>
+          <div class="wide"><button class="action-button" type="submit">ساخت فروشگاه</button><p class="form-status" id="workspace-create-status" role="status"></p></div>
         </form>
       </section>
       <section id="storefront-management" class="panel" aria-labelledby="storefront-management-title">
-        <h2 id="storefront-management-title">فروشگاه اینترنتی مستقل</h2>
-        <p class="panel-sub">نشانی ساده ویترینت به شکل نامک.rinovyx.ir است. برای معرفی در اینستاگرام و شبکه‌های اجتماعی، از بخش «رشد و معرفی فروشگاه» یک «لینک اصلی فروشگاه» با کانال «شبکه‌های اجتماعی فروشنده» بساز و همان لینک رهگیری‌شده را در بیو، استوری، پست و ریلز بگذار. این لینک کمک می‌کند منبع ورود مشتری درست ثبت شود.</p>
-        <div class="panel-sub">اول ظاهر و مشخصات فروشگاهت رو کامل کن؛ این اطلاعات در ویترین عمومی نمایش داده می‌شن.</div>
+        <h2 id="storefront-management-title">ویترین اینترنتی من</h2>
+        <p class="panel-sub">فروشگاهت یه آدرس مخصوص خودش داره؛ مثل myshop.rinovyx.ir. لینکش رو از بخش «معرفی و رشد فروشگاه» بردار و توی بیو، استوری یا صفحه‌هات بذار تا مشتری‌ها راحت پیدات کنن.</p>
+        <div class="panel-sub">اول مشخصات فروشگاهت رو کامل کن. این اطلاعات توی ویترین عمومی دیده می‌شن.</div>
         <form class="mvp-form" id="store-profile-form">
           <label>اسم فروشگاه<input name="name" maxlength="160" required autocomplete="organization"></label>
-          <label>شهر فروشگاه<input name="businessCity" maxlength="100" autocomplete="address-level2" placeholder="مثلاً تهران"></label>
-          <label class="wide">نشانی تحویل یا دریافت حضوری<textarea name="businessDeliveryAddress" maxlength="1000" rows="2" required placeholder="این نشانی عمومی نیست و فقط بعد از تأیید بیعانه برای خریدار همان سفارش نمایش داده می‌شود."></textarea></label>
-          <label class="wide">معرفی فروشگاه<textarea name="businessDescription" maxlength="500" rows="3" placeholder="چه محصولاتی ارائه می‌کنی؟"></textarea></label>
-          <p class="mvp-hint wide">برای حفظ ارتباط امن از مسیر RINOVYX، شماره و ایمیل مستقیم فروشگاه در ویترین عمومی نمایش داده نمی‌شن. درخواست خرید از همین ویترین ثبت می‌شه.</p>
-          <div class="wide"><button class="action-button" type="submit" id="store-profile-save">ذخیره مشخصات فروشگاه</button><p class="form-status" id="store-profile-status" role="status"></p></div>
+          <label>شهر<input name="businessCity" maxlength="100" autocomplete="address-level2" placeholder="مثلاً تهران"></label>
+          <label class="wide">نشانی تحویل یا دریافت حضوری<textarea name="businessDeliveryAddress" maxlength="1000" rows="2" required placeholder="این نشانی برای همه نمایش داده نمی‌شه؛ فقط خریدار همون سفارش می‌تونه ببینتش."></textarea></label>
+          <label class="wide">چند خط درباره فروشگاهت<textarea name="businessDescription" maxlength="500" rows="3" placeholder="چه چیزهایی می‌فروشی؟"></textarea></label>
+          <p class="mvp-hint wide">شماره و ایمیل خصوصیت توی ویترین عمومی دیده نمی‌شه. مشتری از همین صفحه درخواست خرید می‌فرسته.</p>
+          <div class="wide"><button class="action-button" type="submit" id="store-profile-save">ذخیره اطلاعات</button><p class="form-status" id="store-profile-status" role="status"></p></div>
         </form>
         <div class="divider-line" aria-hidden="true"></div>
         <section aria-labelledby="seller-receiving-title">
-          <h3 id="seller-receiving-title">روش دریافت مستقیم مبلغ باقی‌مانده</h3>
-          <p class="panel-sub">خریدار ۹۳٪ باقی‌مانده را مستقیماً به خودت پرداخت می‌کند؛ این اطلاعات فقط در سفارش پذیرفته‌شده و برای همان خریدار نمایش داده می‌شود. رینوویکس وجه فروشنده را دریافت یا نگهداری نمی‌کند.</p>
-          <p class="mvp-hint" id="seller-receiving-current" role="status">هنوز روش دریافت ثبت نشده است.</p>
+          <h3 id="seller-receiving-title">چطور پولت رو می‌گیری؟ ۹۳٪ باقی‌مونده</h3>
+          <p class="panel-sub">خریدار ۹۳٪ باقی‌مونده رو مستقیم به خودت می‌ده. اطلاعات دریافتت فقط برای خریدار همون سفارش نمایش داده می‌شه. رینوویکس این پول رو دریافت یا نگهداری نمی‌کنه.</p>
+          <p class="mvp-hint" id="seller-receiving-current" role="status">هنوز چطور پولت رو می‌گیری؟ت رو ثبت نکردی.</p>
           <form class="mvp-form" id="seller-receiving-form">
-            <label>روش دریافت<select name="method" id="seller-receiving-method" required><option value="cash_on_handoff">نقدی هنگام تحویل</option><option value="card_to_card">کارت‌به‌کارت</option><option value="iban_transfer">واریز به شماره شبا</option></select></label>
+            <label>چطور پولت رو می‌گیری؟<select name="method" id="seller-receiving-method" required><option value="cash_on_handoff">نقدی موقع تحویل</option><option value="card_to_card">کارت‌به‌کارت</option><option value="iban_transfer">واریز به شماره شبا</option></select></label>
             <label id="seller-receiving-holder-wrap" hidden>نام صاحب حساب<input name="accountHolderName" maxlength="160" autocomplete="off"></label>
             <label id="seller-receiving-card-wrap" hidden>شماره کارت<input name="cardNumber" type="text" inputmode="numeric" dir="ltr" maxlength="24" autocomplete="off" placeholder="شماره ۱۶ رقمی کارت"></label>
             <label id="seller-receiving-iban-wrap" hidden>شماره شبا<input name="iban" type="text" inputmode="text" dir="ltr" maxlength="34" autocomplete="off" placeholder="IR و ۲۴ رقم"></label>
-            <p class="mvp-hint wide">برای امنیت، شماره کامل کارت یا شبا قبلی قابل نمایش نیست. هنگام تغییر روش یا اطلاعات بانکی، مقدار کامل جدید را دوباره وارد کن. تنظیمات دریافت با کلید اختصاصی رمزنگاری می‌شوند و تا زمان آماده‌بودن کلید، ذخیره انجام نمی‌شود.</p>
-            <div class="wide"><button class="action-button" type="submit" id="seller-receiving-save">ذخیره روش دریافت</button><p class="form-status" id="seller-receiving-status" role="status"></p></div>
+            <p class="mvp-hint wide">برای امنیت، شماره کامل کارت و شبا دوباره نشون داده نمی‌شه. اگر خواستی عوضش کنی، شماره جدید رو کامل وارد کن. اطلاعاتت رمزنگاری می‌شه.</p>
+            <div class="wide"><button class="action-button" type="submit" id="seller-receiving-save">ذخیره چطور پولت رو می‌گیری؟</button><p class="form-status" id="seller-receiving-status" role="status"></p></div>
           </form>
         </section>
         <div class="divider-line" aria-hidden="true"></div>
         <form class="mvp-form" id="storefront-form">
-          <label>نشانی اختصاصی فروشگاه<input name="slug" maxlength="40" minlength="2" pattern="[a-z0-9][a-z0-9-]{0,38}[a-z0-9]" placeholder="my-store" required autocapitalize="off" spellcheck="false"></label>
-          <div class="wide"><button class="action-button" type="submit" id="storefront-save">ذخیره نشانی</button><p class="form-status" id="storefront-status" role="status"></p></div>
+          <label>آدرس اختصاصی فروشگاه<input name="slug" maxlength="40" minlength="2" pattern="[a-z0-9][a-z0-9-]{0,38}[a-z0-9]" placeholder="my-store" required autocapitalize="off" spellcheck="false"></label>
+          <div class="wide"><button class="action-button" type="submit" id="storefront-save">ذخیره آدرس</button><p class="form-status" id="storefront-status" role="status"></p></div>
         </form>
-        <div class="mvp-row"><div class="mvp-row-main"><b id="storefront-current">هنوز لینک فروشگاهت آماده نشده</b><a id="storefront-url" class="growth-url" dir="ltr" hidden></a><span id="storefront-url-empty">فروشگاهتو منتشر کن تا لینکش همین‌جا بیاد.</span></div><div class="mvp-row-actions"><button type="button" id="storefront-copy-link" disabled>کپی نشانی ویترین</button><button type="button" id="storefront-share-link" disabled>اشتراک نشانی ویترین</button><button type="button" id="storefront-publish">انتشار فروشگاهم</button><button type="button" id="storefront-unpublish">مخفی‌کردن ویترین</button></div></div><div class="mvp-hint"><b>بعد از انتشار، این کارها رو انجام بده:</b><ol><li>لینک رهگیری‌شده «شبکه‌های اجتماعی فروشنده» رو در بیوی اینستاگرام و پروفایل شبکه‌های اجتماعی قرار بده.</li><li>همان لینک رهگیری‌شده رو در استوری، پست و ریلز معرفی کن.</li><li>از متن‌های آماده رینا برای معرفی محصولات و ویترینت کمک بگیر.</li></ol> برای ثبت درست منبع ورود، لینک رهگیری‌شده را از بخش رشد بساز و منتشر کن؛ نشانی ساده ویترین به‌تنهایی ممکن است منبع جذب را مشخص نکند. فروش یا بازدید تضمین‌شده نیست.</div>
-        <p class="mvp-hint">در مدل مالی رینوویکس، خریدار ۷٪ مبلغ مبنای کالا را به رینوویکس می‌پردازد؛ پس از تأیید واقعی دریافت و ثبت `deposit_verified`، کل این مبلغ فوراً درآمد پلتفرم است. فروشنده ۹۳٪ باقی‌مانده را مستقیماً از خریدار دریافت می‌کند. فعلاً دریافت وجه واقعی فعال نیست و تا تکمیل اتصال بانکی، احراز هویت و تأیید حقوقی نباید پرداختی انجام شود.</p>
+        <div class="mvp-row"><div class="mvp-row-main"><b id="storefront-current">لینک فروشگاهت هنوز آماده نیست</b><a id="storefront-url" class="growth-url" dir="ltr" hidden></a><span id="storefront-url-empty">وقتی ویترینت رو منتشر کنی، لینکش اینجا میاد.</span></div><div class="mvp-row-actions"><button type="button" id="storefront-copy-link" disabled>کپی لینک</button><button type="button" id="storefront-share-link" disabled>فرستادن لینک</button><button type="button" id="storefront-publish">نمایش فروشگاه</button><button type="button" id="storefront-unpublish">مخفی‌کردن فروشگاه</button></div></div><div class="mvp-hint"><b>بعد از انتشار، این کارها رو انجام بده:</b><ol><li>لینک رهگیری‌شده «اینستاگرام و شبکه‌های اجتماعی» رو در بیوی اینستاگرام و پروفایل شبکه‌های اجتماعی قرار بده.</li><li>همان لینک رهگیری‌شده رو در استوری، پست و ریلز معرفی کن.</li><li>از متن‌های آماده رینا برای معرفی محصولات و ویترینت کمک بگیر.</li></ol> برای ثبت درست منبع ورود، لینک رهگیری‌شده را از بخش رشد بساز و منتشر کن؛ نشانی ساده ویترین به‌تنهایی ممکن است منبع جذب را مشخص نکند. فروش یا بازدید تضمین‌شده نیست.</div>
+        <p class="mvp-hint">از مبلغ مبنای کالا، ۷٪ سهم رینوویکسه و ۹۳٪ باقی‌مونده رو مستقیم از خریدار می‌گیری. فعلاً پرداخت واقعی داخل رینوویکس فعال نشده؛ پس هیچ پولی از این مسیر واریز نکن.</p>
       </section>
       <section id="customers" aria-labelledby="stats-title">
-        <div class="section-head"><h2 id="stats-title">شاخص‌های اصلی</h2><span>مقادیر پس از اتصال داده نمایش داده می‌شوند</span></div>
+        <div class="section-head"><h2 id="stats-title">خلاصه وضعیت</h2><span>آمار بعد از انتخاب فروشگاهت نمایش داده می‌شه</span></div>
         <div class="stats">
           <article class="stat"><div class="stat-top"><span class="stat-label">فرصت‌های خرید و فروش</span><span class="stat-icon" aria-hidden="true">♧</span></div><div class="stat-value" id="metric-leads">—</div><div class="stat-foot">مشتریان بالقوه در حال پیگیری</div></article>
           <article class="stat"><div class="stat-top"><span class="stat-label">مشتریان فعال</span><span class="stat-icon" aria-hidden="true">♙</span></div><div class="stat-value" id="metric-customers">—</div><div class="stat-foot">مشتریان ثبت‌شده فروشگاه</div></article>
@@ -352,10 +352,10 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         </div>
       </section>
       <section id="acquisition-performance" aria-labelledby="acquisition-title">
-        <div class="section-head"><h2 id="acquisition-title">عملکرد جذب و تبدیل</h2><span>هم‌گروه فرصت‌های خرید و فروش ایجادشده در ۳۰ روز اخیر</span></div>
+        <div class="section-head"><h2 id="acquisition-title">مشتری‌ها از کجا میان؟</h2><span>آمار ۳۰ روز گذشته</span></div>
         <div class="columns">
           <article class="panel">
-            <h3>نرخ تبدیل فرصت خرید و فروش به مشتری</h3>
+            <h3>چند نفر از مشتری‌های احتمالی، مشتری شدن؟</h3>
             <div class="panel-sub">نسبت فرصت‌های خرید و فروش ۳۰ روز اخیر که تاکنون به مشتری تبدیل شده‌اند</div>
             <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px">
               <div class="stat"><div class="stat-label">فرصت ایجادشده</div><div class="stat-value" id="acquisition-leads">—</div></div>
@@ -372,10 +372,10 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         </div>
       </section>
       <section id="orders" aria-labelledby="orders-title">
-        <div class="section-head"><h2 id="orders-title">وضعیت سفارش‌ها</h2><span>چرخه سفارش فروشگاه</span></div>
+        <div class="section-head"><h2 id="orders-title">سفارش‌های من</h2><span>وضعیت سفارش‌ها</span></div>
         <div class="columns">
           <article class="panel">
-            <h3>وضعیت سفارش‌ها</h3><div class="panel-sub">تفکیک بر اساس مرحله ثبت‌شده سفارش</div>
+            <h3>سفارش‌های من</h3><div class="panel-sub">هر سفارش الان توی چه مرحله‌ایه؟</div>
             <div class="order-counts">
               <div class="order-count"><span>پیش‌نویس</span><b id="order-draft">—</b></div>
               <div class="order-count"><span>تأییدشده</span><b id="order-confirmed">—</b></div>
@@ -384,21 +384,21 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             </div>
           </article>
           <article class="panel">
-            <h3>مبالغ ثبت‌شده سفارش‌ها</h3><div class="panel-sub">فقط سفارش‌های تأییدشده و تکمیل‌شده</div>
+            <h3>مبلغ سفارش‌ها</h3><div class="panel-sub">فقط سفارش‌های تأییدشده و تکمیل‌شده</div>
             <div class="totals"><span>جمع مبالغ ثبت‌شده</span><b id="recorded-totals">—</b></div>
-            <div class="footnote">این شاخص به معنی پرداخت دریافت‌شده، درآمد قطعی، سود یا موجودی حساب نیست.</div>
+            <div class="footnote">این عدد لزوماً به معنی پول دریافت‌شده یا سود تو نیست.</div>
           </article>
         </div>
       </section>
       <section id="followups" aria-labelledby="followups-title">
-        <div class="section-head"><h2 id="followups-title">پیگیری‌های مشتریان</h2><span>کارهای نزدیک و سررسیدگذشته</span></div>
+        <div class="section-head"><h2 id="followups-title">یادآوری‌های من</h2><span>کارهایی که باید انجام بدی</span></div>
         <div class="columns">
           <article class="panel">
-            <h3>پیگیری‌های پیش‌رو</h3><div class="panel-sub">نزدیک‌ترین کارهای باز فروشگاه</div>
+            <h3>کارهای بعدی</h3><div class="panel-sub">کارهایی که وقت انجامشون نزدیکه</div>
             <div class="follow-list" id="upcoming-followups"><div class="empty"><strong>در انتظار انتخاب فروشگاه</strong><span>پیگیری‌ها پس از دریافت داده معتبر نمایش داده می‌شوند.</span></div></div>
           </article>
           <article class="panel">
-            <h3>نمای وضعیت پیگیری</h3><div class="panel-sub">برای برنامه‌ریزی کارهای روزانه</div>
+            <h3>نمای وضعیت پیگیری</h3><div class="panel-sub">برای اینکه کارهات یادت نره</div>
             <div class="order-counts">
               <div class="order-count"><span>باز</span><b id="follow-open">—</b></div>
               <div class="order-count"><span>سررسیدگذشته</span><b id="follow-overdue">—</b></div>
@@ -409,34 +409,34 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         </div>
       </section>
       <section aria-labelledby="recent-title">
-        <div class="section-head"><h2 id="recent-title">آخرین سفارش‌ها</h2><span>۸ سفارش اخیر</span></div>
+        <div class="section-head"><h2 id="recent-title">سفارش‌های تازه</h2><span>۸ سفارش اخیر</span></div>
         <div class="panel table-panel">
-          <div class="table-title"><h3>سوابق سفارش</h3><div class="panel-sub">اطلاعات پس از احراز هویت و مجوز report.read نمایش داده می‌شود.</div></div>
+          <div class="table-title"><h3>فهرست سفارش‌ها</h3><div class="panel-sub">اطلاعات پس از احراز هویت و مجوز report.read نمایش داده می‌شود.</div></div>
           <div class="table-wrap"><table><thead><tr><th>شناسه سفارش</th><th>وضعیت</th><th>مبلغ ثبت‌شده</th><th>زمان ثبت</th></tr></thead><tbody id="recent-orders"><tr><td class="empty" colspan="4"><strong>در انتظار انتخاب فروشگاه</strong><span>هیچ داده ساختگی نمایش داده نمی‌شود.</span></td></tr></tbody></table></div>
         </div>
       </section>
       <section id="product-workflow" aria-labelledby="product-workflow-title">
-        <div class="section-head"><h2 id="product-workflow-title">مدیریت محصولات</h2><span>ثبت و مشاهده محصولات فروشگاه</span></div>
-        <div class="mvp-grid"><article class="panel"><h3>افزودن محصول</h3><div class="panel-sub">قیمت با ارز فروشگاه و بدون گرد کردن ثبت می‌شود.</div>
-          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><label>دسته‌بندی<select name="categoryCode" required><option value="">انتخاب دسته‌بندی</option><option value="apparel_bags_shoes">پوشاک، کیف و کفش</option><option value="jewelry_accessories">زیورآلات و اکسسوری</option><option value="home_kitchen_decor">خانه، آشپزخانه و دکوراسیون</option><option value="handicrafts_art">صنایع‌دستی و محصولات هنری</option><option value="beauty_personal_care">زیبایی و مراقبت شخصی</option><option value="food_grocery">خوراکی و محصولات غذایی</option><option value="toys_children">کودک، اسباب‌بازی و سرگرمی</option><option value="books_stationery">کتاب، نوشت‌افزار و لوازم تحریر</option></select></label><label>موجودی (اختیاری)<input name="stockQuantity" type="number" min="0" max="2147483647" step="1" placeholder="خالی = بدون کنترل تعداد"></label><p class="mvp-hint wide">بیعانه خرید ۷٪ است و پس از تأیید واقعی دریافت توسط مدیر مجاز، فوراً درآمد رینوویکس می‌شود؛ مهلت دو ساعته فقط وضعیت عملیاتی سفارش و اعتراض را تغییر می‌دهد و زمان شناسایی درآمد را عوض نمی‌کند. موجودی صفر، محصول را ناموجود می‌کند؛ خالی گذاشتن موجودی یعنی کنترل تعداد غیرفعال است.</p><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
+        <div class="section-head"><h2 id="product-workflow-title">محصول‌های من</h2><span>محصول اضافه کن و محصول‌هات رو ببین</span></div>
+        <div class="mvp-grid"><article class="panel"><h3>افزودن محصول جدید</h3><div class="panel-sub">قیمت رو دقیق و با واحد پول فروشگاهت وارد کن.</div>
+          <form class="mvp-form" id="product-form"><label>اسم محصول<input name="name" maxlength="160" required></label><label>کد محصول (اختیاری)<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><label>دسته‌بندی<select name="categoryCode" required><option value="">انتخاب دسته‌بندی</option><option value="apparel_bags_shoes">پوشاک، کیف و کفش</option><option value="jewelry_accessories">زیورآلات و اکسسوری</option><option value="home_kitchen_decor">خانه، آشپزخانه و دکوراسیون</option><option value="handicrafts_art">صنایع‌دستی و محصولات هنری</option><option value="beauty_personal_care">زیبایی و مراقبت شخصی</option><option value="food_grocery">خوراکی و محصولات غذایی</option><option value="toys_children">کودک، اسباب‌بازی و سرگرمی</option><option value="books_stationery">کتاب، نوشت‌افزار و لوازم تحریر</option></select></label><label>موجودی (اختیاری)<input name="stockQuantity" type="number" min="0" max="2147483647" step="1" placeholder="خالی = بدون کنترل تعداد"></label><p class="mvp-hint wide">بیعانه خرید ۷٪ است و پس از تأیید واقعی دریافت توسط مدیر مجاز، فوراً درآمد رینوویکس می‌شود؛ مهلت دو ساعته فقط وضعیت عملیاتی سفارش و اعتراض را تغییر می‌دهد و زمان شناسایی درآمد را عوض نمی‌کند. موجودی صفر، محصول را ناموجود می‌کند؛ خالی گذاشتن موجودی یعنی کنترل تعداد غیرفعال است.</p><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
         </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">حداکثر ۱۰۰ محصول فعال</div><div class="mvp-list" id="product-list"></div></article></div>
       </section>
       <section id="customer-workflow" aria-labelledby="customer-workflow-title">
-        <div class="section-head"><h2 id="customer-workflow-title">مدیریت فرصت‌های خرید و فروش</h2><span>ثبت دستی و منبع مشخص</span></div>
-        <div class="mvp-grid"><article class="panel"><h3>ثبت فرصت خرید و فروش یا مشتری</h3><div class="panel-sub">انتخاب منبع به‌تنهایی اثبات منشأ نیست؛ فقط کد کمپین فعال و معتبر، جذب از کانال فروشنده را تأیید می‌کند.</div>
-          <form class="mvp-form" id="customer-form"><label>نوع رکورد<select name="recordType"><option value="lead">فرصت خرید و فروش</option><option value="customer">مشتری</option></select></label><label>نام<input name="name" maxlength="160" required></label><label>ایمیل<input name="email" type="email" maxlength="254"></label><label>تلفن<input name="phone" maxlength="32"></label><label>منبع<select name="source"><option value="manual">ثبت دستی</option><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی</option><option value="other">سایر</option><option value="unknown">نامشخص</option></select></label><label>کد منبع کمپین (اختیاری)<input name="sourceCode" maxlength="32" pattern="[A-Za-z0-9]{6,32}" placeholder="مثلاً کد کمپین"></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت رکورد</button><p class="form-status" id="customer-status" role="status"></p></div></form>
-        </article><article class="panel"><h3>فهرست فرصت‌های خرید و فروش و مشتریان</h3><div class="panel-sub">اطلاعات تماس فقط برای منشأ جذب تأییدشده متعلق به فروشنده نمایش داده می‌شود؛ منشأ نامشخص و جذب‌شده توسط RINOVYX محرمانه می‌ماند.</div><div class="mvp-list" id="customer-list"></div></article></div>
+        <div class="section-head"><h2 id="customer-workflow-title">مشتری‌های من</h2><span>ثبت دستی و منبع مشخص</span></div>
+        <div class="mvp-grid"><article class="panel"><h3>ثبت مشتری احتمالی یا مشتری</h3><div class="panel-sub">انتخاب منبع به‌تنهایی اثبات منشأ نیست؛ فقط کد کمپین فعال و معتبر، جذب از کانال فروشنده را تأیید می‌کند.</div>
+          <form class="mvp-form" id="customer-form"><label>نوع مشتری<select name="recordType"><option value="lead">مشتری احتمالی</option><option value="customer">مشتری</option></select></label><label>نام<input name="name" maxlength="160" required></label><label>ایمیل<input name="email" type="email" maxlength="254"></label><label>تلفن<input name="phone" maxlength="32"></label><label>منبع<select name="source"><option value="manual">ثبت دستی</option><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی</option><option value="other">سایر</option><option value="unknown">نامشخص</option></select></label><label>کد منبع کمپین (اختیاری)<input name="sourceCode" maxlength="32" pattern="[A-Za-z0-9]{6,32}" placeholder="مثلاً کد کمپین"></label><label class="wide">یادداشت برای خودت<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت رکورد</button><p class="form-status" id="customer-status" role="status"></p></div></form>
+        </article><article class="panel"><h3>فهرست مشتری‌ها</h3><div class="panel-sub">اطلاعات تماس فقط برای منشأ جذب تأییدشده متعلق به فروشنده نمایش داده می‌شود؛ منشأ نامشخص و جذب‌شده توسط RINOVYX محرمانه می‌ماند.</div><div class="mvp-list" id="customer-list"></div></article></div>
       </section>
       <section id="followup-workflow" aria-labelledby="followup-workflow-title">
-        <div class="section-head"><h2 id="followup-workflow-title">ثبت پیگیری داخلی</h2><span>بدون پیام‌رسانی خودکار</span></div>
-        <div class="mvp-grid"><article class="panel"><h3>زمان‌بندی پیگیری</h3><div class="panel-sub">زمان باید همراه با offset معتبر وارد شود.</div>
-          <form class="mvp-form" id="followup-form"><label class="wide">مشتری / فرصت خرید و فروش<select name="customerId" required><option value="">ابتدا مشتری ثبت کنید</option></select></label><label class="wide">عنوان پیگیری<input name="title" maxlength="160" required></label><label class="wide">زمان با offset<input name="dueAt" placeholder="2026-12-06T10:00:00+03:30" required></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت پیگیری</button><p class="form-status" id="followup-status" role="status"></p></div></form>
+        <div class="section-head"><h2 id="followup-workflow-title">یادآوری برای خودم</h2><span>رینوویکس خودش به مشتری پیام نمی‌ده</span></div>
+        <div class="mvp-grid"><article class="panel"><h3>زمان یادآوری</h3><div class="panel-sub">زمان یادآوری رو با ساعت محلی درست وارد کن.</div>
+          <form class="mvp-form" id="followup-form"><label class="wide">مشتری / مشتری احتمالی<select name="customerId" required><option value="">ابتدا مشتری ثبت کنید</option></select></label><label class="wide">برای چی باید پیگیری کنم؟<input name="title" maxlength="160" required></label><label class="wide">زمان با offset<input name="dueAt" placeholder="2026-12-06T10:00:00+03:30" required></label><label class="wide">یادداشت برای خودت<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت پیگیری</button><p class="form-status" id="followup-status" role="status"></p></div></form>
         </article><article class="panel"><h3>پیگیری‌های باز</h3><div class="panel-sub">پس از تکمیل، از فهرست کارهای باز خارج می‌شوند.</div><div class="mvp-list" id="followup-list"></div></article></div>
       </section>
       <section id="order-workflow" aria-labelledby="order-workflow-title">
-        <div class="section-head"><h2 id="order-workflow-title">ثبت سفارش دستی</h2><span>ثبت سفارش به‌معنی دریافت وجه نیست</span></div>
-        <div class="mvp-grid"><article class="panel"><h3>ایجاد پیش‌نویس سفارش</h3><div class="panel-sub">هر سفارش در این فرم یک محصول و تعداد صحیح دارد.</div>
-          <form class="mvp-form" id="order-form"><label class="wide">مشتری (اختیاری)<select name="customerId"><option value="">بدون اتصال به مشتری</option></select></label><label class="wide">محصول<select name="productId" required><option value="">ابتدا محصول ثبت کنید</option></select></label><label>تعداد<input name="quantity" type="number" min="1" max="2147483647" step="1" value="1" required></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit" id="order-submit">ایجاد پیش‌نویس</button><p class="form-status" id="order-status" role="status"></p></div></form>
+        <div class="section-head"><h2 id="order-workflow-title">ثبت سفارش</h2><span>ثبت سفارش یعنی ثبت اطلاعات؛ نه دریافت پول</span></div>
+        <div class="mvp-grid"><article class="panel"><h3>ثبت سفارش جدید</h3><div class="panel-sub">برای هر سفارش یک محصول و تعدادش رو وارد کن.</div>
+          <form class="mvp-form" id="order-form"><label class="wide">مشتری (اختیاری)<select name="customerId"><option value="">بدون اتصال به مشتری</option></select></label><label class="wide">محصول<select name="productId" required><option value="">اول یک محصول ثبت کن</option></select></label><label>تعداد<input name="quantity" type="number" min="1" max="2147483647" step="1" value="1" required></label><label class="wide">یادداشت برای خودت<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit" id="order-submit">ثبت سفارش</button><p class="form-status" id="order-status" role="status"></p></div></form>
         </article><article class="panel"><h3>سفارش‌های اخیر</h3><div class="panel-sub">تأیید سفارش، snapshot قیمت و اقلام را تثبیت می‌کند.</div><div class="mvp-list" id="order-list"></div></article></div>
         <article class="panel" id="order-case-panel" hidden>
           <div class="section-head"><h3>درخواست‌های خریدار</h3><span id="order-case-order"></span></div>
@@ -445,81 +445,81 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           <p class="form-status" id="order-case-status" role="status"></p>
         </article>
         <article class="panel" id="order-shipping-panel" hidden>
-          <div class="section-head"><h3>اطلاعات ارسال سفارش</h3><span id="order-shipping-order"></span></div>
+          <div class="section-head"><h3>اطلاعات تحویل سفارش</h3><span id="order-shipping-order"></span></div>
           <div class="panel-sub">این اطلاعات فقط برای ارسال همین سفارش نمایش داده می‌شود و در سوابق عمومی مشتری ذخیره نمی‌شود.</div>
           <div class="mvp-list" id="order-shipping-list"></div>
           <p class="form-status" id="order-shipping-status" role="status"></p>
-          <button class="action-button" type="button" id="order-shipping-close">بستن اطلاعات ارسال</button>
+          <button class="action-button" type="button" id="order-shipping-close">بستن اطلاعات تحویل</button>
         </article>
       </section>
       <section id="commission-workflow" aria-labelledby="commission-workflow-title">
-        <div class="section-head"><h2 id="commission-workflow-title">سیاست بیعانه و سهم پلتفرم</h2><span>نرخ ثابت ۷٪ برای همه کالاها</span></div>
+        <div class="section-head"><h2 id="commission-workflow-title">سهم ۷٪ رینوویکس</h2><span>سهم ثابت رینوویکس: ۷٪</span></div>
         <article class="panel">
           <div class="panel-sub">خریدار هنگام خرید ۷٪ مبلغ مبنا را به رینوویکس می‌پردازد. پس از تأیید واقعی دریافت توسط مدیر مجاز و ثبت `deposit_verified`، کل ۷٪ فوراً درآمد رینوویکس می‌شود. تحویل کالا و مهلت دو ساعته تأیید یا اعتراض فقط وضعیت عملیاتی سفارش و رسیدگی به پرونده را تغییر می‌دهند و زمان شناسایی درآمد را تغییر نمی‌دهند. فروشنده ۹۳٪ باقی‌مانده را مستقیم از خریدار می‌گیرد و کمیسیون دوم نمی‌پردازد.</div>
           <article class="panel" style="margin-top:14px">
-            <h3>شرایط بیعانه و سهم پلتفرم</h3>
-            <p class="panel-sub" id="commission-policy-basis">بیعانه و کمیسیون ثابت همه هشت دسته: ۷٪ (۷۰۰ واحد پایه).</p>
+            <h3>شرایط سهم رینوویکس</h3>
+            <p class="panel-sub" id="commission-policy-basis">برای همه دسته‌های محصول، سهم رینوویکس ۷٪ است.</p>
             <div class="mvp-list" id="commission-policy-rates"></div>
-            <div class="panel-sub" id="commission-policy-terms" style="white-space:pre-wrap;max-height:420px;overflow:auto" aria-label="متن کامل شرایط بیعانه و سهم پلتفرم"></div>
-            <label class="mvp-hint" style="display:block"><input type="checkbox" id="commission-policy-confirm" style="width:auto;vertical-align:middle"> متن کامل شرایط بیعانه و سهم پلتفرم ۷٪ را مطالعه کردم و نسخه نمایش‌داده‌شده را می‌پذیرم.</label>
+            <div class="panel-sub" id="commission-policy-terms" style="white-space:pre-wrap;max-height:420px;overflow:auto" aria-label="متن کامل شرایط سهم رینوویکس"></div>
+            <label class="mvp-hint" style="display:block"><input type="checkbox" id="commission-policy-confirm" style="width:auto;vertical-align:middle"> متن کامل شرایط سهم رینوویکس ۷٪ را مطالعه کردم و نسخه نمایش‌داده‌شده را می‌پذیرم.</label>
             <p class="form-status" id="commission-policy-status" role="status"></p>
-            <button class="action-button" type="button" id="commission-policy-accept" disabled>پذیرش شرایط بیعانه و سهم پلتفرم ۷٪</button>
+            <button class="action-button" type="button" id="commission-policy-accept" disabled>پذیرش شرایط سهم رینوویکس ۷٪</button>
           </article>
           <article class="panel" id="seller-phone-verification" style="margin-top:14px" hidden>
-            <h3>تأیید مالکیت شماره موبایل فروشنده</h3>
-            <p class="panel-sub">شماره موبایل حساب فروشنده باید پیش از پذیرش قرارداد نسخه‌دار بیعانه تأیید شود. شماره را با کد کشور و در قالب بین‌المللی E.164 وارد کنید؛ کشور شماره از روی زبان یا موقعیت حدس زده نمی‌شود.</p>
+            <h3>تأیید شماره</h3>
+            <p class="panel-sub">قبل از پذیرش قرارداد، باید مطمئن بشیم این شماره موبایل مال خودته. شماره رو همراه با کد کشور وارد کن.</p>
             <form class="mvp-form" id="seller-phone-otp-form">
-              <label class="wide">شماره موبایل حساب فروشنده
+              <label class="wide">شماره موبایلت
                 <input id="seller-phone-otp-phone" name="phoneE164" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="+" required>
               </label>
               <div class="wide">
-                <button class="action-button" id="seller-phone-otp-send" type="button" disabled>ارسال کد تأیید</button>
+                <button class="action-button" id="seller-phone-otp-send" type="button" disabled>فرستادن کد</button>
               </div>
-              <label class="wide" id="seller-phone-otp-code-wrap" hidden>کد شش‌رقمی پیامک‌شده
-                <input id="seller-phone-otp-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="کد شش‌رقمی">
+              <label class="wide" id="seller-phone-otp-code-wrap" hidden>کدی که برات پیامک شده
+                <input id="seller-phone-otp-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="کد ۶ رقمی">
               </label>
               <div class="wide">
-                <button class="action-button" id="seller-phone-otp-verify" type="button" disabled>تأیید شماره موبایل</button>
+                <button class="action-button" id="seller-phone-otp-verify" type="button" disabled>تأیید شماره</button>
                 <p class="form-status" id="seller-phone-otp-status" role="status"></p>
               </div>
             </form>
-            <p class="mvp-hint">این فرایند فقط مالکیت شماره تلفن را اثبات می‌کند و جایگزین احراز هویت قانونی یا بررسی هویت مستقل نیست. کد و شماره کامل در سوابق قابل‌مشاهده ذخیره نمی‌شوند.</p>
+            <p class="mvp-hint">این کد فقط نشون می‌ده به این شماره دسترسی داری؛ جای احراز هویت رسمی رو نمی‌گیره.</p>
           </article>
-          <h3>بیعانه خرید رینوویکس</h3>
+          <h3>سهم ۷٪ رینوویکس</h3>
           <p class="panel-sub">خریدار ۷٪ مبلغ مبنا را به رینوویکس می‌پردازد و پس از تأیید واقعی دریافت و ثبت `deposit_verified`، این مبلغ فوراً درآمد پلتفرم می‌شود. فروشنده ۹۳٪ باقی‌مانده را مستقیماً از خریدار دریافت می‌کند. اعلام تحویل و پنجره دو ساعته تأیید یا اعتراض فقط برای وضعیت سفارش و رسیدگی به اختلاف هستند؛ این رویدادها درآمد ۷٪ را معلق، آزاد یا شناسایی نمی‌کنند. هر استرداد معتبر از سهم ۷٪ پلتفرم، پس از شناسایی درآمد، با معکوس‌سازی مالی مجاز و مرتبط با journal اصلی ثبت می‌شود. حقوق قانونی خریدار درباره انصراف، کالای معیوب یا مغایر، ضمانت و مرجوعی محفوظ است.</p>
-          <p class="mvp-hint">این پذیرش فقط ثبت مطالعه سیاست مالی است و جایگزین قرارداد حقوقی همکاری و شرایط مستقل بیعانه نیست. ثبت پذیرش قرارداد بیعانه پس از تکمیل احراز هویت و انتشار نسخه تأییدشده فعال می‌شود.</p>
+          <p class="mvp-hint">این بخش فقط برای مطالعه شرایط مالیه و قرارداد کامل همکاری نیست. پذیرش قرارداد اصلی بعد از تأیید هویت و بررسی حقوقی متن نهایی فعال می‌شه.</p>
         </article>
       </section>
       
       <section id="marketing-agent" aria-labelledby="marketing-agent-title">
-        <div class="section-head"><h2 id="marketing-agent-title">رینا؛ دستیار بازاریابی محصول</h2><span>یک دستیار، متن‌های ساده محصول، بدون انتشار خودکار</span></div>
+        <div class="section-head"><h2 id="marketing-agent-title">رینا؛ کمک‌یار معرفی محصول</h2><span>برای معرفی بهتر محصول‌هات؛ بدون انتشار خودکار</span></div>
         <article class="panel rina-chat-panel" aria-label="گفت‌وگو با رینا">
-          <div class="section-head"><h3>گفت‌وگوی مستقیم با رینا</h3><button class="retry-button" id="rina-new-conversation" type="button">گفت‌وگوی جدید</button></div>
-          <p class="panel-sub">درباره معرفی محصولت بپرس؛ رینا با اطلاعات واقعی همان محصول، متن ساده و قابل‌استفاده برای معرفی در شبکه‌های اجتماعی می‌سازد.</p>
+          <div class="section-head"><h3>با رینا حرف بزن</h3><button class="retry-button" id="rina-new-conversation" type="button">شروع گفت‌وگوی تازه</button></div>
+          <p class="panel-sub">هرچی درباره معرفی محصولت می‌خوای از رینا بپرس. با اطلاعاتی که خودت ثبت کردی، برات متن آماده می‌کنه.</p>
           <div class="rina-chat-messages" id="rina-chat-messages" role="log" aria-live="polite" aria-relevant="additions">
-            <div class="rina-chat-message rina-chat-message-agent"><strong>رینا</strong><p>سلام! من رینا هستم. بگو روی کدام محصول یا بخش بازاریابی فروشگاهت کار کنیم.</p></div>
+            <div class="rina-chat-message rina-chat-message-agent"><strong>رینا</strong><p>سلام! من رینا هستم 🌷 بگو کدوم محصول رو می‌خوای قشنگ‌تر معرفی کنیم؟</p></div>
           </div>
           <form class="rina-chat-form" id="rina-chat-form">
-            <label class="wide" for="rina-chat-input">پیامت به رینا</label>
-            <textarea id="rina-chat-input" name="message" rows="3" maxlength="4000" required placeholder="مثلاً برای معرفی این محصول در اینستاگرام چه پیشنهادی داری؟"></textarea>
-            <div class="rina-chat-actions"><span class="form-status" id="rina-chat-status" role="status"></span><button class="action-button" id="rina-chat-send" type="submit" disabled>ارسال به رینا</button></div>
+            <label class="wide" for="rina-chat-input">پیامت برای رینا</label>
+            <textarea id="rina-chat-input" name="message" rows="3" maxlength="4000" required placeholder="مثلاً: برای معرفی این محصول توی اینستاگرام چی بنویسم؟"></textarea>
+            <div class="rina-chat-actions"><span class="form-status" id="rina-chat-status" role="status"></span><button class="action-button" id="rina-chat-send" type="submit" disabled>فرستادن پیام</button></div>
           </form>
-          <p class="mvp-hint">رینا فقط پیشنهاد و پیش‌نویس آماده می‌کند؛ انتشار، بفرست، تبلیغ پولی و تغییر قیمت یا موجودی خودکار انجام نمی‌شود. اگر موتور هوش مصنوعی امن و بدون هزینه فعال نباشد، رینا صادقانه اعلام می‌کند که فعلاً در دسترس نیست.</p>
+          <p class="mvp-hint">رینا برات متن و پیشنهاد آماده می‌کنه؛ خودش چیزی منتشر نمی‌کنه، پیام نمی‌فرسته و قیمت یا موجودی رو عوض نمی‌کنه. اگر فعلاً در دسترس نباشه، بهت می‌گه.</p>
         </article>
         <div class="mvp-grid">
           <article class="panel">
-            <h3>ساخت متن معرفی محصول</h3>
+            <h3>نوشتن متن معرفی محصول</h3>
             <div class="panel-sub">از نام، توضیحات و قیمت ثبت‌شده محصول استفاده می‌شود؛ متن‌ها پیش‌نویس‌اند و قبل از انتشار باید بررسی شوند.</div>
             <form class="mvp-form" id="marketing-agent-form">
-              <label class="wide">محصول<select name="productId" id="marketing-product-select" required><option value="">ابتدا محصول ثبت کنید</option></select></label>
+              <label class="wide">محصول<select name="productId" id="marketing-product-select" required><option value="">اول یک محصول ثبت کن</option></select></label>
               <label>کانال<select name="channel"><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی مشتری</option><option value="offline">بازاریابی حضوری</option></select></label>
               
-              <div class="wide"><button class="action-button" id="marketing-generate" type="submit">ساخت متن معرفی محصول</button><p class="form-status" id="marketing-status" role="status"></p></div>
+              <div class="wide"><button class="action-button" id="marketing-generate" type="submit">نوشتن متن معرفی محصول</button><p class="form-status" id="marketing-status" role="status"></p></div>
             </form>
             <p class="mvp-hint">رینا فقط با اطلاعات ثبت‌شده محصول، متن معرفی می‌سازد. خودت متن را بررسی و در کانال‌های کسب‌وکارت منتشر می‌کنی؛ هیچ پیام یا محتوایی خودکار ارسال نمی‌شود.</p>
           </article>
           <article class="panel">
-            <h3>متن‌های پیشنهادی رینا</h3><div class="panel-sub">پیش‌نویس‌ها از موتور قواعد محلی ساخته می‌شوند؛ هر متن را جداگانه کپی و بازبینی کنید.</div>
+            <h3>متن‌های پیشنهادی رینا</h3><div class="panel-sub">این متن‌ها پیشنهاد رینان؛ قبل از استفاده بخون و هرجا لازم بود ویرایششون کن.</div>
             <div id="marketing-draft-output" class="mvp-list"><div class="empty"><strong>هنوز متنی تولید نشده است</strong><span>یک محصول انتخاب و دکمه تولید را بزنید.</span></div></div>
             <p class="form-status" id="marketing-save-status" role="status"></p>
           </article>
@@ -541,10 +541,10 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             <p class="mvp-hint">مبالغ سفارش اثبات پرداخت، درآمد شناسایی‌شده یا سود نیستند. هزینه تبلیغات و ROAS بدون داده معتبر هزینه محاسبه نمی‌شود.</p>
           </article>
           <article class="panel">
-            <h3>پیشنهاد بازیابی فرصت خرید و فروش</h3>
+            <h3>پیشنهاد بازیابی مشتری احتمالی</h3>
             <div class="panel-sub">پیشنهاد پیگیری برای یک رکورد؛ بدون ساخت وظیفه یا بفرست</div>
             <form class="mvp-form" id="agent-recovery-form">
-              <label class="wide">مشتری یا فرصت خرید و فروش<select name="customerId" id="agent-recovery-customer" required><option value="">ابتدا رکورد ثبت کنید</option></select></label>
+              <label class="wide">مشتری یا مشتری احتمالی<select name="customerId" id="agent-recovery-customer" required><option value="">ابتدا رکورد ثبت کنید</option></select></label>
               <div class="wide"><button class="action-button" id="agent-recovery-submit" type="submit" disabled>دریافت پیشنهاد پیگیری</button><p class="form-status" id="agent-recovery-status" role="status"></p></div>
             </form>
             <div class="mvp-list" id="agent-recovery-output"><div class="empty"><strong>هنوز پیشنهادی دریافت نشده است</strong><span>یک رکورد انتخاب کنید تا عامل پیشنهاد متناسب ارائه کند.</span></div></div>
@@ -553,13 +553,13 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       
       </section>
       <section id="growth-engine" aria-labelledby="growth-engine-title">
-        <div class="section-head"><h2 id="growth-engine-title">رشد و معرفی فروشگاه</h2><span>لینک‌های قابل رهگیری برای کانال‌های جذب</span></div>
+        <div class="section-head"><h2 id="growth-engine-title">رشد و چند خط درباره فروشگاهت</h2><span>لینک بساز و برای مشتری‌هات بفرست</span></div>
         <div class="mvp-grid">
           <article class="panel">
-            <h3>ساخت لینک اشتراک‌گذاری</h3>
-            <div class="panel-sub">هر لینک به همین فروشگاه متصل است. منبع جذب از رکورد معتبر سمت سرور خوانده می‌شود.</div>
+            <h3>ساخت لینک فروشگاه</h3>
+            <div class="panel-sub">هر لینک مخصوص همین فروشگاهه. با این لینک‌ها می‌تونی بفهمی مشتری از کجا اومده.</div>
             <form class="mvp-form" id="growth-link-form">
-              <label>نوع لینک
+              <label>چه لینکی می‌خوای؟
                 <select id="growth-link-kind" name="kind">
                   <option value="store">لینک اصلی فروشگاه</option>
                   <option value="product">لینک محصول</option>
@@ -568,16 +568,16 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
                   
                 </select>
               </label>
-              <label>کانال جذب
+              <label>از کجا می‌خوای لینک رو پخش کنی؟
                 <select id="growth-link-channel" name="channel">
-                  <option value="seller_social">شبکه‌های اجتماعی فروشنده</option>
-                  <option value="smart_marketing_agent">عامل بازاریابی هوشمند</option>
+                  <option value="seller_social">اینستاگرام و شبکه‌های اجتماعی</option>
+                  <option value="smart_marketing_agent">رینا</option>
                   
                   
                   <option value="customer_referral">معرفی مشتری</option>
                   <option value="seller_referral">معرفی فروشنده</option>
                   
-                  <option value="offline_qr">QR و معرفی حضوری</option>
+                  <option value="offline_qr">کد QR و معرفی حضوری</option>
                 </select>
               </label>
               <label id="growth-product-field" class="wide growth-field" hidden>محصول
@@ -882,8 +882,8 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           return label;
         };
         editForm.append(
-          addField("نام محصول","name","text",item.name,160),
-          addField("شناسه / SKU","sku","text",item.sku,64),
+          addField("اسم محصول","name","text",item.name,160),
+          addField("کد محصول (اختیاری)","sku","text",item.sku,64),
           addField("توضیحات","description","textarea",item.description,2000),
           addField("قیمت با ارز فروشگاه","price","text",item.price,32)
         );
@@ -1008,7 +1008,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       productList.append(row);
     });
     const customerList=$("customer-list");customerList.textContent="";
-    if(!customers.length)showEmpty(customerList,"فرصت خرید و فروش یا مشتری ثبت نشده است","رکوردها به‌صورت دستی ثبت می‌شوند.");
+    if(!customers.length)showEmpty(customerList,"مشتری احتمالی یا مشتری ثبت نشده است","رکوردها به‌صورت دستی ثبت می‌شوند.");
     customers.forEach(item=>{
       const actions=[];
       if(canUpdateCustomers && item.recordType==="lead")actions.push({label:"تبدیل به مشتری",run:async()=>{
@@ -1019,13 +1019,13 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         try{await api("/store/customers/"+encodeURIComponent(item.customerId)+"/archive?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{archived:true});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("customer-status","بایگانی رکورد انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");}
       }});
-      const acquisitionLabel=item.acquisitionClass==="seller_owned_channel"?"کانال فروشنده · تأییدشده":item.acquisitionClass==="rinovyx_agent"?"عامل بازاریابی هوشمند RINOVYX":item.acquisitionClass==="rinovyx_platform"?"پلتفرم RINOVYX":"منشأ جذب تأییدنشده";
-      makeRow(customerList,item.name,[(item.recordType==="lead"?"فرصت خرید و فروش":"مشتری"),acquisitionLabel,item.source,item.email||item.phone||"اطلاعات تماس محرمانه"].join(" · "),actions);
+      const acquisitionLabel=item.acquisitionClass==="seller_owned_channel"?"کانال فروشنده · تأییدشده":item.acquisitionClass==="rinovyx_agent"?"رینا RINOVYX":item.acquisitionClass==="rinovyx_platform"?"پلتفرم RINOVYX":"منشأ جذب تأییدنشده";
+      makeRow(customerList,item.name,[(item.recordType==="lead"?"مشتری احتمالی":"مشتری"),acquisitionLabel,item.source,item.email||item.phone||"اطلاعات تماس محرمانه"].join(" · "),actions);
     });
     setOptions($("followup-form").elements.customerId,customers.map(x=>({id:x.customerId,name:x.name})),customers.length?"یک مشتری انتخاب کنید":"ابتدا مشتری ثبت کنید",x=>x.name);
     setOptions($("order-form").elements.customerId,customers.map(x=>({id:x.customerId,name:x.name})),"بدون اتصال به مشتری",x=>x.name);
-    setOptions($("order-form").elements.productId,products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
-    setOptions($("marketing-product-select"),products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
+    setOptions($("order-form").elements.productId,products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"اول یک محصول ثبت کن",x=>x.name);
+    setOptions($("marketing-product-select"),products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"اول یک محصول ثبت کن",x=>x.name);
      setOptions($("agent-recovery-customer"),customers.map(x=>({id:x.customerId,name:x.name})),customers.length?"یک رکورد انتخاب کنید":"ابتدا رکورد ثبت کنید",x=>x.name);
      $("agent-recovery-submit").disabled=!selectedTenantId||customers.length===0;
     const followList=$("followup-list");followList.textContent="";
@@ -1112,14 +1112,14 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     receivingForm.elements.accountHolderName.value="";
     receivingForm.elements.cardNumber.value="";
     receivingForm.elements.iban.value="";
-    const receivingLabels={cash_on_handoff:"نقدی هنگام تحویل",card_to_card:"کارت‌به‌کارت",iban_transfer:"واریز به شبا"};
+    const receivingLabels={cash_on_handoff:"نقدی موقع تحویل",card_to_card:"کارت‌به‌کارت",iban_transfer:"واریز به شبا"};
     const receivingSuffix=receivingMethod==="card_to_card"&&sellerReceivingDetails?.cardLastFour
       ?" · پایان کارت: "+sellerReceivingDetails.cardLastFour
       :receivingMethod==="iban_transfer"&&sellerReceivingDetails?.ibanLastFour
         ?" · پایان شبا: "+sellerReceivingDetails.ibanLastFour:"";
     $("seller-receiving-current").textContent=sellerReceivingDetails
       ?"روش فعلی: "+(receivingLabels[receivingMethod]||"ثبت‌شده")+receivingSuffix+" · نسخه "+String(sellerReceivingDetails.version||"—")
-      :"هنوز روش دریافت ثبت نشده است.";
+      :"هنوز چطور پولت رو می‌گیری؟ت رو ثبت نکردی.";
     updateSellerReceivingFields();
     Array.from(receivingForm.elements).forEach(field=>{field.disabled=!canManageStoreProfile;});
     $("seller-receiving-save").disabled=!canManageStoreProfile;
@@ -1130,7 +1130,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     $("store-profile-save").disabled=!canManageStoreProfile;
     const storefrontSlugInput=$("storefront-form").elements.slug;
     storefrontSlugInput.value=storefront?.slug??"";
-    $("storefront-current").textContent=storefront?.status==="published"?"فروشگاه منتشر شده":storefront?.status==="suspended"?"فروشگاه تعلیق شده":storefront?.slug?"نشانی ذخیره شده؛ فروشگاه هنوز عمومی نیست":"هنوز لینک فروشگاهت آماده نشده";
+    $("storefront-current").textContent=storefront?.status==="published"?"فروشگاه منتشر شده":storefront?.status==="suspended"?"فروشگاه تعلیق شده":storefront?.slug?"نشانی ذخیره شده؛ فروشگاه هنوز عمومی نیست":"لینک فروشگاهت هنوز آماده نیست";
     const storefrontUrl = storefront?.status === "published" && typeof storefront?.url === "string" ? storefront.url : "";
     const storefrontUrlNode = $("storefront-url");
     storefrontUrlNode.hidden = !storefrontUrl;
@@ -1280,13 +1280,13 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     try{
       await api("/store/receiving-details?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",body);
       await loadDashboard(selectedTenantId);
-      setFormStatus("seller-receiving-status","روش دریافت مستقیم با موفقیت ذخیره شد.","success");
+      setFormStatus("seller-receiving-status","چطور پولت رو می‌گیری؟ مستقیم با موفقیت ذخیره شد.","success");
     }catch(error){
       const reason=error instanceof Error?error.message:"";
       const messages={
         invalid_receiving_details:"نام صاحب حساب و شماره کارت یا شبای معتبر را بررسی کن.",
         receiving_details_encryption_unavailable:"کلید رمزنگاری اختصاصی هنوز در محیط اجرا تنظیم نشده است؛ تا زمان تنظیم امن آن، اطلاعات بانکی ذخیره نمی‌شود.",
-        permission_denied:"برای تغییر روش دریافت، مجوز مدیریت تنظیمات فروشگاه لازم است."
+        permission_denied:"برای تغییر چطور پولت رو می‌گیری؟، مجوز مدیریت تنظیمات فروشگاه لازم است."
       };
       setFormStatus("seller-receiving-status",messages[reason]||"ذخیره انجام نشد؛ ورودی‌ها، دسترسی و اتصال را بررسی کن.","error");
     }finally{
@@ -1311,7 +1311,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       setFormStatus("store-profile-status","مشخصات فروشگاه ذخیره شد و در ویترینت نمایش داده می‌شه.","success");
     }catch(error){
       const reason=error instanceof Error?error.message:"";
-      const messages={invalid_store_name:"اسم فروشگاه رو بررسی کن.",invalid_business_description:"معرفی فروشگاه بیشتر از ۵۰۰ نویسه نباشه.",invalid_business_city:"شهر فروشگاه رو بررسی کن.",invalid_business_delivery_address:"نشانی تحویل رو بررسی کن."};
+      const messages={invalid_store_name:"اسم فروشگاه رو بررسی کن.",invalid_business_description:"چند خط درباره فروشگاهت بیشتر از ۵۰۰ نویسه نباشه.",invalid_business_city:"شهر رو بررسی کن.",invalid_business_delivery_address:"نشانی تحویل رو بررسی کن."};
       setFormStatus("store-profile-status",messages[reason]||"ذخیره مشخصات انجام نشد؛ اتصال و دسترسی رو بررسی کن.","error");
     }finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings");}
   });
@@ -1327,7 +1327,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       const reason=error instanceof Error?error.message:"";
       const message=reason==="storefront_slug_unavailable"?"این نشانی قبلاً انتخاب شده است."
         :reason==="storefront_not_editable"?"نشانی فروشگاه منتشرشده از این بخش قابل تغییر نیست."
-        :"ذخیره نشانی انجام نشد؛ اتصال و دسترسی را بررسی کنید.";
+        :"ذخیره آدرس انجام نشد؛ اتصال و دسترسی را بررسی کنید.";
       setFormStatus("storefront-status",message,"error");
     }finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||storefront?.status==="published";}
   });
@@ -1353,13 +1353,13 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     catch(error){
       const reason=error instanceof Error?error.message:"";
       const messages={store_currency_required:"ابتدا ارز فروشگاه را تعیین کنید.",commission_policy_acceptance_required:"ابتدا شرایط بیعانه و کمیسیون را مشاهده و بپذیرید.",active_products_required:"حداقل یک محصول فعال لازم است.",product_categories_required:"دسته‌بندی همه محصولات فعال را مشخص کنید.",seller_contact_required_before_publish:"برای انتشار ویترین، شهر، شماره تماس و نشانی تحویل خصوصی فروشگاه را کامل کنید.",storefront_slug_required:"ابتدا نشانی فروشگاه را ذخیره کنید."};
-      setFormStatus("storefront-status",messages[reason]||"انتشار فروشگاهم انجام نشد؛ پیش‌نیازها و دسترسی را بررسی کنید.","error");
+      setFormStatus("storefront-status",messages[reason]||"نمایش فروشگاه انجام نشد؛ پیش‌نیازها و دسترسی را بررسی کنید.","error");
     }finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||!storefront?.slug||storefront?.status!=="draft";}
   });
   $("storefront-unpublish").addEventListener("click",async()=>{
     if(!selectedTenantId||!hasSelectedCapability("canManageStoreSettings"))return;const button=$("storefront-unpublish");button.disabled=true;
     try{await api("/store/storefront/unpublish?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);setFormStatus("storefront-status","فروشگاه از دسترس عمومی خارج شد.","success");}
-    catch{setFormStatus("storefront-status","مخفی‌کردن ویترین انجام نشد.","error");}
+    catch{setFormStatus("storefront-status","مخفی‌کردن فروشگاه انجام نشد.","error");}
     finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||storefront?.status!=="published";}
   });
   void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||""),categoryCode:String(d.get("categoryCode")||""),stockQuantity:String(d.get("stockQuantity")||"").trim()===""?null:Number(d.get("stockQuantity"))}));
@@ -1661,15 +1661,15 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     customer_invite:"دعوت مشتری", seller_invite:"دعوت فروشنده", campaign:"کمپین قدیمی (غیرفعال)"
   };
   const growthChannelLabels = {
-    seller_social:"شبکه‌های اجتماعی فروشنده",
-    smart_marketing_agent:"عامل بازاریابی هوشمند",
+    seller_social:"اینستاگرام و شبکه‌های اجتماعی",
+    smart_marketing_agent:"رینا",
     platform_discovery:"کانال قدیمی (غیرفعال)",
     search_engine:"جست‌وجوی قدیمی (غیرفعال)",
     customer_referral:"معرفی مشتری",
     seller_referral:"معرفی فروشنده",
     direct:"ورود مستقیم",
     partner:"همکار قدیمی (غیرفعال)",
-    offline_qr:"QR و معرفی حضوری"
+    offline_qr:"کد QR و معرفی حضوری"
   };
   function updateGrowthForm() {
     const kind=$("growth-link-kind").value;
@@ -1701,7 +1701,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   }
   function renderGrowthLinks(items) {
     const list=$("growth-link-list");list.textContent="";
-    if(!items.length){showEmpty(list,"هنوز لینکی ساخته نشده است","نوع لینک و کانال جذب را انتخاب و اولین لینک را ایجاد کنید.");return;}
+    if(!items.length){showEmpty(list,"هنوز لینکی ساخته نشده است","چه لینکی می‌خوای؟ و از کجا می‌خوای لینک رو پخش کنی؟ را انتخاب و اولین لینک را ایجاد کنید.");return;}
     const canManage=hasSelectedCapability("canManageMarketing");
     items.forEach(item=>{
       const row=document.createElement("div");row.className="mvp-row";
@@ -1889,7 +1889,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       void loadGrowthLinks(tenantId,generation);
       void loadGrowthReferrals(tenantId,generation);
       void loadGrowthAttribution(tenantId,generation);
-      setState("متصل", "اطلاعات فروشگاه بارگذاری شد", "زمان‌ها بر اساس منطقه زمانی فروشگاه نمایش داده می‌شوند. مبالغ، مبالغ ثبت‌شده سفارش هستند و اثبات پرداخت یا سود نیستند.");
+      setState("متصل", "اطلاعات فروشگاه بارگذاری شد", "زمان‌ها بر اساس ساعت محلی فروشگاه فروشگاه نمایش داده می‌شوند. مبالغ، مبالغ ثبت‌شده سفارش هستند و اثبات پرداخت یا سود نیستند.");
     } catch (error) {
       if (generation !== requestGeneration) return;
       clearDashboard();
@@ -1921,7 +1921,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     select.textContent = "";
     const loadingOption = document.createElement("option");
     loadingOption.value = "";
-    loadingOption.textContent = "در حال بارگذاری…";
+    loadingOption.textContent = "کمی صبر کن…";
     select.append(loadingOption);
     select.dispatchEvent(new Event("change"));
     clearDashboard();
@@ -1988,7 +1988,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const button = form.querySelector('button[type="submit"]');
     const data = new FormData(form);
     button.disabled = true;
-    setFormStatus("workspace-create-status", "در حال ایجاد فروشگاه…");
+    setFormStatus("workspace-create-status", "در حال ساخت فروشگاه…");
     try {
       await api("/tenant", "POST", {
         name: String(data.get("name") || ""),
@@ -2004,10 +2004,10 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       const message = reason === "invalid_store_currency"
         ? "کد ارز معتبر ISO 4217 وارد کنید."
         : reason === "invalid_store_timezone"
-          ? "منطقه زمانی معتبر انتخاب کنید."
+          ? "ساعت محلی فروشگاه معتبر انتخاب کنید."
           : reason === "invalid_seller_referral_code"
             ? "کد دعوت فروشنده معتبر نیست، غیرفعال شده یا منقضی شده است. کد را بررسی کنید."
-            : "ایجاد فروشگاه انجام نشد؛ نشست، ورودی‌ها و اتصال را بررسی کنید.";
+            : "ساخت فروشگاه انجام نشد؛ نشست، ورودی‌ها و اتصال را بررسی کنید.";
       setFormStatus("workspace-create-status", message, "error");
     } finally {
       button.disabled = false;
@@ -2079,7 +2079,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     rinaConversationId = globalThis.crypto.randomUUID();
     try { sessionStorage.setItem("rinovyx:rina:conversation:" + selectedTenantId, rinaConversationId); } catch {}
     $("rina-chat-messages").textContent = "";
-    rinaAppendMessage("assistant", "گفت‌وگوی جدید شروع شد. دوست داری متن معرفی کدام محصول را آماده کنیم؟");
+    rinaAppendMessage("assistant", "شروع گفت‌وگوی تازه شروع شد. دوست داری متن معرفی کدام محصول را آماده کنیم؟");
     setFormStatus("rina-chat-status", "");
   });
   $("rina-chat-form").addEventListener("submit", async event => {
@@ -2121,7 +2121,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       const messageFa = reason === "rina_conversation_unavailable" || reason === "marketing_agent_unavailable"
         ? "موتور هوش مصنوعی رینا هنوز روی این محیط فعال نشده؛ تا آماده‌شدن اتصال امن و بدون هزینه، امکان گفت‌وگوی هوشمند وجود نداره."
         : reason === "QUOTA_EXCEEDED" ? "سهمیه امن استفاده از رینا فعلاً تمام شده."
-        : reason === "CONVERSATION_CONFLICT" ? "این گفت‌وگو هم‌زمان از جای دیگری تغییر کرده؛ یک گفت‌وگوی جدید شروع کن."
+        : reason === "CONVERSATION_CONFLICT" ? "این گفت‌وگو هم‌زمان از جای دیگری تغییر کرده؛ یک شروع گفت‌وگوی تازه شروع کن."
         : reason === "session_required" ? "نشستت منقضی شده؛ دوباره وارد پنل شو."
         : "ارتباط با رینا برقرار نشد. اطلاعاتت حفظ شده؛ کمی بعد دوباره تلاش کن.";
       rinaAppendMessage("assistant", messageFa);
@@ -2185,20 +2185,20 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   // Accessible, contextual seller guidance. All content is static and contains no customer data.
   (() => {
     const guides = {
-      overview: ["نمای کلی فروشگاه", "این صفحه خلاصه وضعیت فروشگاه را نشان می‌دهد. ابتدا اتصال امن حساب را کامل و از فهرست بالا فروشگاه موردنظر را انتخاب کنید؛ اعداد فقط پس از دریافت داده واقعی نمایش داده می‌شوند.", ["وضعیت اتصال و پیام‌های بالای صفحه را بررسی کنید.", "برای کارهای پرتکرار از میان‌برهای همین صفحه استفاده کنید.", "برای راهنمای دقیق‌تر، علامت ؟ کنار عنوان هر بخش را بزنید."]],
-      "workspace-onboarding": ["ساخت پنل فروشگاهت", "پنل فروشگاهت همان محیط مدیریتی فروشگاه شماست. نام فروشگاه، منطقه زمانی و کد ارز را با دقت وارد کنید؛ انتخاب ارز ممکن است بعد از ثبت داده‌های مالی قابل تغییر نباشد.", ["نام قابل‌شناسایی برای فروشگاه وارد کنید.", "منطقه زمانی محل فعالیت را انتخاب کنید.", "کد سه‌حرفی ارز معتبر ISO 4217 را وارد و سپس ایجاد فروشگاه را انتخاب کنید."]],
-      "storefront-management": ["تنظیم و انتشار فروشگاهم", "ابتدا یک نشانی کوتاه و انگلیسی برای فروشگاه انتخاب کن. بعد از انتشار، لینک فروشگاه را در کانال‌های واقعی کسب‌وکارت به اشتراک بگذار. بیعانه خرید ۷٪ است و پس از تأیید واقعی دریافت، فوراً درآمد رینوویکس می‌شود. اعلام تحویل و مهلت دو ساعته فقط وضعیت عملیاتی سفارش و اعتراض را مدیریت می‌کنند و زمان شناسایی درآمد را تغییر نمی‌دهند. دریافت وجه هنوز فعال نیست؛ از خریدار درخواست واریز نکن.", ["نامک را با حروف کوچک لاتین، عدد و خط تیره بنویس.", "شرایط بیعانه و سهم پلتفرم و تنظیمات لازم را تکمیل کن.", "محصولات فعال و دسته‌بندی آن‌ها را بازبینی کن.", "از بخش رشد، لینک اصلی فروشگاه با کانال شبکه‌های اجتماعی فروشنده بساز و همان لینک را در بیو و استوری منتشر کن."]],
-      customers: ["شاخص‌های اصلی", "این کارت‌ها تعداد فرصت‌های فروش، مشتریان، محصولات و پیگیری‌ها را از داده‌های واقعی پنل فروشگاهت خلاصه می‌کنند. خط تیره یعنی داده هنوز بارگذاری نشده است."],
+      overview: ["خلاصه فروشگاهت", "این صفحه خلاصه وضعیت فروشگاه را نشان می‌دهد. ابتدا اتصال امن حساب را کامل و از فهرست بالا فروشگاه موردنظر را انتخاب کنید؛ اعداد فقط پس از دریافت داده واقعی نمایش داده می‌شوند.", ["وضعیت اتصال و پیام‌های بالای صفحه را بررسی کنید.", "برای کارهای پرتکرار از میان‌برهای همین صفحه استفاده کنید.", "برای راهنمای دقیق‌تر، علامت ؟ کنار عنوان هر بخش را بزنید."]],
+      "workspace-onboarding": ["ساخت پنل فروشگاهت", "پنل فروشگاهت همان محیط مدیریتی فروشگاه شماست. اسم فروشگاه، ساعت محلی فروشگاه و کد ارز را با دقت وارد کنید؛ انتخاب ارز ممکن است بعد از ثبت داده‌های مالی قابل تغییر نباشد.", ["نام قابل‌شناسایی برای فروشگاه وارد کنید.", "ساعت محلی فروشگاه محل فعالیت را انتخاب کنید.", "کد سه‌حرفی ارز معتبر ISO 4217 را وارد و سپس ساخت فروشگاه را انتخاب کنید."]],
+      "storefront-management": ["تنظیم و نمایش فروشگاه", "ابتدا یک نشانی کوتاه و انگلیسی برای فروشگاه انتخاب کن. بعد از انتشار، لینک فروشگاه را در کانال‌های واقعی کسب‌وکارت به اشتراک بگذار. بیعانه خرید ۷٪ است و پس از تأیید واقعی دریافت، فوراً درآمد رینوویکس می‌شود. اعلام تحویل و مهلت دو ساعته فقط وضعیت عملیاتی سفارش و اعتراض را مدیریت می‌کنند و زمان شناسایی درآمد را تغییر نمی‌دهند. دریافت وجه هنوز فعال نیست؛ از خریدار درخواست واریز نکن.", ["نامک را با حروف کوچک لاتین، عدد و خط تیره بنویس.", "شرایط سهم رینوویکس و تنظیمات لازم را تکمیل کن.", "محصولات فعال و دسته‌بندی آن‌ها را بازبینی کن.", "از بخش رشد، لینک اصلی فروشگاه با کانال اینستاگرام و شبکه‌های اجتماعی بساز و همان لینک را در بیو و استوری منتشر کن."]],
+      customers: ["خلاصه وضعیت", "این کارت‌ها تعداد فرصت‌های فروش، مشتریان، محصولات و پیگیری‌ها را از داده‌های واقعی پنل فروشگاهت خلاصه می‌کنند. خط تیره یعنی داده هنوز بارگذاری نشده است."],
       "acquisition-performance": ["آمار جذب اولیه", "این بخش فقط تعداد بازدیدها، معرفی‌ها و ثبت‌نام‌های ثبت‌شده را نشان می‌دهد؛ منبع جذب اثبات خرید یا دلیل شناسایی درآمد خدمات نیست و هیچ پاداشی محاسبه یا پرداخت نمی‌شود."],
-      orders: ["وضعیت سفارش‌ها", "وضعیت‌ها تعداد سفارش‌ها را بر اساس مرحله ثبت‌شده نشان می‌دهند. مبلغ ثبت‌شده به‌تنهایی به معنی پرداخت قطعی یا درآمد دریافت‌شده نیست."],
-      followups: ["پیگیری‌های مشتریان", "این قسمت کارهای نزدیک و سررسیدگذشته را برای برنامه‌ریزی روزانه نمایش می‌دهد. ثبت پیگیری به معنی بفرست خودکار نیست."],
-      "product-workflow": ["مدیریت محصولات", "برای افزودن کالا، نام، قیمت و دسته‌بندی را وارد کنید. شناسه کالا و موجودی در صورت نیاز قابل ثبت‌اند. در حال حاضر بارگذاری تصویر محصول از مسیر امن API فعال نشده؛ بنابراین این پنل نباید کنترل بارگذاری غیرعملیاتی نمایش دهد.", ["نام محصول را واضح و قابل جست‌وجو بنویسید.", "قیمت را با ارز انتخاب‌شده فروشگاه وارد کنید.", "دسته‌بندی درست را انتخاب کنید و موجودی را فقط در صورت کنترل تعداد ثبت کنید.", "پس از ثبت، محصول را در فهرست محصولات بازبینی کنید."]],
+      orders: ["سفارش‌های من", "وضعیت‌ها تعداد سفارش‌ها را بر اساس مرحله ثبت‌شده نشان می‌دهند. مبلغ ثبت‌شده به‌تنهایی به معنی پرداخت قطعی یا درآمد دریافت‌شده نیست."],
+      followups: ["یادآوری‌های من", "این قسمت کارهایی که باید انجام بدی را برای برنامه‌ریزی روزانه نمایش می‌دهد. ثبت پیگیری به معنی بفرست خودکار نیست."],
+      "product-workflow": ["محصول‌های من", "برای افزودن کالا، نام، قیمت و دسته‌بندی را وارد کنید. شناسه کالا و موجودی در صورت نیاز قابل ثبت‌اند. در حال حاضر بارگذاری تصویر محصول از مسیر امن API فعال نشده؛ بنابراین این پنل نباید کنترل بارگذاری غیرعملیاتی نمایش دهد.", ["اسم محصول را واضح و قابل جست‌وجو بنویسید.", "قیمت را با ارز انتخاب‌شده فروشگاه وارد کنید.", "دسته‌بندی درست را انتخاب کنید و موجودی را فقط در صورت کنترل تعداد ثبت کنید.", "پس از ثبت، محصول را در فهرست محصولات بازبینی کنید."]],
       "customer-workflow": ["مشتریان و فرصت‌های فروش", "اطلاعات مشتری را فقط در صورت داشتن مجوز و مبنای مناسب ثبت کنید. منبع جذب و کد کمپین را دقیق وارد کنید؛ اطلاعات تماس محافظت‌شده ممکن است برای برخی رکوردها قابل نمایش نباشد."],
-      "followup-workflow": ["ثبت پیگیری", "یک مشتری یا فرصت فروش را انتخاب کنید، عنوان و زمان پیگیری را با منطقه زمانی مشخص وارد کنید و یادداشت داخلی را در حد نیاز بنویسید. این ابزار یادآور داخلی است."],
-      "order-workflow": ["ثبت سفارش دستی", "ثبت سفارش دستی یک رکورد عملیاتی ایجاد می‌کند و به معنی دریافت وجه نیست. محصول و تعداد را با دقت انتخاب کنید و پیش از تأیید، اطلاعات را بازبینی کنید."],
-      "commission-workflow": ["سیاست بیعانه و سهم پلتفرم", "خریدار ۷٪ مبلغ مبنا را به رینوویکس می‌پردازد؛ پس از تأیید واقعی دریافت و ثبت `deposit_verified`، کل مبلغ فوراً درآمد پلتفرم است. فروشنده ۹۳٪ را مستقیم از خریدار می‌گیرد. تحویل و مهلت دو ساعته فقط عملیاتی‌اند. هر استرداد معتبر از سهم پلتفرم، با مجوز و revenue reversal مرتبط با journal اصلی ثبت می‌شود. پذیرش این سیاست جایگزین قرارداد نهایی همکاری نیست."],
-      "marketing-agent": ["رینا؛ دستیار بازاریابی محصول", "یک محصول واقعی و کانال معرفی را انتخاب کنید تا رینا متن کوتاه و آماده کپی بسازد. متن را بررسی و خودتان منتشر کنید؛ رینا کمپین طراحی یا پیام ارسال نمی‌کند."],
-       "growth-engine": ["رشد و معرفی فروشگاه", "برای فروشگاه، محصول یا دعوت مشتری و فروشنده لینک بسازید و در بیو، استوری یا QR به اشتراک بگذارید. آمار لینک، اثبات خرید نیست و پاداش یا کمیسیون معرفی محاسبه نمی‌شود."]
+      "followup-workflow": ["ثبت پیگیری", "یک مشتری یا فرصت فروش را انتخاب کنید، عنوان و زمان پیگیری را با ساعت محلی فروشگاه مشخص وارد کنید و یادداشت برای خودت را در حد نیاز بنویسید. این ابزار یادآور داخلی است."],
+      "order-workflow": ["ثبت سفارش", "ثبت سفارش یک رکورد عملیاتی ایجاد می‌کند و به معنی دریافت وجه نیست. محصول و تعداد را با دقت انتخاب کنید و پیش از تأیید، اطلاعات را بازبینی کنید."],
+      "commission-workflow": ["سهم ۷٪ رینوویکس", "خریدار ۷٪ مبلغ مبنا را به رینوویکس می‌پردازد؛ پس از تأیید واقعی دریافت و ثبت `deposit_verified`، کل مبلغ فوراً درآمد پلتفرم است. فروشنده ۹۳٪ را مستقیم از خریدار می‌گیرد. تحویل و مهلت دو ساعته فقط عملیاتی‌اند. هر استرداد معتبر از سهم پلتفرم، با مجوز و revenue reversal مرتبط با journal اصلی ثبت می‌شود. پذیرش این سیاست جایگزین قرارداد نهایی همکاری نیست."],
+      "marketing-agent": ["رینا؛ کمک‌یار معرفی محصول", "یک محصول واقعی و کانال معرفی را انتخاب کنید تا رینا متن کوتاه و آماده کپی بسازد. متن را بررسی و خودتان منتشر کنید؛ رینا کمپین طراحی یا پیام ارسال نمی‌کند."],
+       "growth-engine": ["رشد و چند خط درباره فروشگاهت", "برای فروشگاه، محصول یا دعوت مشتری و فروشنده لینک بسازید و در بیو، استوری یا QR به اشتراک بگذارید. آمار لینک، اثبات خرید نیست و پاداش یا کمیسیون معرفی محاسبه نمی‌شود."]
     };
     const panel=document.getElementById("seller-help-panel"),title=document.getElementById("seller-help-title"),copy=document.getElementById("seller-help-copy"),close=document.getElementById("seller-help-close"),open=document.getElementById("seller-help-open");
     if(!panel||!title||!copy||!close||!open)return;
