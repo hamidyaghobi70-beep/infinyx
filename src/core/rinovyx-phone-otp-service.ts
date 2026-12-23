@@ -8,7 +8,7 @@ import {
 } from "./rinovyx-phone-otp.js";
 
 export type RinovyxPhoneOtpIssueResult =
-  | { readonly status: "sent"; readonly eventId: string; readonly expiresAt: Date }
+  | { readonly status: "accepted"; readonly eventId: string; readonly expiresAt: Date }
   | { readonly status: "delivery_rejected" | "delivery_unknown" | "rate_limited" | "cooldown" };
 
 export type RinovyxPhoneOtpAttemptResult =
@@ -27,7 +27,7 @@ export interface RinovyxPhoneOtpRepository {
     readonly status: "accepted" | "rejected" | "unknown";
     readonly providerMessageRef?: string;
   }): Promise<void>;
-  /** Must scope lookup to the authenticated tenant and user. */
+  /** Must scope lookup to the authenticated tenant and user and return only unexpired, non-consumed challenges whose delivery was accepted or remains uncertain. */
   readChallenge(input: {
     readonly eventId: string;
     readonly tenantId: string;
@@ -107,7 +107,7 @@ export class RinovyxPhoneOtpService {
       return { status: delivery.status === "rejected" ? "delivery_rejected" : "delivery_unknown" };
     }
     return {
-      status: "sent",
+      status: "accepted",
       eventId: generated.challenge.eventId,
       expiresAt: generated.challenge.expiresAt
     };
