@@ -31,33 +31,26 @@ Do not expose additional top-level categories in V1 without a reviewed taxonomy 
 - The rate and applicable policy version must be calculated server-side and snapshotted immutably on each order.
 - A future rate change requires a new explicit founder decision, a new policy version and prospective seller-term acceptance. It must not rewrite historical orders.
 
-## 3. Buyer deposit and seller commission settlement
+## 3. Buyer deposit and immediate platform revenue recognition
 
-The operative V1 model is a **buyer-paid 7% platform deposit that becomes RINOVYX platform revenue immediately after actual receipt is confirmed through authorized manual review and `deposit_verified` is committed**. It is not seller money and does not wait for successful delivery.
+The operative V1 model is a **buyer-paid 7% platform deposit that becomes RINOVYX platform revenue immediately after actual receipt is confirmed through authorized manual review and immutable `deposit_verified` is committed**. It is not seller money and does not wait for successful delivery.
 
-1. When the buyer presses the purchase button, the server creates an order intent and calculates a deposit equal to 7% of the eligible merchandise subtotal.
-2. The buyer must pay that deposit manually to the designated RINOVYX collection account and submit the transfer reference. The order remains unpaid/pending until an authorized RINOVYX admin independently checks the receiving account and records an audited manual approval. A buyer declaration or receipt is not proof of payment. Provider-backed bank observation is reserved for a future version.
-3. Immediately after actual receipt is confirmed through authorized manual review and `deposit_verified` is committed, the full 7% is recognized as RINOVYX platform revenue. A valid refund obligation from this amount is a separate, authorized and auditable revenue reversal linked to the original journal.
-4. The seller's accepted agreement sets the seller commission at 7%. On successful completion, the buyer deposit is applied as settlement of that seller commission. RINOVYX must not charge the seller a second 7% commission for the same order.
-5. The remaining 93% of the merchandise amount is settled directly between buyer and seller, outside RINOVYX's custody, subject to the seller's disclosed payment and fulfilment terms.
-6. If the order is rejected, cancelled, not fulfilled, or otherwise unsuccessful under the agreed terms, the deposit is fully refundable and no commission is earned. Partial delivery, partial return, complaints, chargebacks and statutory withdrawal rights require explicit versioned rules before activation; do not infer a pro-rata result.
-7. Deposit collection, seller acceptance, delivery notice, buyer response, dispute/return status, commission settlement and refund execution are separate state dimensions and immutable ledger events. A seller's delivery notice starts the response window but does not release the deposit immediately; if no buyer objection is recorded by the two-hour deadline, the approved timeout rule below permits commission settlement.
-8. All money calculations use integer minor units, deterministic rounding and immutable order snapshots. Retries must be idempotent. Unknown bank outcomes must not cause duplicate payment requests or duplicate orders.
+1. The server creates an order intent and calculates the deposit as exactly 7% of eligible merchandise subtotal, using integer minor units and deterministic rounding.
+2. The buyer manually transfers the 7% to the designated RINOVYX collection account and submits a transfer reference. A declaration or receipt image is not proof of receipt.
+3. An authorized RINOVYX admin manually checks available evidence and recipient-side account records. Only approval that commits the immutable `deposit_verified` event confirms receipt and triggers immediate recognition of the full 7% as RINOVYX platform revenue.
+4. The seller receives the remaining 93% directly from the buyer. This amount is outside RINOVYX custody, revenue, expenses, settlement and refund operations. RINOVYX does not charge the seller a second 7%.
+5. The 72-hour delivery commitment and the two-hour buyer confirmation/objection window govern operational order status and case handling only. Neither defers nor triggers recognition of the 7%.
+6. A valid legal/contractual refund from the platform's 7% is a separately authorized and auditable revenue reversal linked to the original immutable journal. The seller-direct 93% is never part of that reversal.
+7. Price, discounts, packaging, delivery method, shipping cost and other commercial terms are agreed directly between seller and buyer. RINOVYX does not set or manage them.
+8. Deposit verification, delivery notice, buyer response, objections, case review and any refund/reversal are separate immutable, auditable events. Retries must be idempotent and unknown payment outcomes fail closed.
 
-### Delivery notice, immediate handoff and two-hour settlement window — founder decision
+### Delivery and buyer response workflow
 
-- The seller records a delivery notice at the time the goods are handed to the buyer. This persisted server-side notice timestamp starts the two-hour response window.
-- The buyer is expected to inspect the goods at handoff and immediately record either receipt/satisfaction or an objection. The seller receives the remaining 93% directly from the buyer at handoff; RINOVYX does not hold or settle that remainder.
-- An explicit buyer confirmation can complete the ordinary delivery workflow and permit settlement of the 7% deposit as the seller's 7% commission, subject to all other financial controls.
-- A buyer objection recorded within the two-hour window pauses deposit settlement and routes the order to the dispute process.
-- **If the buyer records neither confirmation nor objection within two hours of the valid seller delivery notice, the system automatically closes the ordinary response window and applies the 7% deposit to the seller's 7% commission for RINOVYX.** The seller and RINOVYX must not wait indefinitely for a buyer response. The timeout must be computed server-side from the persisted notice timestamp; client clocks are not authoritative.
-- The timeout is a narrowly defined operational and contractual settlement rule. It is not evidence that the buyer actually inspected or received the goods, and it does not waive statutory withdrawal, return, warranty, chargeback or consumer-protection rights. A legally valid later claim must have an accessible handling path and, where required, a funded refund/reversal process.
-- A timely objection, cancellation, failed/invalid delivery notice, or other qualifying hold must prevent timeout settlement. The deadline worker and buyer-response path must serialize on the order and be idempotent so a response racing the deadline cannot both settle and open an objection.
-- Delivery notice, buyer response, timeout settlement, dispute/return status, commission settlement and any refund/reversal must be separately recorded as auditable, immutable events.
-- The remaining 93% is paid directly by the buyer to the seller at handoff. A buyer's direct-payment assertion is not independent bank verification; RINOVYX must not claim to verify that off-platform payment unless a trusted provider actually confirms it.
-- This two-hour ordinary workflow does not shorten, waive or replace statutory consumer rights. Partial delivery, partial return, chargeback and post-settlement reversal rules must be explicitly implemented and legally reviewed before live-money activation.
-
-**Founder clarification — 2026-12-20 (supersedes the prior explicit-confirmation-only settlement rule):** The seller receives the remaining 93% directly from the buyer at handoff. The buyer should record satisfaction or objection at that moment. If the buyer records neither within two hours after the seller's valid delivery notice, RINOVYX automatically applies the held 7% deposit to the seller's 7% commission. The seller and RINOVYX do not wait indefinitely. Timely objections block settlement. Statutory consumer rights remain independent and must be supported by a lawful post-settlement remedy; silence does not erase those rights.
+- The seller has up to 72 hours from server-verified deposit confirmation/order visibility to deliver, subject to recorded mutual extensions where supported.
+- A valid seller delivery notice starts the separate two-hour buyer confirmation/objection window.
+- Buyer confirmation, objection or timeout updates operational order/case status only. It never releases, recognizes or defers the already-recognized 7% platform revenue.
+- An objection or complaint enters the governed case-review path. Any valid platform-share refund requires the separately authorized revenue-reversal path.
+- These operational rules do not waive applicable statutory withdrawal, return, warranty or consumer rights.
 
 ### Sales attribution window
 
