@@ -93,9 +93,6 @@ function iso(value: Date | string | null): string | null {
 }
 function serialize(row: OrderRow) {
   const confirmedAt = iso(row.confirmed_at);
-  const sellerDeliveryDueAt = row.order_origin === "storefront" && row.status !== "cancelled"
-    ? iso(row.seller_delivery_due_at ?? null)
-    : null;
   return {
     orderId: row.order_id, customerId: row.customer_id, status: row.status, fulfillmentStatus: row.fulfillment_status, orderOrigin: row.order_origin ?? null,
     acquisitionClass: row.acquisition_class_snapshot ?? "unknown",
@@ -105,8 +102,7 @@ function serialize(row: OrderRow) {
     currencyMinorUnitExponent: row.currency_minor_unit_exponent,
     subtotal: formatMinor(row.subtotal_minor_units, row.currency_minor_unit_exponent),
     total: formatMinor(row.payable_total_minor_units ?? row.subtotal_minor_units, row.currency_minor_unit_exponent),
-    notes: row.notes, confirmedAt, sellerDeliveryDueAt,
-    deliveryDeadlineExtensionStatus: row.seller_delivery_deadline_extension_status ?? null,
+    notes: row.notes, confirmedAt,
     fulfilledAt: iso(row.fulfilled_at), buyerReceivedAt: iso(row.buyer_received_at ?? null), paymentReceiptRecorded: row.payment_receipt_recorded === true, cancelledAt: iso(row.cancelled_at),
     createdAt: iso(row.created_at), updatedAt: iso(row.updated_at)
   };
