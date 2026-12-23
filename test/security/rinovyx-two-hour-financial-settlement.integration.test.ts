@@ -217,7 +217,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     withoutVerifiedDeposit = false,
     proofState: "valid" | "missing" | "expired" = "valid",
     deliveryStarted = true
-  ): Promise<{ tenantId: string; orderId: string; tokenHash: Buffer; storeSlug: string; productId: string; attributionProofDigest: string; sellerUserId: string }> {
+  ): Promise<{ tenantId: string; orderId: string; tokenHash: Buffer; storeSlug: string; productId: string; attributionProofDigest: string; sellerUserId: string; linkId: string; visitorDigest: string }> {
     const now = Date.now();
     const tenantId = `rinovyx-timeout-${randomUUID()}`;
     const storeSlug = `timeout-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
@@ -226,6 +226,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     const linkId = randomUUID();
     const linkCode = randomBytes(8).toString("hex").toUpperCase();
     const attributionProofDigest = randomBytes(32).toString("hex");
+    const visitorDigest = randomBytes(32).toString("hex");
     const termsAcceptanceId = randomUUID();
     const contractVersion = `test-deposit-${randomUUID().replaceAll("-", "")}`;
     const contractSnapshot = "RINOVYX integration fixture seller deposit contract. ".repeat(30);
@@ -264,8 +265,12 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       );
       if (proofState !== "missing") {
         const proof = await seed.query<{ issued: boolean }>(
-          "SELECT public.rinovyx_issue_storefront_attribution_proof_with_continuity($1, $2, $3, $4) AS issued",
-          [storeSlug, linkCode, attributionProofDigest, randomBytes(32).toString("hex")]
+          proofState === "valid"
+            ? "SELECT public.rinovyx_issue_storefront_attribution_proof_with_continuity($1, $2, $3, $4) AS issued"
+            : "SELECT public.rinovyx_issue_storefront_attribution_proof($1, $2, $3) AS issued",
+          proofState === "valid"
+            ? [storeSlug, linkCode, attributionProofDigest, visitorDigest]
+            : [storeSlug, linkCode, attributionProofDigest]
         );
         if (proof.rows[0]?.issued !== true) {
           throw new Error("Could not issue the trusted seller-social attribution proof for the timeout fixture.");
@@ -353,9 +358,9 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
         sellerRemainingMinorUnits?: number;
       };
     }>(
-      `SELECT public.rinovyx_submit_encrypted_deposit_order_intent(
+      `SELECT public.rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity(
          $1::text, $2::text, $3::text, $4::text, $5::text, $6::text, $7::text,
-         $8::jsonb, $9::text, $10::text, $11::text, $12::boolean, $13::text
+         $8::jsonb, $9::text, $10::text, $11::text, $12::boolean, $13::text, $14::text
        ) AS result`,
       [
         storeSlug, encryptedValue(), encryptedValue(), encryptedValue(), null,
@@ -363,7 +368,8 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
         JSON.stringify([{ productId, quantity: 1 }]),
         `timeout-order-intent:${randomUUID()}`,
         randomBytes(32).toString("hex"), "storefront-deposit-v1", true,
-        proofState === "missing" ? "" : attributionProofDigest
+        proofState === "missing" ? "" : attributionProofDigest,
+        proofState === "valid" ? visitorDigest : ""
       ]
     );
     const orderId = intent.rows[0]?.result?.orderId;
@@ -512,7 +518,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       evidence.release();
     }
 
-    return { tenantId, orderId, tokenHash, storeSlug, productId, attributionProofDigest, sellerUserId };
+    return { tenantId, orderId, tokenHash, storeSlug, productId, attributionProofDigest, sellerUserId, linkId, visitorDigest };
   }
 
   it("accepts an order-bound buyer card-transfer declaration once without treating it as bank verification", async () => {
