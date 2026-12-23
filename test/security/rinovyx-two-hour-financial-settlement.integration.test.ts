@@ -1165,6 +1165,81 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
 
 
 
+  it("honors 29-day seller-social continuity and rejects touches at or beyond the 30-day expiry", async () => {
+    const fixture = await createEligibleFinancialOrder(3, false, true, "missing", false);
+    const digests = {
+      inside: randomBytes(32).toString("hex"),
+      boundary: randomBytes(32).toString("hex"),
+      outside: randomBytes(32).toString("hex")
+    };
+
+    await admin.query(
+      `WITH touch_times AS (
+         SELECT clock_timestamp() - interval '29 days' AS inside_at,
+                clock_timestamp() - interval '30 days' AS boundary_at,
+                clock_timestamp() - interval '31 days' AS outside_at
+       )
+       INSERT INTO public.rinovyx_storefront_attribution_touches
+         (tenant_id, link_id, visitor_digest_hex, channel, issued_at, expires_at)
+       SELECT $1, $2::uuid, $3, 'seller_social', inside_at, inside_at + interval '30 days' FROM touch_times
+       UNION ALL
+       SELECT $1, $2::uuid, $4, 'seller_social', boundary_at, boundary_at + interval '30 days' FROM touch_times
+       UNION ALL
+       SELECT $1, $2::uuid, $5, 'seller_social', outside_at, outside_at + interval '30 days' FROM touch_times`,
+      [fixture.tenantId, fixture.linkId, digests.inside, digests.boundary, digests.outside]
+    );
+
+    const encryptedValue = () =>
+      `v1.${"A".repeat(16)}.${"B".repeat(22)}.${randomBytes(16).toString("base64url")}`;
+    async function submitWithVisitorDigest(visitorDigest: string) {
+      const result = await appPool.query<{ result: { orderId: string } }>(
+        `SELECT public.rinovyx_submit_encrypted_deposit_order_intent_with_attribution_continuity(
+           $1::text, $2::text, $3::text, $4::text, $5::text, $6::text, $7::text,
+           $8::jsonb, $9::text, $10::text, $11::text, $12::boolean, $13::text, $14::text
+         ) AS result`,
+        [
+          fixture.storeSlug, encryptedValue(), encryptedValue(), encryptedValue(), null,
+          encryptedValue(), encryptedValue(),
+          JSON.stringify([{ productId: fixture.productId, quantity: 1 }]),
+          `attribution-window-order:${randomUUID()}`,
+          randomBytes(32).toString("hex"), "storefront-deposit-v1", true, "", visitorDigest
+        ]
+      );
+      return result.rows[0]?.result?.orderId;
+    }
+
+    const orderIds = {
+      inside: await submitWithVisitorDigest(digests.inside),
+      boundary: await submitWithVisitorDigest(digests.boundary),
+      outside: await submitWithVisitorDigest(digests.outside)
+    };
+    expect(orderIds.inside).toBeTruthy();
+    expect(orderIds.boundary).toBeTruthy();
+    expect(orderIds.outside).toBeTruthy();
+
+    const persisted = await admin.query<{
+      order_id: string;
+      acquisition_class: string;
+      evidence_id: string | null;
+    }>(
+      `SELECT orders.order_id::text AS order_id,
+              orders.acquisition_class_snapshot AS acquisition_class,
+              orders.acquisition_evidence_id_snapshot::text AS evidence_id
+         FROM public.orders
+        WHERE orders.tenant_id = $1
+          AND orders.order_id = ANY($2::uuid[])
+        ORDER BY orders.order_id`,
+      [fixture.tenantId, [orderIds.inside, orderIds.boundary, orderIds.outside]]
+    );
+    const byId = new Map(persisted.rows.map(row => [row.order_id, row]));
+    expect(byId.get(orderIds.inside!)?.acquisition_class).toBe("seller_owned_channel");
+    expect(byId.get(orderIds.inside!)?.evidence_id).toBe(fixture.linkId);
+    expect(byId.get(orderIds.boundary!)?.acquisition_class).toBe("unknown");
+    expect(byId.get(orderIds.boundary!)?.evidence_id).toBeNull();
+    expect(byId.get(orderIds.outside!)?.acquisition_class).toBe("unknown");
+    expect(byId.get(orderIds.outside!)?.evidence_id).toBeNull();
+  }, 30_000);
+
   it("revokes application execution of retired platform delivery-deadline extensions and breach scans", async () => {
     const privileges = await appPool.query<{
       request_extension: boolean;
