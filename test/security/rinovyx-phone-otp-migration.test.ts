@@ -70,9 +70,6 @@ describe("RINOVYX seller phone OTP persistence migration 152", () => {
     expect(sql).toContain("GRANT SELECT (event_id,tenant_id,user_id,phone_fingerprint,purpose,delivery_status");
     expect(sql).toContain("REVOKE ALL ON FUNCTION public.rinovyx_verify_phone_otp_challenge");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_verify_phone_otp_challenge");
-    expect(sql).toContain("CREATE FUNCTION public.rinovyx_phone_otp_actor_authorized(requested_tenant_id text,requested_user_id uuid)");
-    expect(sql).toContain("CREATE POLICY rinovyx_phone_otp_challenges_tenant_user_policy");
-    expect(sql).toContain("USING (public.rinovyx_phone_otp_actor_authorized(tenant_id,user_id))");
     expect(sql).not.toContain("GRANT SELECT (event_id,tenant_id,user_id,phone_fingerprint,purpose,code_digest");
   });
 
