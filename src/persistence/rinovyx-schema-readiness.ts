@@ -20,21 +20,10 @@ const REQUIRED_RINOVYX_TABLES = Object.freeze([
   "rinovyx_delivery_confirmation_workflows",
   "rinovyx_delivery_confirmation_events",
   "rinovyx_order_payment_receipts",
-  "rinovyx_commission_suspension_outbox",
   "order_items",
   "marketing_campaigns",
   "rinovyx_growth_links",
   "rinovyx_growth_attribution_events",
-  "rinovyx_store_commission_rate_rules",
-  "rinovyx_commission_assessments",
-  "rinovyx_daily_settlement_statements",
-  "rinovyx_daily_settlement_items",
-  "rinovyx_settlement_payment_submissions",
-  "rinovyx_financial_ledger",
-  "rinovyx_merchant_service_suspensions",
-  "rinovyx_commission_disputes",
-  "rinovyx_commission_adjustments",
-  "rinovyx_daily_settlement_adjustment_allocations",
   "platform_staff_accounts",
   "platform_roles",
   "platform_role_permissions",
@@ -63,8 +52,8 @@ export class RinovyxSchemaReadinessError extends Error {
 
 /**
  * Fail before opening the HTTP listener when PostgreSQL is reachable but the
- * complete private-pilot identity, seller, marketing, settlement, suspension,
- * dispute, adjustment and platform-finance schema is not migrated.
+ * complete private-pilot identity, seller, marketing and current platform-finance
+ * schema is not migrated.
  *
  * This checks table presence only. It does not prove grants, RLS policies,
  * schema equivalence, backup readiness or production data correctness.
