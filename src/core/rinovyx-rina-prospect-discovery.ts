@@ -5,6 +5,14 @@ export type RinovyxRinaProspectMode = "related_pages" | "buyer_intent";
 export interface RinovyxRinaProspectAdapter {
   readonly source: RinovyxRinaLeadSource;
   readonly enabled: boolean;
+  /** Server-side evidence that this connector was reviewed and approved for commercial use. */
+  readonly authorization: {
+    readonly businessUseApproved: boolean;
+    readonly approvalReference: string;
+    readonly expiresAt?: string;
+  };
+  readonly supportedModes: readonly RinovyxRinaProspectMode[];
+  readonly maxResults: number;
   discover(input: {
     readonly mode: RinovyxRinaProspectMode;
     readonly query: string;
@@ -27,6 +35,22 @@ export interface RinovyxRinaProspectResult {
 
 const MODES: readonly RinovyxRinaProspectMode[] = ["related_pages", "buyer_intent"];
 
+function hasApprovedConnector(adapter: RinovyxRinaProspectAdapter, now: Date): boolean {
+  if (!adapter || adapter.enabled !== true || typeof adapter.discover !== "function" ||
+      !adapter.authorization || adapter.authorization.businessUseApproved !== true ||
+      typeof adapter.authorization.approvalReference !== "string" ||
+      !adapter.authorization.approvalReference.trim() ||
+      adapter.authorization.approvalReference.length > 200 ||
+      !Array.isArray(adapter.supportedModes) ||
+      !adapter.supportedModes.some(mode => MODES.includes(mode)) ||
+      !Number.isSafeInteger(adapter.maxResults) || adapter.maxResults < 1 || adapter.maxResults > 25) return false;
+  if (adapter.authorization.expiresAt !== undefined) {
+    const expiry = Date.parse(adapter.authorization.expiresAt);
+    if (!Number.isFinite(expiry) || expiry <= now.getTime()) return false;
+  }
+  return true;
+}
+
 /**
  * Runs the two independent Rina prospecting tracks. This is a provider-neutral
  * orchestration boundary: it never scrapes, accesses private accounts, sends
@@ -48,31 +72,38 @@ export async function discoverRinovyxRinaProspects(input: {
   if (!Array.isArray(input.adapters) || input.adapters.length > 7) {
     throw new TypeError("The prospect source adapter list exceeds the configured limit.");
   }
-  const enabled = input.adapters.filter(adapter => adapter && adapter.enabled === true &&
-    typeof adapter.discover === "function");
-  const unique = [...new Map(enabled.map(adapter => [adapter.source, adapter])).values()];
-  const limit = Number.isSafeInteger(input.limitPerSource)
+  const now = input.now ?? new Date();
+  if (!Number.isFinite(now.getTime())) throw new TypeError("A valid discovery clock is required.");
+  const approved = input.adapters.filter((adapter): adapter is RinovyxRinaProspectAdapter =>
+    hasApprovedConnector(adapter, now));
+  const unique = [...new Map(approved.map(adapter => [adapter.source, adapter])).values()];
+  const requestedLimit = Number.isSafeInteger(input.limitPerSource)
     ? Math.max(1, Math.min(25, input.limitPerSource!)) : 10;
   const timeoutMs = Number.isSafeInteger(input.timeoutMs)
     ? Math.max(250, Math.min(15_000, input.timeoutMs!)) : 5_000;
 
   return Promise.all(MODES.map(async mode => {
-    if (unique.length === 0) return Object.freeze({
+    const supporting = unique.filter(adapter => adapter.supportedModes.includes(mode));
+    if (supporting.length === 0) return Object.freeze({
       mode, status: "no_sources" as const, sourcesQueried: 0,
       sourcesUnavailable: Object.freeze([]), candidates: Object.freeze([])
     });
-    const settled = await Promise.all(unique.map(async adapter => {
+    const settled = await Promise.all(supporting.map(async adapter => {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const rows = await Promise.race([
-          adapter.discover({ mode, query, category, limit, signal: controller.signal }),
+          adapter.discover({
+            mode, query, category,
+            limit: Math.min(requestedLimit, adapter.maxResults),
+            signal: controller.signal
+          }),
           new Promise<never>((_, reject) => controller.signal.addEventListener(
             "abort", () => reject(new Error("source_timeout")), { once: true }
           ))
         ]);
         if (!Array.isArray(rows)) throw new TypeError("Source returned an invalid prospect result.");
-        return { source: adapter.source, rows: rows.slice(0, limit), unavailable: false as const };
+        return { source: adapter.source, rows: rows.slice(0, Math.min(requestedLimit, adapter.maxResults)), unavailable: false as const };
       } catch {
         return { source: adapter.source, rows: [] as readonly RinovyxRinaLeadSignal[], unavailable: true as const };
       } finally {
@@ -84,12 +115,12 @@ export async function discoverRinovyxRinaProspects(input: {
       signal && typeof signal === "object" && signal.source === result.source &&
       signal.sourceAllowsBusinessUse === true
     ));
-    const ranked = rankRinovyxRinaLeads(candidates, input.now ?? new Date());
+    const ranked = rankRinovyxRinaLeads(candidates, now);
     const unavailable = settled.filter(result => result.unavailable).map(result => result.source);
     return Object.freeze({
       mode,
       status: unavailable.length === 0 ? "completed" as const : "partial" as const,
-      sourcesQueried: unique.length,
+      sourcesQueried: supporting.length,
       sourcesUnavailable: Object.freeze(unavailable),
       candidates: ranked
     });
