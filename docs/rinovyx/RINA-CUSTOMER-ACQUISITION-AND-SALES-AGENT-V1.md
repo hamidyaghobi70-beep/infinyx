@@ -1,6 +1,6 @@
 # RINA — Customer Acquisition & Sales Agent (Deferred Scope)
 
-> **RM10 V1 scope status (2026-12-18): DEFERRED.** This document describes a possible later customer-acquisition subsystem, not a launch requirement for the 10-store pilot. Do not implement live lead discovery, scheduled prospect ingestion, prospect outreach or per-lead attribution as part of the current V1 delivery. The current branch's lead-scoring/coordinator/review-queue code is scaffolding only and must not be presented as an available seller feature. Prioritize the core seller storefront, catalogue, order/payment-evidence journey and the bounded Rina marketing assistant.
+> **RINOVYX V1 scope status (2026-12-23): ACTIVE DEVELOPMENT.** The founder has explicitly prioritized Rina's intelligent customer hunter for the current internal delivery. Both discovery tracks, qualification, seller review and explicit CRM promotion are in scope. Until an approved source provider and credentials are configured, the system must remain honest and fail closed: no live search is claimed, and no synthetic prospects are generated. Scheduled ingestion, external source access and per-lead outcome attribution remain gated by approved connectors and evidence.
 
 ## Product objective
 
