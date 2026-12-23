@@ -75,7 +75,7 @@ export class RinovyxPhoneOtpService {
       userId: input.userId,
       phoneE164,
       secrets: this.options.secrets,
-      now: input.now
+      ...(input.now ? { now: input.now } : {})
     });
     const persisted = await this.options.repository.createChallenge(generated.challenge);
     if (persisted !== "created") return { status: persisted };
