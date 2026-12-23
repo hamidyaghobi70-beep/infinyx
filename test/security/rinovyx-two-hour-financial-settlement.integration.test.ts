@@ -105,6 +105,13 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
                    statement_timestamp()+interval '5 minutes')`,
           [generated.challenge.eventId,tenantId,userId,generated.challenge.phoneFingerprint,generated.challenge.codeDigest]
         );
+        const delivery = await client.query<{ updated: boolean }>(
+          `SELECT public.rinovyx_set_phone_otp_delivery(
+             $1,$2::uuid,$3::uuid,'accepted',$4
+           ) AS updated`,
+          [tenantId,userId,generated.challenge.eventId,`mock-${randomUUID()}`]
+        );
+        expect(delivery.rows[0]?.updated).toBe(true);
         await client.query("COMMIT");
       } catch (error) {
         await client.query("ROLLBACK");
@@ -167,7 +174,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     expect(new Date(evidence.rows[0]!.verified_at!).toISOString()).toBe(
       new Date(evidence.rows[0]!.consumed_at!).toISOString()
     );
-    expect(evidence.rows[0]?.event_types).toEqual(["challenge_created","verification_failed","verified"]);
+    expect(evidence.rows[0]?.event_types).toEqual(["challenge_created","delivery_accepted","verification_failed","verified"]);
   });
 
   async function createEligibleFinancialOrder(
