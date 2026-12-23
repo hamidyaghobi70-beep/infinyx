@@ -1172,7 +1172,7 @@ try {
     await page.locator("#seller-profile-form button[type=submit]").click();
     await apiState.profilePatchStarted;
     await page.locator("#workspace-select").selectOption("tenant-b");
-    await page.locator("#seller-profile-status").getByText("فقط برای مشاهده").waitFor();
+    await page.locator("#seller-profile-status").getByText("می‌تونی اطلاعات رو ببینی؛ برای تغییرش باید مدیر یا مالک فروشگاه باشی.").waitFor();
     assert.equal(await page.locator("#seller-profile-form button[type=submit]").isDisabled(), true);
     apiState.releaseProfilePatch();
     await page.waitForTimeout(100);
