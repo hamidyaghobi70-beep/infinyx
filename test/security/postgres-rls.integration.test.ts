@@ -1030,27 +1030,6 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect((await eligible(attributionTenantA,sharedDigest)).rows).toEqual([{link_id:linkA}]);
       expect((await eligible(attributionTenantB,sharedDigest)).rows).toEqual([{link_id:linkB}]);
 
-      const rawCookiePersistence = await adminPool.query<{ raw_cookie_persisted: boolean }>(
-        `SELECT EXISTS (
-           SELECT 1
-             FROM (
-               SELECT to_jsonb(touch)::text AS row_payload
-                 FROM public.rinovyx_storefront_attribution_touches touch
-               UNION ALL
-               SELECT to_jsonb(proof)::text
-                 FROM public.rinovyx_storefront_attribution_proofs proof
-               UNION ALL
-               SELECT to_jsonb(order_row)::text
-                 FROM public.orders order_row
-                WHERE (order_row.tenant_id = $2 AND order_row.order_id = $3::uuid)
-                   OR (order_row.tenant_id = $4 AND order_row.order_id = $5::uuid)
-             ) persisted
-            WHERE persisted.row_payload LIKE '%' || $1 || '%'
-         ) AS raw_cookie_persisted`,
-        [rawVisitorKey, attributionTenantA, orderA, attributionTenantB, orderB]
-      );
-      expect(rawCookiePersistence.rows[0]?.raw_cookie_persisted).toBe(false);
-
       const tableSecurity = await adminPool.query(
         `SELECT relation.relrowsecurity AS rls_enabled,
                 relation.relforcerowsecurity AS rls_forced,
@@ -1106,6 +1085,27 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         [proofDigest]
       );
       expect(persistedProof.rows).toEqual([{tenant_id:attributionTenantA,consumed_order_id:orderA}]);
+
+      const rawCookiePersistence = await adminPool.query<{ raw_cookie_persisted: boolean }>(
+        `SELECT EXISTS (
+           SELECT 1
+             FROM (
+               SELECT to_jsonb(touch)::text AS row_payload
+                 FROM public.rinovyx_storefront_attribution_touches touch
+               UNION ALL
+               SELECT to_jsonb(proof)::text
+                 FROM public.rinovyx_storefront_attribution_proofs proof
+               UNION ALL
+               SELECT to_jsonb(order_row)::text
+                 FROM public.orders order_row
+                WHERE (order_row.tenant_id = $2 AND order_row.order_id = $3::uuid)
+                   OR (order_row.tenant_id = $4 AND order_row.order_id = $5::uuid)
+             ) persisted
+            WHERE persisted.row_payload LIKE '%' || $1 || '%'
+         ) AS raw_cookie_persisted`,
+        [rawVisitorKey, attributionTenantA, orderA, attributionTenantB, orderB]
+      );
+      expect(rawCookiePersistence.rows[0]?.raw_cookie_persisted).toBe(false);
 
     } finally {
       await adminPool.query(
