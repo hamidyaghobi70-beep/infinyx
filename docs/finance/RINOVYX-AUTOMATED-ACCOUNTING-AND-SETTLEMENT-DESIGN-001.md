@@ -70,6 +70,7 @@ There is intentionally no writer that fabricates these proofs. Order-intent crea
 - Migrations 122 and 124–127: historical refund and delivery-time settlement logic. These remain in the migration history but are not the current revenue-recognition rule.
 - Migration 156: immediate platform revenue recognition on `deposit_verified`, immutable platform-share event, balanced revenue journal, compatibility-only delivery worker and dedicated platform revenue account.
 - Migration 157: current seller policy V4 and eight uniform 700-bps category rows.
+- Migration 158: revokes application execution of legacy seller-paid commission review, settlement and payment-submission database functions; current buyer-deposit verification and platform-share refund functions remain separate.
 - `src/core/rinovyx-deposit-ledger.ts`: deterministic immediate-recognition ledger reducer.
 - `src/core/rinovyx-commission-terms.ts`: V9 current policy terms/digest; older versions are retained only as immutable historical evidence.
 - `src/api/rinovyx-commission-router.ts`: serves and records V4 policy acceptance.
