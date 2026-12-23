@@ -112,6 +112,12 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
           [tenantId,userId,generated.challenge.eventId,`mock-${randomUUID()}`]
         );
         expect(delivery.rows[0]?.updated).toBe(true);
+        const auditEvents = await client.query<{ event_type: string }>(
+          `SELECT event_type FROM public.rinovyx_phone_otp_events
+            WHERE challenge_event_id=$1::uuid ORDER BY occurred_at`,
+          [generated.challenge.eventId]
+        );
+        expect(auditEvents.rows.map(row => row.event_type)).toEqual(["challenge_created","delivery_accepted"]);
         await client.query("COMMIT");
       } catch (error) {
         await client.query("ROLLBACK");
