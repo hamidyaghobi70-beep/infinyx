@@ -99,10 +99,10 @@
       var body=node("div","pbody");
       body.appendChild(node("h3","",item.name||"محصول"));
       if(typeof item.description==="string"&&item.description.trim())body.appendChild(node("p","product-description",item.description));
-      body.appendChild(node("span","store","از غرفهٔ "+(item.storeName||"فروشنده")));
+      body.appendChild(node("span","store","از فروشگاه "+(item.storeName||"فروشنده")));
       var line=node("div","price");
       line.appendChild(node("b","",price(item)));
-      line.appendChild(node("small","","جزئیات و خرید"));
+      line.appendChild(node("small","","دیدن محصول"));
       body.appendChild(line);
       var storeOrigin=storefrontOrigin(item.storeSlug);
       if(validStore && validProduct && storeOrigin){
@@ -128,10 +128,10 @@
       card.appendChild(node("span","avatar","🏪"));
       var label=node("span","");
       label.appendChild(node("b","",name));
-      label.appendChild(node("small","","یه فروشگاه از بازارچه"));
+      label.appendChild(node("small","","یکی از فروشگاه‌های بازارچه"));
       card.appendChild(label);shops.appendChild(card);
     });
-    if(!append&&renderedStores.size===0)shops.appendChild(node("p","store","به‌زودی فروشگاه‌های بیشتری اینجا می‌بینی."));
+    if(!append&&renderedStores.size===0)shops.appendChild(node("p","store","به‌زودی فروشگاه‌های بیشتری هم اضافه می‌شن."));
     var received=Array.isArray(data.items)?data.items.length:0;
     status.textContent=total?"تا الان "+Math.min(offset+received,total)+" تا از "+total+" محصول بازارچه رو دیدی":"";
     renderPagination();
@@ -152,7 +152,7 @@
     if(q)params.set("q",q);
     if(selectedCategory)params.set("category",selectedCategory);
     params.set("limit",String(limit));params.set("offset",String(offset));
-    if(!append)products.replaceChildren(node("p","store","داریم جنسای بازارچه رو می‌چینیم…"));
+    if(!append)products.replaceChildren(node("p","store","داریم محصول‌های بازارچه رو میاریم…"));
     status.textContent="";
     fetch("/api/public/marketplace/catalogue?"+params.toString(),{headers:{accept:"application/json"},credentials:"omit",signal:controller.signal})
       .then(function(response){if(!response.ok)throw new Error("catalogue unavailable");return response.json();})
@@ -164,7 +164,7 @@
             paginationRetryRequired=true;
             pagination.replaceChildren();
             pagination.hidden=false;
-            var retry=node("button","page-button","بارگذاری دوباره محصولات");
+            var retry=node("button","page-button","دوباره تلاش کن");
             retry.type="button";
             retry.addEventListener("click",function(){
               if(loading||!paginationRetryRequired)return;
@@ -173,15 +173,15 @@
               load(true);
             });
             pagination.appendChild(retry);
-            status.textContent="بارگذاری محصولات بیشتر انجام نشد؛ برای تلاش دوباره دکمه را بزن.";
+            status.textContent="محصول‌های بیشتری نیومد؛ دوباره تلاش کن.";
           }else{
-            products.replaceChildren(node("p","store","الان بازارچه لود نشد؛ برای تلاش دوباره دکمه را بزن."));
-            shops.replaceChildren(node("p","store","فعلاً فروشگاه‌ها باز نمی‌شن؛ بعداً دوباره سر بزن."));
+            products.replaceChildren(node("p","store","بازارچه الان باز نشد؛ دوباره تلاش کن."));
+            shops.replaceChildren(node("p","store","فعلاً فروشگاه‌ها باز نمی‌شن؛ یکم بعد دوباره امتحان کن."));
             categories.replaceChildren();
             paginationRetryRequired=true;
             pagination.replaceChildren();
             pagination.hidden=false;
-            var retryInitial=node("button","page-button","بارگذاری دوباره بازارچه");
+            var retryInitial=node("button","page-button","دوباره تلاش کن");
             retryInitial.type="button";
             retryInitial.addEventListener("click",function(){
               if(loading||!paginationRetryRequired)return;
@@ -190,7 +190,7 @@
               load(false);
             });
             pagination.appendChild(retryInitial);
-            status.textContent="بارگذاری بازارچه انجام نشد؛ برای تلاش دوباره دکمه را بزن.";
+            status.textContent="بازارچه بارگذاری نشد؛ دوباره تلاش کن.";
           }
         }
       }).finally(function(){
@@ -212,5 +212,5 @@
       marketplaceBaseDomain=config.baseDomain.toLowerCase();
       load();
     })
-    .catch(function(){status.textContent="فعلاً امکان اتصال به بازارچه فراهم نیست؛ کمی بعد دوباره تلاش کن.";});
+    .catch(function(){status.textContent="فعلاً به بازارچه وصل نشدیم؛ یکم بعد دوباره امتحان کن.";});
 })();
