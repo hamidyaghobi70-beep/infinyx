@@ -1,22 +1,22 @@
 # RINOVYX Trusted Storefront Attribution — Implementation Specification
 
-- Status: Integrated into the RINOVYX V1 candidate in PR #365; 30-day cross-visit attribution continuity remains an explicit implementation gap.
+- Status: 30-day seller-social attribution continuity is implemented in the RINOVYX V1 candidate by forward-only migration 160 and the public storefront API; exact-head migration, RLS, API and browser acceptance remains subject to CI evidence.
 - Current candidate: `hamidyaghobi70-beep/infinyx`, branch `integration/rinovyx-v1-staged-finance-20261222` (PR #365).
 - Scope: bind seller-owned referral evidence to a public storefront order without relying on seller-entered CRM claims or analytics consent.
 - Safety: this document does not enable storefront publishing, checkout, payments, contact disclosure, migrations, or deployment.
 
-> **FOUNDER POLICY RECONCILIATION — 2026-12-23.** The qualifying event is a server-validated seller-owned referral landing/click: the public proof-issuance endpoint resolves the storefront host and active seller-owned link, then records the server issuance time (`issued_at`). Views, impressions, analytics-only events, and seller-entered CRM codes do not qualify. The 30-day eligibility window is measured from that durable event timestamp; the 30-minute single-use proof remains a separate order-intent security credential and is never extended to 30 days. Migrations 132–133 allow otherwise-valid orders to proceed with immutable `unknown` provenance when proof is absent, malformed, expired, replayed, or unavailable. **Implementation gap:** current code binds a valid proof only while its 30-minute token is valid; it does not yet preserve referral continuity across visits for the full 30-day policy window. No referral commission/reward is enabled in V1. Attribution does not prove payment or delivery and does not unlock contact disclosure. See Issue #340 for remaining implementation acceptance.
+> **FOUNDER POLICY RECONCILIATION — 2026-12-23.** The qualifying event is a server-validated seller-owned referral landing/click: the public proof-issuance endpoint resolves the storefront host and active seller-owned link, then records the server issuance time (`issued_at`). Views, impressions, analytics-only events, and seller-entered CRM codes do not qualify. Migration 160 now stores an immutable, tenant/link-bound touch containing only a SHA-256 digest of a random host-only, HttpOnly visitor cookie and the server-issued event timestamp. The touch is valid for 30 days; the separate bearer proof remains 30-minute and single-use. The order writer first consumes a valid short proof, otherwise it may use the latest same-tenant touch within its 30-day expiry. Missing/invalid evidence still permits an otherwise-valid order with unknown provenance under migrations 132–133. No referral commission/reward is enabled in V1. Attribution does not prove payment or delivery and does not unlock contact disclosure. Exact-head integration and security acceptance remains pending. See Issue #340 for remaining implementation acceptance.
 
 
 ## 1. Existing behavior and defect
 
-The current system has three separate pieces:
+The earlier implementation had three separate pieces; this is historical context, superseded by the integrated continuity path described below:
 
 1. `rinovyx_growth_links` stores tenant-owned referral links and their channel.
 2. `rinovyx_record_public_growth_touch` records a pseudonymous landing event after analytics consent.
 3. `rinovyx_submit_direct_settlement_order_intent` creates a storefront order, but does not accept or consume referral evidence.
 
-The storefront landing script sends `rvx_ref` only to the analytics endpoint. The order-intent payload does not contain an attribution proof. Migration 076 therefore leaves the new customer and immutable order snapshot as `unknown`. Migration 083 correctly withholds seller contact for that order.
+That earlier behavior was superseded by the public `/api/public/storefront/attribution-proof` endpoint and the optional proof handoff. The current continuity mechanism is described in Sections 3, 4 and 8.
 
 The seller CRM `sourceCode` flow is not a substitute: the seller can type the code into the CRM form. It may remain as a tenant-scoped CRM campaign association (`customers.campaign_id`) for internal campaign organization, but it must not set acquisition provenance or unlock buyer contact.
 
@@ -56,19 +56,22 @@ If the proof is absent or invalid, the order may still be recorded with unknown 
 ## 4. Database invariants
 
 - Add a proof table with a unique proof digest, tenant/link foreign keys, `issued_at`, `expires_at`, and nullable `consumed_at` / `consumed_order_id`.
-- Enforce tenant-scoped foreign keys and RLS. Revoke public table access. Only narrowly scoped SECURITY DEFINER functions may issue/consume proofs.
-- The order wrapper sets a transaction-local proof digest; the `BEFORE INSERT` trigger locks the proof row (`FOR UPDATE`) and verifies it is unused, unexpired, tenant-matched, and backed by an active seller-owned link before updating it.
+- Enforce tenant-scoped foreign keys and RLS for both proof and 30-day touch evidence. Revoke direct table access from PUBLIC and `infinyx_app`. A narrowly scoped SECURITY DEFINER issuance function writes the touch; the existing SECURITY DEFINER encrypted order writer invokes the SECURITY INVOKER attribution trigger within its trusted transaction.
+- The order wrapper sets transaction-local proof and visitor digests; the `BEFORE INSERT` trigger locks and consumes a valid 30-minute proof (`FOR UPDATE`) or, if absent/invalid, selects the latest same-tenant 30-day touch by visitor digest. The raw cookie value never reaches PostgreSQL.
 - Proof consumption, customer creation, provenance write, order creation, immutable snapshot, and idempotency record must commit or roll back together. The trigger updates customer provenance before the existing immutable order-provenance snapshot trigger runs.
 - The customer provenance guard must continue rejecting all direct API-supplied provenance fields. The trusted writer must be callable only by the approved database function path.
 - Keep the existing migration 083 contact gate unchanged. It remains the final disclosure control.
-- Do not use the existing analytics visitor hash as proof of seller ownership; it is pseudonymous analytics data and currently exists only on the consented event path.
+- Do not use the existing analytics visitor hash as proof of seller ownership. The 30-day continuity cookie is a separate random functional token, host-only, HttpOnly, SameSite=Lax, Secure on HTTPS, scoped to `/api/public/storefront`; only its SHA-256 digest is stored. This functional attribution path does not depend on analytics consent or the analytics visitor ID.
 
 ## 5. Required tests before implementation is considered complete
 
 Positive:
 - Valid active seller-owned referral link produces a seller-owned customer and order snapshot with matching tenant, channel, link evidence and timestamp.
 - Valid proof still works when analytics consent is declined and no analytics touch exists.
-- A valid proof is consumed exactly once in the same transaction as the order.
+- A valid 30-minute proof is consumed exactly once in the same transaction as the order.
+- Without a fresh proof, a same-tenant touch issued within the preceding 30 days may establish provenance; a touch outside the window or from another tenant must not.
+- A repeat referral landing reuses the same opaque host-only cookie while issuing a fresh short proof and a new immutable touch.
+- The raw visitor cookie is never persisted, returned in the order payload, or exposed to client-side JavaScript.
 
 Negative:
 - Missing proof, malformed proof, expired proof, replayed proof, disabled/expired link, unknown link, slug/link tenant mismatch, cross-tenant proof, and tampered digest all result in unknown provenance.
@@ -96,9 +99,9 @@ The existing `shareContactWithSeller` acceptance must not be interpreted as proo
 
 ## 8. Implementation status in RINOVYX V1 integration PR #365
 
-The integrated candidate contains migration 084, the public proof-issuance route, the transaction-local proof digest, the atomic order trigger, browser-memory proof handoff, and API/migration tests. Migrations 132–133 restore the approved unknown-provenance fallback: a missing, malformed, expired, replayed, or unavailable proof does not reject an otherwise-valid order; it leaves acquisition provenance `unknown`. A valid, active, tenant-bound seller-social proof may still be consumed atomically and record seller-owned provenance. Seller-entered CRM codes remain organizational CRM data only and cannot establish acquisition provenance.
+The integrated candidate contains migrations 084, 132–133 and 160, the public proof-issuance route, the transaction-local proof/visitor digest handoff, and the attribution trigger. Migration 160 adds an immutable, tenant-bound 30-day touch table. The API issues a random host-only HttpOnly cookie on a validated seller-social referral landing; only its SHA-256 digest is stored. The order writer receives that digest only from the scoped cookie and uses it only when a valid 30-minute single-use proof is not available. The trigger attributes only from a currently valid proof or the latest same-tenant touch inside its 30-day window. Missing, malformed, expired, replayed, or unavailable evidence still permits an otherwise-valid order with unknown provenance under migrations 132–133. Seller-entered CRM codes remain organizational CRM data only and cannot establish acquisition provenance.
 
-The 30-day policy's qualifying event is now explicit: successful server-side validation and issuance of a seller-owned referral proof, timestamped by the database. However, the current 30-minute token flow does not provide durable cross-visit continuity for the entire 30-day window. That separate persistence/continuity mechanism and its inside/outside-window tests remain unimplemented. This is a known limitation, not a reason to lengthen the single-use bearer proof. Referral commissions/rewards remain outside V1. Unknown provenance neither grants nor blocks order-scoped contact after the separate authoritative deposit-approval gate; attribution itself never grants contact access.
+API coverage now exercises proof issuance, cookie attributes, repeat-landing continuity, digest-only handoff, and order submission without a fresh short proof. Migration 160 has dedicated security-contract tests; PostgreSQL historical-upgrade and RLS suites are running on the current head and must pass before this change is considered accepted. Referral commissions/rewards remain outside V1. Unknown provenance neither grants nor blocks order-scoped contact after the separate authoritative deposit-approval gate; attribution itself never grants contact access.
 
 On parent candidate `5ccd9f31442fe5437277574210a5cd641e15ee37`, Browser E2E, PostgreSQL RLS integration, and historical migration upgrade completed successfully; macOS Node 24 jobs remained queued and the external Cloudflare Workers Builds check failed. Recheck exact-head evidence after this documentation commit. No production migration, merge, or deployment has been run.
 
