@@ -919,8 +919,10 @@ describe("RINOVYX Store API boundary", () => {
 
 
 
-  it("accepts a structurally valid PNG before failing closed on unconfirmed storage", async () => {
-    const previous = process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+  it("fails closed when private object storage is not explicitly attested", async () => {
+    const previousStorage = process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+    const previousPipeline = process.env.RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED;
+    process.env.RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED = "true";
     delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
     try {
       const app = await authenticatedApp();
@@ -934,10 +936,12 @@ describe("RINOVYX Store API boundary", () => {
         .set("Content-Type", "image/png")
         .send(png);
       expect(response.status).toBe(503);
-      expect(response.body).toEqual({ error: "product_image_security_pipeline_unavailable" });
+      expect(response.body).toEqual({ error: "private_object_storage_unavailable" });
     } finally {
-      if (previous === undefined) delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
-      else process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = previous;
+      if (previousStorage === undefined) delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+      else process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = previousStorage;
+      if (previousPipeline === undefined) delete process.env.RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED;
+      else process.env.RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED = previousPipeline;
     }
   });
 
