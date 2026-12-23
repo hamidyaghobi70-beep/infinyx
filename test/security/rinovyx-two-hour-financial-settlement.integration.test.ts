@@ -91,7 +91,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       throw error;
     }
 
-    async function insertChallenge(phoneE164: string) {
+    async function insertChallenge(phoneE164: string, deliveryStatus: "accepted" | "pending" | "rejected" = "accepted") {
       const generated = createRinovyxPhoneOtpChallenge({ tenantId, userId, phoneE164, secrets });
       const client = await appPool.connect();
       try {
@@ -105,19 +105,26 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
                    statement_timestamp()+interval '5 minutes')`,
           [generated.challenge.eventId,tenantId,userId,generated.challenge.phoneFingerprint,generated.challenge.codeDigest]
         );
-        const delivery = await client.query<{ updated: boolean }>(
-          `SELECT public.rinovyx_set_phone_otp_delivery(
-             $1,$2::uuid,$3::uuid,'accepted',$4
-           ) AS updated`,
-          [tenantId,userId,generated.challenge.eventId,`mock-${randomUUID()}`]
-        );
-        expect(delivery.rows[0]?.updated).toBe(true);
+        if (deliveryStatus !== "pending") {
+          const delivery = await client.query<{ updated: boolean }>(
+            `SELECT public.rinovyx_set_phone_otp_delivery(
+               $1,$2::uuid,$3::uuid,$4,$5
+             ) AS updated`,
+            [tenantId,userId,generated.challenge.eventId,deliveryStatus,`mock-${randomUUID()}`]
+          );
+          expect(delivery.rows[0]?.updated).toBe(true);
+        }
         const auditEvents = await client.query<{ event_type: string }>(
           `SELECT event_type FROM public.rinovyx_phone_otp_events
             WHERE challenge_event_id=$1::uuid ORDER BY occurred_at`,
           [generated.challenge.eventId]
         );
-        expect(auditEvents.rows.map(row => row.event_type)).toEqual(["challenge_created","delivery_accepted"]);
+        const expectedEvents = deliveryStatus === "accepted"
+          ? ["challenge_created","delivery_accepted"]
+          : deliveryStatus === "rejected"
+            ? ["challenge_created","delivery_rejected"]
+            : ["challenge_created"];
+        expect(auditEvents.rows.map(row => row.event_type)).toEqual(expectedEvents);
         await client.query("COMMIT");
       } catch (error) {
         await client.query("ROLLBACK");
