@@ -106,7 +106,7 @@ describe("RINOVYX seller phone OTP core", () => {
     expect(proof?.candidateDigest).toEqual(generated.challenge.codeDigest);
     expect(proof?.candidateDigest.toString("utf8")).not.toContain(generated.code);
     const wrongProof = createRinovyxPhoneOtpVerificationProof({
-      code: "000000",
+      code: generated.code === "000000" ? "000001" : "000000",
       eventId: generated.challenge.eventId,
       tenantId: generated.challenge.tenantId,
       userId: generated.challenge.userId,
