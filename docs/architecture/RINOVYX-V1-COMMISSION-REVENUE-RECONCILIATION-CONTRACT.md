@@ -102,7 +102,7 @@ Not implemented or not proven:
 ## 8. Current financial classification and remedies — 2026-12-23
 
 - Platform revenue: the entire 7% is recognized immediately after actual receipt is confirmed by authorized manual review and immutable `deposit_verified` is committed.
-- Operational order flow: delivery deadlines and the two-hour buyer confirmation/objection window update order status and case handling only; neither defers nor triggers revenue recognition.
+- Operational order flow: a valid seller delivery notice and the two-hour buyer confirmation/objection window update order status and case handling only; delivery terms remain a direct seller-buyer agreement, and neither event defers nor triggers revenue recognition.
 - Seller-direct amount: the 93% is paid by the buyer directly to the seller. RINOVYX never holds, recognizes, refunds or settles that amount.
 - Platform-share refund: a legally/contractually valid refund of the 7% is a separately authorized revenue reversal linked to the original immutable journal. Partial refunds remain blocked until a separately approved policy exists.
 - Refund evidence: a refund request, initiated bank transfer, independently verified transfer evidence and completed refund are separate states. `refund_completed` is recorded only after the actual transfer is independently reconciled; uncertain outcomes remain held.
