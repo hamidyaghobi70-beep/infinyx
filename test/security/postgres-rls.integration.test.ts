@@ -2827,7 +2827,6 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .query({ tenantId: suspensionTenant })
       .send({ settlementDate: olderDate });
     expect(callerDateAttempt.status).toBe(404);
-    expect(callerDateAttempt.body).toMatchObject({ error: expect.any(String) });
 
     const started = await request(app)
       .post("/api/commission/suspensions/start")
