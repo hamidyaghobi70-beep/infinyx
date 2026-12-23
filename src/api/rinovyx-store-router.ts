@@ -1223,6 +1223,12 @@ export function createRinovyxStoreRouter(
         response.status(400).json({ error: "invalid_product_image_content" });
         return;
       }
+      // Never accept product images until the server-side decode/normalization and metadata-removal
+      // pipeline has been independently provisioned and explicitly attested by the operator.
+      if (process.env.RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED !== "true") {
+        response.status(503).json({ error: "product_image_security_pipeline_unavailable" });
+        return;
+      }
       const storage = createProductImageStorage();
       if (!storage) { response.status(503).json({ error: "private_object_storage_unavailable" }); return; }
 

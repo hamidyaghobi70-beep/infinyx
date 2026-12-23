@@ -941,6 +941,34 @@ describe("RINOVYX Store API boundary", () => {
     }
   });
 
+
+
+  it("fails closed until the server-side product-image security pipeline is explicitly attested", async () => {
+    const previousStorage = process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+    const previousPipeline = process.env.RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED;
+    process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = "true";
+    delete process.env.RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED;
+    try {
+      const app = await authenticatedApp();
+      const png = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+        "base64"
+      );
+      const response = await request(app)
+        .post("/store/products/00000000-0000-4000-8000-000000000002/image")
+        .query({ tenantId: "tenant-a" })
+        .set("Content-Type", "image/png")
+        .send(png);
+      expect(response.status).toBe(503);
+      expect(response.body).toEqual({ error: "product_image_security_pipeline_unavailable" });
+    } finally {
+      if (previousStorage === undefined) delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+      else process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = previousStorage;
+      if (previousPipeline === undefined) delete process.env.RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED;
+      else process.env.RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED = previousPipeline;
+    }
+  });
+
   it("rejects a PNG with a corrupted chunk checksum", async () => {
     const app = await authenticatedApp();
     const png = Buffer.from(

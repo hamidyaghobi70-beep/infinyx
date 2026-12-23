@@ -992,7 +992,9 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             setFormStatus("product-status","تصویر محصول با موفقیت در فضای خصوصی ذخیره شد.","success");
           }catch(error){
             const reason=error instanceof Error?error.message:"";
-            const message=reason==="private_object_storage_unavailable"||reason==="private_product_image_upload_unavailable"
+            const message=reason==="product_image_security_pipeline_unavailable"
+              ?"خط لوله ایمن‌سازی، پاک‌سازی فراداده و بررسی امنیتی تصویر هنوز تأیید نشده است."
+              :reason==="private_object_storage_unavailable"||reason==="private_product_image_upload_unavailable"
               ?"فضای ذخیره‌سازی خصوصی هنوز در محیط امن فعال نشده است."
               :reason==="session_required"?"نشست شما معتبر نیست؛ دوباره وارد شوید."
               :"بارگذاری تصویر انجام نشد؛ نوع فایل، دسترسی و اتصال ذخیره‌سازی را بررسی کنید.";
