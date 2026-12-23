@@ -1193,6 +1193,8 @@ try {
     await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.equal(await page.locator("#seller-profile-form [name=name]").isDisabled(), true);
     assert.equal(await page.locator("#seller-profile-form button[type=submit]").isDisabled(), true);
+    assert.equal(await page.locator("#seller-receiving-form [name=method]").isDisabled(), true);
+    assert.equal(await page.locator("#seller-receiving-form button[type=submit]").isDisabled(), true);
     assert.equal(await page.locator("#seller-members-list .seller-member-row").count(), 2);
     assert.equal(await page.locator("#seller-members-list button").count(), 0);
     assert.match(await page.locator("#seller-members-status").textContent(), /فقط برای مشاهده/u);
