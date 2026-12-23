@@ -206,7 +206,7 @@ export function createRinovyxPhoneOtpRouter(pool: Pool, options: RinovyxPhoneOtp
       return;
     }
     response.status(202).json({
-      status: delivery.status === "accepted" ? "code_sent" : "delivery_pending",
+      status: delivery.status === "accepted" ? "send_accepted" : "delivery_unknown",
       eventId: generated.challenge.eventId,
       expiresAt: generated.challenge.expiresAt.toISOString()
     });
