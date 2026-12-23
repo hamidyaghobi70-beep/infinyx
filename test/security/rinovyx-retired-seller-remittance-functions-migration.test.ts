@@ -25,6 +25,21 @@ describe("RINOVYX retired seller remittance database functions migration 158", (
     }
   });
 
+  it("revokes application access to legacy seller settlement and receivable tables", () => {
+    const sql = migrationSql();
+    for (const table of [
+      "rinovyx_daily_settlement_statements",
+      "rinovyx_daily_settlement_items",
+      "rinovyx_daily_settlement_adjustment_allocations",
+      "rinovyx_commission_adjustments",
+      "rinovyx_financial_ledger",
+      "rinovyx_settlement_payment_submissions"
+    ]) {
+      expect(sql).toContain(`public.${table}`);
+    }
+    expect(sql).toContain("from public, infinyx_app");
+  });
+
   it("does not revoke the current buyer deposit and platform refund paths", () => {
     const sql = migrationSql();
     expect(sql).not.toContain("platform_list_deposit_declarations");
