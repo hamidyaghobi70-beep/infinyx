@@ -161,7 +161,11 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     expect((await verify(first.challenge.eventId,first.challenge.phoneE164,first.code))?.verified).toBe(false);
 
     const second = await insertChallenge("+4915112345679");
-    expect((await verify(second.challenge.eventId,second.challenge.phoneE164,second.code))?.verified).toBe(true);
+    const concurrentAttempts = await Promise.all([
+      verify(second.challenge.eventId,second.challenge.phoneE164,second.code),
+      verify(second.challenge.eventId,second.challenge.phoneE164,second.code)
+    ]);
+    expect(concurrentAttempts.filter(result => result?.verified).length).toBe(1);
     const evidence = await admin.query<{
       verification_attempts: number;
       verified_at: Date | string | null;
