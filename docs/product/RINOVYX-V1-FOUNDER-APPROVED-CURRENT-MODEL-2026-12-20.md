@@ -33,11 +33,11 @@ Do not expose additional top-level categories in V1 without a reviewed taxonomy 
 
 ## 3. Buyer deposit and seller commission settlement
 
-The operative V1 model is a **buyer-paid 7% deposit that settles the seller's 7% commission after successful delivery**. It is not a separately charged buyer service fee.
+The operative V1 model is a **buyer-paid 7% platform deposit that becomes RINOVYX platform revenue immediately after actual receipt is confirmed through authorized manual review and `deposit_verified` is committed**. It is not seller money and does not wait for successful delivery.
 
 1. When the buyer presses the purchase button, the server creates an order intent and calculates a deposit equal to 7% of the eligible merchandise subtotal.
 2. The buyer must pay that deposit manually to the designated RINOVYX collection account and submit the transfer reference. The order remains unpaid/pending until an authorized RINOVYX admin independently checks the receiving account and records an audited manual approval. A buyer declaration or receipt is not proof of payment. Provider-backed bank observation is reserved for a future version.
-3. Until the order is successfully delivered and the success condition is met, the received deposit is a refundable liability owed by RINOVYX to the buyer. It is not recognized as earned revenue and must not be used as operating cash.
+3. Immediately after actual receipt is confirmed through authorized manual review and `deposit_verified` is committed, the full 7% is recognized as RINOVYX platform revenue. A valid refund obligation from this amount is a separate, authorized and auditable revenue reversal linked to the original journal.
 4. The seller's accepted agreement sets the seller commission at 7%. On successful completion, the buyer deposit is applied as settlement of that seller commission. RINOVYX must not charge the seller a second 7% commission for the same order.
 5. The remaining 93% of the merchandise amount is settled directly between buyer and seller, outside RINOVYX's custody, subject to the seller's disclosed payment and fulfilment terms.
 6. If the order is rejected, cancelled, not fulfilled, or otherwise unsuccessful under the agreed terms, the deposit is fully refundable and no commission is earned. Partial delivery, partial return, complaints, chargebacks and statutory withdrawal rights require explicit versioned rules before activation; do not infer a pro-rata result.
