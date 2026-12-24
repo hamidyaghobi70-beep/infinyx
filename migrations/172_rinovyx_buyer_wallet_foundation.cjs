@@ -149,25 +149,9 @@ exports.up = pgm => pgm.sql(`
     BEFORE UPDATE OR DELETE ON public.rinovyx_buyer_wallet_reservation_events
     FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_buyer_wallet_mutation();
 
-  CREATE FUNCTION public.ensure_rinovyx_buyer_wallet()
-  RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
-  SET search_path = pg_catalog, public SET row_security = off
-  AS $function$
-  BEGIN
-    INSERT INTO public.rinovyx_buyer_wallets (buyer_user_id)
-    VALUES (NEW.id)
-    ON CONFLICT (buyer_user_id) DO NOTHING;
-    RETURN NEW;
-  END;
-  $function$;
-  ALTER FUNCTION public.ensure_rinovyx_buyer_wallet() OWNER TO infinyx_rinovyx_wallet_executor;
-  CREATE TRIGGER users_create_rinovyx_buyer_wallet
-    AFTER INSERT ON public.users
-    FOR EACH ROW EXECUTE FUNCTION public.ensure_rinovyx_buyer_wallet();
-
-  INSERT INTO public.rinovyx_buyer_wallets (buyer_user_id)
-  SELECT id FROM public.users
-  ON CONFLICT (buyer_user_id) DO NOTHING;
+  -- Wallets are provisioned on the first authenticated buyer-wallet access.
+  -- Generic user creation also includes seller and platform-staff accounts;
+  -- do not silently create buyer financial subledgers for every user.
 
   CREATE FUNCTION public.rinovyx_get_buyer_wallet_summary()
   RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
@@ -252,7 +236,6 @@ exports.up = pgm => pgm.sql(`
   ALTER FUNCTION public.rinovyx_get_buyer_wallet_summary() OWNER TO infinyx_rinovyx_wallet_executor;
   ALTER FUNCTION public.rinovyx_list_buyer_wallet_entries(integer) OWNER TO infinyx_rinovyx_wallet_executor;
   REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
-  REVOKE ALL ON FUNCTION public.ensure_rinovyx_buyer_wallet() FROM PUBLIC, infinyx_app;
   REVOKE ALL ON FUNCTION public.rinovyx_get_buyer_wallet_summary() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_list_buyer_wallet_entries(integer) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.rinovyx_get_buyer_wallet_summary() TO infinyx_app;
