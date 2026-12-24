@@ -86,7 +86,7 @@ GRANT SELECT ON public.rinovyx_buyer_wallet_credit_approvals,
   public.rinovyx_deposit_order_snapshots, public.rinovyx_deposit_ledger_events
   TO infinyx_rinovyx_wallet_executor;
 GRANT UPDATE (order_id) ON public.orders TO infinyx_rinovyx_wallet_executor;
-GRANT UPDATE (wallet_version, updated_at) ON public.rinovyx_buyer_wallets
+GRANT UPDATE (version, updated_at) ON public.rinovyx_buyer_wallets
   TO infinyx_rinovyx_wallet_executor;
 GRANT SELECT ON public.rinovyx_buyer_order_account_links, public.orders,
   public.rinovyx_public_order_cases, public.rinovyx_deposit_order_snapshots,
