@@ -23,6 +23,10 @@ exports.up = pgm => pgm.sql(`
   END;
   $preflight$;
 
+  ALTER TABLE public.rinovyx_public_order_receipt_confirmations
+    ADD CONSTRAINT rinovyx_receipt_confirmation_identity_unique
+    UNIQUE (confirmation_id, tenant_id, order_id);
+
   CREATE ROLE infinyx_rinovyx_order_claim_executor
     NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS;
   GRANT USAGE ON SCHEMA public TO infinyx_rinovyx_order_claim_executor;
@@ -32,10 +36,13 @@ exports.up = pgm => pgm.sql(`
     tenant_id text NOT NULL,
     order_id uuid NOT NULL,
     buyer_user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
-    confirmation_id uuid NOT NULL UNIQUE REFERENCES public.rinovyx_public_order_receipt_confirmations(confirmation_id) ON DELETE RESTRICT,
+    confirmation_id uuid NOT NULL UNIQUE,
     claimed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     UNIQUE (tenant_id, order_id),
-    FOREIGN KEY (tenant_id, order_id) REFERENCES public.orders(tenant_id, order_id) ON DELETE RESTRICT
+    FOREIGN KEY (tenant_id, order_id) REFERENCES public.orders(tenant_id, order_id) ON DELETE RESTRICT,
+    FOREIGN KEY (confirmation_id, tenant_id, order_id)
+      REFERENCES public.rinovyx_public_order_receipt_confirmations(confirmation_id, tenant_id, order_id)
+      ON DELETE RESTRICT
   );
   CREATE INDEX rinovyx_buyer_order_account_links_user_idx
     ON public.rinovyx_buyer_order_account_links(buyer_user_id, claimed_at DESC);
