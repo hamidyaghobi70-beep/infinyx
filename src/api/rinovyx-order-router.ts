@@ -630,16 +630,16 @@ export function createRinovyxOrderRouter(
             const order = locked[0];
             if (!order || order.status !== "draft") return "not_transitionable" as const;
             if (order.order_origin === "storefront") {
-              const completedFeeCheckout = await tx.query<{ checkout_id: string }>(
-                `SELECT checkout_id::text AS checkout_id
-                   FROM public.rinovyx_buyer_fee_checkouts
-                  WHERE tenant_id = $1 AND order_id = $2::uuid
-                    AND state = 'completed' AND completed_at IS NOT NULL
-                  ORDER BY completed_at DESC, checkout_id DESC
-                  LIMIT 1`,
-                [tenantId, orderId]
+              const feeCheckoutGate = await tx.query<{
+                result: { kind?: string; checkoutId?: string; state?: string } | null;
+              }>(
+                "SELECT public.rinovyx_get_fee_checkout_order_gate($1::uuid) AS result",
+                [orderId]
               );
-              completedFeeCheckoutId = completedFeeCheckout[0]?.checkout_id ?? null;
+              const gate = feeCheckoutGate[0]?.result;
+              if (gate?.kind === "active") return "fee_checkout_financial_review_required" as const;
+              completedFeeCheckoutId = gate?.kind === "completed" && typeof gate.checkoutId === "string"
+                ? gate.checkoutId : null;
               if (!completedFeeCheckoutId) {
                 const depositSnapshot = await tx.query<{ snapshot_id: string }>(
                   `SELECT snapshot_id::text AS snapshot_id
@@ -782,21 +782,15 @@ export function createRinovyxOrderRouter(
             }
           }
           if (action === "cancel") {
-            const feeCheckout = await tx.query<{ state: string }>(
-              `SELECT state
-                 FROM public.rinovyx_buyer_fee_checkouts
-                WHERE tenant_id = $1 AND order_id = $2::uuid
-                  AND state IN ('created','wallet_reserved','cash_fee_declared',
-                                'cash_fee_verified','wallet_captured','completed','exception')
-                ORDER BY created_at DESC, checkout_id DESC
-                LIMIT 1
-                FOR UPDATE`,
-              [tenantId, orderId]
+            const feeCheckoutGate = await tx.query<{
+              result: { kind?: string; state?: string } | null;
+            }>(
+              "SELECT public.rinovyx_get_fee_checkout_order_gate($1::uuid) AS result",
+              [orderId]
             );
-            if (feeCheckout[0]?.state === "completed" || feeCheckout[0]?.state === "wallet_captured") {
-              return "fee_checkout_refund_required" as const;
-            }
-            if (feeCheckout[0]) return "fee_checkout_financial_review_required" as const;
+            const feeCheckoutState = feeCheckoutGate[0]?.result;
+            if (feeCheckoutState?.kind === "completed") return "fee_checkout_refund_required" as const;
+            if (feeCheckoutState?.kind === "active") return "fee_checkout_financial_review_required" as const;
             if (!orderInventoryCapability) return "inventory_core_unavailable" as const;
             const release = await orderInventoryCapability.releaseOrderInventory(tx, principal, orderId);
             if (release === "not_found") return "not_found" as const;
