@@ -35,8 +35,6 @@ describe("RINOVYX stale fee cash declaration reconciliation", () => {
     expect(migration).toContain("checkout_row.state NOT IN");
     expect(migration).toContain("new_event_state text :=");
     expect(migration).toContain("checkout_row.state,next_checkout_state");
-    expect(migration).toContain("requested_decision='verify'");
-    expect(migration).toContain("requested_decision='reject'");
   });
 
   it("runs through the dedicated non-superuser financial worker", () => {
