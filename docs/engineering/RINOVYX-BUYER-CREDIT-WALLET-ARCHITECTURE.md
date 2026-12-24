@@ -135,4 +135,17 @@ No live wallet credit grant, redemption, payment, bank connection, production mi
 
 ## 10. Current implementation boundary
 
-The current branch contains an initial schema/domain/API foundation for buyer wallets. It intentionally exposes read-only wallet summary/history; it does not yet expose credit grants or redemptions. Migration 173 adds an authenticated guest-order claim endpoint using the order-specific delivery-confirmation bearer credential and an immutable buyer/order ownership link. It also adds a platform-global wallet chart of accounts, append-only journal tables, a deferred balanced-journal constraint, an internal-only posting primitive, and a mandatory one-to-one journal reference on every wallet ledger entry enforced by a database trigger. This is still not a completed financial feature: atomic wallet-ledger plus journal posting orchestration, governed remedy election, case/refund integration, checkout reservation capture/release, checkout credit application, support/reconciliation operations and end-to-end PostgreSQL concurrency/RLS/browser acceptance remain release blockers. The page currently shows the read-only zero/available credit state; it does not create, redeem or move credits.
+The current branch contains migrations 172–174 and the initial wallet runtime foundation:
+
+- A platform-wide buyer wallet with an append-only ledger, buyer RLS, authenticated summary/history reads, and on-demand account provisioning.
+- A secure guest-order claim function and authenticated API route, bound to the original order-specific delivery-confirmation credential.
+- Platform-global wallet accounts and a double-entry journal independent of seller tenant charts of accounts. Journal batches are idempotent, immutable, balanced in IRR and must link to exactly one wallet ledger entry.
+- An MFA-gated platform-finance API route to approve an eligible buyer fee-credit offer. Approval alone does not grant credit.
+- An authenticated buyer API route to read only that buyer's approved credit offers.
+- A buyer election database function that can atomically post the wallet credit and central journal.
+
+**The buyer election function is not yet exposed through an HTTP action, and the buyer UI does not yet let a buyer accept an offer.** This is intentional: migration 174 currently prevents a cash-refund event after a wallet-credit election. Before enabling election, implement and test a narrowly authorized, auditable legal-refund exception (or a legally approved alternative remedy policy) so a voluntary wallet credit cannot waive mandatory buyer refund rights. Until that is resolved, do not expose the election button or mark the credit remedy as live.
+
+Checkout reservations/capture/release are not yet wired to actual order checkout. The domain reducer and reservation schema are foundations, not proof of persistent checkout orchestration. End-to-end PostgreSQL tests, full buyer-facing offer/election UI, legal/accounting approval and independent security review remain release gates.
+
+No production migration, merge, deployment, bank connection, external payment integration, live payment or real wallet-credit grant has been performed.
