@@ -1151,7 +1151,9 @@ describe("RINOVYX public storefront host routing", () => {
       deadlineExtension: { status: "pending", requestId: "00000000-0000-4000-8000-000000000051" },
       items: []
     };
-    const query = vi.fn().mockResolvedValue({ rows: [{ order_status: order }] });
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ order_status: order }] })
+      .mockResolvedValueOnce({ rows: [{ eligible: true }] });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
@@ -1160,11 +1162,20 @@ describe("RINOVYX public storefront host routing", () => {
       .send({ token });
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ order: { orderId: order.orderId, status: order.status, fulfillmentStatus: order.fulfillmentStatus, items: [] } });
+    expect(response.body).toEqual({
+      order: { orderId: order.orderId, status: order.status, fulfillmentStatus: order.fulfillmentStatus, items: [] },
+      reviewEligible: true
+    });
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.headers["referrer-policy"]).toBe("no-referrer");
-    expect(query).toHaveBeenCalledWith(
+    expect(query).toHaveBeenNthCalledWith(
+      1,
       "SELECT public.rinovyx_get_public_order_status($1::bytea) AS order_status",
+      [createHash("sha256").update(token, "utf8").digest()]
+    );
+    expect(query).toHaveBeenNthCalledWith(
+      2,
+      "SELECT public.rinovyx_get_public_order_review_eligibility($1::bytea) AS eligible",
       [createHash("sha256").update(token, "utf8").digest()]
     );
   });
@@ -1177,7 +1188,9 @@ describe("RINOVYX public storefront host routing", () => {
       depositVerifiedAt: "2026-12-22T10:00:00.000Z",
       sellerDeliveryDueAt: "2026-12-25T10:00:00.000Z"
     };
-    const query = vi.fn().mockResolvedValue({ rows: [{ order_status: order }] });
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ order_status: order }] })
+      .mockResolvedValueOnce({ rows: [{ eligible: false }] });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
@@ -1188,9 +1201,18 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(200);
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.headers["referrer-policy"]).toBe("no-referrer");
-    expect(response.body).toEqual({ order: { orderId: order.orderId, status: order.status, depositVerifiedAt: order.depositVerifiedAt } });
-    expect(query).toHaveBeenCalledWith(
+    expect(response.body).toEqual({
+      order: { orderId: order.orderId, status: order.status, depositVerifiedAt: order.depositVerifiedAt },
+      reviewEligible: false
+    });
+    expect(query).toHaveBeenNthCalledWith(
+      1,
       "SELECT public.rinovyx_get_public_order_status($1::bytea) AS order_status",
+      [createHash("sha256").update(token, "utf8").digest()]
+    );
+    expect(query).toHaveBeenNthCalledWith(
+      2,
+      "SELECT public.rinovyx_get_public_order_review_eligibility($1::bytea) AS eligible",
       [createHash("sha256").update(token, "utf8").digest()]
     );
   });
