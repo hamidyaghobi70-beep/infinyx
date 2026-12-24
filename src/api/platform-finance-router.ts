@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { deleteRinovyxRefundEvidence, readRinovyxRefundEvidence, storeRinovyxRefundEvidence } from "../storage/rinovyx-refund-evidence-storage.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+const BUYER_FEE_CASH_REVIEW_ENABLED = false;
 
 type PlatformFunctionResult = {
   readonly kind: string;
@@ -741,6 +742,88 @@ export function createPlatformFinanceRouter(
         if (!response.headersSent) response.status(503).json({ error: "platform_finance_unavailable" });
       });
     }
+  );
+
+  router.get("/finance/buyer-fee-cash-declarations", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Pragma", "no-cache");
+    if (!getAuthenticatedPrincipal(request)) {
+      response.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    if (!BUYER_FEE_CASH_REVIEW_ENABLED) {
+      response.status(503).json({ error: "buyer_fee_cash_review_not_enabled" });
+      return;
+    }
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.payment.read",
+      async client => {
+        const result = await client.query<{ declarations: unknown }>(
+          "SELECT public.platform_list_buyer_fee_cash_declarations(100) AS declarations"
+        );
+        if (!Array.isArray(result.rows[0]?.declarations)) {
+          throw new Error("Invalid persisted buyer fee cash declaration queue");
+        }
+        return result.rows[0]!.declarations;
+      }
+    ).then(declarations => {
+      if (declarations !== null) response.status(200).json({ declarations });
+    });
+  });
+
+  const reviewBuyerFeeCashDeclaration = (
+    decision: "verify" | "reject",
+    permission: "platform.finance.payment.verify" | "platform.finance.payment.reject"
+  ) => (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Pragma", "no-cache");
+    if (!getAuthenticatedPrincipal(request)) {
+      response.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    const declarationId = request.params.declarationId;
+    const body = bodyObject(request);
+    const reason = body?.reason;
+    if (typeof declarationId !== "string" || !UUID.test(declarationId) ||
+        !body || Object.keys(body).length !== 1 || typeof reason !== "string" ||
+        reason.trim().length < 1 || reason.length > 500 ||
+        /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(reason)) {
+      response.status(400).json({ error: "invalid_fee_cash_declaration_review" });
+      return;
+    }
+    if (!BUYER_FEE_CASH_REVIEW_ENABLED) {
+      response.status(503).json({ error: "buyer_fee_cash_review_not_enabled" });
+      return;
+    }
+    void withPlatformTransaction(
+      pool, request, response, permission,
+      async client => {
+        const result = await client.query<{ result: PlatformFunctionResult | null }>(
+          "SELECT public.platform_review_buyer_fee_cash_declaration($1::uuid,$2::text,$3::text) AS result",
+          [declarationId, decision, reason.trim()]
+        );
+        return result.rows[0]?.result ?? { kind: "not_found" };
+      },
+      mfaPolicy,
+      now
+    ).then(result => {
+      if (result === null) return;
+      if (result.kind === "not_found") response.status(404).json({ error: "fee_cash_declaration_not_found" });
+      else if (result.kind === "not_verifiable") response.status(409).json({ error: "fee_cash_declaration_not_verifiable" });
+      else if (result.kind === "already_verified") response.status(200).json({ verified: true, idempotent: true });
+      else if (result.kind === "verified") response.status(200).json({ verified: true, idempotent: false });
+      else if (result.kind === "rejected") response.status(200).json({ rejected: true });
+      else response.status(409).json({ error: "fee_cash_declaration_review_conflict" });
+    });
+  };
+
+  router.post(
+    "/finance/buyer-fee-cash-declarations/:declarationId/verify",
+    reviewBuyerFeeCashDeclaration("verify", "platform.finance.payment.verify")
+  );
+  router.post(
+    "/finance/buyer-fee-cash-declarations/:declarationId/reject",
+    reviewBuyerFeeCashDeclaration("reject", "platform.finance.payment.reject")
   );
 
   return router;
