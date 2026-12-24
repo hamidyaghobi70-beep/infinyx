@@ -79,11 +79,17 @@ export function createRinovyxBuyerWalletRouter(pool: Pool): Router {
       }
       return wallet;
     }).then(wallet => {
+      const availableRial = BigInt(wallet.availableMinorUnits);
+      const tomanWhole = availableRial / 10n;
+      const tomanRemainder = availableRial % 10n;
+      const availableToman = tomanRemainder === 0n
+        ? tomanWhole.toString()
+        : `${tomanWhole.toString()}.${tomanRemainder.toString()}`;
       response.status(200).json({
         wallet: {
           ...wallet,
           displayCurrency: "TOMAN",
-          availableToman: (BigInt(wallet.availableMinorUnits) / 10n).toString()
+          availableToman
         }
       });
     }).catch(() => fail(response));
