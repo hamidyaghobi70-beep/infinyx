@@ -1,6 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
+import { deflateSync, inflateSync } from "node:zlib";
 import { createRinovyxStoreRouter, normalizeRinovyxProductPng } from "../../src/api/rinovyx-store-router.js";
 import type { RinovyxSellerStoreCapabilityPort } from "../../src/core/rinovyx-seller-store-capability.js";
 import { createTestPrincipal } from "../security/test-principal.js";
@@ -28,7 +29,7 @@ function validPngWithMetadata(): Buffer {
   );
   return Buffer.concat([
     source.subarray(0, 33),
-    pngChunk("tEXt", Buffer.from("Comment\\0EXIF GPS location: 51.5072,-0.1276", "latin1")),
+    pngChunk("tEXt", Buffer.from("Comment\0EXIF GPS location: 51.5072,-0.1276", "latin1")),
     source.subarray(33)
   ]);
 }
@@ -92,15 +93,30 @@ describe("RINOVYX private PNG normalization", () => {
     expect(normalizeRinovyxProductPng(Buffer.concat([source, Buffer.from("<script>")]))).toBeNull();
   });
 
-  it("rejects malformed checksums and data that expands beyond the expected pixel plane", () => {
-    const badChecksum = Buffer.from(validPngWithMetadata());
-    badChecksum[badChecksum.length - 13] ^= 0xff;
-    expect(normalizeRinovyxProductPng(badChecksum)).toBeNull();
-    const invalidFilter = Buffer.from(
+  it("rejects malformed checksums, invalid scanline filters, and oversized decoded pixel planes", () => {
+    const source = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
       "base64"
     );
-    expect(normalizeRinovyxProductPng(invalidFilter)).not.toBeNull();
+    const badChecksum = Buffer.from(validPngWithMetadata());
+    badChecksum[badChecksum.length - 13] ^= 0xff;
+    expect(normalizeRinovyxProductPng(badChecksum)).toBeNull();
+
+    const idatLength = source.readUInt32BE(33);
+    const pixels = inflateSync(source.subarray(41, 41 + idatLength));
+    pixels[0] = 5;
+    const invalidFilter = Buffer.concat([
+      source.subarray(0, 33),
+      pngChunk("IDAT", deflateSync(pixels)),
+      source.subarray(33 + 12 + idatLength)
+    ]);
+    expect(normalizeRinovyxProductPng(invalidFilter)).toBeNull();
+
+    const oversizedPixels = rewritePngHeader(source, header => {
+      header.writeUInt32BE(3000, 0);
+      header.writeUInt32BE(3000, 4);
+    });
+    expect(normalizeRinovyxProductPng(oversizedPixels)).toBeNull();
   });
 });
 
