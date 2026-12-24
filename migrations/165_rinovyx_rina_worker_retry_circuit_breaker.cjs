@@ -1,7 +1,7 @@
 exports.shorthands = undefined;
 
 /**
- * Durable per-source/per-tenant retry state and a bounded half-open circuit.
+ * Durable per-source/per-seller retry state and a bounded half-open circuit.
  * Error text, credentials and provider payloads are deliberately not persisted.
  */
 exports.up = pgm => pgm.sql(`
@@ -66,7 +66,7 @@ exports.up = pgm => pgm.sql(`
     PERFORM pg_advisory_xact_lock(hashtextextended(p_source_key || ':' || p_tenant_id || ':' || p_subject_id::text, 0));
     INSERT INTO public.rinovyx_rina_prospect_source_retry_state(source_key,tenant_id,subject_id)
     VALUES (p_source_key,p_tenant_id,p_subject_id)
-    ON CONFLICT (source_key,tenant_id) DO NOTHING;
+    ON CONFLICT (source_key,tenant_id,subject_id) DO NOTHING;
 
     SELECT * INTO v_state
       FROM public.rinovyx_rina_prospect_source_retry_state
@@ -135,7 +135,7 @@ exports.up = pgm => pgm.sql(`
       RAISE EXCEPTION 'Invalid Rina retry outcome';
     END IF;
 
-    PERFORM pg_advisory_xact_lock(hashtextextended(p_source_key || ':' || p_tenant_id, 0));
+    PERFORM pg_advisory_xact_lock(hashtextextended(p_source_key || ':' || p_tenant_id || ':' || p_subject_id::text, 0));
     PERFORM public.record_rinovyx_rina_prospect_source_result(
       p_source_key,p_tenant_id,p_discovery_mode,p_request_id,p_outcome,p_result_count
     );
@@ -153,7 +153,7 @@ exports.up = pgm => pgm.sql(`
 
     INSERT INTO public.rinovyx_rina_prospect_source_retry_state(source_key,tenant_id,subject_id)
     VALUES (p_source_key,p_tenant_id,p_subject_id)
-    ON CONFLICT (source_key,tenant_id) DO NOTHING;
+    ON CONFLICT (source_key,tenant_id,subject_id) DO NOTHING;
 
     SELECT consecutive_failures + 1 INTO v_failures
       FROM public.rinovyx_rina_prospect_source_retry_state
@@ -181,7 +181,7 @@ exports.up = pgm => pgm.sql(`
 `);
 
 exports.down = pgm => pgm.sql(`
-  DROP FUNCTION public.record_rinovyx_rina_prospect_source_result_with_retry(varchar,text,varchar,uuid,varchar,smallint);
-  DROP FUNCTION public.reserve_rinovyx_rina_prospect_source_usage_with_retry(varchar,text,varchar,uuid);
+  DROP FUNCTION public.record_rinovyx_rina_prospect_source_result_with_retry(varchar,text,uuid,varchar,uuid,varchar,smallint);
+  DROP FUNCTION public.reserve_rinovyx_rina_prospect_source_usage_with_retry(varchar,text,uuid,varchar,uuid);
   DROP TABLE public.rinovyx_rina_prospect_source_retry_state;
 `);
