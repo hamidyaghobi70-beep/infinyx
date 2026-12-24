@@ -1978,13 +1978,15 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   }
 
   const clearDashboard = () => {
-    products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; storeProfile=null; sellerReceivingDetails=null; commissionPolicy=null; sellerDepositTerms=null; sellerDepositTermsError=null; activePhoneOtpEventId=null; activePhoneOtpPhone=null; verifiedPhoneOtpPhone=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceCapabilities=null;
+    products=[]; customers=[]; followUps=[]; orders=[]; sellerReviews=[]; sellerReviewsUnavailable=false; storefront=null; storeProfile=null; sellerReceivingDetails=null; commissionPolicy=null; sellerDepositTerms=null; sellerDepositTermsError=null; activePhoneOtpEventId=null; activePhoneOtpPhone=null; verifiedPhoneOtpPhone=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceCapabilities=null;
     ["leads","customers","products","followups"].forEach(id => $("metric-"+id).textContent = "—");
     ["draft","confirmed","fulfilled","cancelled"].forEach(id => $("order-"+id).textContent = "—");
     ["open","overdue","due","completed"].forEach(id => $("follow-"+id).textContent = "—");
     $("recorded-totals").textContent = "—";
     $("upcoming-followups").textContent = "هنوز داده‌ای برای نمایش دریافت نشده است.";
     $("recent-orders").textContent = "";
+    if($("seller-review-list"))$("seller-review-list").textContent="";
+    if($("seller-review-status"))setFormStatus("seller-review-status","");
     const row = document.createElement("tr");
     const cell = document.createElement("td");
     cell.colSpan = 4; cell.className = "empty";
