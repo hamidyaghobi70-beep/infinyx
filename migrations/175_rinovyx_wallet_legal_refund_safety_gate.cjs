@@ -32,8 +32,7 @@ $preflight$;
 REVOKE ALL ON FUNCTION public.rinovyx_elect_buyer_wallet_credit(uuid)
   FROM PUBLIC, infinyx_app;
 
--- A voluntary non-cash credit must never make the statutory/original-payment
--- refund path impossible. With elections disabled and preflight proving there
+-- A voluntary non-cash credit must never make the statutory/original-payment refund path impossible. With elections disabled and preflight proving there
 -- are no historical elections, this guard is no longer appropriate.
 DROP TRIGGER IF EXISTS a_rinovyx_wallet_credit_cash_refund_guard
   ON public.rinovyx_deposit_ledger_events;
