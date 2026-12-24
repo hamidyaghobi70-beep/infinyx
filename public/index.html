@@ -1270,6 +1270,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       $("seller-phone-otp-code-wrap").hidden=true;$("seller-phone-otp-code").value="";
       $("seller-phone-otp-verify").disabled=true;
       setFormStatus("seller-phone-otp-status","شماره تغییر کرد؛ برای شماره جدید باید کد تازه دریافت کنید.","");
+      updateSellerDepositAcceptanceButton();
     }
   });
   function updateSellerDepositAcceptanceButton(){
@@ -1321,6 +1322,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       $("seller-phone-otp-code-wrap").hidden=!activePhoneOtpEventId;
       $("seller-phone-otp-code").value="";
       $("seller-phone-otp-verify").disabled=!activePhoneOtpEventId;
+      updateSellerDepositAcceptanceButton();
       setFormStatus("seller-phone-otp-status",result.status==="send_accepted"?"درخواست ارسال توسط سرویس پذیرفته شد؛ پیامک را بررسی کنید.":"نتیجه ارسال هنوز مشخص نیست؛ اگر کد نرسید، پس از پایان محدودیت دوباره درخواست دهید.","success");
     }catch(error){
       const reason=error instanceof Error?error.message:"";
