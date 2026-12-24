@@ -25,8 +25,13 @@ END;
 $preflight$;
 
 ALTER TABLE public.rinovyx_buyer_wallet_reservations
-  ADD COLUMN expires_at timestamptz NOT NULL
-    DEFAULT (clock_timestamp() + interval '15 minutes'),
+  ADD COLUMN expires_at timestamptz;
+UPDATE public.rinovyx_buyer_wallet_reservations
+   SET expires_at=created_at + interval '15 minutes'
+ WHERE expires_at IS NULL;
+ALTER TABLE public.rinovyx_buyer_wallet_reservations
+  ALTER COLUMN expires_at SET DEFAULT (clock_timestamp() + interval '15 minutes'),
+  ALTER COLUMN expires_at SET NOT NULL,
   ADD CONSTRAINT rinovyx_buyer_wallet_reservation_expiry_window
     CHECK (
       expires_at > created_at
@@ -68,8 +73,8 @@ BEGIN
       FROM public.rinovyx_buyer_wallet_reservations
      WHERE status='reserved' AND expires_at <= now_at
      ORDER BY expires_at,reservation_id
-     FOR UPDATE SKIP LOCKED
      LIMIT requested_limit
+     FOR UPDATE SKIP LOCKED
   LOOP
     UPDATE public.rinovyx_buyer_wallet_reservations
        SET status='released',resolved_at=now_at
