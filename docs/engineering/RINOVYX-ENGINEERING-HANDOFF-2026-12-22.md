@@ -659,3 +659,17 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
   - Core Engine v1 run `51618601662`: run ثبت شده، اما job list در زمان بررسی هنوز خالی بوده است.
 - بنابراین نتیجه exact-head کامل هنوز موجود نیست. این snapshot فقط وضعیت زمان بررسی را ثبت می‌کند؛ پیش از پذیرش باید تمام workflowها روی SHA جدید دوباره بررسی شوند.
 - Migration 171 و اصلاح بازیابی فرم نظر پس از reload در شاخه کد باقی هستند؛ هیچ migration روی Neon، merge یا deployment انجام نشده است.
+
+
+## 25) وضعیت پس از همگام‌سازی نهایی بازیابی فرم نظر — 2026-12-24
+
+- پس از بررسی بیشتر، نمایش فرم بلافاصله بعد از پاسخ `buyer_confirmed` نیز به‌جای اتکا به نتیجه همان درخواست، به `loadPublicOrderStatus()` تغییر کرد تا eligibility دوباره از تابع authoritative دیتابیس خوانده شود؛ این کار حالت ایجاد پرونده/آغاز refund بین دو درخواست را نیز fail-closed نگه می‌دارد.
+- آزمون storefront اکنون هم بازیابی eligibility پس از token recovery و هم refresh eligibility پس از تأیید خریدار را بررسی می‌کند.
+- Head دقیق فعلی PR #365: `0a7978140b1d884441a26288cdea53e3623a514b`.
+- runهای exact-head:
+  - Authenticated principal security: `51618787101`، queued.
+  - Core Engine v1: `51618787200`، run ثبت شده ولی job list هنوز ظاهر نشده است.
+  - Browser E2E: `51618787127`، Chromium/RTL و WebKit هر دو queued.
+  - CI: `51618787205`، Windows Node 24 در حال اجرا؛ سایر matrixها، macOS، PostgreSQL RLS، migration upgrade، Keycloak و Dependency Security Audit در صف.
+- نتیجه نهایی exact-head هنوز موجود نیست. هیچ نتیجه قبلی به این SHA تعمیم داده نمی‌شود؛ پیش از پذیرش باید همه این runها دوباره بررسی شوند.
+- PR #365 و #367 همچنان باز و Draft هستند. هیچ merge، migration روی Neon، deployment یا عملیات مالی واقعی انجام نشده است.
