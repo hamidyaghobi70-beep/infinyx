@@ -36,9 +36,9 @@ publish content, or approve CRM promotion.
 
 Migration 163 adds a control-plane registry for approved public-source connectors and an append-only usage-event ledger. Registry entries are disabled by default and carry an approval reference/expiry, supported discovery modes, bounded result caps, global and per-tenant daily request limits, health state and a secret-reference *name* only. Secret values and OAuth tokens are never stored in these tables.
 
-Quota reservation is serialized with transaction-scoped advisory locks at both source-global and source/tenant/day scopes. A reservation is recorded before provider execution; success/failure is appended as a separate event. The ledger is immutable and duplicate request events are idempotently rejected. Registry and ledger tables, trigger functions and quota functions are explicitly inaccessible to PUBLIC and `infinyx_app`. Quota mutation is encapsulated in narrowly validated `SECURITY INVOKER` functions with a fixed `pg_catalog, public` search path. The migration grants no access to a worker role; after a dedicated role is provisioned, its table and function privileges must be narrowly granted and verified under that role. The migration does not grant those privileges to any role. The new `createPostgresRinovyxRinaSourceRegistry` adapter in `src/persistence/postgres-rinovyx-rina-source-registry.ts` accepts a separate worker pool, verifies `current_user` on every transaction, applies short statement/lock timeouts, validates registry rows, and invokes quota functions without seller principals. It remains dormant until the dedicated database role and narrowly scoped grants are provisioned.
+Quota reservation is serialized with transaction-scoped advisory locks at both source-global and source/tenant/day scopes. A reservation is recorded before provider execution; success/failure is appended as a separate event. The ledger is append-only and duplicate request events are idempotently rejected. Registry and ledger tables, trigger functions and quota functions are inaccessible to PUBLIC and `infinyx_app`. The two quota mutation routines use guarded `SECURITY DEFINER` execution with fixed `pg_catalog, public` search paths; they set `row_security = on` and fail closed unless their function owner is a non-superuser without `BYPASSRLS`. The worker receives no direct read/write access to the usage ledger. It receives column-limited SELECT on source configuration and EXECUTE on the quota functions only. The `createPostgresRinovyxRinaSourceRegistry` adapter in `src/persistence/postgres-rinovyx-rina-source-registry.ts` verifies `current_user` on every transaction, applies short statement/lock timeouts, validates registry rows, and invokes quota functions without seller principals.
 
-The migration intentionally grants no access to a worker role: no dedicated worker login has been provisioned or verified. The functions are SECURITY INVOKER, so a future worker identity must receive narrowly scoped table/function grants and be tested under its actual database role before any connector is enabled. No provider registry rows are seeded and no source is active by this migration.
+No worker login or grants are provisioned by Migration 163. No provider registry rows are seeded and no source is active by this migration. The quota functions' owner must remain a non-superuser without `BYPASSRLS`; the worker login itself receives no table DML rights on the usage ledger.
 
 ## Required production wiring gates
 
@@ -122,21 +122,31 @@ without `BYPASSRLS`. If the function owner has either privilege, the routines
 refuse to run. Do not grant the worker `BYPASSRLS`, table ownership, or
 membership in an application-owner role.
 
-The worker login needs only these function grants:
+The worker login needs only column-limited source-registry SELECT and function
+EXECUTE grants:
 
 ```sql
+GRANT SELECT (source_key, enabled, allowed_modes, approval_reference,
+              approval_expires_at, secret_reference_name, max_results_per_request,
+              global_daily_request_limit, tenant_daily_request_limit,
+              health_state, config_revision)
+  ON public.rinovyx_rina_prospect_sources TO rinovyx_rina_worker;
+GRANT EXECUTE ON FUNCTION public.reserve_rinovyx_rina_prospect_source_usage(varchar, text, varchar, uuid)
+  TO rinovyx_rina_worker;
+GRANT EXECUTE ON FUNCTION public.record_rinovyx_rina_prospect_source_result(varchar, text, varchar, uuid, varchar, smallint)
+  TO rinovyx_rina_worker;
 GRANT EXECUTE ON FUNCTION public.rinovyx_rina_worker_list_targets(integer)
   TO rinovyx_rina_worker;
 GRANT EXECUTE ON FUNCTION public.rinovyx_rina_worker_ingest_prospects(text, uuid, jsonb)
   TO rinovyx_rina_worker;
 ```
 
-Do not grant direct SELECT/INSERT/UPDATE privileges on tenant, product,
-preference, lead or event tables to the worker. The RLS-checked functions use
-their non-bypass owner privileges, while policies evaluate the immutable
-`session_user` login and active seller consent. The source-registry adapter
-requires separate narrow grants on its registry and quota functions; it does
-not need direct access to prospect or customer records.
+Do not grant direct SELECT/INSERT/UPDATE privileges on the usage ledger or on
+tenant, product, preference, lead or event tables to the worker. The guarded
+functions use their non-bypass owner privileges, while RLS policies evaluate
+the immutable `session_user` login and active seller consent. The source
+registry SELECT exposes configuration metadata and secret-reference names
+only; secret values remain in the external secret manager.
 
 These grants are a runbook only; they have not been executed. The role is not
 created by migration 164. Before activation, run negative cross-tenant and
