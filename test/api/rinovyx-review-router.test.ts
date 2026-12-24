@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import express from "express";
+import express, { type Router } from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import type { Pool } from "pg";
@@ -11,7 +11,7 @@ const userId = "00000000-0000-4000-8000-000000000001";
 const reviewId = "00000000-0000-4000-8000-000000000011";
 const token = "a".repeat(64);
 
-async function makeApp(router: express.Router, authenticated = false) {
+async function makeApp(router: Router, authenticated = false) {
   const app = express();
   if (authenticated) {
     const principal = await createTestPrincipal({
