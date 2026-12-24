@@ -787,6 +787,17 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     expect(declarationReplay.kind).toBe("existing");
     expect(declarationReplay.declarationId).toBe(declaration.declarationId);
 
+    await admin.query(
+      "UPDATE public.rinovyx_buyer_wallet_reservations SET expires_at=clock_timestamp()-interval '1 minute' WHERE reservation_id=$1::uuid",
+      [attempts[0]?.reservationId]
+    );
+    await admin.query("SELECT public.rinovyx_release_expired_buyer_wallet_reservations(100)");
+    const heldReservation = await admin.query<{ status: string }>(
+      "SELECT status FROM public.rinovyx_buyer_wallet_reservations WHERE reservation_id=$1::uuid",
+      [attempts[0]?.reservationId]
+    );
+    expect(heldReservation.rows[0]?.status).toBe("reserved");
+
     await expect(withBuyerAppContext(async client => {
       await client.query(
         "SELECT public.platform_review_buyer_fee_cash_declaration($1::uuid,'verify',$2::text)",
