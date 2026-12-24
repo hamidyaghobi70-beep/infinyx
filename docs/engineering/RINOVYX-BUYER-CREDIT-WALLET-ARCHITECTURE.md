@@ -186,3 +186,12 @@ The authenticated RINOVYX service now checks the presence of the wallet, platfor
 This readiness check is deliberately limited to object presence. It does not certify column-level grants, RLS policy correctness, function ownership, journal invariants, migration history, backup/restore readiness, or live financial correctness. Those remain separate migration, PostgreSQL integration, security and operational release gates.
 
 The current Neon main and staging branches were inspected read-only and do not yet contain the buyer-wallet or saved-item schema objects. No migration was applied to either branch as part of this engineering change. The new startup gate will therefore keep an authenticated service from starting against either incomplete schema until the approved migration process has been completed.
+
+
+## 14. Checkout reservation expiry control
+
+Migration 177 adds a bounded expiry timestamp to each future checkout reservation. A reservation defaults to a 15-minute lifetime and cannot exceed one hour from creation. A partial unique index permits at most one active reservation for a buyer/order pair. These limits apply only to the temporary checkout lock; the underlying buyer fee credit remains non-expiring.
+
+Expired reservations are released by an isolated database function that locks rows with `FOR UPDATE SKIP LOCKED`, marks each reservation released, appends one immutable release event with a deterministic idempotency key, and increments the buyer wallet version in the same transaction. The function is executable by the dedicated `rinovyx_financial_worker` role only; it is not executable by `infinyx_app`. The Core worker validates that its login is a non-superuser, non-BYPASSRLS member of that role before it starts.
+
+The worker is registered only when the separate financial-worker database connection is configured. This expiry mechanism does not create, capture, or spend wallet credit and does not call any bank, payment gateway, PSP or external wallet. Checkout reservation creation/capture remains disabled until the complete authenticated fee-settlement vertical slice is implemented and tested.
