@@ -13,9 +13,10 @@ function migrationSql(): string {
 const migration = migrationSql();
 
 describe("Rina worker durable retry and circuit-breaker migration", () => {
-  it("persists only bounded retry metadata per source and tenant", () => {
+  it("persists only bounded retry metadata per source, tenant and seller", () => {
     expect(migration).toContain("rinovyx_rina_prospect_source_retry_state");
-    expect(migration).toContain("PRIMARY KEY (source_key, tenant_id)");
+    expect(migration).toContain("PRIMARY KEY (source_key, tenant_id, subject_id)");
+    expect(migration).toContain("subject_id uuid NOT NULL");
     expect(migration).toContain("consecutive_failures BETWEEN 0 AND 100");
     expect(migration).toContain("next_attempt_at timestamptz");
     expect(migration).toContain("circuit_open_until timestamptz");
@@ -40,14 +41,14 @@ describe("Rina worker durable retry and circuit-breaker migration", () => {
   });
 
   it("serializes reserve and outcome transitions and composes the existing quota ledger", () => {
-    expect(migration.match(/pg_advisory_xact_lock\(hashtextextended\(p_source_key \|\| ':' \|\| p_tenant_id, 0\)\)/giu)).toHaveLength(2);
+    expect(migration.match(/pg_advisory_xact_lock\(hashtextextended\(p_source_key \|\| ':' \|\| p_tenant_id \|\| ':' \|\| p_subject_id::text, 0\)\)/giu)).toHaveLength(2);
     expect(migration).toContain("public.reserve_rinovyx_rina_prospect_source_usage(");
     expect(migration).toContain("public.record_rinovyx_rina_prospect_source_result(");
     expect(migration).toContain("probe_lease_until = v_now + interval '2 minutes'");
   });
 
   it("enforces bounded exponential backoff and half-open recovery", () => {
-    expect(migration).toContain("LEAST(3600, 30 * (2 ^ LEAST(v_failures - 1, 7)))");
+    expect(migration).toContain("LEAST(3600, 30 * (1 << LEAST(v_failures - 1, 7)))");
     expect(migration).toContain("WHEN v_failures >= 5 THEN v_now + interval '15 minutes'");
     expect(migration).toContain("v_state.consecutive_failures >= 5");
     expect(migration).toContain("v_state.probe_lease_until > v_now");
