@@ -80,7 +80,7 @@ describe("Rina approved adapter resolver", () => {
     expect(calls.reserve).toHaveLength(1);
     expect(calls.outcome).toHaveLength(1);
     expect(calls.outcome[0]).toMatchObject({
-      source: "web", tenantId: "tenant-a", mode: "buyer_intent",
+      source: "web", tenantId: "tenant-a", subjectId: "11111111-1111-4111-8111-111111111111", mode: "buyer_intent",
       outcome: "succeeded", resultCount: 1
     });
     expect(calls.order).toEqual(["reserve", "outcome"]);
