@@ -596,6 +596,75 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     );
     expect(reportReplay.rows[0]?.result).toEqual({ status: "reported", replayed: true });
 
+    const moderatorId = randomUUID();
+    const provisionerId = randomUUID();
+    const deniedActorId = randomUUID();
+    await admin.query(
+      "INSERT INTO public.users (id) VALUES ($1::uuid),($2::uuid),($3::uuid)",
+      [moderatorId, provisionerId, deniedActorId]
+    );
+    await admin.query(
+      "INSERT INTO public.platform_staff_accounts (user_id,created_by_user_id) VALUES ($1::uuid,$2::uuid)",
+      [moderatorId, provisionerId]
+    );
+    await admin.query(
+      "INSERT INTO public.platform_staff_role_assignments (user_id,role_key,assigned_by_user_id) VALUES ($1::uuid,'platform_review_moderator',$2::uuid)",
+      [moderatorId, provisionerId]
+    );
+
+    const moderationClient = await admin.connect();
+    try {
+      await moderationClient.query("BEGIN");
+      await moderationClient.query("SELECT set_config('app.user_id',$1,true)", [moderatorId]);
+      const moderationQueue = await moderationClient.query<{ result: { reviews: Array<{ reviewId: string; moderationStatus: string }> } }>(
+        "SELECT public.platform_list_order_reviews($1::uuid,100,$2::uuid) AS result",
+        [moderatorId, randomUUID()]
+      );
+      expect(moderationQueue.rows[0]?.result.reviews.some(review => review.reviewId === submitted.rows[0]!.result.reviewId)).toBe(true);
+
+      const hideCorrelation = randomUUID();
+      const hidden = await moderationClient.query<{ result: { status: string; replayed: boolean } }>(
+        "SELECT public.platform_moderate_order_review($1::uuid,$2::uuid,'hide',$3::text,$4::uuid) AS result",
+        [moderatorId, submitted.rows[0]!.result.reviewId, "گزارش معتبر محتوای نامناسب", hideCorrelation]
+      );
+      expect(hidden.rows[0]?.result).toEqual({ status: "hidden", replayed: false });
+
+      const hideReplay = await moderationClient.query<{ result: { status: string; replayed: boolean } }>(
+        "SELECT public.platform_moderate_order_review($1::uuid,$2::uuid,'hide',$3::text,$4::uuid) AS result",
+        [moderatorId, submitted.rows[0]!.result.reviewId, "گزارش معتبر محتوای نامناسب", hideCorrelation]
+      );
+      expect(hideReplay.rows[0]?.result).toEqual({ status: "hidden", replayed: true });
+
+      const hiddenQueue = await moderationClient.query<{ result: { reviews: Array<{ reviewId: string; moderationStatus: string }> } }>(
+        "SELECT public.platform_list_order_reviews($1::uuid,100,$2::uuid) AS result",
+        [moderatorId, randomUUID()]
+      );
+      expect(hiddenQueue.rows[0]?.result.reviews.find(review => review.reviewId === submitted.rows[0]!.result.reviewId)?.moderationStatus).toBe("hidden");
+
+      const restored = await moderationClient.query<{ result: { status: string; replayed: boolean } }>(
+        "SELECT public.platform_moderate_order_review($1::uuid,$2::uuid,'restore',$3::text,$4::uuid) AS result",
+        [moderatorId, submitted.rows[0]!.result.reviewId, "بازبینی انجام و محتوا مجاز تشخیص داده شد", randomUUID()]
+      );
+      expect(restored.rows[0]?.result).toEqual({ status: "restored", replayed: false });
+
+      const denialCorrelation = randomUUID();
+      await moderationClient.query(
+        "SELECT public.platform_record_review_authorization_denial($1::uuid,'permission_missing',$2::uuid)",
+        [deniedActorId, denialCorrelation]
+      );
+      const denialAudit = await moderationClient.query<{ count: string }>(
+        "SELECT count(*)::text AS count FROM public.security_audit_events WHERE correlation_id=$1::uuid AND event_type='authorization.denied' AND resource_id='platform.customer.review.moderate'",
+        [denialCorrelation]
+      );
+      expect(denialAudit.rows[0]?.count).toBe("1");
+      await moderationClient.query("COMMIT");
+    } catch (error) {
+      await moderationClient.query("ROLLBACK");
+      throw error;
+    } finally {
+      moderationClient.release();
+    }
+
     const persisted = await admin.query<{ count: string; event_count: string }>(
       `SELECT
          (SELECT count(*)::text FROM public.rinovyx_order_reviews
