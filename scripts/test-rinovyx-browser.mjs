@@ -1486,7 +1486,7 @@ try {
         walletVersion: 1, createdAt: "2026-12-24T10:00:00.000Z"
       } })
     }));
-    await page.route("**/api/buyer/wallet/entries?limit=50", route => route.fulfill({
+    await page.route("**/api/buyer/wallet/entries**", route => route.fulfill({
       status: 200, contentType: "application/json",
       body: JSON.stringify({ entries: [{
         entryId: "wallet-entry-1", type: "credit_granted", amountMinorUnits: "12345",
