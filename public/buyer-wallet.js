@@ -92,7 +92,7 @@
       if (code === "session_required") status($("claim-status"), "نشست شما معتبر نیست؛ دوباره وارد حساب شوید.", "error");
       else if (code === "order_claim_not_found_or_expired" || code === "invalid_order_claim") status($("claim-status"), "شناسه یا توکن سفارش معتبر نیست یا مهلت آن پایان یافته است.", "error");
       else status($("claim-status"), "اتصال سفارش در حال حاضر انجام نشد. کمی بعد دوباره تلاش کنید.", "error");
-    } finally { button.disabled = false; }
+    } finally { $("claim-token").value = ""; button.disabled = false; }
   });
   async function start() {
     try {
