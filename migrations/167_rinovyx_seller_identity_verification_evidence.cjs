@@ -28,11 +28,20 @@ exports.up = pgm => pgm.sql(`
          SELECT 1 FROM pg_catalog.pg_roles
           WHERE rolname='infinyx_platform_finance_executor' AND NOT rolcanlogin AND NOT rolsuper
             AND rolbypassrls AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication
-       ) THEN
+       )
+       OR EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname IN
+         ('infinyx_seller_identity_executor','infinyx_seller_terms_executor')) THEN
       RAISE EXCEPTION 'Seller identity verification prerequisites are missing';
     END IF;
   END;
   $preflight$;
+
+  DO $dedicated_roles$
+  BEGIN
+    EXECUTE 'CREATE ROLE infinyx_seller_identity_executor NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS';
+    EXECUTE 'CREATE ROLE infinyx_seller_terms_executor NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS';
+  END;
+  $dedicated_roles$;
 
   CREATE TABLE public.rinovyx_seller_identity_verifications (
     verification_ref varchar(128) PRIMARY KEY,
@@ -59,18 +68,27 @@ exports.up = pgm => pgm.sql(`
   ALTER TABLE public.rinovyx_seller_identity_verifications FORCE ROW LEVEL SECURITY;
   REVOKE ALL ON public.rinovyx_seller_identity_verifications FROM PUBLIC, infinyx_app;
   GRANT SELECT ON public.rinovyx_seller_identity_verifications TO infinyx_app;
-  GRANT SELECT ON public.tenant_memberships TO infinyx_platform_finance_executor;
+  GRANT SELECT ON public.tenant_memberships,public.user_account_security,
+    public.platform_staff_accounts,public.platform_staff_role_assignments,
+    public.platform_role_permissions TO infinyx_seller_identity_executor;
   GRANT INSERT (verification_ref,tenant_id,seller_user_id,verified_by_user_id,
     verification_method,evidence_reference_digest,verified_at)
-    ON public.rinovyx_seller_identity_verifications TO infinyx_platform_finance_executor;
+    ON public.rinovyx_seller_identity_verifications TO infinyx_seller_identity_executor;
+  GRANT INSERT (event_id,event_type,outcome,correlation_id,actor_user_id,tenant_id,
+    resource_type,resource_id,reason_code,occurred_at)
+    ON public.security_audit_events TO infinyx_seller_identity_executor;
+
   GRANT INSERT (acceptance_id,tenant_id,accepted_by_user_id,contract_version,
     contract_snapshot,contract_sha256,accepted_rate_policy_version,
     accepted_rate_terms_digest,verified_phone_sha256,otp_event_id,
     identity_verification_ref,identity_verified_at,phone_verified_at)
-    ON public.rinovyx_store_deposit_terms_acceptances TO infinyx_platform_finance_executor;
+    ON public.rinovyx_store_deposit_terms_acceptances TO infinyx_seller_terms_executor;
   GRANT SELECT (event_id,tenant_id,user_id,phone_fingerprint,purpose,
     delivery_status,verified_at,consumed_at,superseded_at)
-    ON public.rinovyx_phone_otp_challenges TO infinyx_platform_finance_executor;
+    ON public.rinovyx_phone_otp_challenges TO infinyx_seller_terms_executor;
+  GRANT INSERT (event_id,event_type,outcome,correlation_id,actor_user_id,tenant_id,
+    resource_type,resource_id,reason_code,occurred_at)
+    ON public.security_audit_events TO infinyx_seller_terms_executor;
 
   CREATE POLICY rinovyx_seller_identity_verification_tenant_read
     ON public.rinovyx_seller_identity_verifications FOR SELECT TO infinyx_app
@@ -279,10 +297,10 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+  GRANT USAGE, CREATE ON SCHEMA public TO infinyx_seller_identity_executor;
   ALTER FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text)
-    OWNER TO infinyx_platform_finance_executor;
-  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+    OWNER TO infinyx_seller_identity_executor;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_seller_identity_executor;
   CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial(
     p_actor_user_id uuid,
     p_permission text,
@@ -323,7 +341,7 @@ exports.up = pgm => pgm.sql(`
   GRANT EXECUTE ON FUNCTION public.platform_record_authorization_denial(uuid,text,text) TO infinyx_app;
 
   ALTER FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text)
-    OWNER TO infinyx_platform_finance_executor;
+    OWNER TO infinyx_seller_identity_executor;
   REVOKE ALL ON FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text) TO infinyx_app;
   CREATE FUNCTION public.rinovyx_accept_store_deposit_terms(
@@ -399,10 +417,10 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+  GRANT USAGE, CREATE ON SCHEMA public TO infinyx_seller_terms_executor;
   ALTER FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz)
-    OWNER TO infinyx_platform_finance_executor;
-  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+    OWNER TO infinyx_seller_terms_executor;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_seller_terms_executor;
   REVOKE ALL ON FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz) TO infinyx_app;
 `);
