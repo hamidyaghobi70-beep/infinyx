@@ -1,0 +1,122 @@
+# RINOVYX Buyer Credit Wallet — Architecture Decision
+
+**Status:** Approved product direction; implementation is staged and not enabled for live financial use.
+**Scope:** Internal, non-cash, buyer-owned RINOVYX fee-credit wallet.
+**Currency, initial market:** IRR accounting units; user-facing display may show toman (10 IRR = 1 toman).
+**Out of scope:** Bank accounts, payment gateways, cash deposits/top-ups, cash withdrawals, transfers between users, seller balances, seller payouts, and external wallet providers.
+
+## 1. Product decision
+
+Every registered buyer has one persistent RINOVYX wallet, shared across every seller in the marketplace. The wallet stores only non-expiring, non-transferable RINOVYX platform-fee credits. It is not a bank account, deposit account, escrow, stored cash balance, or claim to seller proceeds.
+
+A buyer can use eligible available credits against the RINOVYX platform fee on a later purchase from any seller. Credits cannot pay product price, shipping, taxes, seller charges, or any amount payable directly to a seller. The buyer pays any remaining platform fee through the normal, separately governed checkout/payment flow.
+
+The seller receives the remainder of the product price directly from the buyer under their own agreement. RINOVYX does not manage seller proceeds or seller operating expenses.
+
+## 2. Buyer remedy and credit issuance
+
+A wallet credit is not an automatic consequence of a seller delivery dispute. The order remedy workflow must first establish an eligible outcome, using the existing delivery confirmation, buyer objection, order-case and refund review evidence.
+
+Permitted grant sources:
+- An approved RINOVYX platform-fee remedy for a verified non-delivery or other policy-defined eligible case.
+- A separately authorized, audited platform correction.
+
+A grant must reference the originating order/case, the exact fee amount or eligible portion, a policy version, an immutable decision/event identifier, and an idempotency key. A source order/case can never be credited twice.
+
+**Important distinction:** wallet credit is a platform fee credit, not a cash refund. It must not be presented as a cash refund or as money held for withdrawal. Any mandatory/legal or policy-approved refund to the original payment method remains available through the separately governed refund process. A buyer must not be forced to accept wallet credit in place of a legally required cash refund.
+
+## 3. Balance and lifecycle
+
+Wallet balance is derived from immutable ledger events, not maintained as a freely editable amount:
+- Granted credits
+- Redeemed credits
+- Active checkout reservations
+- Available credits = granted − redeemed − reserved
+
+Credits do not expire and are not transferable. No buyer can top up the wallet, withdraw cash, send credits to another buyer, or receive seller proceeds into it.
+
+Suggested lifecycle:
+1. available: approved credit is posted to the wallet.
+2. reserved: checkout reserves an amount against a specific order and a server-calculated fee quote.
+3. redeemed: checkout atomically captures the reservation and records the fee offset.
+4. released: abandoned, failed, or cancelled checkout releases the reservation.
+5. frozen: risk, fraud, legal review, or account-security hold prevents spending without deleting history.
+
+A reservation is order-bound, single-use, idempotent and expires only as a checkout reservation; the underlying credit itself never expires. A retry must return the original result, not create a second grant or redemption.
+
+## 4. Checkout rules
+
+- The server computes the authoritative fee quote. Never trust a client-supplied fee or balance.
+- The wallet can offset no more than the platform fee due for that order.
+- Available balance is locked/atomically reserved before checkout proceeds; concurrent checkouts cannot overspend it.
+- A reservation is captured only for the same order, same buyer, same quote digest and exact reserved amount.
+- If the checkout fails or is abandoned, release the reservation idempotently.
+- If credits cover only part of the fee, the remaining fee follows the existing approved payment process.
+- If credits cover the entire fee, checkout records the fee as satisfied by wallet credit; it must not fabricate a bank transaction or call an external payment provider.
+- Product price, shipping, taxes and seller's direct payment remain outside the wallet.
+
+## 5. Accounting integration (internal only)
+
+The buyer wallet is a subledger of RINOVYX platform accounting. It is not an isolated UI balance.
+
+Each financial movement must produce, in the same database transaction:
+1. An immutable buyer-wallet ledger entry.
+2. A balanced internal platform journal batch (debit = credit, same currency).
+3. A durable source link to the originating order/case/checkout and policy decision.
+4. A unique idempotency key and event identifier.
+
+Proposed accounting treatment, subject to accounting/legal sign-off:
+- Credit grant: debit platform fee-remedy expense / contra-fee revenue; credit buyer wallet-credit liability.
+- Credit redemption: debit buyer wallet-credit liability; credit platform fee revenue/fee-offset account, with the checkout fee quote and order attached.
+- Credit reversal/correction: append a compensating journal and wallet event; never update/delete historical financial evidence.
+
+Use a dedicated platform-level accounting scope for this subledger. Do not force cross-seller buyer credit into a seller tenant's chart of accounts. The existing tenant/order accounting remains linked by source references but remains separate from the platform's global wallet liability.
+
+The existing tenant-scoped journal API is not, by itself, sufficient for this cross-tenant wallet. A dedicated platform accounting scope and controlled posting function are required before enabling grants or redemptions.
+
+## 6. Security and data boundaries
+
+- Internal authenticated buyer identity is derived only from the verified RINOVYX session/principal. No request parameter can select another buyer.
+- PostgreSQL RLS uses the transaction-local authenticated user context.
+- Direct application-role writes to wallet financial tables are denied.
+- Only narrowly scoped, audited database functions/service capabilities may grant, reserve, capture or release credit.
+- Wallet ledger and accounting journal evidence are append-only; corrections use compensating entries.
+- Use integer minor units (bigint), never floating-point amounts. IRR exponent is zero; convert to toman only for display.
+- All wallet reads are private and Cache-Control: no-store; history is bounded and paginated.
+- Apply idempotency, row locking/serializable-safe concurrency, rate limits, monitoring and anomaly detection.
+- Do not expose full financial or personal details in logs.
+
+## 7. User experience
+
+Buyer wallet screen:
+- Available credit, shown in toman with an explicit “اعتبار کارمزد رینوویکس” label.
+- A clear explanation: “این اعتبار پول نقد یا موجودی قابل برداشت نیست؛ فقط برای پرداخت کارمزد خریدهای واجد شرایط در رینوویکس قابل استفاده است.”
+- Ledger history with grant, use, release and correction entries; each entry shows date, amount, reason/order reference and status.
+- At checkout: available credit, amount applied, remaining fee, and a clear confirmation before use.
+- No expiry countdown, cash-out button, transfer button, top-up button, or bank details.
+
+Suggested Persian terminology:
+- Wallet: «کیف پول اعتباری»
+- Balance: «اعتبار قابل استفاده»
+- Grant: «افزودن اعتبار کارمزد»
+- Redemption: «مصرف اعتبار برای کارمزد»
+- Avoid describing a credit grant as “واریز پول” or “بازگشت وجه نقد”.
+
+## 8. Seller monetization
+
+Do not create a seller wallet. Seller proceeds and the remaining product price stay directly between buyer and seller. Future seller monetization should use a separate plans/subscriptions capability (for example, professional storefront tools, analytics, marketing automation, CRM features and enhanced Rina discovery), not a seller balance or payout ledger.
+
+## 9. Implementation phases and release gates
+
+1. Foundation: buyer wallet account, immutable ledger, RLS, authenticated read API, zero-balance account provisioning, domain reducer and unit/API/migration tests. No grants/redemptions enabled.
+2. Accounting: platform-level chart of accounts, balanced journal posting, atomic ledger+journal transactions, source references and reconciliation.
+3. Remedy integration: connect approved case outcomes to credit grants; preserve original-payment refund rights and prevent duplicate remedies.
+4. Checkout integration: quote-bound reservations, atomic capture/release, partial fee handling and cross-seller redemption.
+5. UI and operations: buyer wallet screen, checkout disclosure, support/audit views, reconciliation reports, alerts and runbooks.
+6. Independent assurance: migration upgrade/RLS integration, cross-buyer isolation, concurrency/double-spend tests, idempotent retries, journal balance/reconciliation, legal/accounting review and independent security review.
+
+No live wallet credit grant, redemption, payment, bank connection, production migration or deployment is enabled by this architecture document. The foundation code is not production-ready until all phases and release gates are complete.
+
+## 10. Current implementation boundary
+
+The current branch contains an initial schema/domain/API foundation for buyer wallets. It intentionally exposes read-only wallet summary/history; it does not yet expose credit grants or redemptions. This is a safe foundation, not a completed financial feature. In particular, platform-global double-entry posting, order/case remedy integration, checkout reservation persistence orchestration, buyer UI and end-to-end PostgreSQL concurrency tests remain release blockers.
