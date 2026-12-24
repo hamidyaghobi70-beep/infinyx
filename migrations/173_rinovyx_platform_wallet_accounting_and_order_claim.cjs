@@ -198,6 +198,41 @@ exports.up = pgm => pgm.sql(`
     BEFORE INSERT ON public.rinovyx_buyer_wallet_ledger_entries
     FOR EACH ROW EXECUTE FUNCTION public.validate_rinovyx_buyer_wallet_journal_link();
 
+  CREATE FUNCTION public.validate_rinovyx_platform_wallet_journal_ledger_link()
+  RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, public SET row_security = off
+  AS $function$
+  DECLARE target_batch_id uuid; target_event_id uuid; linked_count integer;
+  BEGIN
+    IF TG_TABLE_NAME = 'rinovyx_platform_wallet_journal_batches' THEN
+      target_batch_id := NEW.batch_id;
+      target_event_id := NEW.source_event_id;
+    ELSE
+      target_batch_id := NEW.journal_batch_id;
+      target_event_id := NEW.entry_id;
+    END IF;
+    SELECT count(*) INTO linked_count
+      FROM public.rinovyx_buyer_wallet_ledger_entries
+     WHERE journal_batch_id = target_batch_id
+       AND entry_id = target_event_id;
+    IF linked_count <> 1 THEN
+      RAISE EXCEPTION 'Every platform wallet journal batch must have exactly one matching immutable wallet ledger entry'
+        USING ERRCODE = '23514';
+    END IF;
+    RETURN NULL;
+  END;
+  $function$;
+  ALTER FUNCTION public.validate_rinovyx_platform_wallet_journal_ledger_link()
+    OWNER TO infinyx_rinovyx_wallet_executor;
+  CREATE CONSTRAINT TRIGGER rinovyx_platform_wallet_journal_has_ledger_entry
+    AFTER INSERT ON public.rinovyx_platform_wallet_journal_batches
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION public.validate_rinovyx_platform_wallet_journal_ledger_link();
+  CREATE CONSTRAINT TRIGGER rinovyx_buyer_wallet_ledger_has_journal
+    AFTER INSERT ON public.rinovyx_buyer_wallet_ledger_entries
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION public.validate_rinovyx_platform_wallet_journal_ledger_link();
+
   CREATE FUNCTION public.reject_rinovyx_platform_wallet_journal_mutation()
   RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public
   AS $function$
@@ -312,6 +347,7 @@ exports.up = pgm => pgm.sql(`
   GRANT SELECT ON public.rinovyx_platform_wallet_accounts TO infinyx_rinovyx_wallet_executor;
   REVOKE ALL ON FUNCTION public.reject_rinovyx_buyer_order_account_link_mutation() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.validate_rinovyx_buyer_wallet_journal_link() FROM PUBLIC;
+  REVOKE ALL ON FUNCTION public.validate_rinovyx_platform_wallet_journal_ledger_link() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.reject_rinovyx_platform_wallet_journal_mutation() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.validate_rinovyx_platform_wallet_journal_balance() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_post_platform_wallet_journal(uuid,text,text,text,bigint,text) FROM PUBLIC, infinyx_app;
