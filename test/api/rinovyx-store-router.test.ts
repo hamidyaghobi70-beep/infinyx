@@ -33,6 +33,53 @@ function validPngWithMetadata(): Buffer {
     source.subarray(33)
   ]);
 }
+function pngWithFilter(filter: number): { source: Buffer; pixels: Buffer } {
+  const width = 2;
+  const height = 2;
+  const bytesPerPixel = 4;
+  const rowBytes = width * bytesPerPixel;
+  const pixels = Buffer.from([
+    10,20,30,40, 50,60,70,80,
+    90,100,110,120, 130,140,150,160
+  ]);
+  const scanlines = Buffer.alloc(height * (rowBytes + 1));
+  const paeth = (left: number, above: number, upperLeft: number): number => {
+    const estimate = left + above - upperLeft;
+    const leftDistance = Math.abs(estimate - left);
+    const aboveDistance = Math.abs(estimate - above);
+    const upperLeftDistance = Math.abs(estimate - upperLeft);
+    return leftDistance <= aboveDistance && leftDistance <= upperLeftDistance
+      ? left : aboveDistance <= upperLeftDistance ? above : upperLeft;
+  };
+  for (let y = 0; y < height; y += 1) {
+    const rowStart = y * (rowBytes + 1);
+    scanlines[rowStart] = filter;
+    for (let x = 0; x < rowBytes; x += 1) {
+      const left = x >= bytesPerPixel ? pixels[y * rowBytes + x - bytesPerPixel]! : 0;
+      const above = y > 0 ? pixels[(y - 1) * rowBytes + x]! : 0;
+      const upperLeft = y > 0 && x >= bytesPerPixel
+        ? pixels[(y - 1) * rowBytes + x - bytesPerPixel]! : 0;
+      const predictor = filter === 1 ? left
+        : filter === 2 ? above
+          : filter === 3 ? Math.floor((left + above) / 2)
+            : filter === 4 ? paeth(left, above, upperLeft) : 0;
+      scanlines[rowStart + 1 + x] = (pixels[y * rowBytes + x]! - predictor) & 0xff;
+    }
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 6;
+  const signature = Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]);
+  return {
+    source: Buffer.concat([
+      signature, pngChunk("IHDR", header), pngChunk("IDAT", deflateSync(scanlines)),
+      pngChunk("IEND", Buffer.alloc(0))
+    ]),
+    pixels
+  };
+}
 function rewritePngHeader(source: Buffer, mutate: (headerData: Buffer) => void): Buffer {
   const result = Buffer.from(source);
   const chunk = Buffer.from(result.subarray(8, 33));
@@ -95,6 +142,39 @@ describe("RINOVYX private PNG normalization", () => {
     ]);
     expect(normalizeRinovyxProductPng(transparencyKey)).toBeNull();
     expect(normalizeRinovyxProductPng(Buffer.concat([source, Buffer.from("<script>")]))).toBeNull();
+  });
+
+  it("decodes PNG filters 0 through 4 into the same canonical pixel plane", () => {
+    for (const filter of [0, 1, 2, 3, 4]) {
+      const fixture = pngWithFilter(filter);
+      const normalized = normalizeRinovyxProductPng(fixture.source);
+      expect(normalized).not.toBeNull();
+      const idatLength = normalized!.readUInt32BE(33);
+      const decoded = inflateSync(normalized!.subarray(41, 41 + idatLength));
+      expect(decoded[0]).toBe(0);
+      expect(decoded[9]).toBe(0);
+      expect(decoded.subarray(1, 9)).toEqual(fixture.pixels.subarray(0, 8));
+      expect(decoded.subarray(10, 18)).toEqual(fixture.pixels.subarray(8, 16));
+    }
+  });
+
+  it("rejects APNG animation chunks and unknown critical chunks", () => {
+    const source = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+      "base64"
+    );
+    for (const [type, data] of [
+      ["acTL", Buffer.alloc(8)],
+      ["fcTL", Buffer.alloc(26)],
+      ["fdAT", Buffer.alloc(4)]
+    ] as const) {
+      const animated = Buffer.concat([source.subarray(0, 33), pngChunk(type, data), source.subarray(33)]);
+      expect(normalizeRinovyxProductPng(animated)).toBeNull();
+    }
+    const unknownCritical = Buffer.concat([
+      source.subarray(0, 33), pngChunk("ABCD", Buffer.alloc(0)), source.subarray(33)
+    ]);
+    expect(normalizeRinovyxProductPng(unknownCritical)).toBeNull();
   });
 
   it("rejects malformed checksums, invalid scanline filters, and oversized decoded pixel planes", () => {
