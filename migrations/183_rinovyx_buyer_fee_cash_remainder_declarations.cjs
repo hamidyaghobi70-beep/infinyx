@@ -50,6 +50,7 @@ CREATE TABLE public.rinovyx_buyer_fee_cash_declarations (
   reviewed_at timestamptz,
   reviewer_user_id uuid REFERENCES public.users(id) ON DELETE RESTRICT,
   rejection_reason varchar(500),
+  review_reason varchar(500),
   CONSTRAINT rinovyx_fee_cash_declaration_evidence_pair
     CHECK ((evidence_reference IS NULL AND evidence_sha256 IS NULL)
         OR (evidence_reference IS NOT NULL AND octet_length(evidence_sha256) = 32)),
@@ -66,10 +67,13 @@ CREATE TABLE public.rinovyx_buyer_fee_cash_declarations (
        AND transfer_reference !~ '[[:cntrl:]]')),
   CONSTRAINT rinovyx_fee_cash_declaration_review_shape
     CHECK (
-      (status='pending' AND reviewed_at IS NULL AND reviewer_user_id IS NULL AND rejection_reason IS NULL)
-      OR (status='verified' AND reviewed_at IS NOT NULL AND reviewer_user_id IS NOT NULL AND rejection_reason IS NULL)
+      (status='pending' AND reviewed_at IS NULL AND reviewer_user_id IS NULL AND rejection_reason IS NULL AND review_reason IS NULL)
+      OR (status='verified' AND reviewed_at IS NOT NULL AND reviewer_user_id IS NOT NULL
+          AND rejection_reason IS NULL AND review_reason IS NOT NULL AND length(btrim(review_reason)) BETWEEN 1 AND 500)
       OR (status='rejected' AND reviewed_at IS NOT NULL AND reviewer_user_id IS NOT NULL
-          AND rejection_reason IS NOT NULL AND length(btrim(rejection_reason)) BETWEEN 1 AND 500)
+          AND rejection_reason IS NOT NULL AND review_reason IS NOT NULL
+          AND length(btrim(rejection_reason)) BETWEEN 1 AND 500
+          AND length(btrim(review_reason)) BETWEEN 1 AND 500)
     ),
   CONSTRAINT rinovyx_fee_cash_declaration_attempt_unique UNIQUE (checkout_id,attempt_number),
   CONSTRAINT rinovyx_fee_cash_declaration_idempotency_unique UNIQUE (checkout_id,idempotency_key),
@@ -351,20 +355,15 @@ BEGIN
     RAISE EXCEPTION 'Authenticated finance principal required' USING ERRCODE='42501';
   END;
   IF actor IS NULL OR requested_declaration_id IS NULL
-     OR requested_decision NOT IN ('verify','reject')
-     OR (requested_decision='reject' AND
-         (requested_reason IS NULL OR length(btrim(requested_reason)) NOT BETWEEN 1 AND 500
-          OR requested_reason ~ '[[:cntrl:]]'))
-     OR (requested_decision='verify' AND requested_reason IS NOT NULL) THEN
+     OR requested_decision IS DISTINCT FROM ALL (ARRAY['verify','reject']::text[])
+     OR requested_reason IS NULL OR length(btrim(requested_reason)) NOT BETWEEN 1 AND 500
+     OR requested_reason ~ '[[:cntrl:]]' THEN
     RAISE EXCEPTION 'Invalid fee cash declaration review' USING ERRCODE='22023';
   END IF;
 
-  SELECT declaration_id,checkout_id,tenant_id,order_id,buyer_user_id,amount_minor_units,
-         status,idempotency_key
-    INTO declaration_row
+  SELECT checkout_id INTO checkout_row
     FROM public.rinovyx_buyer_fee_cash_declarations
-   WHERE declaration_id=requested_declaration_id
-   FOR UPDATE;
+   WHERE declaration_id=requested_declaration_id;
   IF NOT FOUND THEN
     RETURN jsonb_build_object('kind','not_found');
   END IF;
@@ -372,7 +371,13 @@ BEGIN
          cash_remainder_minor_units
     INTO checkout_row
     FROM public.rinovyx_buyer_fee_checkouts
-   WHERE checkout_id=declaration_row.checkout_id
+   WHERE checkout_id=checkout_row.checkout_id
+   FOR UPDATE;
+  SELECT declaration_id,checkout_id,tenant_id,order_id,buyer_user_id,amount_minor_units,
+         status,idempotency_key
+    INTO declaration_row
+    FROM public.rinovyx_buyer_fee_cash_declarations
+   WHERE declaration_id=requested_declaration_id
    FOR UPDATE;
   IF checkout_row.buyer_user_id IS DISTINCT FROM declaration_row.buyer_user_id
      OR checkout_row.tenant_id IS DISTINCT FROM declaration_row.tenant_id
@@ -392,13 +397,13 @@ BEGIN
 
   IF requested_decision='verify' THEN
     UPDATE public.rinovyx_buyer_fee_cash_declarations
-       SET status='verified',reviewed_at=now_at,reviewer_user_id=actor
+       SET status='verified',reviewed_at=now_at,reviewer_user_id=actor,review_reason=btrim(requested_reason)
      WHERE declaration_id=requested_declaration_id AND status='pending';
     next_checkout_state := 'cash_fee_verified';
   ELSE
     UPDATE public.rinovyx_buyer_fee_cash_declarations
        SET status='rejected',reviewed_at=now_at,reviewer_user_id=actor,
-           rejection_reason=btrim(requested_reason)
+           rejection_reason=btrim(requested_reason),review_reason=btrim(requested_reason)
      WHERE declaration_id=requested_declaration_id AND status='pending';
     next_checkout_state := CASE WHEN checkout_row.reservation_id IS NULL THEN 'created' ELSE 'wallet_reserved' END;
   END IF;
@@ -422,11 +427,12 @@ BEGIN
     previous_status,next_status,actor_type,actor_user_id,idempotency_key,reason_code,occurred_at
   ) VALUES (
     requested_declaration_id,checkout_row.checkout_id,checkout_row.tenant_id,
-    checkout_row.order_id,checkout_row.buyer_user_id,requested_decision,
+    checkout_row.order_id,checkout_row.buyer_user_id,
+    CASE WHEN requested_decision='verify' THEN 'verified' ELSE 'rejected' END,
     'pending',CASE WHEN requested_decision='verify' THEN 'verified' ELSE 'rejected' END,
     'finance',actor,
     'fee-cash-review:'||requested_declaration_id::text||':'||requested_decision,
-    CASE WHEN requested_decision='reject' THEN 'finance_rejected' ELSE NULL END,now_at
+    CASE WHEN requested_decision='reject' THEN 'finance_rejected' ELSE 'finance_verified' END,now_at
   );
   RETURN jsonb_build_object(
     'kind',CASE WHEN requested_decision='verify' THEN 'verified' ELSE 'rejected' END,
