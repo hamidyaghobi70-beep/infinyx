@@ -82,7 +82,7 @@ describe("Rina prospect worker module", () => {
     const module = createRinovyxRinaProspectWorkerModule({
       listEligibleSellers: async () => sellers,
       getApprovedAdapters: async scope => {
-        if (scope.tenantId === "tenant-a") throw new Error("provider unavailable");
+        if (scope.tenantId === "tenant-a") throw new Error("token=TOP_SECRET https://private.example/prospect?id=42");
         return [];
       },
       queueForSeller: scope => {
@@ -96,6 +96,28 @@ describe("Rina prospect worker module", () => {
 
     expect(visited).toEqual(["tenant-b"]);
     expect(log.error).toHaveBeenCalledTimes(1);
+    const serializedLogs = JSON.stringify(log.error.mock.calls);
+    expect(serializedLogs).not.toContain("TOP_SECRET");
+    expect(serializedLogs).not.toContain("private.example");
+    expect(serializedLogs).toContain('"errorType":"Error"');
+  });
+
+  it("redacts batch-level exception messages and stack-bearing error objects", async () => {
+    const log = logger();
+    const module = createRinovyxRinaProspectWorkerModule({
+      listEligibleSellers: async () => { throw new Error("authorization=VERY_SECRET https://private.example/internal"); },
+      getApprovedAdapters: async () => [],
+      queueForSeller: () => ({ ingest: async () => ({ inserted: 0, refreshed: 0 }) })
+    }, log, { intervalMs: 60_000 });
+
+    await module.start?.({} as never);
+    await module.stop?.({} as never);
+
+    const serializedLogs = JSON.stringify(log.error.mock.calls);
+    expect(log.error).toHaveBeenCalledTimes(1);
+    expect(serializedLogs).not.toContain("VERY_SECRET");
+    expect(serializedLogs).not.toContain("private.example");
+    expect(serializedLogs).toContain('"errorType":"Error"');
   });
 
   it("rejects malformed or oversized seller targets before connector access", async () => {
