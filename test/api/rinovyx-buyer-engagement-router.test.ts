@@ -120,4 +120,100 @@ describe("RINOVYX buyer saved-item API", () => {
     );
     expect(query).toHaveBeenCalledWith("SELECT set_config('app.user_id', $1, true)", [userId]);
   });
+  it("reads private buyer growth preferences under the authenticated principal", async () => {
+    const result = { personalizationEnabled: false, interestCategories: [] };
+    const { pool, query } = poolWith(result);
+    const response = await request(await app(pool)).get("/buyer/preferences");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(result);
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_get_buyer_growth_preferences() AS result"
+    );
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+  });
+
+  it("updates only validated explicit buyer personalization preferences", async () => {
+    const result = { personalizationEnabled: true, interestCategories: ["books_stationery"] };
+    const { pool, query } = poolWith(result);
+    const response = await request(await app(pool)).put("/buyer/preferences").send({
+      personalizationEnabled: true,
+      interestCategories: ["books_stationery"],
+      buyerUserId: "00000000-0000-4000-8000-000000000002"
+    });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(result);
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_set_buyer_growth_preferences($1::boolean,$2::text[]) AS result",
+      [true, ["books_stationery"]]
+    );
+  });
+
+  it("rejects unknown or duplicate buyer interest categories before database access", async () => {
+    const { pool } = poolWith();
+    const response = await request(await app(pool)).put("/buyer/preferences").send({
+      personalizationEnabled: true,
+      interestCategories: ["unknown_category", "unknown_category"]
+    });
+    expect(response.status).toBe(400);
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
+  it("lists private saved searches with a bounded limit", async () => {
+    const searches = [{ searchId: productId, query: "کیف چرمی", categoryCode: "apparel_bags_shoes" }];
+    const { pool, query } = poolWith(searches);
+    const response = await request(await app(pool)).get("/buyer/saved-searches?limit=20");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ searches, limit: 20 });
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_list_buyer_saved_searches($1::integer) AS result", [20]
+    );
+  });
+
+  it("rejects a saved-search limit above the server cap before database access", async () => {
+    const { pool } = poolWith();
+    const response = await request(await app(pool)).get("/buyer/saved-searches?limit=51");
+    expect(response.status).toBe(400);
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
+  it("saves a normalized buyer-owned search without accepting client ownership", async () => {
+    const { pool, query } = poolWith({ kind: "saved", searchId: productId });
+    const response = await request(await app(pool)).post("/buyer/saved-searches").send({
+      query: "  کیف چرمی  ",
+      categoryCode: "apparel_bags_shoes",
+      buyerUserId: "00000000-0000-4000-8000-000000000002"
+    });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ kind: "saved", searchId: productId });
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_save_buyer_search($1::text,$2::text) AS result",
+      ["کیف چرمی", "apparel_bags_shoes"]
+    );
+    expect(query).toHaveBeenCalledWith("SELECT set_config('app.user_id', $1, true)", [userId]);
+  });
+
+  it("rejects invalid saved-search content before database access", async () => {
+    const { pool } = poolWith();
+    const response = await request(await app(pool)).post("/buyer/saved-searches").send({
+      query: "x", categoryCode: "banking"
+    });
+    expect(response.status).toBe(400);
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
+  it("returns a conflict when the buyer reaches the saved-search cap", async () => {
+    const { pool } = poolWith({ kind: "limit_reached" });
+    const response = await request(await app(pool)).post("/buyer/saved-searches").send({ query: "کیف چرمی" });
+    expect(response.status).toBe(409);
+  });
+
+  it("deletes only the authenticated buyer's saved search", async () => {
+    const { pool, query } = poolWith({ kind: "removed" });
+    const response = await request(await app(pool)).delete("/buyer/saved-searches/" + productId);
+    expect(response.status).toBe(200);
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_delete_buyer_saved_search($1::uuid) AS result", [productId]
+    );
+  });
+
 });
