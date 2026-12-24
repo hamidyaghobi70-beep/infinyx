@@ -740,6 +740,10 @@ exports.up = pgm => pgm.sql(`
   ALTER FUNCTION public.platform_list_order_reviews(uuid,integer,uuid) OWNER TO infinyx_rinovyx_review_executor;
   ALTER FUNCTION public.platform_moderate_order_review(uuid,uuid,text,text,uuid) OWNER TO infinyx_rinovyx_review_executor;
 
+  -- CREATE is needed only while ownership is transferred; the definer role
+  -- must not retain schema object-creation capability at runtime.
+  REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_review_executor;
+
   REVOKE ALL ON FUNCTION public.reject_rinovyx_order_review_mutation() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_submit_order_review(bytea,integer,integer,integer,integer,text,text) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_list_public_store_reviews(text,integer) FROM PUBLIC;
