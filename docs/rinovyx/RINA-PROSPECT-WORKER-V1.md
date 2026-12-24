@@ -38,7 +38,7 @@ Migration 163 adds a control-plane registry for approved public-source connector
 
 Quota reservation is serialized with transaction-scoped advisory locks at both source-global and source/tenant/day scopes. A reservation is recorded before provider execution; success/failure is appended as a separate event. The ledger is append-only and duplicate request events are idempotently rejected. Registry and ledger tables, trigger functions and quota functions are inaccessible to PUBLIC and `infinyx_app`. The two quota mutation routines use guarded `SECURITY DEFINER` execution with fixed `pg_catalog, public` search paths; they set `row_security = on` and fail closed unless their function owner is a non-superuser without `BYPASSRLS`. The worker receives no direct read/write access to the usage ledger. It receives column-limited SELECT on source configuration and EXECUTE on the quota functions only. The `createPostgresRinovyxRinaSourceRegistry` adapter in `src/persistence/postgres-rinovyx-rina-source-registry.ts` verifies `current_user` on every transaction, applies short statement/lock timeouts, validates registry rows, and invokes quota functions without seller principals.
 
-No worker login or grants are provisioned by Migration 163. No provider registry rows are seeded and no source is active by this migration. The quota functions' owner must remain a non-superuser without `BYPASSRLS`; the worker login itself receives no table DML rights on the usage ledger. Migration 165 adds a per-source/per-tenant retry state table and retry-aware wrapper functions. The table is forced-RLS and stores only counters and timestamps—never provider error text, secrets or payloads. Retry state is updated in the same transaction as the append-only usage outcome.
+No worker login or grants are provisioned by Migration 163. No provider registry rows are seeded and no source is active by this migration. The quota functions' owner must remain a non-superuser without `BYPASSRLS`; the worker login itself receives no table DML rights on the usage ledger. Migration 165 adds a per-source/per-seller retry state table and retry-aware wrapper functions. The table is forced-RLS and stores only counters and timestamps—never provider error text, secrets or payloads. Retry state is updated in the same transaction as the append-only usage outcome.
 
 ## Required production wiring gates
 
@@ -60,7 +60,7 @@ registration, implement and test all of the following:
   and records success/failure. Provider-specific connector factories and the
   actual secret-manager integration remain to be supplied; no live connector
   is configured.
-- Durable per-source/per-tenant retry and circuit-breaker state is implemented
+- Durable per-source/per-seller retry and circuit-breaker state is implemented
   in Migration 165. Backoff is bounded from 30 seconds to one hour; five
   consecutive failures open the circuit for 15 minutes, followed by a single
   two-minute half-open probe lease. The retry-aware SQL wrappers serialize
