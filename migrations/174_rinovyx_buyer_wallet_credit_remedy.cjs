@@ -238,12 +238,24 @@ BEGIN
     'policyVersion',a.policy_version,'approvedAt',a.created_at
   ) ORDER BY a.created_at DESC), '[]'::jsonb)
     INTO offers
-    FROM public.rinovyx_buyer_wallet_credit_approvals a
-   WHERE a.buyer_user_id = actor
-     AND NOT EXISTS (SELECT 1 FROM public.rinovyx_buyer_wallet_remedy_elections e WHERE e.approval_id = a.approval_id)
-     AND NOT EXISTS (SELECT 1 FROM public.rinovyx_deposit_ledger_events d
-       WHERE d.tenant_id = a.tenant_id AND d.order_id = a.order_id
-         AND d.event_type IN ('refund_initiated','refund_completed'));
+    FROM (
+      SELECT approval.approval_id, approval.order_id, approval.amount_minor_units,
+             approval.currency_code, approval.policy_version, approval.created_at
+        FROM public.rinovyx_buyer_wallet_credit_approvals approval
+       WHERE approval.buyer_user_id = actor
+         AND NOT EXISTS (
+           SELECT 1 FROM public.rinovyx_buyer_wallet_remedy_elections election
+            WHERE election.approval_id = approval.approval_id
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM public.rinovyx_deposit_ledger_events deposit
+            WHERE deposit.tenant_id = approval.tenant_id
+              AND deposit.order_id = approval.order_id
+              AND deposit.event_type IN ('refund_initiated','refund_completed')
+         )
+       ORDER BY approval.created_at DESC, approval.approval_id DESC
+       LIMIT 50
+    ) a;
   RETURN offers;
 END;
 $function$;
