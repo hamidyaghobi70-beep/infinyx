@@ -113,7 +113,7 @@ BEGIN
   IF requested_product_id IS NULL THEN
     RAISE EXCEPTION 'Product is required' USING ERRCODE = '22023';
   END IF;
-  PERFORM 1 FROM public.products p
+  PERFORM p.product_id FROM public.products p
   JOIN public.tenants t ON t.id = p.tenant_id
   WHERE p.product_id = requested_product_id
     AND t.storefront_status = 'published'
