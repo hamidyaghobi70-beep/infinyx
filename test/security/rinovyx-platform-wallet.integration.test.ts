@@ -289,6 +289,39 @@ postgresDescribe("RINOVYX platform buyer wallet accounting", () => {
     expect(privileges.rows).toEqual([{ app_can_execute: false, worker_can_execute: true }]);
   });
 
+  it("exposes only the read-only buyer fee quote function, not wallet tables or posting internals", async () => {
+    const privileges = await admin.query<{
+      app_can_quote: boolean;
+      public_can_quote: boolean;
+      app_can_read_wallet: boolean;
+      app_can_read_order_claims: boolean;
+      quote_is_security_definer: boolean;
+      quote_search_path: string[] | null;
+    }>(
+      `SELECT
+         has_function_privilege('infinyx_app','public.rinovyx_get_buyer_fee_checkout_quote(uuid)','EXECUTE') AS app_can_quote,
+         has_function_privilege('public','public.rinovyx_get_buyer_fee_checkout_quote(uuid)','EXECUTE') AS public_can_quote,
+         has_table_privilege('infinyx_app','public.rinovyx_buyer_wallets','SELECT') AS app_can_read_wallet,
+         has_table_privilege('infinyx_app','public.rinovyx_buyer_order_account_links','SELECT') AS app_can_read_order_claims,
+         procedure.prosecdef AS quote_is_security_definer,
+         procedure.proconfig AS quote_search_path
+       FROM pg_catalog.pg_proc procedure
+       JOIN pg_catalog.pg_namespace namespace ON namespace.oid=procedure.pronamespace
+       WHERE namespace.nspname='public'
+         AND procedure.proname='rinovyx_get_buyer_fee_checkout_quote'
+         AND pg_catalog.pg_get_function_identity_arguments(procedure.oid)='requested_order_id uuid'`
+    );
+    expect(privileges.rows).toHaveLength(1);
+    expect(privileges.rows[0]).toMatchObject({
+      app_can_quote: true,
+      public_can_quote: false,
+      app_can_read_wallet: false,
+      app_can_read_order_claims: false,
+      quote_is_security_definer: true
+    });
+    expect(privileges.rows[0]?.quote_search_path).toContain("search_path=pg_catalog, public");
+  });
+
   it("keeps wallet posting internals and ownership links private from the application role", async () => {
     const result = await admin.query<{
       can_claim: boolean; can_post: boolean; can_read_claims: boolean;
