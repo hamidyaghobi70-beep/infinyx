@@ -532,6 +532,27 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     return { tenantId, orderId, tokenHash, storeSlug, productId, attributionProofDigest, sellerUserId, linkId, visitorDigest };
   }
 
+  it("grants the non-login finance executor only the immutable order key needed for row locking", async () => {
+    const privileges = await admin.query<{
+      finance_can_lock: boolean;
+      finance_has_table_update: boolean;
+      app_can_lock: boolean;
+      app_has_table_update: boolean;
+    }>(
+      `SELECT
+         has_column_privilege('infinyx_platform_finance_executor','public.orders','order_id','UPDATE') AS finance_can_lock,
+         has_table_privilege('infinyx_platform_finance_executor','public.orders','UPDATE') AS finance_has_table_update,
+         has_column_privilege('infinyx_app','public.orders','order_id','UPDATE') AS app_can_lock,
+         has_table_privilege('infinyx_app','public.orders','UPDATE') AS app_has_table_update`
+    );
+    expect(privileges.rows[0]).toEqual({
+      finance_can_lock:true,
+      finance_has_table_update:false,
+      app_can_lock:false,
+      app_has_table_update:false
+    });
+  });
+
   it("creates one platform purchase notification only after a committed authorized deposit verification", async () => {
     const recipient = randomUUID();
     const reviewer = randomUUID();
