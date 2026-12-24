@@ -34,7 +34,7 @@
       var initialParams=new URLSearchParams(window.location.search);
       var initialQuery=initialParams.get("q");
       var initialCategory=initialParams.get("category");
-      if(initialQuery&&initialQuery.length<=120&&!/[\\u0000-\\u001f\\u007f-\\u009f]/.test(initialQuery))input.value=initialQuery;
+      if(initialQuery&&initialQuery.length<=120&&!/[\u0000-\u001f\u007f-\u009f]/.test(initialQuery))input.value=initialQuery;
       if(initialCategory&&Object.prototype.hasOwnProperty.call(categoryLabels,initialCategory))selectedCategory=initialCategory;
     }
   }catch(_){}
