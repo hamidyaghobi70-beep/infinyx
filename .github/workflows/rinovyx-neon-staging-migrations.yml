@@ -2,6 +2,11 @@ name: RINOVYX Neon Staging Migrations
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - integration/rinovyx-v1-staged-finance-20261222
+    paths:
+      - .github/ops/run-neon-staging-migrations.trigger
 
 permissions:
   contents: read
@@ -13,7 +18,7 @@ concurrency:
 jobs:
   migrate-staging:
     name: Apply and verify migrations on the dedicated Neon staging branch
-    if: github.ref == 'refs/heads/integration/rinovyx-v1-staged-finance-20261222'
+    if: github.ref == 'refs/heads/integration/rinovyx-v1-staged-finance-20261222' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message || '', '[run-neon-staging-migrations]'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -57,6 +62,34 @@ jobs:
             throw new Error('Refusing to connect: expected rinovyx_test, rinovyx_migrator, and sslmode=require.');
           }
           console.log('Verified Neon TLS endpoint, staging database, and dedicated migration role.');
+          NODE
+
+      - name: Verify the migration role can create objects in the staging schema
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+
+          const pool = new Pool({
+            connectionString: process.env.DATABASE_URL,
+            max: 1,
+            ssl: { rejectUnauthorized: true },
+          });
+          try {
+            const result = await pool.query(`
+              SELECT current_database() AS database_name,
+                     current_user AS role_name,
+                     has_schema_privilege(current_user, 'public', 'CREATE') AS can_create_public
+            `);
+            const row = result.rows[0];
+            if (row?.database_name !== 'rinovyx_test' ||
+                row?.role_name !== 'rinovyx_migrator' ||
+                row?.can_create_public !== true) {
+              throw new Error('The dedicated staging migration role lacks the expected database/schema permissions.');
+            }
+            console.log('Verified the dedicated migration role and public-schema CREATE permission.');
+          } finally {
+            await pool.end();
+          }
           NODE
 
       - name: Apply the repository migration chain
