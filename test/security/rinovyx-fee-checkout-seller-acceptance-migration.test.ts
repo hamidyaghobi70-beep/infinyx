@@ -55,6 +55,10 @@ describe("RINOVYX completed fee checkout seller-acceptance bridge", () => {
     expect(orderRouter).toContain("rinovyx_get_fee_checkout_order_gate");
     expect(orderRouter).toContain("rinovyx_record_seller_fee_checkout_acceptance");
     expect(orderRouter).not.toContain("FROM public.rinovyx_buyer_fee_checkouts");
+    const acceptance = orderRouter.indexOf("rinovyx_record_seller_fee_checkout_acceptance");
+    const transition = orderRouter.indexOf('transitionOrder(tx, principal, orderId, "confirm")');
+    expect(acceptance).toBeGreaterThan(-1);
+    expect(transition).toBeGreaterThan(acceptance);
   });
 
   it("blocks seller cancellation while fee collection or legal refund handling is unresolved", () => {
