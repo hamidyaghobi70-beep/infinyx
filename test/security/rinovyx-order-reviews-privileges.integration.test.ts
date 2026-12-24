@@ -66,7 +66,7 @@ postgresDescribe("RINOVYX order-review PostgreSQL privilege boundary", () => {
       create_role: boolean;
       replication: boolean;
       bypass_rls: boolean;
-      schema_create: boolean;
+      schema_create: boolean;\n      app_is_member: boolean;
     }>(
       `SELECT role.rolcanlogin AS can_login,
               role.rolsuper AS superuser,
@@ -74,7 +74,7 @@ postgresDescribe("RINOVYX order-review PostgreSQL privilege boundary", () => {
               role.rolcreaterole AS create_role,
               role.rolreplication AS replication,
               role.rolbypassrls AS bypass_rls,
-              has_schema_privilege(role.rolname, 'public', 'CREATE') AS schema_create
+              has_schema_privilege(role.rolname, 'public', 'CREATE') AS schema_create,\n              pg_has_role('infinyx_app', role.rolname, 'MEMBER') AS app_is_member
          FROM pg_catalog.pg_roles role
         WHERE role.rolname = 'infinyx_rinovyx_review_executor'`
     );
