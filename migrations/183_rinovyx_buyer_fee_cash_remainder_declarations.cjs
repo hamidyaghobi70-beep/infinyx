@@ -341,8 +341,10 @@ AS $function$
 DECLARE
   actor uuid;
   permission_result text;
+  declaration_identity record;
   declaration_row record;
   checkout_row record;
+  order_row record;
   next_checkout_state text;
   now_at timestamptz := clock_timestamp();
 BEGIN
@@ -367,9 +369,21 @@ BEGIN
     RAISE EXCEPTION 'Platform finance review permission required' USING ERRCODE='42501';
   END IF;
 
-  SELECT checkout_id INTO checkout_row
+  -- Lock order before checkout, matching capture's order -> checkout lock order.
+  -- This serializes finance verification against cancellation and capture.
+  SELECT checkout_id,tenant_id,order_id,buyer_user_id
+    INTO declaration_identity
     FROM public.rinovyx_buyer_fee_cash_declarations
    WHERE declaration_id=requested_declaration_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('kind','not_found');
+  END IF;
+  SELECT status,cancelled_at,order_origin
+    INTO order_row
+    FROM public.orders
+   WHERE tenant_id=declaration_identity.tenant_id
+     AND order_id=declaration_identity.order_id
+   FOR UPDATE;
   IF NOT FOUND THEN
     RETURN jsonb_build_object('kind','not_found');
   END IF;
@@ -377,7 +391,7 @@ BEGIN
          cash_remainder_minor_units
     INTO checkout_row
     FROM public.rinovyx_buyer_fee_checkouts
-   WHERE checkout_id=checkout_row.checkout_id
+   WHERE checkout_id=declaration_identity.checkout_id
    FOR UPDATE;
   SELECT declaration_id,checkout_id,tenant_id,order_id,buyer_user_id,amount_minor_units,
          status,idempotency_key
@@ -399,6 +413,13 @@ BEGIN
   END IF;
   IF actor=declaration_row.buyer_user_id THEN
     RAISE EXCEPTION 'Buyer cannot review own fee cash declaration' USING ERRCODE='42501';
+  END IF;
+  IF requested_decision='verify' AND (
+    order_row.order_origin IS DISTINCT FROM 'storefront'
+    OR order_row.status IS DISTINCT FROM 'draft'
+    OR order_row.cancelled_at IS NOT NULL
+  ) THEN
+    RETURN jsonb_build_object('kind','order_not_eligible');
   END IF;
 
   IF requested_decision='verify' THEN
