@@ -169,7 +169,7 @@ BEGIN
     RETURN jsonb_build_object('kind','not_found');
   END IF;
   IF order_row.order_origin IS DISTINCT FROM 'storefront'
-     OR order_row.status IS DISTINCT FROM 'confirmed'
+     OR order_row.status NOT IN ('draft','confirmed')
      OR order_row.cancelled_at IS NOT NULL THEN
     RETURN jsonb_build_object('kind','order_not_eligible');
   END IF;
@@ -215,6 +215,9 @@ BEGIN
        AND event_type='seller_rejected'
   ) THEN
     RETURN jsonb_build_object('kind','seller_rejected');
+  END IF;
+  IF order_row.status='confirmed' THEN
+    RETURN jsonb_build_object('kind','acceptance_missing_for_confirmed_order');
   END IF;
 
   now_at:=clock_timestamp();
@@ -263,6 +266,51 @@ BEGIN
   EXECUTE definition;
 END;
 $seller_confirmation_guard$;
+
+CREATE FUNCTION public.require_fee_checkout_seller_acceptance_before_confirmation()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,public SET row_security=off
+AS $function$
+BEGIN
+  IF NEW.status='confirmed' AND OLD.status IS DISTINCT FROM NEW.status
+     AND EXISTS (
+       SELECT 1 FROM public.rinovyx_buyer_fee_checkouts checkout
+        WHERE checkout.tenant_id=NEW.tenant_id AND checkout.order_id=NEW.order_id
+          AND checkout.state='completed' AND checkout.completed_at IS NOT NULL
+     )
+     AND NOT EXISTS (
+       SELECT 1
+         FROM public.rinovyx_buyer_fee_checkouts checkout
+         JOIN public.rinovyx_buyer_fee_checkout_events checkout_event
+           ON checkout_event.checkout_id=checkout.checkout_id
+        WHERE checkout.tenant_id=NEW.tenant_id AND checkout.order_id=NEW.order_id
+          AND checkout.state='completed' AND checkout.completed_at IS NOT NULL
+          AND checkout_event.event_type='seller_accepted'
+          AND checkout_event.next_state='completed'
+          AND checkout_event.actor_type='seller'
+          AND checkout_event.actor_user_id IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM public.rinovyx_deposit_ledger_events ledger_event
+             WHERE ledger_event.tenant_id=checkout.tenant_id
+               AND ledger_event.order_id=checkout.order_id
+               AND ledger_event.event_type='seller_accepted'
+               AND ledger_event.actor_type='seller'
+               AND ledger_event.actor_user_id=checkout_event.actor_user_id
+          )
+     ) THEN
+    RAISE EXCEPTION 'Completed RINOVYX fee checkout requires an audited seller acceptance before order confirmation'
+      USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.require_fee_checkout_seller_acceptance_before_confirmation()
+  FROM PUBLIC,infinyx_app;
+CREATE TRIGGER rinovyx_require_fee_checkout_seller_acceptance_before_confirmation
+  BEFORE UPDATE OF status ON public.orders
+  FOR EACH ROW
+  EXECUTE FUNCTION public.require_fee_checkout_seller_acceptance_before_confirmation();
 
 DO $validator$
 DECLARE
