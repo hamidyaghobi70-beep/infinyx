@@ -33,15 +33,12 @@ function validPngWithMetadata(): Buffer {
     source.subarray(33)
   ]);
 }
-function pngWithFilter(filter: number): { source: Buffer; pixels: Buffer } {
+function pngWithFilter(filter: number, colorType = 6): { source: Buffer; pixels: Buffer } {
   const width = 2;
   const height = 2;
-  const bytesPerPixel = 4;
-  const rowBytes = width * bytesPerPixel;
-  const pixels = Buffer.from([
-    10,20,30,40, 50,60,70,80,
-    90,100,110,120, 130,140,150,160
-  ]);
+  const channels = colorType === 0 ? 1 : colorType === 2 ? 3 : colorType === 4 ? 2 : 4;
+  const rowBytes = width * channels;
+  const pixels = Buffer.from(Array.from({ length: height * rowBytes }, (_, index) => (index * 17 + 10) & 0xff));
   const scanlines = Buffer.alloc(height * (rowBytes + 1));
   const paeth = (left: number, above: number, upperLeft: number): number => {
     const estimate = left + above - upperLeft;
@@ -55,10 +52,10 @@ function pngWithFilter(filter: number): { source: Buffer; pixels: Buffer } {
     const rowStart = y * (rowBytes + 1);
     scanlines[rowStart] = filter;
     for (let x = 0; x < rowBytes; x += 1) {
-      const left = x >= bytesPerPixel ? pixels[y * rowBytes + x - bytesPerPixel]! : 0;
+      const left = x >= channels ? pixels[y * rowBytes + x - channels]! : 0;
       const above = y > 0 ? pixels[(y - 1) * rowBytes + x]! : 0;
-      const upperLeft = y > 0 && x >= bytesPerPixel
-        ? pixels[(y - 1) * rowBytes + x - bytesPerPixel]! : 0;
+      const upperLeft = y > 0 && x >= channels
+        ? pixels[(y - 1) * rowBytes + x - channels]! : 0;
       const predictor = filter === 1 ? left
         : filter === 2 ? above
           : filter === 3 ? Math.floor((left + above) / 2)
@@ -70,7 +67,7 @@ function pngWithFilter(filter: number): { source: Buffer; pixels: Buffer } {
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
   header[8] = 8;
-  header[9] = 6;
+  header[9] = colorType;
   const signature = Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]);
   return {
     source: Buffer.concat([
@@ -144,17 +141,21 @@ describe("RINOVYX private PNG normalization", () => {
     expect(normalizeRinovyxProductPng(Buffer.concat([source, Buffer.from("<script>")]))).toBeNull();
   });
 
-  it("decodes PNG filters 0 through 4 into the same canonical pixel plane", () => {
-    for (const filter of [0, 1, 2, 3, 4]) {
-      const fixture = pngWithFilter(filter);
-      const normalized = normalizeRinovyxProductPng(fixture.source);
-      expect(normalized).not.toBeNull();
-      const idatLength = normalized!.readUInt32BE(33);
-      const decoded = inflateSync(normalized!.subarray(41, 41 + idatLength));
-      expect(decoded[0]).toBe(0);
-      expect(decoded[9]).toBe(0);
-      expect(decoded.subarray(1, 9)).toEqual(fixture.pixels.subarray(0, 8));
-      expect(decoded.subarray(10, 18)).toEqual(fixture.pixels.subarray(8, 16));
+  it("decodes all five PNG filters across grayscale, RGB, grayscale-alpha and RGBA", () => {
+    for (const colorType of [0, 2, 4, 6]) {
+      const channels = colorType === 0 ? 1 : colorType === 2 ? 3 : colorType === 4 ? 2 : 4;
+      const rowBytes = 2 * channels;
+      for (const filter of [0, 1, 2, 3, 4]) {
+        const fixture = pngWithFilter(filter, colorType);
+        const normalized = normalizeRinovyxProductPng(fixture.source);
+        expect(normalized).not.toBeNull();
+        const idatLength = normalized!.readUInt32BE(33);
+        const decoded = inflateSync(normalized!.subarray(41, 41 + idatLength));
+        expect(decoded[0]).toBe(0);
+        expect(decoded[rowBytes + 1]).toBe(0);
+        expect(decoded.subarray(1, rowBytes + 1)).toEqual(fixture.pixels.subarray(0, rowBytes));
+        expect(decoded.subarray(rowBytes + 2, rowBytes * 2 + 2)).toEqual(fixture.pixels.subarray(rowBytes));
+      }
     }
   });
 
