@@ -10,7 +10,7 @@ describe("RINOVYX private product image seller UI", () => {
     expect(html).toContain('body:file');
     expect(html).toContain('"Content-Type":"image/png"');
     expect(html).toContain('"x-infinyx-csrf":csrfToken');
-    expect(html).toContain('normalize');
+    expect(html).toContain('حذف فراداده');
     expect(html).toContain('imagePreview.referrerPolicy="no-referrer"');
     expect(html).toContain('imagePreview.loading="lazy"');
   });
