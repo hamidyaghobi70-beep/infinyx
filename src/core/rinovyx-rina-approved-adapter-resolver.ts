@@ -123,7 +123,7 @@ export function createRinovyxRinaApprovedAdapterResolver(input: {
 
         let credential: string | null = null;
         if (entry.secretReferenceName !== null) {
-          if (!/^[A-Z][A-Z0-9_]{2,159}$/u.test(entry.secretReferenceName)) continue;
+          if (!/^RINOVYX_RINA_SECRET_[A-Z0-9_]{1,140}$/u.test(entry.secretReferenceName)) continue;
           try {
             credential = await input.secretResolver.resolve(entry.secretReferenceName);
           } catch {
