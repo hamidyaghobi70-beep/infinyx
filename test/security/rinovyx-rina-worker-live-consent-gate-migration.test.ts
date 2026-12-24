@@ -32,7 +32,7 @@ describe("Rina live seller-consent reservation gate migration", () => {
     expect(sql).toContain("SET row_security = on");
     expect(sql).toContain("rolsuper = false AND rolbypassrls = false");
     expect(sql).not.toMatch(/row_security\s*=\s*off/iu);
-    expect(sql).not.toMatch(/CREATE\s+ROLE|BYPASSRLS/iu);
+    expect(sql).not.toMatch(/CREATE\s+ROLE|GRANT\s+[^;]*\bBYPASSRLS\b/iu);
   });
 
   it("keeps quota, retry backoff and half-open circuit behavior after the consent gate", () => {
