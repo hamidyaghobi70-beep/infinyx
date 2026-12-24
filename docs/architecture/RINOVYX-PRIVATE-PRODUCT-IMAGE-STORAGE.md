@@ -10,7 +10,7 @@ This implementation adds authenticated seller API support and a seller-panel upl
   - Requires the authenticated seller session, CSRF boundary, verified active tenant membership, and `product.update`.
   - Accepts raw request bodies only for `image/png`. JPEG and WebP remain readable only for legacy private assets and are not accepted for new uploads.
   - Request body is capped at 5 MiB. The server rejects unsupported content encodings and returns 413 for oversized requests.
-  - The upload pipeline decodes only 8-bit, non-interlaced grayscale, grayscale+alpha, RGB, or RGBA PNGs. It rejects palette images, APNG, unknown critical chunks, invalid CRCs, malformed scanline filters, trailing bytes, decoded planes above 4 megapixels, and decompressed pixel data above 40 MiB.
+  - The upload pipeline decodes only 8-bit, non-interlaced grayscale, grayscale+alpha, RGB, or RGBA PNGs. It rejects palette images, APNG, unknown critical chunks, invalid CRCs, malformed scanline filters, trailing bytes, decoded planes above 4 megapixels, and decompressed pixel data above 20 MiB.
   - PNG filters are reconstructed into pixel bytes and a new PNG is encoded from the decoded pixels. The output contains only `IHDR`, `IDAT`, and `IEND`; ancillary text, time, profile, and other metadata chunks are not copied.
   - The normalizer is implemented in application code and cannot be bypassed by an environment flag. The API still fails closed when private object storage is not configured and attested.
   - The browser never receives an upload URL. The server performs the short-lived signed PUT, then verifies object size and content type using a signed HEAD request.
