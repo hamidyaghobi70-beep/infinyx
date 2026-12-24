@@ -16,6 +16,9 @@ BEGIN
      OR to_regclass('public.rinovyx_buyer_wallet_reservations') IS NULL
      OR to_regclass('public.rinovyx_buyer_wallet_reservation_events') IS NULL
      OR to_regclass('public.rinovyx_buyer_wallets') IS NULL
+     OR to_regclass('public.orders') IS NULL
+     OR to_regclass('public.rinovyx_buyer_order_account_links') IS NULL
+     OR to_regclass('public.rinovyx_deposit_ledger_events') IS NULL
      OR to_regclass('public.rinovyx_platform_wallet_accounts') IS NULL
      OR to_regclass('public.rinovyx_platform_wallet_journal_batches') IS NULL
      OR to_regclass('public.rinovyx_platform_wallet_journal_lines') IS NULL
