@@ -145,17 +145,18 @@ export function createPostgresRinovyxRinaSourceRegistry(input: {
     async reserveUsage(input: {
       readonly source: RinovyxRinaRegisteredSource;
       readonly tenantId: string;
+      readonly subjectId: string;
       readonly mode: RinovyxRinaProspectMode;
       readonly requestId: string;
     }): Promise<boolean> {
-      if (!input || !SOURCES.has(input.source) || !validTenantId(input.tenantId) ||
+      if (!input || !SOURCES.has(input.source) || !validTenantId(input.tenantId) || !UUID.test(input.subjectId) ||
           !MODES.has(input.mode) || !UUID.test(input.requestId)) {
         throw new TypeError("Rina source usage reservation is invalid.");
       }
       return withWorkerTransaction(async client => {
         const result = await client.query<{ reserved: boolean }>(
-          "SELECT public.reserve_rinovyx_rina_prospect_source_usage_with_retry($1,$2,$3,$4::uuid) AS reserved",
-          [input.source, input.tenantId, input.mode, input.requestId]
+          "SELECT public.reserve_rinovyx_rina_prospect_source_usage_with_retry($1,$2,$3,$4,$5::uuid) AS reserved",
+          [input.source, input.tenantId, input.subjectId, input.mode, input.requestId]
         );
         return result.rows[0]?.reserved === true;
       });
@@ -169,7 +170,7 @@ export function createPostgresRinovyxRinaSourceRegistry(input: {
       readonly outcome: "succeeded" | "failed";
       readonly resultCount: number;
     }): Promise<void> {
-      if (!input || !SOURCES.has(input.source) || !validTenantId(input.tenantId) ||
+      if (!input || !SOURCES.has(input.source) || !validTenantId(input.tenantId) || !UUID.test(input.subjectId) ||
           !MODES.has(input.mode) || !UUID.test(input.requestId) ||
           !["succeeded", "failed"].includes(input.outcome) ||
           !Number.isSafeInteger(input.resultCount) || input.resultCount < 0 ||
@@ -178,8 +179,8 @@ export function createPostgresRinovyxRinaSourceRegistry(input: {
       }
       await withWorkerTransaction(async client => {
         await client.query(
-          "SELECT public.record_rinovyx_rina_prospect_source_result_with_retry($1,$2,$3,$4::uuid,$5,$6::smallint)",
-          [input.source, input.tenantId, input.mode, input.requestId, input.outcome, input.resultCount]
+          "SELECT public.record_rinovyx_rina_prospect_source_result_with_retry($1,$2,$3,$4,$5::uuid,$6,$7::smallint)",
+          [input.source, input.tenantId, input.subjectId, input.mode, input.requestId, input.outcome, input.resultCount]
         );
       });
     }
