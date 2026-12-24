@@ -63,7 +63,7 @@ BEGIN
   definition := pg_catalog.pg_get_functiondef(
     'public.rinovyx_create_buyer_fee_checkout(uuid,bigint,bytea,text)'::regprocedure
   );
-  IF pg_catalog.position(old_fragment IN definition)=0 THEN
+  IF pg_catalog.strpos(definition,old_fragment)=0 THEN
     RAISE EXCEPTION 'Could not locate fee checkout active-state guard for completed checkout protection';
   END IF;
   definition := pg_catalog.replace(definition,old_fragment,new_fragment);
@@ -73,6 +73,8 @@ $checkout_function$;
 
 GRANT SELECT (tenant_id,internal_user_id,status,role)
   ON public.tenant_memberships TO infinyx_rinovyx_fee_checkout_executor;
+GRANT SELECT (event_id,actor_user_id)
+  ON public.rinovyx_deposit_ledger_events TO infinyx_rinovyx_fee_checkout_executor;
 GRANT INSERT ON public.rinovyx_deposit_ledger_events
   TO infinyx_rinovyx_fee_checkout_executor;
 
@@ -193,21 +195,19 @@ BEGIN
   definition := pg_catalog.pg_get_functiondef(
     'public.validate_rinovyx_deposit_ledger_event()'::regprocedure
   );
-  branch_position := pg_catalog.position('ELSIF NEW.event_type = ''seller_accepted'' THEN' IN definition);
+  branch_position := pg_catalog.strpos(definition,'ELSIF NEW.event_type = ''seller_accepted'' THEN');
   IF branch_position=0 THEN
     RAISE EXCEPTION 'Could not locate seller acceptance validation branch';
   END IF;
   branch_text := pg_catalog.substr(definition,branch_position);
-  guard_position := pg_catalog.position(old_guard IN branch_text);
+  guard_position := pg_catalog.strpos(branch_text,old_guard);
   IF guard_position=0 THEN
     RAISE EXCEPTION 'Could not locate seller acceptance deposit verification guard';
   END IF;
-  branch_text := pg_catalog.overlay(
-    branch_text PLACING new_guard FROM guard_position FOR pg_catalog.length(old_guard)
-  );
-  definition := pg_catalog.overlay(
-    definition PLACING branch_text FROM branch_position
-  );
+  branch_text := pg_catalog.substr(branch_text,1,guard_position-1)
+    || new_guard
+    || pg_catalog.substr(branch_text,guard_position+pg_catalog.length(old_guard));
+  definition := pg_catalog.substr(definition,1,branch_position-1)||branch_text;
   EXECUTE definition;
 END;
 $validator$;
