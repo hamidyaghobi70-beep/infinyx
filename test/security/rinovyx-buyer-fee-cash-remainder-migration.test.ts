@@ -5,7 +5,7 @@ const migration = readFileSync(
   new URL("../../migrations/183_rinovyx_buyer_fee_cash_remainder_declarations.cjs", import.meta.url),
   "utf8"
 );
-const normalizedMigration = migration.replace(/\\r\\n/gu, "\\n");
+const normalizedMigration = migration.replace(/\r\n/gu, "\n");
 
 describe("RINOVYX buyer fee cash-remainder declaration migration", () => {
   it("binds the declaration amount to the immutable checkout remainder", () => {
@@ -47,8 +47,8 @@ describe("RINOVYX buyer fee cash-remainder declaration migration", () => {
 
   it("serializes buyer declarations and takes finance locks in checkout-before-declaration order", () => {
     expect(migration).toContain("pg_catalog.pg_advisory_xact_lock");
-    const checkoutLock = migration.indexOf("FROM public.rinovyx_buyer_fee_checkouts\n   WHERE checkout_id=checkout_row.checkout_id\n   FOR UPDATE");
-    const declarationLock = migration.indexOf("FROM public.rinovyx_buyer_fee_cash_declarations\n   WHERE declaration_id=requested_declaration_id\n   FOR UPDATE");
+    const checkoutLock = normalizedMigration.indexOf("FROM public.rinovyx_buyer_fee_checkouts\n   WHERE checkout_id=checkout_row.checkout_id\n   FOR UPDATE");
+    const declarationLock = normalizedMigration.indexOf("FROM public.rinovyx_buyer_fee_cash_declarations\n   WHERE declaration_id=requested_declaration_id\n   FOR UPDATE");
     expect(checkoutLock).toBeGreaterThan(-1);
     expect(declarationLock).toBeGreaterThan(checkoutLock);
   });
