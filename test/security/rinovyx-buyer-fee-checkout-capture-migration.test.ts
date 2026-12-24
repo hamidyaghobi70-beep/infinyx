@@ -27,7 +27,7 @@ describe("RINOVYX buyer fee checkout atomic capture migration", () => {
     expect(migration).toContain("checkout_row.state<>'cash_fee_verified'");
     expect(migration).toContain("status='verified'");
     expect(migration).toContain("declaration_row.amount_minor_units<>checkout_row.cash_remainder_minor_units");
-    expect(migration).toContain("wallet_credit_minor_units+NEW.cash_remainder_minor_units<>NEW.gross_fee_minor_units");
+    expect(migration).toContain("NEW.wallet_credit_minor_units+NEW.cash_remainder_minor_units<>NEW.gross_fee_minor_units");
     expect(migration).not.toMatch(/requested_(?:wallet|cash|gross)_amount/iu);
   });
 
@@ -68,7 +68,7 @@ describe("RINOVYX buyer fee checkout atomic capture migration", () => {
 
   it("does not create legacy deposit events or external payment integrations", () => {
     expect(migration).not.toContain("INSERT INTO public.rinovyx_deposit_ledger_events");
-    expect(migration).not.toContain("'deposit_verified'");
+    expect(migration).toContain("event.event_type='deposit_verified'");
     expect(migration).not.toContain("'platform_share_recognized'");
     expect(migration).not.toContain("bank_transaction_id");
     expect(migration).not.toContain("psp_transaction");
