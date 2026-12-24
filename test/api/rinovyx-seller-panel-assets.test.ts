@@ -46,6 +46,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).toContain("review.sellerResponse");
     expect(response.text).toContain('if (!hasWorkspaceCapability("canReadOrders"))');
     expect(response.text).toContain('else if (hasWorkspaceCapability("canUpdateOrders"))');
+    expect(response.text).toContain('sellerReviewsList?.replaceChildren(create("div", "empty", "برای مشاهده نظرها، ابتدا یک فروشگاه انتخاب کنید."))');
     expect(response.text).toContain("ثبت پاسخ");
     expect(response.text).toContain("فقط سفارش‌هایی که خریدار دریافت کالا را صریحاً تأیید کرده باشد");
   });
