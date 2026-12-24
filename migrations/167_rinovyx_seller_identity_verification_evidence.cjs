@@ -60,6 +60,9 @@ exports.up = pgm => pgm.sql(`
     accepted_rate_terms_digest,verified_phone_sha256,otp_event_id,
     identity_verification_ref,identity_verified_at,phone_verified_at)
     ON public.rinovyx_store_deposit_terms_acceptances TO infinyx_platform_finance_executor;
+  GRANT SELECT (event_id,tenant_id,user_id,phone_fingerprint,purpose,
+    delivery_status,verified_at,consumed_at,superseded_at)
+    ON public.rinovyx_phone_otp_challenges TO infinyx_platform_finance_executor;
 
   CREATE POLICY rinovyx_seller_identity_verification_tenant_read
     ON public.rinovyx_seller_identity_verifications FOR SELECT TO infinyx_app
@@ -343,8 +346,75 @@ exports.up = pgm => pgm.sql(`
        OR p_otp_event_id IS NULL OR p_identity_verification_ref IS NULL
        OR p_identity_verified_at IS NULL OR p_phone_verified_at IS NULL
        OR NULLIF(current_setting('app.tenant_id',true),'') IS DISTINCT FROM p_tenant_id
-       OR NULLIF(current_setting('app.user_id',true),'')::uuid IS DISTINCT FROM p_actor_user_id THEN
+       OR NULLIF(current_setting('app.user_id',true),'')::uuid IS DISTINCT FROM p_actor_user_id
+       OR p_otp_event_id !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
+      (acceptance_id,tenant_id,accepted_by_user_id,contract_version,
+       contract_snapshot,contract_sha256,accepted_rate_policy_version,
+       accepted_rate_terms_digest,verified_phone_sha256,otp_event_id,
+       identity_verification_ref,identity_verified_at,phone_verified_at)
+    VALUES
+      (p_acceptance_id,p_tenant_id,p_actor_user_id,p_contract_version,
+       p_contract_snapshot,p_contract_sha256,p_policy_version,p_policy_digest,
+       p_phone_fingerprint,p_otp_event_id,p_identity_verification_ref,
+       p_identity_verified_at,p_phone_verified_at);
+    RETURN p_acceptance_id;
+  END;
+  $function$;
+
+  GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+  ALTER FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz)
+    OWNER TO infinyx_platform_finance_executor;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+  REVOKE ALL ON FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz) TO infinyx_app;
+`);
+
+exports.down = () => {
+  throw new Error('Migration 167 is forward-only: seller identity verification evidence and acceptance controls must remain auditable.');
+};
+
+       OR p_phone_fingerprint !~ '^[a-f0-9]{64}
+      (acceptance_id,tenant_id,accepted_by_user_id,contract_version,
+       contract_snapshot,contract_sha256,accepted_rate_policy_version,
+       accepted_rate_terms_digest,verified_phone_sha256,otp_event_id,
+       identity_verification_ref,identity_verified_at,phone_verified_at)
+    VALUES
+      (p_acceptance_id,p_tenant_id,p_actor_user_id,p_contract_version,
+       p_contract_snapshot,p_contract_sha256,p_policy_version,p_policy_digest,
+       p_phone_fingerprint,p_otp_event_id,p_identity_verification_ref,
+       p_identity_verified_at,p_phone_verified_at);
+    RETURN p_acceptance_id;
+  END;
+  $function$;
+
+  GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+  ALTER FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz)
+    OWNER TO infinyx_platform_finance_executor;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+  REVOKE ALL ON FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz) TO infinyx_app;
+`);
+
+exports.down = () => {
+  throw new Error('Migration 167 is forward-only: seller identity verification evidence and acceptance controls must remain auditable.');
+};
+ THEN
       RAISE EXCEPTION 'Seller deposit terms acceptance identity context mismatch' USING ERRCODE='42501';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM public.rinovyx_phone_otp_challenges challenge
+       WHERE challenge.event_id=p_otp_event_id::uuid
+         AND challenge.tenant_id=p_tenant_id
+         AND challenge.user_id=p_actor_user_id
+         AND challenge.purpose='seller_deposit_terms'
+         AND challenge.phone_fingerprint=p_phone_fingerprint
+         AND challenge.verified_at=p_phone_verified_at
+         AND challenge.consumed_at=challenge.verified_at
+         AND challenge.superseded_at IS NULL
+         AND challenge.delivery_status <> 'rejected'
+         AND challenge.verified_at >= statement_timestamp()-interval '10 minutes'
+    ) THEN
+      RAISE EXCEPTION 'Seller deposit terms acceptance requires a fresh consumed OTP proof' USING ERRCODE='23514';
     END IF;
     INSERT INTO public.rinovyx_store_deposit_terms_acceptances
       (acceptance_id,tenant_id,accepted_by_user_id,contract_version,
