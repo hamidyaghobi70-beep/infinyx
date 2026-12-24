@@ -116,8 +116,8 @@ Do not create a seller wallet. Seller proceeds and the remaining product price s
 
 ## 9. Implementation phases and release gates
 
-1. Foundation: buyer wallet account, immutable ledger, RLS, authenticated read API, buyer-only on-demand buyer-only on-demand zero-balance account provisioning, domain reducer and unit/API/migration tests. No grants/redemptions enabled.
-2. Accounting: platform-level chart of accounts, balanced journal posting, atomic ledger+journal transactions, source references and reconciliation.
+1. Foundation: buyer wallet account, immutable ledger, RLS, authenticated read API, buyer-only on-demand zero-balance account provisioning, domain reducer and unit/API/migration tests. No grants/redemptions enabled.
+2. Accounting: platform-global wallet accounts and balanced journal foundation are now present in migration 173; atomic ledger+journal posting, source references and reconciliation remain to be integrated and tested.
 3. Remedy integration: connect approved case outcomes to credit grants; preserve original-payment refund rights and prevent duplicate remedies.
 4. Checkout integration: quote-bound reservations, atomic capture/release, partial fee handling and cross-seller redemption.
 5. UI and operations: buyer wallet screen, checkout disclosure, support/audit views, reconciliation reports, alerts and runbooks.
@@ -127,4 +127,4 @@ No live wallet credit grant, redemption, payment, bank connection, production mi
 
 ## 10. Current implementation boundary
 
-The current branch contains an initial schema/domain/API foundation for buyer wallets. It intentionally exposes read-only wallet summary/history; it does not yet expose credit grants or redemptions. This is a safe foundation, not a completed financial feature. In particular, platform-global double-entry posting, order-to-account claim/ownership integration, order/case remedy integration, checkout reservation persistence orchestration, buyer UI and end-to-end PostgreSQL concurrency tests remain release blockers.
+The current branch contains an initial schema/domain/API foundation for buyer wallets. It intentionally exposes read-only wallet summary/history; it does not yet expose credit grants or redemptions. Migration 173 adds an authenticated guest-order claim endpoint using the order-specific delivery-confirmation bearer credential and an immutable buyer/order ownership link. It also adds a platform-global wallet chart of accounts, append-only journal tables, a deferred balanced-journal constraint and an internal-only posting primitive. This is still not a completed financial feature: atomic wallet-ledger plus journal posting, governed remedy election, case/refund integration, checkout reservation capture/release, buyer UI and end-to-end PostgreSQL concurrency/RLS tests remain release blockers.
