@@ -73,7 +73,7 @@ function validScope(scope: { readonly tenantId: string; readonly subjectId: stri
 
 /**
  * Resolves approved registry entries into seller-scoped discovery adapters.
- * Every provider call reserves a durable source/tenant quota before execution
+ * Every provider call reserves a durable source/tenant quota and updates source/seller retry state before or after execution
  * and appends exactly one success/failure outcome. Credentials remain in the
  * injected secret resolver and are never copied into registry rows or logs.
  */
@@ -220,6 +220,7 @@ export function createRinovyxRinaApprovedAdapterResolver(input: {
             await input.registry.recordOutcome({
               source: entry.source,
               tenantId: scope.tenantId,
+              subjectId: scope.subjectId,
               mode: request.mode,
               requestId,
               outcome: "succeeded",
