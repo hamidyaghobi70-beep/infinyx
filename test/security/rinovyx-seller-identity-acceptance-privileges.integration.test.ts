@@ -124,8 +124,11 @@ postgresDescribe("RINOVYX seller identity and contract acceptance PostgreSQL sec
     const contractSha256 = createHash("sha256").update(contractSnapshot).digest("hex");
     const identityDigest = randomBytes(32).toString("hex");
     const phoneFingerprint = randomBytes(32).toString("hex");
-    const verifiedAt = new Date(Date.now() - 30_000);
-    const identityVerifiedAt = new Date(Date.now() - 60_000);
+    const fixtureNow = Date.now();
+    const createdAt = new Date(fixtureNow - 120_000);
+    const verifiedAt = new Date(fixtureNow - 30_000);
+    const expiresAt = new Date(fixtureNow + 120_000);
+    const identityVerifiedAt = new Date(fixtureNow - 60_000);
     const client = await admin.connect();
 
     try {
@@ -170,10 +173,10 @@ postgresDescribe("RINOVYX seller identity and contract acceptance PostgreSQL sec
       await client.query(
         `INSERT INTO public.rinovyx_phone_otp_challenges
            (event_id,tenant_id,user_id,phone_fingerprint,purpose,code_digest,
-            delivery_status,verified_at,consumed_at,expires_at)
+            delivery_status,created_at,verified_at,consumed_at,expires_at)
          VALUES ($1::uuid,$2,$3::uuid,$4,'seller_deposit_terms',$5,
-                 'accepted',$6,$6,clock_timestamp()+interval '5 minutes')`,
-        [otpEventId,tenantId,sellerUserId,phoneFingerprint,randomBytes(32),verifiedAt]
+                 'accepted',$6,$7,$7,$8)`,
+        [otpEventId,tenantId,sellerUserId,phoneFingerprint,randomBytes(32),createdAt,verifiedAt,expiresAt]
       );
 
       const accepted = await client.query<{ acceptance_id: string }>(
