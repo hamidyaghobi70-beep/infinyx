@@ -129,12 +129,16 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
           version: RINOVYX_COMMISSION_POLICY_V10_VERSION,
           title: result.policy.title,
           termsDigest: result.policy.terms_digest,
-          acceptedAt: result.acceptedAt === null ? null :
-            result.acceptedAt instanceof Date ? result.acceptedAt.toISOString() :
-              new Date(result.acceptedAt).toISOString()
+          acceptedAt: result.commissionAcceptedAt === null ? null :
+            result.commissionAcceptedAt instanceof Date ? result.commissionAcceptedAt.toISOString() :
+              new Date(result.commissionAcceptedAt).toISOString()
         },
+        acceptedAt: result.depositAcceptedAt === null ? null :
+          result.depositAcceptedAt instanceof Date ? result.depositAcceptedAt.toISOString() :
+            new Date(result.depositAcceptedAt).toISOString(),
         identityVerified: result.identityVerified,
-        acceptanceEnabled: result.acceptedAt !== null && result.identityVerified && !!otpSecrets
+        acceptanceEnabled: result.commissionAcceptedAt !== null && result.depositAcceptedAt === null &&
+          result.identityVerified && !!otpSecrets
       });
     }).catch(error => reportFailure(response, error));
   });
