@@ -132,6 +132,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(script.text).toContain("!paginationRetryRequired&&offset+limit<total");
     expect(script.text).toContain("!loading&&!paginationRetryRequired&&offset+limit<total&&pagination.getBoundingClientRect()");
     expect(script.text).toContain("offset=Math.max(0,offset-limit)");
+    expect(script.text).toContain("loadStoreReviewSummary");
+    expect(script.text).toContain("/api/public/storefront/reviews/");
   });
 
   it("retains unique shops across real pagination, resets on search, and retries a failed next page", async () => {
@@ -192,6 +194,12 @@ describe("RINOVYX seller panel presentation assets", () => {
       AbortController,
       URLSearchParams,
       fetch: (url: string) => {
+        if (url.includes("/api/public/storefront/reviews/")) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ aggregate: { averageOverall: 4.7, reviewCount: 5 }, reviews: [] })
+          });
+        }
         requests.push(url);
         const next = queue.shift();
         if (!next) return Promise.reject(new Error("unexpected request"));
@@ -224,6 +232,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
       "https://store-a.rinovyx.test", "https://store-b.rinovyx.test"
     ]);
+    expect(elements["marketplace-products"].children[0]?.textContent).toContain("امتیاز خریداران");
 
     queue.push({ ok: true, data: page([product("store-b", "03"), product("store-c", "04")]) });
     observeCallback?.([{ isIntersecting: true }]);
