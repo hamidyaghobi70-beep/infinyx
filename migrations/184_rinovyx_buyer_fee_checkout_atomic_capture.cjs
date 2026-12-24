@@ -679,6 +679,7 @@ COMMENT ON TABLE public.rinovyx_platform_fee_cash_journal_batches IS
   'Platform-global double-entry cash-clearing journal for the manually verified cash remainder of a buyer fee checkout; not a bank integration.';
 COMMENT ON FUNCTION public.rinovyx_capture_buyer_fee_checkout(uuid) IS
   'Atomic capture primitive: redeems only reserved internal fee credit, journals only the verified cash remainder, and completes only when both split components reconcile exactly to the gross platform fee. Application EXECUTE remains withheld until legal refunds and seller confirmation are integrated.';
+`);
 
 exports.down = () => {
   throw new Error('Migration 184 is forward-only to preserve completed fee checkout and platform accounting evidence.');
