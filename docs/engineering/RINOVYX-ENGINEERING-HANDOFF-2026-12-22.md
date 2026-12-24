@@ -624,3 +624,25 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 - هیچ migration روی Neon یا دیتابیس عملیاتی اجرا نشده است.
 - هیچ merge، deployment، پیامک زنده، پرداخت یا تراکنش پول واقعی انجام نشده است.
 - PR #365 و PR #367 همچنان Draft باقی می‌مانند تا نتایج exact-head کامل و سایر گیت‌های مستقل بسته شوند.
+
+
+## 23) رفع بازیابی فرم نظر خریدار پس از بازگشت به صفحه — 2026-12-24
+
+### نقص مشاهده‌شده و اصلاح کد
+- در بازبینی UI مشخص شد فرم نظر فقط در پاسخ لحظه‌ای `buyer_confirmed` از دکمه تأیید تحویل باز می‌شد؛ پس از reload یا بازیابی token، فرم پنهان می‌ماند.
+- Migration 171 تابع read-only و token-scoped به نام `rinovyx_get_public_order_review_eligibility(bytea)` را اضافه می‌کند. تابع همان شروط authoritative ثبت نظر را بررسی می‌کند: token معتبر و منقضی‌نشده، storefront order در وضعیت مجاز، `buyer_received_at`، workflow دقیقاً `buyer_confirmed`، نبود پرونده باز/پاسخ‌داده‌شده، نبود refund در جریان و نبود نظر قبلی برای سفارش.
+- مالک تابع executor مجزای non-login و BYPASSRLS همان زیرساخت review است؛ مجوز CREATE برای انتقال مالکیت موقتاً اعطا و بلافاصله پس گرفته می‌شود؛ اجرای تابع فقط به `infinyx_app` داده شده و PUBLIC مجوز ندارد.
+- endpoint وضعیت سفارش اکنون `reviewEligible` را از تابع دیتابیس می‌گیرد؛ UI هنگام بازیابی token فقط در صورت true بودن آن فرم نظر را نشان می‌دهد و report token را فعال می‌کند. تغییر token فرم و وضعیت قبلی را reset می‌کند. مرجع نهایی eligibility همچنان تابع submit در migration 170 است؛ GET فقط وضعیت نمایشی read-only می‌دهد.
+- تست‌های API برای هر دو حالت eligible/ineligible، تست قرارداد migration 171، تست privilege boundary و assertions مربوط به UI recovery به‌روزرسانی شده‌اند.
+
+### SHA و CI پس از اصلاح
+- Head دقیق PR #365 در زمان ثبت این الحاقیه: `119e222e3a9cdc0927cae963723591bec98f136d`.
+- CI run `51618518889`: در صف/شروع اجرا؛ job مربوط به Windows Node 24 در حال اجرا و سایر jobهای matrix، PostgreSQL RLS، migration upgrade، Keycloak و Dependency Security Audit در صف بوده‌اند.
+- Authenticated principal security run `51618518811`: در صف.
+- Browser E2E run `51618519006`: run ثبت شده اما jobها هنوز در پاسخ GitHub ظاهر نشده بودند.
+- برای همین SHA هنوز نتیجه Core Engine v1 در فهرست runهای مشاهده‌شده وجود نداشت. نتیجه نهایی هیچ‌یک از checkها تا زمان تکمیل نباید فرض شود.
+
+### مرزهای پذیرش
+- این اصلاح روی شاخه کاندید و PR #365 انجام شده؛ migration 171 فقط به مخزن اضافه شده و روی Neon یا دیتابیس عملیاتی اجرا نشده است.
+- این اصلاح هنوز exact-head CI و PostgreSQL integration staging را نگذرانده است؛ تا آن زمان «کد اصلاح‌شده، در انتظار آزمون» وضعیت درست است.
+- PR #365 و PR #367 باز و Draft هستند؛ هیچ merge، deployment یا عملیات مالی واقعی انجام نشده است.
