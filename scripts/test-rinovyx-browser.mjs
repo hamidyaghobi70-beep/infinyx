@@ -1395,14 +1395,14 @@ try {
     assert.equal(catalogueRequests.length, 1);
     const saveButton = page.locator("#marketplace-products .product").first().locator("button.save-product");
     await saveButton.click();
-    await page.getByRole("button", { name: "ذخیره شد ✓" }).waitFor();
+    await page.waitForFunction(() => document.querySelector("#marketplace-products button.save-product")?.textContent === "ذخیره شد ✓");
     assert.equal(saveRequests.length, 1);
     assert.equal(saveRequests[0].method, "POST");
     assert.equal(saveRequests[0].headers["x-infinyx-csrf"], "browser-test-csrf");
     assert.ok(saveRequests[0].url.endsWith("/" + productId));
     const followButton = page.locator("#marketplace-shops .shop").first().locator("button.save-seller");
     await followButton.click();
-    await page.getByRole("button", { name: "دنبال شد ✓" }).waitFor();
+    await page.waitForFunction(() => document.querySelector("#marketplace-shops button.save-seller")?.textContent === "دنبال شد ✓");
     assert.equal(saveRequests.length, 2);
     assert.equal(saveRequests[1].method, "POST");
     assert.equal(saveRequests[1].headers["x-infinyx-csrf"], "browser-test-csrf");
