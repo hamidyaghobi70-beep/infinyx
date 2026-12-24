@@ -224,7 +224,7 @@ exports.up = pgm => pgm.sql(`
       FROM public.rinovyx_public_order_receipt_confirmations
      WHERE token_hash = requested_token_hash
      FOR UPDATE;
-    IF NOT FOUND OR token_row.expires_at <= now_at OR token_row.confirmed_at IS NULL THEN
+    IF NOT FOUND OR token_row.expires_at IS NULL OR token_row.expires_at <= now_at OR token_row.confirmed_at IS NULL THEN
       RETURN jsonb_build_object('status','review_not_eligible');
     END IF;
 
