@@ -165,6 +165,7 @@ export function createPostgresRinovyxRinaSourceRegistry(input: {
     async recordOutcome(input: {
       readonly source: RinovyxRinaRegisteredSource;
       readonly tenantId: string;
+      readonly subjectId: string;
       readonly mode: RinovyxRinaProspectMode;
       readonly requestId: string;
       readonly outcome: "succeeded" | "failed";
