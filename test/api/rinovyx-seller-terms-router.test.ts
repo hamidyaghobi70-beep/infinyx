@@ -87,7 +87,7 @@ describe("RINOVYX gated seller deposit terms API", () => {
       .send({
         contractVersion: "rinovyx-approved-seller-terms-v1",
         contractSha256: "a".repeat(64),
-        commissionPolicyVersion: "rinovyx-flat-7-percent-universal-categories-v10",
+        commissionPolicyVersion: "rinovyx-flat-7-percent-universal-categories-v5",
         commissionTermsDigest: "b".repeat(64),
         otpEventId: "10000000-0000-4000-8000-000000000099",
         phoneE164: "+989121234567"
