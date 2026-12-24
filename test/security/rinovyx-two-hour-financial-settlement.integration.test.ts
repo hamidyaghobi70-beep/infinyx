@@ -870,6 +870,104 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     );
     expect(verifiedCheckout.rows[0]?.state).toBe("cash_fee_verified");
 
+    const partialCapture = await withBuyerContext(async client => {
+      const result = await client.query<{ capture: Record<string, unknown> }>(
+        "SELECT public.rinovyx_capture_buyer_fee_checkout($1::uuid) AS capture",
+        [checkoutId]
+      );
+      return result.rows[0]!.capture;
+    });
+    expect(partialCapture).toMatchObject({
+      kind: "completed",
+      grossFeeMinorUnits: "7000",
+      walletCreditMinorUnits: "2500",
+      cashRemainderMinorUnits: "4500"
+    });
+    const completedCheckout = await admin.query<{ state: string; completed_at: Date | null }>(
+      "SELECT state,completed_at FROM public.rinovyx_buyer_fee_checkouts WHERE checkout_id=$1::uuid",
+      [checkoutId]
+    );
+    expect(completedCheckout.rows[0]?.state).toBe("completed");
+    expect(completedCheckout.rows[0]?.completed_at).toBeInstanceOf(Date);
+
+    const capturedWallet = await admin.query<{
+      granted: string; redeemed: string; reserved: string; version: number;
+    }>(
+      `SELECT
+         COALESCE(sum(amount_minor_units) FILTER (WHERE entry_type IN ('credit_granted','administrative_credit')),0)::text AS granted,
+         COALESCE(sum(amount_minor_units) FILTER (WHERE entry_type IN ('credit_redeemed','administrative_debit')),0)::text AS redeemed,
+         (SELECT COALESCE(sum(amount_minor_units),0)::text
+            FROM public.rinovyx_buyer_wallet_reservations
+           WHERE buyer_user_id=$1::uuid AND status='reserved') AS reserved,
+         (SELECT version FROM public.rinovyx_buyer_wallets WHERE buyer_user_id=$1::uuid) AS version
+       FROM public.rinovyx_buyer_wallet_ledger_entries
+      WHERE buyer_user_id=$1::uuid`,
+      [buyerId]
+    );
+    expect(capturedWallet.rows[0]).toEqual({
+      granted: "3000", redeemed: "2500", reserved: "0", version: 3
+    });
+
+    const capturedWalletJournal = await admin.query<{
+      account_code: string; side: string; amount_minor_units: string;
+    }>(
+      `SELECT line.account_code,line.side,line.amount_minor_units::text
+         FROM public.rinovyx_platform_wallet_journal_lines line
+         JOIN public.rinovyx_platform_wallet_journal_batches batch USING (batch_id)
+        WHERE batch.source_reference=$1
+        ORDER BY line.account_code`,
+      [`fee-checkout:${checkoutId}`]
+    );
+    expect(capturedWalletJournal.rows).toEqual([
+      { account_code: "BUYER_WALLET_CREDIT_LIABILITY", side: "debit", amount_minor_units: "2500" },
+      { account_code: "PLATFORM_FEE_REVENUE", side: "credit", amount_minor_units: "2500" }
+    ]);
+    const capturedCashJournal = await admin.query<{
+      account_code: string; side: string; amount_minor_units: string;
+    }>(
+      `SELECT line.account_code,line.side,line.amount_minor_units::text
+         FROM public.rinovyx_platform_fee_cash_journal_lines line
+         JOIN public.rinovyx_platform_fee_cash_journal_batches batch USING (batch_id)
+        WHERE batch.checkout_id=$1::uuid
+        ORDER BY line.account_code`,
+      [checkoutId]
+    );
+    expect(capturedCashJournal.rows).toEqual([
+      { account_code: "PLATFORM_FEE_CASH_CLEARING", side: "debit", amount_minor_units: "4500" },
+      { account_code: "PLATFORM_FEE_REVENUE", side: "credit", amount_minor_units: "4500" }
+    ]);
+    const exactFeeRevenue = await admin.query<{ amount: string }>(
+      `SELECT (
+         COALESCE((SELECT sum(line.amount_minor_units)
+                     FROM public.rinovyx_platform_wallet_journal_lines line
+                     JOIN public.rinovyx_platform_wallet_journal_batches batch USING (batch_id)
+                    WHERE batch.source_reference=$1 AND line.account_code='PLATFORM_FEE_REVENUE'
+                      AND line.side='credit'),0)
+         +
+         COALESCE((SELECT sum(line.amount_minor_units)
+                     FROM public.rinovyx_platform_fee_cash_journal_lines line
+                     JOIN public.rinovyx_platform_fee_cash_journal_batches batch USING (batch_id)
+                    WHERE batch.checkout_id=$2::uuid AND line.account_code='PLATFORM_FEE_REVENUE'
+                      AND line.side='credit'),0)
+       )::text AS amount`,
+      [`fee-checkout:${checkoutId}`,checkoutId]
+    );
+    expect(exactFeeRevenue.rows[0]?.amount).toBe("7000");
+    const legacyDepositAfterCapture = await admin.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM public.rinovyx_deposit_ledger_events
+        WHERE tenant_id=$1 AND order_id=$2::uuid AND event_type='deposit_verified'`,
+      [eligible.tenantId,eligible.orderId]
+    );
+    expect(legacyDepositAfterCapture.rows[0]?.count).toBe("0");
+    const captureReplay = await withBuyerContext(async client => {
+      const result = await client.query<{ capture: Record<string, unknown> }>(
+        "SELECT public.rinovyx_capture_buyer_fee_checkout($1::uuid) AS capture",
+        [checkoutId]
+      );
+      return result.rows[0]!.capture;
+    });
+    expect(captureReplay.kind).toBe("already_completed");
+
     const retryEligible = await createEligibleFinancialOrder(0, false, true, "valid", false, "IRR");
     await withBuyerContext(async client => {
       const claim = await client.query<{ result: { kind: string } }>(
