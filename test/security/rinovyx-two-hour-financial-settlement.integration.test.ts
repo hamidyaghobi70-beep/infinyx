@@ -1192,7 +1192,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
          (SELECT COALESCE(sum(amount_minor_units),0)::text
             FROM public.rinovyx_buyer_wallet_reservations
            WHERE buyer_user_id=$1::uuid AND status='reserved') AS reserved,
-         (SELECT version FROM public.rinovyx_buyer_wallets WHERE buyer_user_id=$1::uuid) AS version
+         (SELECT version::int FROM public.rinovyx_buyer_wallets WHERE buyer_user_id=$1::uuid) AS version
        FROM public.rinovyx_buyer_wallet_ledger_entries
       WHERE buyer_user_id=$1::uuid`,
       [buyerId]
