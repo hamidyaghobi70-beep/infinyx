@@ -41,6 +41,12 @@ export interface RinovyxRinaProspectWorkerBatchResult {
   readonly sellerFailures: number;
 }
 
+function safeErrorType(error: unknown): "TypeError" | "Error" | "NonError" {
+  if (error instanceof TypeError) return "TypeError";
+  if (error instanceof Error) return "Error";
+  return "NonError";
+}
+
 function boundedInteger(value: number | undefined, fallback: number, min: number, max: number, name: string): number {
   const resolved = value ?? fallback;
   if (!Number.isSafeInteger(resolved) || resolved < min || resolved > max) {
@@ -127,7 +133,7 @@ export function createRinovyxRinaProspectWorkerModule(
             candidatesRefreshed += result.persistence.refreshed;
           } catch (error) {
             sellerFailures += 1;
-            logger.error({ tenantId: target.tenantId, subjectId: target.subjectId, err: error },
+            logger.error({ tenantId: target.tenantId, subjectId: target.subjectId, errorType: safeErrorType(error) },
               "RINOVYX Rina prospect worker seller batch failed");
           }
         }
@@ -163,7 +169,7 @@ export function createRinovyxRinaProspectWorkerModule(
       if (result.sellersVisited > 0) logger.info(result, "RINOVYX Rina prospect worker batch completed");
     } catch (error) {
       consecutiveFailures = Math.min(consecutiveFailures + 1, 4);
-      logger.error({ err: error, consecutiveFailures }, "RINOVYX Rina prospect worker batch failed");
+      logger.error({ errorType: safeErrorType(error), consecutiveFailures }, "RINOVYX Rina prospect worker batch failed");
     } finally {
       schedule();
     }
