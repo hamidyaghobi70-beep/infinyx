@@ -224,18 +224,6 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON FUNCTION public.record_rinovyx_rina_prospect_source_result(varchar,text,varchar,uuid,varchar,smallint) FROM PUBLIC,infinyx_app;
 `);
 
-    ),
-    CONSTRAINT rinovyx_rina_sources_result_cap CHECK (max_results_per_request BETWEEN 1 AND 25),
-    CONSTRAINT rinovyx_rina_sources_global_quota CHECK (global_daily_request_limit BETWEEN 1 AND 100000),
-    CONSTRAINT rinovyx_rina_sources_tenant_quota CHECK (
-      tenant_daily_request_limit BETWEEN 1 AND global_daily_request_limit
-    ),
-    CONSTRAINT rinovyx_rina_sources_health CHECK (
-      health_state IN ('unconfigured','healthy','degraded','disabled')
-    ),
-    CONSTRAINT rinovyx_rina_sources_revision CHECK (config_revision > 0)
-  );
-
 exports.down = pgm => pgm.sql(`
   DROP FUNCTION public.record_rinovyx_rina_prospect_source_result(varchar,text,varchar,uuid,varchar,smallint);
   DROP FUNCTION public.reserve_rinovyx_rina_prospect_source_usage(varchar,text,varchar,uuid);
