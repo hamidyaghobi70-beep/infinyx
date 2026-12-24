@@ -35,6 +35,16 @@ describe("RINOVYX buyer fee checkout reservation migration", () => {
     expect(migration).toContain("FOR UPDATE");
   });
 
+  it("refreshes the reservation timestamp immediately before deriving the expiry window", () => {
+    const refresh = migration.indexOf("now_at := clock_timestamp();", migration.indexOf("requested_wallet_credit::numeric > applicable_amount"));
+    const expiry = migration.indexOf("expires_at_value := now_at+interval '15 minutes';");
+    const reservationInsert = migration.indexOf("INSERT INTO public.rinovyx_buyer_wallet_reservations");
+    expect(refresh).toBeGreaterThan(-1);
+    expect(expiry).toBeGreaterThan(refresh);
+    expect(reservationInsert).toBeGreaterThan(expiry);
+    expect(migration).toContain("created_at,expires_at");
+  });
+
   it("reserves only internal fee credit without writing a wallet ledger or revenue journal", () => {
     expect(migration).toContain("INSERT INTO public.rinovyx_buyer_wallet_reservations");
     expect(migration).toContain("INSERT INTO public.rinovyx_buyer_wallet_reservation_events");
