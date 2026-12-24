@@ -142,6 +142,36 @@ export function createRinovyxBuyerWalletRouter(pool: Pool): Router {
     }).catch(() => fail(response));
   });
 
+  router.get("/buyer/wallet/credit-offers", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Pragma", "no-cache");
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) {
+      response.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    void withBuyerContext(pool, principal.userId, async client => {
+      const result = await client.query<{ offers: readonly Record<string, unknown>[] | null }>(
+        "SELECT public.rinovyx_list_buyer_wallet_credit_offers() AS offers"
+      );
+      const offers = result.rows[0]?.offers;
+      if (!Array.isArray(offers)) throw new Error("Invalid persisted buyer wallet credit offers");
+      for (const offer of offers) {
+        if (!offer || typeof offer !== "object" ||
+            typeof offer.approvalId !== "string" ||
+            typeof offer.orderId !== "string" ||
+            typeof offer.amountMinorUnits !== "string" ||
+            !/^[1-9][0-9]{0,14}$/u.test(offer.amountMinorUnits) ||
+            offer.currencyCode !== "IRR" ||
+            typeof offer.policyVersion !== "string") {
+          throw new Error("Malformed persisted buyer wallet credit offer");
+        }
+      }
+      return offers;
+    }).then(offers => response.status(200).json({ offers }))
+      .catch(() => fail(response));
+  });
+
   router.get("/buyer/wallet/entries", (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Pragma", "no-cache");
