@@ -499,12 +499,19 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
       [tenantId, orderId]
     );
 
+    const idempotencyKey = `buyer-review:${randomUUID()}`;
     const submitted = await admin.query<{ result: { status: string; replayed: boolean; reviewId: string } }>(
       "SELECT public.rinovyx_submit_order_review($1::bytea,5,4,5,3,'تحویل و کیفیت مناسب بود', $2::text) AS result",
-      [tokenHash, `buyer-review:${randomUUID()}`]
+      [tokenHash, idempotencyKey]
     );
     expect(submitted.rows[0]?.result.status).toBe("submitted");
     expect(submitted.rows[0]?.result.replayed).toBe(false);
+
+    const replay = await admin.query<{ result: { status: string; replayed: boolean } }>(
+      "SELECT public.rinovyx_submit_order_review($1::bytea,5,4,5,3,'تحویل و کیفیت مناسب بود', $2::text) AS result",
+      [tokenHash, idempotencyKey]
+    );
+    expect(replay.rows[0]?.result).toMatchObject({ status: "submitted", replayed: true });
 
     const duplicate = await admin.query<{ result: { status: string } }>(
       "SELECT public.rinovyx_submit_order_review($1::bytea,5,4,5,3,'تحویل و کیفیت مناسب بود', $2::text) AS result",
