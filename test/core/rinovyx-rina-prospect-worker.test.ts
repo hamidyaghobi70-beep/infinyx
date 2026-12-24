@@ -60,6 +60,32 @@ describe("Rina prospect worker module", () => {
     expect(log.error).not.toHaveBeenCalled();
   });
 
+  it("executes only the discovery modes explicitly enabled by each seller", async () => {
+    const requestedModes: string[] = [];
+    const module = createRinovyxRinaProspectWorkerModule({
+      listEligibleSellers: async () => [sellers[1]!],
+      getApprovedAdapters: async () => [{
+        source: "web",
+        enabled: true,
+        authorization: { businessUseApproved: true, approvalReference: "provider-approval-2026-001" },
+        supportedModes: ["related_pages", "buyer_intent"],
+        maxResults: 5,
+        discover: async request => {
+          requestedModes.push(request.mode);
+          return [signal];
+        }
+      }],
+      queueForSeller: () => ({
+        ingest: async (_scope, signals) => ({ inserted: signals.length, refreshed: 0 })
+      })
+    }, logger(), { intervalMs: 60_000 });
+
+    await module.start?.({} as never);
+    await module.stop?.({} as never);
+
+    expect(requestedModes).toEqual(["buyer_intent"]);
+  });
+
   it("does not invent leads or persist when there are no approved connectors", async () => {
     const ingest = vi.fn();
     const log = logger();
