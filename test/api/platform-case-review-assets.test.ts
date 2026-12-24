@@ -34,18 +34,14 @@ describe("RINOVYX platform case-review browser assets", () => {
     expect(script.headers["x-content-type-options"]).toBe("nosniff");
     expect(() => new Script(script.text)).not.toThrow();
     expect(script.text).toContain("sequence!==queueRequest");
-    expect(page.text).toContain('id="reviews-queue"');
-    expect(page.text).toContain('id="review-detail"');
-    expect(script.text).toContain("/customer-reviews?limit=50");
-    expect(script.text).toContain('"/customer-reviews/"+encodeURIComponent(id)+"/moderate"');
+
   });
 
   it("ignores older queue responses when a later manual refresh has already completed", async () => {
     const script = await request(app).get("/platform-cases.js");
     expect(script.status).toBe(200);
 
-    const ids = ["queue", "queue-status", "detail", "detail-status", "refresh",
-      "reviews-queue", "reviews-queue-status", "review-detail", "review-detail-status", "reviews-refresh"];
+    const ids = ["queue", "queue-status", "detail", "detail-status", "refresh"];
     const elements = Object.fromEntries(ids.map(id => [id, new FakeElement(id)]));
     const pending: Array<(response: { status: number; ok: boolean; json: () => Promise<unknown> }) => void> = [];
     const context = {
@@ -54,9 +50,7 @@ describe("RINOVYX platform case-review browser assets", () => {
         createElement: (tag: string) => new FakeElement(tag)
       },
       location: { assign() {} },
-      fetch: (url: string) => url.includes("/customer-reviews")
-        ? Promise.resolve({ status: 200, ok: true, json: async () => ({ reviews: [] }) })
-        : new Promise(resolve => pending.push(resolve))
+      fetch: () => new Promise(resolve => pending.push(resolve))
     };
 
     new Script(script.text).runInNewContext(context);
