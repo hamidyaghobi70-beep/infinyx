@@ -12,6 +12,8 @@ describe("RINOVYX buyer saved-item migration", () => {
     expect(migration).toContain("REFERENCES public.users(id) ON DELETE RESTRICT");
     expect(migration).toContain("REFERENCES public.products(tenant_id, product_id) ON DELETE RESTRICT");
     expect(migration).toContain("REFERENCES public.tenants(id) ON DELETE RESTRICT");
+    expect(migration).toContain("requested_storefront_slug");
+    expect(migration).toContain("storefront_status = 'published'");
     expect(migration).toContain("PRIMARY KEY (buyer_user_id, product_id)");
     expect(migration).toContain("PRIMARY KEY (buyer_user_id, tenant_id)");
   });
