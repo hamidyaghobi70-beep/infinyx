@@ -44,7 +44,7 @@ jobs:
           const raw = process.env.DATABASE_URL;
           if (!raw) throw new Error('RINOVYX_STAGING_DATABASE_URL is not configured.');
           const url = new URL(raw);
-          const database = decodeURIComponent(url.pathname.replace(/^\\//, ''));
+          const database = decodeURIComponent((url.pathname.startsWith('/') ? url.pathname.slice(1) : url.pathname));
           const username = decodeURIComponent(url.username);
           const sslmode = url.searchParams.get('sslmode');
           if (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:') {
