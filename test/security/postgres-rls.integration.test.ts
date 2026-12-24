@@ -248,7 +248,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       );
       expect(metadata.rows).toHaveLength(1);
       expect(metadata.rows[0]?.content_type).toBe("image/png");
-      expect(metadata.rows[0]?.byte_size).toBe(uploadedBytes!.length);
+      expect(Number(metadata.rows[0]?.byte_size)).toBe(uploadedBytes!.length);
       expect(metadata.rows[0]?.sha256.equals(createHash("sha256").update(uploadedBytes!).digest())).toBe(true);
       await adminPool.query(
         "DELETE FROM public.rinovyx_private_product_images WHERE tenant_id=$1 AND product_id=$2::uuid",
