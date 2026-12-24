@@ -1,0 +1,57 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const migration = readFileSync(
+  new URL("../../migrations/185_rinovyx_fee_checkout_seller_acceptance_bridge.cjs", import.meta.url),
+  "utf8"
+);
+const orderRouter = readFileSync(
+  new URL("../../src/api/rinovyx-order-router.ts", import.meta.url),
+  "utf8"
+);
+
+describe("RINOVYX completed fee checkout seller-acceptance bridge", () => {
+  it("keeps a completed checkout active until seller acceptance, preventing a second fee charge", () => {
+    expect(migration).toContain("'wallet_captured','completed','exception'");
+    expect(migration).toContain("state='completed'");
+    expect(migration).toContain("fee checkout active-state guard for completed checkout protection");
+    expect(migration).toContain("Multiple active or completed fee checkouts exist");
+  });
+
+  it("records seller acceptance only after the completed buyer fee checkout and confirmed storefront order", () => {
+    expect(migration).toContain("rinovyx_record_seller_fee_checkout_acceptance");
+    expect(migration).toContain("order_row.status IS DISTINCT FROM 'confirmed'");
+    expect(migration).toContain("checkout_row.state='completed'");
+    expect(migration).toContain("checkout_row.completed_at IS NOT NULL");
+    expect(migration).toContain("membership.role IN ('owner','admin','manager','editor')");
+    expect(migration).toContain("'seller_accepted'");
+    expect(migration).toContain("'seller',actor,now_at");
+  });
+
+  it("allows the operational seller acceptance event without creating a synthetic payment or revenue event", () => {
+    expect(migration).toContain("validate_rinovyx_deposit_ledger_event()");
+    expect(migration).toContain("NOT FOUND AND NOT EXISTS (SELECT 1 FROM public.rinovyx_buyer_fee_checkouts");
+    expect(migration).toContain("checkout.state=''completed''");
+    expect(migration).toContain("event_type='seller_accepted'");
+    expect(migration).not.toContain("INSERT INTO public.rinovyx_deposit_ledger_events(\n    event_id,tenant_id,order_id,event_type,idempotency_key,\n    actor_type,actor_user_id,occurred_at\n  ) VALUES (\n    gen_random_uuid(),tenant_key,requested_order_id,'deposit_verified'");
+    expect(migration).not.toContain("'platform_share_recognized'");
+    expect(migration).not.toContain("bank_transaction_id");
+    expect(migration).not.toContain("psp_transaction");
+    expect(migration).not.toContain("external_wallet_id");
+  });
+
+  it("uses a controlled seller-scoped gate instead of granting direct checkout-table reads to the app", () => {
+    expect(migration).toContain("rinovyx_get_fee_checkout_order_gate");
+    expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_get_fee_checkout_order_gate(uuid)");
+    expect(migration).toContain("FROM PUBLIC,infinyx_rinovyx_wallet_executor");
+    expect(orderRouter).toContain("rinovyx_get_fee_checkout_order_gate");
+    expect(orderRouter).toContain("rinovyx_record_seller_fee_checkout_acceptance");
+    expect(orderRouter).not.toContain("FROM public.rinovyx_buyer_fee_checkouts");
+  });
+
+  it("blocks seller cancellation while fee collection or legal refund handling is unresolved", () => {
+    expect(orderRouter).toContain("fee_checkout_financial_review_required");
+    expect(orderRouter).toContain("fee_checkout_refund_required");
+    expect(orderRouter).toContain('error: "fee_checkout_refund_required"');
+  });
+});
