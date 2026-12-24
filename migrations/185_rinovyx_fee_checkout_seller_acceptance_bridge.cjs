@@ -78,6 +78,60 @@ GRANT SELECT (event_id,actor_user_id)
 GRANT INSERT ON public.rinovyx_deposit_ledger_events
   TO infinyx_rinovyx_fee_checkout_executor;
 
+CREATE FUNCTION public.rinovyx_get_fee_checkout_order_gate(
+  requested_order_id uuid
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,public SET row_security=off
+AS $function$
+DECLARE
+  actor uuid;
+  tenant_key text;
+  checkout_row record;
+BEGIN
+  BEGIN
+    actor:=NULLIF(current_setting('app.user_id',true),'')::uuid;
+    tenant_key:=NULLIF(current_setting('app.tenant_id',true),'');
+  EXCEPTION WHEN invalid_text_representation THEN
+    RAISE EXCEPTION 'Authenticated seller context required' USING ERRCODE='42501';
+  END;
+  IF actor IS NULL OR tenant_key IS NULL OR requested_order_id IS NULL THEN
+    RAISE EXCEPTION 'Authenticated seller and order are required' USING ERRCODE='42501';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.tenant_memberships membership
+     WHERE membership.tenant_id=tenant_key
+       AND membership.internal_user_id=actor
+       AND membership.status='active'
+       AND membership.role IN ('owner','admin','manager','editor')
+  ) THEN
+    RAISE EXCEPTION 'Seller order access denied' USING ERRCODE='42501';
+  END IF;
+  SELECT checkout_id,state,completed_at
+    INTO checkout_row
+    FROM public.rinovyx_buyer_fee_checkouts
+   WHERE tenant_id=tenant_key AND order_id=requested_order_id
+     AND state IN ('created','wallet_reserved','cash_fee_declared',
+                   'cash_fee_verified','wallet_captured','completed','exception')
+   ORDER BY created_at DESC,checkout_id DESC
+   LIMIT 1
+   FOR SHARE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('kind','none');
+  END IF;
+  IF checkout_row.state='completed' AND checkout_row.completed_at IS NOT NULL THEN
+    RETURN jsonb_build_object('kind','completed','checkoutId',checkout_row.checkout_id);
+  END IF;
+  RETURN jsonb_build_object('kind','active','state',checkout_row.state);
+END;
+$function$;
+ALTER FUNCTION public.rinovyx_get_fee_checkout_order_gate(uuid)
+  OWNER TO infinyx_rinovyx_fee_checkout_executor;
+REVOKE ALL ON FUNCTION public.rinovyx_get_fee_checkout_order_gate(uuid)
+  FROM PUBLIC,infinyx_rinovyx_wallet_executor;
+GRANT EXECUTE ON FUNCTION public.rinovyx_get_fee_checkout_order_gate(uuid)
+  TO infinyx_app;
+
 CREATE FUNCTION public.rinovyx_record_seller_fee_checkout_acceptance(
   requested_order_id uuid
 ) RETURNS jsonb
