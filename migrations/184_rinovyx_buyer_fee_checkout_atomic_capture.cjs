@@ -433,7 +433,7 @@ REVOKE ALL ON FUNCTION public.validate_rinovyx_fee_checkout_completion()
 CREATE CONSTRAINT TRIGGER rinovyx_fee_checkout_completion_financial_link
   AFTER UPDATE ON public.rinovyx_buyer_fee_checkouts
   DEFERRABLE INITIALLY DEFERRED
-  FOR EACH ROW WHEN (NEW.state='completed')
+  FOR EACH ROW
   EXECUTE FUNCTION public.validate_rinovyx_fee_checkout_completion();
 
 CREATE FUNCTION public.rinovyx_capture_buyer_fee_checkout(requested_checkout_id uuid)
