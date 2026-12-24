@@ -16,6 +16,7 @@ exports.up = pgm => pgm.sql(`
        OR to_regclass('public.users') IS NULL
        OR to_regclass('public.rinovyx_platform_wallet_accounts') IS NOT NULL
        OR to_regclass('public.rinovyx_buyer_order_account_links') IS NOT NULL
+       OR EXISTS (SELECT 1 FROM public.rinovyx_buyer_wallet_ledger_entries)
        OR EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='infinyx_rinovyx_order_claim_executor') THEN
       RAISE EXCEPTION 'RINOVYX platform wallet accounting prerequisites are missing or already exist';
     END IF;
@@ -128,7 +129,7 @@ exports.up = pgm => pgm.sql(`
   CREATE TABLE public.rinovyx_platform_wallet_journal_batches (
     batch_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     source_event_id uuid NOT NULL UNIQUE,
-    operation varchar(24) NOT NULL CHECK (operation IN ('credit_grant','credit_redeem','credit_reversal')) ,
+    operation varchar(24) NOT NULL CHECK (operation IN ('credit_grant','credit_redeem')) ,
     source_reference varchar(160) NOT NULL CHECK (length(btrim(source_reference)) BETWEEN 1 AND 160),
     idempotency_key varchar(128) NOT NULL UNIQUE
       CHECK (idempotency_key ~ '^[A-Za-z0-9._:-]{16,128}$'),
@@ -146,8 +147,49 @@ exports.up = pgm => pgm.sql(`
     currency_code varchar(3) NOT NULL CHECK (currency_code = 'IRR'),
     created_at timestamptz NOT NULL DEFAULT clock_timestamp()
   );
+  ALTER TABLE public.rinovyx_buyer_wallet_ledger_entries
+    ADD COLUMN journal_batch_id uuid NOT NULL UNIQUE
+      REFERENCES public.rinovyx_platform_wallet_journal_batches(batch_id) ON DELETE RESTRICT;
+  GRANT INSERT ON public.rinovyx_buyer_wallet_ledger_entries TO infinyx_rinovyx_wallet_executor;
+
   CREATE INDEX rinovyx_platform_wallet_journal_lines_batch_idx
     ON public.rinovyx_platform_wallet_journal_lines(batch_id, side);
+
+  CREATE FUNCTION public.validate_rinovyx_buyer_wallet_journal_link()
+  RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, public SET row_security = off
+  AS $function$
+  DECLARE journal_row record; expected_operation text;
+  BEGIN
+    expected_operation := CASE
+      WHEN NEW.entry_type IN ('credit_granted','administrative_credit') THEN 'credit_grant'
+      WHEN NEW.entry_type IN ('credit_redeemed','administrative_debit') THEN 'credit_redeem'
+      ELSE NULL
+    END;
+    SELECT source_event_id, operation, source_reference, idempotency_key,
+           amount_minor_units, currency_code, policy_version
+      INTO journal_row
+      FROM public.rinovyx_platform_wallet_journal_batches
+     WHERE batch_id = NEW.journal_batch_id;
+    IF NOT FOUND
+       OR journal_row.source_event_id IS DISTINCT FROM NEW.entry_id
+       OR journal_row.operation IS DISTINCT FROM expected_operation
+       OR journal_row.source_reference IS DISTINCT FROM NEW.source_reference
+       OR journal_row.idempotency_key IS DISTINCT FROM NEW.idempotency_key
+       OR journal_row.amount_minor_units IS DISTINCT FROM NEW.amount_minor_units
+       OR journal_row.currency_code IS DISTINCT FROM NEW.currency_code
+       OR journal_row.policy_version IS DISTINCT FROM NEW.policy_version THEN
+      RAISE EXCEPTION 'Buyer wallet ledger entry must link to its matching platform journal batch'
+        USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+  END;
+  $function$;
+  ALTER FUNCTION public.validate_rinovyx_buyer_wallet_journal_link()
+    OWNER TO infinyx_rinovyx_wallet_executor;
+  CREATE TRIGGER rinovyx_buyer_wallet_ledger_journal_link
+    BEFORE INSERT ON public.rinovyx_buyer_wallet_ledger_entries
+    FOR EACH ROW EXECUTE FUNCTION public.validate_rinovyx_buyer_wallet_journal_link();
 
   CREATE FUNCTION public.reject_rinovyx_platform_wallet_journal_mutation()
   RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public
@@ -206,7 +248,7 @@ exports.up = pgm => pgm.sql(`
   DECLARE batch_key uuid; debit_account text; credit_account text;
   BEGIN
     IF requested_event_id IS NULL
-       OR requested_operation NOT IN ('credit_grant','credit_redeem','credit_reversal')
+       OR requested_operation NOT IN ('credit_grant','credit_redeem')
        OR requested_source_reference IS NULL OR length(btrim(requested_source_reference)) NOT BETWEEN 1 AND 160
        OR requested_idempotency_key !~ '^[A-Za-z0-9._:-]{16,128}$'
        OR requested_amount IS NULL OR requested_amount < 1
@@ -220,8 +262,7 @@ exports.up = pgm => pgm.sql(`
       debit_account := 'BUYER_WALLET_CREDIT_LIABILITY';
       credit_account := 'PLATFORM_FEE_REVENUE';
     ELSE
-      RAISE EXCEPTION 'Credit reversal requires a separately approved compensating journal workflow'
-        USING ERRCODE = '0A000';
+      RAISE EXCEPTION 'Unsupported platform wallet journal operation' USING ERRCODE = '22023';
     END IF;
     INSERT INTO public.rinovyx_platform_wallet_journal_batches(
       source_event_id,operation,source_reference,idempotency_key,amount_minor_units,currency_code,policy_version
@@ -259,12 +300,15 @@ exports.up = pgm => pgm.sql(`
   GRANT SELECT, INSERT ON public.rinovyx_platform_wallet_journal_lines TO infinyx_rinovyx_wallet_executor;
   GRANT SELECT ON public.rinovyx_platform_wallet_accounts TO infinyx_rinovyx_wallet_executor;
   REVOKE ALL ON FUNCTION public.reject_rinovyx_buyer_order_account_link_mutation() FROM PUBLIC;
+  REVOKE ALL ON FUNCTION public.validate_rinovyx_buyer_wallet_journal_link() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.reject_rinovyx_platform_wallet_journal_mutation() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.validate_rinovyx_platform_wallet_journal_balance() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_post_platform_wallet_journal(uuid,text,text,text,bigint,text) FROM PUBLIC, infinyx_app;
 
   COMMENT ON TABLE public.rinovyx_buyer_order_account_links IS
     'Immutable ownership claim for public storefront orders, established only by the order-specific buyer confirmation bearer credential.';
+  COMMENT ON COLUMN public.rinovyx_buyer_wallet_ledger_entries.journal_batch_id IS
+    'Mandatory one-to-one link to the balanced platform-global accounting journal batch for this wallet movement.';
   COMMENT ON TABLE public.rinovyx_platform_wallet_journal_batches IS
     'Platform-global double-entry subledger for buyer fee-credit liabilities; separate from seller tenant accounting.';
   COMMENT ON FUNCTION public.rinovyx_post_platform_wallet_journal(uuid,text,text,text,bigint,text) IS
