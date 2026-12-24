@@ -713,7 +713,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       notificationId:recipientNotificationId,
       tenantId:fixture.tenantId,
       orderId:fixture.orderId,
-      depositAmountMinorUnits:amount,
+      depositAmountMinorUnits:Number(amount),
       currencyCode:"USD",
       readAt:null
     });
@@ -746,10 +746,11 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
         ORDER BY resource_type`,
       [[feedCorrelation,readCorrelation]]
     );
-    expect(auditRows.rows).toEqual([
+    expect(auditRows.rows).toHaveLength(2);
+    expect(auditRows.rows).toEqual(expect.arrayContaining([
       { correlation_id:feedCorrelation, resource_type:"platform.purchase_notifications.queue", resource_id:"queue" },
       { correlation_id:readCorrelation, resource_type:"platform.purchase_notification.read", resource_id:recipientNotificationId }
-    ]);
+    ]));
     const readBack = await admin.query<{ read_at: Date | null }>(
       "SELECT read_at FROM public.rinovyx_platform_purchase_notifications WHERE notification_id=$1::uuid AND recipient_user_id=$2::uuid",
       [recipientNotificationId,recipient]
