@@ -532,6 +532,138 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     return { tenantId, orderId, tokenHash, storeSlug, productId, attributionProofDigest, sellerUserId, linkId, visitorDigest };
   }
 
+  it("creates one platform purchase notification only after a committed authorized deposit verification", async () => {
+    const recipient = randomUUID();
+    const reviewer = randomUUID();
+    const provisioner = randomUUID();
+    const reviewerRole = `test_deposit_verifier_${randomUUID().replaceAll("-", "").slice(0, 10)}`;
+    await admin.query("INSERT INTO public.users (id) VALUES ($1::uuid),($2::uuid),($3::uuid)",
+      [recipient,reviewer,provisioner]);
+    await admin.query(
+      "INSERT INTO public.platform_staff_accounts (user_id,created_by_user_id) VALUES ($1::uuid,$3::uuid),($2::uuid,$3::uuid)",
+      [recipient,reviewer,provisioner]
+    );
+    await admin.query(
+      "INSERT INTO public.platform_staff_role_assignments (user_id,role_key,assigned_by_user_id) VALUES ($1::uuid,'platform_finance_viewer',$3::uuid)",
+      [recipient,provisioner]
+    );
+    await admin.query("INSERT INTO public.platform_roles (role_key,description) VALUES ($1,'Integration-only deposit verifier')",
+      [reviewerRole]);
+    await admin.query(
+      "INSERT INTO public.platform_role_permissions (role_key,permission_key) VALUES ($1,'platform.finance.payment.verify')",
+      [reviewerRole]
+    );
+    await admin.query(
+      "INSERT INTO public.platform_staff_role_assignments (user_id,role_key,assigned_by_user_id) VALUES ($1::uuid,$2,$3::uuid)",
+      [reviewer,reviewerRole,provisioner]
+    );
+
+    const fixture = await createEligibleFinancialOrder(0,false,true,"missing",false);
+    const declarationId = randomUUID();
+    const transferReference = `notification-test-${randomUUID().replaceAll("-", "").slice(0, 18)}`;
+    const destinationAccountRef = "rinovyx-test-account";
+    const snapshot = await admin.query<{ deposit_minor_units: string }>(
+      "SELECT deposit_minor_units::text FROM public.rinovyx_deposit_order_snapshots WHERE tenant_id=$1 AND order_id=$2::uuid",
+      [fixture.tenantId,fixture.orderId]
+    );
+    const amount = snapshot.rows[0]?.deposit_minor_units;
+    if (!amount) throw new Error("The notification fixture is missing its immutable deposit snapshot.");
+
+    const claim = await admin.connect();
+    try {
+      await claim.query("BEGIN");
+      await claim.query("SELECT set_config('app.tenant_id',$1,true)",[fixture.tenantId]);
+      await claim.query(
+        `INSERT INTO public.rinovyx_deposit_payment_declarations
+           (declaration_id,tenant_id,order_id,idempotency_key,amount_minor_units,
+            destination_account_ref,transfer_reference)
+         VALUES ($1::uuid,$2,$3::uuid,$4,$5::bigint,$6,$7)`,
+        [declarationId,fixture.tenantId,fixture.orderId,
+          `notification-declaration:${fixture.orderId}`,amount,destinationAccountRef,transferReference]
+      );
+      await claim.query(
+        `INSERT INTO public.rinovyx_deposit_ledger_events
+           (event_id,tenant_id,order_id,declaration_id,event_type,idempotency_key,
+            amount_minor_units,destination_account_ref,transfer_reference,actor_type,occurred_at)
+         VALUES ($1::uuid,$2,$3::uuid,$4::uuid,'payment_reported',$5,$6::bigint,$7,$8,'buyer',clock_timestamp())`,
+        [randomUUID(),fixture.tenantId,fixture.orderId,declarationId,
+          `notification-payment-reported:${fixture.orderId}`,amount,destinationAccountRef,transferReference]
+      );
+      await claim.query("COMMIT");
+    } catch (error) {
+      await claim.query("ROLLBACK");
+      throw error;
+    } finally {
+      claim.release();
+    }
+
+    const beforeVerification = await admin.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM public.rinovyx_platform_purchase_notifications WHERE tenant_id=$1 AND order_id=$2::uuid",
+      [fixture.tenantId,fixture.orderId]
+    );
+    expect(beforeVerification.rows[0]?.count).toBe("0");
+
+    const verify = await admin.connect();
+    let verificationResult: { kind?: string } | undefined;
+    try {
+      await verify.query("BEGIN");
+      await verify.query("SELECT set_config('app.user_id',$1,true)",[reviewer]);
+      const result = await verify.query<{ result: { kind?: string } }>(
+        "SELECT public.platform_verify_deposit_payment_declaration($1::uuid,$2::uuid) AS result",
+        [reviewer,declarationId]
+      );
+      verificationResult = result.rows[0]?.result;
+      await verify.query("COMMIT");
+    } catch (error) {
+      await verify.query("ROLLBACK");
+      throw error;
+    } finally {
+      verify.release();
+    }
+    expect(verificationResult?.kind).toBe("verified");
+
+    const replay = await admin.connect();
+    try {
+      await replay.query("BEGIN");
+      await replay.query("SELECT set_config('app.user_id',$1,true)",[reviewer]);
+      const result = await replay.query<{ result: { kind?: string } }>(
+        "SELECT public.platform_verify_deposit_payment_declaration($1::uuid,$2::uuid) AS result",
+        [reviewer,declarationId]
+      );
+      expect(result.rows[0]?.result.kind).toBe("already_verified");
+      await replay.query("COMMIT");
+    } catch (error) {
+      await replay.query("ROLLBACK");
+      throw error;
+    } finally {
+      replay.release();
+    }
+
+    const notifications = await admin.query<{
+      recipient_user_id: string;
+      deposit_amount_minor_units: string;
+      currency_code: string;
+      source_event_id: string;
+    }>(
+      `SELECT notification.recipient_user_id::text,notification.deposit_amount_minor_units::text,
+              notification.currency_code,notification.source_event_id::text
+         FROM public.rinovyx_platform_purchase_notifications notification
+        WHERE notification.tenant_id=$1 AND notification.order_id=$2::uuid`,
+      [fixture.tenantId,fixture.orderId]
+    );
+    expect(notifications.rows).toHaveLength(1);
+    expect(notifications.rows[0]).toMatchObject({
+      recipient_user_id:recipient,
+      deposit_amount_minor_units:amount,
+      currency_code:"USD"
+    });
+    const verifiedEvents = await admin.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM public.rinovyx_deposit_ledger_events WHERE tenant_id=$1 AND order_id=$2::uuid AND event_type='deposit_verified'",
+      [fixture.tenantId,fixture.orderId]
+    );
+    expect(verifiedEvents.rows[0]?.count).toBe("1");
+  },60_000);
+
   it("accepts an order-bound buyer card-transfer declaration once without treating it as bank verification", async () => {
     const { tenantId, orderId, tokenHash } = await createEligibleFinancialOrder(3, false, true);
     const idempotencyKey = `buyer-deposit-declaration:${randomUUID()}`;
