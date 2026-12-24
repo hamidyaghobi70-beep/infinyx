@@ -53,6 +53,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(200);
     expect(response.text.match(/https:\/\/staging\.rinovyx\.example\/marketplace/gu)).toHaveLength(3);
     expect(response.text).toContain('class="marketplace-invite"');
+    expect(response.text).toContain('id="store-reviews"');
+    expect(response.text).toContain('id="buyer-review-panel"');
+    expect(response.text).toContain('id="buyer-review-form"');
     expect(response.text).toContain("شاید چیزی که دنبالش بودی، توی یه فروشگاه دیگه منتظرته!");
     expect(response.text).toContain('aria-label="کشف فروشگاه‌ها و محصولات در بازارچه RINOVYX"');
     expect(response.text).not.toContain("https://rinovyx.ir/marketplace");
