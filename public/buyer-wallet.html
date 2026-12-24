@@ -58,6 +58,16 @@
       <button id="claim-submit" type="submit">اتصال امن سفارش</button>
     </form>
     <p class="status" id="claim-status" role="status" aria-live="polite"></p>
+    <section class="panel hidden" id="fee-quote-panel" aria-live="polite">
+      <h2>برآورد کارمزد این سفارش</h2>
+      <p class="muted">این برآورد فقط برای سفارش متصل‌شده به حساب شماست. تا تکمیل و تأیید نهایی فرایند پرداخت، هیچ اعتباری رزرو یا مصرف نمی‌شود و مبلغ قابل پرداخت تغییر نکرده است.</p>
+      <div class="history">
+        <article class="entry"><strong>کارمزد کل رینوویکس</strong><div class="value" id="fee-quote-gross">—</div></article>
+        <article class="entry"><strong>حداکثر اعتبار داخلی قابل استفاده</strong><div class="value positive" id="fee-quote-credit">—</div></article>
+        <article class="entry"><strong>باقی‌مانده کارمزد در صورت اعمال اعتبار</strong><div class="value" id="fee-quote-remaining">—</div></article>
+      </div>
+      <p class="status" id="fee-quote-status" role="status"></p>
+    </section>
   </section>
   <p class="status" id="page-status" role="status" aria-live="polite"></p>
   <div class="footer">RINOVYX · کیف پول اعتباری داخلی بازارگاه</div>
