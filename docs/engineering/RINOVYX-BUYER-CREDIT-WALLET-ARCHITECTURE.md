@@ -149,3 +149,14 @@ The current branch contains migrations 172–175 and the initial wallet runtime 
 Checkout reservations/capture/release are not yet wired to actual order checkout. The domain reducer and reservation schema are foundations, not proof of persistent checkout orchestration. End-to-end PostgreSQL tests, full buyer-facing offer/election UI, legal/accounting approval and independent security review remain release gates.
 
 No production migration, merge, deployment, bank connection, external payment integration, live payment or real wallet-credit grant has been performed.
+
+
+## 11. Absolute wallet isolation boundary
+
+The buyer credit wallet is a closed internal RINOVYX subledger. It has no banking or external payment connectivity, now or by implication in a later phase. Wallet code, database functions, API routes, background jobs and UI must not:
+- Connect to, call, authenticate with, or exchange credentials/tokens with a bank, payment gateway, PSP, external wallet, or payment aggregator.
+- Initiate or receive payment-provider webhooks, bank transfers, deposits, withdrawals, settlements, or cash-out operations.
+- Store card, bank-account, IBAN, payment-instrument, gateway-token, or external-wallet identifiers.
+- Represent internal credit as a payment transaction or as money received from a financial institution.
+
+The only permitted wallet operation is applying existing internal RINOVYX fee credit against an eligible RINOVYX platform fee. The wallet may write its own internal ledger and platform accounting journal. If any amount remains payable through an independently governed checkout process, that process is outside the wallet boundary; the wallet itself does not connect to or control it. No bank or payment integration is a dependency or release requirement for this wallet.
