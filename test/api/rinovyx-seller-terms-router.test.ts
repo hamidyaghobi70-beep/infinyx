@@ -1,10 +1,10 @@
 import express from "express";
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { createRinovyxSellerTermsRouter } from "../../src/api/rinovyx-seller-terms-router.js";
 import { createTestPrincipal } from "../security/test-principal.js";
-import { RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST } from "../../src/core/rinovyx-commission-terms.js";
+import { RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST, RINOVYX_COMMISSION_POLICY_V10_VERSION } from "../../src/core/rinovyx-commission-terms.js";
 
 const userId = "10000000-0000-4000-8000-000000000001";
 const tenantId = "seller-terms-tenant";
@@ -74,6 +74,74 @@ describe("RINOVYX gated seller deposit terms API", () => {
     expect(response.status).toBe(503);
     expect(response.body.error).toBe("seller_terms_acceptance_unavailable");
     expect(pool.connect).not.toHaveBeenCalled();
+  });
+
+  it("records an acceptance only with current contract, exact OTP proof and preserved identity timestamps", async () => {
+    const phone = "+989121234567";
+    const phoneKey = randomBytes(32);
+    const phoneFingerprint = createHmac("sha256", phoneKey).update(phone, "utf8").digest("hex");
+    const verifiedAt = "2026-12-24 09:59:45.123000+00";
+    const identityVerifiedAt = "2026-12-24 09:58:30.123456+00";
+    const identityRef = "10000000-0000-4000-8000-000000000088";
+    const otpEventId = "10000000-0000-4000-8000-000000000099";
+    const contractVersion = "rinovyx-approved-seller-terms-v1";
+    const contractSha256 = "a".repeat(64);
+    const snapshot = "approved seller contract ".repeat(80);
+    const acceptanceId = "10000000-0000-4000-8000-000000000077";
+    const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
+    const client = {
+      query: vi.fn(async (sql: string, values?: readonly unknown[]) => {
+        calls.push({ sql, values });
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{ membership_id: "membership-1", role: "owner", generation: 1, version: "1" }], rowCount: 1 };
+        }
+        if (sql.includes("rinovyx_store_deposit_terms_acceptances")) return { rows: [], rowCount: 0 };
+        if (sql.includes("FROM public.rinovyx_deposit_contract_versions")) {
+          return { rows: [{ contract_version: contractVersion, contract_snapshot: snapshot, contract_sha256: contractSha256 }], rowCount: 1 };
+        }
+        if (sql.includes("FROM public.rinovyx_commission_policy_versions")) {
+          return { rows: [{ terms_digest: RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST }], rowCount: 1 };
+        }
+        if (sql.includes("FROM public.rinovyx_store_commission_policy_acceptances")) {
+          return { rows: [{ acceptance_id: "10000000-0000-4000-8000-000000000066" }], rowCount: 1 };
+        }
+        if (sql.includes("FROM public.rinovyx_seller_identity_verifications")) {
+          return { rows: [{ verification_ref: identityRef, verified_at: identityVerifiedAt }], rowCount: 1 };
+        }
+        if (sql.includes("FROM public.rinovyx_phone_otp_challenges")) {
+          return { rows: [{ verified_at: verifiedAt, consumed_at: verifiedAt, phone_fingerprint: phoneFingerprint }], rowCount: 1 };
+        }
+        if (sql.includes("rinovyx_accept_store_deposit_terms")) {
+          return { rows: [{ acceptance_id: values?.[2] ?? acceptanceId }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
+          return { rows: [{ event_id: values?.[0] }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 0 };
+      }),
+      release: vi.fn()
+    };
+    const pool = { connect: vi.fn(async () => client), query: vi.fn() };
+    const secrets = { challengeHmacKey: randomBytes(32), phoneFingerprintHmacKey: phoneKey };
+    const app = await trustedApp(pool, secrets);
+    const response = await request(app).post("/seller/deposit-terms/accept")
+      .query({ tenantId })
+      .send({
+        contractVersion,
+        contractSha256,
+        commissionPolicyVersion: RINOVYX_COMMISSION_POLICY_V10_VERSION,
+        commissionTermsDigest: RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST,
+        otpEventId,
+        phoneE164: phone
+      });
+    expect(response.status).toBe(201);
+    expect(response.body.status).toBe("accepted");
+    const acceptCall = calls.find(call => call.sql.includes("rinovyx_accept_store_deposit_terms"));
+    expect(acceptCall?.values?.[11]).toBe(identityVerifiedAt);
+    expect(acceptCall?.values?.[12]).toBe(verifiedAt);
+    expect(JSON.stringify(acceptCall?.values)).not.toContain(phone);
+    expect(client.query).toHaveBeenCalledWith("COMMIT", undefined);
+    expect(client.release).toHaveBeenCalled();
   });
 
   it("rejects acceptance until an immutable contract version is published, even with OTP secrets", async () => {
