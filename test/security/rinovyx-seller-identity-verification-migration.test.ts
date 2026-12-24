@@ -29,6 +29,13 @@ describe("RINOVYX seller identity verification evidence migration 167", () => {
     expect(sql).toContain("membership.role IN ('owner','admin')");
   });
 
+  it("prevents identity verification evidence from being updated or deleted", () => {
+    const sql = sqlText();
+    expect(sql).toContain("rinovyx_seller_identity_verifications_immutable");
+    expect(sql).toContain("BEFORE UPDATE OR DELETE ON public.rinovyx_seller_identity_verifications");
+    expect(sql).toContain("Seller identity verification evidence is immutable");
+  });
+
   it("binds deposit acceptance to a reviewed identity record for the same seller and tenant", () => {
     const sql = sqlText();
     expect(sql).toContain("rinovyx_deposit_acceptance_identity_verification_fk");
