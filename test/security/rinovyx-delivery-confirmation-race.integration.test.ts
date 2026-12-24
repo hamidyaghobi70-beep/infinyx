@@ -509,6 +509,12 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
       [tenantId, orderId]
     );
 
+    const initialEligibility = await admin.query<{ eligible: boolean }>(
+      "SELECT public.rinovyx_get_public_order_review_eligibility($1::bytea) AS eligible",
+      [tokenHash]
+    );
+    expect(initialEligibility.rows[0]?.eligible).toBe(true);
+
     const idempotencyKey = `buyer-review:${randomUUID()}`;
     const submitted = await admin.query<{ result: { status: string; replayed: boolean; reviewId: string } }>(
       "SELECT public.rinovyx_submit_order_review($1::bytea,5,4,5,3,'تحویل و کیفیت مناسب بود', $2::text) AS result",
@@ -516,6 +522,11 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     );
     expect(submitted.rows[0]?.result.status).toBe("submitted");
     expect(submitted.rows[0]?.result.replayed).toBe(false);
+    const eligibilityAfterSubmission = await admin.query<{ eligible: boolean }>(
+      "SELECT public.rinovyx_get_public_order_review_eligibility($1::bytea) AS eligible",
+      [tokenHash]
+    );
+    expect(eligibilityAfterSubmission.rows[0]?.eligible).toBe(false);
 
     const replay = await admin.query<{ result: { status: string; replayed: boolean } }>(
       "SELECT public.rinovyx_submit_order_review($1::bytea,5,4,5,3,'تحویل و کیفیت مناسب بود', $2::text) AS result",
@@ -806,6 +817,11 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
       [randomUUID(), tenantId, orderId]
     );
 
+    const caseEligibility = await admin.query<{ eligible: boolean }>(
+      "SELECT public.rinovyx_get_public_order_review_eligibility($1::bytea) AS eligible",
+      [tokenHash]
+    );
+    expect(caseEligibility.rows[0]?.eligible).toBe(false);
     const rejected = await admin.query<{ result: { status: string } }>(
       "SELECT public.rinovyx_submit_order_review($1::bytea,5,5,5,5,NULL,$2::text) AS result",
       [tokenHash, `case-blocked-review:${randomUUID()}`]
@@ -839,6 +855,11 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
       [tenantId, orderId]
     );
+    const autoEligibility = await admin.query<{ eligible: boolean }>(
+      "SELECT public.rinovyx_get_public_order_review_eligibility($1::bytea) AS eligible",
+      [tokenHash]
+    );
+    expect(autoEligibility.rows[0]?.eligible).toBe(false);
     const rejected = await admin.query<{ result: { status: string } }>(
       "SELECT public.rinovyx_submit_order_review($1::bytea,5,5,5,5,NULL,$2::text) AS result",
       [tokenHash, `auto-review:${randomUUID()}`]
@@ -870,6 +891,12 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
       [tenantId, orderId]
     );
+
+    const concurrencyEligibility = await admin.query<{ eligible: boolean }>(
+      "SELECT public.rinovyx_get_public_order_review_eligibility($1::bytea) AS eligible",
+      [tokenHash]
+    );
+    expect(concurrencyEligibility.rows[0]?.eligible).toBe(true);
 
     const submissions = await Promise.all([
       admin.query<{ result: { status: string } }>(
