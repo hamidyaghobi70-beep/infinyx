@@ -194,6 +194,38 @@ describe("Private Alpha runtime configuration", () => {
     })).toThrow();
   });
 
+  it("accepts two independent dedicated phone OTP HMAC keys", () => {
+    expect(loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64: Buffer.alloc(32, 11).toString("base64"),
+      RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64: Buffer.alloc(32, 12).toString("base64")
+    })).toMatchObject({ RINOVYX_AUTHENTICATED_API_ENABLED: true });
+  });
+
+  it("requires both phone OTP keys and rejects malformed, undersized or reused keys", () => {
+    const challengeKey = Buffer.alloc(32, 11).toString("base64");
+    const fingerprintKey = Buffer.alloc(32, 12).toString("base64");
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64: challengeKey
+    })).toThrow();
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64: "invalid",
+      RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64: fingerprintKey
+    })).toThrow();
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64: challengeKey,
+      RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64: challengeKey
+    })).toThrow();
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64: Buffer.alloc(16, 11).toString("base64"),
+      RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64: fingerprintKey
+    })).toThrow();
+  });
+
   it("accepts a separate financial-worker login only for the same database and rejects the app identity", () => {
     const workerUrl = "postgres://rinovyx_finance_worker:worker-only-test@127.0.0.1:5432/rinovyx_test";
     expect(loadConfig({
