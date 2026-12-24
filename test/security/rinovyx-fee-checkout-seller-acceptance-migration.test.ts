@@ -49,6 +49,12 @@ describe("RINOVYX completed fee checkout seller-acceptance bridge", () => {
   });
 
   it("blocks seller cancellation while fee collection or legal refund handling is unresolved", () => {
+    const cancelStart = orderRouter.indexOf('if (action === "cancel")');
+    const orderLock = orderRouter.indexOf("FOR UPDATE", cancelStart);
+    const checkoutGate = orderRouter.indexOf("rinovyx_get_fee_checkout_order_gate", cancelStart);
+    expect(cancelStart).toBeGreaterThan(-1);
+    expect(orderLock).toBeGreaterThan(cancelStart);
+    expect(checkoutGate).toBeGreaterThan(orderLock);
     expect(orderRouter).toContain("fee_checkout_financial_review_required");
     expect(orderRouter).toContain("fee_checkout_refund_required");
     expect(orderRouter).toContain('error: "fee_checkout_refund_required"');
