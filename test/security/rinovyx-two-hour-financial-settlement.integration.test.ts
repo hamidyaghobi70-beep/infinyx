@@ -1000,6 +1000,12 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
 
     // Do not leak test-only finance staff into later global notification fixtures.
     await admin.query(
+      `UPDATE public.platform_staff_role_assignments
+          SET revoked_at=clock_timestamp(),revoked_by_user_id=$2::uuid
+        WHERE user_id = ANY($1::uuid[]) AND revoked_at IS NULL`,
+      [[financeUserId,financeReviewerUserId],financeCreatorId]
+    );
+    await admin.query(
       `UPDATE public.platform_staff_accounts
           SET status='disabled',status_changed_by_user_id=$2::uuid,
               status_changed_at=clock_timestamp(),updated_at=clock_timestamp()
