@@ -25,6 +25,8 @@ $preflight$;
 
 GRANT SELECT (order_id,buyer_user_id,tenant_id)
   ON public.rinovyx_buyer_order_account_links TO infinyx_rinovyx_wallet_executor;
+GRANT SELECT (order_id,tenant_id,status,cancelled_at,order_origin)
+  ON public.orders TO infinyx_rinovyx_wallet_executor;
 GRANT SELECT (tenant_id,order_id,deposit_minor_units,currency_code,currency_minor_unit_exponent)
   ON public.rinovyx_deposit_order_snapshots TO infinyx_rinovyx_wallet_executor;
 GRANT SELECT (tenant_id,order_id,event_type)
@@ -81,13 +83,25 @@ BEGIN
   END IF;
 
   SELECT EXISTS (
-    SELECT 1 FROM public.rinovyx_deposit_ledger_events event
+    SELECT event.event_type FROM public.rinovyx_deposit_ledger_events event
      WHERE event.tenant_id = order_tenant
        AND event.order_id = requested_order_id
        AND event.event_type = 'deposit_verified'
   ) INTO already_verified;
   IF already_verified THEN
     RETURN jsonb_build_object('kind','already_paid');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT order_row.order_id
+      FROM public.orders order_row
+     WHERE order_row.order_id = requested_order_id
+       AND order_row.tenant_id = order_tenant
+       AND order_row.order_origin = 'storefront'
+       AND order_row.status = 'draft'
+       AND order_row.cancelled_at IS NULL
+  ) THEN
+    RETURN jsonb_build_object('kind','not_found');
   END IF;
 
   SELECT status INTO wallet_row
