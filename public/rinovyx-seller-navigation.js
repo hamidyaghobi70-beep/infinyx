@@ -365,6 +365,102 @@
     if (save) save.disabled = true;
   };
 
+  const sellerReviewsSection = create("section", "seller-reviews");
+  sellerReviewsSection.id = "seller-reviews";
+  sellerReviewsSection.setAttribute("aria-labelledby", "seller-reviews-title");
+  const sellerReviewsHead = create("div", "section-head");
+  const sellerReviewsTitle = create("h2", "", "نظرها و اعتبار فروشگاه");
+  sellerReviewsTitle.id = "seller-reviews-title";
+  sellerReviewsHead.append(sellerReviewsTitle, create("span", "", "بازخورد خریداران تأییدشده"));
+  const sellerReviewsPanel = create("article", "panel");
+  sellerReviewsPanel.append(create("p", "panel-sub", "فقط سفارش‌هایی که خریدار دریافت کالا را صریحاً تأیید کرده باشد امکان ثبت نظر دارند؛ تأیید خودکار جای رضایت خریدار نیست."));
+  const sellerReviewsStatus = create("p", "form-status", "برای دیدن نظرها، ابتدا فروشگاهت را انتخاب کن.");
+  sellerReviewsStatus.id = "seller-reviews-status";
+  sellerReviewsStatus.setAttribute("role", "status");
+  const sellerReviewsList = create("div", "seller-reviews-list");
+  sellerReviewsList.id = "seller-reviews-list";
+  sellerReviewsPanel.append(sellerReviewsStatus, sellerReviewsList);
+  sellerReviewsSection.append(sellerReviewsHead, sellerReviewsPanel);
+  if (main && !document.getElementById("seller-reviews")) main.append(sellerReviewsSection);
+  const sellerReviewsLink = create("a");
+  sellerReviewsLink.href = "#seller-reviews";
+  sellerReviewsLink.append(create("span", "nav-icon", "★"), document.createTextNode("نظرهای مشتریان"));
+  nav.append(sellerReviewsLink);
+
+  async function loadSellerReviews(tenantId, generation) {
+    sellerReviewsList.replaceChildren();
+    setStatus(sellerReviewsStatus, "داریم نظرهای ثبت‌شده رو بارگذاری می‌کنیم…");
+    try {
+      const result = await settingsRequest("/store/reviews?tenantId=" + encodeURIComponent(tenantId));
+      if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
+      const reviews = Array.isArray(result.reviews) ? result.reviews : [];
+      if (!reviews.length) {
+        sellerReviewsList.append(create("div", "empty", "هنوز نظری برای سفارش‌های این فروشگاه ثبت نشده است."));
+        setStatus(sellerReviewsStatus, "نظرها پس از تأیید صریح دریافت کالا توسط خریدار نمایش داده می‌شن.");
+        return;
+      }
+      setStatus(sellerReviewsStatus, reviews.length + " نظر ثبت‌شده برای این فروشگاه.");
+      for (const review of reviews) {
+        const card = create("article", "panel");
+        const heading = create("h3", "", "خریدار تأییدشده");
+        const date = create("p", "panel-sub", review.submittedAt ? new Date(review.submittedAt).toLocaleString("fa-IR") : "");
+        const ratings = create("p", "panel-sub",
+          "کیفیت: " + review.productQuality + " از ۵ · تطابق توضیحات: " + review.descriptionAccuracy +
+          " از ۵ · ارتباط: " + review.sellerCommunication + " از ۵ · تحویل: " + review.deliveryExperience + " از ۵");
+        const text = create("p", "", typeof review.reviewText === "string" ? review.reviewText : "خریدار متنی ثبت نکرده است.");
+        card.append(heading, date, ratings, text);
+        if (typeof review.sellerResponse === "string" && review.sellerResponse.length) {
+          const responseLabel = create("p", "panel-sub", "پاسخ فروشگاه");
+          const responseText = create("p", "", review.sellerResponse);
+          card.append(responseLabel, responseText);
+        } else {
+          const form = create("form", "mvp-form");
+          const label = create("label", "", "پاسخ عمومی فروشگاه");
+          const input = create("textarea");
+          input.name = "responseText";
+          input.maxLength = 1200;
+          input.rows = 3;
+          input.required = true;
+          label.append(input);
+          const submit = create("button", "action-button", "ثبت پاسخ");
+          submit.type = "submit";
+          const status = create("p", "form-status");
+          status.setAttribute("role", "status");
+          form.append(label, submit, status);
+          form.addEventListener("submit", async event => {
+            event.preventDefault();
+            if (!hasWorkspaceCapability("canManageStoreSettings") && !hasWorkspaceCapability("canManageOrders")) {
+              setStatus(status, "دسترسی لازم برای پاسخ‌دادن به نظرها رو نداری.", "error");
+              return;
+            }
+            submit.disabled = true;
+            try {
+              await settingsRequest("/store/reviews/" + encodeURIComponent(review.reviewId) +
+                "/respond?tenantId=" + encodeURIComponent(tenantId), "POST", {
+                  responseText: input.value.trim(),
+                  idempotencyKey: "seller-review:" + crypto.randomUUID()
+                });
+              setStatus(status, "پاسخ فروشگاه ثبت شد.", "success");
+              await loadSellerReviews(tenantId, generation);
+            } catch (error) {
+              setStatus(status, error?.message === "review_response_already_used"
+                ? "برای این نظر قبلاً پاسخ ثبت شده است."
+                : "پاسخ ثبت نشد؛ دوباره تلاش کن.", "error");
+              submit.disabled = false;
+            }
+          });
+          card.append(form);
+        }
+        sellerReviewsList.append(card);
+      }
+    } catch (error) {
+      if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
+      setStatus(sellerReviewsStatus, error?.message === "session_required"
+        ? "برای دیدن نظرها وارد حساب فروشگاهت شو."
+        : "بارگذاری نظرها انجام نشد؛ دوباره تلاش کن.", "error");
+    }
+  }
+
   async function loadSellerSettings() {
     const tenantId = workspaceSelect?.value;
     const generation = ++settingsGeneration;
@@ -383,6 +479,7 @@
     }
 
     activeTenantId = tenantId;
+    void loadSellerReviews(tenantId, generation);
     depositTermsBody.textContent = "";
     setStatus(depositTermsStatus, "داریم شرایط رو می‌گیریم…");
     void settingsRequest(tenantPath("/commission/policy")).then(result => {
