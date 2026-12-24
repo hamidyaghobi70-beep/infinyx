@@ -23,10 +23,12 @@ BEGIN
 END;
 $preflight$;
 
-GRANT SELECT ON public.rinovyx_buyer_order_account_links,
-  public.rinovyx_deposit_order_snapshots,
-  public.rinovyx_deposit_ledger_events
-  TO infinyx_rinovyx_wallet_executor;
+GRANT SELECT (order_id,buyer_user_id,tenant_id)
+  ON public.rinovyx_buyer_order_account_links TO infinyx_rinovyx_wallet_executor;
+GRANT SELECT (tenant_id,order_id,deposit_minor_units,currency_code,currency_minor_unit_exponent)
+  ON public.rinovyx_deposit_order_snapshots TO infinyx_rinovyx_wallet_executor;
+GRANT SELECT (tenant_id,order_id,event_type)
+  ON public.rinovyx_deposit_ledger_events TO infinyx_rinovyx_wallet_executor;
 
 CREATE FUNCTION public.rinovyx_get_buyer_fee_checkout_quote(requested_order_id uuid)
 RETURNS jsonb
