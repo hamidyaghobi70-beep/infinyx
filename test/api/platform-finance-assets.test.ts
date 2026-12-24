@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { Script } from "node:vm";
 import { describe, expect, it } from "vitest";
 
 describe("RINOVYX platform finance manual deposit review UI", () => {
@@ -24,6 +25,14 @@ describe("RINOVYX platform finance manual deposit review UI", () => {
     expect(page).not.toContain("/payment-submissions");
     expect(page).not.toContain("loadQueue();");
     expect(page).not.toContain("صف درخواست‌های در انتظار بررسی");
+  });
+
+  it("keeps the inline finance and review moderation script syntactically valid", () => {
+    const script = page.match(/<script>([\\s\\S]*?)<\\/script>/u)?.[1];
+    expect(script).toBeTruthy();
+    expect(() => new Script(script ?? "")).not.toThrow();
+    expect(script).toContain("async function reviewApi");
+    expect(script).toContain("loadReviewModerationQueue();");
   });
 
   it("renders a permission-gated, append-only customer review moderation queue", () => {
