@@ -118,7 +118,7 @@ export function createPostgresRinovyxRinaSourceRegistry(input: {
               !row.approval_reference.trim() || row.approval_reference.length > 200 ||
               (row.secret_reference_name !== null &&
                 (typeof row.secret_reference_name !== "string" ||
-                 !/^[A-Z][A-Z0-9_]{2,159}$/u.test(row.secret_reference_name))) ||
+                 !/^RINOVYX_RINA_SECRET_[A-Z0-9_]{1,140}$/u.test(row.secret_reference_name))) ||
               !Number.isSafeInteger(row.max_results_per_request) ||
               row.max_results_per_request < 1 || row.max_results_per_request > 25 ||
               !Number.isSafeInteger(row.global_daily_request_limit) ||
