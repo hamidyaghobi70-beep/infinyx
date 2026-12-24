@@ -11,6 +11,8 @@ const environmentSchema = z.object({
   RINOVYX_AUTHENTICATED_API_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   DATABASE_URL: z.string().min(1).max(4096).optional(),
   RINOVYX_FINANCIAL_WORKER_DATABASE_URL: z.string().min(1).max(4096).optional(),
+  RINOVYX_RINA_PROSPECT_WORKER_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
+  RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL: z.string().min(1).max(4096).optional(),
   DATABASE_SSL: z.enum(["require", "disable"]).optional(),
   DATABASE_SSL_CA: z.string().min(1).max(64 * 1024).optional(),
   DATABASE_SSL_SERVERNAME: z.string().min(1).max(253).optional(),
@@ -61,6 +63,51 @@ const environmentSchema = z.object({
         });
       }
     }
+  }
+
+  if (config.RINOVYX_RINA_PROSPECT_WORKER_ENABLED) {
+    if (!config.RINOVYX_AUTHENTICATED_API_ENABLED || !config.DATABASE_URL ||
+        config.NODE_ENV === "production") {
+      context.addIssue({
+        code: "custom",
+        path: ["RINOVYX_RINA_PROSPECT_WORKER_ENABLED"],
+        message: "Rina prospect worker requires the non-production authenticated RINOVYX runtime."
+      });
+    }
+    if (!config.RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL) {
+      context.addIssue({
+        code: "custom",
+        path: ["RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL"],
+        message: "A dedicated Rina worker database login is required when the worker is enabled."
+      });
+    } else if (config.DATABASE_URL) {
+      try {
+        const appDatabase = new URL(config.DATABASE_URL);
+        const workerDatabase = new URL(config.RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL);
+        if (!["postgres:", "postgresql:"].includes(workerDatabase.protocol) ||
+            !workerDatabase.hostname || !workerDatabase.password ||
+            workerDatabase.hostname !== appDatabase.hostname ||
+            workerDatabase.port !== appDatabase.port ||
+            workerDatabase.pathname !== appDatabase.pathname ||
+            workerDatabase.username !== "rinovyx_rina_worker" ||
+            workerDatabase.username === appDatabase.username ||
+            [...workerDatabase.searchParams.keys()].some(key => key.toLowerCase().startsWith("ssl"))) {
+          throw new Error("Invalid dedicated Rina worker database identity.");
+        }
+      } catch {
+        context.addIssue({
+          code: "custom",
+          path: ["RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL"],
+          message: "Rina worker URL must target the same PostgreSQL database using the dedicated rinovyx_rina_worker login and must not override TLS options."
+        });
+      }
+    }
+  } else if (config.RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL) {
+    context.addIssue({
+      code: "custom",
+      path: ["RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL"],
+      message: "A Rina worker database URL cannot be configured while the worker is disabled."
+    });
   }
 
   // Production remains loopback-only. Private Staging has its own explicit
