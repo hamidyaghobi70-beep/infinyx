@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import type { Pool, PoolClient } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
@@ -55,6 +56,42 @@ export function createRinovyxBuyerWalletRouter(pool: Pool): Router {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
+
+  router.post("/buyer/orders/:orderId/claim", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Pragma", "no-cache");
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) {
+      response.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    const orderId = request.params.orderId;
+    const token = request.body && typeof request.body === "object"
+      ? (request.body as Record<string, unknown>).deliveryConfirmationToken
+      : undefined;
+    if (typeof orderId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(orderId) ||
+        typeof token !== "string" || !/^[a-f0-9]{64}$/u.test(token)) {
+      response.status(400).json({ error: "invalid_order_claim" });
+      return;
+    }
+    const tokenHash = createHash("sha256").update(token, "utf8").digest();
+    void withBuyerContext(pool, principal.userId, async client => {
+      const result = await client.query<{ result: { kind?: string } | null }>(
+        "SELECT public.rinovyx_claim_public_order_for_buyer($1::uuid, $2::bytea) AS result",
+        [orderId, tokenHash]
+      );
+      return result.rows[0]?.result;
+    }).then(result => {
+      if (result?.kind === "claimed" || result?.kind === "already_claimed") {
+        response.status(200).json({ kind: result.kind });
+      } else if (result?.kind === "not_found_or_expired") {
+        response.status(404).json({ error: "order_claim_not_found_or_expired" });
+      } else {
+        fail(response);
+      }
+    }).catch(() => fail(response));
+  });
 
   router.get("/buyer/wallet", (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
