@@ -24,6 +24,8 @@ const marketplaceLogo = await readFile(new URL("../public/assets/rinovyx-officia
 const marketplaceJs = await readFile(new URL("../public/marketplace.js", import.meta.url), "utf8");
 const buyerWalletHtml = await readFile(new URL("../public/buyer-wallet.html", import.meta.url), "utf8");
 const buyerWalletJs = await readFile(new URL("../public/buyer-wallet.js", import.meta.url), "utf8");
+const buyerSavedItemsHtml = await readFile(new URL("../public/buyer-saved-items.html", import.meta.url), "utf8");
+const buyerSavedItemsJs = await readFile(new URL("../public/buyer-saved-items.js", import.meta.url), "utf8");
 const server = createServer((request, response) => {
   const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
   if (pathname === "/companion.js") {
@@ -46,6 +48,11 @@ const server = createServer((request, response) => {
     response.end(marketplaceLogo);
     return;
   }
+  if (pathname === "/buyer-saved-items.js") {
+    response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(buyerSavedItemsJs);
+    return;
+  }
   if (pathname === "/buyer-wallet.js") {
     response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
     response.end(buyerWalletJs);
@@ -61,8 +68,14 @@ const server = createServer((request, response) => {
     response.end(sellerNavigationJs);
     return;
   }
-  const content = pathname === "/buyer/wallet" ? buyerWalletHtml : pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : pathname === "/marketplace" ? marketplaceHtml : html;
+  const content = pathname === "/buyer/saved-items" ? buyerSavedItemsHtml : pathname === "/buyer/wallet" ? buyerWalletHtml : pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : pathname === "/marketplace" ? marketplaceHtml : html;
   const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" };
+  if (pathname === "/buyer/saved-items") {
+    headers["referrer-policy"] = "no-referrer";
+    headers["x-content-type-options"] = "nosniff";
+    headers["x-frame-options"] = "DENY";
+    headers["content-security-policy"] = "default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'";
+  }
   if (pathname === "/companion") {
     headers["referrer-policy"] = "no-referrer";
     headers["x-content-type-options"] = "nosniff";
@@ -1333,6 +1346,12 @@ try {
     const catalogueRequests = [];
     const buyerRequests = [];
     const productId = "00000000-0000-4000-8000-000000000002";
+    await page.route("**/auth/session", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ authenticated: true, csrfToken: "browser-test-csrf" }) }));
+    await page.route("**/api/buyer/saved-items/products/*", async route => {
+      const request = route.request();
+      buyerRequests.push({ method: request.method(), headers: request.headers(), url: request.url() });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ kind: "saved" }) });
+    });
     await page.route("**/api/public/marketplace/config", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ baseDomain: "rinovyx.test" }) }));
     await page.route("**/api/public/marketplace/catalogue**", async route => {
       catalogueRequests.push({ url: route.request().url(), headers: route.request().headers() });
@@ -1368,6 +1387,14 @@ try {
     assert.equal(await page.locator("#marketplace-products").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length), 1,
       "mobile marketplace must keep one product per feed row");
     assert.equal(catalogueRequests.length, 1);
+    const saveButton = page.locator("#marketplace-products .product").first().locator("button.save-product");
+    await saveButton.click();
+    await page.getByRole("button", { name: "ذخیره شد ✓" }).waitFor();
+    assert.equal(buyerRequests.length, 1);
+    assert.equal(buyerRequests[0].method, "POST");
+    assert.equal(buyerRequests[0].headers["x-infinyx-csrf"], "browser-test-csrf");
+    assert.ok(buyerRequests[0].url.endsWith("/" + productId));
+
     assert.equal(await page.locator("#marketplace-products .product").first().locator("a.more").getAttribute("href"),
       "https://atelier.rinovyx.test/products/" + productId, "product discovery must use the configured marketplace domain");
     assert.equal(await page.locator("#marketplace-shops .shop").first().getAttribute("href"),
@@ -1516,6 +1543,55 @@ try {
     assert.equal(await page.evaluate(() => localStorage.length), 0);
     assert.equal(await page.evaluate(() => sessionStorage.length), 0);
     await test.context.close();
+  }
+
+  // Buyer saved items: cross-seller references render safely and removal is authenticated and CSRF-protected.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    const productId = "00000000-0000-4000-8000-000000000099";
+    const tenantId = "store_alpha";
+    const mutations = [];
+    let listCalls = 0;
+    await page.route("**/auth/session", route => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ authenticated: true, csrfToken: "browser-test-csrf" })
+    }));
+    await page.route("**/api/public/marketplace/config", route => route.fulfill({
+      status: 200, contentType: "application/json", body: JSON.stringify({ baseDomain: "rinovyx.test" })
+    }));
+    await page.route("**/api/buyer/saved-items", route => {
+      listCalls++;
+      return route.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify({
+          products: listCalls === 1 ? [{
+            productId, tenantId, name: "<img src=x onerror=alert(1)>",
+            description: "محصول ذخیره‌شده", priceMinorUnits: "12345",
+            currencyCode: "IRR", currencyMinorUnitExponent: 0,
+            storeSlug: "atelier", storeName: "کارگاه آتلیه"
+          }] : [],
+          sellers: [{ tenantId, storeSlug: "atelier", storeName: "کارگاه آتلیه" }],
+          limit: 50
+        })
+      });
+    });
+    await page.route("**/api/buyer/saved-items/products/*", async route => {
+      mutations.push({ method: route.request().method(), headers: route.request().headers() });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ kind: "removed" }) });
+    });
+    await page.goto(origin + "/buyer/saved-items");
+    await page.getByRole("heading", { name: "علاقه‌مندی‌های من 💜" }).waitFor();
+    await page.getByText("<img src=x onerror=alert(1)>", { exact: true }).waitFor();
+    assert.equal(await page.locator("#saved-products img").count(), 0, "saved product text must never be interpreted as HTML");
+    assert.equal(await page.locator("#saved-products .open").getAttribute("href"),
+      "https://atelier.rinovyx.test/products/" + productId);
+    await page.getByRole("button", { name: "حذف از علاقه‌مندی‌ها" }).click();
+    await page.getByText("هنوز محصولی ذخیره نکرده‌ای.", { exact: false }).waitFor();
+    assert.equal(mutations.length, 1);
+    assert.equal(mutations[0].method, "DELETE");
+    assert.equal(mutations[0].headers["x-infinyx-csrf"], "browser-test-csrf");
+    await context.close();
   }
 
   console.log("RINOVYX browser E2E passed: marketplace catalogue, buyer wallet and secure order claim, public storefront profile editing, Rina-only marketing conversation, companion chat, CSRF, safe text rendering, mobile layout, seller workspace, buyer-deposit checkout disclosures, platform finance controls, MFA step-up, permission-denied and responsive RTL states.");
