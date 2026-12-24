@@ -93,9 +93,16 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
             ORDER BY verified_at DESC LIMIT 1`,
           [tenantId,principal.userId]
         );
+        const depositAcceptance = await transaction.query<{ accepted_at: Date | string }>(
+          `SELECT accepted_at FROM public.rinovyx_store_deposit_terms_acceptances
+            WHERE tenant_id=$1 AND accepted_by_user_id=$2::uuid
+              AND contract_version=$3 AND accepted_rate_policy_version=$4`,
+          [tenantId,principal.userId,contracts[0].contract_version,RINOVYX_COMMISSION_POLICY_V10_VERSION]
+        );
         return {
           contract: contracts[0], policy: policy[0] ?? null,
-          acceptedAt: accepted[0]?.accepted_at ?? null,
+          commissionAcceptedAt: accepted[0]?.accepted_at ?? null,
+          depositAcceptedAt: depositAcceptance[0]?.accepted_at ?? null,
           identityVerified: identity.length > 0
         };
       }
