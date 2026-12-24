@@ -4,6 +4,10 @@ import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
+const BUYER_CATEGORY_CODES = new Set([
+  "apparel_bags_shoes", "jewelry_accessories", "home_kitchen_decor", "handicrafts_art",
+  "beauty_personal_care", "food_grocery", "toys_children", "books_stationery"
+]);
 
 function fail(response: Response): void {
   response.status(503).json({ error: "buyer_saved_items_unavailable" });
@@ -178,6 +182,117 @@ export function createRinovyxBuyerEngagementRouter(pool: Pool): Router {
       pool, userId,
       "SELECT public.rinovyx_unsave_buyer_seller($1::text) AS result",
       [tenantId]
+    ).then(result => {
+      if (result?.kind === "removed" || result?.kind === "not_saved") response.status(200).json(result);
+      else fail(response);
+    }).catch(() => fail(response));
+  });
+
+  router.get("/buyer/preferences", (request: Request, response: Response): void => {
+    const userId = buyer(response, request);
+    if (!userId) return;
+    void callJson<{ personalizationEnabled?: boolean; interestCategories?: unknown }>(
+      pool, userId,
+      "SELECT public.rinovyx_get_buyer_growth_preferences() AS result"
+    ).then(result => {
+      if (!result || typeof result.personalizationEnabled !== "boolean" ||
+          !Array.isArray(result.interestCategories)) {
+        fail(response);
+        return;
+      }
+      response.status(200).json(result);
+    }).catch(() => fail(response));
+  });
+
+  router.put("/buyer/preferences", (request: Request, response: Response): void => {
+    const userId = buyer(response, request);
+    if (!userId) return;
+    const body = request.body as Record<string, unknown> | null;
+    const categories = body?.interestCategories;
+    if (!body || typeof body.personalizationEnabled !== "boolean" ||
+        !Array.isArray(categories) || categories.length > 8 ||
+        categories.some(value => typeof value !== "string" || !BUYER_CATEGORY_CODES.has(value)) ||
+        new Set(categories).size !== categories.length) {
+      response.status(400).json({ error: "invalid_buyer_preferences" });
+      return;
+    }
+    void callJson<{ personalizationEnabled?: boolean; interestCategories?: unknown }>(
+      pool, userId,
+      "SELECT public.rinovyx_set_buyer_growth_preferences($1::boolean,$2::text[]) AS result",
+      [body.personalizationEnabled, categories]
+    ).then(result => {
+      if (!result || typeof result.personalizationEnabled !== "boolean" ||
+          !Array.isArray(result.interestCategories)) {
+        fail(response);
+        return;
+      }
+      response.status(200).json(result);
+    }).catch(() => fail(response));
+  });
+
+  router.get("/buyer/saved-searches", (request: Request, response: Response): void => {
+    const userId = buyer(response, request);
+    if (!userId) return;
+    const raw = request.query.limit;
+    const limit = raw === undefined ? 50 : Number(raw);
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
+      response.status(400).json({ error: "invalid_saved_search_limit" });
+      return;
+    }
+    void callJson<unknown>(
+      pool, userId,
+      "SELECT public.rinovyx_list_buyer_saved_searches($1::integer) AS result",
+      [limit]
+    ).then(result => {
+      if (!Array.isArray(result)) {
+        fail(response);
+        return;
+      }
+      response.status(200).json({ searches: result, limit });
+    }).catch(() => fail(response));
+  });
+
+  router.post("/buyer/saved-searches", (request: Request, response: Response): void => {
+    const userId = buyer(response, request);
+    if (!userId) return;
+    const body = request.body as Record<string, unknown> | null;
+    const query = typeof body?.query === "string" ? body.query.trim() : "";
+    const categoryCode = body?.categoryCode === undefined || body?.categoryCode === null
+      ? null
+      : body.categoryCode;
+    if (query.length < 2 || query.length > 120 || CONTROL.test(query) ||
+        (categoryCode !== null &&
+          (typeof categoryCode !== "string" || !BUYER_CATEGORY_CODES.has(categoryCode)))) {
+      response.status(400).json({ error: "invalid_saved_search" });
+      return;
+    }
+    void callJson<{ kind?: string; searchId?: string }>(
+      pool, userId,
+      "SELECT public.rinovyx_save_buyer_search($1::text,$2::text) AS result",
+      [query, categoryCode]
+    ).then(result => {
+      if (result?.kind === "saved" || result?.kind === "already_saved") {
+        response.status(200).json(result);
+      } else if (result?.kind === "limit_reached") {
+        response.status(409).json({ error: "saved_search_limit_reached" });
+      } else {
+        fail(response);
+      }
+    }).catch(() => fail(response));
+  });
+
+  router.delete("/buyer/saved-searches/:searchId", (request: Request, response: Response): void => {
+    const userId = buyer(response, request);
+    if (!userId) return;
+    const searchId = parseProductId(request.params.searchId);
+    if (!searchId) {
+      response.status(400).json({ error: "invalid_saved_search_id" });
+      return;
+    }
+    void callJson<{ kind?: string }>(
+      pool, userId,
+      "SELECT public.rinovyx_delete_buyer_saved_search($1::uuid) AS result",
+      [searchId]
     ).then(result => {
       if (result?.kind === "removed" || result?.kind === "not_saved") response.status(200).json(result);
       else fail(response);
