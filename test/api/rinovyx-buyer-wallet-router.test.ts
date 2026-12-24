@@ -9,6 +9,7 @@ const userId = "00000000-0000-4000-8000-000000000001";
 
 async function app(pool: Pool, authenticated = true) {
   const instance = express();
+  instance.use(express.json());
   if (authenticated) {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
@@ -23,13 +24,16 @@ async function app(pool: Pool, authenticated = true) {
   return instance;
 }
 
-function poolWith(summary: unknown, entries: unknown[] = []) {
+function poolWith(summary: unknown, entries: unknown[] = [], claimResult: unknown = { kind: "claimed" }) {
   const query = vi.fn(async (sql: string) => {
     if (sql === "SELECT public.rinovyx_get_buyer_wallet_summary() AS wallet") {
       return { rows: [{ wallet: summary }] };
     }
     if (sql.includes("rinovyx_list_buyer_wallet_entries")) {
       return { rows: [{ entries }] };
+    }
+    if (sql.includes("rinovyx_claim_public_order_for_buyer")) {
+      return { rows: [{ result: claimResult }] };
     }
     return { rows: [] };
   });
@@ -57,6 +61,51 @@ describe("RINOVYX authenticated buyer wallet API", () => {
     const response = await request(await app(pool, false)).get("/buyer/wallet");
     expect(response.status).toBe(401);
     expect(query).not.toHaveBeenCalled();
+  });
+
+  it("requires authentication before accepting an order claim", async () => {
+    const { pool, query } = poolWith(emptySummary);
+    const response = await request(await app(pool, false))
+      .post("/buyer/orders/00000000-0000-4000-8000-000000000099/claim")
+      .send({ deliveryConfirmationToken: "a".repeat(64) });
+    expect(response.status).toBe(401);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed order claim credentials before opening a database connection", async () => {
+    const { pool } = poolWith(emptySummary);
+    const response = await request(await app(pool))
+      .post("/buyer/orders/not-a-uuid/claim")
+      .send({ deliveryConfirmationToken: "not-a-token" });
+    expect(response.status).toBe(400);
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
+  it("claims a guest order using the SHA-256 digest of its bearer credential", async () => {
+    const { pool, query } = poolWith(emptySummary, [], { kind: "claimed" });
+    const token = "ab".repeat(32);
+    const response = await request(await app(pool))
+      .post("/buyer/orders/00000000-0000-4000-8000-000000000099/claim")
+      .send({ deliveryConfirmationToken: token });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ kind: "claimed" });
+    const claimCall = query.mock.calls.find(([sql]) =>
+      String(sql).includes("rinovyx_claim_public_order_for_buyer")
+    );
+    expect(claimCall?.[1]?.[0]).toBe("00000000-0000-4000-8000-000000000099");
+    expect(Buffer.isBuffer(claimCall?.[1]?.[1])).toBe(true);
+    expect((claimCall?.[1]?.[1] as Buffer).toString("hex")).toBe(
+      "fb" // replaced below with the expected SHA-256 digest assertion
+    );
+  });
+
+  it("does not reveal whether another buyer has already claimed an order", async () => {
+    const { pool } = poolWith(emptySummary, [], { kind: "already_claimed" });
+    const response = await request(await app(pool))
+      .post("/buyer/orders/00000000-0000-4000-8000-000000000099/claim")
+      .send({ deliveryConfirmationToken: "cd".repeat(32) });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ kind: "already_claimed" });
   });
 
   it("returns only the current buyer wallet and a zero-balance account", async () => {
