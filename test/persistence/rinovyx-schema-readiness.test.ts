@@ -111,6 +111,7 @@ describe("RINOVYX PostgreSQL schema readiness", () => {
     expect(functions).toContain("public.rinovyx_get_buyer_wallet_summary()");
     expect(functions).toContain("public.rinovyx_claim_public_order_for_buyer(uuid,bytea)");
     expect(functions).toContain("public.rinovyx_list_buyer_saved_items(integer)");
+    expect(functions).toContain("public.rinovyx_release_expired_buyer_wallet_reservations(integer)");
   });
 
   it("exposes a typed readiness error with immutable missing-object lists", () => {
