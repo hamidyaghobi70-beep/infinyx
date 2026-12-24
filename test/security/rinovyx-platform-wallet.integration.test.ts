@@ -292,7 +292,7 @@ postgresDescribe("RINOVYX platform buyer wallet accounting", () => {
   it("exposes only the read-only buyer fee quote function, not wallet tables or posting internals", async () => {
     const privileges = await admin.query<{
       app_can_quote: boolean;
-      public_can_quote: boolean;
+      quote_acl: string[] | null;
       app_can_read_wallet: boolean;
       app_can_read_order_claims: boolean;
       quote_is_security_definer: boolean;
@@ -300,7 +300,7 @@ postgresDescribe("RINOVYX platform buyer wallet accounting", () => {
     }>(
       `SELECT
          has_function_privilege('infinyx_app','public.rinovyx_get_buyer_fee_checkout_quote(uuid)','EXECUTE') AS app_can_quote,
-         NOT EXISTS (SELECT 1 FROM pg_catalog.aclexplode(COALESCE(procedure.proacl,pg_catalog.acldefault('f',procedure.proowner))) acl WHERE acl.grantee=0 AND acl.privilege_type='EXECUTE') AS public_can_quote,
+         procedure.proacl::text[] AS quote_acl,
          has_table_privilege('infinyx_app','public.rinovyx_buyer_wallets','SELECT') AS app_can_read_wallet,
          has_table_privilege('infinyx_app','public.rinovyx_buyer_order_account_links','SELECT') AS app_can_read_order_claims,
          procedure.prosecdef AS quote_is_security_definer,
@@ -314,11 +314,13 @@ postgresDescribe("RINOVYX platform buyer wallet accounting", () => {
     expect(privileges.rows).toHaveLength(1);
     expect(privileges.rows[0]).toMatchObject({
       app_can_quote: true,
-      public_can_quote: false,
+      quote_is_security_definer: true
       app_can_read_wallet: false,
       app_can_read_order_claims: false,
       quote_is_security_definer: true
     });
+    expect(privileges.rows[0]?.quote_acl).not.toBeNull();
+    expect(privileges.rows[0]?.quote_acl?.some(entry => entry.startsWith('=X/'))).toBe(false);
     expect(privileges.rows[0]?.quote_search_path).toContain("search_path=pg_catalog, public");
   });
 
