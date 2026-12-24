@@ -84,7 +84,14 @@ async function markNotificationRead(id,button){
     const payload=await response.json().catch(()=>({}));
     if(response.status===401){if(payload.error==="finance_session_required"){location.assign("/finance/login");return}location.assign("/auth/login");return}
     if(!response.ok){const error=new Error(typeof payload.error==="string"?payload.error:"request_failed");error.status=response.status;throw error}
-    await async function reviewApi(path,method="GET",body){
+    await loadNotifications();
+  }catch(error){
+    status("notification-status",error.message==="session_required"?"نشست معتبر نیست؛ دوباره وارد شوید.":error.status===404?"این اعلان برای حساب فعلی در دسترس نیست.":"ثبت وضعیت خوانده‌شدن انجام نشد.","error");
+    button.disabled=false;
+  }finally{busy=false}
+}
+
+async function reviewApi(path,method="GET",body){
   const headers={Accept:"application/json"};
   if(method!=="GET"){
     if(!csrfToken){
@@ -153,11 +160,7 @@ async function loadReviewModerationQueue(){
 }
 $("refresh-review-queue").addEventListener("click",loadReviewModerationQueue);
 loadNotifications();
-  }catch(error){
-    status("notification-status",error.message==="session_required"?"نشست معتبر نیست؛ دوباره وارد شوید.":error.status===404?"این اعلان برای حساب فعلی در دسترس نیست.":"ثبت وضعیت خوانده‌شدن انجام نشد.","error");
-    button.disabled=false;
-  }finally{busy=false}
-}
+loadReviewModerationQueue();
 
 function fact(label,value){const n=el("div","fact");n.append(el("small","",label),el("b","",value));return n}
 let selectedDepositId=null,depositQueue=[],depositBusy=false,depositCanVerify=false,depositCanReject=false;
