@@ -317,7 +317,7 @@ BEGIN
   result := COALESCE((
     SELECT jsonb_agg(to_jsonb(queue_row) ORDER BY queue_row.declared_at,queue_row.declaration_id)
       FROM (
-        SELECT declaration_id,checkout_id,order_id,buyer_user_id,attempt_number,
+        SELECT declaration_id,checkout_id,tenant_id,order_id,buyer_user_id,attempt_number,
                amount_minor_units::text AS amount_minor_units,currency_code,
                transfer_reference,status,declared_at
           FROM public.rinovyx_buyer_fee_cash_declarations
