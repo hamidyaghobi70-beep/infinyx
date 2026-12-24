@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { createPlatformSellerIdentityRouter } from "../../src/api/platform-seller-identity-router.js";
 import { createAuthenticatedPrincipalResolver } from "../../src/core/authenticated-principal.js";
-import { createOidcJwksPrincipalVerifier } from "../../src/core/oidc-jwks-verifier.js";
 
 const actor = "10000000-0000-4000-8000-000000000001";
 const seller = "10000000-0000-4000-8000-000000000002";
@@ -29,14 +28,14 @@ function principal(mfa: boolean) {
     issuer: "https://issuer.example.test",
     subject: "platform-reviewer",
     audience: ["rinovyx-api"],
-    expiresAt: 1893456000
+    expiresAt: 1893456000,
+    ...(mfa ? { mfaAssurance: {
+      authTime: Math.floor(new Date("2026-12-24T09:59:00.000Z").getTime() / 1000),
+      acr: "urn:rinovyx:mfa",
+      amr: ["otp"]
+    } } : {})
   } as any;
-  const value = resolver(identity);
-  return mfa ? Object.freeze({ ...value, mfaAssurance: {
-    authTime: Math.floor(new Date("2026-12-24T09:59:00.000Z").getTime() / 1000),
-    acr: "urn:rinovyx:mfa",
-    amr: ["otp"]
-  } }) : value;
+  return resolver(identity);
 }
 
 describe("platform seller identity verification route", () => {
