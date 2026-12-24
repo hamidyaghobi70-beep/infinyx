@@ -1358,7 +1358,7 @@ try {
       saveRequests.push({ method: request.method(), headers: request.headers(), url: request.url() });
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ kind: "saved" }) });
     });
-    await page.route("**/api/public/marketplace/config**", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ baseDomain: "rinovyx.test" }) }));
+    await page.route(/\/api\/public\/marketplace\/config(?:\?.*)?$/, route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ baseDomain: "rinovyx.test" }) }));
     await page.route("**/api/public/marketplace/catalogue**", async route => {
       catalogueRequests.push({ url: route.request().url(), headers: route.request().headers() });
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
@@ -1455,7 +1455,7 @@ try {
       categoryCode: "handicrafts_art", priceMinorUnits: "1000",
       currencyCode: "EUR", currencyMinorUnitExponent: 2
     });
-    await page.route("**/api/public/marketplace/config**", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ baseDomain: "rinovyx.test" }) }));
+    await page.route(/\/api\/public\/marketplace\/config(?:\?.*)?$/, route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ baseDomain: "rinovyx.test" }) }));
     await page.route("**/api/public/marketplace/catalogue**", async route => {
       const url = new URL(route.request().url());
       const offset = Number(url.searchParams.get("offset") ?? "0");
@@ -1571,7 +1571,7 @@ try {
       status: 200, contentType: "application/json",
       body: JSON.stringify({ authenticated: true, csrfToken: "browser-test-csrf" })
     }));
-    await page.route("**/api/public/marketplace/config**", route => route.fulfill({
+    await page.route(/\/api\/public\/marketplace\/config(?:\?.*)?$/, route => route.fulfill({
       status: 200, contentType: "application/json", body: JSON.stringify({ baseDomain: "rinovyx.test" })
     }));
     await page.route("**/api/buyer/saved-items", route => {
