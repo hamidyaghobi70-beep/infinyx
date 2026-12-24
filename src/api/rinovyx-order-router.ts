@@ -782,6 +782,11 @@ export function createRinovyxOrderRouter(
             }
           }
           if (action === "cancel") {
+            // Serialize cancellation against fee-checkout creation/capture.
+            await tx.query(
+              "SELECT order_id FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE",
+              [tenantId, orderId]
+            );
             const feeCheckoutGate = await tx.query<{
               result: { kind?: string; state?: string } | null;
             }>(
