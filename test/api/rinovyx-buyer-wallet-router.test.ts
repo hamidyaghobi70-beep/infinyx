@@ -25,13 +25,16 @@ async function app(pool: Pool, authenticated = true) {
   return instance;
 }
 
-function poolWith(summary: unknown, entries: unknown[] = [], claimResult: unknown = { kind: "claimed" }) {
+function poolWith(summary: unknown, entries: unknown[] = [], claimResult: unknown = { kind: "claimed" }, offers: unknown[] = []) {
   const query = vi.fn(async (sql: string, _params?: readonly unknown[]) => {
     if (sql === "SELECT public.rinovyx_get_buyer_wallet_summary() AS wallet") {
       return { rows: [{ wallet: summary }] };
     }
     if (sql.includes("rinovyx_list_buyer_wallet_entries")) {
       return { rows: [{ entries }] };
+    }
+    if (sql === "SELECT public.rinovyx_list_buyer_wallet_credit_offers() AS offers") {
+      return { rows: [{ offers }] };
     }
     if (sql.includes("rinovyx_claim_public_order_for_buyer")) {
       return { rows: [{ result: claimResult }] };
@@ -147,6 +150,30 @@ describe("RINOVYX authenticated buyer wallet API", () => {
     const response = await request(await app(pool)).get("/buyer/wallet");
     expect(response.status).toBe(503);
     expect(response.body).toEqual({ error: "buyer_wallet_unavailable" });
+  });
+
+  it("returns only approved credit offers belonging to the authenticated buyer", async () => {
+    const offers = [{
+      approvalId: "00000000-0000-4000-8000-000000000101",
+      orderId: "00000000-0000-4000-8000-000000000102",
+      amountMinorUnits: "70000", currencyCode: "IRR",
+      policyVersion: "buyer-fee-credit-v1", approvedAt: "2026-12-24T10:00:00.000Z"
+    }];
+    const { pool, query } = poolWith(emptySummary, [], { kind: "claimed" }, offers);
+    const response = await request(await app(pool)).get("/buyer/wallet/credit-offers");
+    expect(response.status).toBe(200);
+    expect(response.body.offers).toEqual(offers);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(query).toHaveBeenCalledWith(
+      "SELECT set_config('app.user_id', $1, true)", [userId]
+    );
+  });
+
+  it("requires authentication before reading wallet credit offers", async () => {
+    const { pool, query } = poolWith(emptySummary);
+    const response = await request(await app(pool, false)).get("/buyer/wallet/credit-offers");
+    expect(response.status).toBe(401);
+    expect(query).not.toHaveBeenCalled();
   });
 
   it("validates history limits before opening a database connection", async () => {
