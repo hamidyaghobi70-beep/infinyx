@@ -543,7 +543,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       [recipient,reviewer,provisioner]
     );
     await admin.query(
-      "INSERT INTO public.platform_staff_role_assignments (user_id,role_key,assigned_by_user_id) VALUES ($1::uuid,'platform_finance_viewer',$3::uuid)",
+      "INSERT INTO public.platform_staff_role_assignments (user_id,role_key,assigned_by_user_id) VALUES ($1::uuid,'platform_finance_viewer',$2::uuid)",
       [recipient,provisioner]
     );
     await admin.query(
