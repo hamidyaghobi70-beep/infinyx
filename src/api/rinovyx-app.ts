@@ -5,6 +5,7 @@ import { createAuthenticatedApiApp } from "./authenticated-app.js";
 import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-router.js";
 import { createRinovyxPublicStorefrontRouter } from "./rinovyx-public-storefront-router.js";
 import { createRinovyxBuyerOrderCaseRouter } from "./rinovyx-buyer-order-case-router.js";
+import { createRinovyxPublicReviewRouter } from "./rinovyx-review-router.js";
 import { createRinovyxPublicAgenticApi } from "./rinovyx-public-agentic-api-router.js";
 import { createRinovyxAgenticApiKeyManagementRouter } from "./rinovyx-agentic-api-key-management-router.js";
 import type { RinovyxSellerStoreCapabilityPort } from "../core/rinovyx-seller-store-capability.js";
@@ -81,6 +82,11 @@ export async function createRinovyxAuthenticatedApiApp(
     )
   }));
   publicRouter.use(createRinovyxBuyerOrderCaseRouter(options.pool));
+  publicRouter.use(createRinovyxPublicReviewRouter(options.pool, {
+    rateLimitStoreFactory: namespace => new PostgresRateLimitStore(
+      options.pool, options.rateLimitHashKey, `rinovyx-public-${namespace}`
+    )
+  }));
   const agenticPublicApi = options.publicAgenticApiEnabled === true
     ? createRinovyxPublicAgenticApi(options.pool, options.rateLimitHashKey)
     : undefined;
