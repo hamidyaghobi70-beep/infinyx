@@ -17,7 +17,8 @@ BEGIN
      OR NOT EXISTS (
        SELECT 1 FROM pg_catalog.pg_roles
         WHERE rolname = 'infinyx_app'
-     ) THEN
+     )
+     OR to_regprocedure('public.platform_check_permission(uuid,text)') IS NULL THEN
     RAISE EXCEPTION 'RINOVYX fee cash-remainder prerequisites are missing';
   END IF;
   IF to_regclass('public.rinovyx_buyer_fee_cash_declarations') IS NOT NULL
@@ -139,6 +140,8 @@ GRANT SELECT,INSERT,UPDATE ON public.rinovyx_buyer_fee_cash_declarations
   TO infinyx_rinovyx_fee_checkout_executor;
 GRANT SELECT,INSERT ON public.rinovyx_buyer_fee_cash_declaration_events
   TO infinyx_rinovyx_fee_checkout_executor;
+GRANT EXECUTE ON FUNCTION public.platform_check_permission(uuid,text)
+  TO infinyx_rinovyx_fee_checkout_executor;
 
 CREATE FUNCTION public.reject_rinovyx_fee_cash_declaration_event_mutation()
 RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public
@@ -244,13 +247,17 @@ BEGIN
     RETURN jsonb_build_object('kind','not_declarable');
   END IF;
 
-  SELECT declaration_id,status,idempotency_key,amount_minor_units
+  SELECT declaration_id,status,idempotency_key,amount_minor_units,
+         transfer_reference,evidence_reference,evidence_sha256
     INTO declaration_row
     FROM public.rinovyx_buyer_fee_cash_declarations
    WHERE checkout_id=requested_checkout_id AND idempotency_key=requested_idempotency_key
    FOR UPDATE;
   IF FOUND THEN
-    IF declaration_row.amount_minor_units IS DISTINCT FROM checkout_row.cash_remainder_minor_units THEN
+    IF declaration_row.amount_minor_units IS DISTINCT FROM checkout_row.cash_remainder_minor_units
+       OR declaration_row.transfer_reference IS DISTINCT FROM requested_transfer_reference
+       OR declaration_row.evidence_reference IS DISTINCT FROM requested_evidence_reference
+       OR declaration_row.evidence_sha256 IS DISTINCT FROM requested_evidence_sha256 THEN
       RAISE EXCEPTION 'Cash declaration idempotency conflict' USING ERRCODE='23505';
     END IF;
     RETURN jsonb_build_object('kind','existing','declarationId',declaration_row.declaration_id,
@@ -313,8 +320,23 @@ RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,public SET row_security=off
 AS $function$
-DECLARE result jsonb;
+DECLARE
+  result jsonb;
+  actor uuid;
+  permission_result text;
 BEGIN
+  BEGIN
+    actor := NULLIF(current_setting('app.user_id',true),'')::uuid;
+  EXCEPTION WHEN invalid_text_representation THEN
+    RAISE EXCEPTION 'Authenticated finance principal required' USING ERRCODE='42501';
+  END;
+  IF actor IS NULL THEN
+    RAISE EXCEPTION 'Authenticated finance principal required' USING ERRCODE='42501';
+  END IF;
+  SELECT public.platform_check_permission(actor,'platform.finance.payment.read') INTO permission_result;
+  IF permission_result IS DISTINCT FROM 'allowed' THEN
+    RAISE EXCEPTION 'Platform finance read permission required' USING ERRCODE='42501';
+  END IF;
   IF requested_limit IS NULL OR requested_limit NOT BETWEEN 1 AND 200 THEN
     RAISE EXCEPTION 'Invalid fee cash declaration queue limit' USING ERRCODE='22023';
   END IF;
@@ -345,6 +367,7 @@ SET search_path=pg_catalog,public SET row_security=off
 AS $function$
 DECLARE
   actor uuid;
+  permission_result text;
   declaration_row record;
   checkout_row record;
   next_checkout_state text;
@@ -360,6 +383,15 @@ BEGIN
      OR requested_reason IS NULL OR length(btrim(requested_reason)) NOT BETWEEN 1 AND 500
      OR requested_reason ~ '[[:cntrl:]]' THEN
     RAISE EXCEPTION 'Invalid fee cash declaration review' USING ERRCODE='22023';
+  END IF;
+  SELECT public.platform_check_permission(
+    actor,
+    CASE WHEN requested_decision='verify'
+      THEN 'platform.finance.payment.verify'
+      ELSE 'platform.finance.payment.reject' END
+  ) INTO permission_result;
+  IF permission_result IS DISTINCT FROM 'allowed' THEN
+    RAISE EXCEPTION 'Platform finance review permission required' USING ERRCODE='42501';
   END IF;
 
   SELECT checkout_id INTO checkout_row
