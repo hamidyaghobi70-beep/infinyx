@@ -147,7 +147,27 @@ export function createRinovyxBuyerWalletRouter(pool: Pool): Router {
         fail(response);
         return;
       }
-      response.status(200).json({ quote });
+      // This fingerprint is a stale-quote detector, not an authorization token.
+      // The eventual checkout executor must independently recompute every amount
+      // under row locks before reserving any internal credit.
+      const quoteDigest = createHash("sha256").update([
+        "rinovyx-buyer-fee-checkout-v1",
+        principal.userId,
+        orderId,
+        quote.currencyCode as string,
+        String(quote.currencyMinorUnitExponent),
+        quote.grossFeeMinorUnits as string,
+        quote.availableCreditMinorUnits as string,
+        quote.maxCreditApplicableMinorUnits as string,
+        quote.remainingFeeIfAppliedMinorUnits as string
+      ].join("\\n"), "utf8").digest("hex");
+      response.status(200).json({
+        quote: {
+          ...quote,
+          policyVersion: "buyer-fee-checkout-v1",
+          quoteDigest
+        }
+      });
     }).catch(() => fail(response));
   });
 
