@@ -340,8 +340,6 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON FUNCTION public.platform_record_authorization_denial(uuid,text,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_record_authorization_denial(uuid,text,text) TO infinyx_app;
 
-  ALTER FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text)
-    OWNER TO infinyx_seller_identity_executor;
   REVOKE ALL ON FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text) TO infinyx_app;
   CREATE FUNCTION public.rinovyx_accept_store_deposit_terms(
