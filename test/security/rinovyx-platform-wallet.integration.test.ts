@@ -377,7 +377,7 @@ postgresDescribe("RINOVYX platform buyer wallet accounting", () => {
     );
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0]).toMatchObject({
-      app_can_create: true,
+      app_can_create: false,
       app_can_expire: false,
       app_can_read_checkout: false,
       app_can_read_wallet: false,
