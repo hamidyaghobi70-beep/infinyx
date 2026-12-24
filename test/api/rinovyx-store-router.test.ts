@@ -90,6 +90,10 @@ describe("RINOVYX private PNG normalization", () => {
     );
     expect(normalizeRinovyxProductPng(rewritePngHeader(source, header => { header[12] = 1; }))).toBeNull();
     expect(normalizeRinovyxProductPng(rewritePngHeader(source, header => { header[9] = 3; }))).toBeNull();
+    const transparencyKey = Buffer.concat([
+      source.subarray(0,33), pngChunk("tRNS",Buffer.from([0,0])), source.subarray(33)
+    ]);
+    expect(normalizeRinovyxProductPng(transparencyKey)).toBeNull();
     expect(normalizeRinovyxProductPng(Buffer.concat([source, Buffer.from("<script>")]))).toBeNull();
   });
 
