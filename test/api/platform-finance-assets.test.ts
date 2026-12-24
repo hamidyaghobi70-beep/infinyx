@@ -56,3 +56,35 @@ describe("RINOVYX manual refund operator workspace",()=>{const page=readFileSync
 it("renders a separate refund queue and detail workspace",()=>{expect(page).toContain('id="refund-queue"');expect(page).toContain('id="refund-detail"');expect(page).toContain('id="refresh-refunds"');expect(page).toContain("صف بازپرداخت‌های دستی")});
 it("uses restricted refund endpoints and does not expose private object keys",()=>{expect(page).toContain('api("/refunds?limit=100")');expect(page).toContain('api("/refunds/"+encodeURIComponent(item.orderId)+"/"+encodeURIComponent(item.refundReference))');expect(page).toContain("/api/platform/finance/refunds/");expect(page).toContain("x-rinovyx-bank-transaction-id");expect(page).not.toContain("objectKey")});
 it("requires independent bank-side review before recording completion",()=>{expect(page).toContain("گردش واقعی حساب مقصد را مستقل بررسی");expect(page).toContain("فایل بارگذاری‌شده به‌تنهایی اثبات پرداخت نیست");expect(page).toContain("crypto.randomUUID()")});});
+
+
+describe("RINOVYX manual refund retry idempotency", () => {
+  const page = readFileSync(new URL("../../public/platform-finance.html", import.meta.url), "utf8");
+
+  it("persists one operation key per refund and reuses it only for an identical payload fingerprint", () => {
+    expect(page).toContain("function refundIdempotencyKey(kind,orderId,refundReference,fingerprint)");
+    expect(page).toContain("sessionStorage.getItem(slot)");
+    expect(page).toContain("saved.fingerprint===fingerprint");
+    expect(page).toContain("sessionStorage.setItem(slot,JSON.stringify({fingerprint,key}))");
+    expect(page).toContain("function clearRefundIdempotencyKey(kind,orderId,refundReference)");
+    expect(page).toContain("sessionStorage.removeItem(slot)");
+  });
+
+  it("fingerprints completion with the exact evidence bytes and reuses the same key on retry", () => {
+    expect(page).toContain('crypto.subtle.digest("SHA-256",await blob.arrayBuffer())');
+    expect(page).toContain('refundIdempotencyKey("completion",r.orderId,r.refundReference,completionFingerprint)');
+    expect(page).toContain('"idempotency-key":completionIdempotencyKey');
+  });
+
+  it("clears the completion key only after the server confirms a successful response", () => {
+    const rejected = page.indexOf('if(!res.ok)throw new Error("refund_completion_failed")');
+    const cleared = page.indexOf('clearRefundIdempotencyKey("completion",r.orderId,r.refundReference)');
+    expect(rejected).toBeGreaterThan(-1);
+    expect(cleared).toBeGreaterThan(rejected);
+  });
+
+  it("uses a stable payload-bound key for buyer beneficiary confirmation", () => {
+    expect(page).toContain('refundIdempotencyKey("beneficiary",r.orderId,r.refundReference,JSON.stringify(confirmationPayload))');
+    expect(page).toContain('clearRefundIdempotencyKey("beneficiary",r.orderId,r.refundReference)');
+  });
+});
