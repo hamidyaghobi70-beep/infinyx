@@ -7,11 +7,12 @@ const migration = readFileSync(
 );
 
 describe("Rina worker persistence migration security boundary", () => {
-  it("requires the dedicated login in both SECURITY DEFINER functions", () => {
-    expect(migration).toMatch(/SECURITY DEFINER/iu);
+  it("uses SECURITY INVOKER and checks the dedicated login in both functions", () => {
+    expect(migration.match(/SECURITY INVOKER/giu)).toHaveLength(2);
     expect(migration.match(/session_user\s*<>\s*'rinovyx_rina_worker'/giu)).toHaveLength(2);
     expect(migration.match(/SET\s+search_path\s*=\s*pg_catalog,\s*public/giu)).toHaveLength(2);
-    expect(migration.match(/SET\s+row_security\s*=\s*off/giu)).toHaveLength(2);
+    expect(migration).not.toMatch(/SECURITY DEFINER/iu);
+    expect(migration).not.toMatch(/row_security\s*=\s*off/iu);
   });
 
   it("enumerates only enabled sellers with active fulfillable products", () => {
@@ -29,9 +30,21 @@ describe("Rina worker persistence migration security boundary", () => {
     expect(migration).toContain("review_state = 'pending'");
   });
 
-  it("does not grant either function to the application or public roles", () => {
+  it("uses exact-login RLS policies instead of BYPASSRLS or definer privileges", () => {
+    expect(migration).toContain("rinovyx_rina_worker_preferences_read");
+    expect(migration).toContain("rinovyx_rina_worker_products_read");
+    expect(migration).toContain("rinovyx_rina_worker_tenants_read");
+    expect(migration).toContain("rinovyx_rina_worker_leads_insert");
+    expect(migration).toContain("rinovyx_rina_worker_leads_update");
+    expect(migration).toContain("rinovyx_rina_worker_events_insert");
+    expect(migration).not.toMatch(/BYPASSRLS|CREATE\\s+ROLE/iu);
     expect(migration).toContain("FROM PUBLIC,infinyx_app");
-    expect(migration).not.toMatch(/GRANT\s+EXECUTE[\s\S]{0,160}rinovyx_rina_worker/iu);
-    expect(migration).not.toMatch(/CREATE\s+ROLE/iu);
+  });
+
+  it("records system discovery events without falsely attributing them to the seller", () => {
+    expect(migration).toContain("ALTER COLUMN actor_user_id DROP NOT NULL");
+    expect(migration).toContain("v_lead_id,NULL,'discovered'");
+    expect(migration).toContain('"actor_kind":"system_worker"');
+    expect(migration).toContain("actor_user_id IS NOT NULL OR event_type = 'discovered'");
   });
 });
