@@ -37,6 +37,13 @@ describe("RINOVYX buyer fee cash-remainder declaration migration", () => {
     expect(migration).toContain("OLD.status <> 'pending'");
   });
 
+  it("resolves idempotent declaration replays before the checkout state gate", () => {
+    const idempotencyLookup = migration.indexOf("WHERE checkout_id=requested_checkout_id AND idempotency_key=requested_idempotency_key");
+    const stateGate = migration.indexOf("IF checkout_row.state NOT IN ('created','wallet_reserved')");
+    expect(idempotencyLookup).toBeGreaterThan(-1);
+    expect(stateGate).toBeGreaterThan(idempotencyLookup);
+  });
+
   it("serializes buyer declarations and takes finance locks in checkout-before-declaration order", () => {
     expect(migration).toContain("pg_catalog.pg_advisory_xact_lock");
     const checkoutLock = migration.indexOf("FROM public.rinovyx_buyer_fee_checkouts\n   WHERE checkout_id=checkout_row.checkout_id\n   FOR UPDATE");
