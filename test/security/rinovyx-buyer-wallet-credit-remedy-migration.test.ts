@@ -45,6 +45,11 @@ describe("RINOVYX buyer wallet credit remedy migration", () => {
     expect(migration).toContain("already_elected");
   });
 
+  it("bounds the buyer's pending credit-offer history", () => {
+    expect(migration).toContain("LIMIT 50");
+    expect(migration).toContain("ORDER BY approval.created_at DESC, approval.approval_id DESC");
+  });
+
   it("does not grant wallet credit when a cash refund is already pending or completed", () => {
     expect(migration).toContain("event_type IN ('refund_initiated','refund_completed')");
     expect(migration).toContain("Cash refund is already in progress or completed for this order");
