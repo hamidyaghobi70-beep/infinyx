@@ -33,6 +33,8 @@ exports.up = pgm => pgm.sql(`
     END IF;
   END;
   $roles$;
+  ALTER ROLE infinyx_product_image_cleanup_executor NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+  ALTER ROLE rinovyx_product_image_cleanup_worker NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
   GRANT USAGE,CREATE ON SCHEMA public TO infinyx_product_image_cleanup_executor;
   GRANT USAGE ON SCHEMA public TO rinovyx_product_image_cleanup_worker;
   GRANT rinovyx_product_image_cleanup_worker TO rinovyx_financial_worker;
