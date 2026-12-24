@@ -533,6 +533,233 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     return { tenantId, orderId, tokenHash, storeSlug, productId, attributionProofDigest, sellerUserId, linkId, visitorDigest };
   }
 
+  it("atomically reserves only buyer fee credit for a claimed IRR order and serializes concurrent idempotent retries", async () => {
+    const eligible = await createEligibleFinancialOrder(0, false, true, "valid", false, "IRR");
+    const buyerId = randomUUID();
+    await admin.query("INSERT INTO public.users(id) VALUES ($1::uuid)", [buyerId]);
+
+    async function withBuyerContext<T>(work: (client: import("pg").PoolClient) => Promise<T>): Promise<T> {
+      const client = await admin.connect();
+      let open = false;
+      try {
+        await client.query("BEGIN"); open = true;
+        await client.query("SELECT set_config('app.user_id',$1,true)", [buyerId]);
+        const result = await work(client);
+        await client.query("COMMIT"); open = false;
+        return result;
+      } catch (error) {
+        if (open) await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
+
+    const claimKind = await withBuyerContext(async client => {
+      const result = await client.query<{ result: { kind: string } }>(
+        "SELECT public.rinovyx_claim_public_order_for_buyer($1::uuid,$2::bytea) AS result",
+        [eligible.orderId, eligible.tokenHash]
+      );
+      return result.rows[0]!.result.kind;
+    });
+    expect(claimKind).toBe("claimed");
+
+    await withBuyerContext(async client => {
+      await client.query("SELECT public.rinovyx_get_buyer_wallet_summary()");
+      return true;
+    });
+
+    const entryId = randomUUID();
+    const sourceReference = \`fee-checkout-fixture-grant:\${randomUUID()}\`;
+    const grantIdempotencyKey = \`fee-checkout-fixture-grant:\${randomUUID()}\`;
+    const policy = "buyer-fee-credit-v1";
+    const grantClient = await admin.connect();
+    try {
+      await grantClient.query("BEGIN");
+      const journal = await grantClient.query<{ batch_id: string }>(
+        \`SELECT public.rinovyx_post_platform_wallet_journal(
+           $1::uuid,'credit_grant',$2,$3,3000,$4
+         )::text AS batch_id\`,
+        [entryId, sourceReference, grantIdempotencyKey, policy]
+      );
+      await grantClient.query(
+        \`INSERT INTO public.rinovyx_buyer_wallet_ledger_entries(
+           entry_id,buyer_user_id,entry_type,amount_minor_units,currency_code,
+           currency_minor_unit_exponent,source_type,source_reference,idempotency_key,
+           policy_version,journal_batch_id
+         ) VALUES ($1::uuid,$2::uuid,'credit_granted',3000,'IRR',0,
+           'platform_fee_refund',$3,$4,$5,$6::uuid)\`,
+        [entryId,buyerId,sourceReference,grantIdempotencyKey,policy,journal.rows[0]!.batch_id]
+      );
+      await grantClient.query(
+        "UPDATE public.rinovyx_buyer_wallets SET version=version+1,updated_at=clock_timestamp() WHERE buyer_user_id=$1::uuid",
+        [buyerId]
+      );
+      await grantClient.query("COMMIT");
+    } catch (error) {
+      await grantClient.query("ROLLBACK");
+      throw error;
+    } finally {
+      grantClient.release();
+    }
+
+    const quote = await withBuyerContext(async client => {
+      const result = await client.query<{
+        quote: {
+          kind: string; orderId: string; currencyCode: string;
+          currencyMinorUnitExponent: number; grossFeeMinorUnits: string;
+          availableCreditMinorUnits: string; maxCreditApplicableMinorUnits: string;
+          remainingFeeIfAppliedMinorUnits: string;
+        };
+      }>(
+        "SELECT public.rinovyx_get_buyer_fee_checkout_quote($1::uuid) AS quote",
+        [eligible.orderId]
+      );
+      return result.rows[0]!.quote;
+    });
+    expect(quote).toMatchObject({
+      kind: "quote",
+      orderId: eligible.orderId,
+      currencyCode: "IRR",
+      currencyMinorUnitExponent: 0,
+      grossFeeMinorUnits: "7000",
+      availableCreditMinorUnits: "3000",
+      maxCreditApplicableMinorUnits: "3000",
+      remainingFeeIfAppliedMinorUnits: "4000"
+    });
+
+    const quoteDigest = createHash("sha256").update([
+      "rinovyx-buyer-fee-checkout-v1",
+      buyerId,
+      eligible.orderId,
+      quote.currencyCode,
+      String(quote.currencyMinorUnitExponent),
+      quote.grossFeeMinorUnits,
+      quote.availableCreditMinorUnits,
+      quote.maxCreditApplicableMinorUnits,
+      quote.remainingFeeIfAppliedMinorUnits
+    ].join("\n"), "utf8").digest();
+
+    const idempotencyKey = \`fee-checkout-concurrent:\${randomUUID()}\`;
+    async function createReservationAttempt(): Promise<Record<string, unknown>> {
+      const client = await admin.connect();
+      let open = false;
+      try {
+        await client.query("BEGIN"); open = true;
+        await client.query("SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor");
+        await client.query("SELECT set_config('app.user_id',$1,true)", [buyerId]);
+        const result = await client.query<{ checkout: Record<string, unknown> }>(
+          \`SELECT public.rinovyx_create_buyer_fee_checkout(
+             $1::uuid,$2::bigint,$3::bytea,$4::text
+           ) AS checkout\`,
+          [eligible.orderId,"2500",quoteDigest,idempotencyKey]
+        );
+        await client.query("COMMIT"); open = false;
+        return result.rows[0]!.checkout;
+      } catch (error) {
+        if (open) await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
+
+    const attempts = await Promise.all([
+      createReservationAttempt(),
+      createReservationAttempt()
+    ]);
+    expect(attempts.map(result => result.kind).sort()).toEqual(["created","existing"]);
+    expect(attempts[0]?.checkoutId).toBe(attempts[1]?.checkoutId);
+    const checkoutId = String(attempts[0]?.checkoutId);
+
+    const checkout = await admin.query<{
+      state: string; gross_fee_minor_units: string;
+      wallet_credit_minor_units: string; cash_remainder_minor_units: string;
+    }>(
+      \`SELECT state,gross_fee_minor_units::text,wallet_credit_minor_units::text,
+              cash_remainder_minor_units::text
+         FROM public.rinovyx_buyer_fee_checkouts
+        WHERE checkout_id=$1::uuid\`,
+      [checkoutId]
+    );
+    expect(checkout.rows).toEqual([{
+      state: "wallet_reserved",
+      gross_fee_minor_units: "7000",
+      wallet_credit_minor_units: "2500",
+      cash_remainder_minor_units: "4500"
+    }]);
+
+    const reservation = await admin.query<{
+      status: string; amount_minor_units: string; fee_quote_minor_units: string;
+    }>(
+      \`SELECT status,amount_minor_units::text,fee_quote_minor_units::text
+         FROM public.rinovyx_buyer_wallet_reservations
+        WHERE reservation_id=$1::uuid\`,
+      [attempts[0]?.reservationId]
+    );
+    expect(reservation.rows).toEqual([{
+      status: "reserved", amount_minor_units: "2500", fee_quote_minor_units: "7000"
+    }]);
+
+    const events = await admin.query<{ event_type: string; next_state: string }>(
+      \`SELECT event_type,next_state
+         FROM public.rinovyx_buyer_fee_checkout_events
+        WHERE checkout_id=$1::uuid ORDER BY occurred_at,event_id\`,
+      [checkoutId]
+    );
+    expect(events.rows).toEqual([
+      { event_type: "created", next_state: "created" },
+      { event_type: "wallet_reserved", next_state: "wallet_reserved" }
+    ]);
+
+    const summary = await withBuyerContext(async client => {
+      const result = await client.query<{
+        wallet: { totalGrantedMinorUnits: string; totalRedeemedMinorUnits: string;
+          reservedMinorUnits: string; availableMinorUnits: string; walletVersion: number };
+      }>("SELECT public.rinovyx_get_buyer_wallet_summary() AS wallet");
+      return result.rows[0]!.wallet;
+    });
+    expect(summary).toMatchObject({
+      totalGrantedMinorUnits: "3000",
+      totalRedeemedMinorUnits: "0",
+      reservedMinorUnits: "2500",
+      availableMinorUnits: "500",
+      walletVersion: 2
+    });
+
+    const noRedemption = await admin.query<{ count: number }>(
+      \`SELECT count(*)::integer AS count
+         FROM public.rinovyx_buyer_wallet_ledger_entries
+        WHERE buyer_user_id=$1::uuid AND entry_type='credit_redeemed'\`,
+      [buyerId]
+    );
+    expect(noRedemption.rows[0]?.count).toBe(0);
+    const noDepositVerification = await admin.query<{ count: number }>(
+      \`SELECT count(*)::integer AS count
+         FROM public.rinovyx_deposit_ledger_events
+        WHERE tenant_id=$1 AND order_id=$2::uuid AND event_type='deposit_verified'\`,
+      [eligible.tenantId,eligible.orderId]
+    );
+    expect(noDepositVerification.rows[0]?.count).toBe(0);
+
+    const applicationPrivileges = await admin.query<{
+      app_can_create: boolean; app_can_read_checkout: boolean;
+      executor_can_create: boolean; worker_can_expire: boolean;
+    }>(
+      \`SELECT
+         has_function_privilege('infinyx_app','public.rinovyx_create_buyer_fee_checkout(uuid,bigint,bytea,text)','EXECUTE') AS app_can_create,
+         has_table_privilege('infinyx_app','public.rinovyx_buyer_fee_checkouts','SELECT') AS app_can_read_checkout,
+         has_function_privilege('infinyx_rinovyx_fee_checkout_executor','public.rinovyx_create_buyer_fee_checkout(uuid,bigint,bytea,text)','EXECUTE') AS executor_can_create,
+         has_function_privilege('rinovyx_financial_worker','public.rinovyx_expire_buyer_fee_checkouts(integer)','EXECUTE') AS worker_can_expire\`
+    );
+    expect(applicationPrivileges.rows).toEqual([{
+      app_can_create: false,
+      app_can_read_checkout: false,
+      executor_can_create: true,
+      worker_can_expire: true
+    }]);
+  });
+
   it("requires explicit buyer confirmation for order reviews and exercises public and seller review reads", async () => {
     const executorPrivileges = await admin.query<{ can_create_in_public: boolean; can_login: boolean; can_bypass_rls: boolean }>(
       `SELECT has_schema_privilege('infinyx_rinovyx_review_executor','public','CREATE') AS can_create_in_public,
