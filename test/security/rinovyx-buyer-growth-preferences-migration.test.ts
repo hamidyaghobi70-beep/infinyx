@@ -22,6 +22,8 @@ describe("RINOVYX buyer growth preferences and saved searches migration", () => 
     expect(migration).toContain("current_setting('app.user_id',true)");
     expect(migration).toContain("FROM PUBLIC, infinyx_app");
     expect(migration).toContain("TO infinyx_rinovyx_buyer_engagement_executor");
+    expect(migration).toContain("GRANT UPDATE (personalization_enabled,version,updated_at)");
+    expect(migration).not.toContain("GRANT SELECT,INSERT,UPDATE,DELETE ON public.rinovyx_buyer_growth_preferences");
   });
 
   it("uses fixed-search-path security-definer functions with authenticated server identity", () => {
