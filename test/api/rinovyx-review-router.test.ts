@@ -53,6 +53,11 @@ describe("RINOVYX order review API boundaries", () => {
       .send({ productQuality: 6, descriptionAccuracy: 5, sellerCommunication: 5,
         deliveryExperience: 5, reviewText: "bad", idempotencyKey: "bad" });
     expect(submit.status).toBe(400);
+    const whitespaceReview = await request(app).post("/api/public/storefront/orders/reviews")
+      .set("Authorization", "Bearer " + token)
+      .send({ productQuality: 5, descriptionAccuracy: 5, sellerCommunication: 5,
+        deliveryExperience: 5, reviewText: "   ", idempotencyKey: "buyer-review:" + randomUUID() });
+    expect(whitespaceReview.status).toBe(400);
     expect(query).not.toHaveBeenCalled();
   });
 
@@ -95,6 +100,19 @@ describe("RINOVYX order review API boundaries", () => {
       "SELECT public.rinovyx_report_public_order_review($1::bytea,$2::uuid,$3::text,$4::text) AS result",
       [createHash("sha256").update(token, "utf8").digest(), reviewId, "spam", body.idempotencyKey]
     );
+  });
+
+  it("returns a successful replay status for an idempotent public review report", async () => {
+    const query = vi.fn().mockResolvedValue({
+      rows: [{ result: { status: "reported", replayed: true } }]
+    });
+    const app = await makeApp(createRinovyxPublicReviewRouter({ query } as unknown as Pool));
+    const response = await request(app)
+      .post("/api/public/storefront/orders/reviews/" + reviewId + "/report")
+      .set("Authorization", "Bearer " + token)
+      .send({ reasonCode: "spam", idempotencyKey: "buyer-review-report:" + randomUUID() });
+    expect(response.status).toBe(200);
+    expect(response.body.report).toMatchObject({ status: "reported", replayed: true });
   });
 
   it("requires authentication for seller review access and platform moderation", async () => {
