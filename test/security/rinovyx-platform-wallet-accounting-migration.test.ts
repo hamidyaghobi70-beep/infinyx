@@ -12,7 +12,10 @@ describe("RINOVYX platform wallet accounting and buyer order claim migration", (
     expect(migration).toContain("confirmation.token_hash = requested_token_hash");
     expect(migration).toContain("confirmation.expires_at > clock_timestamp()");
     expect(migration).toContain("current_setting('app.user_id', true)");
-    expect(migration).toContain("OWNER TO infinyx_rinovyx_wallet_executor");
+    expect(migration).toContain("CREATE ROLE infinyx_rinovyx_order_claim_executor");
+    expect(migration).toContain("GRANT UPDATE (order_id) ON public.orders");
+    expect(migration).toContain("GRANT UPDATE (confirmation_id) ON public.rinovyx_public_order_receipt_confirmations");
+    expect(migration).toContain("OWNER TO infinyx_rinovyx_order_claim_executor");
     expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_claim_public_order_for_buyer(uuid, bytea) TO infinyx_app");
     expect(migration).toContain("BEFORE UPDATE OR DELETE ON public.rinovyx_buyer_order_account_links");
   });
