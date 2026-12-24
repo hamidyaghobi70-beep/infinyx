@@ -7,6 +7,7 @@ import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 // complete cash-remainder, capture, accounting, refund and seller-confirmation
 // vertical slice is independently tested and authorized.
 const BUYER_FEE_CHECKOUT_RESERVATION_ENABLED = false;
+const BUYER_FEE_CASH_DECLARATION_ENABLED = false;
 
 interface WalletSummary {
   readonly currencyCode: "IRR";
@@ -296,6 +297,66 @@ export function createRinovyxBuyerWalletRouter(pool: Pool): Router {
         fail(response);
       }
     });
+  });
+
+  router.post("/buyer/fee-checkouts/:checkoutId/cash-declarations", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Pragma", "no-cache");
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) {
+      response.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    const checkoutId = request.params.checkoutId;
+    const body = request.body && typeof request.body === "object" && !Array.isArray(request.body)
+      ? request.body as Record<string, unknown> : null;
+    const allowedKeys = new Set(["transferReference", "evidenceReference", "evidenceSha256"]);
+    const transferReference = body?.transferReference;
+    const evidenceReference = body?.evidenceReference;
+    const evidenceSha256 = body?.evidenceSha256;
+    const idempotencyKey = request.get("Idempotency-Key");
+    if (typeof checkoutId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(checkoutId) ||
+        !body || Object.keys(body).some(key => !allowedKeys.has(key)) ||
+        (transferReference !== undefined && (typeof transferReference !== "string" ||
+          transferReference.trim().length < 1 || transferReference.length > 160 ||
+          /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(transferReference))) ||
+        (evidenceReference !== undefined && (typeof evidenceReference !== "string" ||
+          evidenceReference.trim().length < 1 || evidenceReference.length > 512 ||
+          /^https?:\\/\\//iu.test(evidenceReference) ||
+          /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(evidenceReference))) ||
+        ((evidenceReference === undefined) !== (evidenceSha256 === undefined)) ||
+        (evidenceSha256 !== undefined && (typeof evidenceSha256 !== "string" ||
+          !/^[a-f0-9]{64}$/iu.test(evidenceSha256))) ||
+        (transferReference === undefined && evidenceReference === undefined) ||
+        (idempotencyKey === undefined || !/^[A-Za-z0-9._:-]{32,128}$/u.test(idempotencyKey))) {
+      response.status(400).json({ error: "invalid_fee_cash_declaration" });
+      return;
+    }
+    if (!BUYER_FEE_CASH_DECLARATION_ENABLED) {
+      response.status(503).json({ error: "buyer_fee_cash_declaration_not_enabled" });
+      return;
+    }
+    const digest = typeof evidenceSha256 === "string" ? Buffer.from(evidenceSha256, "hex") : null;
+    void withBuyerContext(pool, principal.userId, async client => {
+      const result = await client.query<{ declaration: Record<string, unknown> | null }>(
+        "SELECT public.rinovyx_declare_buyer_fee_cash_remainder($1::uuid,$2::text,$3::text,$4::bytea,$5::text) AS declaration",
+        [checkoutId, transferReference ?? null, evidenceReference ?? null, digest, idempotencyKey]
+      );
+      const declaration = result.rows[0]?.declaration;
+      if (!declaration || typeof declaration !== "object" || typeof declaration.kind !== "string") {
+        throw new Error("Invalid persisted fee cash declaration result");
+      }
+      return declaration;
+    }).then(declaration => {
+      if (declaration.kind === "not_found") response.status(404).json({ error: "buyer_fee_checkout_not_found" });
+      else if (declaration.kind === "not_required") response.status(409).json({ error: "fee_cash_remainder_not_required" });
+      else if (declaration.kind === "not_declarable" || declaration.kind === "declaration_active") {
+        response.status(409).json({ error: "fee_cash_declaration_not_available" });
+      } else if (declaration.kind === "declared" || declaration.kind === "existing") {
+        response.status(declaration.kind === "declared" ? 201 : 200).json({ declaration });
+      } else fail(response);
+    }).catch(() => fail(response));
   });
 
   router.get("/buyer/wallet", (request: Request, response: Response): void => {
