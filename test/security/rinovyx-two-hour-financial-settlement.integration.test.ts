@@ -695,8 +695,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       );
       await sellerClient.query(
         `UPDATE public.orders
-            SET status='confirmed',confirmed_at=clock_timestamp(),
-                fulfillment_status='dispatched',updated_at=clock_timestamp()
+            SET status='confirmed',confirmed_at=clock_timestamp(),updated_at=clock_timestamp()
           WHERE tenant_id=$1 AND order_id=$2::uuid`,
         [eligible.tenantId,eligible.orderId]
       );
@@ -705,6 +704,11 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
         [eligible.orderId]
       );
       sellerAcceptance = acceptanceResult.rows[0]!.result;
+      await sellerClient.query(
+        `UPDATE public.orders SET fulfillment_status='dispatched',updated_at=clock_timestamp()
+          WHERE tenant_id=$1 AND order_id=$2::uuid`,
+        [eligible.tenantId,eligible.orderId]
+      );
       const noticeResult = await sellerClient.query<{ result: Record<string, unknown> }>(
         "SELECT public.rinovyx_record_delivery_notice($1::uuid,$2::text) AS result",
         [eligible.orderId,`seller-delivery-notice:${eligible.orderId}`]
