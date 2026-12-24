@@ -94,25 +94,29 @@ export function createRinovyxRinaApprovedAdapterResolver(input: {
       readonly subjectId: string;
     }): Promise<readonly RinovyxRinaProspectAdapter[]> {
       if (!validScope(scope)) throw new TypeError("Rina approved-source seller scope is invalid.");
-      const entries = await input.registry.listEligibleSources();
-      if (!Array.isArray(entries) || entries.length > 6) {
+      const rawEntries: unknown = await input.registry.listEligibleSources();
+      if (!Array.isArray(rawEntries) || rawEntries.length > 6) {
         throw new TypeError("Rina source registry exceeded its bounded source count.");
       }
+      const entries = rawEntries as readonly RinovyxRinaApprovedSourceConfig[];
       const adapters: RinovyxRinaProspectAdapter[] = [];
       const seen = new Set<RinovyxRinaApprovedSource>();
 
       for (const entry of entries) {
-        if (!entry || !SOURCES.has(entry.source) || seen.has(entry.source) ||
-            !Array.isArray(entry.supportedModes) || entry.supportedModes.length < 1 ||
-            entry.supportedModes.length > 2 || entry.supportedModes.some(mode => !MODES.has(mode)) ||
-            new Set(entry.supportedModes).size !== entry.supportedModes.length ||
+        if (!entry || typeof entry !== "object") continue;
+        const source = entry.source;
+        const modes = entry.supportedModes as readonly RinovyxRinaProspectMode[];
+        if (!SOURCES.has(source) || seen.has(source) ||
+            !Array.isArray(modes) || modes.length < 1 ||
+            modes.length > 2 || modes.some((mode: RinovyxRinaProspectMode) => !MODES.has(mode)) ||
+            new Set(modes).size !== modes.length ||
             typeof entry.approvalReference !== "string" || !entry.approvalReference.trim() ||
             entry.approvalReference.length > 200 ||
             !Number.isSafeInteger(entry.maxResults) || entry.maxResults < 1 || entry.maxResults > 25 ||
             !Number.isSafeInteger(entry.configRevision) || entry.configRevision < 1) continue;
-        seen.add(entry.source);
+        seen.add(source);
 
-        const factory = input.factories[entry.source];
+        const factory = input.factories[source];
         if (!factory || typeof factory.create !== "function") continue;
 
         let credential: string | null = null;
@@ -149,7 +153,7 @@ export function createRinovyxRinaApprovedAdapterResolver(input: {
           source: entry.source,
           enabled: true,
           authorization: Object.freeze(authorization),
-          supportedModes: Object.freeze([...entry.supportedModes]),
+          supportedModes: Object.freeze([...modes]),
           maxResults: entry.maxResults,
           discover: async (request: {
             readonly mode: RinovyxRinaProspectMode;
@@ -158,7 +162,7 @@ export function createRinovyxRinaApprovedAdapterResolver(input: {
             readonly limit: number;
             readonly signal: AbortSignal;
           }): Promise<readonly RinovyxRinaLeadSignal[]> => {
-            if (!entry.supportedModes.includes(request.mode) ||
+            if (!modes.includes(request.mode) ||
                 !Number.isSafeInteger(request.limit) || request.limit < 1 ||
                 request.limit > entry.maxResults) {
               throw new TypeError("Rina provider request exceeds its approved registry scope.");
