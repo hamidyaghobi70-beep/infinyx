@@ -87,7 +87,12 @@ exports.up = pgm => pgm.sql(`
   DECLARE old_row record;
   BEGIN
     old_row := OLD;
-    IF current_setting('app.tenant_id',true) IS DISTINCT FROM old_row.tenant_id THEN
+    IF NOT EXISTS (
+         SELECT 1 FROM pg_catalog.pg_roles
+          WHERE rolname=session_user AND rolsuper
+       )
+       AND pg_catalog.pg_has_role(session_user,'infinyx_app','MEMBER')
+       AND current_setting('app.tenant_id',true) IS DISTINCT FROM old_row.tenant_id THEN
       RAISE EXCEPTION 'Product image cleanup tenant context mismatch' USING ERRCODE='42501';
     END IF;
     IF TG_OP='UPDATE' AND NEW.object_key IS NOT DISTINCT FROM OLD.object_key THEN
