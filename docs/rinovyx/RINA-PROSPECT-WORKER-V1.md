@@ -72,38 +72,82 @@ seller target rejection and safe scheduling bounds.
 
 ## Worker persistence boundary (Migration 164)
 
-Migration 164 adds two narrow worker-only database routines:
+Migration 164 adds two narrowly scoped worker routines:
 
-- `rinovyx_rina_worker_list_targets(limit)` enumerates only sellers with an
+- `rinovyx_rina_worker_list_targets(limit)` returns only sellers with an
   enabled preference and at least one active, non-archived, in-stock (or
-  untracked-stock) product. It returns bounded seller search context, category
-  and selected discovery modes; it does not return customer/prospect PII.
-- `rinovyx_rina_worker_ingest_prospects(tenant,user,signals)` requires the
-  seller's opt-in to still be enabled at write time, validates the bounded
-  evidence payload, and writes queue rows plus immutable discovery events in
-  one transaction. Duplicate pending evidence is refreshed; reviewed records
-  are not reopened.
+  untracked-stock) product. It returns bounded business context, category and
+  selected discovery modes; no customer/prospect contact PII is selected.
+- `rinovyx_rina_worker_ingest_prospects(tenant,user,signals)` rechecks seller
+  opt-in at write time, validates bounded evidence and writes the lead plus
+  immutable discovery event in one transaction. Duplicate pending evidence is
+  refreshed; reviewed records are not reopened.
 
-Both functions are `SECURITY DEFINER` with fixed `search_path`, forced
-`row_security = off` under their owner, and an explicit `session_user`
-check for the exact dedicated login `rinovyx_rina_worker`. This is a deliberate
-narrow privilege boundary: the worker login is not created by this migration,
-and neither function is granted to PUBLIC or `infinyx_app`. Provisioning that
-login and granting only EXECUTE on these two functions plus the separate
-source-registry functions remains an external infrastructure gate. Do not run
-the migration on a live database or grant privileges until the role ownership,
-function owner, and grants have been independently reviewed.
+**RLS design:** both routines are `SECURITY INVOKER`, not `SECURITY DEFINER`.
+The migration adds additive RLS policies to the forced-RLS tables used by the
+worker. Each policy requires the exact `session_user =
+'rinovyx_rina_worker'`; product and tenant visibility is further limited to
+tenants with an enabled seller preference, and lead/event writes require the
+matching tenant+user preference to remain enabled. The worker does not receive
+`BYPASSRLS`, does not turn RLS off, and cannot access disabled sellers through
+these policies. The existing tenant/user policies remain intact.
 
 The adapter in
 `src/persistence/postgres-rinovyx-rina-worker-persistence.ts` verifies
-`current_user` on each transaction, applies statement/lock timeouts, validates
-seller scopes and payload bounds, and exposes the worker's target and queue
-ports. It does not construct an authenticated seller principal. The worker
-module can consume these ports through dependency injection, but remains
-unregistered and inactive until the dedicated database login, reviewed grants,
-approved provider adapters, and staging validation exist.
+`current_user` on every transaction, applies statement/lock timeouts, validates
+seller scopes and payload bounds, and does not fabricate an authenticated
+seller principal.
+
+The discovery event records `actor_user_id = NULL` and
+`metadata.actor_kind = system_worker`; the system does not falsely attribute
+an automated discovery action to the seller. Seller review events continue to
+require a real `actor_user_id`.
+
+### External provisioning runbook (not executed)
+
+Only after the dedicated login is independently provisioned and its password
+stored outside the repository, grant the following narrow privileges while
+connected as a database owner. Do not grant `BYPASSRLS`, table ownership, or
+membership in an application-owner role:
+
+```sql
+GRANT SELECT (tenant_id, user_id, enabled, discovery_modes)
+  ON public.rinovyx_rina_prospect_preferences TO rinovyx_rina_worker;
+GRANT SELECT (id, name, business_description)
+  ON public.tenants TO rinovyx_rina_worker;
+GRANT SELECT (tenant_id, archived_at, availability_status, stock_quantity,
+              name, updated_at, product_id, category_code)
+  ON public.products TO rinovyx_rina_worker;
+
+GRANT SELECT (tenant_id, user_id, source, source_fingerprint, review_state,
+              observed_at, lead_id)
+  ON public.rinovyx_rina_leads TO rinovyx_rina_worker;
+GRANT INSERT (lead_id, tenant_id, user_id, source, source_fingerprint, public_url,
+              observed_at, intent, category_match, seller_can_fulfil,
+              explicit_business_contact_invitation, score, priority, reasons,
+              review_state, expires_at)
+  ON public.rinovyx_rina_leads TO rinovyx_rina_worker;
+GRANT UPDATE (public_url, observed_at, intent, category_match, seller_can_fulfil,
+              explicit_business_contact_invitation, score, priority, reasons,
+              expires_at, updated_at)
+  ON public.rinovyx_rina_leads TO rinovyx_rina_worker;
+GRANT INSERT (event_id, tenant_id, user_id, lead_id, actor_user_id, event_type, metadata)
+  ON public.rinovyx_rina_lead_events TO rinovyx_rina_worker;
+
+GRANT EXECUTE ON FUNCTION public.rinovyx_rina_worker_list_targets(integer)
+  TO rinovyx_rina_worker;
+GRANT EXECUTE ON FUNCTION public.rinovyx_rina_worker_ingest_prospects(text, uuid, jsonb)
+  TO rinovyx_rina_worker;
+```
+
+These grants are a runbook only; they have not been executed. The role is not
+created by migration 164. The source-registry adapter also requires its own
+separately reviewed narrow grants on the registry and quota functions. Before
+activation, run negative cross-tenant/disabled-consent tests using the actual
+worker login and verify `current_user` and `session_user` against the intended
+role.
 
 Automated tests cover login rejection, bounded target mapping, seller-scope
-mismatch, approval-gated ingestion, and the migration's role/consent boundary.
-These are code-level tests; no Neon migration or live worker execution has
-occurred.
+mismatch, approval-gated ingestion, exact-login RLS policy declarations and
+non-attributed system discovery events. These are code-level checks; no Neon
+migration or live worker execution has occurred.
