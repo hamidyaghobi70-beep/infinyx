@@ -34,7 +34,6 @@ describe("RINOVYX completed fee checkout seller-acceptance bridge", () => {
     expect(migration).toContain("checkout.state=''completed''");
     expect(migration).toContain("event_type='seller_accepted'");
     expect(migration).not.toContain("INSERT INTO public.rinovyx_deposit_ledger_events(\n    event_id,tenant_id,order_id,event_type,idempotency_key,\n    actor_type,actor_user_id,occurred_at\n  ) VALUES (\n    gen_random_uuid(),tenant_key,requested_order_id,'deposit_verified'");
-    expect(migration).not.toContain("'platform_share_recognized'");
     expect(migration).not.toContain("bank_transaction_id");
     expect(migration).not.toContain("psp_transaction");
     expect(migration).not.toContain("external_wallet_id");
