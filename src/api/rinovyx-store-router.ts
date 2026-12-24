@@ -73,7 +73,6 @@ const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
 const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 // Upload is intentionally restricted to a small, strictly decoded PNG subset.
 // JPEG/WebP remain read-compatible for previously stored assets, but cannot be uploaded.
-const PRODUCT_IMAGE_SECURITY_PIPELINE_IMPLEMENTED = true;
 const PRODUCT_IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 const PRODUCT_IMAGE_UPLOAD_CONTENT_TYPES = ["image/png"] as const;
 const PRODUCT_IMAGE_MAX_DECODED_PIXELS = 8_000_000;
@@ -253,7 +252,7 @@ export function normalizeRinovyxProductPng(bytes: Buffer): Buffer | null {
     }
 
     if (chunkType === "acTL" || chunkType === "fcTL" || chunkType === "fdAT" ||
-        chunkType === "PLTE") return null;
+        chunkType === "PLTE" || chunkType === "tRNS") return null;
 
     if (chunkType === "IDAT") {
       if (imageDataClosed) return null;
@@ -1396,10 +1395,6 @@ export function createRinovyxStoreRouter(
       const suppliedContentType = (request.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
       if (!detectedContentType || detectedContentType !== suppliedContentType) {
         response.status(400).json({ error: "invalid_product_image_content" });
-        return;
-      }
-      if (!PRODUCT_IMAGE_SECURITY_PIPELINE_IMPLEMENTED) {
-        response.status(503).json({ error: "product_image_security_pipeline_unavailable" });
         return;
       }
       const normalizedBytes = normalizeRinovyxProductPng(bytes);
