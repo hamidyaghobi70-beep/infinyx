@@ -1,6 +1,6 @@
 # RINOVYX V1 — Engineering Handoff
 
-**Last reviewed:** 2026-12-23  
+**Last reviewed:** 2026-12-24  
 **Repository:** `hamidyaghobi70-beep/infinyx`  
 **Working branch:** `integration/rinovyx-v1-staged-finance-20261222`  
 **Tracking PR:** [#365 — integrated V1 finance and deposit candidate](https://github.com/hamidyaghobi70-beep/infinyx/pull/365)  
@@ -165,5 +165,5 @@ This override is newer than the earlier V1 baseline and supersedes any conflicti
 - Review submission requires the buyer's valid receipt token, the current storefront order, the persisted buyer receipt timestamp, and the explicit `buyer_confirmed` delivery workflow state. `auto_confirmed`, seller notice alone, open/responded buyer cases, and pending refund events do not qualify.
 - Public review aggregates are withheld until at least five visible reviews exist. Public reviewer identity is anonymized. The marketplace now displays the store-level aggregate or the minimum-count notice.
 - The seller review inbox and one-time response UI are wired through the authenticated seller navigation. Public buyer submission/report, seller list/response, and platform moderation routes are mounted through the current API composition and use persistent PostgreSQL rate limits for public routes.
-- PostgreSQL integration coverage now exercises explicit buyer confirmation, successful review submission, idempotent replay, public aggregate privacy, seller-scoped inbox/one-time response, direct application-role table denial, and rejection of `auto_confirmed`.
+- A PostgreSQL integration test is now wired into `npm run test:postgres` and verifies the migrated database's four forced-RLS review tables, direct application-role denial, isolated executor role/ownership, function EXECUTE ACLs, and immutable evidence triggers. It does **not yet** execute behavioral fixtures for explicit buyer confirmation, `auto_confirmed` rejection, successful submission/idempotent replay, aggregate threshold, seller response, buyer reports, or platform moderation; those remain required before Migration 170 is accepted.
 - The migration is forward-only. No migration has been applied to Neon or production. Exact-head CI is required before accepting this work; the independent security review remains outstanding. This implementation does not authorize merge, release, deployment, or live-money activity.
