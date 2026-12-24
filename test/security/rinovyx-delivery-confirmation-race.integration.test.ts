@@ -246,7 +246,7 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
   });
 
   it("returns the persisted buyer-confirmed terminal state without performing new writes", async () => {
-    const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder(false);
+    const { tenantId, orderId, tokenHash, sellerUserId } = await createExpiredDispatchedOrder(false);
     // Isolate the migration-120 recovery branch with an already-persisted terminal state.
     // This does not replace a full financial-fixture test of the initial confirmation transaction.
     const seed = await admin.connect();
