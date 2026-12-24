@@ -302,3 +302,14 @@ Remaining runtime acceptance conditions:
 - Re-run the catalogue API, image-serving, search/category and browser tests against the private staging deployment after the approved staging migration and host configuration are available.
 
 No database was changed and no public deployment was performed during this verification.
+
+## 18. Order-backed buyer reviews — implementation update 2026-12-24
+
+The current branch now includes forward-only migration 170 and the review API/UI implementation. This supersedes the earlier open implementation gap in Issue #344, subject to exact-head verification.
+
+- Only an explicit buyer `buyer_confirmed` receipt state is review-eligible. `auto_confirmed`, seller notice alone, unresolved buyer cases and pending refund events are excluded.
+- One review per storefront order is enforced by a tenant/order unique constraint. Four independent ratings, bounded plain-text feedback, append-only event/report/seller-response records, forced tenant RLS, and a non-login review executor are defined in migration 170.
+- Public aggregate ratings are withheld below five visible reviews; public reviewer identity is anonymized. The public storefront page and marketplace consume the public review projection.
+- Seller review inbox and one-time response are available through the authenticated seller navigation. Public submission/report and platform moderation routes are mounted in the current API composition.
+- PostgreSQL integration tests now exercise explicit buyer confirmation, successful submission, idempotent replay, public aggregate privacy, seller-scoped read/response, direct app-role table denial, and rejection of `auto_confirmed`.
+- Exact-head CI is still the acceptance gate. Independent security/privacy review remains required; no migration has been applied to Neon/production, and no merge, release, deployment or real-money operation is authorized.
