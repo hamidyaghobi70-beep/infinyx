@@ -697,3 +697,17 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 - PostgreSQL RLS، Keycloak/PostgreSQL BFF، matrixهای Node 22/24 و Browser E2E هنوز در حال اجرا هستند؛ macOS Node 24 در صف است.
 - Core Engine v1 run `51618937710` ثبت شده، اما job list هنوز در آخرین بررسی خالی بود.
 - هنوز نتیجه نهایی build/browser برای SHA جاری در دست نیست؛ پذیرش exact-head تا پایان همه jobها معلق است.
+
+
+## 28) تست‌های رفتاری eligibility و همگام‌سازی مستندات مرجع — 2026-12-24
+
+- روی شاخه کد، تست PostgreSQL تکمیلی اضافه شد تا تابع `rinovyx_get_public_order_review_eligibility` را قبل از ثبت نظر true و پس از ثبت نظر false اثبات کند؛ همچنین eligibility برای پرونده باز، حالت auto-confirm و پیش از ارسال هم‌زمان بررسی می‌شود.
+- پوشش cross-tenant seller read/response و buyer report در commit قبلی نیز اضافه شده بود. سند داخلی `docs/RINOVYX-V1-ENGINEERING-HANDOFF.md` در شاخه کد اکنون Migration 171، منطق بازیابی فرم و این پوشش‌های تست را ثبت می‌کند.
+- Head دقیق فعلی PR #365: `6c0231eb2ddf206873bca1fd3b9869ed338254a8`.
+- runهای exact-head:
+  - Authenticated principal security `51619208266`: completed/success.
+  - CI `51619208341`: PostgreSQL RLS در حال اجرا؛ سایر jobهای matrix، migration upgrade، Keycloak و Dependency Security Audit در صف.
+  - Core Engine v1 `51619208363`: Ubuntu/Windows/macOS در صف.
+  - Browser E2E `51619208358`: run ثبت شده، job list هنوز ظاهر نشده است.
+- runهای SHA قبلی با تغییر head لغو شده‌اند و نتیجه آن‌ها به head جاری قابل تعمیم نیست. exact-head CI هنوز کامل نیست.
+- PR #365 و #367 همچنان باز و Draft هستند؛ هیچ merge، migration روی Neon، deployment یا عملیات مالی واقعی انجام نشده است.
