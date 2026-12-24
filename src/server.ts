@@ -99,6 +99,15 @@ try {
         "base64"
       ),
       apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE"),
+      ...(config.RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64 &&
+          config.RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64
+        ? {
+            phoneOtpSecrets: {
+              challengeHmacKey: Buffer.from(config.RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64, "base64"),
+              phoneFingerprintHmacKey: Buffer.from(config.RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64, "base64")
+            }
+          }
+        : {}),
       sellerStoreCapability: sellerStoreCapability.port,
       orderReadCapability: orderReadCapability.port,
       orderDraftCapability: orderDraftCapability.port,
