@@ -279,7 +279,7 @@ td{color:#fff!important;border-bottom-color:#252b30!important}
 }
 .seller-product-row > .seller-product-edit{
   grid-column:1/-1;
-  grid-row:2;
+  grid-row:3;
   width:100%;
   min-width:0;
   max-width:100%;
