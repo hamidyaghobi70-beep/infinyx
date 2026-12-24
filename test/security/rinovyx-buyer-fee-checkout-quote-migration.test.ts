@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const migration = readFileSync(new URL("../../migrations/177_rinovyx_buyer_fee_checkout_quote.cjs", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../../migrations/178_rinovyx_buyer_fee_checkout_quote.cjs", import.meta.url), "utf8");
 
 describe("RINOVYX buyer fee checkout quote migration", () => {
   it("requires secure order-claim and internal wallet prerequisites", () => {
