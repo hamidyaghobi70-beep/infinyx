@@ -87,7 +87,17 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
             WHERE tenant_id=$1 AND policy_version=$2`,
           [tenantId,RINOVYX_COMMISSION_POLICY_V10_VERSION]
         );
-        return { contract: contracts[0], policy: policy[0] ?? null, acceptedAt: accepted[0]?.accepted_at ?? null };
+        const identity = await transaction.query<{ verification_ref: string }>(
+          `SELECT verification_ref FROM public.rinovyx_seller_identity_verifications
+            WHERE tenant_id=$1 AND seller_user_id=$2::uuid
+            ORDER BY verified_at DESC LIMIT 1`,
+          [tenantId,principal.userId]
+        );
+        return {
+          contract: contracts[0], policy: policy[0] ?? null,
+          acceptedAt: accepted[0]?.accepted_at ?? null,
+          identityVerified: identity.length > 0
+        };
       }
     }).then(result => {
       if (!result) {
@@ -116,7 +126,8 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
             result.acceptedAt instanceof Date ? result.acceptedAt.toISOString() :
               new Date(result.acceptedAt).toISOString()
         },
-        acceptanceEnabled: result.acceptedAt !== null && !!otpSecrets
+        identityVerified: result.identityVerified,
+        acceptanceEnabled: result.acceptedAt !== null && result.identityVerified && !!otpSecrets
       });
     }).catch(error => reportFailure(response, error));
   });
@@ -177,13 +188,16 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
         );
         if (existing[0]) return { kind: "already_accepted" as const, acceptanceId: existing[0].acceptance_id };
 
-        const contract = await transaction.query<{ contract_snapshot: string; contract_sha256: string }>(
-          `SELECT contract_snapshot,contract_sha256
+        const contract = await transaction.query<{
+          contract_version: string; contract_snapshot: string; contract_sha256: string;
+        }>(
+          `SELECT contract_version,contract_snapshot,contract_sha256
              FROM public.rinovyx_deposit_contract_versions
-            WHERE contract_version=$1 AND active_from <= statement_timestamp()`,
-          [contractVersion]
+            WHERE active_from <= statement_timestamp()
+            ORDER BY active_from DESC LIMIT 1`
         );
-        if (!contract[0] || contract[0].contract_sha256 !== contractSha256) return { kind: "contract_changed" as const };
+        if (!contract[0] || contract[0].contract_version !== contractVersion ||
+            contract[0].contract_sha256 !== contractSha256) return { kind: "contract_changed" as const };
 
         const policy = await transaction.query<{ terms_digest: string }>(
           `SELECT terms_digest FROM public.rinovyx_commission_policy_versions
