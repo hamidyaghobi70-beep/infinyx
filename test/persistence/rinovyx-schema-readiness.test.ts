@@ -43,6 +43,7 @@ describe("RINOVYX PostgreSQL schema readiness", () => {
     expect(requiredTables).toContain("rinovyx_growth_links");
     expect(requiredTables).toContain("rinovyx_growth_attribution_events");
     expect(requiredTables).toContain("platform_staff_accounts");
+    expect(requiredTables).toContain("rinovyx_seller_identity_verifications");
     expect(requiredTables).not.toContain("rinovyx_merchant_service_suspensions");
     expect(requiredTables).not.toContain("rinovyx_commission_assessments");
     expect(requiredTables).not.toContain("rinovyx_daily_settlement_statements");
