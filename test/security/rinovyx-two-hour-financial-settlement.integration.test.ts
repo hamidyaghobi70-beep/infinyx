@@ -532,6 +532,85 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     return { tenantId, orderId, tokenHash, storeSlug, productId, attributionProofDigest, sellerUserId, linkId, visitorDigest };
   }
 
+  it("requires explicit buyer confirmation for order reviews and exercises public and seller review reads", async () => {
+    const eligible = await createEligibleFinancialOrder(0.25);
+    const confirmation = await admin.query<{ result: { status: string; replayed: boolean } }>(
+      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea,'confirm_receipt',$2::text) AS result",
+      [eligible.tokenHash, `review-confirm:${randomUUID()}`]
+    );
+    expect(confirmation.rows[0]?.result.status).toBe("buyer_confirmed");
+    expect(confirmation.rows[0]?.result.replayed).toBe(false);
+
+    const idempotencyKey = `review-submit:${randomUUID()}`;
+    const submit = (key: string) => appPool.query<{ result: { status: string; reviewId?: string; replayed?: boolean } }>(
+      `SELECT public.rinovyx_submit_order_review(
+         $1::bytea,5,4,5,4,'Integration review',$2::text
+       ) AS result`,
+      [eligible.tokenHash, key]
+    );
+    const first = await submit(idempotencyKey);
+    expect(first.rows[0]?.result.status).toBe("submitted");
+    expect(first.rows[0]?.result.replayed).toBe(false);
+    const replay = await submit(idempotencyKey);
+    expect(replay.rows[0]?.result).toEqual({
+      status: "submitted", reviewId: first.rows[0]?.result.reviewId, replayed: true
+    });
+
+    const publicReviews = await appPool.query<{ result: { aggregate: { status: string }; reviews: unknown[] } }>(
+      "SELECT public.rinovyx_list_public_store_reviews($1,20) AS result",
+      [eligible.storeSlug]
+    );
+    expect(publicReviews.rows[0]?.result.aggregate.status).toBe("minimum_count_not_met");
+    expect(publicReviews.rows[0]?.result.reviews).toHaveLength(1);
+
+    const seller = await appPool.connect();
+    try {
+      await seller.query("BEGIN");
+      await seller.query("SELECT set_config('app.tenant_id',$1,true)", [eligible.tenantId]);
+      await seller.query("SELECT set_config('app.user_id',$1,true)", [eligible.sellerUserId]);
+      const inbox = await seller.query<{ result: { reviews: Array<{ reviewId: string }> } }>(
+        "SELECT public.rinovyx_list_seller_order_reviews($1,100) AS result",
+        [eligible.tenantId]
+      );
+      expect(inbox.rows[0]?.result.reviews).toHaveLength(1);
+      expect(inbox.rows[0]?.result.reviews[0]?.reviewId).toBe(first.rows[0]?.result.reviewId);
+      const response = await seller.query<{ result: { status: string } }>(
+        "SELECT public.rinovyx_respond_to_order_review($1,$2::uuid,$3,$4) AS result",
+        [eligible.tenantId, first.rows[0]?.result.reviewId, "از ثبت تجربه‌تان ممنونیم.", `seller-response:${randomUUID()}`]
+      );
+      expect(response.rows[0]?.result.status).toBe("responded");
+      await seller.query("COMMIT");
+    } catch (error) {
+      await seller.query("ROLLBACK");
+      throw error;
+    } finally {
+      seller.release();
+    }
+
+    await expect(appPool.query("SELECT review_id FROM public.rinovyx_order_reviews LIMIT 1"))
+      .rejects.toMatchObject({ code: "42501" });
+  }, 30_000);
+
+  it("never grants review eligibility to an operational auto-confirmation", async () => {
+    const automatic = await createEligibleFinancialOrder(3);
+    const processed = await admin.query<{ processed: number }>(
+      "SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100) AS processed"
+    );
+    expect(processed.rows[0]?.processed).toBeGreaterThanOrEqual(1);
+    const state = await admin.query<{ state: string }>(
+      "SELECT state FROM public.rinovyx_delivery_confirmation_workflows WHERE tenant_id=$1 AND order_id=$2::uuid",
+      [automatic.tenantId, automatic.orderId]
+    );
+    expect(state.rows[0]?.state).toBe("auto_confirmed");
+    const result = await appPool.query<{ result: { status: string } }>(
+      `SELECT public.rinovyx_submit_order_review(
+         $1::bytea,5,5,5,5,'Must not qualify',$2::text
+       ) AS result`,
+      [automatic.tokenHash, `auto-review:${randomUUID()}`]
+    );
+    expect(result.rows[0]?.result.status).toBe("review_not_eligible");
+  }, 30_000);
+
   it("grants the non-login finance executor only the immutable order key needed for row locking", async () => {
     const privileges = await admin.query<{
       finance_can_lock: boolean;
