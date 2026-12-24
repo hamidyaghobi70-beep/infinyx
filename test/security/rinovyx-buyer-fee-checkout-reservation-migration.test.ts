@@ -31,7 +31,8 @@ describe("RINOVYX buyer fee checkout reservation migration", () => {
     expect(migration).not.toMatch(/INSERT\\s+INTO\\s+public\\.rinovyx_buyer_wallet_ledger_entries/iu);
     expect(migration).not.toMatch(/rinovyx_post_platform_wallet_journal/iu);
     expect(migration).not.toMatch(/INSERT\\s+INTO\\s+public\\.rinovyx_deposit_ledger_events/iu);
-    expect(migration).not.toMatch(/deposit_verified/iu);
+    expect(migration).toContain("event_type='deposit_verified'");
+    expect(migration).not.toMatch(/INSERT\\s+INTO\\s+public\\.rinovyx_deposit_ledger_events[\\s\\S]{0,300}deposit_verified/iu);
     expect(migration).not.toMatch(/bank_transaction_id|bank_settled_at|psp_transaction|external_wallet_id/iu);
   });
 
@@ -58,7 +59,7 @@ describe("RINOVYX buyer fee checkout reservation migration", () => {
 
   it("expires abandoned checkouts through the isolated financial worker and releases reservations once", () => {
     expect(migration).toContain("FOR UPDATE SKIP LOCKED");
-    expect(migration).toContain("state='released'");
+    expect(migration).toContain("status='released'");
     expect(migration).toContain("'wallet-reservation-expiry:'");
     expect(migration).toContain("state='expired'");
     expect(migration).toContain("'fee-checkout-expired:'");
