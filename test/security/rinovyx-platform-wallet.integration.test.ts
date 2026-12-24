@@ -340,6 +340,57 @@ postgresDescribe("RINOVYX platform buyer wallet accounting", () => {
       can_read_journal: false, can_insert_wallet_ledger: false
     }]);
   });
+  it("limits the fee checkout executor to internal fee and wallet reservation columns", async () => {
+    const result = await admin.query<{
+      app_can_create: boolean;
+      app_can_expire: boolean;
+      app_can_read_checkout: boolean;
+      app_can_read_wallet: boolean;
+      executor_can_read_wallet_table: boolean;
+      executor_can_read_bank_table: boolean;
+      executor_can_read_wallet_status: boolean;
+      executor_can_read_bank_transaction: boolean;
+      executor_can_read_reservation_id: boolean;
+      worker_can_expire: boolean;
+      function_owner: string;
+      function_is_security_definer: boolean;
+    }>(
+      `SELECT
+         has_function_privilege('infinyx_app','public.rinovyx_create_buyer_fee_checkout(uuid,bigint,bytea,text)','EXECUTE') AS app_can_create,
+         has_function_privilege('infinyx_app','public.rinovyx_expire_buyer_fee_checkouts(integer)','EXECUTE') AS app_can_expire,
+         has_table_privilege('infinyx_app','public.rinovyx_buyer_fee_checkouts','SELECT') AS app_can_read_checkout,
+         has_table_privilege('infinyx_app','public.rinovyx_buyer_wallets','SELECT') AS app_can_read_wallet,
+         has_table_privilege('infinyx_rinovyx_fee_checkout_executor','public.rinovyx_buyer_wallets','SELECT') AS executor_can_read_wallet_table,
+         has_table_privilege('infinyx_rinovyx_fee_checkout_executor','public.rinovyx_deposit_ledger_events','SELECT') AS executor_can_read_bank_table,
+         has_column_privilege('infinyx_rinovyx_fee_checkout_executor','public.rinovyx_buyer_wallets','status','SELECT') AS executor_can_read_wallet_status,
+         has_column_privilege('infinyx_rinovyx_fee_checkout_executor','public.rinovyx_deposit_ledger_events','bank_transaction_id','SELECT') AS executor_can_read_bank_transaction,
+         has_column_privilege('infinyx_rinovyx_fee_checkout_executor','public.rinovyx_buyer_wallet_reservations','reservation_id','SELECT') AS executor_can_read_reservation_id,
+         has_function_privilege('rinovyx_financial_worker','public.rinovyx_expire_buyer_fee_checkouts(integer)','EXECUTE') AS worker_can_expire,
+         pg_catalog.pg_get_userbyid(procedure.proowner) AS function_owner,
+         procedure.prosecdef AS function_is_security_definer
+       FROM pg_catalog.pg_proc procedure
+       JOIN pg_catalog.pg_namespace namespace ON namespace.oid=procedure.pronamespace
+       WHERE namespace.nspname='public'
+         AND procedure.proname='rinovyx_create_buyer_fee_checkout'
+         AND pg_catalog.pg_get_function_identity_arguments(procedure.oid) =
+           'requested_order_id uuid, requested_wallet_credit bigint, requested_quote_digest bytea, requested_idempotency_key text'`
+    );
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]).toMatchObject({
+      app_can_create: true,
+      app_can_expire: false,
+      app_can_read_checkout: false,
+      app_can_read_wallet: false,
+      executor_can_read_wallet_table: false,
+      executor_can_read_bank_table: false,
+      executor_can_read_wallet_status: true,
+      executor_can_read_bank_transaction: false,
+      executor_can_read_reservation_id: true,
+      worker_can_expire: true,
+      function_owner: "infinyx_rinovyx_fee_checkout_executor",
+      function_is_security_definer: true
+    });
+  });
 });
 
 function randomBytesHex(): string {
