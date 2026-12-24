@@ -641,6 +641,9 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       status.textContent="وضعیت سفارش: "+(statusLabels[order.status]||"در حال بررسی");
       orderStatusDetails.append(status);
       orderStatusDetails.hidden=false;
+      var reviewEligible=result.data.reviewEligible===true;
+      if(buyerReviewPanel)buyerReviewPanel.hidden=!reviewEligible;
+      if(window.setReviewReportToken)window.setReviewReportToken(reviewEligible?requestedToken:null);
       if(typeof order.depositVerifiedAt==="string"||order.status==="confirmed"||order.status==="fulfilled")loadBuyerSellerContact();
       orderStatusMessage.textContent="وضعیت سفارش با موفقیت دریافت شد.";
     }).catch(function(){
@@ -650,6 +653,13 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
   }
   function activateDeliveryToken(token){
     if(window.setReviewReportToken)window.setReviewReportToken(null);
+    if(buyerReviewPanel)buyerReviewPanel.hidden=true;
+    buyerReviewSubmitted=false;
+    if(buyerReviewForm){
+      buyerReviewForm.reset();
+      buyerReviewForm.querySelectorAll("input,select,textarea,button").forEach(function(control){control.disabled=false;});
+    }
+    if(buyerReviewMessage)buyerReviewMessage.textContent="";
     activeDeliveryToken=typeof token==="string"?token.trim():"";
     var valid=/^[a-f0-9]{64}$/.test(activeDeliveryToken);
     if(!valid)activeDeliveryToken=null;
