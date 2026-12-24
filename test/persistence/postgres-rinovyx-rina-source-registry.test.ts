@@ -58,7 +58,7 @@ describe("PostgreSQL Rina source registry worker adapter", () => {
         allowed_modes: ["related_pages", "buyer_intent"],
         approval_reference: "approved-meta-business-use",
         approval_expires_at: null,
-        secret_reference_name: "RINA_META_TOKEN",
+        secret_reference_name: "RINOVYX_RINA_SECRET_META_ACCESS_TOKEN",
         max_results_per_request: 15,
         global_daily_request_limit: 1000,
         tenant_daily_request_limit: 50,
@@ -80,7 +80,7 @@ describe("PostgreSQL Rina source registry worker adapter", () => {
     expect(rows[0]).toMatchObject({
       source: "instagram",
       supportedModes: ["related_pages", "buyer_intent"],
-      secretReferenceName: "RINA_META_TOKEN",
+      secretReferenceName: "RINOVYX_RINA_SECRET_META_ACCESS_TOKEN",
       maxResults: 15,
       healthState: "healthy"
     });
