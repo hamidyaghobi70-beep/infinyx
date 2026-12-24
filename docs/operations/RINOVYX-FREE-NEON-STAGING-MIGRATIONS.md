@@ -6,20 +6,17 @@ This procedure targets only the dedicated Neon branch `rinovyx-staging-free-2026
 
 Create a GitHub Actions repository secret named `RINOVYX_STAGING_DATABASE_URL`.
 
-Use the connection string for the existing dedicated migration role `rinovyx_migrator` on the Neon staging branch, database `rinovyx_test`, with TLS enforced by `sslmode=require`. Do not use the main branch, a production endpoint, or the application login. Never put the value in source code, issues, pull requests, or chat messages.
+Use the raw connection URI for the existing dedicated migration role `rinovyx_migrator` on the Neon staging branch, database `rinovyx_test`, with TLS enforced by `sslmode=require`. Paste only the URI itself: do not add `DATABASE_URL=`, wrapping quotes, shell commands, or extra text. Do not use the main branch, a production endpoint, or the application login. Never put the value in source code, issues, pull requests, or chat messages.
 
 GitHub path: Settings → Secrets and variables → Actions → New repository secret.
 
-The workflow validates the PostgreSQL scheme, Neon endpoint, exact database name, migration role name, and TLS mode before opening a database connection. It does not print the connection string.
+The workflow validates the PostgreSQL scheme, Neon endpoint, exact database name, migration role name, TLS mode, and the migration role's `CREATE` permission on `public` before applying migrations. The dedicated role must have `CREATE` on the staging database's `public` schema; this permission has been prepared on the dedicated staging branch. The workflow never prints the connection string and gives a sanitized error if the secret is not a valid URI.
 
 ## Run the Neon staging migration
 
-1. Open the repository's Actions tab.
-2. Select **RINOVYX Neon Staging Migrations**.
-3. Choose **Run workflow** and select `integration/rinovyx-v1-staged-finance-20261222`.
-4. Review the run result. The workflow applies migrations using the repository's official `npm run db:migrate:up`, checks the complete ordered migration ledger, and verifies a second run is a no-op.
+Before this workflow is merged into the repository's default branch, GitHub does not expose its `workflow_dispatch` button. For the pre-merge staging run, the candidate branch has a guarded push trigger: update `.github/ops/run-neon-staging-migrations.trigger` and use a commit message containing `[run-neon-staging-migrations]`. The workflow still checks the exact candidate branch, the dedicated endpoint, database, role, TLS, and schema permission before applying anything. After it is available on the default branch, it can also be started from Actions → **RINOVYX Neon Staging Migrations** → **Run workflow**.
 
-The workflow is manual-only and is guarded to the exact candidate branch. It does not deploy the application, alter `main`, touch production, or create paid resources. If it fails, do not retry blindly; inspect the first failing migration and database state before deciding on a repair.
+The workflow applies migrations using the repository's official `npm run db:migrate:up`, checks the complete ordered migration ledger, and verifies a second run is a no-op. It does not deploy the application, alter `main`, touch production, or create paid resources. If it fails, do not retry blindly; inspect the first failing migration and database state before deciding on a repair.
 
 ## PostgreSQL 17 rehearsal
 
