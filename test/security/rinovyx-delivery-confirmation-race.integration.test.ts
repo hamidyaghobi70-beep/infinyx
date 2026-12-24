@@ -532,12 +532,16 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     const slug = (await admin.query<{ storefront_slug: string }>(
       "SELECT storefront_slug FROM public.tenants WHERE id = $1", [tenantId]
     )).rows[0]!.storefront_slug;
-    const publicFeed = await admin.query<{ result: { aggregate: { status: string }; reviews: Array<{ ratings: unknown }> } }>(
+    const publicFeed = await admin.query<{ result: { aggregate: { status: string }; reviews: Array<Record<string, unknown>> } }>(
       "SELECT public.rinovyx_list_public_store_reviews($1::text,20) AS result", [slug]
     );
     expect(publicFeed.rows[0]?.result.aggregate.status).toBe("minimum_count_not_met");
     expect(publicFeed.rows[0]?.result.reviews).toHaveLength(1);
     expect(publicFeed.rows[0]?.result.reviews[0]?.ratings).toBeNull();
+    expect(publicFeed.rows[0]?.result.reviews[0]?.reviewerLabel).toBe("خریدار تأییدشده");
+    expect(Object.keys(publicFeed.rows[0]!.result.reviews[0]!).some(key =>
+      /buyer.*(id|email|phone)|reviewer.*(id|email|phone)/iu.test(key)
+    )).toBe(false);
 
     const sellerClient = await admin.connect();
     try {
@@ -645,6 +649,10 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     );
     expect(matureFeed.rows[0]?.result.aggregate.reviewCount).toBe(5);
     expect(matureFeed.rows[0]?.result.reviews.every(review => review.ratings !== null)).toBe(true);
+    expect(matureFeed.rows[0]?.result.reviews.every(review =>
+      review.reviewerLabel === "خریدار تأییدشده" &&
+      !Object.keys(review).some(key => /buyer.*(id|email|phone)|reviewer.*(id|email|phone)/iu.test(key))
+    )).toBe(true);
 
     const moderatorId = randomUUID();
     const provisionerId = randomUUID();
