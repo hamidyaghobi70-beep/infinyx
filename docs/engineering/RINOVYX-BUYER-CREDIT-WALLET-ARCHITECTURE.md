@@ -195,3 +195,18 @@ Migration 177 adds a bounded expiry timestamp to each future checkout reservatio
 Expired reservations are released by an isolated database function that locks rows with `FOR UPDATE SKIP LOCKED`, marks each reservation released, appends one immutable release event with a deterministic idempotency key, and increments the buyer wallet version in the same transaction. The function is executable by the dedicated `rinovyx_financial_worker` role only; it is not executable by `infinyx_app`. The Core worker validates that its login is a non-superuser, non-BYPASSRLS member of that role before it starts.
 
 The worker is registered only when the separate financial-worker database connection is configured. This expiry mechanism does not create, capture, or spend wallet credit and does not call any bank, payment gateway, PSP or external wallet. Checkout reservation creation/capture remains disabled until the complete authenticated fee-settlement vertical slice is implemented and tested.
+
+## 13. Authenticated read-only fee checkout quote
+
+Migration 177 adds `public.rinovyx_get_buyer_fee_checkout_quote(uuid)` and the authenticated route `GET /buyer/orders/:orderId/fee-checkout-quote`.
+
+The quote is available only when the order has an immutable ownership link to the current authenticated buyer. It reads the immutable order fee snapshot and the buyer's internal IRR wallet ledger, subtracts all active reservations from available credit, and returns:
+
+- gross platform fee;
+- available internal wallet credit;
+- maximum credit applicable to this fee;
+- remaining fee if that maximum credit were applied.
+
+The calculation is server-side and integer-only in IRR minor units. The API independently validates the arithmetic before returning it. Unclaimed orders, another buyer's order, malformed identifiers, unsupported currencies, missing snapshots and already-paid fees fail closed. Responses are private and non-cacheable.
+
+This is deliberately a read-only quote. It does not create a wallet, reserve or capture credit, change a payment declaration, record a bank event, or call any bank, PSP, gateway or external wallet. The existing guest-first order-intent and full-fee verification path remains unchanged. Wallet mutations stay unavailable until the authenticated checkout reservation/capture/release vertical slice and the corresponding cash-remainder accounting path are implemented and tested atomically.
