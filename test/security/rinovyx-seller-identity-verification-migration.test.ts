@@ -14,6 +14,8 @@ describe("RINOVYX seller identity verification evidence migration 167", () => {
   it("stores only an opaque verification reference and a one-way evidence digest", () => {
     const sql = sqlText();
     expect(sql).toContain("evidence_reference_digest varchar(64)");
+    expect(sql).toContain("NOT rolbypassrls");
+    expect(sql).toContain("rolbypassrls AND NOT rolcreatedb");
     expect(sql).toContain("CHECK (evidence_reference_digest ~ '^[a-f0-9]{64}$')");
     expect(sql).not.toContain("national_id_number");
     expect(sql).not.toContain("document_image");
