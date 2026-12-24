@@ -788,7 +788,16 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     expect(declarationReplay.declarationId).toBe(declaration.declarationId);
 
     const financeUserId = randomUUID();
-    await admin.query("INSERT INTO public.users(id) VALUES ($1::uuid)", [financeUserId]);
+    const financeCreatorId = randomUUID();
+    await admin.query("INSERT INTO public.users(id) VALUES ($1::uuid),($2::uuid)", [financeUserId,financeCreatorId]);
+    await admin.query(
+      "INSERT INTO public.platform_staff_accounts(user_id,created_by_user_id) VALUES ($1::uuid,$2::uuid)",
+      [financeUserId,financeCreatorId]
+    );
+    await admin.query(
+      "INSERT INTO public.platform_staff_role_assignments(user_id,role_key,assigned_by_user_id) VALUES ($1::uuid,'platform_finance_verifier',$2::uuid)",
+      [financeUserId,financeCreatorId]
+    );
     async function withFinanceContext<T>(work: (client: import("pg").PoolClient) => Promise<T>): Promise<T> {
       const client = await appPool.connect();
       let open = false;
