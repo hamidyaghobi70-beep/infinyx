@@ -86,7 +86,7 @@
       if(error&&error.message==="session_required"){
         button.textContent="ورود برای ذخیره";
         button.disabled=false;
-        button.onclick=function(){window.location.assign("/auth/login");};
+        button.dataset.requiresLogin="true";
         status.textContent="برای ذخیره محصول در علاقه‌مندی‌ها ابتدا وارد حساب خودت شو.";
       }else{
         button.textContent="دوباره تلاش کن";
@@ -188,7 +188,7 @@
         var saveButton=node("button","save-product","♡ ذخیره برای بعد");
         saveButton.type="button";
         saveButton.setAttribute("aria-label","ذخیره "+(item.name||"محصول")+" در علاقه‌مندی‌ها");
-        saveButton.addEventListener("click",function(){saveMarketplaceProduct(item.productId,saveButton);});
+        saveButton.addEventListener("click",function(){if(saveButton.dataset.requiresLogin==="true"){window.location.assign("/auth/login");return;}saveMarketplaceProduct(item.productId,saveButton);});
         body.appendChild(saveButton);
       }
       card.appendChild(photo);card.appendChild(body);products.appendChild(card);
