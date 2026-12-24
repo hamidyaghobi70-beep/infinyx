@@ -70,9 +70,9 @@ postgresDescribe("RINOVYX seller identity and contract acceptance PostgreSQL sec
       app_can_insert_acceptance: boolean;
       app_can_execute_identity_writer: boolean;
       app_can_execute_terms_writer: boolean;
-      identity_executor_can_insert: boolean;
+      identity_executor_can_insert_reference: boolean;
       identity_executor_can_update: boolean;
-      terms_executor_can_insert: boolean;
+      terms_executor_can_insert_acceptance: boolean;
       terms_executor_can_select: boolean;
     }>(
       `SELECT
@@ -82,9 +82,9 @@ postgresDescribe("RINOVYX seller identity and contract acceptance PostgreSQL sec
          has_table_privilege('infinyx_app','public.rinovyx_store_deposit_terms_acceptances','INSERT') AS app_can_insert_acceptance,
          has_function_privilege('infinyx_app','public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text)','EXECUTE') AS app_can_execute_identity_writer,
          has_function_privilege('infinyx_app','public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz)','EXECUTE') AS app_can_execute_terms_writer,
-         has_table_privilege('infinyx_seller_identity_executor','public.rinovyx_seller_identity_verifications','INSERT') AS identity_executor_can_insert,
+         has_column_privilege('infinyx_seller_identity_executor','public.rinovyx_seller_identity_verifications','verification_ref','INSERT') AS identity_executor_can_insert_reference,
          has_table_privilege('infinyx_seller_identity_executor','public.rinovyx_seller_identity_verifications','UPDATE') AS identity_executor_can_update,
-         has_table_privilege('infinyx_seller_terms_executor','public.rinovyx_store_deposit_terms_acceptances','INSERT') AS terms_executor_can_insert,
+         has_column_privilege('infinyx_seller_terms_executor','public.rinovyx_store_deposit_terms_acceptances','acceptance_id','INSERT') AS terms_executor_can_insert_acceptance,
          has_table_privilege('infinyx_seller_terms_executor','public.rinovyx_store_deposit_terms_acceptances','SELECT') AS terms_executor_can_select`
     );
     expect(result.rows[0]).toEqual({
@@ -94,9 +94,9 @@ postgresDescribe("RINOVYX seller identity and contract acceptance PostgreSQL sec
       app_can_insert_acceptance: false,
       app_can_execute_identity_writer: true,
       app_can_execute_terms_writer: true,
-      identity_executor_can_insert: true,
+      identity_executor_can_insert_reference: true,
       identity_executor_can_update: false,
-      terms_executor_can_insert: true,
+      terms_executor_can_insert_acceptance: true,
       terms_executor_can_select: false
     });
   });
