@@ -1847,7 +1847,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   }
 
   const clearDashboard = () => {
-    products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; storeProfile=null; sellerReceivingDetails=null; commissionPolicy=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceCapabilities=null;
+    products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; storeProfile=null; sellerReceivingDetails=null; commissionPolicy=null; sellerDepositTerms=null; sellerDepositTermsError=null; activePhoneOtpEventId=null; activePhoneOtpPhone=null; verifiedPhoneOtpPhone=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceCapabilities=null;
     ["leads","customers","products","followups"].forEach(id => $("metric-"+id).textContent = "—");
     ["draft","confirmed","fulfilled","cancelled"].forEach(id => $("order-"+id).textContent = "—");
     ["open","overdue","due","completed"].forEach(id => $("follow-"+id).textContent = "—");
@@ -1859,6 +1859,9 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     cell.colSpan = 4; cell.className = "empty";
     cell.textContent = "برای نمایش سفارش‌ها، داده معتبر داشبورد لازم است.";
     row.append(cell); $("recent-orders").append(row);
+    if($("seller-phone-otp-form"))$("seller-phone-otp-form").reset();
+    if($("seller-phone-otp-code-wrap"))$("seller-phone-otp-code-wrap").hidden=true;
+    if($("seller-phone-otp-status"))setFormStatus("seller-phone-otp-status","");
     ["product-status","customer-status","followup-status","order-status","order-case-status","store-profile-status","seller-receiving-status"].forEach(id => setFormStatus(id, ""));
     if($("order-case-panel"))$("order-case-panel").hidden=true;
     renderMvpData();
