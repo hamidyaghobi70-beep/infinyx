@@ -479,6 +479,8 @@
       setStatus(profileStatus, "برای مشاهده تنظیمات، ابتدا یک فروشگاه انتخاب کنید.");
       setStatus(membersStatus, "");
       membersList?.replaceChildren(create("div", "empty", "برای مشاهده اعضا، ابتدا یک فروشگاه انتخاب کنید."));
+      sellerReviewsList?.replaceChildren(create("div", "empty", "برای مشاهده نظرها، ابتدا یک فروشگاه انتخاب کنید."));
+      setStatus(sellerReviewsStatus, "");
       return;
     }
 
