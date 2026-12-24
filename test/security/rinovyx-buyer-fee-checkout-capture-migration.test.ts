@@ -31,6 +31,14 @@ describe("RINOVYX buyer fee checkout atomic capture migration", () => {
     expect(migration).not.toMatch(/requested_(?:wallet|cash|gross)_amount/iu);
   });
 
+  it("keeps fee-checkout reservations out of the generic expiry worker", () => {
+    expect(migration).toContain("Fee-checkout reservations are expired only by the checkout-aware worker");
+    expect(migration).toContain("NOT EXISTS (");
+    expect(migration).toContain("FROM public.rinovyx_buyer_fee_checkouts checkout");
+    expect(migration).toContain("WHERE checkout.reservation_id=reservation.reservation_id");
+    expect(migration).toContain("TO rinovyx_financial_worker");
+  });
+
   it("redeems the reserved wallet amount once and captures the reservation atomically", () => {
     expect(migration).toContain("'credit_redeem'");
     expect(migration).toContain("'wallet_redemption'");
