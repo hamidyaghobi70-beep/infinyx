@@ -161,3 +161,27 @@ The staged handler contains response validation for a reservation receipt, but t
 5. Define and test post-finalization legal refund remedies and the corresponding compensating entries; never substitute non-cash credit for a legally required refund.
 6. Update seller-confirmation eligibility to accept the completed fee-checkout aggregate without fabricating a `deposit_verified` event; preserve legacy full-cash behavior.
 7. Keep all capture, finance-verification and real-money operations disabled until the complete integration and independent security/accounting review pass.
+
+## Implementation status — Migration 183 cash-remainder declaration and review foundation
+
+Migration 183 adds a separate buyer fee cash-declaration aggregate and append-only event history. It is bound to the immutable fee-checkout identity and amount split:
+
+- The buyer cannot submit an amount. The declaration amount, currency and exponent are copied from the server-created checkout's immutable cash remainder.
+- Each declaration is bound to checkout, tenant, order and authenticated buyer; attempt numbers and idempotency keys are unique and replayed requests must match the original transfer reference and evidence reference/digest.
+- Buyer-supplied transfer references are claims only. Optional evidence is represented by a private opaque object reference and SHA-256 digest; public URLs are rejected. This migration does not add an upload provider or external payment integration.
+- Finance review records the reviewer identity and mandatory review reason. The reviewer must be a different user from the buyer and must hold the relevant active platform permission. The SQL security-definer functions independently recheck platform_check_permission; the API review handlers additionally use the existing fresh-MFA transaction guard.
+- A rejection is retained as an immutable attempt and returns the checkout to created or wallet_reserved, allowing a new declaration attempt while preserving the previous record.
+- Direct application table access is revoked. Only narrowly scoped security-definer functions are executable by infinyx_app; buyer and finance API routes are currently hard-disabled.
+- No wallet ledger redemption, platform revenue journal, legacy deposit_verified, or platform_share_recognized event is written by declaration or review.
+
+Added API contracts:
+- POST /buyer/fee-checkouts/:checkoutId/cash-declarations
+- GET /finance/buyer-fee-cash-declarations
+- POST /finance/buyer-fee-cash-declarations/:declarationId/verify
+- POST /finance/buyer-fee-cash-declarations/:declarationId/reject
+
+The finance handlers use platform.finance.payment.read, platform.finance.payment.verify, and platform.finance.payment.reject; verify/reject are protected by the existing fresh-MFA gate. These routes intentionally return unavailable while the feature flag remains false.
+
+PostgreSQL integration coverage now exercises a claimed IRR order with a partial wallet reservation, server-derived cash remainder declaration, idempotent buyer retry, distinct platform finance verifier, finance review reason, and the cash_fee_verified state transition. Migration/API source tests cover immutable evidence, rejection retry, lock order, permissions, direct-table denial and fail-closed routing.
+
+**Not implemented yet:** atomic wallet capture, exact split-fee revenue recognition, completed-checkout seller-confirmation eligibility, legal cash-refund handling for a verified cash remainder, and expiry/reconciliation policy for a declared-but-unresolved cash remainder. Therefore all mutation routes remain disabled; no merge, deployment, Neon migration, or real-money operation has occurred.
