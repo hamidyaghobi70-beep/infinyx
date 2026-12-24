@@ -555,19 +555,6 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
       expect(sellerInbox.rows[0]?.result.reviews).toHaveLength(1);
       expect(sellerInbox.rows[0]?.result.reviews[0]?.reviewId).toBe(submitted.rows[0]!.result.reviewId);
 
-      const foreignTenantId = `foreign-tenant:${randomUUID()}`;
-      await sellerClient.query("SELECT set_config('app.tenant_id',$1,true)", [foreignTenantId]);
-      await expect(
-        sellerClient.query("SELECT public.rinovyx_list_seller_order_reviews($1::text,100)", [tenantId])
-      ).rejects.toMatchObject({ code: "42501" });
-      await expect(
-        sellerClient.query(
-          "SELECT public.rinovyx_respond_to_order_review($1::text,$2::uuid,$3::text,$4::text)",
-          [tenantId, submitted.rows[0]!.result.reviewId, "پاسخ خارج از محدوده tenant", `foreign-response:${randomUUID()}`]
-        )
-      ).rejects.toMatchObject({ code: "42501" });
-      await sellerClient.query("SELECT set_config('app.tenant_id',$1,true)", [tenantId]);
-
       const responseKey = `seller-review-response:${randomUUID()}`;
       const response = await sellerClient.query<{ result: { status: string } }>(
         "SELECT public.rinovyx_respond_to_order_review($1::text,$2::uuid,$3::text,$4::text) AS result",
@@ -592,6 +579,25 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
       throw error;
     } finally {
       sellerClient.release();
+    }
+
+    const crossTenantClient = await admin.connect();
+    try {
+      const foreignTenantId = `foreign-tenant:${randomUUID()}`;
+      await crossTenantClient.query("SELECT set_config('app.tenant_id',$1,false)", [foreignTenantId]);
+      await expect(
+        crossTenantClient.query("SELECT public.rinovyx_list_seller_order_reviews($1::text,100)", [tenantId])
+      ).rejects.toMatchObject({ code: "42501" });
+      await crossTenantClient.query("SELECT set_config('app.tenant_id',$1,false)", [tenantId]);
+      await expect(
+        crossTenantClient.query(
+          "SELECT public.rinovyx_respond_to_order_review($1::text,$2::uuid,$3::text,$4::text)",
+          [tenantId, submitted.rows[0]!.result.reviewId, "پاسخ خارج از محدوده tenant", `foreign-response:${randomUUID()}`]
+        )
+      ).rejects.toMatchObject({ code: "42501" });
+    } finally {
+      await crossTenantClient.query("RESET app.tenant_id");
+      crossTenantClient.release();
     }
 
     const reportOrder = await createExpiredDispatchedOrder(false, tenantId);
