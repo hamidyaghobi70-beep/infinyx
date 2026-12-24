@@ -2,7 +2,7 @@ exports.shorthands = undefined;
 
 /**
  * Rina worker persistence boundary.
- * SECURITY INVOKER routines use exact-login RLS policies and narrow grants.
+ * RLS-checked SECURITY DEFINER routines expose only narrow function grants.
  * No database role is created and no BYPASSRLS privilege is required.
  */
 exports.up = pgm => pgm.sql(`
