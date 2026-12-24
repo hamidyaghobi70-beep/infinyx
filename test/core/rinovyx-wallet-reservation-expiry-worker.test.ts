@@ -8,11 +8,13 @@ describe("RINOVYX wallet reservation expiry worker", () => {
     vi.useFakeTimers();
     const query = vi.fn()
       .mockResolvedValueOnce({ rows: [{
-        function_available: true, can_execute: true, worker_member: true,
-        is_login: true, is_superuser: false, bypass_rls: false, is_app_role: false
+        function_available: true, can_execute: true,
+        fee_checkout_function_available: true, can_expire_fee_checkouts: true,
+        worker_member: true, is_login: true, is_superuser: false,
+        bypass_rls: false, is_app_role: false
       }], rowCount: 1 })
-      .mockResolvedValueOnce({ rows: [{ processed: 2 }], rowCount: 1 })
-      .mockResolvedValueOnce({ rows: [{ processed: 0 }], rowCount: 1 });
+      .mockResolvedValueOnce({ rows: [{ reservations_processed: 2, checkouts_expired: 1 }], rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [{ reservations_processed: 0, checkouts_expired: 0 }], rowCount: 1 });
     const logger = { info: vi.fn(), error: vi.fn() };
     const worker = createRinovyxWalletReservationExpiryWorkerModule(
       { query } as never, logger, { intervalMs: 1_000, batchSize: 25 }
@@ -20,15 +22,17 @@ describe("RINOVYX wallet reservation expiry worker", () => {
 
     await worker.initialize?.({} as never);
     expect(query.mock.calls[0]?.[0]).toContain("rinovyx_release_expired_buyer_wallet_reservations");
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_expire_buyer_fee_checkouts");
     expect(query.mock.calls[0]?.[0]).toContain("rinovyx_financial_worker");
     expect(query.mock.calls[0]?.[0]).toContain("rolbypassrls");
     await worker.start?.({} as never);
     expect(query).toHaveBeenCalledTimes(2);
     expect(query.mock.calls[1]?.[0]).toContain("rinovyx_release_expired_buyer_wallet_reservations");
+    expect(query.mock.calls[1]?.[0]).toContain("rinovyx_expire_buyer_fee_checkouts");
     expect(query.mock.calls[1]?.[1]).toEqual([25]);
     expect(logger.info).toHaveBeenCalledWith(
-      { processed: 2 },
-      "RINOVYX expired buyer-wallet reservations released"
+      { reservationsProcessed: 2, checkoutsExpired: 1 },
+      "RINOVYX expired buyer wallet reservations and fee checkouts processed"
     );
 
     await vi.advanceTimersByTimeAsync(1_000);
@@ -41,8 +45,10 @@ describe("RINOVYX wallet reservation expiry worker", () => {
   it("fails closed when the expiry function is not installed", async () => {
     const query = vi.fn().mockResolvedValue({
       rows: [{
-        function_available: false, can_execute: false, worker_member: false,
-        is_login: true, is_superuser: false, bypass_rls: false, is_app_role: false
+        function_available: false, can_execute: false,
+        fee_checkout_function_available: false, can_expire_fee_checkouts: false,
+        worker_member: false, is_login: true, is_superuser: false,
+        bypass_rls: false, is_app_role: false
       }], rowCount: 1
     });
     const worker = createRinovyxWalletReservationExpiryWorkerModule(
@@ -64,8 +70,10 @@ describe("RINOVYX wallet reservation expiry worker", () => {
     for (const invalid of invalidIdentities) {
       const query = vi.fn().mockResolvedValue({
         rows: [{
-          function_available: true, can_execute: true, worker_member: true,
-          is_login: true, is_superuser: false, bypass_rls: false, is_app_role: false,
+          function_available: true, can_execute: true,
+          fee_checkout_function_available: true, can_expire_fee_checkouts: true,
+          worker_member: true, is_login: true, is_superuser: false,
+          bypass_rls: false, is_app_role: false,
           ...invalid
         }], rowCount: 1
       });
