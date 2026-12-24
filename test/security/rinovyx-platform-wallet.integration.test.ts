@@ -135,6 +135,12 @@ postgresDescribe("RINOVYX platform buyer wallet accounting", () => {
       { side: "credit", total: "70000", count: 1 },
       { side: "debit", total: "70000", count: 1 }
     ]);
+    await expect(admin.query(
+      `INSERT INTO public.rinovyx_platform_wallet_journal_lines(
+         batch_id,account_code,side,amount_minor_units,currency_code
+       ) VALUES ($1::uuid,'PLATFORM_FEE_REVENUE','credit',1,'IRR')`,
+      [batchId]
+    )).rejects.toThrow(/must balance in IRR/iu);
   });
 
   it("keeps wallet posting internals and ownership links private from the application role", async () => {
