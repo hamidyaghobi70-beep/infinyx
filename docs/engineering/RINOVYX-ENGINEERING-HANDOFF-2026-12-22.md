@@ -537,3 +537,34 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 3. #290 فقط برای ارزیابی gap مربوط به canonical image processing/cleanup نگه داشته می‌شود؛ #301 گزینه معماری جایگزین storage است و نباید موازی با abstraction فعلی وارد شود.
 4. PRهای #264 و اجزای Companion/buyer assistant خارج از runtime V1 هستند؛ نگهداری تاریخی/V2 با ادغام در V1 اشتباه نشود.
 5. این به‌روزرسانی فقط مستندات را روی شاخه handoff تغییر می‌دهد. هیچ branch حذف نشده، هیچ PR بسته یا merge نشده، و هیچ deployment یا migration اجرا نشده است.
+
+
+## 20) به‌روزرسانی exact-head — 2026-12-24
+
+این بخش بر تمام snapshotهای قبلی وضعیت CI و head کاندید #365 اولویت دارد.
+
+### کاندید کد و وضعیت PR
+- PR #365 همچنان تنها کاندید اصلی کد V1، باز و Draft است؛ هیچ merge یا deployment انجام نشده است.
+- Head دقیق فعلی: `ba656bcb4daff3356164743ae2fbde669e93b4cb`.
+- آخرین commit عنوان `fix(rinovyx): separate product image and edit grid rows` دارد.
+- PR #367 همچنان PR مستقل مستندات و handoff است.
+
+### نتایج exact-head روی SHA بالا
+- CI run `51614540781`: موفق؛ Ubuntu و Windows روی Node 22/24، PostgreSQL RLS، ارتقای baseline تاریخی migration، Keycloak/PostgreSQL BFF و Dependency Security Audit موفق‌اند. مجموعه کامل unit/API روی Node 22 در Ubuntu و Windows موفق است؛ مجموعه امنیتی Node 24 نیز موفق است.
+- Browser E2E run `51614540803`: موفق؛ Chromium/RTL و WebKit/Safari، به‌همراه تست continuity انتساب ۳۰روزه، موفق‌اند.
+- Authenticated principal security tests run `51614540764`: موفق.
+- Core Engine v1 run `51614540776`: Ubuntu و Windows موفق شدند. job مربوط به macOS در attempt اول بدون اجرای stepها cancelled شد؛ retry فقط برای jobهای ناموفق/لغوشده پذیرفته شده و attempt دوم در صف است. تا پایان retry، Core Engine v1 را کامل و سبز اعلام نکنید.
+- check با نام `Workers Builds: infinyx` مربوط به اتصال قدیمی Cloudflare با نام infinyx و خارج از معماری/دامنه RINOVYX است؛ این check نباید به‌عنوان گیت کد یا انتشار RINOVYX شمرده شود و هیچ پیکربندی Cloudflare نباید برای رفع آن به RINOVYX افزوده شود.
+
+### گیت‌های واقعی باقی‌مانده
+1. تکمیل retry مربوط به macOS در Core Engine v1 روی همین SHA؛ سپس بررسی دوباره checkهای exact-head.
+2. بازبینی مستقل امنیت و حریم خصوصی DeepSeek و ثبت شواهد/یافته‌ها؛ این مورد با CI خودکار جایگزین نمی‌شود.
+3. پذیرش مستقل pipeline تصویر: بازبینی decoder محدود PNG، بررسی bucket خصوصی، آزمون PUT/HEAD/GET/DELETE و timeout/retry در staging واقعی، و پاک‌سازی/reconciliation پایدار objectهای یتیم. تا آن زمان مسیر تصویر fail-closed و نمایش عمومی غیرفعال بماند.
+4. فعال‌سازی provider رینا فقط پس از انتخاب منبع مجاز، تأیید استفاده تجاری/API، secret manager و adapter اختصاصی آزموده‌شده؛ provider registry فعلاً خالی می‌ماند.
+5. تکمیل متن حقوقی قرارداد فروشنده، شواهد احراز هویت، و اتصال provider پیامک واقعی؛ مسیر پذیرش بدون پیش‌نیازها fail-closed باقی بماند.
+6. Private Staging، بررسی حقوقی/مالیاتی/حسابداری، حساب اختصاصی دریافت کارمزد و فرآیند واقعی refund پیش‌نیازهای عملیاتی‌اند و هنوز انجام نشده‌اند.
+
+### مرزهای اقدام
+- این الحاقیه فقط وضعیت را مستند می‌کند؛ هیچ migration روی Neon، تغییر دیتابیس عملیاتی، merge، deployment، فعال‌سازی پیامک واقعی یا تراکنش پول واقعی انجام نشده است.
+- نتیجه هیچ SHA قدیمی به head فعلی تعمیم داده نمی‌شود.
+- Cloudflare قدیمی `infinyx` خارج از معماری و گیت‌های RINOVYX است.
