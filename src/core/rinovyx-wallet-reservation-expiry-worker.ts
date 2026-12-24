@@ -20,9 +20,10 @@ function boundedInteger(value: number | undefined, fallback: number, min: number
 
 /**
  * Releases expired internal buyer-wallet reservations and expires their
- * incomplete fee-checkout aggregates. Database functions use row locks with
- * SKIP LOCKED, are idempotent and are executable only by the isolated
- * rinovyx_financial_worker role.
+ * incomplete fee-checkout aggregates and flags stale cash declarations for
+ * finance reconciliation. Database functions use deterministic order-to-
+ * checkout locking and idempotent transitions; only the isolated
+ * rinovyx_financial_worker role can execute them.
  * This worker never contacts a bank, PSP, gateway or external wallet.
  */
 export function createRinovyxWalletReservationExpiryWorkerModule(
