@@ -82,13 +82,13 @@ Use a dedicated platform-level accounting scope for this subledger. Do not force
 
 The existing tenant-scoped journal API is not, by itself, sufficient for this cross-tenant wallet. A dedicated platform accounting scope and controlled posting function are required before enabling grants or redemptions.
 
-## 5.1 Compatibility gate with the existing fee lifecycle
+## 5.1 Compatibility with the current fee-recognition policy
 
-The current legacy `rinovyx_deposit_ledger_events` and tenant-scoped `commission_settlement` accounting still model the buyer's 7% platform fee as a buyer-deposit liability until delivery confirmation or the two-hour auto-confirmation. The approved product model now treats the 7% amount as RINOVYX platform-fee income when received, while preserving valid buyer remedies.
+Migration 156 already implements the founder-approved immediate recognition policy: after the 7% fee receipt is manually verified, the platform-share recognition event and tenant-scoped commission-revenue journal are posted in the same transaction. The delivery/receipt-confirmation and two-hour workflow is operational; it does not defer revenue recognition. The legacy `rinovyx_try_settle_commission` entry point is now a compatibility-only lookup and cannot create a second recognition.
 
-These are not interchangeable accounting treatments. A wallet-credit grant or redemption must not be enabled until the legacy fee lifecycle is reconciled with the approved immediate-fee-recognition model. Otherwise the same fee could remain in the tenant deposit-liability ledger and also be recorded in the platform-global wallet journal, or revenue could be recognized twice. The platform-global wallet journal foundation in migration 173 is intentionally isolated and its posting primitive is not executable by the application role. No credit grant, reservation capture or redemption API is exposed yet.
+The platform-global wallet journal in migration 173 is a separate subledger for buyer wallet-credit liability and its movements. A credit grant must be an approved reversal of an eligible, already-recognized platform fee, and must be mutually exclusive with the existing cash-refund path. It therefore needs an explicit platform-finance approval, an explicit buyer election, a journal entry debiting platform fee remedy/contra-revenue and crediting buyer wallet-credit liability, plus a database guard against a second cash refund.
 
-The required reconciliation must version the fee-recognition policy for new orders, preserve historical order accounting, define the cross-ledger clearing treatment, and prove that cash refund, wallet-credit grant and fee recognition are mutually exclusive and idempotent for each eligible order.
+Credit redemption at checkout remains a separate release gate. The checkout must mark the order fee as satisfied by wallet credit without also triggering the existing cash-deposit recognition journal. Until the wallet payment-source/order-settlement integration is complete, the application exposes no credit grant or redemption API and the internal posting primitive remains unavailable to the application role.
 
 ## 6. Security and data boundaries
 
