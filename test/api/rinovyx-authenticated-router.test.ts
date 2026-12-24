@@ -44,6 +44,7 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/buyer/orders/:orderId/fee-checkout-quote", methods: ["get"] },
       { path: "/buyer/orders/:orderId/fee-checkouts", methods: ["post"] },
       { path: "/buyer/fee-checkouts/:checkoutId/cash-declarations", methods: ["post"] },
+      { path: "/buyer/fee-checkouts/:checkoutId/capture", methods: ["post"] },
       { path: "/buyer/wallet", methods: ["get"] },
       { path: "/buyer/wallet/credit-offers", methods: ["get"] },
       { path: "/buyer/wallet/entries", methods: ["get"] },
