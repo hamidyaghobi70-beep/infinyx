@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 
 describe("RINOVYX private product image seller UI", () => {
-  it("offers a bounded same-origin upload and authenticated private preview", async () => {
+  it("keeps uploads disabled until sanitization is implemented and preserves authenticated private preview", async () => {
     const html = await readFile(new URL("../../public/index.html", import.meta.url), "utf8");
 
     expect(html).toContain('imageInput.accept="image/jpeg,image/png,image/webp"');
