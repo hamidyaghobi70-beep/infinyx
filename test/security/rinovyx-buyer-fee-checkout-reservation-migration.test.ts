@@ -24,6 +24,17 @@ describe("RINOVYX buyer fee checkout reservation migration", () => {
     expect(migration).toContain("requested_wallet_credit::numeric > applicable_amount");
   });
 
+  it("uses a deadlock-safe checkout, reservation, then wallet lock order", () => {
+    const activeCheckoutLock = migration.indexOf("SELECT checkout_id,state INTO active_checkout");
+    const reservationLocks = migration.indexOf("PERFORM 1");
+    const walletLock = migration.indexOf("SELECT buyer_user_id,currency_code,currency_minor_unit_exponent,status");
+    expect(activeCheckoutLock).toBeGreaterThan(-1);
+    expect(reservationLocks).toBeGreaterThan(activeCheckoutLock);
+    expect(walletLock).toBeGreaterThan(reservationLocks);
+    expect(migration).toContain("ORDER BY reservation_id");
+    expect(migration).toContain("FOR UPDATE");
+  });
+
   it("reserves only internal fee credit without writing a wallet ledger or revenue journal", () => {
     expect(migration).toContain("INSERT INTO public.rinovyx_buyer_wallet_reservations");
     expect(migration).toContain("INSERT INTO public.rinovyx_buyer_wallet_reservation_events");
