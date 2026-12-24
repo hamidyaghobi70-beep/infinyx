@@ -1,0 +1,107 @@
+import express from "express";
+import request from "supertest";
+import { describe, expect, it, vi } from "vitest";
+import type { Pool } from "pg";
+import { createRinovyxBuyerWalletRouter } from "../../src/api/rinovyx-buyer-wallet-router.js";
+import { createTestPrincipal } from "../security/test-principal.js";
+
+const userId = "00000000-0000-4000-8000-000000000001";
+
+async function app(pool: Pool, authenticated = true) {
+  const instance = express();
+  if (authenticated) {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-buyer-wallet-test", userId
+    });
+    instance.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+  }
+  instance.use(createRinovyxBuyerWalletRouter(pool));
+  return instance;
+}
+
+function poolWith(summary: unknown, entries: unknown[] = []) {
+  const query = vi.fn(async (sql: string) => {
+    if (sql === "SELECT public.rinovyx_get_buyer_wallet_summary() AS wallet") {
+      return { rows: [{ wallet: summary }] };
+    }
+    if (sql.includes("rinovyx_list_buyer_wallet_entries")) {
+      return { rows: [{ entries }] };
+    }
+    return { rows: [] };
+  });
+  const client = {
+    query,
+    release: vi.fn()
+  };
+  return {
+    pool: { connect: vi.fn().mockResolvedValue(client), query } as unknown as Pool,
+    client,
+    query
+  };
+}
+
+const emptySummary = {
+  currencyCode: "IRR", currencyMinorUnitExponent: 0, status: "active",
+  totalGrantedMinorUnits: "0", totalRedeemedMinorUnits: "0",
+  reservedMinorUnits: "0", availableMinorUnits: "0",
+  walletVersion: 0, createdAt: "2026-12-24T10:00:00.000Z"
+};
+
+describe("RINOVYX authenticated buyer wallet API", () => {
+  it("requires a verified authenticated principal", async () => {
+    const { pool, query } = poolWith(emptySummary);
+    const response = await request(await app(pool, false)).get("/buyer/wallet");
+    expect(response.status).toBe(401);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("returns only the current buyer wallet and a zero-balance account", async () => {
+    const { pool, client, query } = poolWith(emptySummary);
+    const response = await request(await app(pool)).get("/buyer/wallet");
+    expect(response.status).toBe(200);
+    expect(response.body.wallet.availableMinorUnits).toBe("0");
+    expect(response.body.wallet.availableToman).toBe("0");
+    expect(response.body.wallet.displayCurrency).toBe("TOMAN");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(query).toHaveBeenCalledWith("SELECT set_config('app.user_id', $1, true)", [userId]);
+    expect(client.release).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects malformed persisted wallet summaries and fails closed", async () => {
+    const { pool } = poolWith({ ...emptySummary, availableMinorUnits: "-1" });
+    const response = await request(await app(pool)).get("/buyer/wallet");
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "buyer_wallet_unavailable" });
+  });
+
+  it("validates history limits before opening a database connection", async () => {
+    const { pool } = poolWith(emptySummary);
+    const response = await request(await app(pool)).get("/buyer/wallet/entries?limit=101");
+    expect(response.status).toBe(400);
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
+  it("returns bounded ledger history under the authenticated buyer context", async () => {
+    const entries = [{ entryId: "entry-1", type: "credit_granted", amountMinorUnits: "70000" }];
+    const { pool, query } = poolWith(emptySummary, entries);
+    const response = await request(await app(pool)).get("/buyer/wallet/entries?limit=20");
+    expect(response.status).toBe(200);
+    expect(response.body.entries).toEqual(entries);
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_list_buyer_wallet_entries($1::integer) AS entries", [20]
+    );
+  });
+
+  it("does not expose wallet mutation or seller balance routes", async () => {
+    const { pool } = poolWith(emptySummary);
+    const server = await app(pool);
+    const grant = await request(server).post("/buyer/wallet/credit").send({ amount: 999999 });
+    const seller = await request(server).get("/seller/wallet");
+    expect(grant.status).toBe(404);
+    expect(seller.status).toBe(404);
+  });
+});
