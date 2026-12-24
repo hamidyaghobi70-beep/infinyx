@@ -20,7 +20,7 @@ const unavailablePool = {
   query: async () => { throw new Error("Database is intentionally unavailable in this boundary test."); }
 };
 
-function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId, productDescription = "توضیحات معتبر و کافی برای معرفی محصول آزمایشی", reviewableLeadId?: string) {
+function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId, productDescription = "توضیحات معتبر و کافی برای معرفی محصول آزمایشی", reviewableLeadId?: string, failCrmInsert = false) {
   const statements: string[] = [];
   let reviewableLeadPending = Boolean(reviewableLeadId);
   const agenticOperations = new Map<string, {
@@ -194,6 +194,9 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
           }],
           rowCount: 1
         };
+      }
+      if (sql.includes("INSERT INTO public.customers") && failCrmInsert) {
+        throw new Error("Simulated CRM persistence failure.");
       }
       if (sql.includes("INSERT INTO security_audit_events")) {
         return {
@@ -386,6 +389,20 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(response.status).toBe(404);
     expect(statements.some(sql => sql.includes("UPDATE public.rinovyx_rina_leads"))).toBe(false);
     expect(statements.some(sql => sql.includes("INSERT INTO public.customers"))).toBe(false);
+  });
+
+  it("rolls back the review transaction when CRM persistence fails", async () => {
+    const leadId = "00000000-0000-4000-8000-000000000095";
+    const { pool, statements } = createMarketingPool("manager", tenantId, undefined, leadId, true);
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/leads/" + leadId + "/review")
+      .query({ tenantId }).send({ decision: "approved" });
+
+    expect(response.status).toBe(500);
+    expect(statements.some(sql => sql.includes("UPDATE public.rinovyx_rina_leads"))).toBe(true);
+    expect(statements.some(sql => sql.includes("INSERT INTO public.customers"))).toBe(true);
+    expect(statements.at(-1)).toBe("ROLLBACK");
+    expect(statements).not.toContain("COMMIT");
   });
 
   it("validates seller lead queue limits and review payloads", async () => {
