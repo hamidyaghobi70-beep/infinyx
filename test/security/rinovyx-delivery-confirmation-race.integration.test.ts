@@ -479,4 +479,106 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
       worker.release();
     }
   }, 30_000);
+
+  it("allows one immutable review only after explicit buyer confirmation and suppresses small-sample aggregates", async () => {
+    const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder(false);
+    await admin.query(
+      `UPDATE public.orders SET buyer_received_at = clock_timestamp()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+    await admin.query(
+      `UPDATE public.rinovyx_public_order_receipt_confirmations SET confirmed_at = clock_timestamp()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+    await admin.query(
+      `UPDATE public.rinovyx_delivery_confirmation_workflows
+          SET state = 'buyer_confirmed', buyer_responded_at = clock_timestamp()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+
+    const submitted = await admin.query<{ result: { status: string; replayed: boolean; reviewId: string } }>(
+      "SELECT public.rinovyx_submit_order_review($1::bytea,5,4,5,3,'تحویل و کیفیت مناسب بود', $2::text) AS result",
+      [tokenHash, `buyer-review:${randomUUID()}`]
+    );
+    expect(submitted.rows[0]?.result.status).toBe("submitted");
+    expect(submitted.rows[0]?.result.replayed).toBe(false);
+
+    const duplicate = await admin.query<{ result: { status: string } }>(
+      "SELECT public.rinovyx_submit_order_review($1::bytea,5,4,5,3,'تحویل و کیفیت مناسب بود', $2::text) AS result",
+      [tokenHash, `buyer-review-retry:${randomUUID()}`]
+    );
+    expect(duplicate.rows[0]?.result.status).toBe("already_reviewed");
+
+    const slug = (await admin.query<{ storefront_slug: string }>(
+      "SELECT storefront_slug FROM public.tenants WHERE id = $1", [tenantId]
+    )).rows[0]!.storefront_slug;
+    const publicFeed = await admin.query<{ result: { aggregate: { status: string }; reviews: Array<{ ratings: unknown }> } }>(
+      "SELECT public.rinovyx_list_public_store_reviews($1::text,20) AS result", [slug]
+    );
+    expect(publicFeed.rows[0]?.result.aggregate.status).toBe("minimum_count_not_met");
+    expect(publicFeed.rows[0]?.result.reviews).toHaveLength(1);
+    expect(publicFeed.rows[0]?.result.reviews[0]?.ratings).toBeNull();
+
+    const persisted = await admin.query<{ count: string; event_count: string }>(
+      `SELECT
+         (SELECT count(*)::text FROM public.rinovyx_order_reviews
+           WHERE tenant_id = $1 AND order_id = $2::uuid) AS count,
+         (SELECT count(*)::text FROM public.rinovyx_order_review_events
+           WHERE tenant_id = $1 AND review_id = $3::uuid AND event_code = 'review_submitted') AS event_count`,
+      [tenantId, orderId, submitted.rows[0]!.result.reviewId]
+    );
+    expect(persisted.rows[0]).toEqual({ count: "1", event_count: "1" });
+  });
+
+  it("rejects review eligibility for operational auto-confirmation without buyer consent", async () => {
+    const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder();
+    await admin.query(
+      `UPDATE public.rinovyx_delivery_confirmation_workflows
+          SET state = 'auto_confirmed', updated_at = clock_timestamp()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+    const rejected = await admin.query<{ result: { status: string } }>(
+      "SELECT public.rinovyx_submit_order_review($1::bytea,5,5,5,5,NULL,$2::text) AS result",
+      [tokenHash, `auto-review:${randomUUID()}`]
+    );
+    expect(rejected.rows[0]?.result).toEqual({ status: "review_not_eligible" });
+    const count = await admin.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM public.rinovyx_order_reviews WHERE tenant_id=$1 AND order_id=$2::uuid",
+      [tenantId, orderId]
+    );
+    expect(count.rows[0]?.count).toBe("0");
+  });
+
+  it("keeps review records forced-RLS, immutable, and inaccessible directly to the application role", async () => {
+    const role = await admin.query<{ rolcanlogin: boolean; rolsuper: boolean; rolbypassrls: boolean }>(
+      "SELECT rolcanlogin, rolsuper, rolbypassrls FROM pg_catalog.pg_roles WHERE rolname='infinyx_rinovyx_review_executor'"
+    );
+    expect(role.rows[0]).toEqual({ rolcanlogin: false, rolsuper: false, rolbypassrls: true });
+    const tables = await admin.query<{ relname: string; relrowsecurity: boolean; relforcerowsecurity: boolean }>(
+      `SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
+         FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+        WHERE n.nspname='public' AND c.relname IN (
+          'rinovyx_order_reviews','rinovyx_order_review_events',
+          'rinovyx_order_review_seller_responses','rinovyx_order_review_reports'
+        ) ORDER BY c.relname`
+    );
+    expect(tables.rows).toHaveLength(4);
+    for (const table of tables.rows) {
+      expect(table.relrowsecurity).toBe(true);
+      expect(table.relforcerowsecurity).toBe(true);
+    }
+    const client = await admin.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SET LOCAL ROLE infinyx_app");
+      await expect(client.query("SELECT * FROM public.rinovyx_order_reviews")).rejects.toMatchObject({ code: "42501" });
+      await client.query("ROLLBACK");
+    } finally {
+      client.release();
+    }
+  });
 });
