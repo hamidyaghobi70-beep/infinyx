@@ -44,7 +44,7 @@ describe("RINOVYX buyer fee checkout atomic capture migration", () => {
     expect(migration).toContain("'wallet_redemption'");
     expect(migration).toContain("'credit_redeemed'");
     expect(migration).toContain("SET status='captured',resolved_at=now_at");
-    expect(migration).toContain("event_type='captured'");
+    expect(migration).toContain("checkout_row.reservation_id,'captured'");
     expect(migration).toContain("SET version=version+1,updated_at=now_at");
     expect(migration).toContain("fee-checkout-wallet-capture:");
   });
