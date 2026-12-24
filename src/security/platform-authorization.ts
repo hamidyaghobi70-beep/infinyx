@@ -14,6 +14,7 @@ export const PLATFORM_PERMISSIONS = [
   "platform.access.manage",
   "platform.security.audit.read",
   "platform.customer.case.read",
+  "platform.customer.review.moderate",
   "platform.purchase.notification.read"
 ] as const;
 
