@@ -515,6 +515,16 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
               <input id="rina-prospect-enabled" type="checkbox" style="width:auto" disabled>
               اجازه کشف فرصت‌های مشتری برای این فروشگاه
             </label>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;width:100%">
+              <label for="rina-prospect-mode-related" style="display:flex;align-items:center;gap:8px">
+                <input id="rina-prospect-mode-related" type="checkbox" style="width:auto" disabled checked>
+                کشف صفحات و فروشگاه‌های مرتبط
+              </label>
+              <label for="rina-prospect-mode-intent" style="display:flex;align-items:center;gap:8px">
+                <input id="rina-prospect-mode-intent" type="checkbox" style="width:auto" disabled checked>
+                شناسایی محتوای عمومی دارای قصد خرید
+              </label>
+            </div>
             <button class="retry-button" id="rina-prospect-preferences-save" type="button" disabled>ذخیره اجازه</button>
           </div>
           <p class="form-status" id="rina-prospect-preferences-status" role="status">برای تنظیم اجازه کشف، فروشگاهت را انتخاب کن.</p>
@@ -749,6 +759,8 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       renderMvpData();
       $("rina-prospect-refresh").disabled=!hasSelectedCapability("canManageMarketing");
       $("rina-prospect-enabled").disabled=!hasSelectedCapability("canManageMarketing");
+      $("rina-prospect-mode-related").disabled=!hasSelectedCapability("canManageMarketing");
+      $("rina-prospect-mode-intent").disabled=!hasSelectedCapability("canManageMarketing");
       $("rina-prospect-preferences-save").disabled=!hasSelectedCapability("canManageMarketing");
       void loadRinaProspectPreferences();
     } catch {
@@ -1389,21 +1401,27 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const tenantId=selectedTenantId;
     const generation=requestGeneration;
     const enabledInput=$("rina-prospect-enabled");
+    const relatedInput=$("rina-prospect-mode-related");
+    const intentInput=$("rina-prospect-mode-intent");
     const saveButton=$("rina-prospect-preferences-save");
     if(!tenantId||!hasSelectedCapability("canManageMarketing"))return;
-    enabledInput.disabled=true;saveButton.disabled=true;
+    enabledInput.disabled=true;relatedInput.disabled=true;intentInput.disabled=true;saveButton.disabled=true;
     setFormStatus("rina-prospect-preferences-status","در حال دریافت تنظیمات اجازه کشف…");
     try{
       const result=await api("/marketing/agent/prospect-preferences?tenantId="+encodeURIComponent(tenantId));
       if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
       enabledInput.checked=result.enabled===true;
-      enabledInput.disabled=false;saveButton.disabled=false;
+      const savedModes=Array.isArray(result.discoveryModes)?result.discoveryModes:[];
+      relatedInput.checked=savedModes.includes("related_pages");
+      intentInput.checked=savedModes.includes("buyer_intent");
+      if(!relatedInput.checked&&!intentInput.checked){relatedInput.checked=true;intentInput.checked=true;}
+      enabledInput.disabled=false;relatedInput.disabled=false;intentInput.disabled=false;saveButton.disabled=false;
       setFormStatus("rina-prospect-preferences-status",enabledInput.checked
-        ?"اجازه کشف برای این فروشگاه ثبت شده است؛ اتصال منبع همچنان جداگانه لازم است."
+        ?"اجازه کشف برای این فروشگاه ثبت شده است؛ مسیرهای انتخاب‌شده پس از اتصال منبع مجاز اجرا می‌شوند."
         :"کشف فرصت‌ها برای این فروشگاه غیرفعال است.");
     }catch{
       if(generation===requestGeneration&&tenantId===selectedTenantId){
-        enabledInput.disabled=true;saveButton.disabled=true;
+        enabledInput.disabled=true;$("rina-prospect-mode-related").disabled=true;$("rina-prospect-mode-intent").disabled=true;saveButton.disabled=true;
         setFormStatus("rina-prospect-preferences-status","تنظیم اجازه کشف دریافت نشد؛ اتصال و دسترسی فروشگاه را بررسی کن.","error");
       }
     }
@@ -1412,26 +1430,38 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const tenantId=selectedTenantId;
     const generation=requestGeneration;
     const enabledInput=$("rina-prospect-enabled");
+    const relatedInput=$("rina-prospect-mode-related");
+    const intentInput=$("rina-prospect-mode-intent");
     const saveButton=$("rina-prospect-preferences-save");
     if(!tenantId||!hasSelectedCapability("canManageMarketing")||enabledInput.disabled)return;
     const enabled=enabledInput.checked;
-    enabledInput.disabled=true;saveButton.disabled=true;
+    const previousModes={related:relatedInput.checked,intent:intentInput.checked};
+    const discoveryModes=[...(relatedInput.checked?["related_pages"]:[]),...(intentInput.checked?["buyer_intent"]:[])];
+    if(discoveryModes.length===0){
+      setFormStatus("rina-prospect-preferences-status","حداقل یکی از دو مسیر شکار را انتخاب کن.","error");
+      return;
+    }
+    enabledInput.disabled=true;relatedInput.disabled=true;intentInput.disabled=true;saveButton.disabled=true;
     setFormStatus("rina-prospect-preferences-status","در حال ذخیره اجازه کشف…");
     try{
       const result=await api("/marketing/agent/prospect-preferences?tenantId="+encodeURIComponent(tenantId),"PUT",{
         enabled,
-        discoveryModes:["related_pages","buyer_intent"]
+        discoveryModes
       });
       if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
       enabledInput.checked=result.enabled===true;
-      enabledInput.disabled=false;saveButton.disabled=false;
+      relatedInput.checked=Array.isArray(result.discoveryModes)&&result.discoveryModes.includes("related_pages");
+      intentInput.checked=Array.isArray(result.discoveryModes)&&result.discoveryModes.includes("buyer_intent");
+      enabledInput.disabled=false;relatedInput.disabled=false;intentInput.disabled=false;saveButton.disabled=false;
+      const selectedLabel=discoveryModes.length===2?"هر دو مسیر":discoveryModes[0]==="related_pages"?"کشف صفحات مرتبط":"نشانه‌های قصد خرید";
       setFormStatus("rina-prospect-preferences-status",result.enabled
-        ?"اجازه هر دو مسیر کشف برای این فروشگاه ذخیره شد. جست‌وجوی زنده تا اتصال منابع آغاز نمی‌شود."
+        ?"اجازه "+selectedLabel+" ذخیره شد. جست‌وجوی زنده تا اتصال منابع مجاز آغاز نمی‌شود."
         :"اجازه کشف برای این فروشگاه غیرفعال شد.");
     }catch{
       if(generation===requestGeneration&&tenantId===selectedTenantId){
         enabledInput.checked=!enabled;
-        enabledInput.disabled=false;saveButton.disabled=false;
+        relatedInput.checked=previousModes.related;intentInput.checked=previousModes.intent;
+        enabledInput.disabled=false;relatedInput.disabled=false;intentInput.disabled=false;saveButton.disabled=false;
         setFormStatus("rina-prospect-preferences-status","ذخیره اجازه کشف انجام نشد؛ تنظیم قبلی حفظ شده است.","error");
       }
     }
