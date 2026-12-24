@@ -19,10 +19,16 @@ describe("Rina live seller-consent reservation gate migration", () => {
     expect(sql).toContain("pref.enabled = true");
     expect(sql).toContain("p_discovery_mode = ANY(pref.discovery_modes)");
     expect(sql).toContain("RETURN false");
-    expect(sql.indexOf("FROM public.rinovyx_rina_prospect_preferences"))
-      .toBeLessThan(sql.indexOf("pg_advisory_xact_lock"));
-    expect(sql.indexOf("FROM public.rinovyx_rina_prospect_preferences"))
-      .toBeLessThan(sql.indexOf("public.reserve_rinovyx_rina_prospect_source_usage("));
+    const sellerLock = sql.indexOf("'rina-consent:' || p_tenant_id");
+    const consentCheck = sql.indexOf("FROM public.rinovyx_rina_prospect_preferences");
+    const quotaReservation = sql.indexOf("public.reserve_rinovyx_rina_prospect_source_usage(");
+    expect(sellerLock).toBeGreaterThanOrEqual(0);
+    expect(sellerLock).toBeLessThan(consentCheck);
+    expect(consentCheck).toBeLessThan(quotaReservation);
+    expect(sql).toContain("rinovyx_rina_prospect_consent_update_lock");
+    expect(sql).toContain("rinovyx_rina_prospect_consent_delete_lock");
+    expect(sql).toContain("BEFORE UPDATE OF enabled, discovery_modes");
+    expect(sql).toContain("BEFORE DELETE");
   });
 
   it("preserves the dedicated worker identity, RLS and non-bypass owner checks", () => {
