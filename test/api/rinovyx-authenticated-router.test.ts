@@ -36,6 +36,7 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/tenant/profile", methods: ["get"] },
       { path: "/tenant/members", methods: ["get"] },
       { path: "/tenant/members/:membershipId/status", methods: ["patch"] },
+      { path: "/buyer/orders/:orderId/claim", methods: ["post"] },
       { path: "/buyer/wallet", methods: ["get"] },
       { path: "/buyer/wallet/entries", methods: ["get"] },
       { path: "/workspaces", methods: ["get"] },
