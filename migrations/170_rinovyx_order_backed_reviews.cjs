@@ -26,7 +26,10 @@ exports.up = pgm => pgm.sql(`
        OR to_regclass('public.platform_staff_role_assignments') IS NULL
        OR to_regclass('public.platform_role_permissions') IS NULL
        OR to_regclass('public.user_account_security') IS NULL
-       OR to_regclass('public.security_audit_events') IS NULL THEN
+       OR to_regclass('public.security_audit_events') IS NULL
+       OR to_regclass('public.users') IS NULL
+       OR to_regclass('public.tenants') IS NULL
+       OR to_regclass('public.tenant_memberships') IS NULL THEN
       RAISE EXCEPTION 'RINOVYX review prerequisite schema is missing';
     END IF;
   END;
@@ -34,7 +37,7 @@ exports.up = pgm => pgm.sql(`
 
   CREATE ROLE infinyx_rinovyx_review_executor
     NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS;
-  GRANT USAGE ON SCHEMA public TO infinyx_rinovyx_review_executor;
+  GRANT USAGE, CREATE ON SCHEMA public TO infinyx_rinovyx_review_executor;
 
   INSERT INTO public.platform_roles(role_key, description)
   VALUES ('platform_review_moderator', 'Moderate public RINOVYX order reviews');
@@ -156,6 +159,15 @@ exports.up = pgm => pgm.sql(`
     public.platform_role_permissions, public.user_account_security
     TO infinyx_rinovyx_review_executor;
   GRANT INSERT ON public.security_audit_events TO infinyx_rinovyx_review_executor;
+  -- SELECT FOR UPDATE requires UPDATE privilege; these non-login executor grants
+  -- are used only to serialize eligibility and moderation, never to mutate evidence.
+  GRANT UPDATE (confirmed_at) ON public.rinovyx_public_order_receipt_confirmations
+    TO infinyx_rinovyx_review_executor;
+  GRANT UPDATE (buyer_received_at) ON public.orders TO infinyx_rinovyx_review_executor;
+  GRANT UPDATE (state) ON public.rinovyx_delivery_confirmation_workflows
+    TO infinyx_rinovyx_review_executor;
+  GRANT UPDATE (review_text) ON public.rinovyx_order_reviews
+    TO infinyx_rinovyx_review_executor;
 
   CREATE FUNCTION public.reject_rinovyx_order_review_mutation()
   RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public
