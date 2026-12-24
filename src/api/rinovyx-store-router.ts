@@ -75,8 +75,8 @@ const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 // JPEG/WebP remain read-compatible for previously stored assets, but cannot be uploaded.
 const PRODUCT_IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 const PRODUCT_IMAGE_UPLOAD_CONTENT_TYPES = ["image/png"] as const;
-const PRODUCT_IMAGE_MAX_DECODED_PIXELS = 8_000_000;
-const PRODUCT_IMAGE_MAX_DECODED_BYTES = 40 * 1024 * 1024;
+const PRODUCT_IMAGE_MAX_DECODED_PIXELS = 4_000_000;
+const PRODUCT_IMAGE_MAX_DECODED_BYTES = 20 * 1024 * 1024;
 
 function imageDimensionsWithinLimit(width: number, height: number): boolean {
   return Number.isSafeInteger(width) && Number.isSafeInteger(height) &&
@@ -247,10 +247,15 @@ export function normalizeRinovyxProductPng(bytes: Buffer): Buffer | null {
           bitDepth !== 8 || ![0, 2, 4, 6].includes(colorType) ||
           data[10] !== 0 || data[11] !== 0 || data[12] !== 0) return null;
       seenHeader = true;
+      // IHDR is validated above and must not be reinterpreted as an unknown
+      // critical chunk by the generic ancillary/IDAT handling below.
+      offset = crcOffset + 4;
+      continue;
     } else if (chunkType === "IHDR") {
       return null;
     }
 
+    if (chunkType.charCodeAt(2) >= 0x61 && chunkType.charCodeAt(2) <= 0x7a) return null;
     if (chunkType === "acTL" || chunkType === "fcTL" || chunkType === "fdAT" ||
         chunkType === "PLTE" || chunkType === "tRNS") return null;
 
