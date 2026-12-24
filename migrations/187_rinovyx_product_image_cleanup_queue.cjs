@@ -152,11 +152,12 @@ exports.up = pgm => pgm.sql(`
       IF NOT pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended(candidate.object_key,0)) THEN
         CONTINUE;
       END IF;
-      UPDATE public.rinovyx_product_image_cleanup_jobs
+      UPDATE public.rinovyx_product_image_cleanup_jobs AS cleanup_job
          SET status='exhausted',claim_token=NULL,lease_expires_at=NULL,
              updated_at=clock_timestamp(),last_error_code='lease_expired_after_max_attempts'
-       WHERE cleanup_id=candidate.cleanup_id AND status='processing'
-         AND lease_expires_at<=clock_timestamp() AND attempts>=max_attempts;
+       WHERE cleanup_job.cleanup_id=candidate.cleanup_id AND cleanup_job.status='processing'
+         AND cleanup_job.lease_expires_at<=clock_timestamp()
+         AND cleanup_job.attempts>=cleanup_job.max_attempts;
       IF FOUND THEN
         processed_count:=processed_count+1;
         EXIT WHEN processed_count>=p_batch_size;
@@ -200,25 +201,29 @@ exports.up = pgm => pgm.sql(`
        OR (NOT p_deleted AND p_error_code IS DISTINCT FROM 'storage_delete_failed') THEN
       RAISE EXCEPTION 'Product image cleanup result denied or invalid' USING ERRCODE='42501';
     END IF;
-    SELECT attempts INTO current_attempt FROM public.rinovyx_product_image_cleanup_jobs
-     WHERE cleanup_id=p_cleanup_id AND status='processing' AND claim_token=p_claim_token FOR UPDATE;
+    SELECT cleanup_job.attempts INTO current_attempt
+      FROM public.rinovyx_product_image_cleanup_jobs AS cleanup_job
+     WHERE cleanup_job.cleanup_id=p_cleanup_id
+       AND cleanup_job.status='processing'
+       AND cleanup_job.claim_token=p_claim_token
+     FOR UPDATE;
     IF NOT FOUND THEN RETURN false; END IF;
     IF p_deleted THEN
-      UPDATE public.rinovyx_product_image_cleanup_jobs
+      UPDATE public.rinovyx_product_image_cleanup_jobs AS cleanup_job
          SET status='completed',claim_token=NULL,lease_expires_at=NULL,
              completed_at=clock_timestamp(),updated_at=clock_timestamp(),last_error_code=NULL
-       WHERE cleanup_id=p_cleanup_id;
+       WHERE cleanup_job.cleanup_id=p_cleanup_id;
     ELSIF current_attempt>=8 THEN
-      UPDATE public.rinovyx_product_image_cleanup_jobs
+      UPDATE public.rinovyx_product_image_cleanup_jobs AS cleanup_job
          SET status='exhausted',claim_token=NULL,lease_expires_at=NULL,
              updated_at=clock_timestamp(),last_error_code=p_error_code
-       WHERE cleanup_id=p_cleanup_id;
+       WHERE cleanup_job.cleanup_id=p_cleanup_id;
     ELSE
-      UPDATE public.rinovyx_product_image_cleanup_jobs
+      UPDATE public.rinovyx_product_image_cleanup_jobs AS cleanup_job
          SET status='pending',claim_token=NULL,lease_expires_at=NULL,
              next_attempt_at=clock_timestamp()+LEAST(interval '6 hours',interval '30 seconds'*power(2,current_attempt-1)),
              updated_at=clock_timestamp(),last_error_code=p_error_code
-       WHERE cleanup_id=p_cleanup_id;
+       WHERE cleanup_job.cleanup_id=p_cleanup_id;
     END IF;
     RETURN true;
   END;
