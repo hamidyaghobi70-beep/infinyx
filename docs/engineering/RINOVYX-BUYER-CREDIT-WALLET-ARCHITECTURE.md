@@ -25,6 +25,14 @@ A grant must reference the originating order/case, the exact fee amount or eligi
 
 **Important distinction:** wallet credit is a platform fee credit, not a cash refund. It must not be presented as a cash refund or as money held for withdrawal. Any mandatory/legal or policy-approved refund to the original payment method remains available through the separately governed refund process. A buyer must not be forced to accept wallet credit in place of a legally required cash refund.
 
+## 3. Buyer identity and order ownership
+
+The wallet is keyed by the stable internal user ID, never by a raw phone number, email address, seller customer row, browser cookie, or client-supplied buyer ID.
+
+For authenticated buyer checkout, the order must persist the verified buyer user ID. For an order originally placed as a guest, the buyer must complete a secure order-claim process after account registration. That process must prove control of the order's existing buyer credential and verify the account contact through an approved identity step before attaching the order to the account. A seller must not be able to claim or attach a buyer order.
+
+Do not infer ownership by matching name, phone, or email alone. Do not grant wallet credit for an order until its ownership has been established and the approved remedy is linked to that same buyer account. The current public storefront order-intent flow uses a buyer delivery-confirmation credential and does not yet persist an authenticated buyer account link; this is a required integration gate. No unverified guest order may silently create credit for an arbitrary account.
+
 ## 3. Balance and lifecycle
 
 Wallet balance is derived from immutable ledger events, not maintained as a freely editable amount:
@@ -119,4 +127,4 @@ No live wallet credit grant, redemption, payment, bank connection, production mi
 
 ## 10. Current implementation boundary
 
-The current branch contains an initial schema/domain/API foundation for buyer wallets. It intentionally exposes read-only wallet summary/history; it does not yet expose credit grants or redemptions. This is a safe foundation, not a completed financial feature. In particular, platform-global double-entry posting, order/case remedy integration, checkout reservation persistence orchestration, buyer UI and end-to-end PostgreSQL concurrency tests remain release blockers.
+The current branch contains an initial schema/domain/API foundation for buyer wallets. It intentionally exposes read-only wallet summary/history; it does not yet expose credit grants or redemptions. This is a safe foundation, not a completed financial feature. In particular, platform-global double-entry posting, order-to-account claim/ownership integration, order/case remedy integration, checkout reservation persistence orchestration, buyer UI and end-to-end PostgreSQL concurrency tests remain release blockers.
