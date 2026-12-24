@@ -49,8 +49,8 @@ describe("RINOVYX buyer fee checkout reservation migration", () => {
   });
 
   it("limits the executor to required columns and exposes no direct table grants to the app", () => {
-    expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_create_buyer_fee_checkout");
-    expect(migration).toContain("TO infinyx_app");
+    expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_create_buyer_fee_checkout");
+    expect(migration).toContain("Deliberately do not grant the application role EXECUTE yet");
     expect(migration).toContain("GRANT SELECT (reservation_id,buyer_user_id,order_id,amount_minor_units,status,expires_at)");
     expect(migration).toContain("GRANT UPDATE (status,resolved_at)");
     expect(migration).toContain("GRANT UPDATE (version,updated_at)");
