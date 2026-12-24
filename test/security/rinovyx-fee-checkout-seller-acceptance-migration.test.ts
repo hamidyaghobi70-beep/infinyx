@@ -18,9 +18,9 @@ describe("RINOVYX completed fee checkout seller-acceptance bridge", () => {
     expect(migration).toContain("Multiple active or completed fee checkouts exist");
   });
 
-  it("records seller acceptance only after the completed buyer fee checkout and confirmed storefront order", () => {
+  it("records seller acceptance only for a draft storefront order with a completed buyer fee checkout", () => {
     expect(migration).toContain("rinovyx_record_seller_fee_checkout_acceptance");
-    expect(migration).toContain("order_row.status IS DISTINCT FROM 'confirmed'");
+    expect(migration).toContain("order_row.status NOT IN ('draft','confirmed')");
     expect(migration).toContain("checkout_row.state='completed'");
     expect(migration).toContain("checkout_row.completed_at IS NOT NULL");
     expect(migration).toContain("membership.role IN ('owner','admin','manager','editor')");
