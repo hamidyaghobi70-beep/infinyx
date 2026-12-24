@@ -1,0 +1,107 @@
+name: RINOVYX Neon Staging Migrations
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rinovyx-neon-staging-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate-staging:
+    name: Apply and verify migrations on the dedicated Neon staging branch
+    if: github.ref == 'refs/heads/integration/rinovyx-v1-staged-finance-20261222'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: ${{ secrets.RINOVYX_STAGING_DATABASE_URL }}
+      DATABASE_SSL: require
+      NODE_ENV: test
+    steps:
+      - name: Checkout the selected candidate branch
+        uses: actions/checkout@v4
+        with:
+          ref: integration/rinovyx-v1-staged-finance-20261222
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Validate migration sources
+        run: npm run db:migrate:check
+
+      - name: Validate the target is the dedicated Neon staging database
+        run: |
+          node --input-type=module <<'NODE'
+          const raw = process.env.DATABASE_URL;
+          if (!raw) throw new Error('RINOVYX_STAGING_DATABASE_URL is not configured.');
+          const url = new URL(raw);
+          const database = decodeURIComponent(url.pathname.replace(/^\\//, ''));
+          const username = decodeURIComponent(url.username);
+          const sslmode = url.searchParams.get('sslmode');
+          if (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:') {
+            throw new Error('The staging database URL must use PostgreSQL.');
+          }
+          if (!url.hostname.endsWith('.neon.tech')) {
+            throw new Error('Refusing to connect: the target is not a Neon endpoint.');
+          }
+          if (database !== 'rinovyx_test' || username !== 'rinovyx_migrator' || sslmode !== 'require') {
+            throw new Error('Refusing to connect: expected rinovyx_test, rinovyx_migrator, and sslmode=require.');
+          }
+          console.log('Verified Neon TLS endpoint, staging database, and dedicated migration role.');
+          NODE
+
+      - name: Apply the repository migration chain
+        run: npm run db:migrate:up
+
+      - name: Verify the ordered migration ledger and rerun idempotency
+        run: |
+          node --input-type=module <<'NODE'
+          import { readdirSync } from 'node:fs';
+          import { spawnSync } from 'node:child_process';
+          import { Pool } from 'pg';
+
+          const expected = readdirSync('migrations')
+            .filter((name) => /^[0-9]{3}_[a-z0-9_]+[.]cjs$/i.test(name))
+            .map((name) => name.slice(0, -4))
+            .sort();
+
+          if (expected.length !== 127 || new Set(expected).size !== expected.length) {
+            throw new Error(`Expected 127 uniquely numbered migration sources; found ${expected.length}.`);
+          }
+
+          const readLedger = async () => {
+            const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1, ssl: { rejectUnauthorized: true } });
+            try {
+              const result = await pool.query('SELECT name FROM public.pgmigrations ORDER BY id');
+              return result.rows.map((row) => row.name);
+            } finally {
+              await pool.end();
+            }
+          };
+
+          const firstRun = await readLedger();
+          if (JSON.stringify(firstRun) !== JSON.stringify(expected)) {
+            const mismatch = expected.findIndex((name, index) => firstRun[index] !== name);
+            throw new Error(`Ordered migration ledger mismatch at index ${mismatch}; expected ${expected.length}, found ${firstRun.length}.`);
+          }
+
+          const rerun = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm',
+            ['run', 'db:migrate:up'], { env: process.env, stdio: 'inherit' });
+          if (rerun.error) throw rerun.error;
+          if (rerun.status !== 0) throw new Error(`Migration rerun failed with exit code ${rerun.status}.`);
+
+          const secondRun = await readLedger();
+          if (JSON.stringify(secondRun) !== JSON.stringify(firstRun)) {
+            throw new Error('A second migration run changed the ordered migration ledger.');
+          }
+          console.log(`Verified all ${firstRun.length} migrations on Neon staging; rerun was a no-op.`);
+          NODE
