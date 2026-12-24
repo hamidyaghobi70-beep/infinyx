@@ -595,6 +595,77 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       seller.release();
     }
 
+    const moderatorId = randomUUID();
+    const provisionerId = randomUUID();
+    await admin.query("INSERT INTO public.users (id) VALUES ($1::uuid),($2::uuid)", [moderatorId, provisionerId]);
+    await admin.query(
+      "INSERT INTO public.platform_staff_accounts (user_id,created_by_user_id) VALUES ($1::uuid,$2::uuid)",
+      [moderatorId, provisionerId]
+    );
+    await admin.query(
+      "INSERT INTO public.platform_staff_role_assignments (user_id,role_key,assigned_by_user_id) VALUES ($1::uuid,'platform_review_moderator',$2::uuid)",
+      [moderatorId, provisionerId]
+    );
+    const moderationCorrelation = randomUUID();
+    const moderationClient = await appPool.connect();
+    try {
+      await moderationClient.query("BEGIN");
+      await moderationClient.query("SELECT set_config('app.user_id',$1,true)", [moderatorId]);
+      await moderationClient.query("SET LOCAL ROLE infinyx_app");
+      const queue = await moderationClient.query<{ result: { reviews: Array<{ reviewId: string }> } }>(
+        "SELECT public.platform_list_order_reviews($1::uuid,20,$2::uuid) AS result",
+        [moderatorId, randomUUID()]
+      );
+      expect(queue.rows[0]?.result.reviews.some(item => item.reviewId === first.rows[0]?.result.reviewId)).toBe(true);
+      const hidden = await moderationClient.query<{ result: { status: string; replayed: boolean } }>(
+        "SELECT public.platform_moderate_order_review($1::uuid,$2::uuid,'hide',$3,$4::uuid) AS result",
+        [moderatorId, first.rows[0]?.result.reviewId, "مغایرت با سیاست محتوای آزمایشی", moderationCorrelation]
+      );
+      expect(hidden.rows[0]?.result).toEqual({ status: "hidden", replayed: false });
+      await moderationClient.query("COMMIT");
+    } catch (error) {
+      await moderationClient.query("ROLLBACK");
+      throw error;
+    } finally {
+      moderationClient.release();
+    }
+    const hiddenPublic = await appPool.query<{ result: { reviews: unknown[] } }>(
+      "SELECT public.rinovyx_list_public_store_reviews($1,20) AS result",
+      [eligible.storeSlug]
+    );
+    expect(hiddenPublic.rows[0]?.result.reviews).toHaveLength(0);
+
+    const restoreCorrelation = randomUUID();
+    const restoreClient = await appPool.connect();
+    try {
+      await restoreClient.query("BEGIN");
+      await restoreClient.query("SELECT set_config('app.user_id',$1,true)", [moderatorId]);
+      await restoreClient.query("SET LOCAL ROLE infinyx_app");
+      const restored = await restoreClient.query<{ result: { status: string; replayed: boolean } }>(
+        "SELECT public.platform_moderate_order_review($1::uuid,$2::uuid,'restore',$3,$4::uuid) AS result",
+        [moderatorId, first.rows[0]?.result.reviewId, "بررسی انجام شد و نظر مجاز است", restoreCorrelation]
+      );
+      expect(restored.rows[0]?.result).toEqual({ status: "restored", replayed: false });
+      await restoreClient.query("COMMIT");
+    } catch (error) {
+      await restoreClient.query("ROLLBACK");
+      throw error;
+    } finally {
+      restoreClient.release();
+    }
+    const restoredPublic = await appPool.query<{ result: { reviews: unknown[] } }>(
+      "SELECT public.rinovyx_list_public_store_reviews($1,20) AS result",
+      [eligible.storeSlug]
+    );
+    expect(restoredPublic.rows[0]?.result.reviews).toHaveLength(1);
+    const moderationAudit = await admin.query<{ correlation_id: string; resource_type: string }>(
+      "SELECT correlation_id::text,resource_type FROM public.security_audit_events WHERE correlation_id = ANY($1::uuid[]) ORDER BY correlation_id",
+      [[moderationCorrelation, restoreCorrelation]]
+    );
+    expect(moderationAudit.rows.map(row => row.resource_type)).toEqual([
+      "rinovyx.order_review", "rinovyx.order_review"
+    ]);
+
     await expect(appPool.query("SELECT review_id FROM public.rinovyx_order_reviews LIMIT 1"))
       .rejects.toMatchObject({ code: "42501" });
   }, 30_000);
