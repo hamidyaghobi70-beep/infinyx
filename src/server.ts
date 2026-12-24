@@ -161,22 +161,32 @@ try {
         has_ingest_function: boolean;
         has_reserve_function: boolean;
         has_outcome_function: boolean;
+        can_execute_target: boolean;
+        can_execute_ingest: boolean;
+        can_execute_reserve: boolean;
+        can_execute_outcome: boolean;
       }>(`
         SELECT current_user AS role_name,
           to_regprocedure('public.rinovyx_rina_worker_list_targets(integer)') IS NOT NULL AS has_target_function,
           to_regprocedure('public.rinovyx_rina_worker_ingest_prospects(text,uuid,jsonb)') IS NOT NULL AS has_ingest_function,
           to_regprocedure('public.reserve_rinovyx_rina_prospect_source_usage_with_retry(varchar,text,uuid,varchar,uuid)') IS NOT NULL AS has_reserve_function,
-          to_regprocedure('public.record_rinovyx_rina_prospect_source_result_with_retry(varchar,text,uuid,varchar,uuid,varchar,smallint)') IS NOT NULL AS has_outcome_function
+          to_regprocedure('public.record_rinovyx_rina_prospect_source_result_with_retry(varchar,text,uuid,varchar,uuid,varchar,smallint)') IS NOT NULL AS has_outcome_function,
+          has_function_privilege(current_user, 'public.rinovyx_rina_worker_list_targets(integer)', 'EXECUTE') AS can_execute_target,
+          has_function_privilege(current_user, 'public.rinovyx_rina_worker_ingest_prospects(text,uuid,jsonb)', 'EXECUTE') AS can_execute_ingest,
+          has_function_privilege(current_user, 'public.reserve_rinovyx_rina_prospect_source_usage_with_retry(varchar,text,uuid,varchar,uuid)', 'EXECUTE') AS can_execute_reserve,
+          has_function_privilege(current_user, 'public.record_rinovyx_rina_prospect_source_result_with_retry(varchar,text,uuid,varchar,uuid,varchar,smallint)', 'EXECUTE') AS can_execute_outcome
       `);
       const readiness = workerReadiness.rows[0];
       if (!readiness || readiness.role_name !== "rinovyx_rina_worker" ||
           readiness.has_target_function !== true || readiness.has_ingest_function !== true ||
-          readiness.has_reserve_function !== true || readiness.has_outcome_function !== true) {
+          readiness.has_reserve_function !== true || readiness.has_outcome_function !== true ||
+          readiness.can_execute_target !== true || readiness.can_execute_ingest !== true ||
+          readiness.can_execute_reserve !== true || readiness.can_execute_outcome !== true) {
         throw new Error("Rina prospect worker database identity or required migrations are not ready.");
       }
       // Prove the worker has its intended read-only registry grant before Core starts.
       await rinaProspectWorkerPool.query(
-        "SELECT source_key FROM public.rinovyx_rina_prospect_sources LIMIT 0"
+        "SELECT source_key, allowed_modes, approval_reference, approval_expires_at, secret_reference_name, max_results_per_request, global_daily_request_limit, tenant_daily_request_limit, config_revision FROM public.rinovyx_rina_prospect_sources LIMIT 0"
       );
       core.register({
         id: "rinovyx-rina-prospect-worker-postgres-pool",
