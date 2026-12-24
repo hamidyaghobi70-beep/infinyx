@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
@@ -25,7 +26,7 @@ async function app(pool: Pool, authenticated = true) {
 }
 
 function poolWith(summary: unknown, entries: unknown[] = [], claimResult: unknown = { kind: "claimed" }) {
-  const query = vi.fn(async (sql: string) => {
+  const query = vi.fn(async (sql: string, _params?: readonly unknown[]) => {
     if (sql === "SELECT public.rinovyx_get_buyer_wallet_summary() AS wallet") {
       return { rows: [{ wallet: summary }] };
     }
@@ -95,7 +96,7 @@ describe("RINOVYX authenticated buyer wallet API", () => {
     expect(claimCall?.[1]?.[0]).toBe("00000000-0000-4000-8000-000000000099");
     expect(Buffer.isBuffer(claimCall?.[1]?.[1])).toBe(true);
     expect((claimCall?.[1]?.[1] as Buffer).toString("hex")).toBe(
-      "fb" // replaced below with the expected SHA-256 digest assertion
+      createHash("sha256").update(token, "utf8").digest("hex")
     );
   });
 
