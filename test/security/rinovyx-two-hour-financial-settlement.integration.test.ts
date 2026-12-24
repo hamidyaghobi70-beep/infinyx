@@ -690,16 +690,22 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     }]);
 
     const reservation = await admin.query<{
-      status: string; amount_minor_units: string; fee_quote_minor_units: string;
+      status: string; amount_minor_units: string; fee_quote_minor_units: string; expiry_seconds: number;
     }>(
-      `SELECT status,amount_minor_units::text,fee_quote_minor_units::text
+      `SELECT status,amount_minor_units::text,fee_quote_minor_units::text,
+              extract(epoch FROM (expires_at-created_at))::integer AS expiry_seconds
          FROM public.rinovyx_buyer_wallet_reservations
         WHERE reservation_id=$1::uuid`,
       [attempts[0]?.reservationId]
     );
-    expect(reservation.rows).toEqual([{
+    expect(reservation.rows).toHaveLength(1);
+    expect(reservation.rows[0]).toMatchObject({
       status: "reserved", amount_minor_units: "2500", fee_quote_minor_units: "7000"
-    }]);
+    });
+    expect(reservation.rows[0]!.expiry_seconds).toBeGreaterThan(0);
+    expect(reservation.rows[0]!.expiry_seconds).toBeLessThanOrEqual(3600);
+    expect(reservation.rows[0]!.expiry_seconds).toBeGreaterThanOrEqual(899);
+    expect(reservation.rows[0]!.expiry_seconds).toBeLessThanOrEqual(901);
 
     const events = await admin.query<{ event_type: string; next_state: string }>(
       `SELECT event_type,next_state
