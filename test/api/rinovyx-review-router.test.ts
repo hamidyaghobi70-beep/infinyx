@@ -76,6 +76,27 @@ describe("RINOVYX order review API boundaries", () => {
     );
   });
 
+  it("hashes the confirmed buyer token before recording a public review report", async () => {
+    const query = vi.fn().mockResolvedValue({
+      rows: [{ result: { status: "reported", replayed: false } }]
+    });
+    const app = await makeApp(createRinovyxPublicReviewRouter({ query } as unknown as Pool));
+    const body = {
+      reasonCode: "spam",
+      idempotencyKey: "buyer-review-report:" + randomUUID()
+    };
+    const response = await request(app)
+      .post("/api/public/storefront/orders/reviews/" + reviewId + "/report")
+      .set("Authorization", "Bearer " + token)
+      .send(body);
+    expect(response.status).toBe(201);
+    expect(response.body.report.status).toBe("reported");
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_report_public_order_review($1::bytea,$2::uuid,$3::text,$4::text) AS result",
+      [createHash("sha256").update(token, "utf8").digest(), reviewId, "spam", body.idempotencyKey]
+    );
+  });
+
   it("requires authentication for seller review access and platform moderation", async () => {
     const pool = { connect: async () => { throw new Error("database must not be accessed"); }, query: async () => { throw new Error("database must not be accessed"); } };
     const sellerApp = await makeApp(createRinovyxSellerReviewRouter(pool as unknown as Pool));
