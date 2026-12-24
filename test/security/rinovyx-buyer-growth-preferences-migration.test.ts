@@ -37,7 +37,7 @@ describe("RINOVYX buyer growth preferences and saved searches migration", () => 
   it("validates category codes, normalizes searches and caps each buyer at fifty saved searches", () => {
     expect(migration).toContain("cardinality(categories) > 8");
     expect(migration).toContain("array_position(categories,NULL)");
-    expect(migration).toContain("regexp_replace(btrim(requested_query),'\\\\s+',' ','g')");
+    expect(migration).toContain(String.raw`regexp_replace(btrim(requested_query),'\s+',' ','g')`);
     expect(migration).toContain("saved_count >= 50");
     expect(migration).toContain("FOR UPDATE");
     expect(migration).toContain("ON CONFLICT DO NOTHING");
