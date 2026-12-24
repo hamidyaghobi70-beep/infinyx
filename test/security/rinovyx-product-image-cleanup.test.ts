@@ -21,6 +21,8 @@ describe("RINOVYX durable private product-image cleanup contract", () => {
     expect(migration).toContain("AFTER DELETE ON public.rinovyx_private_product_images");
     expect(migration).toContain("rinovyx_queue_product_image_cleanup_after_change");
     expect(migration).toContain("current_setting('app.tenant_id',true)");
+    expect(migration).toContain("IF TG_OP='UPDATE' THEN");
+    expect(migration).toContain("IF NEW.object_key IS NOT DISTINCT FROM OLD.object_key THEN");
   });
 
   it("restricts queue access to the app enqueue function and isolated worker", () => {
