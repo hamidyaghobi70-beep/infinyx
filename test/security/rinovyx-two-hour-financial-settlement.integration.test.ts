@@ -787,6 +787,14 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     expect(declarationReplay.kind).toBe("existing");
     expect(declarationReplay.declarationId).toBe(declaration.declarationId);
 
+    await expect(withBuyerAppContext(async client => {
+      await client.query(
+        "SELECT public.platform_review_buyer_fee_cash_declaration($1::uuid,'verify',$2::text)",
+        [declaration.declarationId,"Unauthorized buyer attempt"]
+      );
+      return true;
+    })).rejects.toMatchObject({ code: "42501" });
+
     const financeUserId = randomUUID();
     const financeCreatorId = randomUUID();
     await admin.query("INSERT INTO public.users(id) VALUES ($1::uuid),($2::uuid)", [financeUserId,financeCreatorId]);
@@ -857,6 +865,94 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       [checkoutId]
     );
     expect(verifiedCheckout.rows[0]?.state).toBe("cash_fee_verified");
+
+    const retryEligible = await createEligibleFinancialOrder(0, false, true, "valid", false, "IRR");
+    await withBuyerContext(async client => {
+      const claim = await client.query<{ result: { kind: string } }>(
+        "SELECT public.rinovyx_claim_public_order_for_buyer($1::uuid,$2::bytea) AS result",
+        [retryEligible.orderId,retryEligible.tokenHash]
+      );
+      expect(claim.rows[0]?.result.kind).toBe("claimed");
+      return true;
+    });
+    const retryQuote = await withBuyerContext(async client => {
+      const result = await client.query<{ quote: Record<string, unknown> }>(
+        "SELECT public.rinovyx_get_buyer_fee_checkout_quote($1::uuid) AS quote",
+        [retryEligible.orderId]
+      );
+      return result.rows[0]!.quote;
+    });
+    const retryQuoteDigest = createHash("sha256").update([
+      "rinovyx-buyer-fee-checkout-v1",buyerId,retryEligible.orderId,
+      String(retryQuote.currencyCode),String(retryQuote.currencyMinorUnitExponent),
+      String(retryQuote.grossFeeMinorUnits),String(retryQuote.availableCreditMinorUnits),
+      String(retryQuote.maxCreditApplicableMinorUnits),String(retryQuote.remainingFeeIfAppliedMinorUnits)
+    ].join("\\n"),"utf8").digest();
+    const retryCheckout = await (async () => {
+      const client = await admin.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor");
+        await client.query("SELECT set_config('app.user_id',$1,true)", [buyerId]);
+        const result = await client.query<{ checkout: Record<string, unknown> }>(
+          `SELECT public.rinovyx_create_buyer_fee_checkout(
+             $1::uuid,$2::bigint,$3::bytea,$4::text
+           ) AS checkout`,
+          [retryEligible.orderId,"0",retryQuoteDigest,`fee-cash-retry-checkout:${randomUUID()}`]
+        );
+        await client.query("COMMIT");
+        return result.rows[0]!.checkout;
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally { client.release(); }
+    })();
+    const retryCheckoutId = String(retryCheckout.checkoutId);
+    const firstAttempt = await withBuyerContext(async client => {
+      const result = await client.query<{ declaration: Record<string, unknown> }>(
+        `SELECT public.rinovyx_declare_buyer_fee_cash_remainder(
+           $1::uuid,$2::text,$3::text,$4::bytea,$5::text
+         ) AS declaration`,
+        [retryCheckoutId,"retry-transfer-reference-001",null,null,`fee-cash-reject-attempt:${randomUUID()}`]
+      );
+      return result.rows[0]!.declaration;
+    });
+    const rejected = await withFinanceContext(async client => {
+      const result = await client.query<{ result: Record<string, unknown> }>(
+        "SELECT public.platform_review_buyer_fee_cash_declaration($1::uuid,'reject',$2::text) AS result",
+        [firstAttempt.declarationId,"Transfer reference could not be reconciled"]
+      );
+      return result.rows[0]!.result;
+    });
+    expect(rejected).toMatchObject({ kind: "rejected", checkoutState: "created" });
+    const secondAttempt = await withBuyerAppContext(async client => {
+      const result = await client.query<{ declaration: Record<string, unknown> }>(
+        `SELECT public.rinovyx_declare_buyer_fee_cash_remainder(
+           $1::uuid,$2::text,$3::text,$4::bytea,$5::text
+         ) AS declaration`,
+        [retryCheckoutId,"corrected-transfer-reference-002",null,null,`fee-cash-retry-attempt:${randomUUID()}`]
+      );
+      return result.rows[0]!.declaration;
+    });
+    expect(secondAttempt).toMatchObject({ kind: "declared", amountMinorUnits: "7000", attemptNumber: 2 });
+    const retryVerified = await withFinanceContext(async client => {
+      const result = await client.query<{ result: Record<string, unknown> }>(
+        "SELECT public.platform_review_buyer_fee_cash_declaration($1::uuid,'verify',$2::text) AS result",
+        [secondAttempt.declarationId,"Corrected transfer evidence manually reconciled"]
+      );
+      return result.rows[0]!.result;
+    });
+    expect(retryVerified).toMatchObject({ kind: "verified", checkoutState: "cash_fee_verified" });
+    const attemptHistory = await admin.query<{ attempt_number: number; status: string }>(
+      `SELECT attempt_number,status
+         FROM public.rinovyx_buyer_fee_cash_declarations
+        WHERE checkout_id=$1::uuid ORDER BY attempt_number`,
+      [retryCheckoutId]
+    );
+    expect(attemptHistory.rows).toEqual([
+      { attempt_number: 1, status: "rejected" },
+      { attempt_number: 2, status: "verified" }
+    ]);
 
     const applicationPrivileges = await admin.query<{
       app_can_create: boolean; app_can_read_checkout: boolean;
