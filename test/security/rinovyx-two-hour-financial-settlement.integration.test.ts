@@ -628,7 +628,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       return result.rows[0]!.quote;
     });
     expect(quote).toMatchObject({
-      kind: "available",
+      kind: "quote",
       grossFeeMinorUnits: "7000",
       availableCreditMinorUnits: "7000",
       maxCreditApplicableMinorUnits: "7000",
@@ -985,7 +985,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     expect(declarationReplay.declarationId).toBe(declaration.declarationId);
 
     await admin.query(
-      "UPDATE public.rinovyx_buyer_wallet_reservations SET expires_at=clock_timestamp()-interval '1 minute' WHERE reservation_id=$1::uuid",
+      "UPDATE public.rinovyx_buyer_wallet_reservations SET expires_at=created_at+interval '1 microsecond' WHERE reservation_id=$1::uuid",
       [attempts[0]?.reservationId]
     );
     await admin.query("SELECT public.rinovyx_release_expired_buyer_wallet_reservations(100)");
