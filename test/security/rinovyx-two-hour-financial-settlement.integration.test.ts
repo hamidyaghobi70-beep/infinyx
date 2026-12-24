@@ -704,17 +704,17 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
          ) VALUES ($1,$2::uuid,'cash_on_handoff',1,$3::uuid,clock_timestamp())`,
         [eligible.tenantId,eligible.orderId,eligible.sellerUserId]
       );
+      const acceptanceResult = await sellerClient.query<{ result: Record<string, unknown> }>(
+        "SELECT public.rinovyx_record_seller_fee_checkout_acceptance($1::uuid) AS result",
+        [eligible.orderId]
+      );
+      sellerAcceptance = acceptanceResult.rows[0]!.result;
       await sellerClient.query(
         `UPDATE public.orders
             SET status='confirmed',confirmed_at=clock_timestamp(),updated_at=clock_timestamp()
           WHERE tenant_id=$1 AND order_id=$2::uuid`,
         [eligible.tenantId,eligible.orderId]
       );
-      const acceptanceResult = await sellerClient.query<{ result: Record<string, unknown> }>(
-        "SELECT public.rinovyx_record_seller_fee_checkout_acceptance($1::uuid) AS result",
-        [eligible.orderId]
-      );
-      sellerAcceptance = acceptanceResult.rows[0]!.result;
       await sellerClient.query(
         `UPDATE public.orders SET fulfillment_status='dispatched',updated_at=clock_timestamp()
           WHERE tenant_id=$1 AND order_id=$2::uuid`,
