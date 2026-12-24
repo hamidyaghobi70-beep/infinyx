@@ -11,7 +11,6 @@ import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
-import { recordSecurityAuditEvent } from "../security/security-audit.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const SHA256 = /^[a-f0-9]{64}$/u;
@@ -263,15 +262,6 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
         );
         const acceptanceId = accepted[0]?.acceptance_id;
         if (!acceptanceId) throw new Error("Seller deposit terms acceptance was not recorded.");
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action",
-          outcome: "succeeded",
-          correlationId,
-          actorUserId: principal.userId,
-          tenantId,
-          resourceType: "rinovyx.seller_deposit_terms_acceptance",
-          resourceId: acceptanceId
-        }, transaction);
         return { kind: "accepted" as const, acceptanceId };
       }
     }).then(result => {
