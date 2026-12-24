@@ -998,20 +998,83 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           catch{setFormStatus("product-status","بایگانی محصول انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");archive.disabled=false;}
         });
         actions.append(archive);
+        const imagePreview=document.createElement("img");
+        imagePreview.alt="تصویر محصول "+item.name;
+        imagePreview.loading="lazy";
+        imagePreview.referrerPolicy="no-referrer";
+        imagePreview.width=112;
+        imagePreview.height=84;
+        imagePreview.style.objectFit="contain";
+        imagePreview.style.maxWidth="112px";
+        imagePreview.hidden=true;
+        imagePreview.addEventListener("error",()=>{imagePreview.hidden=true;});
+        imagePreview.addEventListener("load",()=>{imagePreview.hidden=false;});
+        imagePreview.src="/api/store/products/"+encodeURIComponent(item.productId)+"/image?tenantId="+encodeURIComponent(selectedTenantId);
         const imageInput=document.createElement("input");
         imageInput.type="file";
-        imageInput.accept="image/jpeg,image/png,image/webp";
-        imageInput.setAttribute("aria-label","انتخاب تصویر محصول "+item.name);
+        imageInput.accept="image/png";
+        imageInput.setAttribute("aria-label","انتخاب تصویر PNG محصول "+item.name);
         imageInput.style.maxWidth="190px";
-        imageInput.disabled=true;
+        imageInput.disabled=!hasSelectedCapability("canUpdateProducts");
         const imageUpload=document.createElement("button");
         imageUpload.type="button";
-        imageUpload.textContent="بارگذاری تصویر";
-        imageUpload.disabled=true;
+        imageUpload.textContent="بارگذاری تصویر PNG";
+        imageUpload.disabled=!hasSelectedCapability("canUpdateProducts");
         const imageGateNote=document.createElement("small");
-        imageGateNote.textContent="بارگذاری تصویر تا تکمیل پردازش امن، حذف فراداده و بررسی فایل غیرفعال است.";
+        imageGateNote.textContent="فقط PNG استانداردِ ۸ بیتی و غیرمتحرک، حداکثر ۵ مگابایت و ۸ مگاپیکسل. تصویر در سرور بازگشایی و بدون فراداده دوباره‌سازی می‌شود.";
         imageGateNote.setAttribute("role","note");
-        actions.append(imageInput,imageUpload,imageGateNote);
+        imageInput.addEventListener("change",()=>{
+          const file=imageInput.files&&imageInput.files[0];
+          if(!file)return;
+          if(file.type!=="image/png"||file.size<1||file.size>5*1024*1024){
+            imageGateNote.textContent="فایل باید PNG معتبر و حداکثر ۵ مگابایت باشد.";
+            imageInput.value="";
+            return;
+          }
+          imageGateNote.textContent="فایل انتخاب شد؛ برای پردازش امن، بارگذاری را بزن.";
+        });
+        imageUpload.addEventListener("click",async()=>{
+          const file=imageInput.files&&imageInput.files[0];
+          if(!file||!selectedTenantId||!hasSelectedCapability("canUpdateProducts"))return;
+          if(file.type!=="image/png"||file.size<1||file.size>5*1024*1024){
+            imageGateNote.textContent="فقط PNG معتبر با سقف ۵ مگابایت پذیرفته می‌شود.";
+            return;
+          }
+          imageUpload.disabled=true;
+          imageInput.disabled=true;
+          imageGateNote.textContent="در حال بازگشایی، حذف فراداده و ذخیره خصوصی تصویر…";
+          try{
+            if(!csrfToken){
+              const sessionResponse=await fetch("/auth/session",{method:"GET",credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}});
+              const session=await sessionResponse.json().catch(()=>({}));
+              if(!sessionResponse.ok||session.authenticated!==true||typeof session.csrfToken!=="string")throw new Error("session_required");
+              csrfToken=session.csrfToken;
+            }
+            const uploadResponse=await fetch("/api/store/products/"+encodeURIComponent(item.productId)+"/image?tenantId="+encodeURIComponent(selectedTenantId),{
+              method:"POST",credentials:"same-origin",cache:"no-store",
+              headers:{"Content-Type":"image/png","Accept":"application/json","x-infinyx-csrf":csrfToken},
+              body:file
+            });
+            const result=await uploadResponse.json().catch(()=>({}));
+            if(uploadResponse.status===401){signedOut();throw new Error("session_required");}
+            if(!uploadResponse.ok)throw new Error(typeof result.error==="string"?result.error:"product_image_upload_failed");
+            imageInput.value="";
+            imagePreview.src="/api/store/products/"+encodeURIComponent(item.productId)+"/image?tenantId="+encodeURIComponent(selectedTenantId);
+            imagePreview.hidden=false;
+            imageGateNote.textContent="تصویر پس از بازگشایی و حذف فراداده، به‌صورت خصوصی ذخیره شد.";
+          }catch(error){
+            const code=error instanceof Error?error.message:"";
+            imageGateNote.textContent=code==="private_object_storage_unavailable"||code==="private_product_image_upload_unavailable"
+              ?"فضای ذخیره‌سازی خصوصی در محیط فعلی آماده نیست؛ تصویر ذخیره نشد."
+              :code==="unsafe_or_unsupported_product_image"
+                ?"این PNG در قالب امن پشتیبانی‌شده نیست؛ تصویر ذخیره نشد."
+                :"بارگذاری انجام نشد؛ نشست، مجوز و اتصال را بررسی کن.";
+          }finally{
+            imageUpload.disabled=!hasSelectedCapability("canUpdateProducts");
+            imageInput.disabled=!hasSelectedCapability("canUpdateProducts");
+          }
+        });
+        actions.append(imagePreview,imageInput,imageUpload,imageGateNote);
         row.append(actions);
       }
       productList.append(row);
