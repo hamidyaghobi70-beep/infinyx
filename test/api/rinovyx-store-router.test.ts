@@ -1038,6 +1038,22 @@ describe("RINOVYX Store API boundary", () => {
     }
   });
 
+  it("rejects unsupported PNG decoding modes before reaching object storage", async () => {
+    const source = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+      "base64"
+    );
+    const interlaced = rewritePngHeader(source, header => { header[12] = 1; });
+    const app = await authenticatedApp();
+    const response = await request(app)
+      .post("/store/products/00000000-0000-4000-8000-000000000002/image")
+      .query({ tenantId: "tenant-a" })
+      .set("Content-Type", "image/png")
+      .send(interlaced);
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "unsafe_or_unsupported_product_image" });
+  });
+
   it("rejects a PNG with a corrupted chunk checksum", async () => {
     const app = await authenticatedApp();
     const png = Buffer.from(
