@@ -28,11 +28,11 @@ const signal: RinovyxRinaLeadSignal = {
 };
 
 function setup(overrides: Partial<RinovyxRinaSourceUsagePort> = {}) {
-  const calls = { reserve: [] as unknown[], outcome: [] as unknown[], provider: 0 };
+  const calls = { reserve: [] as unknown[], outcome: [] as unknown[], provider: 0, order: [] as string[] };
   const registry: RinovyxRinaSourceUsagePort = {
     listEligibleSources: vi.fn(async () => [entry]),
-    reserveUsage: vi.fn(async value => { calls.reserve.push(value); return true; }),
-    recordOutcome: vi.fn(async value => { calls.outcome.push(value); }),
+    reserveUsage: vi.fn(async value => { calls.order.push("reserve"); calls.reserve.push(value); return true; }),
+    recordOutcome: vi.fn(async value => { calls.order.push("outcome"); calls.outcome.push(value); }),
     ...overrides
   };
   const factory = {
@@ -83,7 +83,7 @@ describe("Rina approved adapter resolver", () => {
       source: "web", tenantId: "tenant-a", mode: "buyer_intent",
       outcome: "succeeded", resultCount: 1
     });
-    expect(registry.reserveUsage).toHaveBeenCalledBefore(registry.recordOutcome as never);
+    expect(calls.order).toEqual(["reserve", "outcome"]);
   });
 
   it("does not call a provider when durable quota reservation is denied", async () => {
@@ -103,14 +103,7 @@ describe("Rina approved adapter resolver", () => {
   });
 
   it("records provider failures as failed reservations", async () => {
-    const { resolver, calls } = setup();
-    const adapters = await resolver.getApprovedAdapters({
-      tenantId: "tenant-a",
-      subjectId: "11111111-1111-4111-8111-111111111111"
-    });
-    const provider = (adapters[0]!.discover as unknown as ReturnType<typeof vi.fn>);
-    void provider;
-    // Replace the factory response before resolving a fresh adapter set.
+    // A provider exception must be recorded as a failed, zero-result reservation.
     const failing = setup();
     const failingResolver = createRinovyxRinaApprovedAdapterResolver({
       registry: failing.registry,
