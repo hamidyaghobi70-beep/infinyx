@@ -23,7 +23,7 @@ BEGIN
   END IF;
   IF to_regclass('public.rinovyx_buyer_fee_cash_declarations') IS NOT NULL
      OR to_regclass('public.rinovyx_buyer_fee_cash_declaration_events') IS NOT NULL
-     OR to_regprocedure('public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text,bytea,text)') IS NOT NULL
+     OR to_regprocedure('public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text)') IS NOT NULL
      OR to_regprocedure('public.platform_review_buyer_fee_cash_declaration(uuid,text,text)') IS NOT NULL THEN
     RAISE EXCEPTION 'RINOVYX fee cash-remainder objects already exist';
   END IF;
@@ -41,8 +41,6 @@ CREATE TABLE public.rinovyx_buyer_fee_cash_declarations (
   currency_code varchar(3) NOT NULL DEFAULT 'IRR' CHECK (currency_code = 'IRR'),
   currency_minor_unit_exponent smallint NOT NULL DEFAULT 0 CHECK (currency_minor_unit_exponent = 0),
   transfer_reference varchar(160),
-  evidence_reference varchar(512),
-  evidence_sha256 bytea,
   idempotency_key varchar(128) NOT NULL
     CHECK (idempotency_key ~ '^[A-Za-z0-9._:-]{32,128}$'),
   status varchar(16) NOT NULL DEFAULT 'pending'
@@ -52,17 +50,8 @@ CREATE TABLE public.rinovyx_buyer_fee_cash_declarations (
   reviewer_user_id uuid REFERENCES public.users(id) ON DELETE RESTRICT,
   rejection_reason varchar(500),
   review_reason varchar(500),
-  CONSTRAINT rinovyx_fee_cash_declaration_evidence_pair
-    CHECK ((evidence_reference IS NULL AND evidence_sha256 IS NULL)
-        OR (evidence_reference IS NOT NULL AND evidence_sha256 IS NOT NULL
-            AND octet_length(evidence_sha256) = 32)),
   CONSTRAINT rinovyx_fee_cash_declaration_reference_required
-    CHECK (NULLIF(btrim(transfer_reference),'') IS NOT NULL OR evidence_reference IS NOT NULL),
-  CONSTRAINT rinovyx_fee_cash_declaration_reference_safe
-    CHECK (evidence_reference IS NULL OR
-      (length(btrim(evidence_reference)) BETWEEN 1 AND 512
-       AND evidence_reference !~* '^https?://'
-       AND evidence_reference !~ '[[:cntrl:]]')),
+    CHECK (NULLIF(btrim(transfer_reference),'') IS NOT NULL),
   CONSTRAINT rinovyx_fee_cash_declaration_transfer_reference_safe
     CHECK (transfer_reference IS NULL OR
       (length(btrim(transfer_reference)) BETWEEN 1 AND 160
@@ -170,8 +159,6 @@ BEGIN
      OR NEW.currency_code IS DISTINCT FROM OLD.currency_code
      OR NEW.currency_minor_unit_exponent IS DISTINCT FROM OLD.currency_minor_unit_exponent
      OR NEW.transfer_reference IS DISTINCT FROM OLD.transfer_reference
-     OR NEW.evidence_reference IS DISTINCT FROM OLD.evidence_reference
-     OR NEW.evidence_sha256 IS DISTINCT FROM OLD.evidence_sha256
      OR NEW.idempotency_key IS DISTINCT FROM OLD.idempotency_key
      OR NEW.declared_at IS DISTINCT FROM OLD.declared_at THEN
     RAISE EXCEPTION 'RINOVYX fee cash declaration evidence is immutable'
@@ -192,8 +179,6 @@ CREATE TRIGGER rinovyx_fee_cash_declaration_identity_immutable
 CREATE FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(
   requested_checkout_id uuid,
   requested_transfer_reference text,
-  requested_evidence_reference text,
-  requested_evidence_sha256 bytea,
   requested_idempotency_key text
 ) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
@@ -214,16 +199,9 @@ BEGIN
   IF actor IS NULL OR requested_checkout_id IS NULL
      OR requested_idempotency_key IS NULL
      OR requested_idempotency_key !~ '^[A-Za-z0-9._:-]{32,128}$'
-     OR (requested_transfer_reference IS NULL AND requested_evidence_reference IS NULL)
-     OR (requested_transfer_reference IS NOT NULL AND
-         (length(btrim(requested_transfer_reference)) NOT BETWEEN 1 AND 160
-          OR requested_transfer_reference ~ '[[:cntrl:]]'))
-     OR (requested_evidence_reference IS NOT NULL AND
-         (length(btrim(requested_evidence_reference)) NOT BETWEEN 1 AND 512
-          OR requested_evidence_reference ~* '^https?://'
-          OR requested_evidence_reference ~ '[[:cntrl:]]'))
-     OR ((requested_evidence_reference IS NULL) <> (requested_evidence_sha256 IS NULL))
-     OR (requested_evidence_sha256 IS NOT NULL AND octet_length(requested_evidence_sha256) <> 32) THEN
+     OR requested_transfer_reference IS NULL
+     OR length(btrim(requested_transfer_reference)) NOT BETWEEN 1 AND 160
+     OR requested_transfer_reference ~ '[[:cntrl:]]' THEN
     RAISE EXCEPTION 'Invalid buyer fee cash declaration' USING ERRCODE='22023';
   END IF;
 
@@ -247,17 +225,14 @@ BEGIN
     RETURN jsonb_build_object('kind','not_declarable');
   END IF;
 
-  SELECT declaration_id,status,idempotency_key,amount_minor_units,
-         transfer_reference,evidence_reference,evidence_sha256
+  SELECT declaration_id,status,idempotency_key,amount_minor_units,transfer_reference
     INTO declaration_row
     FROM public.rinovyx_buyer_fee_cash_declarations
    WHERE checkout_id=requested_checkout_id AND idempotency_key=requested_idempotency_key
    FOR UPDATE;
   IF FOUND THEN
     IF declaration_row.amount_minor_units IS DISTINCT FROM checkout_row.cash_remainder_minor_units
-       OR declaration_row.transfer_reference IS DISTINCT FROM requested_transfer_reference
-       OR declaration_row.evidence_reference IS DISTINCT FROM requested_evidence_reference
-       OR declaration_row.evidence_sha256 IS DISTINCT FROM requested_evidence_sha256 THEN
+       OR declaration_row.transfer_reference IS DISTINCT FROM requested_transfer_reference THEN
       RAISE EXCEPTION 'Cash declaration idempotency conflict' USING ERRCODE='23505';
     END IF;
     RETURN jsonb_build_object('kind','existing','declarationId',declaration_row.declaration_id,
@@ -280,13 +255,12 @@ BEGIN
 
   INSERT INTO public.rinovyx_buyer_fee_cash_declarations(
     checkout_id,tenant_id,order_id,buyer_user_id,attempt_number,amount_minor_units,
-    currency_code,currency_minor_unit_exponent,transfer_reference,evidence_reference,
-    evidence_sha256,idempotency_key,declared_at
+    currency_code,currency_minor_unit_exponent,transfer_reference,idempotency_key,declared_at
   ) VALUES (
     checkout_row.checkout_id,checkout_row.tenant_id,checkout_row.order_id,actor,
     next_attempt,checkout_row.cash_remainder_minor_units,checkout_row.currency_code,
     checkout_row.currency_minor_unit_exponent,requested_transfer_reference,
-    requested_evidence_reference,requested_evidence_sha256,requested_idempotency_key,now_at
+    requested_idempotency_key,now_at
   ) RETURNING declaration_id,status INTO declaration_row;
 
   UPDATE public.rinovyx_buyer_fee_checkouts
@@ -345,8 +319,7 @@ BEGIN
       FROM (
         SELECT declaration_id,checkout_id,order_id,buyer_user_id,attempt_number,
                amount_minor_units::text AS amount_minor_units,currency_code,
-               transfer_reference,evidence_reference,encode(evidence_sha256,'hex') AS evidence_sha256,
-               status,declared_at
+               transfer_reference,status,declared_at
           FROM public.rinovyx_buyer_fee_cash_declarations
          WHERE status='pending'
          ORDER BY declared_at,declaration_id
@@ -475,14 +448,14 @@ BEGIN
 END;
 $function$;
 
-ALTER FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text,bytea,text)
+ALTER FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text)
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
 ALTER FUNCTION public.platform_list_buyer_fee_cash_declarations(integer)
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
 ALTER FUNCTION public.platform_review_buyer_fee_cash_declaration(uuid,text,text)
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
 
-REVOKE ALL ON FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text,bytea,text)
+REVOKE ALL ON FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text)
   FROM PUBLIC,infinyx_rinovyx_wallet_executor;
 REVOKE ALL ON FUNCTION public.platform_list_buyer_fee_cash_declarations(integer)
   FROM PUBLIC,infinyx_rinovyx_wallet_executor;
@@ -492,7 +465,7 @@ REVOKE ALL ON FUNCTION public.platform_review_buyer_fee_cash_declaration(uuid,te
 -- Functions are callable only through authenticated API handlers. The buyer
 -- mutation route and finance review routes remain feature-gated until capture,
 -- split accounting, refunds and seller-confirmation integration are complete.
-GRANT EXECUTE ON FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text,bytea,text)
+GRANT EXECUTE ON FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text)
   TO infinyx_app;
 GRANT EXECUTE ON FUNCTION public.platform_list_buyer_fee_cash_declarations(integer)
   TO infinyx_app;
@@ -501,8 +474,8 @@ GRANT EXECUTE ON FUNCTION public.platform_review_buyer_fee_cash_declaration(uuid
 
 COMMENT ON TABLE public.rinovyx_buyer_fee_cash_declarations IS
   'Separate buyer declaration and manual finance review of only the immutable cash remainder of a RINOVYX fee checkout; never a wallet or external bank integration.';
-COMMENT ON FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text,bytea,text) IS
-  'Records buyer-reported payment evidence for the server-snapshotted fee cash remainder only; never trusts a client amount or writes deposit_verified.';
+COMMENT ON FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text) IS
+  'Records a buyer transfer-reference claim for the server-snapshotted fee cash remainder only; never trusts a client amount or writes deposit_verified.';
 COMMENT ON FUNCTION public.platform_review_buyer_fee_cash_declaration(uuid,text,text) IS
   'Platform finance review command called only after API permission and fresh-MFA checks; verifies or rejects only the fee cash remainder and never writes legacy deposit events or revenue journals.';
 `);
