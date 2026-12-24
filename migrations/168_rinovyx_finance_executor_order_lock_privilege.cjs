@@ -24,6 +24,7 @@ exports.up = pgm => pgm.sql(`
     public.rinovyx_deposit_payment_declarations,
     public.rinovyx_deposit_ledger_events,
     public.rinovyx_deposit_order_snapshots,
+    public.rinovyx_deposit_declaration_reviews,
     public.orders,
     public.platform_staff_accounts,
     public.user_account_security,
