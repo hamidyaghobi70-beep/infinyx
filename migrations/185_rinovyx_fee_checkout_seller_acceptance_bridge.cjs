@@ -17,7 +17,8 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='infinyx_rinovyx_fee_checkout_executor') THEN
     RAISE EXCEPTION 'RINOVYX seller acceptance bridge prerequisites are missing';
   END IF;
-  IF to_regprocedure('public.rinovyx_record_seller_fee_checkout_acceptance(uuid)') IS NOT NULL THEN
+  IF to_regprocedure('public.rinovyx_record_seller_fee_checkout_acceptance(uuid)') IS NOT NULL
+     OR to_regprocedure('public.rinovyx_get_fee_checkout_order_gate(uuid)') IS NOT NULL THEN
     RAISE EXCEPTION 'RINOVYX seller fee checkout acceptance function already exists';
   END IF;
   IF EXISTS (
