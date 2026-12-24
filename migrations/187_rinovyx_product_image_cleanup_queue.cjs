@@ -95,8 +95,10 @@ exports.up = pgm => pgm.sql(`
        AND current_setting('app.tenant_id',true) IS DISTINCT FROM old_row.tenant_id THEN
       RAISE EXCEPTION 'Product image cleanup tenant context mismatch' USING ERRCODE='42501';
     END IF;
-    IF TG_OP='UPDATE' AND NEW.object_key IS NOT DISTINCT FROM OLD.object_key THEN
-      RETURN NEW;
+    IF TG_OP='UPDATE' THEN
+      IF NEW.object_key IS NOT DISTINCT FROM OLD.object_key THEN
+        RETURN NEW;
+      END IF;
     END IF;
     IF EXISTS (SELECT 1 FROM public.rinovyx_private_product_images image WHERE image.object_key=old_row.object_key) THEN
       IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
