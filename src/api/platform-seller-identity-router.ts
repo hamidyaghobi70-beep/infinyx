@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { authorizePlatformPermission } from "../security/platform-authorization.js";
 import { isFreshPlatformFinanceMfa, type PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
@@ -47,7 +47,7 @@ export function createPlatformSellerIdentityRouter(
       return;
     }
 
-    let client;
+    let client: PoolClient;
     try {
       client = await pool.connect();
     } catch {
@@ -62,10 +62,20 @@ export function createPlatformSellerIdentityRouter(
       await client.query("SELECT set_config('app.user_id', $1, true)", [principal.userId]);
       const authorization = await authorizePlatformPermission(client, principal, PERMISSION);
       if (!authorization.allowed) {
-        await client.query("ROLLBACK");
+        const reason = authorization.reason === "staff_inactive" ? "account_inactive"
+          : authorization.reason === "permission_missing" ? "permission_missing" : "policy_rejected";
+        await client.query(
+          "SELECT public.platform_record_authorization_denial($1::uuid,$2,$3)",
+          [principal.userId, PERMISSION, reason]
+        );
+        await client.query("COMMIT");
         transactionOpen = false;
         response.status(404).json({ error: "platform_resource_not_found" });
         return;
+      }
+      /* authorization succeeded; execute the narrowly scoped database writer */
+      if (false) {
+        await client.query("ROLLBACK");
       }
       const verificationRef = randomUUID();
       const result = await client.query<{ result: { kind?: string; verificationRef?: string; verifiedAt?: string } }>(
