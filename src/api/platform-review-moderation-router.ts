@@ -19,19 +19,20 @@ export function createPlatformReviewModerationRouter(pool: Pool): Router {
   router.post("/customer-reviews/:reviewId/moderate", (req: Request, res: Response): void => {
     const principal = getAuthenticatedPrincipal(req);
     if (!principal) { res.status(401).json({ error: "unauthorized" }); return; }
-    const reviewId = req.params.reviewId;
+    const rawReviewId = req.params.reviewId;
     const body: unknown = req.body;
-    if (typeof reviewId !== "string" || !UUID.test(reviewId) ||
-        !body || typeof body !== "object" || Array.isArray(body) ||
-        Object.keys(body).length !== 2 ||
-        typeof (body as Record<string, unknown>).action !== "string" ||
-        !["hide", "restore"].includes((body as Record<string, string>).action) ||
-        typeof (body as Record<string, unknown>).reason !== "string" ||
-        ((body as Record<string, string>).reason.trim().length < 8) ||
-        ((body as Record<string, string>).reason.length > 500) ||
-        CONTROL.test((body as Record<string, string>).reason)) {
+    const record = body && typeof body === "object" && !Array.isArray(body)
+      ? body as Record<string, unknown> : null;
+    const action = record?.action;
+    const reason = record?.reason;
+    if (typeof rawReviewId !== "string" || !UUID.test(rawReviewId) ||
+        !record || Object.keys(record).length !== 2 ||
+        typeof action !== "string" || (action !== "hide" && action !== "restore") ||
+        typeof reason !== "string" || reason.trim().length < 8 ||
+        reason.length > 500 || CONTROL.test(reason)) {
       res.status(400).json({ error: "invalid_review_moderation_request" }); return;
     }
+    const reviewId = rawReviewId;
     const correlationId = randomUUID();
     void (async () => {
       const client = await pool.connect();
@@ -48,8 +49,8 @@ export function createPlatformReviewModerationRouter(pool: Pool): Router {
         }
         const result = await client.query(
           "SELECT public.platform_moderate_order_review($1::uuid,$2::uuid,$3::text,$4::text,$5::uuid) AS result",
-          [principal.userId, reviewId, (body as { action: string }).action,
-            (body as { reason: string }).reason, correlationId]
+          [principal.userId, reviewId, action,
+            reason, correlationId]
         );
         await client.query("COMMIT"); open = false;
         res.status(result.rows[0]?.result?.status === "not_found" ? 404 : 200)
