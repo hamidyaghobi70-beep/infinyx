@@ -1944,7 +1944,14 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         return;
       }
       const publicOrderStatus = Object.fromEntries(Object.entries(orderStatus).filter(([key]) => key !== "sellerDeliveryDueAt" && key !== "deadlineExtension"));
-      response.status(200).json({ order: publicOrderStatus });
+      const reviewEligibility = await pool.query<{ eligible: boolean }>(
+        "SELECT public.rinovyx_get_public_order_review_eligibility($1::bytea) AS eligible",
+        [tokenHash]
+      );
+      response.status(200).json({
+        order: publicOrderStatus,
+        reviewEligible: reviewEligibility.rows[0]?.eligible === true
+      });
     }).catch(() => response.status(503).json({ error: "public_order_status_unavailable" }));
   });
 
