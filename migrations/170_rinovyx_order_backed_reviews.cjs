@@ -546,6 +546,31 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
+  CREATE FUNCTION public.platform_record_review_authorization_denial(
+    requested_actor_user_id uuid, requested_reason_code text, requested_correlation_id uuid
+  ) RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, public SET row_security = off
+  AS $function$
+  BEGIN
+    IF requested_actor_user_id IS NULL
+       OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM requested_actor_user_id
+       OR requested_reason_code IS NULL
+       OR requested_reason_code NOT IN ('account_inactive','permission_missing','policy_rejected')
+       OR requested_correlation_id IS NULL THEN
+      RAISE EXCEPTION 'Invalid platform review authorization denial' USING ERRCODE = '22023';
+    END IF;
+    INSERT INTO public.security_audit_events(
+      event_id, event_type, outcome, correlation_id, actor_user_id, tenant_id,
+      resource_type, resource_id, reason_code, occurred_at
+    ) VALUES (
+      gen_random_uuid(), 'authorization.denied', 'denied', requested_correlation_id,
+      requested_actor_user_id, NULL, 'platform.authorization',
+      'platform.customer.review.moderate', requested_reason_code, clock_timestamp()
+    );
+  END;
+  $function$;
+
   CREATE FUNCTION public.platform_list_order_reviews(
     requested_actor_user_id uuid, requested_limit integer, requested_correlation_id uuid
   ) RETURNS jsonb
@@ -682,6 +707,7 @@ exports.up = pgm => pgm.sql(`
   ALTER FUNCTION public.rinovyx_list_seller_order_reviews(text,integer) OWNER TO infinyx_rinovyx_review_executor;
   ALTER FUNCTION public.rinovyx_respond_to_order_review(text,uuid,text,text) OWNER TO infinyx_rinovyx_review_executor;
   ALTER FUNCTION public.rinovyx_report_public_order_review(bytea,uuid,text,text) OWNER TO infinyx_rinovyx_review_executor;
+  ALTER FUNCTION public.platform_record_review_authorization_denial(uuid,text,uuid) OWNER TO infinyx_rinovyx_review_executor;
   ALTER FUNCTION public.platform_list_order_reviews(uuid,integer,uuid) OWNER TO infinyx_rinovyx_review_executor;
   ALTER FUNCTION public.platform_moderate_order_review(uuid,uuid,text,text,uuid) OWNER TO infinyx_rinovyx_review_executor;
 
@@ -691,6 +717,7 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON FUNCTION public.rinovyx_list_seller_order_reviews(text,integer) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_respond_to_order_review(text,uuid,text,text) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_report_public_order_review(bytea,uuid,text,text) FROM PUBLIC;
+  REVOKE ALL ON FUNCTION public.platform_record_review_authorization_denial(uuid,text,uuid) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.platform_list_order_reviews(uuid,integer,uuid) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.platform_moderate_order_review(uuid,uuid,text,text,uuid) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.rinovyx_submit_order_review(bytea,integer,integer,integer,integer,text,text),
@@ -698,6 +725,7 @@ exports.up = pgm => pgm.sql(`
     public.rinovyx_report_public_order_review(bytea,uuid,text,text),
     public.rinovyx_list_seller_order_reviews(text,integer),
     public.rinovyx_respond_to_order_review(text,uuid,text,text),
+    public.platform_record_review_authorization_denial(uuid,text,uuid),
     public.platform_list_order_reviews(uuid,integer,uuid),
     public.platform_moderate_order_review(uuid,uuid,text,text,uuid) TO infinyx_app;
 
