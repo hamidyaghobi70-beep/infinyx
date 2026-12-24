@@ -8,6 +8,10 @@ describe("RINOVYX buyer fee checkout quote migration", () => {
     expect(migration).toContain("infinyx_rinovyx_wallet_executor");
     expect(migration).toContain("rinovyx_buyer_order_account_links");
     expect(migration).toContain("rinovyx_deposit_order_snapshots");
+    expect(migration).toContain("GRANT SELECT (order_id,buyer_user_id,tenant_id)");
+    expect(migration).toContain("GRANT SELECT (tenant_id,order_id,deposit_minor_units,currency_code,currency_minor_unit_exponent)");
+    expect(migration).toContain("GRANT SELECT (tenant_id,order_id,event_type)");
+    expect(migration).not.toContain("GRANT SELECT ON public.rinovyx_buyer_order_account_links");
     expect(migration).toContain("rinovyx_buyer_wallet_ledger_entries");
     expect(migration).toContain("rinovyx_buyer_wallet_reservations");
   });
