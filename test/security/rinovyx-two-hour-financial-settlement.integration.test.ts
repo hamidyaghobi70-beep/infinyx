@@ -1093,6 +1093,44 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     );
     expect(heldReservation.rows[0]?.status).toBe("reserved");
 
+    // The declaration timestamp is immutable in production. In this isolated
+    // PostgreSQL fixture only, temporarily disable that guard to simulate a
+    // declaration that has remained unresolved for more than 24 hours.
+    await admin.query("ALTER TABLE public.rinovyx_buyer_fee_cash_declarations DISABLE TRIGGER rinovyx_fee_cash_declaration_identity_immutable");
+    try {
+      await admin.query(
+        "UPDATE public.rinovyx_buyer_fee_cash_declarations SET declared_at=clock_timestamp()-interval '25 hours' WHERE declaration_id=$1::uuid",
+        [declaration.declarationId]
+      );
+    } finally {
+      await admin.query("ALTER TABLE public.rinovyx_buyer_fee_cash_declarations ENABLE TRIGGER rinovyx_fee_cash_declaration_identity_immutable");
+    }
+    const timeoutWorker = await admin.connect();
+    try {
+      await timeoutWorker.query("BEGIN");
+      await timeoutWorker.query("SET LOCAL ROLE rinovyx_financial_worker");
+      const flagged = await timeoutWorker.query<{ count: number }>(
+        "SELECT public.rinovyx_flag_stale_buyer_fee_cash_checkouts(100) AS count"
+      );
+      expect(flagged.rows[0]?.count).toBe(1);
+      await timeoutWorker.query("COMMIT");
+    } catch (error) {
+      await timeoutWorker.query("ROLLBACK");
+      throw error;
+    } finally {
+      timeoutWorker.release();
+    }
+    const staleCheckout = await admin.query<{ state: string }>(
+      "SELECT state FROM public.rinovyx_buyer_fee_checkouts WHERE checkout_id=$1::uuid",
+      [checkoutId]
+    );
+    expect(staleCheckout.rows[0]?.state).toBe("exception");
+    const reservationAfterTimeout = await admin.query<{ status: string }>(
+      "SELECT status FROM public.rinovyx_buyer_wallet_reservations WHERE reservation_id=$1::uuid",
+      [attempts[0]?.reservationId]
+    );
+    expect(reservationAfterTimeout.rows[0]?.status).toBe("reserved");
+
     await expect(withFeeCheckoutExecutorContext(buyerId, async client => {
       await client.query(
         "SELECT public.platform_review_buyer_fee_cash_declaration($1::uuid,'verify',$2::text)",
