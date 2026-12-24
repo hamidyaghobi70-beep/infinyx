@@ -596,3 +596,31 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 
 ### نتیجه ممیزی
 موانع «کد تمدید deadline»، «route پذیرش فروشنده» و «زیرساخت worker رینا» در گزارش‌های قدیمی superseded شده‌اند. گیت‌های واقعی باقی‌مانده عبارت‌اند از: Core Engine macOS exact-head؛ تست عملیاتی staging برای PostgreSQL/RLS و object storage؛ بازبینی مستقل DeepSeek؛ تصویب/انتشار قرارداد و فرآیند حقوقی؛ انتخاب providerهای واقعی فقط با مجوز بعدی؛ و فعال‌سازی محدود و قابل بازگشت رینا پس از اتصال مجاز. این به‌روزرسانی مستندات است و هیچ محیط عملیاتی یا سرویس خارجی را تغییر نمی‌دهد.
+
+
+## 22) به‌روزرسانی exact-head و پذیرش نظرهای سفارش‌محور — 2026-12-24
+
+این بخش وضعیت‌های قبلی این سند درباره head کاندید #365 و قابلیت نظرها را supersede می‌کند.
+
+### کاندید کد و اجرای دقیق CI
+- PR #365 باز و Draft است؛ head دقیق مشاهده‌شده: `cc2306f244dd5c4bcd39883d740bda71a28ebbd6`.
+- runهای pull_request متصل به همین SHA:
+  - CI: `51617822783`؛ در آخرین مشاهده Dependency Security Audit و PostgreSQL Historical Migration Upgrade موفق شده‌اند؛ Node 22/24، PostgreSQL RLS و Keycloak هنوز در حال اجرا بوده‌اند و macOS Node 24 در صف بوده است.
+  - Browser E2E: `51617822705`؛ Chromium/RTL و WebKit در حال اجرا بوده‌اند.
+  - Authenticated principal security: `51617823027`؛ completed/success.
+  - Core Engine v1: `51617822699`؛ Ubuntu و Windows در حال اجرا و macOS در صف بوده‌اند.
+- این وضعیت snapshot زمان بررسی است؛ هیچ run قبلی به SHA جدید تعمیم داده نمی‌شود. پیش از هر نتیجه‌گیری باید همین runها دوباره بررسی شوند.
+- Cloudflare قدیمی با نام `infinyx` همچنان خارج از دامنه و معماری RINOVYX است؛ هیچ deployment یا تنظیم Cloudflare انجام نشده است.
+
+### Migration 170 — نظرهای سفارش‌محور
+- Migration `170_rinovyx_order_backed_reviews.cjs` اضافه شده و forward-only است.
+- یک نظر برای هر سفارش storefront؛ چهار معیار امتیازدهی؛ متن محدود و پاک‌سازی‌شده؛ ثبت رویدادهای append-only و idempotent؛ پاسخ یک‌باره فروشنده؛ گزارش نظر؛ moderation با نقش و permission مستقل؛ RLS اجباری tenant-scoped و executor غیرقابل‌ورود با حداقل دسترسی.
+- eligibility به تأیید صریح خریدار (`buyer_confirmed`) وابسته است؛ `auto_confirmed`، اعلام فروشنده، پرونده باز و refund در جریان مجوز ثبت نظر ایجاد نمی‌کنند.
+- میانگین عمومی تا رسیدن به حداقل پنج نظر نمایش داده نمی‌شود.
+- مسیرهای عمومی، پنل پاسخ فروشنده، صف مدیریت پلتفرم و نمایش storefront/marketplace در کد ثبت شده‌اند. تست‌های API و privilege boundary نیز اضافه شده‌اند.
+- این قابلیت از نظر کد پیاده‌سازی شده، اما پذیرش نهایی آن منوط به موفقیت exact-head CI، اجرای PostgreSQL integration روی دیتابیس واقعی staging، بررسی race/idempotency و آزمون مرورگر کامل است؛ هیچ داده واقعی مشتری یا نظر عملیاتی ثبت نشده است.
+
+### مرزهای عملیاتی
+- هیچ migration روی Neon یا دیتابیس عملیاتی اجرا نشده است.
+- هیچ merge، deployment، پیامک زنده، پرداخت یا تراکنش پول واقعی انجام نشده است.
+- PR #365 و PR #367 همچنان Draft باقی می‌مانند تا نتایج exact-head کامل و سایر گیت‌های مستقل بسته شوند.
