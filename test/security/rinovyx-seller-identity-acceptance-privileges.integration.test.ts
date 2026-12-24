@@ -1,4 +1,9 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST,
+  RINOVYX_COMMISSION_POLICY_V10_VERSION
+} from "../../src/core/rinovyx-commission-terms.js";
 import { Pool } from "pg";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
@@ -106,6 +111,126 @@ postgresDescribe("RINOVYX seller identity and contract acceptance PostgreSQL sec
       app_terms_executor_member: false
     });
   });
+
+  it("records seller contract acceptance only with same-tenant identity and fresh consumed OTP evidence", async () => {
+    const tenantId = `rinovyx-acceptance-${randomUUID()}`;
+    const sellerUserId = randomUUID();
+    const reviewerUserId = randomUUID();
+    const identityRef = randomUUID();
+    const otpEventId = randomUUID();
+    const acceptanceId = randomUUID();
+    const contractVersion = `test-terms-${randomUUID().replaceAll("-", "")}`;
+    const contractSnapshot = "Approved integration fixture seller terms. ".repeat(35);
+    const contractSha256 = createHash("sha256").update(contractSnapshot).digest("hex");
+    const identityDigest = randomBytes(32).toString("hex");
+    const phoneFingerprint = randomBytes(32).toString("hex");
+    const verifiedAt = new Date(Date.now() - 30_000);
+    const identityVerifiedAt = new Date(Date.now() - 60_000);
+    const client = await admin.connect();
+
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT set_config('app.tenant_id',$1,true)",[tenantId]);
+      await client.query("SELECT set_config('app.user_id',$1,true)",[sellerUserId]);
+      await client.query(
+        `INSERT INTO public.tenants (id,name,currency_code,currency_minor_unit_exponent)
+         VALUES ($1,'Seller acceptance integration fixture','EUR',2)`,
+        [tenantId]
+      );
+      await client.query(
+        "INSERT INTO public.users (id) VALUES ($1::uuid),($2::uuid)",
+        [sellerUserId,reviewerUserId]
+      );
+      await client.query(
+        `INSERT INTO public.tenant_memberships
+           (tenant_id,user_id,internal_user_id,role,status)
+         VALUES ($1,$2::text,$3::uuid,'owner','active')`,
+        [tenantId,sellerUserId,sellerUserId]
+      );
+      await client.query(
+        `INSERT INTO public.rinovyx_store_commission_policy_acceptances
+           (acceptance_id,tenant_id,policy_version,accepted_by_user_id,presented_terms_digest)
+         VALUES ($1::uuid,$2,$3,$4::uuid,$5)`,
+        [randomUUID(),tenantId,RINOVYX_COMMISSION_POLICY_V10_VERSION,
+          sellerUserId,RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST]
+      );
+      await client.query(
+        `INSERT INTO public.rinovyx_deposit_contract_versions
+           (contract_version,contract_snapshot,contract_sha256,active_from)
+         VALUES ($1,$2,$3,clock_timestamp()-interval '1 minute')`,
+        [contractVersion,contractSnapshot,contractSha256]
+      );
+      await client.query(
+        `INSERT INTO public.rinovyx_seller_identity_verifications
+           (verification_ref,tenant_id,seller_user_id,verified_by_user_id,
+            verification_method,evidence_reference_digest,verified_at)
+         VALUES ($1,$2,$3::uuid,$4::uuid,'manual_document_review',$5,$6)`,
+        [identityRef,tenantId,sellerUserId,reviewerUserId,identityDigest,identityVerifiedAt]
+      );
+      await client.query(
+        `INSERT INTO public.rinovyx_phone_otp_challenges
+           (event_id,tenant_id,user_id,phone_fingerprint,purpose,code_digest,
+            delivery_status,verified_at,consumed_at,expires_at)
+         VALUES ($1::uuid,$2,$3::uuid,$4,'seller_deposit_terms',$5,
+                 'accepted',$6,$6,clock_timestamp()+interval '5 minutes')`,
+        [otpEventId,tenantId,sellerUserId,phoneFingerprint,randomBytes(32),verifiedAt]
+      );
+
+      const accepted = await client.query<{ acceptance_id: string }>(
+        `SELECT public.rinovyx_accept_store_deposit_terms(
+           $1::uuid,$2,$3::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13
+         )::text AS acceptance_id`,
+        [sellerUserId,tenantId,acceptanceId,contractVersion,contractSnapshot,
+          contractSha256,RINOVYX_COMMISSION_POLICY_V10_VERSION,
+          RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST,
+          phoneFingerprint,otpEventId,identityRef,identityVerifiedAt,verifiedAt]
+      );
+      expect(accepted.rows[0]?.acceptance_id).toBe(acceptanceId);
+
+      const persisted = await client.query<{ contract_sha256: string; identity_verification_ref: string; otp_event_id: string }>(
+        `SELECT contract_sha256,identity_verification_ref,otp_event_id
+           FROM public.rinovyx_store_deposit_terms_acceptances
+          WHERE tenant_id=$1 AND acceptance_id=$2::uuid`,
+        [tenantId,acceptanceId]
+      );
+      expect(persisted.rows[0]).toEqual({
+        contract_sha256:contractSha256,
+        identity_verification_ref:identityRef,
+        otp_event_id:otpEventId
+      });
+      const audit = await client.query<{ event_type: string; resource_type: string; resource_id: string }>(
+        `SELECT event_type,resource_type,resource_id
+           FROM public.security_audit_events
+          WHERE tenant_id=$1 AND resource_type='rinovyx.seller_deposit_terms_acceptance'
+            AND resource_id=$2`,
+        [tenantId,acceptanceId]
+      );
+      expect(audit.rows).toEqual([{
+        event_type:"privileged.action",
+        resource_type:"rinovyx.seller_deposit_terms_acceptance",
+        resource_id:acceptanceId
+      }]);
+
+      await client.query("SAVEPOINT invalid_otp_replay");
+      await expect(client.query(
+        `SELECT public.rinovyx_accept_store_deposit_terms(
+           $1::uuid,$2,$3::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13
+         )`,
+        [sellerUserId,tenantId,randomUUID(),contractVersion,contractSnapshot,
+          contractSha256,RINOVYX_COMMISSION_POLICY_V10_VERSION,
+          RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST,
+          "f".repeat(64),otpEventId,identityRef,identityVerifiedAt,verifiedAt]
+      )).rejects.toMatchObject({code:"23514"});
+      await client.query("ROLLBACK TO SAVEPOINT invalid_otp_replay");
+
+      await client.query("ROLLBACK");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  },30_000);
 
   it("forces RLS and protects identity evidence from update and delete", async () => {
     const result = await admin.query<{
