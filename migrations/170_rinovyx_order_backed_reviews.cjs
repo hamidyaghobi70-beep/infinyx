@@ -34,6 +34,7 @@ exports.up = pgm => pgm.sql(`
 
   CREATE ROLE infinyx_rinovyx_review_executor
     NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS;
+  GRANT USAGE ON SCHEMA public TO infinyx_rinovyx_review_executor;
 
   INSERT INTO public.platform_roles(role_key, description)
   VALUES ('platform_review_moderator', 'Moderate public RINOVYX order reviews');
