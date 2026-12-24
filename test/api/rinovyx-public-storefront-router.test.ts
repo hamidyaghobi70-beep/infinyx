@@ -59,7 +59,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("buyer-review-report:");
     expect(response.text).toContain("/api/public/storefront/orders/reviews/");
     expect(response.text).toContain("setReviewReportToken");
-    expect(response.text).toContain("result.data.status==="buyer_confirmed"||result.data.status==="already_confirmed"");
+    expect(response.text).toContain('result.data.status==="buyer_confirmed"||result.data.status==="already_confirmed"');
     expect(response.text).toContain("شاید چیزی که دنبالش بودی، توی یه فروشگاه دیگه منتظرته!");
     expect(response.text).toContain('aria-label="کشف فروشگاه‌ها و محصولات در بازارچه RINOVYX"');
     expect(response.text).not.toContain("https://rinovyx.ir/marketplace");
