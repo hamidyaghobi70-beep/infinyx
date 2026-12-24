@@ -390,6 +390,11 @@
 
   async function loadSellerReviews(tenantId, generation) {
     sellerReviewsList.replaceChildren();
+    if (!hasWorkspaceCapability("canReadOrders")) {
+      sellerReviewsList.append(create("div", "empty", "با دسترسی فعلی نمی‌تونی نظرهای سفارش‌ها رو ببینی."));
+      setStatus(sellerReviewsStatus, "مجوز سفارش‌خوانی برای این بخش در دسترس نیست.");
+      return;
+    }
     setStatus(sellerReviewsStatus, "داریم نظرهای ثبت‌شده رو بارگذاری می‌کنیم…");
     try {
       const result = await settingsRequest("/store/reviews?tenantId=" + encodeURIComponent(tenantId));
@@ -414,7 +419,7 @@
           const responseLabel = create("p", "panel-sub", "پاسخ فروشگاه");
           const responseText = create("p", "", review.sellerResponse);
           card.append(responseLabel, responseText);
-        } else {
+        } else if (hasWorkspaceCapability("canUpdateOrders")) {
           const form = create("form", "mvp-form");
           const label = create("label", "", "پاسخ عمومی فروشگاه");
           const input = create("textarea");
@@ -447,6 +452,8 @@
             }
           });
           card.append(form);
+        } else {
+          card.append(create("p", "mvp-hint", "با دسترسی فعلی می‌تونی نظرها رو ببینی؛ ثبت پاسخ به مجوز ویرایش سفارش نیاز داره."));
         }
         sellerReviewsList.append(card);
       }
