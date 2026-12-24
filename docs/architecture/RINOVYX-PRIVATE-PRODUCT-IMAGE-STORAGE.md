@@ -11,6 +11,7 @@ This implementation adds authenticated seller API support and a seller-panel upl
   - Accepts raw request bodies only for `image/jpeg`, `image/png`, or `image/webp`.
   - Request body is capped at 5 MiB. The server rejects unsupported content encodings and returns 413 for oversized requests.
   - The server checks file signatures, enforces a 40-megapixel dimension ceiling, validates PNG chunk checksums and basic WebP/JPEG structure; it does not yet fully decode and re-encode images. Do not treat these checks as a complete malware or polyglot defense.
+  - Upload is unconditionally disabled in application code until a trusted decoder/re-encoder and metadata-removal pipeline is implemented. Setting an environment attestation flag cannot enable it.
   - The browser never receives an upload URL. The server performs the short-lived signed PUT, then verifies object size and content type using a signed HEAD request.
   - Only after storage verification does the server commit tenant-bound metadata and a SHA-256 digest under forced PostgreSQL RLS.
   - Uploaded objects are written with private no-store cache metadata. Replacing an image commits the new object reference before attempting best-effort deletion of the previous private object.
@@ -39,7 +40,7 @@ After independently verifying that the bucket has no public access policy or pub
 
 - `RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED=true`
 
-The confirmation flag is an operator rollout gate, not a technical proof of provider policy. Missing, partial, malformed, or unconfirmed configuration fails closed with HTTP 503. No credentials belong in source control, test fixtures, or client code.
+The confirmation flag is an operator rollout gate, not a technical proof of provider policy. Missing, partial, malformed, or unconfirmed configuration fails closed with HTTP 503. No credentials belong in source control, test fixtures, or client code. This storage attestation does not override the separate code-level image decoder gate.
 
 ## Database controls
 
