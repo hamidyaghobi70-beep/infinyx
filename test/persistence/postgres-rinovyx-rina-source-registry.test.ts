@@ -20,9 +20,9 @@ class FakeClient implements PostgresClientLike {
     if (sql === "SELECT current_user AS role_name") {
       return { rows: [{ role_name: this.role } as Row], rowCount: 1 };
     }
-    const key = sql.includes("reserve_rinovyx_rina_prospect_source_usage")
+    const key = sql.includes("reserve_rinovyx_rina_prospect_source_usage_with_retry")
       ? "reserve"
-      : sql.includes("record_rinovyx_rina_prospect_source_result")
+      : sql.includes("record_rinovyx_rina_prospect_source_result_with_retry")
         ? "record"
         : sql.includes("FROM public.rinovyx_rina_prospect_sources")
           ? "sources" : "";
@@ -97,7 +97,7 @@ describe("PostgreSQL Rina source registry worker adapter", () => {
       requestId: "b5e1e3d2-8a3d-4c12-9a9d-9b0f3f4a1a21"
     });
     expect(reserved).toBe(true);
-    expect(client.calls.some(call => call.sql.includes("reserve_rinovyx_rina_prospect_source_usage"))).toBe(true);
+    expect(client.calls.some(call => call.sql.includes("reserve_rinovyx_rina_prospect_source_usage_with_retry"))).toBe(true);
     expect(client.calls.some(call => call.sql.startsWith("INSERT INTO"))).toBe(false);
   });
 
@@ -124,7 +124,7 @@ describe("PostgreSQL Rina source registry worker adapter", () => {
       outcome: "succeeded",
       resultCount: 3
     });
-    expect(client.calls.some(call => call.sql.includes("record_rinovyx_rina_prospect_source_result"))).toBe(true);
+    expect(client.calls.some(call => call.sql.includes("record_rinovyx_rina_prospect_source_result_with_retry"))).toBe(true);
     await expect(registry.recordOutcome({
       source: "web",
       tenantId: "tenant-1",
