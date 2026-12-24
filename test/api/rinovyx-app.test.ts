@@ -38,6 +38,9 @@ describe("RINOVYX authenticated app composition", () => {
       readFile(new URL("../../public/marketplace.js", import.meta.url), "utf8")
     ]);
 
+    expect(serverSource).toContain("RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64");
+    expect(serverSource).toContain("RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64");
+    expect(serverSource).toContain("phoneOtpSecrets:");
     expect(appSource).not.toContain("createRinovyxBuyerAssistantRouter");
     expect(appSource).not.toContain("buyerAssistantProvider");
     expect(serverSource).not.toContain("buyerAssistantProvider");
