@@ -41,6 +41,8 @@ describe("RINOVYX buyer saved-item migration", () => {
     expect(migration).toContain("p.archived_at IS NULL");
     expect(migration).toContain("p.availability_status = 'active'");
     expect(migration).toContain("(p.stock_quantity IS NULL OR p.stock_quantity > 0)");
+    expect(migration).toContain("FOR SHARE OF p,t");
+    expect(migration).toContain("FOR SHARE;");
     expect(migration).toContain("LIMIT requested_limit");
   });
 
