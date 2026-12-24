@@ -429,10 +429,6 @@
           form.append(label, submit, status);
           form.addEventListener("submit", async event => {
             event.preventDefault();
-            if (!hasWorkspaceCapability("canManageStoreSettings") && !hasWorkspaceCapability("canManageOrders")) {
-              setStatus(status, "دسترسی لازم برای پاسخ‌دادن به نظرها رو نداری.", "error");
-              return;
-            }
             submit.disabled = true;
             try {
               await settingsRequest("/store/reviews/" + encodeURIComponent(review.reviewId) +
