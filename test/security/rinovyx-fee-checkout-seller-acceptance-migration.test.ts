@@ -30,6 +30,13 @@ describe("RINOVYX completed fee checkout seller-acceptance bridge", () => {
     expect(migration).toContain("'seller',actor,now_at");
   });
 
+  it("allows the order confirmation trigger to accept a completed fee checkout without a bank verification event", () => {
+    expect(migration).toContain("require_verified_deposit_before_storefront_confirmation()");
+    expect(migration).toContain("checkout.state = ''completed''");
+    expect(migration).toContain("checkout.completed_at IS NOT NULL");
+    expect(migration).toContain("legacy seller confirmation deposit guard");
+  });
+
   it("allows the operational seller acceptance event without creating a synthetic payment or revenue event", () => {
     expect(migration).toContain("validate_rinovyx_deposit_ledger_event()");
     expect(migration).toContain("NOT FOUND AND NOT EXISTS (SELECT 1 FROM public.rinovyx_buyer_fee_checkouts");
