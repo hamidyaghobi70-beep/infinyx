@@ -93,6 +93,64 @@ export function createRinovyxBuyerWalletRouter(pool: Pool): Router {
     }).catch(() => fail(response));
   });
 
+  router.get("/buyer/orders/:orderId/fee-checkout-quote", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Pragma", "no-cache");
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) {
+      response.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    const orderId = request.params.orderId;
+    if (typeof orderId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(orderId)) {
+      response.status(400).json({ error: "invalid_order_id" });
+      return;
+    }
+    void withBuyerContext(pool, principal.userId, async client => {
+      const result = await client.query<{ quote: Record<string, unknown> | null }>(
+        "SELECT public.rinovyx_get_buyer_fee_checkout_quote($1::uuid) AS quote",
+        [orderId]
+      );
+      const quote = result.rows[0]?.quote;
+      if (!quote || typeof quote !== "object" || typeof quote.kind !== "string") {
+        throw new Error("Invalid persisted buyer fee checkout quote");
+      }
+      return quote;
+    }).then(quote => {
+      if (quote.kind === "not_found") {
+        response.status(404).json({ error: "claimed_buyer_order_not_found" });
+        return;
+      }
+      if (quote.kind === "already_paid") {
+        response.status(409).json({ error: "buyer_order_fee_already_paid" });
+        return;
+      }
+      if (quote.kind === "fee_snapshot_unavailable") {
+        response.status(409).json({ error: "buyer_order_fee_snapshot_unavailable" });
+        return;
+      }
+      if (quote.kind !== "quote" || quote.orderId !== orderId ||
+          quote.currencyCode !== "IRR" || quote.currencyMinorUnitExponent !== 0 ||
+          !["grossFeeMinorUnits", "availableCreditMinorUnits",
+            "maxCreditApplicableMinorUnits", "remainingFeeIfAppliedMinorUnits"]
+            .every(key => typeof quote[key] === "string" && /^[0-9]{1,15}$/u.test(quote[key] as string))) {
+        fail(response);
+        return;
+      }
+      const gross = BigInt(quote.grossFeeMinorUnits as string);
+      const available = BigInt(quote.availableCreditMinorUnits as string);
+      const applicable = BigInt(quote.maxCreditApplicableMinorUnits as string);
+      const remaining = BigInt(quote.remainingFeeIfAppliedMinorUnits as string);
+      if (gross <= 0n || applicable > gross || applicable > available ||
+          remaining !== gross - applicable) {
+        fail(response);
+        return;
+      }
+      response.status(200).json({ quote });
+    }).catch(() => fail(response));
+  });
+
   router.get("/buyer/wallet", (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Pragma", "no-cache");
