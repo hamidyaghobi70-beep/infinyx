@@ -15,11 +15,16 @@ exports.up = pgm => pgm.sql(`
        OR to_regclass('public.orders') IS NULL
        OR to_regclass('public.users') IS NULL
        OR to_regclass('public.rinovyx_platform_wallet_accounts') IS NOT NULL
-       OR to_regclass('public.rinovyx_buyer_order_account_links') IS NOT NULL THEN
+       OR to_regclass('public.rinovyx_buyer_order_account_links') IS NOT NULL
+       OR EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='infinyx_rinovyx_order_claim_executor') THEN
       RAISE EXCEPTION 'RINOVYX platform wallet accounting prerequisites are missing or already exist';
     END IF;
   END;
   $preflight$;
+
+  CREATE ROLE infinyx_rinovyx_order_claim_executor
+    NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS;
+  GRANT USAGE ON SCHEMA public TO infinyx_rinovyx_order_claim_executor;
 
   CREATE TABLE public.rinovyx_buyer_order_account_links (
     link_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -40,8 +45,14 @@ exports.up = pgm => pgm.sql(`
     USING (buyer_user_id::text = NULLIF(current_setting('app.user_id', true), ''))
     WITH CHECK (buyer_user_id::text = NULLIF(current_setting('app.user_id', true), ''));
   REVOKE ALL ON public.rinovyx_buyer_order_account_links FROM PUBLIC, infinyx_app;
-  GRANT SELECT, INSERT ON public.rinovyx_buyer_order_account_links TO infinyx_rinovyx_wallet_executor;
-  GRANT SELECT ON public.orders, public.rinovyx_public_order_receipt_confirmations TO infinyx_rinovyx_wallet_executor;
+  GRANT SELECT, INSERT ON public.rinovyx_buyer_order_account_links TO infinyx_rinovyx_order_claim_executor;
+  GRANT SELECT ON public.orders, public.rinovyx_public_order_receipt_confirmations
+    TO infinyx_rinovyx_order_claim_executor;
+  -- PostgreSQL requires a narrow UPDATE privilege for SELECT ... FOR UPDATE.
+  -- These columns are only lock targets; the claim function never changes them.
+  GRANT UPDATE (order_id) ON public.orders TO infinyx_rinovyx_order_claim_executor;
+  GRANT UPDATE (confirmation_id) ON public.rinovyx_public_order_receipt_confirmations
+    TO infinyx_rinovyx_order_claim_executor;
 
   CREATE FUNCTION public.reject_rinovyx_buyer_order_account_link_mutation()
   RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public
@@ -102,7 +113,7 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
   ALTER FUNCTION public.rinovyx_claim_public_order_for_buyer(uuid, bytea)
-    OWNER TO infinyx_rinovyx_wallet_executor;
+    OWNER TO infinyx_rinovyx_order_claim_executor;
   REVOKE ALL ON FUNCTION public.rinovyx_claim_public_order_for_buyer(uuid, bytea) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.rinovyx_claim_public_order_for_buyer(uuid, bytea) TO infinyx_app;
 
