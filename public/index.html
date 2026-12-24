@@ -876,22 +876,45 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const productCategoryLabels={apparel_bags_shoes:"پوشاک، کیف و کفش",jewelry_accessories:"زیورآلات و اکسسوری",home_kitchen_decor:"خانه، آشپزخانه و دکوراسیون",handicrafts_art:"صنایع‌دستی و محصولات هنری",beauty_personal_care:"زیبایی و مراقبت شخصی",food_grocery:"خوراکی و محصولات غذایی",toys_children:"کودک، اسباب‌بازی و سرگرمی",books_stationery:"کتاب، نوشت‌افزار و لوازم تحریر"};
     products.forEach(item=>{
       const row=document.createElement("div");row.className="mvp-row seller-product-row";
-      const imagePreview=document.createElement("img");
-      imagePreview.alt="تصویر محصول "+item.name;
-      imagePreview.loading="lazy";
-      imagePreview.referrerPolicy="no-referrer";
-      imagePreview.width=76;
-      imagePreview.height=76;
-      imagePreview.style.cssText="width:76px;height:76px;object-fit:cover;border:1px solid #30445d;border-radius:10px;background:#0b1727;flex:none";
-      imagePreview.hidden=true;
-      imagePreview.src="/api/store/products/"+encodeURIComponent(item.productId)+"/image?tenantId="+encodeURIComponent(selectedTenantId);
-      imagePreview.addEventListener("load",()=>{imagePreview.hidden=false;});
-      imagePreview.addEventListener("error",()=>{imagePreview.hidden=true;});
-      row.append(imagePreview);
       const main=document.createElement("div");main.className="mvp-row-main";
       const name=document.createElement("b");name.textContent=item.name;
       const detail=document.createElement("span");detail.textContent=[item.sku||"بدون SKU",productCategoryLabels[item.categoryCode]||"دسته‌بندی تعیین نشده",item.currencyCode+" "+item.price,item.stockTrackingEnabled?(item.stockQuantity===0?"ناموجود":"موجودی: "+item.stockQuantity):"بدون کنترل تعداد"].join(" · ");
       main.append(name,detail);row.append(main);
+
+      const imageMedia=document.createElement("section");
+      imageMedia.className="seller-product-media";
+      imageMedia.setAttribute("aria-label","مدیریت تصویر محصول "+item.name);
+      const imageStage=document.createElement("div");
+      imageStage.className="seller-product-media-stage";
+      const imagePlaceholder=document.createElement("div");
+      imagePlaceholder.className="seller-product-media-placeholder";
+      imagePlaceholder.textContent="بدون تصویر";
+      const imagePreview=document.createElement("img");
+      imagePreview.className="seller-product-media-preview";
+      imagePreview.alt="تصویر محصول "+item.name;
+      imagePreview.loading="lazy";
+      imagePreview.decoding="async";
+      imagePreview.referrerPolicy="no-referrer";
+      imagePreview.width=128;
+      imagePreview.height=96;
+      imagePreview.hidden=true;
+      imagePreview.addEventListener("load",()=>{imagePreview.hidden=false;imagePlaceholder.hidden=true;});
+      imagePreview.addEventListener("error",()=>{imagePreview.hidden=true;imagePlaceholder.hidden=false;});
+      imagePreview.src="/api/store/products/"+encodeURIComponent(item.productId)+"/image?tenantId="+encodeURIComponent(selectedTenantId);
+      imageStage.append(imagePlaceholder,imagePreview);
+      const imageBody=document.createElement("div");
+      imageBody.className="seller-product-media-body";
+      const imageHeading=document.createElement("div");
+      imageHeading.className="seller-product-media-heading";
+      const imageTitle=document.createElement("b");
+      imageTitle.textContent="تصویر اصلی محصول";
+      const imageDescription=document.createElement("span");
+      imageDescription.textContent="فقط PNG استانداردِ ۸ بیتی و غیرمتحرک؛ حداکثر ۵ مگابایت و ۴ مگاپیکسل. سرور پیکسل‌ها را بازگشایی و تصویر را بدون فراداده از نو می‌سازد.";
+      imageHeading.append(imageTitle,imageDescription);
+      imageBody.append(imageHeading);
+      imageMedia.append(imageStage,imageBody);
+      row.append(imageMedia);
+
       if(canUpdateProducts){
         const actions=document.createElement("div");actions.className="mvp-row-actions";
         const categorySelect=document.createElement("select");categorySelect.setAttribute("aria-label","دسته‌بندی محصول "+item.name);
@@ -998,18 +1021,11 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           catch{setFormStatus("product-status","بایگانی محصول انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");archive.disabled=false;}
         });
         actions.append(archive);
-        const imagePreview=document.createElement("img");
-        imagePreview.alt="تصویر محصول "+item.name;
-        imagePreview.loading="lazy";
-        imagePreview.referrerPolicy="no-referrer";
-        imagePreview.width=112;
-        imagePreview.height=84;
-        imagePreview.style.objectFit="contain";
-        imagePreview.style.maxWidth="112px";
-        imagePreview.hidden=true;
-        imagePreview.addEventListener("error",()=>{imagePreview.hidden=true;});
-        imagePreview.addEventListener("load",()=>{imagePreview.hidden=false;});
-        imagePreview.src="/api/store/products/"+encodeURIComponent(item.productId)+"/image?tenantId="+encodeURIComponent(selectedTenantId);
+        const imageControls=document.createElement("div");
+        imageControls.className="seller-product-media-controls";
+        const imageInputLabel=document.createElement("label");
+        imageInputLabel.className="seller-product-media-picker";
+        imageInputLabel.textContent="انتخاب فایل PNG";
         const imageInput=document.createElement("input");
         imageInput.type="file";
         imageInput.accept="image/png";
@@ -1018,11 +1034,14 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         imageInput.disabled=!hasSelectedCapability("canUpdateProducts");
         const imageUpload=document.createElement("button");
         imageUpload.type="button";
-        imageUpload.textContent="بارگذاری تصویر PNG";
+        imageUpload.className="seller-product-media-upload";
+        imageUpload.textContent="ذخیره تصویر";
         imageUpload.disabled=true;
         const imageGateNote=document.createElement("small");
-        imageGateNote.textContent="فقط PNG استانداردِ ۸ بیتی و غیرمتحرک، حداکثر ۵ مگابایت و ۸ مگاپیکسل. تصویر در سرور بازگشایی و بدون فراداده دوباره‌سازی می‌شود.";
-        imageGateNote.setAttribute("role","note");
+        imageGateNote.className="seller-product-media-status";
+        imageGateNote.textContent="تصویر خصوصی است و فقط اعضای مجاز همین فروشگاه آن را می‌بینند.";
+        imageGateNote.setAttribute("role","status");
+        imageGateNote.setAttribute("aria-live","polite");
         imageInput.addEventListener("change",()=>{
           const file=imageInput.files&&imageInput.files[0];
           if(!file)return;
@@ -1076,7 +1095,9 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             imageInput.disabled=!hasSelectedCapability("canUpdateProducts");
           }
         });
-        actions.append(imagePreview,imageInput,imageUpload,imageGateNote);
+        imageInputLabel.append(imageInput);
+        imageControls.append(imageInputLabel,imageUpload,imageGateNote);
+        imageBody.append(imageControls);
         row.append(actions);
       }
       productList.append(row);
