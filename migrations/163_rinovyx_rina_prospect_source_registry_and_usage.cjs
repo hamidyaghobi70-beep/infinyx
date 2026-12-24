@@ -5,7 +5,7 @@ exports.shorthands = undefined;
  * Provider secret values are never stored here. No application role is granted
  * access; a separately provisioned worker identity is required before activation.
  */
-exports.up = pgm => pgm.sql(\`
+exports.up = pgm => pgm.sql(`
   CREATE TABLE public.rinovyx_rina_prospect_sources (
     source_key varchar(32) PRIMARY KEY,
     enabled boolean NOT NULL DEFAULT false,
@@ -97,6 +97,7 @@ exports.up = pgm => pgm.sql(\`
     v_global_limit integer;
     v_tenant_limit integer;
     v_enabled boolean;
+    v_health varchar(16);
     v_expiry timestamptz;
     v_modes text[];
     v_today date := (clock_timestamp() AT TIME ZONE 'UTC')::date;
@@ -109,14 +110,14 @@ exports.up = pgm => pgm.sql(\`
       RAISE EXCEPTION 'Invalid Rina source usage reservation';
     END IF;
 
-    SELECT enabled, approval_expires_at, allowed_modes,
+    SELECT enabled, health_state, approval_expires_at, allowed_modes,
            global_daily_request_limit, tenant_daily_request_limit
-      INTO v_enabled, v_expiry, v_modes, v_global_limit, v_tenant_limit
+      INTO v_enabled, v_health, v_expiry, v_modes, v_global_limit, v_tenant_limit
       FROM public.rinovyx_rina_prospect_sources
      WHERE source_key = p_source_key
      FOR SHARE;
 
-    IF NOT FOUND OR NOT v_enabled
+    IF NOT FOUND OR NOT v_enabled OR v_health <> 'healthy'
        OR (v_expiry IS NOT NULL AND v_expiry <= clock_timestamp())
        OR NOT (p_discovery_mode = ANY(v_modes)) THEN
       RETURN false;
@@ -198,12 +199,12 @@ exports.up = pgm => pgm.sql(\`
   REVOKE ALL ON FUNCTION public.reject_rinovyx_rina_prospect_usage_mutation() FROM PUBLIC,infinyx_app;
   REVOKE ALL ON FUNCTION public.reserve_rinovyx_rina_prospect_source_usage(varchar,text,varchar,uuid) FROM PUBLIC,infinyx_app;
   REVOKE ALL ON FUNCTION public.record_rinovyx_rina_prospect_source_result(varchar,text,varchar,uuid,varchar,smallint) FROM PUBLIC,infinyx_app;
-\`);
+`);
 
-exports.down = pgm => pgm.sql(\`
+exports.down = pgm => pgm.sql(`
   DROP FUNCTION public.record_rinovyx_rina_prospect_source_result(varchar,text,varchar,uuid,varchar,smallint);
   DROP FUNCTION public.reserve_rinovyx_rina_prospect_source_usage(varchar,text,varchar,uuid);
   DROP TABLE public.rinovyx_rina_prospect_usage_events;
   DROP FUNCTION public.reject_rinovyx_rina_prospect_usage_mutation();
   DROP TABLE public.rinovyx_rina_prospect_sources;
-\`);
+`);
