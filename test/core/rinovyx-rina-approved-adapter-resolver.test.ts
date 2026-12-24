@@ -31,8 +31,8 @@ function setup(overrides: Partial<RinovyxRinaSourceUsagePort> = {}) {
   const calls = { reserve: [] as unknown[], outcome: [] as unknown[], provider: 0, order: [] as string[] };
   const registry: RinovyxRinaSourceUsagePort = {
     listEligibleSources: vi.fn(async () => [entry]),
-    reserveUsage: vi.fn(async value => { calls.order.push("reserve"); calls.reserve.push(value); return true; }),
-    recordOutcome: vi.fn(async value => { calls.order.push("outcome"); calls.outcome.push(value); }),
+    reserveUsage: vi.fn(async (value: Parameters<RinovyxRinaSourceUsagePort["reserveUsage"]>[0]) => { calls.order.push("reserve"); calls.reserve.push(value); return true; }),
+    recordOutcome: vi.fn(async (value: Parameters<RinovyxRinaSourceUsagePort["recordOutcome"]>[0]) => { calls.order.push("outcome"); calls.outcome.push(value); }),
     ...overrides
   };
   const factory = {
