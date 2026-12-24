@@ -536,7 +536,6 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     const recipient = randomUUID();
     const reviewer = randomUUID();
     const provisioner = randomUUID();
-    const reviewerRole = `test_deposit_verifier_${randomUUID().replaceAll("-", "").slice(0, 10)}`;
     await admin.query("INSERT INTO public.users (id) VALUES ($1::uuid),($2::uuid),($3::uuid)",
       [recipient,reviewer,provisioner]);
     await admin.query(
@@ -547,15 +546,9 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       "INSERT INTO public.platform_staff_role_assignments (user_id,role_key,assigned_by_user_id) VALUES ($1::uuid,'platform_finance_viewer',$3::uuid)",
       [recipient,provisioner]
     );
-    await admin.query("INSERT INTO public.platform_roles (role_key,description) VALUES ($1,'Integration-only deposit verifier')",
-      [reviewerRole]);
     await admin.query(
-      "INSERT INTO public.platform_role_permissions (role_key,permission_key) VALUES ($1,'platform.finance.payment.verify')",
-      [reviewerRole]
-    );
-    await admin.query(
-      "INSERT INTO public.platform_staff_role_assignments (user_id,role_key,assigned_by_user_id) VALUES ($1::uuid,$2,$3::uuid)",
-      [reviewer,reviewerRole,provisioner]
+      "INSERT INTO public.platform_staff_role_assignments (user_id,role_key,assigned_by_user_id) VALUES ($1::uuid,'platform_finance_verifier',$2::uuid)",
+      [reviewer,provisioner]
     );
 
     const fixture = await createEligibleFinancialOrder(0,false,true,"missing",false);
@@ -651,12 +644,15 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
         WHERE notification.tenant_id=$1 AND notification.order_id=$2::uuid`,
       [fixture.tenantId,fixture.orderId]
     );
-    expect(notifications.rows).toHaveLength(1);
-    expect(notifications.rows[0]).toMatchObject({
-      recipient_user_id:recipient,
-      deposit_amount_minor_units:amount,
-      currency_code:"USD"
-    });
+    expect(notifications.rows).toHaveLength(2);
+    expect(notifications.rows.map(row => row.recipient_user_id).sort()).toEqual([recipient,reviewer].sort());
+    for (const notification of notifications.rows) {
+      expect(notification).toMatchObject({
+        deposit_amount_minor_units:amount,
+        currency_code:"USD"
+      });
+    }
+    expect(new Set(notifications.rows.map(row => row.source_event_id)).size).toBe(1);
     const verifiedEvents = await admin.query<{ count: string }>(
       "SELECT count(*)::text AS count FROM public.rinovyx_deposit_ledger_events WHERE tenant_id=$1 AND order_id=$2::uuid AND event_type='deposit_verified'",
       [fixture.tenantId,fixture.orderId]
