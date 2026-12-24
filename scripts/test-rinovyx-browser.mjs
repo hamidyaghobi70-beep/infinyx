@@ -1474,7 +1474,7 @@ try {
     await page.waitForFunction(() => document.querySelectorAll("#marketplace-products .product").length === 24);
     await page.waitForFunction(() => document.querySelectorAll("#marketplace-shops .shop").length === 3);
     assert.deepEqual(catalogueOffsets, [0, 12], "browser pagination must request the first and second product pages exactly once");
-    assert.deepEqual(await page.locator("#marketplace-shops .shop").evaluateAll(links => links.map(link => link.getAttribute("href"))), [
+    assert.deepEqual(await page.locator("#marketplace-shops .shop .shop-link").evaluateAll(links => links.map(link => link.getAttribute("href"))), [
       "https://seller-a.rinovyx.test", "https://seller-b.rinovyx.test", "https://seller-c.rinovyx.test"
     ], "shops from the first page must remain visible and duplicate shops must not be repeated");
     await context.close();
