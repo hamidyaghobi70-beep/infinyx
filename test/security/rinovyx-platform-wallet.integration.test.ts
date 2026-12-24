@@ -391,6 +391,118 @@ postgresDescribe("RINOVYX platform buyer wallet accounting", () => {
       function_is_security_definer: true
     });
   });
+
+  it("enforces the split-tender fee checkout RLS and keeps financial mutations closed to the application role", async () => {
+    const tables = await admin.query<{
+      table_name: string;
+      rls_enabled: boolean;
+      rls_forced: boolean;
+      can_select: boolean;
+      can_insert: boolean;
+      can_update: boolean;
+      can_delete: boolean;
+    }>(
+      `SELECT c.relname AS table_name,
+              c.relrowsecurity AS rls_enabled,
+              c.relforcerowsecurity AS rls_forced,
+              has_table_privilege('infinyx_app', c.oid, 'SELECT') AS can_select,
+              has_table_privilege('infinyx_app', c.oid, 'INSERT') AS can_insert,
+              has_table_privilege('infinyx_app', c.oid, 'UPDATE') AS can_update,
+              has_table_privilege('infinyx_app', c.oid, 'DELETE') AS can_delete
+         FROM pg_catalog.pg_class c
+        WHERE c.oid IN (
+          'public.rinovyx_buyer_fee_checkouts'::regclass,
+          'public.rinovyx_buyer_fee_checkout_events'::regclass,
+          'public.rinovyx_buyer_fee_cash_declarations'::regclass,
+          'public.rinovyx_buyer_fee_cash_declaration_events'::regclass,
+          'public.rinovyx_platform_fee_cash_journal_batches'::regclass,
+          'public.rinovyx_platform_fee_cash_journal_lines'::regclass
+        )
+        ORDER BY c.relname`
+    );
+
+    expect(tables.rows).toHaveLength(6);
+    for (const table of tables.rows) {
+      expect(table.rls_enabled, table.table_name).toBe(true);
+      expect(table.rls_forced, table.table_name).toBe(true);
+      expect(table.can_select, table.table_name).toBe(false);
+      expect(table.can_insert, table.table_name).toBe(false);
+      expect(table.can_update, table.table_name).toBe(false);
+      expect(table.can_delete, table.table_name).toBe(false);
+    }
+
+    const functions = await admin.query<{
+      create_checkout: boolean;
+      declare_cash: boolean;
+      review_cash: boolean;
+      capture_checkout: boolean;
+      order_gate_read: boolean;
+      expire_checkout: boolean;
+      flag_stale_cash: boolean;
+    }>(
+      `SELECT
+         has_function_privilege(
+           'infinyx_app',
+           'public.rinovyx_create_buyer_fee_checkout(uuid,bigint,bytea,text)',
+           'EXECUTE'
+         ) AS create_checkout,
+         has_function_privilege(
+           'infinyx_app',
+           'public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text)',
+           'EXECUTE'
+         ) AS declare_cash,
+         has_function_privilege(
+           'infinyx_app',
+           'public.platform_review_buyer_fee_cash_declaration(uuid,text,text)',
+           'EXECUTE'
+         ) AS review_cash,
+         has_function_privilege(
+           'infinyx_app',
+           'public.rinovyx_capture_buyer_fee_checkout(uuid)',
+           'EXECUTE'
+         ) AS capture_checkout,
+         has_function_privilege(
+           'infinyx_app',
+           'public.rinovyx_get_fee_checkout_order_gate(uuid)',
+           'EXECUTE'
+         ) AS order_gate_read,
+         has_function_privilege(
+           'infinyx_app',
+           'public.rinovyx_expire_buyer_fee_checkouts(integer)',
+           'EXECUTE'
+         ) AS expire_checkout,
+         has_function_privilege(
+           'infinyx_app',
+           'public.rinovyx_flag_stale_buyer_fee_cash_checkouts(integer)',
+           'EXECUTE'
+         ) AS flag_stale_cash`
+    );
+    expect(functions.rows).toEqual([{
+      create_checkout: false,
+      declare_cash: false,
+      review_cash: false,
+      capture_checkout: false,
+      order_gate_read: true,
+      expire_checkout: false,
+      flag_stale_cash: false
+    }]);
+
+    const executor = await admin.query<{
+      rolcanlogin: boolean;
+      rolsuper: boolean;
+      rolbypassrls: boolean;
+    }>(
+      `SELECT rolcanlogin,rolsuper,rolbypassrls
+         FROM pg_catalog.pg_roles
+        WHERE rolname='infinyx_rinovyx_fee_checkout_executor'`
+    );
+    expect(executor.rows).toEqual([{
+      rolcanlogin: false,
+      rolsuper: false,
+      rolbypassrls: true
+    }]);
+  });
+
 });
 
 function randomBytesHex(): string {
