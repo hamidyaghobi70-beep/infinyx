@@ -200,7 +200,7 @@ exports.up = pgm => pgm.sql(\`
        OR requested_idempotency_key IS NULL
        OR requested_idempotency_key !~ '^[A-Za-z0-9._:-]{16,128}$'
        OR (requested_review_text IS NOT NULL AND (
-         char_length(btrim(requested_review_text)) NOT BETWEEN 1 AND 2000
+         char_length(btrim(requested_review_text)) > 2000
          OR requested_review_text ~ '[[:cntrl:]]'
        )) THEN
       RAISE EXCEPTION 'Invalid RINOVYX order review request' USING ERRCODE = '22023';
@@ -555,7 +555,7 @@ exports.up = pgm => pgm.sql(\`
     IF requested_actor_user_id IS NULL
        OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM requested_actor_user_id
        OR requested_review_id IS NULL
-       OR requested_action NOT IN ('hide','restore')
+       OR requested_action IS NULL OR requested_action NOT IN ('hide','restore')
        OR requested_reason IS NULL OR char_length(btrim(requested_reason)) NOT BETWEEN 8 AND 500
        OR requested_reason ~ '[[:cntrl:]]'
        OR requested_correlation_id IS NULL
@@ -592,7 +592,7 @@ exports.up = pgm => pgm.sql(\`
       requested_actor_user_id, NULL, 'rinovyx.order_review', requested_review_id::text,
       'policy_rejected', clock_timestamp()
     );
-    RETURN jsonb_build_object('status',requested_action = 'hide' ? 'hidden' : 'restored');
+    RETURN jsonb_build_object('status', CASE requested_action WHEN 'hide' THEN 'hidden' ELSE 'restored' END);
   END;
   $function$;
 
