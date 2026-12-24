@@ -50,6 +50,13 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).toContain("فقط سفارش‌هایی که خریدار دریافت کالا را صریحاً تأیید کرده باشد");
   });
 
+  it("passes order read/update capabilities into the seller navigation workspace context", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('option.dataset.canReadOrders = item.capabilities?.canReadOrders === true ? "true" : "false"');
+    expect(page.text).toContain('option.dataset.canUpdateOrders = item.capabilities?.canUpdateOrders === true ? "true" : "false"');
+  });
+
   it("renders one accessible marketplace entry card at the bottom of the seller panel", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
