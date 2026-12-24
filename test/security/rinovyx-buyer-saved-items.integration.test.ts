@@ -115,20 +115,26 @@ postgresDescribe("RINOVYX buyer saved-item PostgreSQL isolation", () => {
         can_read_public_email: boolean;
         can_read_public_phone: boolean;
         can_read_website: boolean;
+        can_update_products: boolean;
+        can_update_tenants: boolean;
       }>(
         `SELECT
            has_column_privilege('infinyx_rinovyx_buyer_engagement_executor','public.tenants','name','SELECT') AS can_read_store_name,
            has_column_privilege('infinyx_rinovyx_buyer_engagement_executor','public.tenants','storefront_slug','SELECT') AS can_read_store_slug,
            has_column_privilege('infinyx_rinovyx_buyer_engagement_executor','public.tenants','public_business_email','SELECT') AS can_read_public_email,
            has_column_privilege('infinyx_rinovyx_buyer_engagement_executor','public.tenants','public_business_phone','SELECT') AS can_read_public_phone,
-           has_column_privilege('infinyx_rinovyx_buyer_engagement_executor','public.tenants','website_url','SELECT') AS can_read_website`
+           has_column_privilege('infinyx_rinovyx_buyer_engagement_executor','public.tenants','website_url','SELECT') AS can_read_website,
+           has_table_privilege('infinyx_rinovyx_buyer_engagement_executor','public.products','UPDATE') AS can_update_products,
+           has_table_privilege('infinyx_rinovyx_buyer_engagement_executor','public.tenants','UPDATE') AS can_update_tenants`
       );
       expect(executorColumns.rows).toEqual([{
         can_read_store_name: true,
         can_read_store_slug: true,
         can_read_public_email: false,
         can_read_public_phone: false,
-        can_read_website: false
+        can_read_website: false,
+        can_update_products: false,
+        can_update_tenants: false
       }]);
 
       await asBuyer(buyerA, async client => {
@@ -142,7 +148,7 @@ postgresDescribe("RINOVYX buyer saved-item PostgreSQL isolation", () => {
       await admin.query("DELETE FROM public.rinovyx_agentic_engine_quota_policies WHERE tenant_id=$1", [tenantId]);
       await admin.query("DELETE FROM public.products WHERE tenant_id=$1 AND product_id=$2::uuid", [tenantId, productId]);
       await admin.query("DELETE FROM public.tenants WHERE id=$1", [tenantId]);
-      await admin.query("DELETE FROM public.users WHERE id = ANY($1::uuid[])", [[buyerA, buyerB]]);
+      // Account-security state and its audit events are intentionally immutable; the isolated CI database is discarded after this test.
     }
   });
 });
