@@ -87,6 +87,37 @@ describe("HTTP foundation", () => {
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
   });
 
+  it("serves the buyer credit wallet with strict browser protections and an external client script", async () => {
+    const [page, script] = await Promise.all([
+      request(app).get("/buyer/wallet"),
+      request(app).get("/buyer-wallet.js")
+    ]);
+    expect(page.status).toBe(200);
+    expect(page.headers["content-type"]).toContain("text/html");
+    expect(page.headers["cache-control"]).toBe("no-store");
+    expect(page.headers["referrer-policy"]).toBe("no-referrer");
+    expect(page.headers["x-content-type-options"]).toBe("nosniff");
+    expect(page.headers["x-frame-options"]).toBe("DENY");
+    expect(page.headers["content-security-policy"]).toContain("connect-src 'self'");
+    expect(page.text).toContain("کیف پول اعتباری");
+    expect(page.text).toContain("پول نقد یا سپرده بانکی نیست");
+    expect(page.text).toContain('src="/buyer-wallet.js"');
+    expect(page.text).not.toContain("<script>");
+    expect(page.text).not.toContain("localStorage");
+    expect(page.text).not.toContain("sessionStorage");
+    expect(script.status).toBe(200);
+    expect(script.headers["content-type"]).toContain("javascript");
+    expect(script.headers["cache-control"]).toBe("no-store");
+    expect(script.headers["referrer-policy"]).toBe("no-referrer");
+    expect(() => new Script(script.text)).not.toThrow();
+    expect(script.text).toContain("/auth/session");
+    expect(script.text).toContain("x-infinyx-csrf");
+    expect(script.text).toContain("/buyer/wallet/entries?limit=50");
+    expect(script.text).toContain("/buyer/orders/");
+    expect(script.text).not.toContain("localStorage");
+    expect(script.text).not.toContain("sessionStorage");
+  });
+
   it("serves the public Persian marketplace at the root path with browser security headers", async () => {
     const response = await request(app).get("/");
 
@@ -110,6 +141,7 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain("متن رو خودت می‌بینی و هر وقت خواستی");
     expect(response.text).not.toContain("عکس محصولتو مرتب و خوش‌رنگ می‌کنه");
     expect(response.text).toContain('href="/seller"');
+    expect(response.text).toContain('href="/buyer/wallet">کیف پول اعتباری</a>');
     expect(response.text).not.toContain("قیمت ساختگی");
     expect(response.headers["x-powered-by"]).toBeUndefined();
   });
