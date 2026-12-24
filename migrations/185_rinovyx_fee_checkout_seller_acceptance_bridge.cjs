@@ -218,6 +218,15 @@ BEGIN
   END IF;
 
   now_at:=clock_timestamp();
+  INSERT INTO public.rinovyx_buyer_fee_checkout_events(
+    checkout_id,tenant_id,order_id,buyer_user_id,event_type,previous_state,next_state,
+    idempotency_key,actor_type,actor_user_id,source_reference,occurred_at
+  ) VALUES (
+    checkout_row.checkout_id,tenant_key,requested_order_id,checkout_row.buyer_user_id,
+    'seller_accepted','completed','completed',
+    'fee-checkout-seller-accepted:'||checkout_row.checkout_id::text,
+    'seller',actor,checkout_row.checkout_id::text,now_at
+  );
   INSERT INTO public.rinovyx_deposit_ledger_events(
     event_id,tenant_id,order_id,event_type,idempotency_key,
     actor_type,actor_user_id,occurred_at
