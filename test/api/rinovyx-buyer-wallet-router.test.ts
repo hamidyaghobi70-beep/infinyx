@@ -25,7 +25,7 @@ async function app(pool: Pool, authenticated = true) {
   return instance;
 }
 
-function poolWith(summary: unknown, entries: unknown[] = [], claimResult: unknown = { kind: "claimed" }, offers: unknown[] = [], quote: unknown = null) {
+function poolWith(summary: unknown, entries: unknown[] = [], claimResult: unknown = { kind: "claimed" }, offers: unknown[] = [], quote: unknown = null, checkout: unknown = null) {
   const query = vi.fn(async (sql: string, _params?: readonly unknown[]) => {
     if (sql === "SELECT public.rinovyx_get_buyer_wallet_summary() AS wallet") {
       return { rows: [{ wallet: summary }] };
@@ -35,6 +35,9 @@ function poolWith(summary: unknown, entries: unknown[] = [], claimResult: unknow
     }
     if (sql === "SELECT public.rinovyx_get_buyer_fee_checkout_quote($1::uuid) AS quote") {
       return { rows: [{ quote }] };
+    }
+    if (sql === "SELECT public.rinovyx_create_buyer_fee_checkout($1::uuid,$2::bigint,$3::bytea,$4::text) AS checkout") {
+      return { rows: [{ checkout }] };
     }
     if (sql === "SELECT public.rinovyx_list_buyer_wallet_credit_offers() AS offers") {
       return { rows: [{ offers }] };
@@ -190,6 +193,99 @@ describe("RINOVYX authenticated buyer wallet API", () => {
       .get("/buyer/orders/00000000-0000-4000-8000-000000000099/fee-checkout-quote");
     expect(response.status).toBe(409);
     expect(response.body).toEqual({ error: "buyer_order_fee_already_paid" });
+  });
+
+  it("requires authentication before creating a fee checkout", async () => {
+    const { pool, query } = poolWith(emptySummary);
+    const response = await request(await app(pool, false))
+      .post("/buyer/orders/00000000-0000-4000-8000-000000000099/fee-checkouts")
+      .set("Idempotency-Key", "fee-checkout-idempotency-key-0001")
+      .send({ walletCreditMinorUnits: "1000", quoteDigest: "a".repeat(64) });
+    expect(response.status).toBe(401);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed fee checkout inputs before opening a database connection", async () => {
+    const { pool } = poolWith(emptySummary);
+    const response = await request(await app(pool))
+      .post("/buyer/orders/not-a-uuid/fee-checkouts")
+      .set("Idempotency-Key", "short")
+      .send({ walletCreditMinorUnits: "-1", quoteDigest: "invalid" });
+    expect(response.status).toBe(400);
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
+  it("atomically requests a buyer-bound internal credit reservation using the server quote digest", async () => {
+    const orderId = "00000000-0000-4000-8000-000000000099";
+    const digest = "ab".repeat(32);
+    const idempotencyKey = "fee-checkout-idempotency-key-0001";
+    const checkout = {
+      kind: "created",
+      checkoutId: "00000000-0000-4000-8000-000000000201",
+      orderId,
+      grossFeeMinorUnits: "70000",
+      walletCreditMinorUnits: "25000",
+      cashRemainderMinorUnits: "45000",
+      state: "wallet_reserved",
+      reservationId: "00000000-0000-4000-8000-000000000202",
+      expiresAt: "2026-12-24T10:15:00.000Z"
+    };
+    const { pool, query } = poolWith(emptySummary, [], { kind: "claimed" }, [], null, checkout);
+    const response = await request(await app(pool))
+      .post(\`/buyer/orders/\${orderId}/fee-checkouts\`)
+      .set("Idempotency-Key", idempotencyKey)
+      .send({ walletCreditMinorUnits: "25000", quoteDigest: digest });
+    expect(response.status).toBe(201);
+    expect(response.body.checkout).toMatchObject({
+      ...checkout,
+      currencyCode: "IRR",
+      currencyMinorUnitExponent: 0,
+      walletCreditPurpose: "RINOVYX_PLATFORM_FEE_ONLY",
+      externalPaymentConnected: false,
+      walletCreditCaptured: false
+    });
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_create_buyer_fee_checkout($1::uuid,$2::bigint,$3::bytea,$4::text) AS checkout",
+      [orderId, "25000", Buffer.from(digest, "hex"), idempotencyKey]
+    );
+  });
+
+  it("supports a full-cash checkout snapshot without creating a wallet reservation", async () => {
+    const orderId = "00000000-0000-4000-8000-000000000099";
+    const checkout = {
+      kind: "created",
+      checkoutId: "00000000-0000-4000-8000-000000000203",
+      orderId,
+      grossFeeMinorUnits: "70000",
+      walletCreditMinorUnits: "0",
+      cashRemainderMinorUnits: "70000",
+      state: "created",
+      reservationId: null,
+      expiresAt: "2026-12-24T10:15:00.000Z"
+    };
+    const { pool } = poolWith(emptySummary, [], { kind: "claimed" }, [], null, checkout);
+    const response = await request(await app(pool))
+      .post(\`/buyer/orders/\${orderId}/fee-checkouts\`)
+      .set("Idempotency-Key", "fee-checkout-idempotency-key-0002")
+      .send({ walletCreditMinorUnits: "0", quoteDigest: "cd".repeat(32) });
+    expect(response.status).toBe(201);
+    expect(response.body.checkout).toMatchObject({
+      state: "created",
+      reservationId: null,
+      walletCreditCaptured: false,
+      externalPaymentConnected: false
+    });
+  });
+
+  it("rejects a stale quote without exposing a checkout", async () => {
+    const { pool } = poolWith(emptySummary, [], { kind: "claimed" }, [], null, { kind: "quote_changed" });
+    const response = await request(await app(pool))
+      .post("/buyer/orders/00000000-0000-4000-8000-000000000099/fee-checkouts")
+      .set("Idempotency-Key", "fee-checkout-idempotency-key-0003")
+      .send({ walletCreditMinorUnits: "1000", quoteDigest: "ef".repeat(32) });
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "buyer_fee_quote_changed" });
   });
 
   it("returns only the current buyer wallet and a zero-balance account", async () => {
