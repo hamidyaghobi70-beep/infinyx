@@ -386,6 +386,7 @@
   sellerReviewsLink.href = "#seller-reviews";
   sellerReviewsLink.append(create("span", "nav-icon", "★"), document.createTextNode("نظرهای مشتریان"));
   nav.append(sellerReviewsLink);
+  existing.set("#seller-reviews", sellerReviewsLink);
 
   async function loadSellerReviews(tenantId, generation) {
     sellerReviewsList.replaceChildren();
