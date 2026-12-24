@@ -66,7 +66,8 @@ postgresDescribe("RINOVYX order-review PostgreSQL privilege boundary", () => {
       create_role: boolean;
       replication: boolean;
       bypass_rls: boolean;
-      schema_create: boolean;\n      app_is_member: boolean;
+      schema_create: boolean;
+      app_is_member: boolean;
     }>(
       `SELECT role.rolcanlogin AS can_login,
               role.rolsuper AS superuser,
@@ -86,7 +87,8 @@ postgresDescribe("RINOVYX order-review PostgreSQL privilege boundary", () => {
       create_role: false,
       replication: false,
       bypass_rls: true,
-      schema_create: false
+      schema_create: false,
+      app_is_member: false
     }]);
   });
 
