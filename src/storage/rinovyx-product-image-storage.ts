@@ -1,5 +1,12 @@
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "./private-object-storage.js";
 
+export function isRinovyxProductImageStorageConfigured(): boolean {
+  const configuration = readPrivateObjectStorageConfig();
+  if (!configuration || process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED !== "true") return false;
+  try { createPrivateObjectStorage(configuration); return true; }
+  catch { return false; }
+}
+
 function privateStorageFromEnvironment() {
   const configuration = readPrivateObjectStorageConfig();
   if (!configuration || process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED !== "true") return null;
