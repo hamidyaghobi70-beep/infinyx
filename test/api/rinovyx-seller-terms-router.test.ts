@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { createRinovyxSellerTermsRouter } from "../../src/api/rinovyx-seller-terms-router.js";
 import { createTestPrincipal } from "../security/test-principal.js";
+import { RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST } from "../../src/core/rinovyx-commission-terms.js";
 
 const userId = "10000000-0000-4000-8000-000000000001";
 const tenantId = "seller-terms-tenant";
@@ -61,7 +62,7 @@ describe("RINOVYX gated seller deposit terms API", () => {
     expect(response.status).toBe(409);
     expect(response.body.error).toBe("seller_deposit_contract_not_published");
     expect(calls.some(call => call.sql.includes("rinovyx_deposit_contract_versions"))).toBe(true);
-    expect(client.query).toHaveBeenCalledWith("COMMIT");
+    expect(client.release).toHaveBeenCalled();
   });
 
   it("does not attempt acceptance without a configured phone verification secret", async () => {
@@ -88,14 +89,14 @@ describe("RINOVYX gated seller deposit terms API", () => {
         contractVersion: "rinovyx-approved-seller-terms-v1",
         contractSha256: "a".repeat(64),
         commissionPolicyVersion: "rinovyx-flat-7-percent-universal-categories-v5",
-        commissionTermsDigest: "b".repeat(64),
+        commissionTermsDigest: RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST,
         otpEventId: "10000000-0000-4000-8000-000000000099",
         phoneE164: "+989121234567"
       });
     expect(response.status).toBe(409);
     expect(response.body.error).toBe("seller_deposit_contract_changed");
     expect(calls.some(call => call.sql.includes("rinovyx_store_deposit_terms_acceptances"))).toBe(true);
-    expect(calls.some(call => call.sql.includes("INSERT INTO public.rinovyx_store_deposit_terms_acceptances"))).toBe(false);
-    expect(client.query).toHaveBeenCalledWith("COMMIT");
+    expect(calls.some(call => call.sql.includes("rinovyx_accept_store_deposit_terms"))).toBe(false);
+    expect(client.release).toHaveBeenCalled();
   });
 });
