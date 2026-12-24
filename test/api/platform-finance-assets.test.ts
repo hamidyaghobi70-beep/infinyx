@@ -28,7 +28,7 @@ describe("RINOVYX platform finance manual deposit review UI", () => {
   });
 
   it("keeps the inline finance and review moderation script syntactically valid", () => {
-    const script = page.match(/<script>([\\s\\S]*?)<\\/script>/u)?.[1];
+    const script = page.match(/<script>([\s\S]*?)<\/script>/u)?.[1];
     expect(script).toBeTruthy();
     expect(() => new Script(script ?? "")).not.toThrow();
     expect(script).toContain("async function reviewApi");
