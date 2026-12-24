@@ -1587,6 +1587,25 @@ describe("RINOVYX public storefront host routing", () => {
     );
   });
 
+  it("rate limits public cross-store catalogue reads before database access", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn().mockResolvedValue({ rows: [{ catalogue: { items: [], total: 0, limit: 24, offset: 0, categories: [] } }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const responses = await Promise.all(Array.from({ length: 61 }, () =>
+      request(app).get("/api/public/marketplace/catalogue").set("Host", "rinovyx.ir")
+    ));
+
+    expect(responses.filter(response => response.status === 200)).toHaveLength(60);
+    expect(responses.filter(response => response.status === 429)).toHaveLength(1);
+    expect(responses.find(response => response.status === 429)?.body).toEqual({
+      error: "marketplace_catalogue_rate_limited"
+    });
+    expect(query).toHaveBeenCalledTimes(60);
+  });
+
   it("does not expose the cross-store catalogue on an untrusted host", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const query = vi.fn();
