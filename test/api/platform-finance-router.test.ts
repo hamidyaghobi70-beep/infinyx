@@ -20,10 +20,19 @@ describe("platform finance API boundary", () => {
   });
 
   it("rejects malformed buyer wallet credit approval input before acquiring a database connection", async () => {
+    const now = new Date("2026-12-24T10:00:00.000Z");
+    const principal = createWebSessionAuthenticatedPrincipal(markVerifiedWebSession({
+      userId: "10000000-0000-4000-8000-000000000001",
+      issuer: "https://identity.infinyx.test",
+      subject: "finance-staff",
+      idleExpiresAt: new Date(now.getTime() + 60_000),
+      absoluteExpiresAt: new Date(now.getTime() + 300_000),
+      mfaAssurance: { authTime: Math.floor(now.getTime() / 1000), acr: "urn:rinovyx:loa:2", amr: ["pwd", "otp"] }
+    }), "infinyx-api", now);
     const pool = { connect: vi.fn(), query: vi.fn() };
     const app = express();
     app.use((_request, response, next) => {
-      response.locals.authenticatedPrincipal = { userId: "not-a-trusted-principal" };
+      response.locals.authenticatedPrincipal = principal;
       next();
     });
     app.use(express.json());
