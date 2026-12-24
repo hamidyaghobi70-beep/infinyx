@@ -359,6 +359,29 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       client.release();
     }
 
+    const replayClient = await appPool.connect();
+    try {
+      await replayClient.query("BEGIN");
+      await replayClient.query("SELECT set_config('app.tenant_id',$1,true)",[tenantId]);
+      await replayClient.query("SELECT set_config('app.user_id',$1,true)",[sellerUserId]);
+      await expect(replayClient.query(
+        `SELECT public.rinovyx_accept_store_deposit_terms(
+           $1::uuid,$2,$3::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13
+         )`,
+        [sellerUserId,tenantId,randomUUID(),contractVersion,contractSnapshot,
+          contractSha256,RINOVYX_COMMISSION_POLICY_V10_VERSION,
+          RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST,
+          "f".repeat(64),generated.challenge.eventId,
+          identityVerificationRef,identity.rows[0].verified_at,otp.rows[0].verified_at]
+      )).rejects.toMatchObject({code:"23514"});
+      await replayClient.query("ROLLBACK");
+    } catch (error) {
+      await replayClient.query("ROLLBACK");
+      throw error;
+    } finally {
+      replayClient.release();
+    }
+
     const privilege = await admin.query<{ can_insert: boolean; can_execute: boolean }>(
       `SELECT
          has_table_privilege($1,'public.rinovyx_store_deposit_terms_acceptances','INSERT') AS can_insert,
