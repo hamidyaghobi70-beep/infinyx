@@ -114,7 +114,7 @@ exports.up = pgm => pgm.sql(`
   ) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
   SET search_path=pg_catalog,public SET row_security=on AS $function$
   BEGIN
-    IF session_user <> 'infinyx_app'
+    IF NOT pg_catalog.pg_has_role(session_user,'infinyx_app','MEMBER')
        OR p_tenant_id IS NULL OR p_product_id IS NULL
        OR current_setting('app.tenant_id',true) IS DISTINCT FROM p_tenant_id
        OR NULLIF(current_setting('app.user_id',true),'') IS NULL
