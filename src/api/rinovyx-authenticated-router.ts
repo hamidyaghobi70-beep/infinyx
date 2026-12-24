@@ -77,7 +77,7 @@ export function createRinovyxAuthenticatedApiRouter(
   router.use(createRinovyxMarketingRouter());
   router.use(createRinovyxMarketingAgentRouter(pool, marketingAgentCapability, rinaConversationCapability));
   router.use(createRinovyxCommissionRouter(pool));
-  router.use(createRinovyxSellerTermsRouter(pool, phoneOtpOptions?.secrets));
+  router.use(createRinovyxSellerTermsRouter(pool, phoneOtpOptions?.provider && phoneOtpOptions.secrets ? phoneOtpOptions.secrets : undefined));
   if (phoneOtpOptions) router.use(createRinovyxPhoneOtpRouter(pool, phoneOtpOptions));
   return router;
 }
