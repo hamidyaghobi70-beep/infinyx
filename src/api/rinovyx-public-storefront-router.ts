@@ -212,6 +212,15 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     ...rateLimitStore("deposit-quote"),
     handler: (_request, response) => response.status(429).json({ error: "deposit_quote_rate_limited" })
   });
+  const marketplaceCatalogueRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    ...rateLimitStore("marketplace-catalogue"),
+    handler: (_request, response) => response.status(429).json({ error: "marketplace_catalogue_rate_limited" })
+  });
+
   const publicProductImageRateLimit = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 120,
@@ -1955,7 +1964,16 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
 
   // Cross-store public catalogue. This endpoint exposes only fields returned by the
   // narrowly-scoped database function; it never accepts a tenant identifier.
-  router.get("/api/public/marketplace/catalogue", (request: Request, response: Response): void => {
+  router.get("/api/public/marketplace/catalogue", (request: Request, response: Response, next): void => {
+    // Do not let untrusted Host requests consume the public catalogue budget.
+    if (!isRinovyxBaseHost(request, process.env.RINOVYX_BASE_DOMAIN)) {
+      response.setHeader("Cache-Control", "no-store");
+      response.setHeader("X-Content-Type-Options", "nosniff");
+      response.status(404).json({ error: "marketplace_catalogue_not_found" });
+      return;
+    }
+    marketplaceCatalogueRateLimit(request, response, next);
+  }, (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("X-Content-Type-Options", "nosniff");
     if (!isRinovyxBaseHost(request, process.env.RINOVYX_BASE_DOMAIN)) {
