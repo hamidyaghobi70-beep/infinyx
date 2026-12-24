@@ -1345,11 +1345,12 @@ try {
     const page = await context.newPage();
     const catalogueRequests = [];
     const buyerRequests = [];
+    const saveRequests = [];
     const productId = "00000000-0000-4000-8000-000000000002";
     await page.route("**/auth/session", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ authenticated: true, csrfToken: "browser-test-csrf" }) }));
     await page.route("**/api/buyer/saved-items/products/*", async route => {
       const request = route.request();
-      buyerRequests.push({ method: request.method(), headers: request.headers(), url: request.url() });
+      saveRequests.push({ method: request.method(), headers: request.headers(), url: request.url() });
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ kind: "saved" }) });
     });
     await page.route("**/api/public/marketplace/config", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ baseDomain: "rinovyx.test" }) }));
@@ -1390,10 +1391,10 @@ try {
     const saveButton = page.locator("#marketplace-products .product").first().locator("button.save-product");
     await saveButton.click();
     await page.getByRole("button", { name: "ذخیره شد ✓" }).waitFor();
-    assert.equal(buyerRequests.length, 1);
-    assert.equal(buyerRequests[0].method, "POST");
-    assert.equal(buyerRequests[0].headers["x-infinyx-csrf"], "browser-test-csrf");
-    assert.ok(buyerRequests[0].url.endsWith("/" + productId));
+    assert.equal(saveRequests.length, 1);
+    assert.equal(saveRequests[0].method, "POST");
+    assert.equal(saveRequests[0].headers["x-infinyx-csrf"], "browser-test-csrf");
+    assert.ok(saveRequests[0].url.endsWith("/" + productId));
 
     assert.equal(await page.locator("#marketplace-products .product").first().locator("a.more").getAttribute("href"),
       "https://atelier.rinovyx.test/products/" + productId, "product discovery must use the configured marketplace domain");
