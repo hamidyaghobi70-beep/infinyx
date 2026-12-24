@@ -64,6 +64,16 @@ describe("PostgreSQL Rina source registry worker adapter", () => {
         tenant_daily_request_limit: 50,
         config_revision: 2
       }, {
+        source_key: "facebook",
+        allowed_modes: ["buyer_intent"],
+        approval_reference: "approved-but-bad-secret-reference",
+        approval_expires_at: null,
+        secret_reference_name: "DATABASE_URL",
+        max_results_per_request: 10,
+        global_daily_request_limit: 100,
+        tenant_daily_request_limit: 10,
+        config_revision: 1
+      }, {
         source_key: "unknown-provider",
         allowed_modes: ["buyer_intent"],
         approval_reference: "invalid",
