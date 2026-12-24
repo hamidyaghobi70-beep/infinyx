@@ -257,14 +257,30 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
   });
 
+  it("persists either discovery track independently", async () => {
+    for (const mode of ["related_pages", "buyer_intent"] as const) {
+      const { pool, statements } = createMarketingPool("manager");
+      const app = await createApp(pool);
+      const response = await request(app).put("/marketing/agent/prospect-preferences")
+        .query({ tenantId }).send({ enabled: true, discoveryModes: [mode] });
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ saved: true, enabled: true, discoveryModes: [mode] });
+      const insert = statements.find(sql => sql.includes("INSERT INTO public.rinovyx_rina_prospect_preferences")) ?? "";
+      expect(insert).toContain("discovery_modes");
+    }
+  });
+
   it("rejects malformed, duplicate or unknown prospect preference fields", async () => {
     const { pool, statements } = createMarketingPool("manager");
     const app = await createApp(pool);
     const duplicate = await request(app).put("/marketing/agent/prospect-preferences")
       .query({ tenantId }).send({ enabled: true, discoveryModes: ["buyer_intent", "buyer_intent"] });
+    const empty = await request(app).put("/marketing/agent/prospect-preferences")
+      .query({ tenantId }).send({ enabled: true, discoveryModes: [] });
     const unknown = await request(app).put("/marketing/agent/prospect-preferences")
       .query({ tenantId }).send({ enabled: true, discoveryModes: ["related_pages"], sendMessages: true });
     expect(duplicate.status).toBe(400);
+    expect(empty.status).toBe(400);
     expect(unknown.status).toBe(400);
     expect(statements.some(sql => sql.includes("INSERT INTO public.rinovyx_rina_prospect_preferences"))).toBe(false);
   });
