@@ -1353,6 +1353,39 @@ try {
       saveRequests.push({ method: request.method(), headers: request.headers(), url: request.url() });
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ kind: "saved" }) });
     });
+    await page.route("**/api/buyer/saved-searches", async route => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({
+          status: 200, contentType: "application/json",
+          body: JSON.stringify({ searches: savedSearches, limit: 50 })
+        });
+        return;
+      }
+      const body = route.request().postDataJSON();
+      savedSearches = [{
+        searchId: savedSearchId, query: body.query,
+        categoryCode: body.categoryCode, createdAt: new Date().toISOString()
+      }];
+      mutations.push({ method: "POST", headers: route.request().headers(), body });
+      await route.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify({ kind: "saved", searchId: savedSearchId })
+      });
+    });
+    await page.route("**/api/buyer/saved-searches/*", async route => {
+      mutations.push({ method: "DELETE", headers: route.request().headers() });
+      savedSearches = [];
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ kind: "removed" }) });
+    });
+    await page.route("**/api/buyer/preferences", async route => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(preferences) });
+        return;
+      }
+      preferences = route.request().postDataJSON();
+      preferenceMutations.push({ method: "PUT", headers: route.request().headers(), body: preferences });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(preferences) });
+    });
     await page.route("**/api/buyer/saved-items/products/*", async route => {
       const request = route.request();
       saveRequests.push({ method: request.method(), headers: request.headers(), url: request.url() });
@@ -1587,6 +1620,10 @@ try {
     const productId = "00000000-0000-4000-8000-000000000099";
     const tenantId = "store_alpha";
     const mutations = [];
+    const preferenceMutations = [];
+    const savedSearchId = "00000000-0000-4000-8000-000000000088";
+    let savedSearches = [];
+    let preferences = { personalizationEnabled: false, interestCategories: [] };
     let listCalls = 0;
     await page.route("**/auth/session", route => route.fulfill({
       status: 200, contentType: "application/json",
@@ -1616,7 +1653,7 @@ try {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ kind: "removed" }) });
     });
     await page.goto(origin + "/buyer/saved-items");
-    await page.getByRole("heading", { name: "علاقه‌مندی‌های من 💜" }).waitFor();
+    await page.getByRole("heading", { name: "علاقه‌مندی‌ها و جست‌وجوهای من 💜" }).waitFor();
     await page.getByText("<img src=x onerror=alert(1)>", { exact: true }).waitFor();
     assert.equal(await page.locator("#saved-products img").count(), 0, "saved product text must never be interpreted as HTML");
     assert.equal(await page.locator("#saved-products .open").getAttribute("href"),
@@ -1626,10 +1663,33 @@ try {
     assert.equal(mutations.length, 1);
     assert.equal(mutations[0].method, "DELETE");
     assert.equal(mutations[0].headers["x-infinyx-csrf"], "browser-test-csrf");
+
+    await page.locator("#saved-search-query").fill("کیف چرمی");
+    await page.locator("#saved-search-category").selectOption("apparel_bags_shoes");
+    await page.getByRole("button", { name: "ذخیره جست‌وجو" }).click();
+    await page.locator("#saved-searches .search-row").waitFor();
+    assert.equal(await page.locator("#saved-searches .search-row .open").getAttribute("href"),
+      "/marketplace?q=" + encodeURIComponent("کیف چرمی") + "&category=apparel_bags_shoes");
+    await page.locator("#saved-searches .remove").click();
+    await page.getByText("هنوز جست‌وجویی ذخیره نکرده‌ای.", { exact: false }).waitFor();
+    assert.ok(mutations.some(item => item.method === "POST" && item.headers["x-infinyx-csrf"] === "browser-test-csrf"));
+    assert.ok(mutations.some(item => item.method === "DELETE" && item.headers["x-infinyx-csrf"] === "browser-test-csrf"));
+
+    await page.locator("#personalization-enabled").check();
+    await page.locator('input[name="interestCategories"][value="books_stationery"]').check();
+    await page.getByRole("button", { name: "ذخیره ترجیحات" }).click();
+    await page.getByText("ترجیحات پیشنهادها ذخیره شد.", { exact: true }).waitFor();
+    assert.deepEqual(preferences, {
+      personalizationEnabled: true,
+      interestCategories: ["books_stationery"]
+    });
+    assert.equal(preferenceMutations.length, 1);
+    assert.equal(preferenceMutations[0].method, "PUT");
+    assert.equal(preferenceMutations[0].headers["x-infinyx-csrf"], "browser-test-csrf");
     await context.close();
   }
 
-  console.log("RINOVYX browser E2E passed: marketplace catalogue, buyer saved products and sellers, saved-items page, buyer wallet and secure order claim, public storefront profile editing, Rina-only marketing conversation, companion chat, CSRF, safe text rendering, mobile layout, seller workspace, buyer-deposit checkout disclosures, platform finance controls, MFA step-up, permission-denied and responsive RTL states.");
+  console.log("RINOVYX browser E2E passed: marketplace catalogue, buyer saved products and sellers, saved searches and explicit buyer preferences, saved-items page, buyer wallet and secure order claim, public storefront profile editing, Rina-only marketing conversation, companion chat, CSRF, safe text rendering, mobile layout, seller workspace, buyer-deposit checkout disclosures, platform finance controls, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
