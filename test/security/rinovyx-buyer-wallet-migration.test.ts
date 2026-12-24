@@ -8,9 +8,10 @@ const migration = readFileSync(
 describe("RINOVYX buyer wallet foundation migration", () => {
   it("creates one platform-wide buyer wallet per registered internal user", () => {
     expect(migration).toContain("buyer_user_id uuid PRIMARY KEY REFERENCES public.users(id)");
-    expect(migration).toContain("AFTER INSERT ON public.users");
-    expect(migration).toContain("INSERT INTO public.rinovyx_buyer_wallets (buyer_user_id)");
+    expect(migration).toContain("INSERT INTO public.rinovyx_buyer_wallets (buyer_user_id) VALUES (actor)");
     expect(migration).toContain("ON CONFLICT (buyer_user_id) DO NOTHING");
+    expect(migration).toContain("Wallets are provisioned on the first authenticated buyer-wallet access");
+    expect(migration).not.toContain("AFTER INSERT ON public.users");
     expect(migration).toContain("CHECK (currency_code = 'IRR')");
     expect(migration).toContain("CHECK (currency_minor_unit_exponent = 0)");
   });
