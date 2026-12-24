@@ -188,7 +188,7 @@ function bodyObject(request: Request): Record<string, unknown> | null {
 
 
 function stableRefundOperationId(...parts: readonly string[]): string {
-  const chars = createHash("sha256").update(parts.join("\\u0000"), "utf8").digest("hex").slice(0, 32).split("");
+  const chars = createHash("sha256").update(parts.join("\u0000"), "utf8").digest("hex").slice(0, 32).split("");
   chars[12] = "5";
   chars[16] = ((Number.parseInt(chars[16]!, 16) & 0x3) | 0x8).toString(16);
   const value = chars.join("");
@@ -787,7 +787,7 @@ export function createPlatformFinanceRouter(
     if (typeof declarationId !== "string" || !UUID.test(declarationId) ||
         !body || Object.keys(body).length !== 1 || typeof reason !== "string" ||
         reason.trim().length < 1 || reason.length > 500 ||
-        /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(reason)) {
+        /[\u0000-\u001f\u007f-\u009f]/u.test(reason)) {
       response.status(400).json({ error: "invalid_fee_cash_declaration_review" });
       return;
     }
