@@ -186,7 +186,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     );
     let uploadedBytes: Buffer | null = null;
     const png = Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAAInRFWHRDb21tZW50AEdQUyBsb2NhdGlvbjogcHJpdmF0ZS10ZXN0AfyG2QAAAApJREFUeJxjYAAAAAIAAUivpHEAAAAASUVORK5CYII=",
       "base64"
     );
     const previousEnvironment = {
