@@ -160,6 +160,37 @@ describe("Rina prospect worker module", () => {
     expect(getAdapters).not.toHaveBeenCalled();
   });
 
+  it("applies exponential retry backoff after batch-level failures and cancels it on stop", async () => {
+    vi.useFakeTimers();
+    try {
+      const listEligibleSellers = vi.fn(async () => {
+        throw new Error("temporary worker dependency failure");
+      });
+      const log = logger();
+      const module = createRinovyxRinaProspectWorkerModule({
+        listEligibleSellers,
+        getApprovedAdapters: async () => [],
+        queueForSeller: () => ({ ingest: async () => ({ inserted: 0, refreshed: 0 }) })
+      }, log, { intervalMs: 60_000 });
+
+      await module.start?.({} as never);
+      expect(listEligibleSellers).toHaveBeenCalledTimes(1);
+      expect(log.error).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(119_999);
+      expect(listEligibleSellers).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(listEligibleSellers).toHaveBeenCalledTimes(2);
+      expect(log.error).toHaveBeenCalledTimes(2);
+
+      await module.stop?.({} as never);
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(listEligibleSellers).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("rejects unsafe scheduling and concurrency bounds", () => {
     expect(() => createRinovyxRinaProspectWorkerModule({
       listEligibleSellers: async () => [],
