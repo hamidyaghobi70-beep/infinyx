@@ -23,6 +23,16 @@ describe("RINOVYX buyer wallet read-only credit offer UI", () => {
     expect(script).not.toContain("innerHTML");
   });
 
+  it("shows a read-only fee quote preview and explicitly states that no credit is reserved or consumed", () => {
+    expect(html).toContain('id="fee-quote-panel"');
+    expect(html).toContain("هیچ اعتباری رزرو یا مصرف نمی‌شود");
+    expect(script).toContain('api("/buyer/orders/" + encodeURIComponent(orderId) + "/fee-checkout-quote")');
+    expect(script).toContain('fee-quote-gross');
+    expect(script).toContain('fee-quote-credit');
+    expect(script).toContain('fee-quote-remaining');
+    expect(script).toContain("این اعتبار هنوز رزرو یا مصرف نشده است");
+  });
+
   it("does not expose a credit election or wallet mutation action in the browser", () => {
     expect(script).not.toMatch(/credit-offers["']\s*,\s*["']POST|wallet\/credit["']\s*,\s*["']POST/u);
     expect(script).not.toContain("rinovyx_elect_buyer_wallet_credit");
