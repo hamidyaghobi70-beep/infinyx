@@ -273,7 +273,7 @@ export function createRinovyxBuyerWalletRouter(pool: Pool): Router {
           currencyMinorUnitExponent: 0,
           walletCreditPurpose: "RINOVYX_PLATFORM_FEE_ONLY",
           externalPaymentConnected: false,
-          walletCreditCaptured: false
+          walletCreditCaptured: checkout.state === "wallet_captured" || checkout.state === "completed"
         }
       });
     }).catch((error: unknown) => {
