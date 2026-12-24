@@ -222,6 +222,10 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     const tenantId = `rinovyx-timeout-${randomUUID()}`;
     const storeSlug = `timeout-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
     const sellerUserId = randomUUID();
+    const identityVerifierUserId = randomUUID();
+    const identityVerificationRef = randomUUID();
+    const identityEvidenceDigest = randomBytes(32).toString("hex");
+    const identityVerifiedAt = new Date(now - 2 * 60 * 1000);
     const productId = randomUUID();
     const linkId = randomUUID();
     const linkCode = randomBytes(8).toString("hex").toUpperCase();
@@ -252,7 +256,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
          VALUES ($1, 'Timeout financial fixture', 'USD', 2, $2, 'published', clock_timestamp())`,
         [tenantId, storeSlug]
       );
-      await seed.query("INSERT INTO public.users (id) VALUES ($1::uuid)", [sellerUserId]);
+      await seed.query("INSERT INTO public.users (id) VALUES ($1::uuid),($2::uuid)", [sellerUserId, identityVerifierUserId]);
       await seed.query(
         `INSERT INTO public.tenant_memberships
            (tenant_id, user_id, internal_user_id, role, status)
@@ -300,6 +304,14 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
          VALUES ($1, $2, $3, clock_timestamp() - interval '1 day')`,
         [contractVersion, contractSnapshot, contractDigest]
       );
+      await seed.query(
+        `INSERT INTO public.rinovyx_seller_identity_verifications
+           (verification_ref,tenant_id,seller_user_id,verified_by_user_id,
+            verification_method,evidence_reference_digest,verified_at)
+         VALUES ($1,$2,$3::uuid,$4::uuid,'manual_document_review',$5,$6)`,
+        [identityVerificationRef, tenantId, sellerUserId, identityVerifierUserId,
+          identityEvidenceDigest, identityVerifiedAt]
+      );
       const otpEventId = randomUUID();
       const verifiedPhoneFingerprint = randomBytes(32).toString("hex");
       const otpCreatedAt = new Date(now - 2 * 60 * 1000);
@@ -324,13 +336,12 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
             contract_snapshot, contract_sha256, accepted_rate_policy_version,
             accepted_rate_terms_digest, verified_phone_sha256, otp_event_id,
             identity_verification_ref, identity_verified_at, phone_verified_at)
-         VALUES ($1::uuid, $2, $3::uuid, $4, $5, $6, $7, $8, $9, $10, $11,
-                 clock_timestamp() - interval '2 minutes', $12)`,
+         VALUES ($1::uuid, $2, $3::uuid, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
         [
           termsAcceptanceId, tenantId, sellerUserId, contractVersion,
           contractSnapshot, contractDigest, policyVersion, policyDigest,
           verifiedPhoneFingerprint, otpEventId,
-          `identity-${randomUUID()}`, otpVerifiedAt
+          identityVerificationRef, identityVerifiedAt, otpVerifiedAt
         ]
       );
       await seed.query(
