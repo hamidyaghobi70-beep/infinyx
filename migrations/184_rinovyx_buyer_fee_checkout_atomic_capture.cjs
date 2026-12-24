@@ -147,8 +147,7 @@ DECLARE
   line_count integer;
   account_count integer;
 BEGIN
-  target_batch := CASE WHEN TG_TABLE_NAME='rinovyx_platform_fee_cash_journal_batches'
-    THEN NEW.batch_id ELSE NEW.batch_id END;
+  target_batch := NEW.batch_id;
   SELECT amount_minor_units INTO expected_amount
     FROM public.rinovyx_platform_fee_cash_journal_batches
    WHERE batch_id=target_batch;
@@ -312,6 +311,15 @@ BEGIN
   IF NEW.state<>'completed' THEN
     RETURN NULL;
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.rinovyx_buyer_fee_checkout_events
+     WHERE checkout_id=NEW.checkout_id AND event_type='completed'
+       AND next_state='completed' AND actor_type='buyer'
+       AND actor_user_id=NEW.buyer_user_id
+  ) THEN
+    RAISE EXCEPTION 'Completed fee checkout is missing its buyer completion event'
+      USING ERRCODE='23514';
+  END IF;
   SELECT count(*),COALESCE(sum(amount_minor_units),0)
     INTO wallet_count,wallet_amount
     FROM public.rinovyx_buyer_wallet_ledger_entries
@@ -362,6 +370,7 @@ AS $function$
 DECLARE
   actor uuid;
   checkout_row record;
+  order_row record;
   reservation_row record;
   wallet_row record;
   declaration_row record;
@@ -388,11 +397,26 @@ BEGIN
     RETURN jsonb_build_object('kind','not_found');
   END IF;
 
-  PERFORM 1 FROM public.orders
+  SELECT status,cancelled_at,order_origin
+    INTO order_row
+    FROM public.orders
    WHERE tenant_id=checkout_row.tenant_id AND order_id=checkout_row.order_id
    FOR UPDATE;
   IF NOT FOUND THEN
     RETURN jsonb_build_object('kind','order_not_found');
+  END IF;
+  IF order_row.order_origin IS DISTINCT FROM 'storefront'
+     OR order_row.status IS DISTINCT FROM 'draft'
+     OR order_row.cancelled_at IS NOT NULL THEN
+    RETURN jsonb_build_object('kind','order_not_eligible');
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.rinovyx_deposit_ledger_events event
+     WHERE event.tenant_id=checkout_row.tenant_id
+       AND event.order_id=checkout_row.order_id
+       AND event.event_type='deposit_verified'
+  ) THEN
+    RETURN jsonb_build_object('kind','already_paid');
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM public.rinovyx_buyer_order_account_links
