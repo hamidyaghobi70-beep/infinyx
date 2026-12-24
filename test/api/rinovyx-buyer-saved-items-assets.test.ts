@@ -29,7 +29,7 @@ describe("RINOVYX buyer saved-item browser assets", () => {
   });
 
   it("renders untrusted catalogue and saved-item values as text, not HTML", () => {
-    expect(savedScript).toContain("element.textContent=value");
+    expect(savedScript).toContain("element.textContent = value");
     expect(savedScript).not.toContain("innerHTML");
     expect(marketplaceScript).toContain("item.name||\"محصول\"");
     expect(marketplaceScript).not.toContain("innerHTML");
