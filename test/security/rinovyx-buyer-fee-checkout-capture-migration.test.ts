@@ -67,7 +67,10 @@ describe("RINOVYX buyer fee checkout atomic capture migration", () => {
     expect(migration).toContain("cash_remainder_minor_units>0");
   });
 
-  it("keeps the capture primitive inaccessible to the application role until the complete vertical slice is ready", () => {
+  it("keeps declaration, finance review and capture primitives inaccessible to the app role until the complete vertical slice is ready", () => {
+    expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text)");
+    expect(migration).toContain("REVOKE ALL ON FUNCTION public.platform_list_buyer_fee_cash_declarations(integer)");
+    expect(migration).toContain("REVOKE ALL ON FUNCTION public.platform_review_buyer_fee_cash_declaration(uuid,text,text)");
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_capture_buyer_fee_checkout(uuid)");
     expect(migration).toContain("FROM PUBLIC,infinyx_app,infinyx_rinovyx_wallet_executor");
     expect(migration).toContain("Do not grant application EXECUTE");
