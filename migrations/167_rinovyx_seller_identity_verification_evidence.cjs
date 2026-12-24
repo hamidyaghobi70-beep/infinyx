@@ -48,6 +48,10 @@ exports.up = pgm => pgm.sql(`
   ALTER TABLE public.rinovyx_seller_identity_verifications FORCE ROW LEVEL SECURITY;
   REVOKE ALL ON public.rinovyx_seller_identity_verifications FROM PUBLIC, infinyx_app;
   GRANT SELECT ON public.rinovyx_seller_identity_verifications TO infinyx_app;
+  GRANT SELECT ON public.tenant_memberships TO infinyx_platform_finance_executor;
+  GRANT INSERT (verification_ref,tenant_id,seller_user_id,verified_by_user_id,
+    verification_method,evidence_reference_digest,verified_at)
+    ON public.rinovyx_seller_identity_verifications TO infinyx_platform_finance_executor;
 
   CREATE POLICY rinovyx_seller_identity_verification_tenant_read
     ON public.rinovyx_seller_identity_verifications FOR SELECT TO infinyx_app
@@ -147,7 +151,9 @@ exports.up = pgm => pgm.sql(`
   AS $function$
   DECLARE verified_time timestamptz;
   BEGIN
-    IF p_actor_user_id IS NULL
+    IF p_actor_user_id IS NULL OR p_tenant_id IS NULL
+       OR p_seller_user_id IS NULL OR p_verification_ref IS NULL
+       OR p_verification_method IS NULL OR p_evidence_reference_digest IS NULL
        OR NULLIF(current_setting('app.user_id',true),'')::uuid IS DISTINCT FROM p_actor_user_id
        OR p_tenant_id IS NULL OR length(p_tenant_id) NOT BETWEEN 1 AND 256
        OR p_seller_user_id IS NULL OR p_actor_user_id=p_seller_user_id
@@ -200,6 +206,10 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
+  GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+  ALTER FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text)
+    OWNER TO infinyx_platform_finance_executor;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
   REVOKE ALL ON FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text) TO infinyx_app;
 `);
