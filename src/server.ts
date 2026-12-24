@@ -20,6 +20,8 @@ import { loadConfig } from "./core/config.js";
 import { logger } from "./core/logger.js";
 import { startServerRuntime } from "./core/server-runtime.js";
 import { createPostgresPool } from "./persistence/postgres-pool.js";
+import { createRinovyxRinaProspectWorkerModule } from "./core/rinovyx-rina-prospect-worker.js";
+import { createPostgresRinovyxRinaProspectWorkerPorts } from "./persistence/postgres-rinovyx-rina-prospect-worker-ports.js";
 import { assertRinovyxSchemaReady } from "./persistence/rinovyx-schema-readiness.js";
 
 function requiredRuntimeValue(value: string | undefined, name: string): string {
@@ -34,6 +36,7 @@ const core = createPrivateAlphaCore(config.AUDIT_DB_PATH);
 let apiApp = defaultApp;
 let closePostgresPool: (() => Promise<void>) | undefined;
 let closeFinancialWorkerPool: (() => Promise<void>) | undefined;
+let closeRinaProspectWorkerPool: (() => Promise<void>) | undefined;
 let rinovyxCoreModules: readonly CoreModule[] = [];
 
 try {
@@ -138,6 +141,67 @@ try {
       });
     }
 
+    let rinaProspectWorkerPool: ReturnType<typeof createPostgresPool> | undefined;
+    let rinaProspectWorkerModule: CoreModule | undefined;
+    if (config.RINOVYX_RINA_PROSPECT_WORKER_ENABLED) {
+      rinaProspectWorkerPool = createPostgresPool({
+        ...process.env,
+        DATABASE_URL: config.RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL!,
+        DATABASE_POOL_MAX: "2"
+      });
+      let closeRinaProspectWorkerPromise: Promise<void> | undefined;
+      closeRinaProspectWorkerPool = () => {
+        closeRinaProspectWorkerPromise ??= rinaProspectWorkerPool!.end();
+        return closeRinaProspectWorkerPromise;
+      };
+
+      const workerReadiness = await rinaProspectWorkerPool.query<{
+        role_name: string;
+        has_target_function: boolean;
+        has_ingest_function: boolean;
+        has_reserve_function: boolean;
+        has_outcome_function: boolean;
+      }>(`
+        SELECT current_user AS role_name,
+          to_regprocedure('public.rinovyx_rina_worker_list_targets(integer)') IS NOT NULL AS has_target_function,
+          to_regprocedure('public.rinovyx_rina_worker_ingest_prospects(text,uuid,jsonb)') IS NOT NULL AS has_ingest_function,
+          to_regprocedure('public.reserve_rinovyx_rina_prospect_source_usage_with_retry(varchar,text,varchar,uuid)') IS NOT NULL AS has_reserve_function,
+          to_regprocedure('public.record_rinovyx_rina_prospect_source_result_with_retry(varchar,text,varchar,uuid,varchar,smallint)') IS NOT NULL AS has_outcome_function
+      `);
+      const readiness = workerReadiness.rows[0];
+      if (!readiness || readiness.role_name !== "rinovyx_rina_worker" ||
+          readiness.has_target_function !== true || readiness.has_ingest_function !== true ||
+          readiness.has_reserve_function !== true || readiness.has_outcome_function !== true) {
+        throw new Error("Rina prospect worker database identity or required migrations are not ready.");
+      }
+      // Prove the worker has its intended read-only registry grant before Core starts.
+      await rinaProspectWorkerPool.query(
+        "SELECT source_key FROM public.rinovyx_rina_prospect_sources LIMIT 0"
+      );
+      core.register({
+        id: "rinovyx-rina-prospect-worker-postgres-pool",
+        version: "1.0.0",
+        dependencies: ["rinovyx-postgres-pool"],
+        stop: () => closeRinaProspectWorkerPool!()
+      });
+
+      const ports = createPostgresRinovyxRinaProspectWorkerPorts({
+        pool: rinaProspectWorkerPool,
+        expectedDatabaseRole: "rinovyx_rina_worker",
+        secretResolver: {
+          resolve: async referenceName => process.env[referenceName] ?? null
+        },
+        // No provider factory is enabled until its official API contract,
+        // commercial-use approval and adapter tests are supplied.
+        providerFactories: {}
+      });
+      const worker = createRinovyxRinaProspectWorkerModule(ports, logger);
+      rinaProspectWorkerModule = Object.freeze({
+        ...worker,
+        dependencies: ["rinovyx-rina-prospect-worker-postgres-pool"]
+      });
+    }
+
     rinovyxCoreModules = [
       ...createRinovyxBusinessReadinessModules(pool),
       sellerStoreCapability.module,
@@ -148,6 +212,7 @@ try {
       orderStateTransitionCapability.module,
       marketingAgentCapability.module,
       ...(rinaConversationCapability ? [rinaConversationCapability.module] : []),
+      ...(rinaProspectWorkerModule ? [rinaProspectWorkerModule] : []),
       createRinovyxDeliveryDeadlineWorkerModule(pool, logger),
       ...(financialWorkerPool
         ? [
@@ -188,6 +253,13 @@ try {
 } catch (error) {
   // Covers configuration/discovery/startup failures before the lifecycle
   // controller can complete its normal Core shutdown path.
+  if (closeRinaProspectWorkerPool) {
+    try {
+      await closeRinaProspectWorkerPool();
+    } catch {
+      // Preserve the original startup failure.
+    }
+  }
   if (closeFinancialWorkerPool) {
     try {
       await closeFinancialWorkerPool();
