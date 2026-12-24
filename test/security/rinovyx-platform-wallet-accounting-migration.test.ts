@@ -9,6 +9,7 @@ describe("RINOVYX platform wallet accounting and buyer order claim migration", (
   it("binds a public order to one authenticated buyer only through its original bearer credential", () => {
     expect(migration).toContain("CREATE TABLE public.rinovyx_buyer_order_account_links");
     expect(migration).toContain("UNIQUE (tenant_id, order_id)");
+    expect(migration).toContain("FOREIGN KEY (confirmation_id, tenant_id, order_id)");
     expect(migration).toContain("confirmation.token_hash = requested_token_hash");
     expect(migration).toContain("confirmation.expires_at > clock_timestamp()");
     expect(migration).toContain("current_setting('app.user_id', true)");
