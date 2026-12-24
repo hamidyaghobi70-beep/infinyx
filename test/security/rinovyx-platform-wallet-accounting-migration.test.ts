@@ -32,7 +32,9 @@ describe("RINOVYX platform wallet accounting and buyer order claim migration", (
     expect(migration).toContain("validate_rinovyx_buyer_wallet_journal_link");
     expect(migration).toContain("BEFORE INSERT ON public.rinovyx_buyer_wallet_ledger_entries");
     expect(migration).toContain("DEFERRABLE INITIALLY DEFERRED");
+    expect(migration).toContain("line_count <> 2");
     expect(migration).toContain("debit_total <> credit_total");
+    expect(migration).toContain("AFTER INSERT ON public.rinovyx_platform_wallet_journal_lines");
   });
 
   it("keeps journal posting internal and idempotent", () => {
