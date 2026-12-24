@@ -28,6 +28,7 @@ const REQUIRED_RINOVYX_TABLES = Object.freeze([
   "platform_roles",
   "platform_role_permissions",
   "platform_staff_role_assignments",
+  "rinovyx_seller_identity_verifications",
   "rinovyx_ai_provider_budget_policy",
   "rinovyx_ai_provider_usage_reservations",
   "rinovyx_ai_provider_usage_events",
