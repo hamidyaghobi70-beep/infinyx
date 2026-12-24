@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { Script } from "node:vm";
+import { Script, runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 
 describe("RINOVYX platform finance manual deposit review UI", () => {
@@ -86,5 +86,54 @@ describe("RINOVYX manual refund retry idempotency", () => {
   it("uses a stable payload-bound key for buyer beneficiary confirmation", () => {
     expect(page).toContain('refundIdempotencyKey("beneficiary",r.orderId,r.refundReference,JSON.stringify(confirmationPayload))');
     expect(page).toContain('clearRefundIdempotencyKey("beneficiary",r.orderId,r.refundReference)');
+  });
+});
+
+
+describe("RINOVYX refund idempotency key runtime behavior", () => {
+  const page = readFileSync(new URL("../../public/platform-finance.html", import.meta.url), "utf8");
+
+  it("reuses keys across page contexts for identical payloads and rotates only for changed payloads", () => {
+    const start = page.indexOf("const refundIdempotencyFallback=new Map();");
+    const end = page.indexOf('function status(id,value,kind="")', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const helper = page.slice(start, end);
+    const storage = new Map<string, string>();
+    let serial = 0;
+    const context = () => ({
+      sessionStorage: {
+        getItem: (key: string) => storage.get(key) ?? null,
+        setItem: (key: string, value: string) => { storage.set(key, value); },
+        removeItem: (key: string) => { storage.delete(key); }
+      },
+      crypto: { randomUUID: () => `test-uuid-${++serial}` }
+    });
+
+    const first = runInNewContext(
+      `${helper}\nrefundIdempotencyKey("completion","order-1","refund-1","payload-a")`,
+      context()
+    ) as string;
+    const replay = runInNewContext(
+      `${helper}\nrefundIdempotencyKey("completion","order-1","refund-1","payload-a")`,
+      context()
+    ) as string;
+    const changed = runInNewContext(
+      `${helper}\nrefundIdempotencyKey("completion","order-1","refund-1","payload-b")`,
+      context()
+    ) as string;
+
+    expect(replay).toBe(first);
+    expect(changed).not.toBe(first);
+
+    runInNewContext(
+      `${helper}\nclearRefundIdempotencyKey("completion","order-1","refund-1")`,
+      context()
+    );
+    const afterClear = runInNewContext(
+      `${helper}\nrefundIdempotencyKey("completion","order-1","refund-1","payload-a")`,
+      context()
+    ) as string;
+    expect(afterClear).not.toBe(first);
   });
 });
