@@ -108,7 +108,7 @@ postgresDescribe("RINOVYX order-review PostgreSQL privilege boundary", () => {
       app_can_execute: boolean;
       public_can_execute: boolean;
     }>(
-      `SELECT p.oid::regprocedure::text AS signature,
+      `SELECT replace(p.oid::regprocedure::text, ' ', '') AS signature,
               p.prosecdef AS security_definer,
               pg_get_userbyid(p.proowner) AS owner,
               has_function_privilege('infinyx_app', p.oid, 'EXECUTE') AS app_can_execute,
