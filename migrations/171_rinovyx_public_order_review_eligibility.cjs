@@ -54,6 +54,12 @@ exports.up = pgm => pgm.sql(`
          AND workflow.state = 'buyer_confirmed'
          AND NOT EXISTS (
            SELECT 1
+             FROM public.rinovyx_order_reviews review
+            WHERE review.tenant_id = confirmation.tenant_id
+              AND review.order_id = confirmation.order_id
+         )
+         AND NOT EXISTS (
+           SELECT 1
              FROM public.rinovyx_public_order_cases cases
             WHERE cases.tenant_id = confirmation.tenant_id
               AND cases.order_id = confirmation.order_id
