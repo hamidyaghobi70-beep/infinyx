@@ -810,6 +810,7 @@ export function createPlatformFinanceRouter(
       if (result === null) return;
       if (result.kind === "not_found") response.status(404).json({ error: "fee_cash_declaration_not_found" });
       else if (result.kind === "not_verifiable") response.status(409).json({ error: "fee_cash_declaration_not_verifiable" });
+      else if (result.kind === "order_not_eligible") response.status(409).json({ error: "fee_cash_order_not_eligible" });
       else if (result.kind === "already_verified") response.status(200).json({ verified: true, idempotent: true });
       else if (result.kind === "verified") response.status(200).json({ verified: true, idempotent: false });
       else if (result.kind === "rejected") response.status(200).json({ rejected: true });
