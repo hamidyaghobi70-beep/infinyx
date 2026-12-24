@@ -27,6 +27,9 @@ describe("RINOVYX platform wallet accounting and buyer order claim migration", (
     expect(migration).toContain("BUYER_WALLET_CREDIT_LIABILITY");
     expect(migration).toContain("PLATFORM_FEE_REMEDY_EXPENSE");
     expect(migration).toContain("PLATFORM_FEE_REVENUE");
+    expect(migration).toContain("journal_batch_id uuid NOT NULL UNIQUE");
+    expect(migration).toContain("validate_rinovyx_buyer_wallet_journal_link");
+    expect(migration).toContain("BEFORE INSERT ON public.rinovyx_buyer_wallet_ledger_entries");
     expect(migration).toContain("DEFERRABLE INITIALLY DEFERRED");
     expect(migration).toContain("debit_total <> credit_total");
   });
