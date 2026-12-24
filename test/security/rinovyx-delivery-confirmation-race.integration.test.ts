@@ -648,6 +648,7 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
       expect(restored.rows[0]?.result).toEqual({ status: "restored", replayed: false });
 
       const denialCorrelation = randomUUID();
+      await moderationClient.query("SELECT set_config('app.user_id',$1,true)", [deniedActorId]);
       await moderationClient.query(
         "SELECT public.platform_record_review_authorization_denial($1::uuid,'permission_missing',$2::uuid)",
         [deniedActorId, denialCorrelation]
