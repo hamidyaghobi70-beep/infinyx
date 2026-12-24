@@ -100,14 +100,14 @@ export function createPostgresRinovyxRinaSourceRegistry(input: {
           tenant_daily_request_limit: number;
           config_revision: number;
         }>(
-          \`SELECT source_key, allowed_modes, approval_reference,
+          `SELECT source_key, allowed_modes, approval_reference,
                   approval_expires_at::text, secret_reference_name,
                   max_results_per_request, global_daily_request_limit,
                   tenant_daily_request_limit, config_revision
              FROM public.rinovyx_rina_prospect_sources
             WHERE enabled = true AND health_state = 'healthy'
               AND (approval_expires_at IS NULL OR approval_expires_at > clock_timestamp())
-            ORDER BY source_key ASC\`
+            ORDER BY source_key ASC`
         );
         return Object.freeze(result.rows.flatMap(row => {
           if (!SOURCES.has(row.source_key) || !Array.isArray(row.allowed_modes) ||
