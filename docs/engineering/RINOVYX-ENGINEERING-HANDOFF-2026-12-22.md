@@ -646,3 +646,16 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 - این اصلاح روی شاخه کاندید و PR #365 انجام شده؛ migration 171 فقط به مخزن اضافه شده و روی Neon یا دیتابیس عملیاتی اجرا نشده است.
 - این اصلاح هنوز exact-head CI و PostgreSQL integration staging را نگذرانده است؛ تا آن زمان «کد اصلاح‌شده، در انتظار آزمون» وضعیت درست است.
 - PR #365 و PR #367 باز و Draft هستند؛ هیچ merge، deployment یا عملیات مالی واقعی انجام نشده است.
+
+
+## 24) snapshot تازه پس از تغییرات هم‌زمان شاخه کاندید — 2026-12-24
+
+- PR #365 پس از ثبت بخش 23 یک commit مستنداتی دیگر روی همان شاخه دریافت کرد؛ head جاری اکنون `fb49187516fa69d27fda4399e3a7179fef9d05f8` است. این commit متن engineering handoff داخلی را درباره پوشش integration review به‌روز کرده و Migration 171/اصلاح بازیابی فرم را تغییر نداده است.
+- بررسی مجدد PR نشان می‌دهد همچنان open و Draft است و merged نیست.
+- workflowهای pull_request برای SHA جاری:
+  - Authenticated principal security run `51618601588`: completed/success.
+  - CI run `51618601678`: jobها در صف بوده‌اند.
+  - Browser E2E run `51618601664`: Chromium/RTL و WebKit هر دو در صف بوده‌اند.
+  - Core Engine v1 run `51618601662`: run ثبت شده، اما job list در زمان بررسی هنوز خالی بوده است.
+- بنابراین نتیجه exact-head کامل هنوز موجود نیست. این snapshot فقط وضعیت زمان بررسی را ثبت می‌کند؛ پیش از پذیرش باید تمام workflowها روی SHA جدید دوباره بررسی شوند.
+- Migration 171 و اصلاح بازیابی فرم نظر پس از reload در شاخه کد باقی هستند؛ هیچ migration روی Neon، merge یا deployment انجام نشده است.
