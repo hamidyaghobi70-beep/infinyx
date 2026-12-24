@@ -7,7 +7,7 @@ import { createTestPrincipal } from "../security/test-principal.js";
 
 const userId = "00000000-0000-4000-8000-000000000001";
 const productId = "00000000-0000-4000-8000-000000000099";
-const tenantId = "store_alpha";
+const tenantId = "atelier";
 
 async function app(pool: Pool, authenticated = true) {
   const instance = express();
