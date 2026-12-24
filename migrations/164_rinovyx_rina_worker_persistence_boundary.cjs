@@ -23,12 +23,19 @@ exports.up = pgm => pgm.sql(`
     discovery_modes text[]
   )
   LANGUAGE plpgsql
-  SECURITY INVOKER
+  SECURITY DEFINER
   SET search_path = pg_catalog, public
+  SET row_security = on
   AS $function$
   BEGIN
     IF session_user <> 'rinovyx_rina_worker' THEN
       RAISE EXCEPTION 'Rina worker identity required' USING ERRCODE = '42501';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_roles
+       WHERE rolname = current_user AND rolsuper = false AND rolbypassrls = false
+    ) THEN
+      RAISE EXCEPTION 'Rina worker function owner must not bypass RLS' USING ERRCODE = '42501';
     END IF;
     IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN
       RAISE EXCEPTION 'Invalid Rina worker target limit' USING ERRCODE = '22023';
@@ -98,8 +105,9 @@ exports.up = pgm => pgm.sql(`
     p_signals jsonb
   ) RETURNS TABLE (inserted integer, refreshed integer)
   LANGUAGE plpgsql
-  SECURITY INVOKER
+  SECURITY DEFINER
   SET search_path = pg_catalog, public
+  SET row_security = on
   AS $function$
   DECLARE
     signal jsonb;
@@ -121,6 +129,12 @@ exports.up = pgm => pgm.sql(`
   BEGIN
     IF session_user <> 'rinovyx_rina_worker' THEN
       RAISE EXCEPTION 'Rina worker identity required' USING ERRCODE = '42501';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_roles
+       WHERE rolname = current_user AND rolsuper = false AND rolbypassrls = false
+    ) THEN
+      RAISE EXCEPTION 'Rina worker function owner must not bypass RLS' USING ERRCODE = '42501';
     END IF;
     IF p_tenant_id IS NULL OR length(btrim(p_tenant_id)) = 0 OR length(p_tenant_id) > 256
        OR p_user_id IS NULL OR p_signals IS NULL OR jsonb_typeof(p_signals) <> 'array'
@@ -254,7 +268,7 @@ exports.up = pgm => pgm.sql(`
   CREATE POLICY rinovyx_rina_worker_leads_insert
     ON public.rinovyx_rina_leads FOR INSERT
     WITH CHECK (
-      session_user = 'rinovyx_rina_worker'
+      session_user = 'rinovyx_rina_worker' AND review_state = 'pending'
       AND EXISTS (
         SELECT 1 FROM public.rinovyx_rina_prospect_preferences pref
          WHERE pref.tenant_id = rinovyx_rina_leads.tenant_id
@@ -285,6 +299,7 @@ exports.up = pgm => pgm.sql(`
     ON public.rinovyx_rina_lead_events FOR INSERT
     WITH CHECK (
       session_user = 'rinovyx_rina_worker'
+      AND event_type = 'discovered' AND actor_user_id IS NULL
       AND EXISTS (
         SELECT 1 FROM public.rinovyx_rina_prospect_preferences pref
          WHERE pref.tenant_id = rinovyx_rina_lead_events.tenant_id
