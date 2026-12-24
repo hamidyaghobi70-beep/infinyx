@@ -190,7 +190,7 @@ The current Neon main and staging branches were inspected read-only and do not y
 
 ## 14. Checkout reservation expiry control
 
-Migration 177 adds a bounded expiry timestamp to each future checkout reservation. A reservation defaults to a 15-minute lifetime and cannot exceed one hour from creation. A partial unique index permits at most one active reservation for a buyer/order pair. These limits apply only to the temporary checkout lock; the underlying buyer fee credit remains non-expiring.
+Migration 178 adds a bounded expiry timestamp to each future checkout reservation. A reservation defaults to a 15-minute lifetime and cannot exceed one hour from creation. A partial unique index permits at most one active reservation for a buyer/order pair. These limits apply only to the temporary checkout lock; the underlying buyer fee credit remains non-expiring.
 
 Expired reservations are released by an isolated database function that locks rows with `FOR UPDATE SKIP LOCKED`, marks each reservation released, appends one immutable release event with a deterministic idempotency key, and increments the buyer wallet version in the same transaction. The function is executable by the dedicated `rinovyx_financial_worker` role only; it is not executable by `infinyx_app`. The Core worker validates that its login is a non-superuser, non-BYPASSRLS member of that role before it starts.
 
