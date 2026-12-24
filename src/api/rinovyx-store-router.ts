@@ -70,6 +70,8 @@ const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
 
 
 const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+// Deliberately disabled until a trusted decoder/re-encoder and metadata stripping are implemented.
+const PRODUCT_IMAGE_SECURITY_PIPELINE_IMPLEMENTED = false;
 const PRODUCT_IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 function imageDimensionsWithinLimit(width: number, height: number): boolean {
@@ -1223,9 +1225,9 @@ export function createRinovyxStoreRouter(
         response.status(400).json({ error: "invalid_product_image_content" });
         return;
       }
-      // Never accept product images until the server-side decode/normalization and metadata-removal
-      // pipeline has been independently provisioned and explicitly attested by the operator.
-      if (process.env.RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED !== "true") {
+      // An operator-provided environment flag is not evidence that bytes were decoded,
+      // normalized, and stripped of metadata. Keep uploads disabled until that code exists.
+      if (!PRODUCT_IMAGE_SECURITY_PIPELINE_IMPLEMENTED) {
         response.status(503).json({ error: "product_image_security_pipeline_unavailable" });
         return;
       }
