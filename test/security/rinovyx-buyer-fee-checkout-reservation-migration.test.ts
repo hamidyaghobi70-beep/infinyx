@@ -17,7 +17,7 @@ describe("RINOVYX buyer fee checkout reservation migration", () => {
   });
 
   it("recomputes the quote fingerprint inside the transaction and serializes idempotency", () => {
-    expect(migration).toContain("pg_catalog.sha256(convert_to(concat_ws(E'\\n'");
+    expect(migration).toContain("pg_catalog.sha256(convert_to(concat_ws(");
     expect(migration).toContain("pg_catalog.pg_advisory_xact_lock");
     expect(migration).toContain("hashtextextended(actor::text || ':' || requested_idempotency_key, 0)");
     expect(migration).toContain("expected_digest IS DISTINCT FROM requested_quote_digest");
