@@ -12,6 +12,7 @@ import { createRinovyxFollowUpRouter } from "./rinovyx-follow-up-router.js";
 import { createRinovyxMarketingRouter } from "./rinovyx-marketing-router.js";
 import { createRinovyxMarketingAgentRouter } from "./rinovyx-marketing-agent-router.js";
 import { createRinovyxCommissionRouter } from "./rinovyx-commission-router.js";
+import { createRinovyxSellerTermsRouter } from "./rinovyx-seller-terms-router.js";
 import { createTenantRouter } from "./tenant-router.js";
 import { createRinovyxWorkspaceRouter } from "./rinovyx-workspace-router.js";
 import { createPlatformFinanceRouter } from "./platform-finance-router.js";
@@ -76,6 +77,7 @@ export function createRinovyxAuthenticatedApiRouter(
   router.use(createRinovyxMarketingRouter());
   router.use(createRinovyxMarketingAgentRouter(pool, marketingAgentCapability, rinaConversationCapability));
   router.use(createRinovyxCommissionRouter(pool));
+  router.use(createRinovyxSellerTermsRouter(pool, phoneOtpOptions?.secrets));
   if (phoneOtpOptions) router.use(createRinovyxPhoneOtpRouter(pool, phoneOtpOptions));
   return router;
 }
