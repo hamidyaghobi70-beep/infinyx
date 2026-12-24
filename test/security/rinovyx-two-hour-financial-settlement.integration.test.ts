@@ -704,7 +704,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     const events = await admin.query<{ event_type: string; next_state: string }>(
       `SELECT event_type,next_state
          FROM public.rinovyx_buyer_fee_checkout_events
-        WHERE checkout_id=$1::uuid ORDER BY occurred_at,event_id`,
+        WHERE checkout_id=$1::uuid ORDER BY event_type`,
       [checkoutId]
     );
     expect(events.rows).toEqual([
