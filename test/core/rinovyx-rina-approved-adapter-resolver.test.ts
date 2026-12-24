@@ -213,7 +213,9 @@ describe("Rina approved adapter resolver", () => {
       mode: "buyer_intent", query: "shoes", category: "footwear", limit: 3,
       signal: controller.signal
     });
-    expect(discover).toHaveBeenCalledOnce();
+    // The resolver awaits durable quota reservation before dispatching the provider.
+    // Wait for that asynchronous boundary so this test aborts during provider execution.
+    await vi.waitFor(() => expect(discover).toHaveBeenCalledOnce());
     controller.abort();
     resolveProvider!([signal]);
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
