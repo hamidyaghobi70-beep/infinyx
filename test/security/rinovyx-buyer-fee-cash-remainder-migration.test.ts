@@ -5,6 +5,7 @@ const migration = readFileSync(
   new URL("../../migrations/183_rinovyx_buyer_fee_cash_remainder_declarations.cjs", import.meta.url),
   "utf8"
 );
+const normalizedMigration = migration.replace(/\\r\\n/gu, "\\n");
 
 describe("RINOVYX buyer fee cash-remainder declaration migration", () => {
   it("binds the declaration amount to the immutable checkout remainder", () => {
