@@ -56,6 +56,7 @@ describe("Rina live seller-consent reservation gate migration", () => {
     const sql = statements.join("\n");
     expect(sql).toContain("CREATE OR REPLACE FUNCTION public.reserve_rinovyx_rina_prospect_source_usage_with_retry");
     expect(sql).not.toContain("FROM public.rinovyx_rina_prospect_preferences");
-    expect(sql).not.toContain("DROP FUNCTION");
+    expect(sql).toContain("DROP FUNCTION public.lock_rinovyx_rina_prospect_consent_change()");
+    expect(sql).not.toContain("DROP FUNCTION public.reserve_rinovyx_rina_prospect_source_usage_with_retry");
   });
 });
