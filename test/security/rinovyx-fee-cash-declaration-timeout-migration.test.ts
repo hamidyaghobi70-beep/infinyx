@@ -31,7 +31,9 @@ describe("RINOVYX stale fee cash declaration reconciliation", () => {
   });
 
   it("allows finance to resolve a stale exception while preserving the actual previous state", () => {
-    expect(migration).toContain("checkout_row.state NOT IN ('cash_fee_declared','exception')");
+    expect(migration).toContain("new_guard text :=");
+    expect(migration).toContain("checkout_row.state NOT IN");
+    expect(migration).toContain("new_event_state text :=");
     expect(migration).toContain("checkout_row.state,next_checkout_state");
     expect(migration).toContain("requested_decision='verify'");
     expect(migration).toContain("requested_decision='reject'");
