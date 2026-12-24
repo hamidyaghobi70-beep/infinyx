@@ -491,6 +491,24 @@ BEGIN
   IF NOT FOUND THEN
     RETURN jsonb_build_object('kind','order_not_found');
   END IF;
+  -- Keep the global lock order consistent with checkout creation: order first,
+  -- then checkout. Completed replays must be idempotent even after seller
+  -- confirmation changes the order out of draft.
+  SELECT * INTO checkout_row
+    FROM public.rinovyx_buyer_fee_checkouts
+   WHERE checkout_id=requested_checkout_id
+   FOR UPDATE;
+  IF NOT FOUND OR checkout_row.buyer_user_id IS DISTINCT FROM actor THEN
+    RETURN jsonb_build_object('kind','not_found');
+  END IF;
+  IF checkout_row.state='completed' THEN
+    RETURN jsonb_build_object(
+      'kind','already_completed','checkoutId',checkout_row.checkout_id,
+      'grossFeeMinorUnits',checkout_row.gross_fee_minor_units::text,
+      'walletCreditMinorUnits',checkout_row.wallet_credit_minor_units::text,
+      'cashRemainderMinorUnits',checkout_row.cash_remainder_minor_units::text
+    );
+  END IF;
   IF order_row.order_origin IS DISTINCT FROM 'storefront'
      OR order_row.status IS DISTINCT FROM 'draft'
      OR order_row.cancelled_at IS NOT NULL THEN
@@ -511,19 +529,6 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Fee checkout is not linked to the authenticated buyer'
       USING ERRCODE='42501';
-  END IF;
-
-  SELECT * INTO checkout_row
-    FROM public.rinovyx_buyer_fee_checkouts
-   WHERE checkout_id=requested_checkout_id
-   FOR UPDATE;
-  IF checkout_row.state='completed' THEN
-    RETURN jsonb_build_object(
-      'kind','already_completed','checkoutId',checkout_row.checkout_id,
-      'grossFeeMinorUnits',checkout_row.gross_fee_minor_units::text,
-      'walletCreditMinorUnits',checkout_row.wallet_credit_minor_units::text,
-      'cashRemainderMinorUnits',checkout_row.cash_remainder_minor_units::text
-    );
   END IF;
 
   IF checkout_row.cash_remainder_minor_units>0 THEN
