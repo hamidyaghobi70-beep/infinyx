@@ -72,7 +72,7 @@ async function callJson<T>(
   params: readonly unknown[] = []
 ): Promise<T | null> {
   return withBuyerContext(pool, userId, async client => {
-    const result = await client.query<{ result: T | null }>(sql, params);
+    const result = await client.query<{ result: T | null }>(sql, [...params]);
     return result.rows[0]?.result ?? null;
   });
 }
