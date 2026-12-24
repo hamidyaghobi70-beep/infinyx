@@ -71,6 +71,16 @@ describe("RINOVYX authenticated buyer wallet API", () => {
     expect(client.release).toHaveBeenCalledTimes(1);
   });
 
+  it("preserves rial precision when displaying the balance in toman", async () => {
+    const { pool } = poolWith({
+      ...emptySummary, totalGrantedMinorUnits: "12345", availableMinorUnits: "12345"
+    });
+    const response = await request(await app(pool)).get("/buyer/wallet");
+    expect(response.status).toBe(200);
+    expect(response.body.wallet.availableToman).toBe("1234.5");
+    expect(response.body.wallet.availableMinorUnits).toBe("12345");
+  });
+
   it("rejects malformed persisted wallet summaries and fails closed", async () => {
     const { pool } = poolWith({ ...emptySummary, availableMinorUnits: "-1" });
     const response = await request(await app(pool)).get("/buyer/wallet");
