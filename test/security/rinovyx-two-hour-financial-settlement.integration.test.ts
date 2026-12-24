@@ -887,7 +887,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       String(retryQuote.currencyCode),String(retryQuote.currencyMinorUnitExponent),
       String(retryQuote.grossFeeMinorUnits),String(retryQuote.availableCreditMinorUnits),
       String(retryQuote.maxCreditApplicableMinorUnits),String(retryQuote.remainingFeeIfAppliedMinorUnits)
-    ].join("\\n"),"utf8").digest();
+    ].join("\n"),"utf8").digest();
     const retryCheckout = await (async () => {
       const client = await admin.connect();
       try {
