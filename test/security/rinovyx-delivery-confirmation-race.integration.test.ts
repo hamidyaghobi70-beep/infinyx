@@ -579,6 +579,19 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
 
   it("rejects review eligibility for operational auto-confirmation without buyer consent", async () => {
     const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder();
+    // Satisfy every earlier eligibility prerequisite so this assertion reaches
+    // the explicit workflow-state guard rather than failing on missing receipt evidence.
+    await admin.query(
+      `UPDATE public.orders SET buyer_received_at = clock_timestamp()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+    await admin.query(
+      `UPDATE public.rinovyx_public_order_receipt_confirmations
+          SET confirmed_at = clock_timestamp()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
     await admin.query(
       `UPDATE public.rinovyx_delivery_confirmation_workflows
           SET state = 'auto_confirmed', updated_at = clock_timestamp()
