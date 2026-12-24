@@ -17,7 +17,7 @@ export interface RinovyxRinaSellerDiscoveryTarget {
 export interface RinovyxRinaProspectWorkerPorts {
   /** Returns only sellers who have enabled Rina prospect discovery. */
   listEligibleSellers(limit: number): Promise<readonly RinovyxRinaSellerDiscoveryTarget[]>;
-  /** Returns only currently approved, unexpired connectors for this seller's plan and region. */
+  /** Returns only currently approved, unexpired connectors whose source quota is reserved per request. */
   getApprovedAdapters(
     scope: { readonly tenantId: string; readonly subjectId: string }
   ): Promise<readonly RinovyxRinaProspectAdapter[]>;
