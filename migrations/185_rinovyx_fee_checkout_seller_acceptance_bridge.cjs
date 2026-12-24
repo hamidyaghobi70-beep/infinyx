@@ -246,6 +246,24 @@ REVOKE ALL ON FUNCTION public.rinovyx_record_seller_fee_checkout_acceptance(uuid
 GRANT EXECUTE ON FUNCTION public.rinovyx_record_seller_fee_checkout_acceptance(uuid)
   TO infinyx_app;
 
+DO $seller_confirmation_guard$
+DECLARE
+  definition text;
+  old_guard text := E'AND (\n           EXISTS (';
+  new_guard text := 'AND NOT EXISTS (SELECT 1 FROM public.rinovyx_buyer_fee_checkouts checkout WHERE checkout.tenant_id = NEW.tenant_id AND checkout.order_id = NEW.order_id AND checkout.state = ''completed'' AND checkout.completed_at IS NOT NULL)'
+    || E'\n         AND (\n           EXISTS (';
+BEGIN
+  definition := pg_catalog.pg_get_functiondef(
+    'public.require_verified_deposit_before_storefront_confirmation()'::regprocedure
+  );
+  IF pg_catalog.strpos(definition,old_guard)=0 THEN
+    RAISE EXCEPTION 'Could not locate legacy seller confirmation deposit guard';
+  END IF;
+  definition := pg_catalog.replace(definition,old_guard,new_guard);
+  EXECUTE definition;
+END;
+$seller_confirmation_guard$;
+
 DO $validator$
 DECLARE
   definition text;
