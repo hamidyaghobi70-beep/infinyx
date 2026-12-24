@@ -690,6 +690,52 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     expect(result.rows[0]?.result.status).toBe("review_not_eligible");
   }, 30_000);
 
+  it("blocks review submission while a buyer case remains unresolved", async () => {
+    const fixture = await createEligibleFinancialOrder(0.25);
+    const confirmed = await admin.query<{ result: { status: string } }>(
+      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea,'confirm_receipt',$2::text) AS result",
+      [fixture.tokenHash, `case-review-confirm:${randomUUID()}`]
+    );
+    expect(confirmed.rows[0]?.result.status).toBe("buyer_confirmed");
+    const opened = await admin.query<{ result: { status?: string; caseId?: string } }>(
+      "SELECT public.rinovyx_submit_buyer_order_case($1::bytea,'complaint','product_quality') AS result",
+      [fixture.tokenHash]
+    );
+    expect(opened.rows[0]?.result.caseId).toBeTruthy();
+    const review = await appPool.query<{ result: { status: string } }>(
+      `SELECT public.rinovyx_submit_order_review(
+         $1::bytea,5,5,5,5,'Blocked by unresolved case',$2::text
+       ) AS result`,
+      [fixture.tokenHash, `case-review:${randomUUID()}`]
+    );
+    expect(review.rows[0]?.result.status).toBe("review_not_eligible");
+  }, 30_000);
+
+  it("serializes concurrent review submissions so one order can create only one review", async () => {
+    const fixture = await createEligibleFinancialOrder(0.25);
+    const confirmed = await admin.query<{ result: { status: string } }>(
+      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea,'confirm_receipt',$2::text) AS result",
+      [fixture.tokenHash, `concurrent-review-confirm:${randomUUID()}`]
+    );
+    expect(confirmed.rows[0]?.result.status).toBe("buyer_confirmed");
+    const submit = (key: string) => appPool.query<{ result: { status: string } }>(
+      `SELECT public.rinovyx_submit_order_review(
+         $1::bytea,5,5,5,5,'Concurrent review',$2::text
+       ) AS result`,
+      [fixture.tokenHash, key]
+    );
+    const results = await Promise.all([
+      submit(`concurrent-review-a:${randomUUID()}`),
+      submit(`concurrent-review-b:${randomUUID()}`)
+    ]);
+    expect(results.map(item => item.rows[0]?.result.status).sort()).toEqual(["already_reviewed","submitted"]);
+    const count = await admin.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM public.rinovyx_order_reviews WHERE tenant_id=$1 AND order_id=$2::uuid",
+      [fixture.tenantId, fixture.orderId]
+    );
+    expect(count.rows[0]?.count).toBe("1");
+  }, 30_000);
+
   it("grants the non-login finance executor only the immutable order key needed for row locking", async () => {
     const privileges = await admin.query<{
       finance_can_lock: boolean;
