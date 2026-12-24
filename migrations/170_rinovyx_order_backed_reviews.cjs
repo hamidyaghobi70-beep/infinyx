@@ -232,8 +232,8 @@ exports.up = pgm => pgm.sql(`
       FROM public.orders
      WHERE tenant_id = token_row.tenant_id AND order_id = token_row.order_id
      FOR UPDATE;
-    IF NOT FOUND OR order_row.order_origin <> 'storefront'
-       OR order_row.status NOT IN ('confirmed','fulfilled')
+    IF NOT FOUND OR order_row.order_origin IS DISTINCT FROM 'storefront'
+       OR order_row.status IS NULL OR order_row.status NOT IN ('confirmed','fulfilled')
        OR order_row.buyer_received_at IS NULL THEN
       RETURN jsonb_build_object('status','review_not_eligible');
     END IF;
@@ -242,7 +242,7 @@ exports.up = pgm => pgm.sql(`
       FROM public.rinovyx_delivery_confirmation_workflows
      WHERE tenant_id = token_row.tenant_id AND order_id = token_row.order_id
      FOR UPDATE;
-    IF NOT FOUND OR workflow_row.state <> 'buyer_confirmed' THEN
+    IF NOT FOUND OR workflow_row.state IS DISTINCT FROM 'buyer_confirmed' THEN
       RETURN jsonb_build_object('status','review_not_eligible');
     END IF;
 
