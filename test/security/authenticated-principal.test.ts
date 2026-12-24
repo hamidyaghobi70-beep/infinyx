@@ -68,6 +68,24 @@ function makeVerifier(options: {
 }
 
 describe("OIDC discovery and JWKS token verifier", () => {
+  it("preserves only signature-verified MFA assurance claims through the internal principal", async () => {
+    const { verifier } = makeVerifier();
+    const identity = await verifier(token(pair, {
+      auth_time: now - 60,
+      acr: "urn:rinovyx:loa:2",
+      amr: ["pwd", "otp"]
+    }));
+    expect(identity.mfaAssurance).toEqual({
+      authTime: now - 60,
+      acr: "urn:rinovyx:loa:2",
+      amr: ["pwd", "otp"]
+    });
+    const principal = createAuthenticatedPrincipalResolver(() => internalUserId)(identity);
+    expect(principal.mfaAssurance).toEqual(identity.mfaAssurance);
+    const missing = await verifier(token(pair, { auth_time: now - 60, acr: "urn:rinovyx:loa:2" }));
+    expect(missing.mfaAssurance).toBeUndefined();
+  });
+
   it("verifies access-token provenance without creating tenant authorization", async () => {
     const { verifier } = makeVerifier();
     const identity = await verifier(token(pair, {
