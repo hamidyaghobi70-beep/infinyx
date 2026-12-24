@@ -48,7 +48,12 @@ jobs:
           node --input-type=module <<'NODE'
           const raw = process.env.DATABASE_URL;
           if (!raw) throw new Error('RINOVYX_STAGING_DATABASE_URL is not configured.');
-          const url = new URL(raw);
+          let url;
+          try {
+            url = new URL(raw.trim());
+          } catch {
+            throw new Error('RINOVYX_STAGING_DATABASE_URL must be the raw PostgreSQL connection URI only; remove wrapping quotes and any DATABASE_URL= prefix. The secret value is never printed.');
+          }
           const database = decodeURIComponent((url.pathname.startsWith('/') ? url.pathname.slice(1) : url.pathname));
           const username = decodeURIComponent(url.username);
           const sslmode = url.searchParams.get('sslmode');
