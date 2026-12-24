@@ -25,13 +25,16 @@ async function app(pool: Pool, authenticated = true) {
   return instance;
 }
 
-function poolWith(summary: unknown, entries: unknown[] = [], claimResult: unknown = { kind: "claimed" }, offers: unknown[] = []) {
+function poolWith(summary: unknown, entries: unknown[] = [], claimResult: unknown = { kind: "claimed" }, offers: unknown[] = [], quote: unknown = null) {
   const query = vi.fn(async (sql: string, _params?: readonly unknown[]) => {
     if (sql === "SELECT public.rinovyx_get_buyer_wallet_summary() AS wallet") {
       return { rows: [{ wallet: summary }] };
     }
     if (sql.includes("rinovyx_list_buyer_wallet_entries")) {
       return { rows: [{ entries }] };
+    }
+    if (sql === "SELECT public.rinovyx_get_buyer_fee_checkout_quote($1::uuid) AS quote") {
+      return { rows: [{ quote }] };
     }
     if (sql === "SELECT public.rinovyx_list_buyer_wallet_credit_offers() AS offers") {
       return { rows: [{ offers }] };
@@ -110,6 +113,70 @@ describe("RINOVYX authenticated buyer wallet API", () => {
       .send({ deliveryConfirmationToken: "cd".repeat(32) });
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ kind: "already_claimed" });
+  });
+
+  it("requires authentication before reading a fee checkout quote", async () => {
+    const { pool, query } = poolWith(emptySummary);
+    const response = await request(await app(pool, false))
+      .get("/buyer/orders/00000000-0000-4000-8000-000000000099/fee-checkout-quote");
+    expect(response.status).toBe(401);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed fee quote order identifiers before opening a database connection", async () => {
+    const { pool } = poolWith(emptySummary);
+    const response = await request(await app(pool))
+      .get("/buyer/orders/not-a-uuid/fee-checkout-quote");
+    expect(response.status).toBe(400);
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
+  it("returns a server-calculated quote only for the authenticated buyer's claimed order", async () => {
+    const quote = {
+      kind: "quote", orderId: "00000000-0000-4000-8000-000000000099",
+      currencyCode: "IRR", currencyMinorUnitExponent: 0,
+      grossFeeMinorUnits: "70000", availableCreditMinorUnits: "25000",
+      maxCreditApplicableMinorUnits: "25000", remainingFeeIfAppliedMinorUnits: "45000"
+    };
+    const { pool, query } = poolWith(emptySummary, [], { kind: "claimed" }, [], quote);
+    const response = await request(await app(pool))
+      .get("/buyer/orders/00000000-0000-4000-8000-000000000099/fee-checkout-quote");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ quote });
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_get_buyer_fee_checkout_quote($1::uuid) AS quote",
+      ["00000000-0000-4000-8000-000000000099"]
+    );
+  });
+
+  it("does not reveal quotes for orders not securely claimed by the current buyer", async () => {
+    const { pool } = poolWith(emptySummary, [], { kind: "claimed" }, [], { kind: "not_found" });
+    const response = await request(await app(pool))
+      .get("/buyer/orders/00000000-0000-4000-8000-000000000099/fee-checkout-quote");
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "claimed_buyer_order_not_found" });
+  });
+
+  it("rejects inconsistent fee quote arithmetic and unsupported currencies", async () => {
+    const invalid = [
+      { kind: "quote", orderId: "00000000-0000-4000-8000-000000000099", currencyCode: "IRR", currencyMinorUnitExponent: 0, grossFeeMinorUnits: "70000", availableCreditMinorUnits: "25000", maxCreditApplicableMinorUnits: "25000", remainingFeeIfAppliedMinorUnits: "44000" },
+      { kind: "quote", orderId: "00000000-0000-4000-8000-000000000099", currencyCode: "USD", currencyMinorUnitExponent: 2, grossFeeMinorUnits: "70000", availableCreditMinorUnits: "25000", maxCreditApplicableMinorUnits: "25000", remainingFeeIfAppliedMinorUnits: "45000" }
+    ];
+    for (const quote of invalid) {
+      const { pool } = poolWith(emptySummary, [], { kind: "claimed" }, [], quote);
+      const response = await request(await app(pool))
+        .get("/buyer/orders/00000000-0000-4000-8000-000000000099/fee-checkout-quote");
+      expect(response.status).toBe(503);
+    }
+  });
+
+  it("does not expose a fee quote after the order fee has already been paid", async () => {
+    const { pool } = poolWith(emptySummary, [], { kind: "claimed" }, [], { kind: "already_paid" });
+    const response = await request(await app(pool))
+      .get("/buyer/orders/00000000-0000-4000-8000-000000000099/fee-checkout-quote");
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "buyer_order_fee_already_paid" });
   });
 
   it("returns only the current buyer wallet and a zero-balance account", async () => {
