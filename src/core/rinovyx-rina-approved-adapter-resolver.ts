@@ -30,6 +30,7 @@ export interface RinovyxRinaSourceUsagePort {
   recordOutcome(input: {
     readonly source: RinovyxRinaApprovedSource;
     readonly tenantId: string;
+    readonly subjectId: string;
     readonly mode: RinovyxRinaProspectMode;
     readonly requestId: string;
     readonly outcome: "succeeded" | "failed";
