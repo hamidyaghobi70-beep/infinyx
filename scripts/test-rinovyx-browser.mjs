@@ -1348,6 +1348,11 @@ try {
     const saveRequests = [];
     const productId = "00000000-0000-4000-8000-000000000002";
     await page.route("**/auth/session", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ authenticated: true, csrfToken: "browser-test-csrf" }) }));
+    await page.route("**/api/buyer/saved-items/sellers/*", async route => {
+      const request = route.request();
+      saveRequests.push({ method: request.method(), headers: request.headers(), url: request.url() });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ kind: "saved" }) });
+    });
     await page.route("**/api/buyer/saved-items/products/*", async route => {
       const request = route.request();
       saveRequests.push({ method: request.method(), headers: request.headers(), url: request.url() });
@@ -1395,14 +1400,21 @@ try {
     assert.equal(saveRequests[0].method, "POST");
     assert.equal(saveRequests[0].headers["x-infinyx-csrf"], "browser-test-csrf");
     assert.ok(saveRequests[0].url.endsWith("/" + productId));
+    const followButton = page.locator("#marketplace-shops .shop").first().locator("button.save-seller");
+    await followButton.click();
+    await page.getByRole("button", { name: "دنبال شد ✓" }).waitFor();
+    assert.equal(saveRequests.length, 2);
+    assert.equal(saveRequests[1].method, "POST");
+    assert.equal(saveRequests[1].headers["x-infinyx-csrf"], "browser-test-csrf");
+    assert.ok(saveRequests[1].url.endsWith("/atelier"));
 
     assert.equal(await page.locator("#marketplace-products .product").first().locator("a.more").getAttribute("href"),
       "https://atelier.rinovyx.test/products/" + productId, "product discovery must use the configured marketplace domain");
-    assert.equal(await page.locator("#marketplace-shops .shop").first().getAttribute("href"),
+    assert.equal(await page.locator("#marketplace-shops .shop .shop-link").first().getAttribute("href"),
       "https://atelier.rinovyx.test", "shop discovery must use the configured marketplace domain");
     assert.equal(await page.locator("#marketplace-shops .shop").count(), 6,
       "marketplace discovery must surface distinct sellers, not just the originating storefront");
-    assert.equal(await page.locator("#marketplace-shops .shop").nth(1).getAttribute("href"),
+    assert.equal(await page.locator("#marketplace-shops .shop .shop-link").nth(1).getAttribute("href"),
       "https://mazzehaye-khune.rinovyx.test", "buyers must be able to discover and visit a different seller");
     assert.equal(new URL(catalogueRequests[0].url).searchParams.get("limit"), "12");
     assert.equal(await page.locator("html").getAttribute("lang"), "fa");
@@ -1595,7 +1607,7 @@ try {
     await context.close();
   }
 
-  console.log("RINOVYX browser E2E passed: marketplace catalogue, buyer wallet and secure order claim, public storefront profile editing, Rina-only marketing conversation, companion chat, CSRF, safe text rendering, mobile layout, seller workspace, buyer-deposit checkout disclosures, platform finance controls, MFA step-up, permission-denied and responsive RTL states.");
+  console.log("RINOVYX browser E2E passed: marketplace catalogue, buyer saved products and sellers, saved-items page, buyer wallet and secure order claim, public storefront profile editing, Rina-only marketing conversation, companion chat, CSRF, safe text rendering, mobile layout, seller workspace, buyer-deposit checkout disclosures, platform finance controls, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
