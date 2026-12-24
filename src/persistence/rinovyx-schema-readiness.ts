@@ -64,7 +64,8 @@ const REQUIRED_RINOVYX_FUNCTIONS = Object.freeze([
   "public.rinovyx_save_buyer_product(uuid)",
   "public.rinovyx_unsave_buyer_product(uuid)",
   "public.rinovyx_save_buyer_seller(text)",
-  "public.rinovyx_unsave_buyer_seller(text)"
+  "public.rinovyx_unsave_buyer_seller(text)",
+  "public.rinovyx_release_expired_buyer_wallet_reservations(integer)"
 ] as const);
 
 export class RinovyxSchemaReadinessError extends Error {
