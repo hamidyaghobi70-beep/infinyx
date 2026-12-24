@@ -127,7 +127,7 @@ exports.up = pgm => pgm.sql(`
     public.rinovyx_buyer_wallet_ledger_entries,
     public.rinovyx_buyer_wallet_reservations,
     public.rinovyx_buyer_wallet_reservation_events FROM PUBLIC, infinyx_app;
-  GRANT SELECT ON public.rinovyx_buyer_wallets,
+  GRANT SELECT, INSERT ON public.rinovyx_buyer_wallets TO infinyx_rinovyx_wallet_executor;\n  GRANT SELECT ON public.rinovyx_buyer_wallets,
     public.rinovyx_buyer_wallet_ledger_entries,
     public.rinovyx_buyer_wallet_reservations,
     public.rinovyx_buyer_wallet_reservation_events TO infinyx_rinovyx_wallet_executor;
