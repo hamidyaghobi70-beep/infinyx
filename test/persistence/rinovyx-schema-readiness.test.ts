@@ -20,7 +20,8 @@ const requiredTables = [
   "rinovyx_platform_wallet_journal_batches", "rinovyx_platform_wallet_journal_lines",
   "rinovyx_buyer_order_account_links", "rinovyx_buyer_wallet_credit_approvals",
   "rinovyx_buyer_wallet_remedy_elections", "rinovyx_buyer_saved_products",
-  "rinovyx_buyer_saved_sellers", "marketing_campaigns", "rinovyx_growth_links",
+  "rinovyx_buyer_saved_sellers", "rinovyx_buyer_growth_preferences",
+  "rinovyx_buyer_interest_categories", "rinovyx_buyer_saved_searches", "marketing_campaigns", "rinovyx_growth_links",
   "rinovyx_growth_attribution_events", "platform_staff_accounts", "platform_roles",
   "platform_role_permissions", "platform_staff_role_assignments",
   "rinovyx_seller_identity_verifications", "rinovyx_ai_provider_budget_policy",
@@ -40,7 +41,12 @@ const requiredFunctions = [
   "public.rinovyx_save_buyer_product(uuid)",
   "public.rinovyx_unsave_buyer_product(uuid)",
   "public.rinovyx_save_buyer_seller(text)",
-  "public.rinovyx_unsave_buyer_seller(text)"
+  "public.rinovyx_unsave_buyer_seller(text)",
+  "public.rinovyx_get_buyer_growth_preferences()",
+  "public.rinovyx_set_buyer_growth_preferences(boolean,text[])",
+  "public.rinovyx_list_buyer_saved_searches(integer)",
+  "public.rinovyx_save_buyer_search(text,text)",
+  "public.rinovyx_delete_buyer_saved_search(uuid)"
 ];
 
 function fakePool(
@@ -100,6 +106,8 @@ describe("RINOVYX PostgreSQL schema readiness", () => {
     const functions = query.mock.calls[1]?.[1]?.[0] as string[];
     expect(tables).toContain("rinovyx_buyer_wallets");
     expect(tables).toContain("rinovyx_buyer_saved_products");
+    expect(tables).toContain("rinovyx_buyer_saved_searches");
+    expect(tables).toContain("rinovyx_buyer_growth_preferences");
     expect(tables).toContain("rinovyx_platform_wallet_journal_batches");
     expect(tables).toContain("orders");
     expect(tables).toContain("rinovyx_growth_links");
@@ -114,6 +122,8 @@ describe("RINOVYX PostgreSQL schema readiness", () => {
     expect(functions).toContain("public.rinovyx_list_buyer_saved_items(integer)");
     expect(functions).toContain("public.rinovyx_get_buyer_fee_checkout_quote(uuid)");
     expect(functions).toContain("public.rinovyx_release_expired_buyer_wallet_reservations(integer)");
+    expect(functions).toContain("public.rinovyx_set_buyer_growth_preferences(boolean,text[])");
+    expect(functions).toContain("public.rinovyx_save_buyer_search(text,text)");
   });
 
   it("exposes a typed readiness error with immutable missing-object lists", () => {
