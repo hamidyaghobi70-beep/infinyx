@@ -6,6 +6,37 @@ import { markVerifiedWebSession } from "../../src/core/verified-web-session.js";
 import { createWebSessionAuthenticatedPrincipal } from "../../src/core/authenticated-principal.js";
 
 describe("platform finance API boundary", () => {
+  it("rejects unauthenticated buyer wallet credit approvals before acquiring a database connection", async () => {
+    const pool = { connect: vi.fn(), query: vi.fn() };
+    const app = express();
+    app.use(express.json());
+    app.use(createPlatformFinanceRouter(pool as never));
+    const response = await request(app)
+      .post("/finance/buyer-wallet-credit-approvals")
+      .send({});
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "unauthorized" });
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed buyer wallet credit approval input before acquiring a database connection", async () => {
+    const pool = { connect: vi.fn(), query: vi.fn() };
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = { userId: "not-a-trusted-principal" };
+      next();
+    });
+    app.use(express.json());
+    app.use(createPlatformFinanceRouter(pool as never));
+    const response = await request(app)
+      .post("/finance/buyer-wallet-credit-approvals")
+      .send({ tenantId: "tenant-001", orderId: "not-a-uuid", caseId: "not-a-uuid",
+        approvalReason: "eligible case", idempotencyKey: "wallet-credit-approval-20261224-0001" });
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_buyer_wallet_credit_approval" });
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
   it("rejects unauthenticated finance reads before acquiring a database connection", async () => {
     const pool = {
       connect: vi.fn(),
