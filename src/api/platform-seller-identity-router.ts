@@ -73,10 +73,6 @@ export function createPlatformSellerIdentityRouter(
         response.status(404).json({ error: "platform_resource_not_found" });
         return;
       }
-      /* authorization succeeded; execute the narrowly scoped database writer */
-      if (false) {
-        await client.query("ROLLBACK");
-      }
       const verificationRef = randomUUID();
       const result = await client.query<{ result: { kind?: string; verificationRef?: string; verifiedAt?: string } }>(
         "SELECT public.platform_record_seller_identity_verification($1::uuid,$2,$3::uuid,$4,$5,$6) AS result",
