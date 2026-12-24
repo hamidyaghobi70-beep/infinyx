@@ -160,3 +160,20 @@ The buyer credit wallet is a closed internal RINOVYX subledger. It has no bankin
 - Represent internal credit as a payment transaction or as money received from a financial institution.
 
 The only permitted wallet operation is applying existing internal RINOVYX fee credit against an eligible RINOVYX platform fee. The wallet may write its own internal ledger and platform accounting journal. If any amount remains payable through an independently governed checkout process, that process is outside the wallet boundary; the wallet itself does not connect to or control it. No bank or payment integration is a dependency or release requirement for this wallet.
+
+
+## 12. Audited current checkout compatibility gate
+
+A source-level review of the current public storefront and fee-recognition migrations confirms that wallet spending cannot safely be attached to the existing order-intent endpoint as it stands:
+
+- Public storefront order intent is guest-first. The public `POST /api/public/storefront/orders` route accepts buyer contact/order data and issues an order-specific delivery-confirmation credential; it does not establish an authenticated buyer account link at creation time.
+- The public `POST /api/public/storefront/deposit-quote` route calculates the full 7% RINOVYX platform fee. The browser quote is informational; the persisted order snapshot and server-side quote function remain authoritative.
+- The current buyer platform-fee instruction flow exposes the immutable full fee amount for that order. The existing declaration/verification path expects the declared and verified amount to equal that immutable snapshot.
+- Migration 156 recognizes the platform's full 7% fee only after the exact full amount is verified, and its accounting trigger records the corresponding platform revenue. A wallet offset cannot be inserted as a second payment event or silently reduce the amount in the old snapshot without changing the recognition and refund invariants.
+- The secure order-claim function is available after guest order creation, but the current storefront checkout does not yet switch into an authenticated, buyer-owned fee checkout after claim.
+
+Therefore, do not add a wallet reservation/capture call to the guest order-intent route, the buyer bank-instruction route, or the existing deposit declaration/verification path. Doing so could let an unauthenticated guest spend another buyer's credit, recognize the same fee twice, misstate the fee amount, or interfere with a legally required original-payment refund.
+
+The correct implementation boundary is a new, authenticated fee-checkout orchestration layer after secure order claim. It must create an immutable fee-settlement snapshot that distinguishes (a) the gross platform fee, (b) internal wallet credit applied, and (c) any remaining amount collected through the separately governed existing fee-collection process. The same transaction must reserve/capture/release wallet credit, update the authoritative order fee state, and post exactly one balanced platform journal. The existing full-fee cash path must remain unchanged for guests and buyers who do not use credit. A fully credit-covered fee must be marked satisfied by internal credit, never as a bank transfer or external payment receipt.
+
+Before enabling this path, implement and test all of the following together: authenticated buyer ownership on the order; immutable server-calculated fee quote and digest; fee-source/settlement state that prevents cash-plus-credit double recognition; atomic wallet reservation and journal posting; idempotent retry and concurrency protection; cancellation/failure release; partial-credit remainder compatibility; full-credit settlement without external payment evidence; and refund/compensating-entry rules that preserve original-payment refund rights. Until that complete vertical slice exists, keep all wallet mutations disabled and the buyer wallet read-only.
