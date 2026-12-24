@@ -50,6 +50,9 @@ describe("RINOVYX seller identity verification evidence migration 167", () => {
     expect(sql).toContain("ALTER FUNCTION public.rinovyx_accept_store_deposit_terms");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_accept_store_deposit_terms");
     expect(sql).toContain("GRANT INSERT (acceptance_id,tenant_id,accepted_by_user_id,contract_version");
+    expect(sql).toContain("challenge.consumed_at=challenge.verified_at");
+    expect(sql).toContain("challenge.superseded_at IS NULL");
+    expect(sql).toContain("challenge.verified_at >= statement_timestamp()-interval '10 minutes'");
   });
 
   it("writes an immutable audit event and remains forward-only", () => {
