@@ -79,6 +79,7 @@
     }).then(function(result){
       if(result.kind==="saved"||result.kind==="already_saved"){
         button.textContent="ذخیره شد ✓";
+        button.setAttribute("aria-label","محصول ذخیره شد");
         button.classList.add("saved");
         status.textContent="این محصول به علاقه‌مندی‌ها اضافه شد.";
       }else throw new Error("save_failed");
@@ -111,6 +112,7 @@
     }).then(function(result){
       if(result.kind==="saved"||result.kind==="already_saved"){
         button.textContent="دنبال شد ✓";
+        button.setAttribute("aria-label","فروشگاه دنبال شد");
         button.classList.add("saved");
         status.textContent="این فروشگاه به علاقه‌مندی‌ها اضافه شد.";
       }else throw new Error("save_failed");
