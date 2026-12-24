@@ -35,6 +35,9 @@ const REQUIRED_RINOVYX_TABLES = Object.freeze([
   "rinovyx_buyer_wallet_remedy_elections",
   "rinovyx_buyer_saved_products",
   "rinovyx_buyer_saved_sellers",
+  "rinovyx_buyer_growth_preferences",
+  "rinovyx_buyer_interest_categories",
+  "rinovyx_buyer_saved_searches",
   "marketing_campaigns",
   "rinovyx_growth_links",
   "rinovyx_growth_attribution_events",
@@ -66,7 +69,12 @@ const REQUIRED_RINOVYX_FUNCTIONS = Object.freeze([
   "public.rinovyx_unsave_buyer_product(uuid)",
   "public.rinovyx_save_buyer_seller(text)",
   "public.rinovyx_unsave_buyer_seller(text)",
-  "public.rinovyx_release_expired_buyer_wallet_reservations(integer)"
+  "public.rinovyx_release_expired_buyer_wallet_reservations(integer)",
+  "public.rinovyx_get_buyer_growth_preferences()",
+  "public.rinovyx_set_buyer_growth_preferences(boolean,text[])",
+  "public.rinovyx_list_buyer_saved_searches(integer)",
+  "public.rinovyx_save_buyer_search(text,text)",
+  "public.rinovyx_delete_buyer_saved_search(uuid)"
 ] as const);
 
 export class RinovyxSchemaReadinessError extends Error {
