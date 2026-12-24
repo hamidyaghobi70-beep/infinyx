@@ -76,6 +76,8 @@ exports.up = pgm => pgm.sql(`
     ON public.rinovyx_private_product_images
     TO infinyx_product_image_cleanup_executor USING (true);
 
+  GRANT SELECT ON public.rinovyx_private_product_images TO infinyx_product_image_cleanup_executor;
+
   CREATE FUNCTION public.rinovyx_queue_product_image_cleanup_after_change()
   RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
   SET search_path=pg_catalog,public SET row_security=on AS $function$
