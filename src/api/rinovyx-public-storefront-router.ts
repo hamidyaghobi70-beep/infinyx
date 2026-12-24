@@ -353,7 +353,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         reportButton.type="button";reportButton.hidden=!reportToken;
         reportButton.addEventListener("click",function(){
           if(!reportToken)return;
-          const choice=window.prompt("علت گزارش را با شماره انتخاب کن:\\n۱) اطلاعات شخصی  ۲) آزار  ۳) هرزنامه  ۴) تعارض منافع  ۵) سایر");
+          const choice=window.prompt("علت گزارش را با شماره انتخاب کن:\n۱) اطلاعات شخصی  ۲) آزار  ۳) هرزنامه  ۴) تعارض منافع  ۵) سایر");
           const reasons={"1":"personal_information","2":"harassment","3":"spam","4":"conflict_of_interest","5":"other","۱":"personal_information","۲":"harassment","۳":"spam","۴":"conflict_of_interest","۵":"other"};
           const reasonCode=reasons[String(choice||"").trim()];
           if(!reasonCode){summary.textContent="برای ثبت گزارش، یکی از علت‌های معتبر را انتخاب کن.";return;}
