@@ -16,7 +16,7 @@ exports.up = pgm => pgm.sql(`
       'revoked_session', 'csrf_origin_mismatch', 'csrf_token_invalid',
       'inactive_membership', 'permission_missing', 'cross_tenant_access',
       'account_inactive', 'policy_rejected', 'operation_failed',
-      'merchant_suspended', 'manual_deposit_verified'
+      'merchant_suspended', 'manual_deposit_verified', 'manual_refund_evidence_viewed'
     ));
 `);
 
