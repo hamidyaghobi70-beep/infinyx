@@ -568,3 +568,31 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 - این الحاقیه فقط وضعیت را مستند می‌کند؛ هیچ migration روی Neon، تغییر دیتابیس عملیاتی، merge، deployment، فعال‌سازی پیامک واقعی یا تراکنش پول واقعی انجام نشده است.
 - نتیجه هیچ SHA قدیمی به head فعلی تعمیم داده نمی‌شود.
 - Cloudflare قدیمی `infinyx` خارج از معماری و گیت‌های RINOVYX است.
+
+
+## 21) بازبینی gapهای واقعی پس از migrations 150–169 — 2026-12-24
+
+این ارزیابی بر اساس کد و تست‌های موجود در head کاندید #365 با SHA
+`ba656bcb4daff3356164743ae2fbde669e93b4cb` انجام شده است؛ نه صرفاً عنوان migrationها.
+
+### مواردی که اکنون در کد پیاده‌سازی شده‌اند
+- **تمدید دوطرفه مهلت تحویل:** Migrationهای 150 و 151 درخواست فروشنده، پذیرش مستقل خریدار با credential محدود به همان سفارش، idempotency، eventهای append-only، انقضای درخواست و ترتیب قفل order→token را پیاده کرده‌اند. تست migration مربوط وجود دارد. این قابلیت دیگر «کدنویسی‌نشده» نیست؛ پذیرش نهایی آن نیازمند PostgreSQL integration روی staging و Browser E2E کامل سناریوهای هم‌زمانی/دوطرفه است.
+- **OTP فروشنده:** Migrationهای 152–155، سرویس provider-neutral، route احراز‌شده، rate-limit پایدار، HMACهای مستقل، single-use و مدیریت outcome نامعلوم پیاده شده‌اند. نبود provider واقعی عمدی و مطابق sequencing override بنیان‌گذار است؛ هیچ SMS زنده یا provider نباید بدون تصمیم و مجوز بعدی فعال شود.
+- **احراز هویت/پذیرش شرایط فروشنده:** Migration 167، endpoint بازبینی دستی با MFA و permission مستقل، endpoint پذیرش نسخه‌دار قرارداد، اتصال به پذیرش سیاست کارمزد و OTP همان فروشنده، پنل و runbook وجود دارند. این workflow فقط زیرساخت attestation بازبینی دستی است؛ سامانه evidence مورد تأیید، مبنای نگهداری، تأیید حقوقی و انتشار نسخه قطعی قرارداد هنوز بیرون از کد لازم‌اند.
+- **رینا:** migrations 162–166 و worker، persistence مرزبندی‌شده، consent gate، quota، retry و circuit breaker موجودند. اما قرارداد جاری صریح است: worker در HTTP runtime ثبت نشده و registry/factory ارائه‌دهنده خالی است؛ بنابراین شکارچی زنده اجرا نمی‌شود و نباید به‌عنوان قابلیت عملیاتی معرفی شود.
+- **تصاویر محصول:** decoder محدود PNG، بازگشایی/بازکدگذاری پیکسل، حذف metadata، سقف اندازه/پیکسل و تست malformed/polyglot در store router و تست‌ها موجود است. storage تا تأیید مستقل private bucket خاموش می‌ماند؛ آزمون provider-backed PUT/HEAD/GET/DELETE، timeout/retry و cleanup و بررسی مستقل decoder هنوز گیت پذیرش‌اند. نمایش تصویر در storefront عمومی نیز عمداً فعال نشده است.
+
+### وضعیت دقیق workflowهای head فعلی
+- CI run `51614540781`: completed/success.
+- Browser E2E run `51614540803`: completed/success.
+- Authenticated principal security run `51614540764`: completed/success.
+- Core Engine v1 run `51614540776`, attempt 2: Ubuntu و Windows completed/success؛ macOS هنوز queued و بدون نتیجه است. بنابراین فقط همین ماتریس Core Engine ناقص است؛ آن را سبز کامل اعلام نکنید.
+
+### کارهای کدنویسی در برابر وابستگی‌های بیرونی
+- تمدید دوطرفه، OTP core، manual identity evidence و worker plumbing را دوباره از صفر نسازید؛ gap فعلی آن‌ها عمدتاً staging verification، آزمون end-to-end و وابستگی‌های بیرونی است.
+- provider واقعی SMS، قرارداد حقوقی منتشرشده، سامانه شواهد هویت مورد تأیید و connector/factory مجاز رینا را بدون انتخاب و مجوز مشخص اختراع یا provision نکنید.
+- برای Rina، تا زمانی که منبع عمومی مجاز، مجوز استفاده تجاری/API، factory اختصاصی، secret reference، ردیف source فعال و آزمون محدود staging وجود ندارد، provider registry خالی و worker خاموش بماند.
+- برای تصویر، پرچم تأیید private bucket صرفاً attestation اپراتور است و جایگزین مشاهده policy واقعی provider نیست.
+
+### نتیجه ممیزی
+موانع «کد تمدید deadline»، «route پذیرش فروشنده» و «زیرساخت worker رینا» در گزارش‌های قدیمی superseded شده‌اند. گیت‌های واقعی باقی‌مانده عبارت‌اند از: Core Engine macOS exact-head؛ تست عملیاتی staging برای PostgreSQL/RLS و object storage؛ بازبینی مستقل DeepSeek؛ تصویب/انتشار قرارداد و فرآیند حقوقی؛ انتخاب providerهای واقعی فقط با مجوز بعدی؛ و فعال‌سازی محدود و قابل بازگشت رینا پس از اتصال مجاز. این به‌روزرسانی مستندات است و هیچ محیط عملیاتی یا سرویس خارجی را تغییر نمی‌دهد.
