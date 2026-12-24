@@ -130,3 +130,32 @@ The read-only buyer fee quote API now returns a SHA-256 quote fingerprint bound 
 6. Add PostgreSQL integration tests for full cash, partial wallet, full wallet, concurrent reservations, rollback, idempotency, exact revenue, legal refunds, RLS and legacy regressions; then complete independent security/accounting review.
 
 Until every gate passes, wallet mutation remains disabled and no operational or production migration is authorized.
+
+
+## Implementation status — authenticated reservation slice (Migrations 181–182)
+
+Migration 182 now adds the first transactional mutation in the separate fee-checkout domain: `public.rinovyx_create_buyer_fee_checkout(uuid,bigint,bytea,text)`.
+
+The API route `POST /buyer/orders/:orderId/fee-checkouts` accepts only:
+- the claimed order ID in the path;
+- an integer-string internal fee-credit amount;
+- the SHA-256 digest returned by the authenticated read-only quote API;
+- a bounded `Idempotency-Key` header.
+
+The buyer identity is derived only from the verified principal and transaction-local `app.user_id`. The database function locks the claimed order and buyer wallet, independently recomputes the current fee quote and digest, rejects stale quotes or amounts above the currently applicable credit, and atomically writes the checkout aggregate, wallet reservation, reservation event and checkout lifecycle events. It uses a transaction-scoped advisory lock for idempotency-key serialization and the existing one-active-reservation-per-buyer/order constraint for cross-request safety.
+
+Only the requested internal credit is reserved. The remainder is frozen as a fee-checkout cash-remainder snapshot; no cash declaration, bank evidence, payment verification, wallet ledger redemption, journal posting, revenue recognition, seller confirmation or external provider call is performed by this slice. A zero-credit request creates a full-cash checkout snapshot without creating a wallet reservation.
+
+A dedicated non-login fee-checkout executor owns the SECURITY DEFINER functions. Its table and column privileges are scoped to claimed-order eligibility, fee snapshots, wallet balance/reservation columns and the new checkout aggregate. It cannot read bank transaction identifiers or obtain table-wide access to the wallet or deposit-ledger tables. The application role receives function execution only. The existing financial worker alone can run the new expiry function; expiry releases a still-reserved wallet amount at most once and records immutable events.
+
+The API currently returns a reservation/checkout receipt with explicit IRR precision, fee-only purpose, and `walletCreditCaptured=false`. This is a reservation, not a payment or completion receipt. Wallet capture and cash collection remain unavailable.
+
+### Acceptance gates still open
+
+1. Execute Migration 182 in the PostgreSQL historical-upgrade and RLS integration CI suites; inspect actual role ACLs and function ownership.
+2. Add/complete live PostgreSQL integration fixtures for authenticated claimed orders, available-credit recomputation, stale quote rejection, concurrent reservations, idempotent retries, expiry races and rollback.
+3. Build the separately governed manual cash-remainder declaration and MFA finance-review path without changing the legacy full-fee validator.
+4. Implement one atomic finalization transaction: wallet capture + matching immutable wallet ledger entry + balanced platform journal + cash-remainder recognition, with total recognized platform revenue exactly equal to the frozen gross fee.
+5. Define and test post-finalization legal refund remedies and the corresponding compensating entries; never substitute non-cash credit for a legally required refund.
+6. Update seller-confirmation eligibility to accept the completed fee-checkout aggregate without fabricating a `deposit_verified` event; preserve legacy full-cash behavior.
+7. Keep all capture, finance-verification and real-money operations disabled until the complete integration and independent security/accounting review pass.
