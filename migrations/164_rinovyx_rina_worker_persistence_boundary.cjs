@@ -2,8 +2,8 @@ exports.shorthands = undefined;
 
 /**
  * Narrow worker-only Rina discovery boundary.
- * SECURITY DEFINER routines are callable only by the separately provisioned
- * worker login (checked via session_user); no role is created or granted here.
+ * SECURITY INVOKER routines use worker-only RLS policies and column grants.
+ * The dedicated login is provisioned separately; this migration creates no role.
  */
 exports.up = pgm => pgm.sql(`
   CREATE FUNCTION public.rinovyx_rina_worker_list_targets(p_limit integer)
@@ -15,9 +15,8 @@ exports.up = pgm => pgm.sql(`
     discovery_modes text[]
   )
   LANGUAGE plpgsql
-  SECURITY DEFINER
+  SECURITY INVOKER
   SET search_path = pg_catalog, public
-  SET row_security = off
   AS $function$
   BEGIN
     IF session_user <> 'rinovyx_rina_worker' THEN
@@ -76,9 +75,8 @@ exports.up = pgm => pgm.sql(`
     p_signals jsonb
   ) RETURNS TABLE (inserted integer, refreshed integer)
   LANGUAGE plpgsql
-  SECURITY DEFINER
+  SECURITY INVOKER
   SET search_path = pg_catalog, public
-  SET row_security = off
   AS $function$
   DECLARE
     signal jsonb;
@@ -129,7 +127,7 @@ exports.up = pgm => pgm.sql(`
 
       IF v_source NOT IN ('instagram','facebook','tiktok','telegram','linkedin','web','seller_referral')
          OR v_fingerprint !~ '^[a-f0-9]{64}$'
-         OR v_url !~ '^https://[^/@[:space:]]+(/|$)' OR length(v_url) > 2048
+         OR v_url !~ '^https://[^/@[:space:]]+([/?#][^[:space:]]*)?
          OR v_observed_at IS NULL OR v_observed_at > clock_timestamp() + interval '5 minutes'
          OR v_observed_at < clock_timestamp() - interval '30 days'
          OR v_intent NOT IN ('looking_to_buy','asking_for_price','asking_for_recommendation','comparing_options','general_interest','unknown')
@@ -174,7 +172,167 @@ exports.up = pgm => pgm.sql(`
           v_inserted := v_inserted + 1;
           INSERT INTO public.rinovyx_rina_lead_events
             (event_id,tenant_id,user_id,lead_id,actor_user_id,event_type,metadata)
-          VALUES (gen_random_uuid(),p_tenant_id,p_user_id,v_lead_id,p_user_id,'discovered','{}'::jsonb);
+          VALUES (gen_random_uuid(),p_tenant_id,p_user_id,v_lead_id,NULL,'discovered',
+              '{"actor_kind":"system_worker","worker":"rina"}'::jsonb);
+        ELSE
+          v_refreshed := v_refreshed + 1;
+        END IF;
+      END IF;
+    END LOOP;
+
+    RETURN QUERY SELECT v_inserted, v_refreshed;
+  END;
+  $function$;
+
+
+  -- Worker-specific RLS policies require the exact dedicated login.
+  -- No BYPASSRLS privilege or SECURITY DEFINER escalation is used.
+  CREATE POLICY rinovyx_rina_worker_preferences_read
+    ON public.rinovyx_rina_prospect_preferences FOR SELECT
+    USING (session_user = 'rinovyx_rina_worker' AND enabled = true);
+
+  CREATE POLICY rinovyx_rina_worker_tenants_read
+    ON public.tenants FOR SELECT
+    USING (
+      session_user = 'rinovyx_rina_worker'
+      AND EXISTS (
+        SELECT 1 FROM public.rinovyx_rina_prospect_preferences pref
+         WHERE pref.tenant_id = tenants.id AND pref.enabled = true
+      )
+    );
+
+  CREATE POLICY rinovyx_rina_worker_products_read
+    ON public.products FOR SELECT
+    USING (
+      session_user = 'rinovyx_rina_worker'
+      AND EXISTS (
+        SELECT 1 FROM public.rinovyx_rina_prospect_preferences pref
+         WHERE pref.tenant_id = products.tenant_id AND pref.enabled = true
+      )
+    );
+
+  CREATE POLICY rinovyx_rina_worker_leads_read
+    ON public.rinovyx_rina_leads FOR SELECT
+    USING (
+      session_user = 'rinovyx_rina_worker' AND review_state = 'pending'
+      AND EXISTS (
+        SELECT 1 FROM public.rinovyx_rina_prospect_preferences pref
+         WHERE pref.tenant_id = rinovyx_rina_leads.tenant_id
+           AND pref.user_id = rinovyx_rina_leads.user_id AND pref.enabled = true
+      )
+    );
+
+  CREATE POLICY rinovyx_rina_worker_leads_insert
+    ON public.rinovyx_rina_leads FOR INSERT
+    WITH CHECK (
+      session_user = 'rinovyx_rina_worker'
+      AND EXISTS (
+        SELECT 1 FROM public.rinovyx_rina_prospect_preferences pref
+         WHERE pref.tenant_id = rinovyx_rina_leads.tenant_id
+           AND pref.user_id = rinovyx_rina_leads.user_id AND pref.enabled = true
+      )
+    );
+
+  CREATE POLICY rinovyx_rina_worker_leads_update
+    ON public.rinovyx_rina_leads FOR UPDATE
+    USING (
+      session_user = 'rinovyx_rina_worker' AND review_state = 'pending'
+      AND EXISTS (
+        SELECT 1 FROM public.rinovyx_rina_prospect_preferences pref
+         WHERE pref.tenant_id = rinovyx_rina_leads.tenant_id
+           AND pref.user_id = rinovyx_rina_leads.user_id AND pref.enabled = true
+      )
+    )
+    WITH CHECK (
+      session_user = 'rinovyx_rina_worker' AND review_state = 'pending'
+      AND EXISTS (
+        SELECT 1 FROM public.rinovyx_rina_prospect_preferences pref
+         WHERE pref.tenant_id = rinovyx_rina_leads.tenant_id
+           AND pref.user_id = rinovyx_rina_leads.user_id AND pref.enabled = true
+      )
+    );
+
+  CREATE POLICY rinovyx_rina_worker_events_insert
+    ON public.rinovyx_rina_lead_events FOR INSERT
+    WITH CHECK (
+      session_user = 'rinovyx_rina_worker'
+      AND EXISTS (
+        SELECT 1 FROM public.rinovyx_rina_prospect_preferences pref
+         WHERE pref.tenant_id = rinovyx_rina_lead_events.tenant_id
+           AND pref.user_id = rinovyx_rina_lead_events.user_id AND pref.enabled = true
+      )
+    );
+
+  ALTER TABLE public.rinovyx_rina_lead_events
+    ALTER COLUMN actor_user_id DROP NOT NULL;
+  ALTER TABLE public.rinovyx_rina_lead_events
+    ADD CONSTRAINT rinovyx_rina_lead_events_system_actor
+    CHECK (actor_user_id IS NOT NULL OR event_type = 'discovered');
+
+  REVOKE ALL ON FUNCTION public.rinovyx_rina_worker_list_targets(integer) FROM PUBLIC,infinyx_app;
+  REVOKE ALL ON FUNCTION public.rinovyx_rina_worker_ingest_prospects(text,uuid,jsonb) FROM PUBLIC,infinyx_app;
+`);
+
+exports.down = pgm => pgm.sql(`
+  DROP FUNCTION public.rinovyx_rina_worker_ingest_prospects(text,uuid,jsonb);
+  DROP FUNCTION public.rinovyx_rina_worker_list_targets(integer);
+  DROP POLICY rinovyx_rina_worker_events_insert ON public.rinovyx_rina_lead_events;
+  DROP POLICY rinovyx_rina_worker_leads_update ON public.rinovyx_rina_leads;
+  DROP POLICY rinovyx_rina_worker_leads_insert ON public.rinovyx_rina_leads;
+  DROP POLICY rinovyx_rina_worker_leads_read ON public.rinovyx_rina_leads;
+  DROP POLICY rinovyx_rina_worker_products_read ON public.products;
+  DROP POLICY rinovyx_rina_worker_tenants_read ON public.tenants;
+  DROP POLICY rinovyx_rina_worker_preferences_read ON public.rinovyx_rina_prospect_preferences;
+  ALTER TABLE public.rinovyx_rina_lead_events DROP CONSTRAINT rinovyx_rina_lead_events_system_actor;
+  ALTER TABLE public.rinovyx_rina_lead_events ALTER COLUMN actor_user_id SET NOT NULL;
+`);
+ OR length(v_url) > 2048
+         OR v_observed_at IS NULL OR v_observed_at > clock_timestamp() + interval '5 minutes'
+         OR v_observed_at < clock_timestamp() - interval '30 days'
+         OR v_intent NOT IN ('looking_to_buy','asking_for_price','asking_for_recommendation','comparing_options','general_interest','unknown')
+         OR v_category_match NOT IN ('exact','adjacent','none')
+         OR v_can_fulfil IS NULL OR v_invitation IS NULL
+         OR v_score NOT BETWEEN 0 AND 100
+         OR v_priority NOT IN ('high','medium','low')
+         OR (v_priority = 'high' AND v_score < 70)
+         OR (v_priority = 'medium' AND (v_score < 40 OR v_score >= 70))
+         OR (v_priority = 'low' AND (v_score < 15 OR v_score >= 40))
+         OR jsonb_typeof(v_reasons) <> 'array' OR octet_length(v_reasons::text) > 8192 THEN
+        RAISE EXCEPTION 'Invalid Rina prospect signal' USING ERRCODE = '22023';
+      END IF;
+
+      v_lead_id := gen_random_uuid();
+      INSERT INTO public.rinovyx_rina_leads
+        (lead_id,tenant_id,user_id,source,source_fingerprint,public_url,observed_at,
+         intent,category_match,seller_can_fulfil,explicit_business_contact_invitation,
+         score,priority,reasons,review_state,expires_at)
+      VALUES
+        (v_lead_id,p_tenant_id,p_user_id,v_source,v_fingerprint,v_url,v_observed_at,
+         v_intent,v_category_match,v_can_fulfil,v_invitation,v_score,v_priority,v_reasons,
+         'pending',clock_timestamp() + interval '30 days')
+      ON CONFLICT (tenant_id,user_id,source,source_fingerprint)
+      DO UPDATE SET
+        public_url = EXCLUDED.public_url,
+        observed_at = GREATEST(public.rinovyx_rina_leads.observed_at, EXCLUDED.observed_at),
+        intent = EXCLUDED.intent,
+        category_match = EXCLUDED.category_match,
+        seller_can_fulfil = EXCLUDED.seller_can_fulfil,
+        explicit_business_contact_invitation = EXCLUDED.explicit_business_contact_invitation,
+        score = EXCLUDED.score,
+        priority = EXCLUDED.priority,
+        reasons = EXCLUDED.reasons,
+        expires_at = EXCLUDED.expires_at,
+        updated_at = clock_timestamp()
+      WHERE public.rinovyx_rina_leads.review_state = 'pending'
+      RETURNING lead_id, (xmax = 0) INTO v_lead_id, v_was_inserted;
+
+      IF FOUND THEN
+        IF v_was_inserted THEN
+          v_inserted := v_inserted + 1;
+          INSERT INTO public.rinovyx_rina_lead_events
+            (event_id,tenant_id,user_id,lead_id,actor_user_id,event_type,metadata)
+          VALUES (gen_random_uuid(),p_tenant_id,p_user_id,v_lead_id,NULL,'discovered',
+              '{"actor_kind":"system_worker","worker":"rina"}'::jsonb);
         ELSE
           v_refreshed := v_refreshed + 1;
         END IF;
