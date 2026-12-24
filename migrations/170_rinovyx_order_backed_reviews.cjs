@@ -656,7 +656,7 @@ exports.up = pgm => pgm.sql(`
   LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, public SET row_security = off
   AS $function$
-  DECLARE review_row record; event_key text;
+  DECLARE review_row record; event_key text; existing_event record; expected_event_code text;
   BEGIN
     IF requested_actor_user_id IS NULL
        OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM requested_actor_user_id
@@ -681,13 +681,28 @@ exports.up = pgm => pgm.sql(`
      WHERE review_id = requested_review_id FOR UPDATE;
     IF NOT FOUND THEN RETURN jsonb_build_object('status','not_found'); END IF;
     event_key := 'moderation:' || requested_correlation_id::text;
+    expected_event_code := CASE requested_action
+      WHEN 'hide' THEN 'review_hidden' ELSE 'review_restored' END;
+    SELECT event_code, review_id INTO existing_event
+      FROM public.rinovyx_order_review_events
+     WHERE tenant_id = review_row.tenant_id AND idempotency_key = event_key;
+    IF FOUND THEN
+      IF existing_event.review_id <> requested_review_id
+         OR existing_event.event_code <> expected_event_code THEN
+        RAISE EXCEPTION 'Review moderation idempotency key reused' USING ERRCODE = '23505';
+      END IF;
+      RETURN jsonb_build_object(
+        'status', CASE requested_action WHEN 'hide' THEN 'hidden' ELSE 'restored' END,
+        'replayed', true
+      );
+    END IF;
     INSERT INTO public.rinovyx_order_review_events(
       event_id, tenant_id, review_id, actor_kind, actor_user_id,
       event_code, idempotency_key, details
     ) VALUES (
       gen_random_uuid(), review_row.tenant_id, requested_review_id, 'platform',
       requested_actor_user_id,
-      CASE requested_action WHEN 'hide' THEN 'review_hidden' ELSE 'review_restored' END,
+      expected_event_code,
       event_key, jsonb_build_object('reason', btrim(requested_reason))
     );
     INSERT INTO public.security_audit_events(
@@ -698,7 +713,7 @@ exports.up = pgm => pgm.sql(`
       requested_actor_user_id, NULL, 'rinovyx.order_review', requested_review_id::text,
       NULL, clock_timestamp()
     );
-    RETURN jsonb_build_object('status', CASE requested_action WHEN 'hide' THEN 'hidden' ELSE 'restored' END);
+    RETURN jsonb_build_object('status', CASE requested_action WHEN 'hide' THEN 'hidden' ELSE 'restored' END, 'replayed', false);
   END;
   $function$;
 
