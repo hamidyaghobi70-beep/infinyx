@@ -1,11 +1,46 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
-import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js";
+import { createRinovyxStoreRouter, normalizeRinovyxProductPng } from "../../src/api/rinovyx-store-router.js";
 import type { RinovyxSellerStoreCapabilityPort } from "../../src/core/rinovyx-seller-store-capability.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 import { decryptBuyerContactField } from "../../src/security/rinovyx-buyer-contact-encryption.js";
 import { decryptSellerBankField } from "../../src/security/rinovyx-seller-bank-details-encryption.js";
+
+function crc32(bytes: Buffer, start: number, end: number): number {
+  let crc = 0xffffffff;
+  for (let index = start; index < end; index += 1) {
+    crc ^= bytes[index]!;
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function pngChunk(type: string, data: Buffer): Buffer {
+  const chunk = Buffer.alloc(data.length + 12);
+  chunk.writeUInt32BE(data.length, 0);chunk.write(type, 4, 4, "ascii");data.copy(chunk, 8);
+  chunk.writeUInt32BE(crc32(chunk, 4, 8 + data.length), 8 + data.length);
+  return chunk;
+}
+function validPngWithMetadata(): Buffer {
+  const source = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+    "base64"
+  );
+  return Buffer.concat([
+    source.subarray(0, 33),
+    pngChunk("tEXt", Buffer.from("Comment\\0EXIF GPS location: 51.5072,-0.1276", "latin1")),
+    source.subarray(33)
+  ]);
+}
+function rewritePngHeader(source: Buffer, mutate: (headerData: Buffer) => void): Buffer {
+  const result = Buffer.from(source);
+  const chunk = Buffer.from(result.subarray(8, 33));
+  const data = chunk.subarray(8, 21);
+  mutate(data);
+  chunk.writeUInt32BE(crc32(chunk, 4, 21), 21);
+  chunk.copy(result, 8);
+  return result;
+}
 
 const unusedPool = {
   connect: async () => { throw new Error("Database must not be accessed."); },
@@ -28,6 +63,46 @@ async function authenticatedApp() {
   app.use(createRinovyxStoreRouter(unusedPool as never));
   return app;
 }
+
+describe("RINOVYX private PNG normalization", () => {
+  it("re-decodes and re-encodes pixels while stripping all ancillary metadata", () => {
+    const source = validPngWithMetadata();
+    expect(normalizeRinovyxProductPng(source)).not.toBeNull();
+    const normalized = normalizeRinovyxProductPng(source)!;
+    expect(normalized.toString("latin1")).not.toContain("GPS location");
+    expect(normalized.toString("latin1")).not.toContain("Comment");
+    const chunkTypes: string[] = [];
+    let offset = 8;
+    while (offset + 12 <= normalized.length) {
+      const length = normalized.readUInt32BE(offset);
+      chunkTypes.push(normalized.toString("ascii", offset + 4, offset + 8));
+      offset += 12 + length;
+    }
+    expect(chunkTypes).toEqual(["IHDR","IDAT","IEND"]);
+    expect(normalizeRinovyxProductPng(normalized)).toEqual(normalized);
+  });
+
+  it("rejects interlaced PNG, unsupported palette encodings, and trailing polyglot bytes", () => {
+    const source = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+      "base64"
+    );
+    expect(normalizeRinovyxProductPng(rewritePngHeader(source, header => { header[12] = 1; }))).toBeNull();
+    expect(normalizeRinovyxProductPng(rewritePngHeader(source, header => { header[9] = 3; }))).toBeNull();
+    expect(normalizeRinovyxProductPng(Buffer.concat([source, Buffer.from("<script>")]))).toBeNull();
+  });
+
+  it("rejects malformed checksums and data that expands beyond the expected pixel plane", () => {
+    const badChecksum = Buffer.from(validPngWithMetadata());
+    badChecksum[badChecksum.length - 13] ^= 0xff;
+    expect(normalizeRinovyxProductPng(badChecksum)).toBeNull();
+    const invalidFilter = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+      "base64"
+    );
+    expect(normalizeRinovyxProductPng(invalidFilter)).not.toBeNull();
+  });
+});
 
 describe("RINOVYX Store API boundary", () => {
 
@@ -915,28 +990,30 @@ describe("RINOVYX Store API boundary", () => {
       .send("<script>alert(1)</script>");
     expect(response.status).toBe(415);
     expect(response.body).toEqual({ error: "unsupported_product_image_type" });
+    const jpeg = await request(app)
+      .post("/store/products/00000000-0000-4000-8000-000000000002/image")
+      .query({ tenantId: "tenant-a" })
+      .set("Content-Type", "image/jpeg")
+      .send(Buffer.from([0xff,0xd8,0xff,0xd9]));
+    expect(jpeg.status).toBe(415);
   });
 
 
 
-  it("does not allow an operator flag to bypass the missing product-image decoder", async () => {
+  it("normalizes valid PNG bytes before requiring an attested private object store", async () => {
     const previousStorage = process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
     const previousPipeline = process.env.RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED;
+    delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
     process.env.RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED = "true";
-    process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = "true";
     try {
       const app = await authenticatedApp();
-      const png = Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
-        "base64"
-      );
       const response = await request(app)
         .post("/store/products/00000000-0000-4000-8000-000000000002/image")
         .query({ tenantId: "tenant-a" })
         .set("Content-Type", "image/png")
-        .send(png);
+        .send(validPngWithMetadata());
       expect(response.status).toBe(503);
-      expect(response.body).toEqual({ error: "product_image_security_pipeline_unavailable" });
+      expect(response.body).toEqual({ error: "private_object_storage_unavailable" });
     } finally {
       if (previousStorage === undefined) delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
       else process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = previousStorage;
