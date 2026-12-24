@@ -89,6 +89,30 @@ postgresDescribe("RINOVYX platform buyer wallet accounting", () => {
       [entryId, sourceReference, idempotencyKey, policyVersion]
     );
     expect(replay.rows[0]?.batch_id).toBe(batchId);
+    await expect(admin.query(
+      `SELECT public.rinovyx_post_platform_wallet_journal(
+         $1::uuid,'credit_grant',$2,$3,70001,$4)`,
+      [entryId, sourceReference, idempotencyKey, policyVersion]
+    )).rejects.toThrow(/idempotency conflict/iu);
+
+    const redemptionEvent = randomUUID();
+    const redemptionSource = `wallet-redemption:${randomUUID()}`;
+    const redemptionKey = `wallet-redeem:${randomUUID()}`;
+    const redemptionBatch = await admin.query<{ batch_id: string }>(
+      `SELECT public.rinovyx_post_platform_wallet_journal(
+         $1::uuid,'credit_redeem',$2,$3,5000,$4)::text AS batch_id`,
+      [redemptionEvent, redemptionSource, redemptionKey, policyVersion]
+    );
+    const redemptionLines = await admin.query<{ account_code: string; side: string; amount: string }>(
+      `SELECT account_code,side,amount_minor_units::text AS amount
+         FROM public.rinovyx_platform_wallet_journal_lines
+        WHERE batch_id=$1::uuid ORDER BY side,account_code`,
+      [redemptionBatch.rows[0]!.batch_id]
+    );
+    expect(redemptionLines.rows).toEqual([
+      { account_code: "PLATFORM_FEE_REVENUE", side: "credit", amount: "5000" },
+      { account_code: "BUYER_WALLET_CREDIT_LIABILITY", side: "debit", amount: "5000" }
+    ]);
 
     await admin.query(
       `INSERT INTO public.rinovyx_buyer_wallet_ledger_entries(
