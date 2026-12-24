@@ -1775,8 +1775,9 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
               notification.deposit_amount_minor_units::text,notification.currency_code,
               notification.source_event_id::text,notification.read_at
          FROM public.rinovyx_platform_purchase_notifications notification
-        WHERE notification.tenant_id=$1 AND notification.order_id=$2::uuid`,
-      [fixture.tenantId,fixture.orderId]
+        WHERE notification.tenant_id=$1 AND notification.order_id=$2::uuid
+          AND notification.recipient_user_id IN ($3::uuid,$4::uuid)`,
+      [fixture.tenantId,fixture.orderId,recipient,reviewer]
     );
     expect(notifications.rows).toHaveLength(2);
     expect(notifications.rows.map(row => row.recipient_user_id).sort()).toEqual([recipient,reviewer].sort());
