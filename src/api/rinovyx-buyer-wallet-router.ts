@@ -160,7 +160,7 @@ export function createRinovyxBuyerWalletRouter(pool: Pool): Router {
         quote.availableCreditMinorUnits as string,
         quote.maxCreditApplicableMinorUnits as string,
         quote.remainingFeeIfAppliedMinorUnits as string
-      ].join("\\n"), "utf8").digest("hex");
+      ].join("\n"), "utf8").digest("hex");
       response.status(200).json({
         quote: {
           ...quote,
