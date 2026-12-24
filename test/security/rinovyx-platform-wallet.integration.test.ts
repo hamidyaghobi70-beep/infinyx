@@ -204,6 +204,91 @@ postgresDescribe("RINOVYX platform buyer wallet accounting", () => {
     )).rejects.toThrow(/must balance in IRR/iu);
   });
 
+  it("releases expired reservations only through the isolated financial worker and records one immutable event", async () => {
+    const buyerId = randomUUID();
+    const reservationId = randomUUID();
+    const orderId = randomUUID();
+    await admin.query("INSERT INTO public.users(id) VALUES ($1::uuid)", [buyerId]);
+    await asBuyer(buyerId, async client => {
+      await client.query("SELECT public.rinovyx_get_buyer_wallet_summary()");
+      return true;
+    });
+
+    await admin.query(
+      `INSERT INTO public.rinovyx_buyer_wallet_reservations(
+         reservation_id,buyer_user_id,order_id,amount_minor_units,fee_quote_minor_units,
+         currency_code,currency_minor_unit_exponent,quote_digest,status,idempotency_key,
+         created_at,expires_at
+       ) VALUES (
+         $1::uuid,$2::uuid,$3::uuid,5000,7000,'IRR',0,$4,'reserved',$5,
+         clock_timestamp()-interval '30 minutes',clock_timestamp()-interval '15 minutes'
+       )`,
+      [reservationId, buyerId, orderId, Buffer.from("a".repeat(64), "hex"),
+        `wallet-expiry-fixture:${randomUUID()}`]
+    );
+
+    const processBatch = async (): Promise<number> => {
+      const client = await admin.connect();
+      let open = false;
+      try {
+        await client.query("BEGIN"); open = true;
+        await client.query("SET LOCAL ROLE rinovyx_financial_worker");
+        const result = await client.query<{ processed: number }>(
+          "SELECT public.rinovyx_release_expired_buyer_wallet_reservations(10) AS processed"
+        );
+        await client.query("COMMIT"); open = false;
+        return result.rows[0]!.processed;
+      } catch (error) {
+        if (open) await client.query("ROLLBACK");
+        throw error;
+      } finally { client.release(); }
+    };
+
+    expect(await processBatch()).toBe(1);
+    expect(await processBatch()).toBe(0);
+
+    const reservation = await admin.query<{
+      status: string; resolved_at: Date | null; expires_at: Date;
+    }>(
+      `SELECT status,resolved_at,expires_at
+         FROM public.rinovyx_buyer_wallet_reservations
+        WHERE reservation_id=$1::uuid`, [reservationId]
+    );
+    expect(reservation.rows).toHaveLength(1);
+    expect(reservation.rows[0]?.status).toBe("released");
+    expect(reservation.rows[0]?.resolved_at).not.toBeNull();
+
+    const events = await admin.query<{
+      event_type: string; amount_minor_units: string; idempotency_key: string;
+    }>(
+      `SELECT event_type,amount_minor_units::text,idempotency_key
+         FROM public.rinovyx_buyer_wallet_reservation_events
+        WHERE reservation_id=$1::uuid`, [reservationId]
+    );
+    expect(events.rows).toEqual([{
+      event_type: "released",
+      amount_minor_units: "5000",
+      idempotency_key: `wallet-reservation-expiry:${reservationId}`
+    }]);
+
+    const summary = await asBuyer(buyerId, async client => {
+      const result = await client.query<{ wallet: { reservedMinorUnits: string; availableMinorUnits: string; walletVersion: number } }>(
+        "SELECT public.rinovyx_get_buyer_wallet_summary() AS wallet"
+      );
+      return result.rows[0]!.wallet;
+    });
+    expect(summary).toMatchObject({ reservedMinorUnits: "0", availableMinorUnits: "0", walletVersion: 1 });
+
+    const privileges = await admin.query<{
+      app_can_execute: boolean; worker_can_execute: boolean;
+    }>(
+      `SELECT
+         has_function_privilege('infinyx_app','public.rinovyx_release_expired_buyer_wallet_reservations(integer)','EXECUTE') AS app_can_execute,
+         has_function_privilege('rinovyx_financial_worker','public.rinovyx_release_expired_buyer_wallet_reservations(integer)','EXECUTE') AS worker_can_execute`
+    );
+    expect(privileges.rows).toEqual([{ app_can_execute: false, worker_can_execute: true }]);
+  });
+
   it("keeps wallet posting internals and ownership links private from the application role", async () => {
     const result = await admin.query<{
       can_claim: boolean; can_post: boolean; can_read_claims: boolean;
