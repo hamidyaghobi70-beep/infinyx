@@ -28,6 +28,8 @@ describe("RINOVYX durable private product-image cleanup contract", () => {
     expect(migration).toContain("FORCE ROW LEVEL SECURITY");
     expect(migration).toContain("REVOKE ALL ON public.rinovyx_product_image_cleanup_jobs FROM PUBLIC");
     expect(migration).toContain("GRANT rinovyx_product_image_cleanup_worker TO rinovyx_financial_worker");
+    expect(migration).toContain("ALTER ROLE infinyx_product_image_cleanup_executor NOLOGIN NOSUPERUSER NOBYPASSRLS");
+    expect(migration).toContain("ALTER ROLE rinovyx_product_image_cleanup_worker NOLOGIN NOSUPERUSER NOBYPASSRLS");
     expect(migration).toContain("pg_has_role(session_user,'rinovyx_product_image_cleanup_worker','MEMBER')");
     expect(migration).toContain("pg_has_role(session_user,'infinyx_app','MEMBER')");
   });
