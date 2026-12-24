@@ -34,6 +34,7 @@ const requiredFunctions = [
   "public.rinovyx_get_buyer_wallet_summary()",
   "public.rinovyx_list_buyer_wallet_entries(integer)",
   "public.rinovyx_list_buyer_wallet_credit_offers()",
+  "public.rinovyx_get_buyer_fee_checkout_quote(uuid)",
   "public.rinovyx_claim_public_order_for_buyer(uuid,bytea)",
   "public.rinovyx_list_buyer_saved_items(integer)",
   "public.rinovyx_save_buyer_product(uuid)",
@@ -111,6 +112,7 @@ describe("RINOVYX PostgreSQL schema readiness", () => {
     expect(functions).toContain("public.rinovyx_get_buyer_wallet_summary()");
     expect(functions).toContain("public.rinovyx_claim_public_order_for_buyer(uuid,bytea)");
     expect(functions).toContain("public.rinovyx_list_buyer_saved_items(integer)");
+    expect(functions).toContain("public.rinovyx_get_buyer_fee_checkout_quote(uuid)");
     expect(functions).toContain("public.rinovyx_release_expired_buyer_wallet_reservations(integer)");
   });
 
