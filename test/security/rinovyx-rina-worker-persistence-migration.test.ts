@@ -21,6 +21,10 @@ describe("Rina worker persistence migration security boundary", () => {
     expect(migration).toContain("p.availability_status = 'active'");
     expect(migration).toContain("(p.stock_quantity IS NULL OR p.stock_quantity > 0)");
     expect(migration).toContain("LIMIT p_limit");
+    expect(migration).toContain("last_discovery_at ASC NULLS FIRST");
+    expect(migration).toContain("FOR UPDATE OF pref SKIP LOCKED");
+    expect(migration).toContain("SET last_discovery_at = clock_timestamp()");
+    expect(migration).toContain("rinovyx_rina_worker_preferences_claim");
   });
 
   it("requires live seller opt-in before queue insertion and bounds the evidence payload", () => {
@@ -37,7 +41,7 @@ describe("Rina worker persistence migration security boundary", () => {
     expect(migration).toContain("rinovyx_rina_worker_leads_insert");
     expect(migration).toContain("rinovyx_rina_worker_leads_update");
     expect(migration).toContain("rinovyx_rina_worker_events_insert");
-    expect(migration).not.toMatch(/BYPASSRLS|CREATE\\s+ROLE/iu);
+    expect(migration).not.toMatch(/BYPASSRLS|CREATE\s+ROLE/iu);
     expect(migration).toContain("FROM PUBLIC,infinyx_app");
   });
 
