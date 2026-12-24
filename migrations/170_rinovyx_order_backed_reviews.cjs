@@ -7,7 +7,7 @@ exports.shorthands = undefined;
  * Review evidence and seller responses are append-only; moderation is a separate
  * append-only event stream with a permission-checked platform function.
  */
-exports.up = pgm => pgm.sql(\`
+exports.up = pgm => pgm.sql(`
   DO $preflight$
   BEGIN
     IF to_regclass('public.rinovyx_order_reviews') IS NOT NULL
@@ -189,7 +189,7 @@ exports.up = pgm => pgm.sql(\`
   LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, public SET row_security = off
   AS $function$
-  DECLARE token_row record; workflow_row record; prior_event record;
+  DECLARE token_row record; workflow_row record; prior_event record; order_row record;
           review_identifier uuid := gen_random_uuid(); now_at timestamptz := clock_timestamp();
   BEGIN
     IF requested_token_hash IS NULL OR octet_length(requested_token_hash) <> 32
@@ -215,10 +215,15 @@ exports.up = pgm => pgm.sql(\`
       RETURN jsonb_build_object('status','review_not_eligible');
     END IF;
 
-    PERFORM 1 FROM public.orders
+    SELECT order_origin, status, buyer_received_at INTO order_row
+      FROM public.orders
      WHERE tenant_id = token_row.tenant_id AND order_id = token_row.order_id
      FOR UPDATE;
-    IF NOT FOUND THEN RETURN jsonb_build_object('status','review_not_eligible'); END IF;
+    IF NOT FOUND OR order_row.order_origin <> 'storefront'
+       OR order_row.status NOT IN ('confirmed','fulfilled')
+       OR order_row.buyer_received_at IS NULL THEN
+      RETURN jsonb_build_object('status','review_not_eligible');
+    END IF;
 
     SELECT state INTO workflow_row
       FROM public.rinovyx_delivery_confirmation_workflows
@@ -572,7 +577,7 @@ exports.up = pgm => pgm.sql(\`
       RAISE EXCEPTION 'Platform review moderation denied or invalid' USING ERRCODE = '42501';
     END IF;
     SELECT tenant_id INTO review_row FROM public.rinovyx_order_reviews
-     WHERE review_id = requested_review_id;
+     WHERE review_id = requested_review_id FOR UPDATE;
     IF NOT FOUND THEN RETURN jsonb_build_object('status','not_found'); END IF;
     event_key := 'moderation:' || requested_correlation_id::text;
     INSERT INTO public.rinovyx_order_review_events(
@@ -590,7 +595,7 @@ exports.up = pgm => pgm.sql(\`
     ) VALUES (
       gen_random_uuid(), 'privileged.action', 'succeeded', requested_correlation_id,
       requested_actor_user_id, NULL, 'rinovyx.order_review', requested_review_id::text,
-      'policy_rejected', clock_timestamp()
+      NULL, clock_timestamp()
     );
     RETURN jsonb_build_object('status', CASE requested_action WHEN 'hide' THEN 'hidden' ELSE 'restored' END);
   END;
@@ -621,7 +626,7 @@ exports.up = pgm => pgm.sql(\`
     'One immutable buyer review per storefront order; eligibility requires explicit buyer_confirmed delivery, never auto_confirmed.';
   COMMENT ON TABLE public.rinovyx_order_review_events IS
     'Append-only buyer, seller and platform review evidence, including moderation history.';
-\`);
+`);
 
 exports.down = () => {
   throw new Error('Migration 170 is forward-only to preserve order review and moderation evidence.');
