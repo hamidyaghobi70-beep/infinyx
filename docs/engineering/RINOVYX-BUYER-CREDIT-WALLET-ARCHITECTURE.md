@@ -210,3 +210,12 @@ The quote is available only when the order has an immutable ownership link to th
 The calculation is server-side and integer-only in IRR minor units. The API independently validates the arithmetic before returning it. Unclaimed orders, another buyer's order, malformed identifiers, unsupported currencies, missing snapshots and already-paid fees fail closed. Responses are private and non-cacheable.
 
 This is deliberately a read-only quote. It does not create a wallet, reserve or capture credit, change a payment declaration, record a bank event, or call any bank, PSP, gateway or external wallet. The existing guest-first order-intent and full-fee verification path remains unchanged. Wallet mutations stay unavailable until the authenticated checkout reservation/capture/release vertical slice and the corresponding cash-remainder accounting path are implemented and tested atomically.
+
+
+## 16. Wallet executor deposit-data least privilege
+
+Migration 180 removes the legacy table-wide `SELECT` grants previously held by `infinyx_rinovyx_wallet_executor` on buyer-order ownership links, orders, immutable deposit snapshots and deposit-ledger events. It restores only the columns required by the existing audited remedy functions and the read-only fee quote.
+
+In particular, the wallet executor can no longer read bank transaction IDs, bank settlement timestamps, destination account references, transfer references, refund references, seller deposit-term acceptance IDs, or commission-policy metadata from those tables. This is a database-enforced privilege boundary, not merely an application response filter.
+
+The PostgreSQL integration suite verifies both sides of the boundary: required columns remain readable, while table-wide reads and sensitive payment-evidence columns are denied. Checkout mutations remain disabled; this hardening does not change the fee collection process or introduce any external payment dependency.
