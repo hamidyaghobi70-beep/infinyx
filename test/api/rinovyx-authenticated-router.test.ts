@@ -94,6 +94,8 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/marketing/agent/performance", methods: ["get"] },
       { path: "/commission/policy", methods: ["get"] },
       { path: "/commission/policy/accept", methods: ["post"] },
+      { path: "/seller/deposit-terms", methods: ["get"] },
+      { path: "/seller/deposit-terms/accept", methods: ["post"] },
     ]);
     expect(routes).not.toContainEqual(expect.objectContaining({ path: "/finance/settlements" }));
     expect(routes).not.toContainEqual(expect.objectContaining({ path: "/finance/commission-reviews" }));
