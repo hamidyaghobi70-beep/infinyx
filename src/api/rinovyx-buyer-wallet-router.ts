@@ -8,6 +8,7 @@ import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 // vertical slice is independently tested and authorized.
 const BUYER_FEE_CHECKOUT_RESERVATION_ENABLED = false;
 const BUYER_FEE_CASH_DECLARATION_ENABLED = false;
+const BUYER_FEE_CHECKOUT_CAPTURE_ENABLED = false;
 
 interface WalletSummary {
   readonly currencyCode: "IRR";
@@ -363,6 +364,63 @@ export function createRinovyxBuyerWalletRouter(pool: Pool): Router {
       } else {
         fail(response);
       }
+    });
+  });
+
+  router.post("/buyer/fee-checkouts/:checkoutId/capture", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Pragma", "no-cache");
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) {
+      response.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    const checkoutId = request.params.checkoutId;
+    const body = request.body;
+    if (typeof checkoutId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(checkoutId) ||
+        (body !== undefined && (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length !== 0))) {
+      response.status(400).json({ error: "invalid_fee_checkout_capture" });
+      return;
+    }
+    if (!BUYER_FEE_CHECKOUT_CAPTURE_ENABLED) {
+      response.status(503).json({ error: "buyer_fee_checkout_capture_not_enabled" });
+      return;
+    }
+    void withBuyerContext(pool, principal.userId, async client => {
+      const result = await client.query<{ capture: Record<string, unknown> | null }>(
+        "SELECT public.rinovyx_capture_buyer_fee_checkout($1::uuid) AS capture",
+        [checkoutId]
+      );
+      const capture = result.rows[0]?.capture;
+      if (!capture || typeof capture !== "object" || typeof capture.kind !== "string") {
+        throw new Error("Invalid persisted fee checkout capture result");
+      }
+      if (capture.kind === "completed" || capture.kind === "already_completed") {
+        for (const key of ["grossFeeMinorUnits", "walletCreditMinorUnits", "cashRemainderMinorUnits"]) {
+          if (typeof capture[key] !== "string" || !/^(0|[1-9][0-9]{0,14})$/u.test(capture[key] as string)) {
+            throw new Error("Malformed persisted fee checkout capture amounts");
+          }
+        }
+      }
+      return capture;
+    }).then(capture => {
+      if (capture.kind === "not_found" || capture.kind === "order_not_found") {
+        response.status(404).json({ error: "buyer_fee_checkout_not_found" });
+      } else if (capture.kind === "already_paid" || capture.kind === "order_not_eligible" ||
+                 capture.kind === "cash_fee_not_verified" || capture.kind === "checkout_not_capturable") {
+        response.status(409).json({ error: "buyer_fee_checkout_not_capturable" });
+      } else if (capture.kind === "completed" || capture.kind === "already_completed") {
+        response.status(capture.kind === "completed" ? 201 : 200).json({ capture });
+      } else {
+        fail(response);
+      }
+    }).catch((error: unknown) => {
+      const code = error && typeof error === "object" && "code" in error
+        ? (error as { code?: unknown }).code
+        : undefined;
+      if (code === "23514") response.status(409).json({ error: "buyer_fee_checkout_capture_conflict" });
+      else fail(response);
     });
   });
 
