@@ -45,7 +45,10 @@ describe("RINOVYX buyer fee cash-remainder declaration migration", () => {
     expect(declarationLock).toBeGreaterThan(checkoutLock);
   });
 
-  it("requires a different finance actor and a recorded review reason", () => {
+  it("requires a different finance actor, active platform permissions and a recorded review reason", () => {
+    expect(migration).toContain("public.platform_check_permission(actor,'platform.finance.payment.read')");
+    expect(migration).toContain("platform.finance.payment.verify");
+    expect(migration).toContain("platform.finance.payment.reject");
     expect(migration).toContain("actor=declaration_row.buyer_user_id");
     expect(migration).toContain("Buyer cannot review own fee cash declaration");
     expect(migration).toContain("review_reason=btrim(requested_reason)");
