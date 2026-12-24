@@ -227,8 +227,8 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
         );
         if (!commissionAcceptance[0]) return { kind: "commission_policy_not_accepted" as const };
 
-        const identity = await transaction.query<{ verification_ref: string; verified_at: Date | string }>(
-          `SELECT verification_ref,verified_at
+        const identity = await transaction.query<{ verification_ref: string; verified_at: string }>(
+          `SELECT verification_ref,verified_at::text AS verified_at
              FROM public.rinovyx_seller_identity_verifications
             WHERE tenant_id=$1 AND seller_user_id=$2::uuid
             ORDER BY verified_at DESC LIMIT 1`,
@@ -236,8 +236,8 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
         );
         if (!identity[0]) return { kind: "identity_not_verified" as const };
 
-        const otp = await transaction.query<{ verified_at: Date | string; consumed_at: Date | string; phone_fingerprint: string }>(
-          `SELECT verified_at,consumed_at,phone_fingerprint
+        const otp = await transaction.query<{ verified_at: string; consumed_at: string; phone_fingerprint: string }>(
+          `SELECT verified_at::text AS verified_at,consumed_at::text AS consumed_at,phone_fingerprint
              FROM public.rinovyx_phone_otp_challenges
             WHERE event_id=$1::uuid AND tenant_id=$2 AND user_id=$3::uuid
               AND purpose='seller_deposit_terms' AND verified_at IS NOT NULL
