@@ -44,13 +44,13 @@ The module deliberately uses injected ports. Before server or dedicated worker
 registration, implement and test all of the following:
 
 - A dedicated non-owner PostgreSQL worker login with narrowly granted access.
-- A worker-only target query that reads only enabled seller preferences and
-  cannot enumerate disabled sellers or cross tenant boundaries. The seller
-  consent table and UI/API are now implemented; the background query is not.
-- A worker-safe queue persistence adapter. The current
-  `createPostgresRinovyxRinaLeadQueue` requires an authenticated user principal
-  and `marketing.manage`; a background worker must not fabricate a user
-  principal or bypass RLS to reuse it.
+- A worker-only target query and worker-safe queue persistence adapter are now
+  implemented in Migration 164 and
+  `src/persistence/postgres-rinovyx-rina-worker-persistence.ts`. They use
+  exact-login RLS policies and SECURITY INVOKER functions; they do not reuse
+  the seller-authenticated queue adapter or fabricate a user principal.
+  They still require the dedicated login, narrow grants and negative RLS tests
+  on the actual staging database before activation.
 - A server-side connector registry that validates provider business-use approval,
   approval reference, expiry, supported discovery modes, per-provider result
   caps, credentials and provider-specific rate limits.
@@ -74,9 +74,11 @@ seller target rejection and safe scheduling bounds.
 
 Migration 164 adds two narrowly scoped worker routines:
 
-- `rinovyx_rina_worker_list_targets(limit)` returns only sellers with an
-  enabled preference and at least one active, non-archived, in-stock (or
-  untracked-stock) product. It returns bounded business context, category and
+- `rinovyx_rina_worker_list_targets(limit)` claims a bounded batch of sellers
+  with enabled preferences and at least one active, non-archived, in-stock (or
+  untracked-stock) product. It uses `FOR UPDATE SKIP LOCKED` and a durable
+  `last_discovery_at` rotation cursor, so repeated batches do not starve
+  sellers after the first page. It returns bounded business context, category and
   selected discovery modes; no customer/prospect contact PII is selected.
 - `rinovyx_rina_worker_ingest_prospects(tenant,user,signals)` rechecks seller
   opt-in at write time, validates bounded evidence and writes the lead plus
@@ -111,7 +113,9 @@ connected as a database owner. Do not grant `BYPASSRLS`, table ownership, or
 membership in an application-owner role:
 
 ```sql
-GRANT SELECT (tenant_id, user_id, enabled, discovery_modes)
+GRANT SELECT (tenant_id, user_id, enabled, discovery_modes, last_discovery_at, updated_at)
+  ON public.rinovyx_rina_prospect_preferences TO rinovyx_rina_worker;
+GRANT UPDATE (last_discovery_at)
   ON public.rinovyx_rina_prospect_preferences TO rinovyx_rina_worker;
 GRANT SELECT (id, name, business_description)
   ON public.tenants TO rinovyx_rina_worker;
