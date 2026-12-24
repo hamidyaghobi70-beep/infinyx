@@ -10,6 +10,7 @@
   if(!form||!input||!products||!shops||!status||!categories||!pagination)return;
   var timer=null,requestNumber=0,offset=0,limit=12,selectedCategory="",loading=false,activeController=null;
   var total=0,renderedStores=new Set(),paginationRetryRequired=false,marketplaceBaseDomain=null;
+  var storeReviewCache=new Map();
   var feedObserver=typeof IntersectionObserver==="function"?new IntersectionObserver(function(entries){
     if(entries.some(function(entry){return entry.isIntersecting;})&&!loading&&!paginationRetryRequired&&offset+limit<total){offset+=limit;load(true);}
   },{rootMargin:"900px 0px"}):null;
@@ -71,6 +72,24 @@
     pagination.replaceChildren();
     pagination.hidden=offset+limit>=total;
   }
+  function loadStoreReviewSummary(slug,target){
+    if(storeReviewCache.has(slug)){
+      target.textContent=storeReviewCache.get(slug);
+      return;
+    }
+    target.textContent="در حال دریافت امتیاز خریداران…";
+    fetch("/api/public/storefront/reviews/"+encodeURIComponent(slug),{headers:{accept:"application/json"},credentials:"omit"})
+      .then(function(response){if(!response.ok)throw new Error("reviews unavailable");return response.json();})
+      .then(function(data){
+        var aggregate=data&&data.aggregate;
+        var label=aggregate&&Number.isFinite(Number(aggregate.averageOverall))
+          ? "امتیاز خریداران: "+Number(aggregate.averageOverall).toLocaleString("fa-IR")+" از ۵ · "+Number(aggregate.reviewCount||0).toLocaleString("fa-IR")+" نظر"
+          : "امتیاز عمومی پس از ثبت حداقل ۵ نظر نمایش داده می‌شود";
+        storeReviewCache.set(slug,label);
+        target.textContent=label;
+      })
+      .catch(function(){target.textContent="امتیاز خریداران فعلاً در دسترس نیست";});
+  }
   function render(data,append){
     if(!append){
       products.replaceChildren();
@@ -100,6 +119,12 @@
       body.appendChild(node("h3","",item.name||"محصول"));
       if(typeof item.description==="string"&&item.description.trim())body.appendChild(node("p","product-description",item.description));
       body.appendChild(node("span","store","از فروشگاه "+(item.storeName||"فروشنده")));
+      if(validStore){
+        var reviewSummary=node("small","store-review-summary","در حال دریافت امتیاز خریداران…");
+        reviewSummary.setAttribute("aria-live","polite");
+        body.appendChild(reviewSummary);
+        loadStoreReviewSummary(item.storeSlug,reviewSummary);
+      }
       var line=node("div","price");
       line.appendChild(node("b","",price(item)));
       line.appendChild(node("small","","دیدن محصول"));
