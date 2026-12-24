@@ -93,6 +93,7 @@ describe("PostgreSQL Rina source registry worker adapter", () => {
     const reserved = await makeRegistry(client).reserveUsage({
       source: "instagram",
       tenantId: "tenant-1",
+      subjectId: "11111111-1111-4111-8111-111111111111",
       mode: "buyer_intent",
       requestId: "b5e1e3d2-8a3d-4c12-9a9d-9b0f3f4a1a21"
     });
@@ -107,8 +108,22 @@ describe("PostgreSQL Rina source registry worker adapter", () => {
     await expect(registry.reserveUsage({
       source: "instagram",
       tenantId: "tenant-1",
+      subjectId: "11111111-1111-4111-8111-111111111111",
       mode: "buyer_intent",
       requestId: "not-a-uuid"
+    })).rejects.toThrow(TypeError);
+    expect(client.calls).toHaveLength(0);
+  });
+
+  it("rejects an invalid seller scope before acquiring a worker connection", async () => {
+    const client = new FakeClient();
+    const registry = makeRegistry(client);
+    await expect(registry.reserveUsage({
+      source: "instagram",
+      tenantId: "tenant-1",
+      subjectId: "not-a-uuid",
+      mode: "buyer_intent",
+      requestId: "b5e1e3d2-8a3d-4c12-9a9d-9b0f3f4a1a21"
     })).rejects.toThrow(TypeError);
     expect(client.calls).toHaveLength(0);
   });
@@ -119,6 +134,7 @@ describe("PostgreSQL Rina source registry worker adapter", () => {
     await registry.recordOutcome({
       source: "web",
       tenantId: "tenant-1",
+      subjectId: "11111111-1111-4111-8111-111111111111",
       mode: "related_pages",
       requestId: "b5e1e3d2-8a3d-4c12-9a9d-9b0f3f4a1a21",
       outcome: "succeeded",
@@ -128,6 +144,7 @@ describe("PostgreSQL Rina source registry worker adapter", () => {
     await expect(registry.recordOutcome({
       source: "web",
       tenantId: "tenant-1",
+      subjectId: "11111111-1111-4111-8111-111111111111",
       mode: "related_pages",
       requestId: "b5e1e3d2-8a3d-4c12-9a9d-9b0f3f4a1a21",
       outcome: "failed",
