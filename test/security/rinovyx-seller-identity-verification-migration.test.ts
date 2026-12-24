@@ -15,6 +15,8 @@ describe("RINOVYX seller identity verification evidence migration 167", () => {
     const sql = sqlText();
     expect(sql).toContain("evidence_reference_digest varchar(64)");
     expect(sql).toContain("NOT rolbypassrls");
+    expect(sql).toContain("CREATE ROLE infinyx_seller_identity_executor");
+    expect(sql).toContain("CREATE ROLE infinyx_seller_terms_executor");
     expect(sql).toContain("rolbypassrls AND NOT rolcreatedb");
     expect(sql).toContain("CHECK (evidence_reference_digest ~ '^[a-f0-9]{64}$')");
     expect(sql).not.toContain("national_id_number");
@@ -50,6 +52,8 @@ describe("RINOVYX seller identity verification evidence migration 167", () => {
     expect(sql).toContain("CREATE FUNCTION public.rinovyx_accept_store_deposit_terms");
     expect(sql).toContain("NULLIF(current_setting('app.tenant_id',true),'') IS DISTINCT FROM p_tenant_id");
     expect(sql).toContain("ALTER FUNCTION public.rinovyx_accept_store_deposit_terms");
+    expect(sql).toContain("OWNER TO infinyx_seller_terms_executor");
+    expect(sql).toContain("OWNER TO infinyx_seller_identity_executor");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_accept_store_deposit_terms");
     expect(sql).toContain("GRANT INSERT (acceptance_id,tenant_id,accepted_by_user_id,contract_version");
     expect(sql).toContain("challenge.consumed_at=challenge.verified_at");
