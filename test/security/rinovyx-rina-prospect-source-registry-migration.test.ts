@@ -29,6 +29,8 @@ describe("RINOVYX Rina source registry and usage migration 163", () => {
     expect(sql).toContain("REVOKE ALL ON public.rinovyx_rina_prospect_sources FROM PUBLIC,infinyx_app");
     expect(sql).toContain("REVOKE ALL ON public.rinovyx_rina_prospect_usage_events FROM PUBLIC,infinyx_app");
     expect(sql).toContain("REVOKE ALL ON FUNCTION public.reserve_rinovyx_rina_prospect_source_usage");
+    expect(sql).toContain("LANGUAGE plpgsql SECURITY DEFINER");
+    expect(sql).toContain("SET search_path = pg_catalog, public");
     expect(sql).not.toMatch(/GRANT\s+[^;]+\s+TO\s+infinyx_app/iu);
   });
 
