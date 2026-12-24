@@ -22,6 +22,7 @@ const unavailablePool = {
 
 function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId, productDescription = "توضیحات معتبر و کافی برای معرفی محصول آزمایشی", reviewableLeadId?: string) {
   const statements: string[] = [];
+  let reviewableLeadPending = Boolean(reviewableLeadId);
   const agenticOperations = new Map<string, {
     reservationId: string; operationId: string; fingerprint: string; state: string;
     result?: unknown; usageQuantity?: string; usageUnit?: string;
@@ -178,7 +179,11 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
         };
       }
       if (sql.includes("UPDATE public.rinovyx_rina_leads")) {
-        return reviewableLeadId && values?.[4] === reviewableLeadId ? {
+        if (!reviewableLeadId || values?.[4] !== reviewableLeadId || !reviewableLeadPending) {
+          return { rows: [], rowCount: 0 };
+        }
+        reviewableLeadPending = false;
+        return {
           rows: [{
             lead_id: reviewableLeadId,
             source: "web",
@@ -188,7 +193,7 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             reasons: ["نشانه قصد خرید: looking_to_buy", "تطابق دسته محصول"]
           }],
           rowCount: 1
-        } : { rows: [], rowCount: 0 };
+        };
       }
       if (sql.includes("INSERT INTO security_audit_events")) {
         return {
@@ -336,6 +341,51 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(reviewUpdate).toContain("review_state = 'pending'");
     expect(crmInsert).toContain("record_type, name, email, phone, source, notes");
     expect(eventInsert).toContain("event_type");
+    expect(statements.indexOf("BEGIN")).toBeLessThan(statements.indexOf(reviewUpdate));
+    expect(statements.indexOf(reviewUpdate)).toBeLessThan(statements.indexOf(crmInsert));
+    expect(statements.indexOf(crmInsert)).toBeLessThan(statements.indexOf(eventInsert));
+    expect(statements.at(-1)).toBe("COMMIT");
+  });
+
+  it("rejects a prospect without creating a CRM customer", async () => {
+    const leadId = "00000000-0000-4000-8000-000000000098";
+    const { pool, statements } = createMarketingPool("manager", tenantId, undefined, leadId);
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/leads/" + leadId + "/review")
+      .query({ tenantId }).send({ decision: "rejected" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ reviewed: true, crmCustomerId: null });
+    expect(statements.some(sql => sql.includes("UPDATE public.rinovyx_rina_leads"))).toBe(true);
+    expect(statements.some(sql => sql.includes("INSERT INTO public.customers"))).toBe(false);
+    expect(statements.some(sql => sql.includes("INSERT INTO public.rinovyx_rina_lead_events"))).toBe(true);
+    expect(statements.at(-1)).toBe("COMMIT");
+  });
+
+  it("does not allow a second review to create another CRM customer", async () => {
+    const leadId = "00000000-0000-4000-8000-000000000097";
+    const { pool, statements } = createMarketingPool("manager", tenantId, undefined, leadId);
+    const app = await createApp(pool);
+    const first = await request(app).post("/marketing/agent/leads/" + leadId + "/review")
+      .query({ tenantId }).send({ decision: "approved" });
+    const second = await request(app).post("/marketing/agent/leads/" + leadId + "/review")
+      .query({ tenantId }).send({ decision: "approved" });
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(404);
+    expect(statements.filter(sql => sql.includes("INSERT INTO public.customers"))).toHaveLength(1);
+  });
+
+  it("denies CRM approval to a viewer before updating the seller lead", async () => {
+    const leadId = "00000000-0000-4000-8000-000000000096";
+    const { pool, statements } = createMarketingPool("viewer", tenantId, undefined, leadId);
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/leads/" + leadId + "/review")
+      .query({ tenantId }).send({ decision: "approved" });
+
+    expect(response.status).toBe(404);
+    expect(statements.some(sql => sql.includes("UPDATE public.rinovyx_rina_leads"))).toBe(false);
+    expect(statements.some(sql => sql.includes("INSERT INTO public.customers"))).toBe(false);
   });
 
   it("validates seller lead queue limits and review payloads", async () => {
