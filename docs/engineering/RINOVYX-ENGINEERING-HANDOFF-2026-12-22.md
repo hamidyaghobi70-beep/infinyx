@@ -776,3 +776,14 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
   - Core Engine v1 `51621179843`: run ثبت شده، job list هنوز ظاهر نشده است.
 - این commit بعد از اصلاح fixture مربوط به `sellerUserId` آمده است؛ بنابراین نتیجه PostgreSQL RLS مربوط به head قبلی را نمی‌توان نتیجه head جاری دانست. گیت RLS باید روی همین SHA با موفقیت تمام شود.
 - PR #365 و #367 همچنان باز و Draft هستند؛ هیچ merge، deployment یا migration روی Neon انجام نشده است.
+
+
+## 31) یکپارچه‌سازی پنل نظرها و انتقال capabilityهای workspace — 2026-12-24
+
+- بازبینی DOM نشان داد پنل نظر فروشنده دو بار ساخته می‌شد: یک نسخه در `public/index.html` و نسخه کامل‌تر در `public/rinovyx-seller-navigation.js`. نسخه static تکراری حذف شد و پنل کامل navigation به‌عنوان تنها منبع UI باقی ماند؛ endpoint و قابلیت پاسخ یک‌باره فروشنده حذف نشده‌اند.
+- پنل پویا قبل از بارگذاری review، `canReadOrders` را بررسی می‌کند؛ ثبت پاسخ فقط با `canUpdateOrders` نمایش داده می‌شود. داده‌های review با `textContent` ساخته می‌شوند و شناسه/اطلاعات هویتی خریدار در کارت نمایش داده نمی‌شود.
+- بررسی کشف کرد helper مربوط به navigation capabilityها را از dataset گزینه workspace می‌خواند، اما صفحه فقط برخی capabilityها را منتقل می‌کرد. commit `2bdca0e4633abb357e364c52cb413f17512be3e3` انتقال `canReadOrders` و `canUpdateOrders` را به optionهای workspace اضافه کرد.
+- تست `test/api/rinovyx-seller-panel-assets.test.ts` برای اثبات انتقال هر دو capability به‌روزرسانی شد؛ commit آن `810544376b7a3badf4fe2780d46654b0c6a8ead7` است.
+- Head دقیق PR #365 در آخرین بررسی: `810544376b7a3badf4fe2780d46654b0c6a8ead7`. هنگام snapshot، runهای workflow برای این SHA هنوز در GitHub ظاهر نشده بودند؛ هیچ نتیجه CI قبلی به این SHA تعمیم داده نمی‌شود.
+- در SHA پیشین `6af7322ded4bc02d30a3a0b012237c5cf0c2fa38`، CI و Browser E2E اجرا شده بودند اما به‌دلیل commit جدیدتر لغو شدند؛ authenticated-principal security موفق بود. وضعیت آن runها برای head فعلی معیار پذیرش نیست.
+- PR #365 و #367 همچنان باز و Draft هستند؛ هیچ merge، deployment یا migration روی Neon انجام نشده است.
