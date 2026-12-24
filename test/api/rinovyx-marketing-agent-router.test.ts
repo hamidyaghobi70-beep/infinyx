@@ -20,7 +20,7 @@ const unavailablePool = {
   query: async () => { throw new Error("Database is intentionally unavailable in this boundary test."); }
 };
 
-function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId, productDescription = "توضیحات معتبر و کافی برای معرفی محصول آزمایشی") {
+function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId, productDescription = "توضیحات معتبر و کافی برای معرفی محصول آزمایشی", reviewableLeadId?: string) {
   const statements: string[] = [];
   const agenticOperations = new Map<string, {
     reservationId: string; operationId: string; fingerprint: string; state: string;
@@ -177,6 +177,19 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
           rowCount: 2
         };
       }
+      if (sql.includes("UPDATE public.rinovyx_rina_leads")) {
+        return reviewableLeadId && values?.[4] === reviewableLeadId ? {
+          rows: [{
+            lead_id: reviewableLeadId,
+            source: "web",
+            public_url: "https://example.test/public/buying-request",
+            intent: "looking_to_buy",
+            category_match: "exact",
+            reasons: ["نشانه قصد خرید: looking_to_buy", "تطابق دسته محصول"]
+          }],
+          rowCount: 1
+        } : { rows: [], rowCount: 0 };
+      }
       if (sql.includes("INSERT INTO security_audit_events")) {
         return {
           rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }],
@@ -305,6 +318,24 @@ describe("RINOVYX marketing agent API boundary", () => {
     const review = await request(app).post("/marketing/agent/leads/" + randomUUID() + "/review")
       .query({ tenantId }).send({ decision: "approved" });
     expect(review.status).toBe(404);
+  });
+
+  it("creates a CRM lead only after the seller explicitly approves a discovered prospect", async () => {
+    const leadId = "00000000-0000-4000-8000-000000000099";
+    const { pool, statements } = createMarketingPool("manager", tenantId, undefined, leadId);
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/leads/" + leadId + "/review")
+      .query({ tenantId }).send({ decision: "approved" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ reviewed: true });
+    expect(response.body.crmCustomerId).toMatch(/^[0-9a-f-]{36}$/u);
+    const reviewUpdate = statements.find(sql => sql.includes("UPDATE public.rinovyx_rina_leads")) ?? "";
+    const crmInsert = statements.find(sql => sql.includes("INSERT INTO public.customers")) ?? "";
+    const eventInsert = statements.find(sql => sql.includes("INSERT INTO public.rinovyx_rina_lead_events")) ?? "";
+    expect(reviewUpdate).toContain("review_state = 'pending'");
+    expect(crmInsert).toContain("record_type, name, email, phone, source, notes");
+    expect(eventInsert).toContain("review_approved");
   });
 
   it("validates seller lead queue limits and review payloads", async () => {
