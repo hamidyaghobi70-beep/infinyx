@@ -341,7 +341,7 @@ export function createRinovyxBuyerWalletRouter(pool: Pool): Router {
             !/^[1-9][0-9]{0,14}$/u.test(declaration.amountMinorUnits) ||
             declaration.currencyCode !== undefined && declaration.currencyCode !== "IRR" ||
             declaration.status !== "pending" && declaration.status !== "verified" && declaration.status !== "rejected" ||
-            declaration.kind === "declared" && (!Number.isSafeInteger(declaration.attemptNumber) || Number(declaration.attemptNumber) < 1)) {
+            declaration.kind === "declared" && (typeof declaration.attemptNumber !== "number" || !Number.isSafeInteger(declaration.attemptNumber) || declaration.attemptNumber < 1)) {
           throw new Error("Malformed persisted fee cash declaration");
         }
       }
