@@ -933,28 +933,28 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 
 - Migration 172: حساب کیف پول خریدار، دفترکل append-only، reservation/event foundations، RLS و API احراز هویت‌شده برای خواندن موجودی و تاریخچه.
 - Migration 173: نگاشت immutable مالکیت سفارش مهمان به buyer account، فقط با hash توکن تأیید تحویل همان سفارش؛ نقش اختصاصی کم‌اختیار برای قفل ردیف‌های order/confirmation.
-- Migration 173: حساب‌های سراسری کیف پول و journal batch/line مستقل از tenant فروشنده، کنترل تراز بدهکار/بستانکار در پایان تراکنش، primitive داخلی idempotent برای posting و الزام یک journal_batch_id منطبق برای هر ledger entry.
+- Migration 173: حساب‌های سراسری کیف پول و journal batch/line مستقل از tenant فروشنده، journal دقیقاً دوخطی و متوازن، primitive داخلی idempotent برای posting، الزام journal_batch_id یک‌به‌یک و تطبیق source event با هر ledger entry؛ ثبت journal بدون ledger متناظر در پایان تراکنش رد می‌شود.
 - API: `GET /api/buyer/wallet`، `GET /api/buyer/wallet/entries` و `POST /api/buyer/orders/:orderId/claim`. توکن خام فقط در درخواست استفاده می‌شود؛ hash آن در DB مقایسه می‌شود.
 - UI: صفحه فارسی `/buyer/wallet` و اسکریپت same-origin، دریافت session/CSRF از BFF، نمایش موجودی و سوابق، و فرم اتصال سفارش مهمان. لینک صفحه در navigation بازارچه اضافه شده است.
 - نقش برنامه نمی‌تواند مستقیماً جدول‌های دفترکل/ژورنال یا تابع posting داخلی را بخواند/تغییر دهد. تابع claim فقط با principal احراز هویت‌شده و credential سفارش قابل اجراست.
 
 ### 34.2 شواهد آزمون روی commit کد
 
-- PostgreSQL Historical Migration Upgrade: موفق؛ مسیر ارتقا از snapshot تاریخی ۳۶ مهاجرتی تا مجموعه فعلی و اجرای دوم بدون تغییر ledger مهاجرت.
+- PostgreSQL Historical Migration Upgrade: موفق؛ ۱۶۹ فایل migration از نظر نام‌گذاری/ساختار بررسی شدند و ارتقای تاریخی تا migration 173 و اجرای دوم بدون تغییر ledger مهاجرت پذیرفته شد.
 - PostgreSQL RLS Integration: موفق؛ ۱۵۸ آزمون از ۱۵۸ آزمون.
 - در مجموعه PostgreSQL، سه آزمون جدید کیف پول نیز موفق شدند: claim یک‌باره سفارش، جلوگیری از claim مجدد توسط حساب دوم، ثبت ژورنال متوازن و رد ledger entry با journal link نامنطبق، و کنترل privilegeهای application role.
-- Full unit/API suite در Node 22: ۲۰۴۵ موفق، ۱۶۰ skipped؛ ۲۶۴ فایل تست موفق و ۲۱ فایل skipped.
-- Type check، build و migration-source validation روی Ubuntu 24 و Windows 22/24: موفق.
-- RINOVYX Browser E2E و WebKit run: موفق.
+- Full unit/API suite در Node 22: ۲٬۰۴۶ موفق، ۱۶۰ skipped؛ ۲۶۴ فایل تست موفق و ۲۱ فایل skipped.
+- Type check، build و migration-source validation روی Ubuntu 24 و Windows 24: موفق؛ Full unit/API روی Ubuntu 22 نیز موفق.
+- RINOVYX RTL Browser E2E و WebKit E2E: هر دو موفق؛ صفحه کیف پول و اتصال امن سفارش مهمان در Chromium و WebKit اجرا شدند.
 - Authenticated principal security tests: موفق.
-- macOS Node 24 و Core Engine macOS در snapshot ثبت این handoff هنوز queued بودند؛ بنابراین کل CI matrix را نباید سبز/کامل اعلام کرد.
+- Core Engine v1: هر سه job موفق. Authenticated principal security tests، Dependency Security Audit و Keycloak OIDC/PostgreSQL BFF نیز موفق. در آخرین snapshot، Windows Node 22 هنوز در حال اجرا و macOS Node 24 در CI اصلی queued بود؛ بنابراین کل CI matrix هنوز کامل/سبز اعلام نمی‌شود.
 
 ### 34.3 محدودیت اجرایی و گیت‌های باقی‌مانده
 
 این مرحله هنوز کیف پول کامل و فعال مالی نیست:
 - هیچ تابع عمومی برای اعطای اعتبار یا مصرف اعتبار از مسیر UI/API فعال نشده است.
 - approval/remedy election خریدار، اتصال پرونده اعتراض به eligibility و جلوگیری متقابل از cash refund و wallet credit هنوز باید تکمیل شود.
-- اتصال نهایی credit redemption به منطق فعلی fee/commission settlement و تطبیق حسابداری باید با مدل مالی مصوب هم‌راستا و با تست دوبل‌حسابداری اثبات شود.
+- اتصال نهایی credit redemption به منطق فعلی fee/commission settlement و تطبیق حسابداری باید با مدل مالی مصوب هم‌راستا و با تست دوبل‌حسابداری اثبات شود. مسیر legacy فعلی هنوز کارمزد ۷٪ را تا تأیید تحویل به‌صورت بدهی نگه می‌دارد؛ مدل جدید درآمد کارمزد را هنگام دریافت شناسایی می‌کند. تا رفع این تعارض، هیچ grant/redemption فعال نمی‌شود.
 - reservation capture/release باید به checkout واقعی، quote معتبر سفارش و idempotent recovery متصل شود.
 - UI فعلی read-only برای موجودی/تاریخچه است؛ checkout هنوز اعتبار را مصرف نمی‌کند.
 - بررسی حقوقی/حسابداری، تست رقابت هم‌زمان در checkout، مرور امنیت مستقل و exact-head CI matrix کامل باقی است.
