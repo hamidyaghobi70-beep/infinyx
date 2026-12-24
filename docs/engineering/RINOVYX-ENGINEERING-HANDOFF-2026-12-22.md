@@ -762,3 +762,17 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
   - Authenticated principal security: `51621074833`، در حال اجرا.
 - هیچ‌یک از اصلاحات به‌عنوان موفقیت CI گزارش نمی‌شود تا نتایج exact-head کامل شوند. خطای قبلی PostgreSQL RLS در حال حاضر یک شکست test-fixture/assertion است که اصلاح آن در commit جدید ثبت شده؛ باید با اجرای واقعی دوباره اثبات شود.
 - PR #365 و #367 همچنان باز و Draft هستند. هیچ merge، deployment یا اجرای migration روی Neon انجام نشده است.
+
+
+## 30) پاک‌سازی داده‌های نظر فروشنده هنگام تعویض نشست/فروشگاه — 2026-12-24
+
+- روی شاخه کد، commit `78358bac270bcf5a28372d54c0c75c5693e5953a` مسیر `clearDashboard()` را تکمیل کرد تا آرایه `sellerReviews`، وضعیت unavailable، فهرست DOM و پیام وضعیت review نیز همراه سایر داده‌های داشبورد پاک شوند.
+- بازبینی مسیرهای `loadDashboard`، تغییر tenant، `signedOut` و `loadWorkspaces` نشان داد همه آن‌ها `clearDashboard()` را فراخوانی می‌کنند؛ همچنین `loadMvpData` نتیجه async را فقط در صورت تطابق generation و tenant جاری اعمال می‌کند. این دو لایه مانع باقی‌ماندن یا اعمال دیرهنگام داده نظر فروشگاه قبلی در نشست/فروشگاه جدید می‌شوند.
+- Head دقیق PR #365 در آخرین بررسی: `78358bac270bcf5a28372d54c0c75c5693e5953a`.
+- Exact-head status:
+  - Authenticated principal security `51621179815`: completed/success.
+  - CI `51621179755`: در حال اجرا؛ PostgreSQL RLS، migration upgrade، Keycloak/BFF، Dependency Audit و ماتریس Node در حال اجرا؛ macOS Node 24 در صف.
+  - Browser E2E `51621179744`: Chromium/RTL و WebKit در صف.
+  - Core Engine v1 `51621179843`: run ثبت شده، job list هنوز ظاهر نشده است.
+- این commit بعد از اصلاح fixture مربوط به `sellerUserId` آمده است؛ بنابراین نتیجه PostgreSQL RLS مربوط به head قبلی را نمی‌توان نتیجه head جاری دانست. گیت RLS باید روی همین SHA با موفقیت تمام شود.
+- PR #365 و #367 همچنان باز و Draft هستند؛ هیچ merge، deployment یا migration روی Neon انجام نشده است.
