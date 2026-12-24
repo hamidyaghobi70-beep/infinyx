@@ -16,6 +16,45 @@ export function createPlatformReviewModerationRouter(pool: Pool): Router {
     res.set("X-Content-Type-Options", "nosniff");
     next();
   });
+  router.get("/customer-reviews", (req: Request, res: Response): void => {
+    const principal = getAuthenticatedPrincipal(req);
+    if (!principal) { res.status(401).json({ error: "unauthorized" }); return; }
+    const rawLimit = req.query.limit;
+    let limit = 50;
+    if (rawLimit !== undefined) {
+      if (typeof rawLimit !== "string" || !/^(?:[1-9]|[1-9][0-9]|100)$/u.test(rawLimit)) {
+        res.status(400).json({ error: "invalid_review_queue_limit" }); return;
+      }
+      limit = Number(rawLimit);
+    }
+    void (async () => {
+      const client = await pool.connect();
+      let open = false;
+      try {
+        await client.query("BEGIN"); open = true;
+        await client.query("SELECT set_config('app.tenant_id','',true)");
+        await client.query("SELECT set_config('app.user_id',$1,true)", [principal.userId]);
+        const permission = await authorizePlatformPermission(client, principal, "platform.customer.review.moderate");
+        if (!permission.allowed) {
+          await client.query("ROLLBACK"); open = false;
+          res.status(404).json({ error: "platform_resource_not_found" });
+          return;
+        }
+        const result = await client.query(
+          "SELECT public.platform_list_order_reviews($1::uuid,$2::integer,$3::uuid) AS result",
+          [principal.userId, limit, randomUUID()]
+        );
+        await client.query("COMMIT"); open = false;
+        res.status(200).json(result.rows[0]?.result ?? { reviews: [] });
+      } catch {
+        if (open) { try { await client.query("ROLLBACK"); open = false; } catch { /* discard uncertain transaction */ } }
+        if (!res.headersSent) res.status(503).json({ error: "platform_review_queue_unavailable" });
+      } finally {
+        client.release(open ? new Error("Uncertain review queue transaction") : undefined);
+      }
+    })();
+  });
+
   router.post("/customer-reviews/:reviewId/moderate", (req: Request, res: Response): void => {
     const principal = getAuthenticatedPrincipal(req);
     if (!principal) { res.status(401).json({ error: "unauthorized" }); return; }
