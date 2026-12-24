@@ -513,7 +513,7 @@ exports.up = pgm => pgm.sql(`
     END IF;
     SELECT tenant_id, order_id INTO token_row
       FROM public.rinovyx_public_order_receipt_confirmations
-     WHERE token_hash = requested_token_hash AND expires_at > clock_timestamp();
+     WHERE token_hash = requested_token_hash AND expires_at > clock_timestamp() AND confirmed_at IS NOT NULL;
     IF NOT FOUND OR NOT EXISTS (
       SELECT 1 FROM public.rinovyx_order_reviews review
        WHERE review.tenant_id = token_row.tenant_id
