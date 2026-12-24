@@ -929,7 +929,7 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 
 شاخه: `integration/rinovyx-v1-staged-finance-20261222`
 
-آخرین commit بررسی‌شده در این ثبت: `118460145930ccee2025c228d8da4c261da950c3`
+آخرین commit بررسی‌شده در این ثبت: `dcc0b80c77ddb1f3ee7b47de8587cff8a9c734c1`
 
 - Migration 172: حساب کیف پول خریدار، دفترکل append-only، reservation/event foundations، RLS و API احراز هویت‌شده برای خواندن موجودی و تاریخچه.
 - Migration 173: نگاشت immutable مالکیت سفارش مهمان به buyer account، فقط با hash توکن تأیید تحویل همان سفارش؛ نقش اختصاصی کم‌اختیار برای قفل ردیف‌های order/confirmation.
