@@ -4,7 +4,13 @@ import { describe, expect, it } from "vitest";
 const require = createRequire(import.meta.url);
 const migrationModule = require("../../migrations/165_rinovyx_rina_worker_retry_circuit_breaker.cjs");
 
-function migrationSql(): string {\n  const statements: string[] = [];\n  migrationModule.up({ sql: (statement: string) => statements.push(statement) });\n  return statements.join("\\n");\n}\n\nconst migration = migrationSql();
+function migrationSql(): string {
+  const statements: string[] = [];
+  migrationModule.up({ sql: (statement: string) => statements.push(statement) });
+  return statements.join("\n");
+}
+
+const migration = migrationSql();
 
 describe("Rina worker durable retry and circuit-breaker migration", () => {
   it("persists only bounded retry metadata per source and tenant", () => {
@@ -52,7 +58,7 @@ describe("Rina worker durable retry and circuit-breaker migration", () => {
   it("supports rollback without touching prior quota tables", () => {
     const statements: string[] = [];
     migrationModule.down({ sql: (statement: string) => statements.push(statement) });
-    const sql = statements.join("\\n");
+    const sql = statements.join("\n");
     expect(sql).toContain("DROP FUNCTION public.record_rinovyx_rina_prospect_source_result_with_retry");
     expect(sql).toContain("DROP FUNCTION public.reserve_rinovyx_rina_prospect_source_usage_with_retry");
     expect(sql).toContain("DROP TABLE public.rinovyx_rina_prospect_source_retry_state");
