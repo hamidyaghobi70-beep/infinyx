@@ -360,9 +360,9 @@ export function createPlatformFinanceRouter(
     const caseId = typeof body.caseId === "string" ? body.caseId : "";
     const reason = typeof body.approvalReason === "string" ? body.approvalReason.trim() : "";
     const idempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey : "";
-    if (!tenantId || tenantId.length > 128 || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(tenantId) ||
+    if (!tenantId || tenantId.length > 128 || /[\u0000-\u001f\u007f-\u009f]/u.test(tenantId) ||
         !UUID.test(orderId) || !UUID.test(caseId) ||
-        reason.length < 8 || reason.length > 500 || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(reason) ||
+        reason.length < 8 || reason.length > 500 || /[\u0000-\u001f\u007f-\u009f]/u.test(reason) ||
         !/^[A-Za-z0-9._:-]{32,128}$/u.test(idempotencyKey)) {
       response.status(400).json({ error: "invalid_buyer_wallet_credit_approval" });
       return;
