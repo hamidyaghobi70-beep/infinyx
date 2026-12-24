@@ -8,10 +8,11 @@ This implementation adds authenticated seller API support and a seller-panel upl
 
 - `POST /api/store/products/:productId/image?tenantId=...`
   - Requires the authenticated seller session, CSRF boundary, verified active tenant membership, and `product.update`.
-  - Accepts raw request bodies only for `image/jpeg`, `image/png`, or `image/webp`.
+  - Accepts raw request bodies only for `image/png`. JPEG and WebP remain readable only for legacy private assets and are not accepted for new uploads.
   - Request body is capped at 5 MiB. The server rejects unsupported content encodings and returns 413 for oversized requests.
-  - The server checks file signatures, enforces a 40-megapixel dimension ceiling, validates PNG chunk checksums and basic WebP/JPEG structure; it does not yet fully decode and re-encode images. Do not treat these checks as a complete malware or polyglot defense.
-  - Upload is unconditionally disabled in application code until a trusted decoder/re-encoder and metadata-removal pipeline is implemented. Setting an environment attestation flag cannot enable it.
+  - The upload pipeline decodes only 8-bit, non-interlaced grayscale, grayscale+alpha, RGB, or RGBA PNGs. It rejects palette images, APNG, unknown critical chunks, invalid CRCs, malformed scanline filters, trailing bytes, decoded planes above 8 megapixels, and decompressed pixel data above 40 MiB.
+  - PNG filters are reconstructed into pixel bytes and a new PNG is encoded from the decoded pixels. The output contains only `IHDR`, `IDAT`, and `IEND`; ancillary text, time, profile, and other metadata chunks are not copied.
+  - The normalizer is implemented in application code and cannot be bypassed by an environment flag. The API still fails closed when private object storage is not configured and attested.
   - The browser never receives an upload URL. The server performs the short-lived signed PUT, then verifies object size and content type using a signed HEAD request.
   - Only after storage verification does the server commit tenant-bound metadata and a SHA-256 digest under forced PostgreSQL RLS.
   - Uploaded objects are written with private no-store cache metadata. Replacing an image commits the new object reference before attempting best-effort deletion of the previous private object.
@@ -21,7 +22,7 @@ This implementation adds authenticated seller API support and a seller-panel upl
 
 ## Seller panel
 
-- The product list offers JPEG/PNG/WebP upload with a 5 MiB client-side guard; the server remains authoritative for MIME signature, size, and image-structure validation.
+- The product list offers PNG-only upload with a 5 MiB client-side guard; the server remains authoritative for content signature, CRC, supported color type, scanline decoding, decoded pixel count, re-encoding, and metadata removal.
 - Uploads use the authenticated same-origin API with the session CSRF token. The browser never receives a signed object-storage URL.
 - The product list previews images through the authenticated same-origin read endpoint. Missing images and unavailable storage fail closed and do not expose object keys or provider URLs.
 - Seller UI tests cover the accepted MIME types, size guard, CSRF header, private preview route, and explicit unavailable-storage messaging.
@@ -54,7 +55,7 @@ Migration 092 creates `rinovyx_private_product_images` with:
 
 ## Release gates still outstanding
 
-1. Add a trusted image decoder/re-encoder and test malformed, oversized-dimension, and polyglot samples before broad activation.
+1. Complete independent security/privacy review of the constrained PNG decoder and its malformed, oversized-dimension, animation, and polyglot rejection tests before broad activation.
 2. Run provider-backed private staging tests against the actual bucket, including PUT/HEAD/GET/DELETE, metadata consistency, timeout, retry, and cleanup behavior.
 3. Independently inspect the bucket policy and verify anonymous access is denied.
 4. Add durable orphan-object reconciliation/lifecycle cleanup; current replacement and failure cleanup is best-effort.
