@@ -451,6 +451,12 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           <p class="form-status" id="order-shipping-status" role="status"></p>
           <button class="action-button" type="button" id="order-shipping-close">بستن اطلاعات تحویل</button>
         </article>
+        <article class="panel" id="seller-review-panel" style="margin-top:14px">
+          <div class="section-head"><h3>نظرها و امتیاز خریداران</h3><button class="retry-button" id="seller-reviews-refresh" type="button">به‌روزرسانی</button></div>
+          <div class="panel-sub">نظر فقط پس از تأیید صریح دریافت کالا توسط خریدار ثبت می‌شود. پاسخ فروشنده یک‌بار و بدون امکان ویرایش ثبت می‌شود.</div>
+          <div class="mvp-list" id="seller-review-list"><div class="empty"><strong>در انتظار انتخاب فروشگاه</strong><span>نظرهای ثبت‌شده برای فروشگاه انتخابی اینجا نمایش داده می‌شوند.</span></div></div>
+          <p class="form-status" id="seller-review-status" role="status"></p>
+        </article>
       </section>
       <section id="commission-workflow" aria-labelledby="commission-workflow-title">
         <div class="section-head"><h2 id="commission-workflow-title">سهم ۷٪ رینوویکس</h2><span>سهم ثابت رینوویکس: ۷٪</span></div>
@@ -785,6 +791,69 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       ["product-status","customer-status","followup-status","order-status"].forEach(id=>setFormStatus(id,"بارگذاری داده‌های عملیاتی انجام نشد؛ دسترسی و اتصال را بررسی کنید.","error"));
     }
   }
+  async function loadSellerReviews(tenantId,generation=requestGeneration) {
+    const list=$("seller-review-list");
+    const refresh=$("seller-reviews-refresh");
+    if(!list||!tenantId)return;
+    if(!hasSelectedCapability("canReadOrders")){
+      showEmpty(list,"مجوز مشاهده نظرها در دسترس نیست","برای دیدن نظرهای فروشگاه، دسترسی گزارش سفارش‌ها لازم است.");
+      return;
+    }
+    refresh.disabled=true;
+    list.textContent="";
+    try{
+      const result=await api("/store/reviews?tenantId="+encodeURIComponent(tenantId));
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
+      const reviews=Array.isArray(result.reviews)?result.reviews:[];
+      if(!reviews.length){
+        showEmpty(list,"هنوز نظری ثبت نشده است","پس از تأیید صریح دریافت کالا توسط خریدار، امکان ثبت نظر فراهم می‌شود.");
+        setFormStatus("seller-review-status","نظرهای فروشگاه دریافت شد.","success");
+        return;
+      }
+      reviews.forEach(review=>{
+        const row=document.createElement("article");row.className="mvp-row";
+        const main=document.createElement("div");main.className="mvp-row-main";
+        const heading=document.createElement("b");heading.textContent="خریدار تأییدشده · "+new Date(review.submittedAt).toLocaleString("fa-IR");
+        const ratings=document.createElement("span");
+        const values=review.ratings||{};
+        ratings.textContent=["کیفیت "+values.productQuality+"/۵","تطابق توضیحات "+values.descriptionAccuracy+"/۵","ارتباط "+values.sellerCommunication+"/۵","تجربه تحویل "+values.deliveryExperience+"/۵"].join(" · ");
+        const body=document.createElement("p");body.textContent=typeof review.reviewText==="string"?review.reviewText:"بدون متن";
+        main.append(heading,ratings,body);
+        if(typeof review.sellerResponse==="string"){
+          const response=document.createElement("p");response.textContent="پاسخ فروشگاه: "+review.sellerResponse;main.append(response);
+        }else{
+          const form=document.createElement("form");form.className="mvp-form";
+          const label=document.createElement("label");label.textContent="پاسخ فروشگاه";
+          const input=document.createElement("textarea");input.maxLength=1200;input.required=true;input.placeholder="پاسخ محترمانه و مرتبط بنویس…";
+          const submit=document.createElement("button");submit.type="submit";submit.className="action-button";submit.textContent="ثبت پاسخ یک‌باره";
+          const statusLine=document.createElement("p");statusLine.className="form-status";statusLine.setAttribute("role","status");
+          label.append(input);form.append(label,submit,statusLine);
+          form.addEventListener("submit",async event=>{
+            event.preventDefault();submit.disabled=true;
+            try{
+              await api("/store/reviews/"+encodeURIComponent(review.reviewId)+"/respond?tenantId="+encodeURIComponent(tenantId),"POST",{
+                responseText:input.value,idempotencyKey:"seller-review:"+crypto.randomUUID()
+              });
+              await loadSellerReviews(tenantId,generation);
+            }catch{
+              submit.disabled=false;statusLine.textContent="پاسخ ثبت نشد؛ اتصال و مجوز فروشگاه را بررسی کن.";
+            }
+          });
+          main.append(form);
+        }
+        row.append(main);list.append(row);
+      });
+      setFormStatus("seller-review-status","نظرهای خریداران بارگذاری شد.","success");
+    }catch{
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
+      showEmpty(list,"نظرها در دسترس نیستند","اتصال یا مجوز مشاهده سفارش‌ها را بررسی کن.");
+      setFormStatus("seller-review-status","دریافت نظرها انجام نشد.","error");
+    }finally{
+      if(generation===requestGeneration&&selectedTenantId===tenantId)refresh.disabled=false;
+    }
+  }
+  $("seller-reviews-refresh").addEventListener("click",()=>loadSellerReviews(selectedTenantId,requestGeneration));
+
   async function loadOrderCases(orderId) {
     const tenantId=selectedTenantId;
     const generation=requestGeneration;
@@ -2088,6 +2157,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       storeCurrencyCode = data.store.currencyCode; storeTimezone = data.store.timezone;
       await loadMvpData(tenantId, generation);
       if (generation !== requestGeneration) return;
+      void loadSellerReviews(tenantId,generation);
       void loadGrowthLinks(tenantId,generation);
       void loadGrowthReferrals(tenantId,generation);
       void loadGrowthAttribution(tenantId,generation);
