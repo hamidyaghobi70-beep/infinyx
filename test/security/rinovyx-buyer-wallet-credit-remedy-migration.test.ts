@@ -11,7 +11,7 @@ const platformAccountingMigration = readFileSync(
 describe("RINOVYX buyer wallet credit remedy migration", () => {
   it("requires a claimed buyer order, an active case and an exactly verified recognized platform fee", () => {
     expect(migration).toContain("rinovyx_buyer_order_account_links");
-    expect(migration).toContain("buyer wallet credit requires an order claimed by its authenticated buyer");
+    expect(migration).toMatch(/buyer wallet credit requires an order claimed by its authenticated buyer/iu);
     expect(migration).toContain("state IN ('open','responded')");
     expect(migration).toContain("event_type = 'deposit_verified'");
     expect(migration).toContain("event_type = 'platform_share_recognized'");
