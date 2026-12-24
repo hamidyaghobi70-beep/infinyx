@@ -1061,6 +1061,32 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       return result.rows[0]!.result;
     });
     expect(retryVerified).toMatchObject({ kind: "verified", checkoutState: "cash_fee_verified" });
+    const cashOnlyCapture = await withBuyerContext(async client => {
+      const result = await client.query<{ capture: Record<string, unknown> }>(
+        "SELECT public.rinovyx_capture_buyer_fee_checkout($1::uuid) AS capture",
+        [retryCheckoutId]
+      );
+      return result.rows[0]!.capture;
+    });
+    expect(cashOnlyCapture).toMatchObject({
+      kind: "completed",
+      grossFeeMinorUnits: "7000",
+      walletCreditMinorUnits: "0",
+      cashRemainderMinorUnits: "7000"
+    });
+    const cashOnlyWalletRedemptions = await admin.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+         FROM public.rinovyx_buyer_wallet_ledger_entries
+        WHERE source_reference=$1 AND source_type='wallet_redemption'`,
+      [`fee-checkout:${retryCheckoutId}`]
+    );
+    expect(cashOnlyWalletRedemptions.rows[0]?.count).toBe("0");
+    const cashOnlyJournal = await admin.query<{ amount_minor_units: string }>(
+      "SELECT amount_minor_units::text FROM public.rinovyx_platform_fee_cash_journal_batches WHERE checkout_id=$1::uuid",
+      [retryCheckoutId]
+    );
+    expect(cashOnlyJournal.rows[0]?.amount_minor_units).toBe("7000");
+
     const attemptHistory = await admin.query<{ attempt_number: number; status: string }>(
       `SELECT attempt_number,status
          FROM public.rinovyx_buyer_fee_cash_declarations
@@ -1083,6 +1109,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
          has_function_privilege('infinyx_app','public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text)','EXECUTE') AS app_can_declare_cash,
          has_function_privilege('infinyx_app','public.platform_review_buyer_fee_cash_declaration(uuid,text,text)','EXECUTE') AS app_can_review_cash,
          has_table_privilege('infinyx_app','public.rinovyx_buyer_fee_cash_declarations','SELECT') AS app_can_read_cash_table,
+         has_function_privilege('infinyx_app','public.rinovyx_capture_buyer_fee_checkout(uuid)','EXECUTE') AS app_can_capture_checkout,
          has_function_privilege('infinyx_rinovyx_fee_checkout_executor','public.rinovyx_create_buyer_fee_checkout(uuid,bigint,bytea,text)','EXECUTE') AS executor_can_create,
          has_function_privilege('rinovyx_financial_worker','public.rinovyx_expire_buyer_fee_checkouts(integer)','EXECUTE') AS worker_can_expire`
     );
@@ -1092,6 +1119,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       app_can_declare_cash: true,
       app_can_review_cash: true,
       app_can_read_cash_table: false,
+      app_can_capture_checkout: false,
       executor_can_create: true,
       worker_can_expire: true
     }]);
