@@ -189,7 +189,9 @@ try {
         pool: rinaProspectWorkerPool,
         expectedDatabaseRole: "rinovyx_rina_worker",
         secretResolver: {
-          resolve: async referenceName => process.env[referenceName] ?? null
+          resolve: async referenceName => /^RINOVYX_RINA_SECRET_[A-Z0-9_]{1,140}$/u.test(referenceName)
+            ? process.env[referenceName] ?? null
+            : null
         },
         // No provider factory is enabled until its official API contract,
         // commercial-use approval and adapter tests are supplied.
