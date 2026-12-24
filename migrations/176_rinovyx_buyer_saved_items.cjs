@@ -27,7 +27,14 @@ $preflight$;
 CREATE ROLE infinyx_rinovyx_buyer_engagement_executor
   NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS;
 GRANT USAGE ON SCHEMA public TO infinyx_rinovyx_buyer_engagement_executor;
-GRANT SELECT ON public.products, public.tenants TO infinyx_rinovyx_buyer_engagement_executor;
+GRANT SELECT (
+  tenant_id, product_id, name, description, category_code, price_minor_units,
+  archived_at, availability_status, stock_quantity
+) ON public.products TO infinyx_rinovyx_buyer_engagement_executor;
+GRANT SELECT (
+  id, storefront_status, storefront_slug, currency_code,
+  currency_minor_unit_exponent, name, business_description
+) ON public.tenants TO infinyx_rinovyx_buyer_engagement_executor;
 
 CREATE UNIQUE INDEX products_tenant_product_identity_unique
   ON public.products (tenant_id, product_id);
