@@ -765,11 +765,9 @@ export function createRinovyxOrderRouter(
                order.currency_minor_unit_exponent, order.subtotal_minor_units,
                order.total_minor_units]
             );
-            // Keep the Core transition in this same transaction. If it rejects,
-            // throwing forces rollback of inventory and the snapshot evidence.
-            const confirmation = await orderStateTransitionCapability.transitionOrder(tx, principal, orderId, "confirm");
-            if (confirmation !== "updated") throw new TenantPersistenceError();
-            stateTransitioned = true;
+            // Record the seller's acceptance before the canonical transition:
+            // the database trigger requires this append-only evidence when a
+            // completed fee checkout exists. Both writes remain in this transaction.
             if (completedFeeCheckoutId) {
               const sellerAcceptance = await tx.query<{ result: { kind?: string } | null }>(
                 "SELECT public.rinovyx_record_seller_fee_checkout_acceptance($1::uuid) AS result",
@@ -780,6 +778,11 @@ export function createRinovyxOrderRouter(
                 throw new TenantPersistenceError();
               }
             }
+            // Keep the Core transition in this same transaction. If it rejects,
+            // throwing forces rollback of inventory, snapshots and acceptance evidence.
+            const confirmation = await orderStateTransitionCapability.transitionOrder(tx, principal, orderId, "confirm");
+            if (confirmation !== "updated") throw new TenantPersistenceError();
+            stateTransitioned = true;
           }
           if (action === "cancel") {
             // Serialize cancellation against fee-checkout creation/capture.
