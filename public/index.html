@@ -1029,8 +1029,10 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           if(file.type!=="image/png"||file.size<1||file.size>5*1024*1024){
             imageGateNote.textContent="فایل باید PNG معتبر و حداکثر ۵ مگابایت باشد.";
             imageInput.value="";
+            imageUpload.disabled=true;
             return;
           }
+          imageUpload.disabled=!hasSelectedCapability("canUpdateProducts");
           imageGateNote.textContent="فایل انتخاب شد؛ برای پردازش امن، بارگذاری را بزن.";
         });
         imageUpload.addEventListener("click",async()=>{
@@ -1059,7 +1061,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             if(uploadResponse.status===401){signedOut();throw new Error("session_required");}
             if(!uploadResponse.ok)throw new Error(typeof result.error==="string"?result.error:"product_image_upload_failed");
             imageInput.value="";
-            imagePreview.src="/api/store/products/"+encodeURIComponent(item.productId)+"/image?tenantId="+encodeURIComponent(selectedTenantId);
+            imagePreview.src="/api/store/products/"+encodeURIComponent(item.productId)+"/image?tenantId="+encodeURIComponent(selectedTenantId)+"&v="+Date.now();
             imagePreview.hidden=false;
             imageGateNote.textContent="تصویر پس از بازگشایی و حذف فراداده، به‌صورت خصوصی ذخیره شد.";
           }catch(error){
