@@ -982,7 +982,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       `SELECT
          has_function_privilege('infinyx_app','public.rinovyx_create_buyer_fee_checkout(uuid,bigint,bytea,text)','EXECUTE') AS app_can_create,
          has_table_privilege('infinyx_app','public.rinovyx_buyer_fee_checkouts','SELECT') AS app_can_read_checkout,
-         has_function_privilege('infinyx_app','public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text,bytea,text)','EXECUTE') AS app_can_declare_cash,
+         has_function_privilege('infinyx_app','public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text)','EXECUTE') AS app_can_declare_cash,
          has_function_privilege('infinyx_app','public.platform_review_buyer_fee_cash_declaration(uuid,text,text)','EXECUTE') AS app_can_review_cash,
          has_table_privilege('infinyx_app','public.rinovyx_buyer_fee_cash_declarations','SELECT') AS app_can_read_cash_table,
          has_function_privilege('infinyx_rinovyx_fee_checkout_executor','public.rinovyx_create_buyer_fee_checkout(uuid,bigint,bytea,text)','EXECUTE') AS executor_can_create,
