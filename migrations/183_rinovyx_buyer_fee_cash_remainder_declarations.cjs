@@ -355,7 +355,7 @@ BEGIN
     RAISE EXCEPTION 'Authenticated finance principal required' USING ERRCODE='42501';
   END;
   IF actor IS NULL OR requested_declaration_id IS NULL
-     OR requested_decision IS DISTINCT FROM ALL (ARRAY['verify','reject']::text[])
+     OR (requested_decision IS NULL OR requested_decision NOT IN ('verify','reject'))
      OR requested_reason IS NULL OR length(btrim(requested_reason)) NOT BETWEEN 1 AND 500
      OR requested_reason ~ '[[:cntrl:]]' THEN
     RAISE EXCEPTION 'Invalid fee cash declaration review' USING ERRCODE='22023';
