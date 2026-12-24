@@ -357,6 +357,15 @@ exports.up = pgm => pgm.sql(`
        p_contract_snapshot,p_contract_sha256,p_policy_version,p_policy_digest,
        p_phone_fingerprint,p_otp_event_id,p_identity_verification_ref,
        p_identity_verified_at,p_phone_verified_at);
+
+    INSERT INTO public.security_audit_events
+      (event_id,event_type,outcome,correlation_id,actor_user_id,tenant_id,
+       resource_type,resource_id,occurred_at)
+    VALUES
+      (gen_random_uuid(),'privileged.action','succeeded',gen_random_uuid(),
+       p_actor_user_id,p_tenant_id,'rinovyx.seller_deposit_terms_acceptance',
+       p_acceptance_id::text,clock_timestamp());
+
     RETURN p_acceptance_id;
   END;
   $function$;
