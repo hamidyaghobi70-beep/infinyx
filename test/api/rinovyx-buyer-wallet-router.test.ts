@@ -142,7 +142,20 @@ describe("RINOVYX authenticated buyer wallet API", () => {
     const response = await request(await app(pool))
       .get("/buyer/orders/00000000-0000-4000-8000-000000000099/fee-checkout-quote");
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ quote });
+    const expectedDigest = createHash("sha256").update([
+      "rinovyx-buyer-fee-checkout-v1",
+      userId,
+      quote.orderId,
+      quote.currencyCode,
+      String(quote.currencyMinorUnitExponent),
+      quote.grossFeeMinorUnits,
+      quote.availableCreditMinorUnits,
+      quote.maxCreditApplicableMinorUnits,
+      quote.remainingFeeIfAppliedMinorUnits
+    ].join("\n"), "utf8").digest("hex");
+    expect(response.body).toEqual({
+      quote: { ...quote, policyVersion: "buyer-fee-checkout-v1", quoteDigest: expectedDigest }
+    });
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(query).toHaveBeenCalledWith(
       "SELECT public.rinovyx_get_buyer_fee_checkout_quote($1::uuid) AS quote",
