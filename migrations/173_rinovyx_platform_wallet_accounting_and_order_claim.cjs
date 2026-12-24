@@ -166,11 +166,17 @@ exports.up = pgm => pgm.sql(`
   RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, public SET row_security = off
   AS $function$
-  DECLARE journal_row record; expected_operation text;
+  DECLARE journal_row record; expected_operation text; expected_source_type text;
   BEGIN
     expected_operation := CASE
       WHEN NEW.entry_type IN ('credit_granted','administrative_credit') THEN 'credit_grant'
       WHEN NEW.entry_type IN ('credit_redeemed','administrative_debit') THEN 'credit_redeem'
+      ELSE NULL
+    END;
+    expected_source_type := CASE
+      WHEN NEW.entry_type = 'credit_granted' THEN 'platform_fee_refund'
+      WHEN NEW.entry_type = 'credit_redeemed' THEN 'wallet_redemption'
+      WHEN NEW.entry_type IN ('administrative_credit','administrative_debit') THEN 'approved_correction'
       ELSE NULL
     END;
     SELECT source_event_id, operation, source_reference, idempotency_key,
@@ -181,6 +187,7 @@ exports.up = pgm => pgm.sql(`
     IF NOT FOUND
        OR journal_row.source_event_id IS DISTINCT FROM NEW.entry_id
        OR journal_row.operation IS DISTINCT FROM expected_operation
+       OR NEW.source_type IS DISTINCT FROM expected_source_type
        OR journal_row.source_reference IS DISTINCT FROM NEW.source_reference
        OR journal_row.idempotency_key IS DISTINCT FROM NEW.idempotency_key
        OR journal_row.amount_minor_units IS DISTINCT FROM NEW.amount_minor_units
