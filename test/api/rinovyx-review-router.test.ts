@@ -46,8 +46,8 @@ describe("RINOVYX order review API boundaries", () => {
   it("rejects malformed public review slugs and review payloads before database access", async () => {
     const query = vi.fn();
     const app = await makeApp(createRinovyxPublicReviewRouter({ query } as unknown as Pool));
-    const slug = await request(app).get("/api/public/storefront/reviews/../admin");
-    expect(slug.status).toBe(404);
+    const slug = await request(app).get("/api/public/storefront/reviews/bad_slug");
+    expect(slug.status).toBe(400);
     const submit = await request(app).post("/api/public/storefront/orders/reviews")
       .set("Authorization", "Bearer " + token)
       .send({ productQuality: 6, descriptionAccuracy: 5, sellerCommunication: 5,
