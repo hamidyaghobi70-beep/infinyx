@@ -533,6 +533,14 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
   }
 
   it("requires explicit buyer confirmation for order reviews and exercises public and seller review reads", async () => {
+    const executorPrivileges = await admin.query<{ can_create_in_public: boolean; can_login: boolean; can_bypass_rls: boolean }>(
+      `SELECT has_schema_privilege('infinyx_rinovyx_review_executor','public','CREATE') AS can_create_in_public,
+              (SELECT rolcanlogin FROM pg_roles WHERE rolname='infinyx_rinovyx_review_executor') AS can_login,
+              (SELECT rolbypassrls FROM pg_roles WHERE rolname='infinyx_rinovyx_review_executor') AS can_bypass_rls`
+    );
+    expect(executorPrivileges.rows[0]).toEqual({
+      can_create_in_public: false, can_login: false, can_bypass_rls: true
+    });
     const eligible = await createEligibleFinancialOrder(0.25);
     const confirmation = await admin.query<{ result: { status: string; replayed: boolean } }>(
       "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea,'confirm_receipt',$2::text) AS result",
