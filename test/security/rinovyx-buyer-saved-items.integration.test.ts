@@ -109,6 +109,28 @@ postgresDescribe("RINOVYX buyer saved-item PostgreSQL isolation", () => {
         client.query("SELECT * FROM public.rinovyx_buyer_saved_products")
       )).rejects.toThrow(/permission denied/iu);
 
+      const executorColumns = await admin.query<{
+        can_read_store_name: boolean;
+        can_read_store_slug: boolean;
+        can_read_public_email: boolean;
+        can_read_public_phone: boolean;
+        can_read_website: boolean;
+      }>(
+        `SELECT
+           has_column_privilege('infinyx_rinovyx_buyer_engagement_executor','public.tenants','name','SELECT') AS can_read_store_name,
+           has_column_privilege('infinyx_rinovyx_buyer_engagement_executor','public.tenants','storefront_slug','SELECT') AS can_read_store_slug,
+           has_column_privilege('infinyx_rinovyx_buyer_engagement_executor','public.tenants','public_business_email','SELECT') AS can_read_public_email,
+           has_column_privilege('infinyx_rinovyx_buyer_engagement_executor','public.tenants','public_business_phone','SELECT') AS can_read_public_phone,
+           has_column_privilege('infinyx_rinovyx_buyer_engagement_executor','public.tenants','website_url','SELECT') AS can_read_website`
+      );
+      expect(executorColumns.rows).toEqual([{
+        can_read_store_name: true,
+        can_read_store_slug: true,
+        can_read_public_email: false,
+        can_read_public_phone: false,
+        can_read_website: false
+      }]);
+
       await asBuyer(buyerA, async client => {
         await client.query("SELECT public.rinovyx_unsave_buyer_product($1::uuid)", [productId]);
         await client.query("SELECT public.rinovyx_unsave_buyer_seller($1::text)", [tenantId]);
