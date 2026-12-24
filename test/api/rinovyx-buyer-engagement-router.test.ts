@@ -128,7 +128,7 @@ describe("RINOVYX buyer saved-item API", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual(result);
     expect(query).toHaveBeenCalledWith(
-      "SELECT public.rinovyx_get_buyer_growth_preferences() AS result"
+      "SELECT public.rinovyx_get_buyer_growth_preferences() AS result", []
     );
     expect(response.headers["cache-control"]).toBe("private, no-store");
   });
