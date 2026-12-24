@@ -171,7 +171,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   });
 
 
-  it("keeps product-image uploads disabled until real server-side normalization exists", async () => {
+  it("uploads only re-decoded PNG bytes after tenant authorization and verifies private object metadata", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
@@ -179,6 +179,12 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       userId: adminUserId
     });
     const productId = randomUUID();
+    const sku = "IMG-" + randomUUID();
+    await adminPool.query(
+      "INSERT INTO public.products (product_id,tenant_id,name,sku,price_minor_units) VALUES ($1::uuid,$2,$3,$4,100)",
+      [productId,tenantA,"Private image test",sku]
+    );
+    let uploadedBytes: Buffer | null = null;
     const png = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
       "base64"
@@ -201,7 +207,22 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED: "true",
       RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED: "true"
     });
-    const fakeFetch = vi.fn(async (): Promise<Response> => new Response(null, { status: 200 }));
+    const fakeFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      if (init?.method === "PUT") {
+        if (!(init.body instanceof Uint8Array)) throw new Error("PNG upload body was not a byte array");
+        uploadedBytes = Buffer.from(init.body);
+        return new Response(null, { status: 200 });
+      }
+      if (init?.method === "HEAD" && uploadedBytes) {
+        return new Response(null, { status: 200, headers: {
+          "content-length": String(uploadedBytes.length),
+          "content-type": "image/png",
+          "cache-control": "private, no-store, max-age=0"
+        }});
+      }
+      if (init?.method === "DELETE") return new Response(null, { status: 204 });
+      return new Response(null, { status: 404 });
+    });
     vi.stubGlobal("fetch", fakeFetch);
     try {
       const app = express();
@@ -218,14 +239,24 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         .set("Content-Type", "image/png")
         .send(png);
 
-      expect(response.status).toBe(503);
-      expect(response.body).toEqual({ error: "product_image_security_pipeline_unavailable" });
-      expect(fakeFetch).not.toHaveBeenCalled();
-      const metadata = await adminPool.query(
-        "SELECT 1 FROM rinovyx_private_product_images WHERE tenant_id = $1 AND product_id = $2::uuid",
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({ status: "ready", contentType: "image/png" });
+      expect(fakeFetch).toHaveBeenCalledTimes(2);
+      expect(uploadedBytes).not.toBeNull();
+      expect(uploadedBytes).not.toEqual(png);
+      const metadata = await adminPool.query<{ byte_size: number; sha256: Buffer; content_type: string }>(
+        "SELECT byte_size,sha256,content_type FROM rinovyx_private_product_images WHERE tenant_id = $1 AND product_id = $2::uuid",
         [tenantA, productId]
       );
-      expect(metadata.rows).toHaveLength(0);
+      expect(metadata.rows).toHaveLength(1);
+      expect(metadata.rows[0]?.content_type).toBe("image/png");
+      expect(metadata.rows[0]?.byte_size).toBe(uploadedBytes!.length);
+      expect(metadata.rows[0]?.sha256.equals(createHash("sha256").update(uploadedBytes!).digest())).toBe(true);
+      await adminPool.query(
+        "DELETE FROM public.rinovyx_private_product_images WHERE tenant_id=$1 AND product_id=$2::uuid",
+        [tenantA, productId]
+      );
+      await adminPool.query("DELETE FROM public.products WHERE tenant_id=$1 AND product_id=$2::uuid", [tenantA,productId]);
     } finally {
       vi.unstubAllGlobals();
       for (const [key, value] of Object.entries(previousEnvironment)) {
