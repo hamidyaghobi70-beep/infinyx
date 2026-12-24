@@ -349,6 +349,10 @@ export function createPlatformFinanceRouter(
   });
 
   router.post("/finance/buyer-wallet-credit-approvals", (request: Request, response: Response): void => {
+    if (!getAuthenticatedPrincipal(request)) {
+      response.status(401).json({ error: "unauthorized" });
+      return;
+    }
     const body = request.body && typeof request.body === "object"
       ? request.body as Record<string, unknown> : {};
     const tenantId = typeof body.tenantId === "string" ? body.tenantId.trim() : "";
