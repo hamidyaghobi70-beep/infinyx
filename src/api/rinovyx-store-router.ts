@@ -18,6 +18,7 @@ import { recordSecurityAuditEvent } from "../security/security-audit.js";
 import { getActiveProductLimit } from "../subscriptions/product-capacity.js";
 import { isValidRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
+import { deleteRinovyxProductImageObject } from "../storage/rinovyx-product-image-storage.js";
 import { isRinovyxProductCategoryCode } from "../core/rinovyx-product-categories.js";
 import type {
   RinovyxSellerProductCreate,
@@ -363,18 +364,6 @@ function createProductImageStorage() {
   catch { return null; }
 }
 
-async function deletePrivateProductImageObject(
-  storage: ReturnType<typeof createPrivateObjectStorage>,
-  objectKey: string
-): Promise<void> {
-  try {
-    const signed = storage.createDeleteUrl(objectKey, 60);
-    await fetch(signed.url, { method: "DELETE", redirect: "error", signal: AbortSignal.timeout(10_000) });
-  } catch {
-    // Cleanup is best-effort; objects remain private if provider cleanup fails.
-  }
-}
-
 async function readBoundedPrivateImageResponse(
   objectResponse: Response,
   expectedBytes: number
@@ -547,6 +536,26 @@ export function createRinovyxStoreRouter(
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
+  const enqueueProductImageCleanup = async (
+    principal: NonNullable<ReturnType<typeof getAuthenticatedPrincipal>>,
+    tenantId: string,
+    productId: string,
+    objectKey: string,
+    reason: "upload_verification_failed" | "upload_commit_uncertain"
+  ): Promise<boolean> => {
+    return runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "product.update",
+      audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: async transaction => {
+        const rows = await transaction.query<{ queued: boolean }>(
+          "SELECT public.rinovyx_enqueue_product_image_cleanup($1,$2::uuid,$3,$4) AS queued",
+          [tenantId, productId, objectKey, reason]
+        );
+        return rows[0]?.queued === true;
+      }
+    });
+  };
 
   router.get("/store/receiving-details", (request: Request, response: ExpressResponse): void => {
     response.setHeader("Cache-Control", "no-store");
@@ -1451,7 +1460,10 @@ export function createRinovyxStoreRouter(
           }
           uploadVerified = true;
         } catch {
-          await deletePrivateProductImageObject(storage, objectKey);
+          const queued = await enqueueProductImageCleanup(
+            principal, tenantId, productId, objectKey, "upload_verification_failed"
+          ).catch(() => false);
+          if (!queued) await deleteRinovyxProductImageObject(objectKey);
           response.status(503).json({ error: "private_product_image_upload_unavailable" });
           return;
         }
@@ -1496,16 +1508,23 @@ export function createRinovyxStoreRouter(
             }
           });
           if (saved.outcome === "not_found") {
-            await deletePrivateProductImageObject(storage, objectKey);
+            const queued = await enqueueProductImageCleanup(
+              principal, tenantId, productId, objectKey, "upload_commit_uncertain"
+            ).catch(() => false);
+            if (!queued) await deleteRinovyxProductImageObject(objectKey);
             response.status(404).json({ error: "product_not_found" });
             return;
           }
-          if (saved.previousObjectKey && saved.previousObjectKey !== objectKey) {
-            await deletePrivateProductImageObject(storage, saved.previousObjectKey);
-          }
+          // The database trigger queues a replaced object in the same transaction
+          // that commits the new metadata reference.
           response.status(200).json({ status: "ready", contentType: normalizedContentType, byteSize: normalizedBytes.length });
         } catch (error) {
-          if (uploadVerified) await deletePrivateProductImageObject(storage, objectKey);
+          if (uploadVerified) {
+            const queued = await enqueueProductImageCleanup(
+              principal, tenantId, productId, objectKey, "upload_commit_uncertain"
+            ).catch(() => false);
+            if (!queued) await deleteRinovyxProductImageObject(objectKey);
+          }
           handleOperationError(response, error);
         }
       }).catch(error => handleOperationError(response, error));
