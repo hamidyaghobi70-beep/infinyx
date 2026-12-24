@@ -61,7 +61,7 @@ describe("RINOVYX buyer fee cash remainder API boundary", () => {
 
   it("keeps a valid buyer cash declaration fail-closed until capture and split accounting are complete", async () => {
     const pool = { connect: vi.fn(), query: vi.fn() };
-    const app = await authenticatedApp(createRinovyxBuyerWalletRouter, pool);
+    const app = await authenticatedApp(createRinovyxBuyerWalletRouter(pool as never));
     const response = await request(app)
       .post("/buyer/fee-checkouts/10000000-0000-4000-8000-000000000099/cash-declarations")
       .set("Idempotency-Key", "fee-cash-declaration-test-00000001")
@@ -97,7 +97,7 @@ describe("RINOVYX buyer fee cash remainder API boundary", () => {
 
   it("keeps authenticated finance review disabled until the complete financial lifecycle is accepted", async () => {
     const pool = { connect: vi.fn(), query: vi.fn() };
-    const app = await authenticatedApp(createPlatformFinanceRouter, pool);
+    const app = await authenticatedApp(createPlatformFinanceRouter(pool as never));
     const response = await request(app)
       .post("/finance/buyer-fee-cash-declarations/10000000-0000-4000-8000-000000000099/verify")
       .send({ reason: "Manual evidence checked against receiving account" });
@@ -108,7 +108,7 @@ describe("RINOVYX buyer fee cash remainder API boundary", () => {
 
   it("keeps the finance queue private and disabled for authenticated users", async () => {
     const pool = { connect: vi.fn(), query: vi.fn() };
-    const app = await authenticatedApp(createPlatformFinanceRouter, pool);
+    const app = await authenticatedApp(createPlatformFinanceRouter(pool as never));
     const response = await request(app).get("/finance/buyer-fee-cash-declarations");
     expect(response.status).toBe(503);
     expect(response.body).toEqual({ error: "buyer_fee_cash_review_not_enabled" });
