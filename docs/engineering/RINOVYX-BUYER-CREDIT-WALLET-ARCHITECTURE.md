@@ -82,6 +82,14 @@ Use a dedicated platform-level accounting scope for this subledger. Do not force
 
 The existing tenant-scoped journal API is not, by itself, sufficient for this cross-tenant wallet. A dedicated platform accounting scope and controlled posting function are required before enabling grants or redemptions.
 
+## 5.1 Compatibility gate with the existing fee lifecycle
+
+The current legacy `rinovyx_deposit_ledger_events` and tenant-scoped `commission_settlement` accounting still model the buyer's 7% platform fee as a buyer-deposit liability until delivery confirmation or the two-hour auto-confirmation. The approved product model now treats the 7% amount as RINOVYX platform-fee income when received, while preserving valid buyer remedies.
+
+These are not interchangeable accounting treatments. A wallet-credit grant or redemption must not be enabled until the legacy fee lifecycle is reconciled with the approved immediate-fee-recognition model. Otherwise the same fee could remain in the tenant deposit-liability ledger and also be recorded in the platform-global wallet journal, or revenue could be recognized twice. The platform-global wallet journal foundation in migration 173 is intentionally isolated and its posting primitive is not executable by the application role. No credit grant, reservation capture or redemption API is exposed yet.
+
+The required reconciliation must version the fee-recognition policy for new orders, preserve historical order accounting, define the cross-ledger clearing treatment, and prove that cash refund, wallet-credit grant and fee recognition are mutually exclusive and idempotent for each eligible order.
+
 ## 6. Security and data boundaries
 
 - Internal authenticated buyer identity is derived only from the verified RINOVYX session/principal. No request parameter can select another buyer.
