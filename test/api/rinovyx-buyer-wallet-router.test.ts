@@ -194,12 +194,19 @@ describe("RINOVYX authenticated buyer wallet API", () => {
     );
   });
 
-  it("does not expose wallet mutation or seller balance routes", async () => {
+  it("keeps all wallet mutation and seller-balance routes unavailable until the complete fee-checkout gate is implemented", async () => {
     const { pool } = poolWith(emptySummary);
     const server = await app(pool);
-    const grant = await request(server).post("/buyer/wallet/credit").send({ amount: 999999 });
-    const seller = await request(server).get("/seller/wallet");
-    expect(grant.status).toBe(404);
-    expect(seller.status).toBe(404);
+    const mutations = await Promise.all([
+      request(server).post("/buyer/wallet/credit").send({ amount: 999999 }),
+      request(server).post("/buyer/wallet/redeem").send({ amount: 1 }),
+      request(server).post("/buyer/wallet/reservations").send({ orderId: "x", amount: 1 }),
+      request(server).post("/buyer/wallet/capture").send({ reservationId: "x" }),
+      request(server).post("/buyer/wallet/release").send({ reservationId: "x" }),
+      request(server).delete("/buyer/wallet/entries/entry-1"),
+      request(server).get("/seller/wallet")
+    ]);
+    expect(mutations.map(result => result.status)).toEqual([404, 404, 404, 404, 404, 404, 404]);
+    expect(pool.connect).not.toHaveBeenCalled();
   });
 });
