@@ -35,6 +35,13 @@ describe("RINOVYX buyer saved-item migration", () => {
     expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_list_buyer_saved_items(integer) TO infinyx_app");
   });
 
+  it("limits the executor to the public catalogue columns it actually reads", () => {
+    expect(migration).toContain("GRANT SELECT (");
+    expect(migration).toContain("archived_at, availability_status, stock_quantity");
+    expect(migration).toContain("currency_minor_unit_exponent, name, business_description");
+    expect(migration).not.toContain("GRANT SELECT ON public.products, public.tenants");
+  });
+
   it("only saves and returns currently public marketplace inventory", () => {
     expect(migration).toContain("t.storefront_status = 'published'");
     expect(migration).toContain("t.storefront_slug IS NOT NULL");
