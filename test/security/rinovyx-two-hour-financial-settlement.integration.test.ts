@@ -742,6 +742,97 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     );
     expect(noDepositVerification.rows[0]?.count).toBe(0);
 
+    const declarationIdempotencyKey = `fee-cash-declaration:${randomUUID()}`;
+    const declaration = await withBuyerContext(async client => {
+      const result = await client.query<{ declaration: Record<string, unknown> }>(
+        `SELECT public.rinovyx_declare_buyer_fee_cash_remainder(
+           $1::uuid,$2::text,$3::text,$4::bytea,$5::text
+         ) AS declaration`,
+        [checkoutId,"buyer-transfer-reference-001",null,null,declarationIdempotencyKey]
+      );
+      return result.rows[0]!.declaration;
+    });
+    expect(declaration).toMatchObject({
+      kind: "declared",
+      amountMinorUnits: "4500",
+      currencyCode: "IRR",
+      attemptNumber: 1,
+      status: "pending"
+    });
+    const declarationReplay = await withBuyerContext(async client => {
+      const result = await client.query<{ declaration: Record<string, unknown> }>(
+        `SELECT public.rinovyx_declare_buyer_fee_cash_remainder(
+           $1::uuid,$2::text,$3::text,$4::bytea,$5::text
+         ) AS declaration`,
+        [checkoutId,"buyer-transfer-reference-001",null,null,declarationIdempotencyKey]
+      );
+      return result.rows[0]!.declaration;
+    });
+    expect(declarationReplay.kind).toBe("existing");
+    expect(declarationReplay.declarationId).toBe(declaration.declarationId);
+
+    const financeUserId = randomUUID();
+    await admin.query("INSERT INTO public.users(id) VALUES ($1::uuid)", [financeUserId]);
+    async function withFinanceContext<T>(work: (client: import("pg").PoolClient) => Promise<T>): Promise<T> {
+      const client = await admin.connect();
+      let open = false;
+      try {
+        await client.query("BEGIN"); open = true;
+        await client.query("SELECT set_config('app.user_id',$1,true)", [financeUserId]);
+        const result = await work(client);
+        await client.query("COMMIT"); open = false;
+        return result;
+      } catch (error) {
+        if (open) await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
+    const reviewed = await withFinanceContext(async client => {
+      const result = await client.query<{ result: Record<string, unknown> }>(
+        "SELECT public.platform_review_buyer_fee_cash_declaration($1::uuid,'verify',$2::text) AS result",
+        [declaration.declarationId,"Manual receipt and receiving-account evidence checked"]
+      );
+      return result.rows[0]!.result;
+    });
+    expect(reviewed).toMatchObject({ kind: "verified", checkoutState: "cash_fee_verified" });
+    const reviewReplay = await withFinanceContext(async client => {
+      const result = await client.query<{ result: Record<string, unknown> }>(
+        "SELECT public.platform_review_buyer_fee_cash_declaration($1::uuid,'verify',$2::text) AS result",
+        [declaration.declarationId,"Manual receipt and receiving-account evidence checked"]
+      );
+      return result.rows[0]!.result;
+    });
+    expect(reviewReplay.kind).toBe("already_verified");
+
+    const declarationState = await admin.query<{
+      amount_minor_units: string; status: string; reviewer_user_id: string;
+      review_reason: string; event_types: string[];
+    }>(
+      `SELECT declaration.amount_minor_units::text,declaration.status,
+              declaration.reviewer_user_id::text,declaration.review_reason,
+              ARRAY(SELECT event.event_type
+                      FROM public.rinovyx_buyer_fee_cash_declaration_events event
+                     WHERE event.declaration_id=declaration.declaration_id
+                     ORDER BY event.occurred_at,event.event_id) AS event_types
+         FROM public.rinovyx_buyer_fee_cash_declarations declaration
+        WHERE declaration.declaration_id=$1::uuid`,
+      [declaration.declarationId]
+    );
+    expect(declarationState.rows).toEqual([{
+      amount_minor_units: "4500",
+      status: "verified",
+      reviewer_user_id: financeUserId,
+      review_reason: "Manual receipt and receiving-account evidence checked",
+      event_types: ["declared","verified"]
+    }]);
+    const verifiedCheckout = await admin.query<{ state: string }>(
+      "SELECT state FROM public.rinovyx_buyer_fee_checkouts WHERE checkout_id=$1::uuid",
+      [checkoutId]
+    );
+    expect(verifiedCheckout.rows[0]?.state).toBe("cash_fee_verified");
+
     const applicationPrivileges = await admin.query<{
       app_can_create: boolean; app_can_read_checkout: boolean;
       executor_can_create: boolean; worker_can_expire: boolean;
