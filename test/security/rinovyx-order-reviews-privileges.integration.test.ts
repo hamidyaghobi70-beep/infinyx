@@ -170,7 +170,7 @@ postgresDescribe("RINOVYX order-review PostgreSQL privilege boundary", () => {
 
     expect(result.rows).toHaveLength(4);
     for (const row of result.rows) {
-      expect(row.definition).toContain("BEFORE UPDATE OR DELETE");
+      expect(row.definition).toMatch(/BEFORE (?:UPDATE OR DELETE|DELETE OR UPDATE)/u);
     }
   });
 });
