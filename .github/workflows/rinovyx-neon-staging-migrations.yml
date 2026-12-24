@@ -50,8 +50,8 @@ jobs:
           if (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:') {
             throw new Error('The staging database URL must use PostgreSQL.');
           }
-          if (!url.hostname.endsWith('.neon.tech')) {
-            throw new Error('Refusing to connect: the target is not a Neon endpoint.');
+                    if (url.hostname !== 'ep-dry-haze-bgwj6u74.c-9.eu-central-1.aws.neon.tech') {
+            throw new Error('Refusing to connect: the target is not the approved rinovyx-staging-free-20261216 endpoint.');
           }
           if (database !== 'rinovyx_test' || username !== 'rinovyx_migrator' || sslmode !== 'require') {
             throw new Error('Refusing to connect: expected rinovyx_test, rinovyx_migrator, and sslmode=require.');
