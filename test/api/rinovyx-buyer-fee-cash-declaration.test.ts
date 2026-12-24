@@ -1,4 +1,5 @@
 import express from "express";
+import type { Router } from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createPlatformFinanceRouter } from "../../src/api/platform-finance-router.js";
@@ -8,7 +9,7 @@ import { markVerifiedWebSession } from "../../src/core/verified-web-session.js";
 
 const NOW = new Date("2026-12-25T10:00:00.000Z");
 
-async function authenticatedApp(routerFactory: (pool: never) => express.Router, pool: object) {
+async function authenticatedApp(router: Router) {
   const principal = await createWebSessionAuthenticatedPrincipal(markVerifiedWebSession({
     userId: "10000000-0000-4000-8000-000000000001",
     issuer: "https://identity.infinyx.test",
@@ -27,7 +28,7 @@ async function authenticatedApp(routerFactory: (pool: never) => express.Router, 
     response.locals.authenticatedPrincipal = principal;
     next();
   });
-  app.use(routerFactory(pool as never));
+  app.use(router);
   return app;
 }
 
@@ -48,7 +49,7 @@ describe("RINOVYX buyer fee cash remainder API boundary", () => {
 
   it("rejects malformed buyer declaration input before database access", async () => {
     const pool = { connect: vi.fn(), query: vi.fn() };
-    const app = await authenticatedApp(createRinovyxBuyerWalletRouter, pool);
+    const app = await authenticatedApp(createRinovyxBuyerWalletRouter(pool as never));
     const response = await request(app)
       .post("/buyer/fee-checkouts/not-a-uuid/cash-declarations")
       .set("Idempotency-Key", "fee-cash-declaration-test-00000001")
@@ -85,7 +86,7 @@ describe("RINOVYX buyer fee cash remainder API boundary", () => {
 
   it("validates the finance review reason before database access", async () => {
     const pool = { connect: vi.fn(), query: vi.fn() };
-    const app = await authenticatedApp(createPlatformFinanceRouter, pool);
+    const app = await authenticatedApp(createPlatformFinanceRouter(pool as never));
     const response = await request(app)
       .post("/finance/buyer-fee-cash-declarations/10000000-0000-4000-8000-000000000099/verify")
       .send({ reason: "   " });
