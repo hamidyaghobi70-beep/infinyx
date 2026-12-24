@@ -151,4 +151,45 @@ describe("Rina approved adapter resolver", () => {
     })).rejects.toThrow(/scope/u);
     expect(registry.listEligibleSources).not.toHaveBeenCalled();
   });
+
+  it("does not reserve quota or call a provider when the request is already aborted", async () => {
+    const { resolver, registry, calls } = setup();
+    const adapters = await resolver.getApprovedAdapters({
+      tenantId: "tenant-a",
+      subjectId: "11111111-1111-4111-8111-111111111111"
+    });
+    const controller = new AbortController();
+    controller.abort();
+    await expect(adapters[0]!.discover({
+      mode: "buyer_intent", query: "shoes", category: "footwear", limit: 3,
+      signal: controller.signal
+    })).rejects.toMatchObject({ name: "AbortError" });
+    expect(registry.reserveUsage).not.toHaveBeenCalled();
+    expect(calls.provider).toBe(0);
+    expect(registry.recordOutcome).not.toHaveBeenCalled();
+  });
+
+  it("records a reserved request as failed if cancellation arrives before provider dispatch", async () => {
+    let resolveReservation: ((reserved: boolean) => void) | undefined;
+    const reserveUsage = vi.fn(() => new Promise<boolean>(resolve => { resolveReservation = resolve; }));
+    const { resolver, registry, calls } = setup({ reserveUsage });
+    const adapters = await resolver.getApprovedAdapters({
+      tenantId: "tenant-a",
+      subjectId: "11111111-1111-4111-8111-111111111111"
+    });
+    const controller = new AbortController();
+    const pending = adapters[0]!.discover({
+      mode: "buyer_intent", query: "shoes", category: "footwear", limit: 3,
+      signal: controller.signal
+    });
+    expect(reserveUsage).toHaveBeenCalledOnce();
+    controller.abort();
+    resolveReservation!(true);
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    expect(calls.provider).toBe(0);
+    expect(registry.recordOutcome).toHaveBeenCalledWith(expect.objectContaining({
+      outcome: "failed", resultCount: 0
+    }));
+  });
+
 });
