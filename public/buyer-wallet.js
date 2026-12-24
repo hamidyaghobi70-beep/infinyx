@@ -64,14 +64,38 @@
       row.append(detail, amount); root.append(row);
     });
   }
+  function renderOffers(offers) {
+    const root = $("wallet-offers");
+    root.textContent = "";
+    if (!Array.isArray(offers) || offers.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = "در حال حاضر پیشنهاد اعتبار تأییدشده‌ای برای شما وجود ندارد.";
+      root.append(empty);
+      return;
+    }
+    offers.forEach(offer => {
+      const row = document.createElement("article"); row.className = "entry";
+      const detail = document.createElement("div");
+      const title = document.createElement("strong"); title.textContent = "پیشنهاد بازپرداخت کارمزد به‌صورت اعتبار داخلی";
+      const order = document.createElement("small"); order.textContent = "شناسه سفارش: " + String(offer.orderId);
+      const policy = document.createElement("small"); policy.textContent = "نسخه سیاست: " + String(offer.policyVersion);
+      detail.append(title, order, policy);
+      const amount = document.createElement("div"); amount.className = "value positive";
+      amount.textContent = rialToToman(String(offer.amountMinorUnits)) + " تومان";
+      row.append(detail, amount); root.append(row);
+    });
+  }
   async function loadWallet() {
-    const [walletData, historyData] = await Promise.all([
-      api("/buyer/wallet"), api("/buyer/wallet/entries?limit=50")
+    const [walletData, historyData, offersData] = await Promise.all([
+      api("/buyer/wallet"), api("/buyer/wallet/entries?limit=50"), api("/buyer/wallet/credit-offers")
     ]);
     const wallet = walletData.wallet;
     $("wallet-balance").textContent = rialToToman(wallet.availableMinorUnits);
     $("wallet-status").textContent = wallet.status === "active" ? "وضعیت: فعال" : wallet.status === "frozen" ? "وضعیت: موقتاً متوقف" : "وضعیت: بسته";
     renderHistory(historyData.entries);
+    renderOffers(offersData.offers);
+    $("offers-panel").classList.remove("hidden");
     $("wallet-panel").classList.remove("hidden");
     $("history-panel").classList.remove("hidden");
     $("claim-panel").classList.remove("hidden");
