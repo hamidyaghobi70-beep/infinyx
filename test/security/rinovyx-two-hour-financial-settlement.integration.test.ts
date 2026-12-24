@@ -666,13 +666,16 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     }
 
     const notifications = await admin.query<{
+      notification_id: string;
       recipient_user_id: string;
       deposit_amount_minor_units: string;
       currency_code: string;
       source_event_id: string;
+      read_at: Date | null;
     }>(
-      `SELECT notification.recipient_user_id::text,notification.deposit_amount_minor_units::text,
-              notification.currency_code,notification.source_event_id::text
+      `SELECT notification.notification_id::text,notification.recipient_user_id::text,
+              notification.deposit_amount_minor_units::text,notification.currency_code,
+              notification.source_event_id::text,notification.read_at
          FROM public.rinovyx_platform_purchase_notifications notification
         WHERE notification.tenant_id=$1 AND notification.order_id=$2::uuid`,
       [fixture.tenantId,fixture.orderId]
@@ -680,12 +683,78 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     expect(notifications.rows).toHaveLength(2);
     expect(notifications.rows.map(row => row.recipient_user_id).sort()).toEqual([recipient,reviewer].sort());
     for (const notification of notifications.rows) {
-      expect(notification).toMatchObject({
-        deposit_amount_minor_units:amount,
-        currency_code:"USD"
-      });
+      expect(notification).toMatchObject({ deposit_amount_minor_units:amount, currency_code:"USD", read_at:null });
     }
     expect(new Set(notifications.rows.map(row => row.source_event_id)).size).toBe(1);
+
+    const feedCorrelation = randomUUID();
+    const feedClient = await admin.connect();
+    let recipientFeed: { notifications: Array<Record<string, unknown>>; unreadCount: number } | undefined;
+    try {
+      await feedClient.query("BEGIN");
+      await feedClient.query("SELECT set_config('app.user_id',$1,true)",[recipient]);
+      await feedClient.query("SET LOCAL ROLE infinyx_app");
+      const feed = await feedClient.query<{ result: { notifications: Array<Record<string, unknown>>; unreadCount: number } }>(
+        "SELECT public.platform_list_purchase_notifications($1::uuid,20,$2::uuid) AS result",
+        [recipient,feedCorrelation]
+      );
+      recipientFeed = feed.rows[0]?.result;
+      await feedClient.query("COMMIT");
+    } catch (error) {
+      await feedClient.query("ROLLBACK");
+      throw error;
+    } finally {
+      feedClient.release();
+    }
+    expect(recipientFeed?.unreadCount).toBe(1);
+    expect(recipientFeed?.notifications).toHaveLength(1);
+    const recipientNotificationId = notifications.rows.find(row => row.recipient_user_id === recipient)!.notification_id;
+    expect(recipientFeed?.notifications[0]).toMatchObject({
+      notificationId:recipientNotificationId,
+      tenantId:fixture.tenantId,
+      orderId:fixture.orderId,
+      depositAmountMinorUnits:amount,
+      currencyCode:"USD",
+      readAt:null
+    });
+
+    const readCorrelation = randomUUID();
+    const readClient = await admin.connect();
+    let readResult: { status?: string; readAt?: string } | undefined;
+    try {
+      await readClient.query("BEGIN");
+      await readClient.query("SELECT set_config('app.user_id',$1,true)",[recipient]);
+      await readClient.query("SET LOCAL ROLE infinyx_app");
+      const marked = await readClient.query<{ result: { status?: string; readAt?: string } }>(
+        "SELECT public.platform_mark_purchase_notification_read($1::uuid,$2::uuid,$3::uuid) AS result",
+        [recipient,recipientNotificationId,readCorrelation]
+      );
+      readResult = marked.rows[0]?.result;
+      await readClient.query("COMMIT");
+    } catch (error) {
+      await readClient.query("ROLLBACK");
+      throw error;
+    } finally {
+      readClient.release();
+    }
+    expect(readResult?.status).toBe("read");
+    expect(readResult?.readAt).toBeTruthy();
+    const auditRows = await admin.query<{ correlation_id: string; resource_type: string; resource_id: string }>(
+      `SELECT correlation_id::text,resource_type,resource_id
+         FROM public.security_audit_events
+        WHERE correlation_id = ANY($1::uuid[])
+        ORDER BY resource_type`,
+      [[feedCorrelation,readCorrelation]]
+    );
+    expect(auditRows.rows).toEqual([
+      { correlation_id:feedCorrelation, resource_type:"platform.purchase_notifications.queue", resource_id:"queue" },
+      { correlation_id:readCorrelation, resource_type:"platform.purchase_notification.read", resource_id:recipientNotificationId }
+    ]);
+    const readBack = await admin.query<{ read_at: Date | null }>(
+      "SELECT read_at FROM public.rinovyx_platform_purchase_notifications WHERE notification_id=$1::uuid AND recipient_user_id=$2::uuid",
+      [recipientNotificationId,recipient]
+    );
+    expect(readBack.rows[0]?.read_at).toBeTruthy();
     const verifiedEvents = await admin.query<{ count: string }>(
       "SELECT count(*)::text AS count FROM public.rinovyx_deposit_ledger_events WHERE tenant_id=$1 AND order_id=$2::uuid AND event_type='deposit_verified'",
       [fixture.tenantId,fixture.orderId]
