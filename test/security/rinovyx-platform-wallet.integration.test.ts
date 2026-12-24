@@ -300,7 +300,7 @@ postgresDescribe("RINOVYX platform buyer wallet accounting", () => {
     }>(
       `SELECT
          has_function_privilege('infinyx_app','public.rinovyx_get_buyer_fee_checkout_quote(uuid)','EXECUTE') AS app_can_quote,
-         has_function_privilege('public','public.rinovyx_get_buyer_fee_checkout_quote(uuid)','EXECUTE') AS public_can_quote,
+         NOT EXISTS (SELECT 1 FROM pg_catalog.aclexplode(COALESCE(procedure.proacl,pg_catalog.acldefault('f',procedure.proowner))) acl WHERE acl.grantee=0 AND acl.privilege_type='EXECUTE') AS public_can_quote,
          has_table_privilege('infinyx_app','public.rinovyx_buyer_wallets','SELECT') AS app_can_read_wallet,
          has_table_privilege('infinyx_app','public.rinovyx_buyer_order_account_links','SELECT') AS app_can_read_order_claims,
          procedure.prosecdef AS quote_is_security_definer,
