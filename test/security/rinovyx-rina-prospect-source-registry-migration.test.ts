@@ -21,7 +21,7 @@ describe("RINOVYX Rina source registry and usage migration 163", () => {
     expect(sql).toContain("max_results_per_request BETWEEN 1 AND 25");
     expect(sql).toContain("global_daily_request_limit BETWEEN 1 AND 100000");
     expect(sql).toContain("tenant_daily_request_limit BETWEEN 1 AND global_daily_request_limit");
-    expect(sql).not.toMatch(/api[_-]?key\\s+text|access[_-]?token\\s+text|client[_-]?secret\\s+text/iu);
+    expect(sql).not.toMatch(/api[_-]?key\s+text|access[_-]?token\s+text|client[_-]?secret\s+text/iu);
   });
 
   it("keeps registry and usage inaccessible to the HTTP application role", () => {
@@ -29,7 +29,7 @@ describe("RINOVYX Rina source registry and usage migration 163", () => {
     expect(sql).toContain("REVOKE ALL ON public.rinovyx_rina_prospect_sources FROM PUBLIC,infinyx_app");
     expect(sql).toContain("REVOKE ALL ON public.rinovyx_rina_prospect_usage_events FROM PUBLIC,infinyx_app");
     expect(sql).toContain("REVOKE ALL ON FUNCTION public.reserve_rinovyx_rina_prospect_source_usage");
-    expect(sql).not.toMatch(/GRANT\\s+[^;]+\\s+TO\\s+infinyx_app/iu);
+    expect(sql).not.toMatch(/GRANT\s+[^;]+\s+TO\s+infinyx_app/iu);
   });
 
   it("reserves provider quota under serialized global and tenant daily limits", () => {
