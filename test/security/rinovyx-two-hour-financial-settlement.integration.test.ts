@@ -678,6 +678,17 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       cashRemainderMinorUnits: "0"
     });
 
+    const duplicateCheckout = await withExecutor(async client => {
+      const result = await client.query<{ checkout: Record<string, unknown> }>(
+        `SELECT public.rinovyx_create_buyer_fee_checkout(
+           $1::uuid,0::bigint,$2::bytea,$3::text
+         ) AS checkout`,
+        [eligible.orderId,quoteDigest,`fee-checkout-full-wallet-second-attempt-${randomUUID()}`]
+      );
+      return result.rows[0]!.checkout;
+    });
+    expect(duplicateCheckout).toMatchObject({ kind: "active_checkout_exists", state: "completed" });
+
     const sellerClient = await admin.connect();
     let sellerTransactionOpen = false;
     let sellerAcceptance: Record<string, unknown> | null = null;
