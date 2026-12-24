@@ -19,8 +19,16 @@ exports.up = pgm => pgm.sql(`
        OR to_regclass('public.platform_role_permissions') IS NULL
        OR to_regclass('public.security_audit_events') IS NULL
        OR to_regclass('public.tenant_memberships') IS NULL
-       OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='infinyx_app')
-       OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='infinyx_platform_finance_executor') THEN
+       OR NOT EXISTS (
+         SELECT 1 FROM pg_catalog.pg_roles
+          WHERE rolname='infinyx_app' AND NOT rolcanlogin AND NOT rolsuper
+            AND NOT rolbypassrls AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication
+       )
+       OR NOT EXISTS (
+         SELECT 1 FROM pg_catalog.pg_roles
+          WHERE rolname='infinyx_platform_finance_executor' AND NOT rolcanlogin AND NOT rolsuper
+            AND rolbypassrls AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication
+       ) THEN
       RAISE EXCEPTION 'Seller identity verification prerequisites are missing';
     END IF;
   END;
