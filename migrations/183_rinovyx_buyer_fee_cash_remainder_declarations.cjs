@@ -53,12 +53,13 @@ CREATE TABLE public.rinovyx_buyer_fee_cash_declarations (
   review_reason varchar(500),
   CONSTRAINT rinovyx_fee_cash_declaration_evidence_pair
     CHECK ((evidence_reference IS NULL AND evidence_sha256 IS NULL)
-        OR (evidence_reference IS NOT NULL AND octet_length(evidence_sha256) = 32)),
+        OR (evidence_reference IS NOT NULL AND evidence_sha256 IS NOT NULL
+            AND octet_length(evidence_sha256) = 32)),
   CONSTRAINT rinovyx_fee_cash_declaration_reference_required
     CHECK (NULLIF(btrim(transfer_reference),'') IS NOT NULL OR evidence_reference IS NOT NULL),
   CONSTRAINT rinovyx_fee_cash_declaration_reference_safe
     CHECK (evidence_reference IS NULL OR
-      (length(evidence_reference) BETWEEN 1 AND 512
+      (length(btrim(evidence_reference)) BETWEEN 1 AND 512
        AND evidence_reference !~* '^https?://'
        AND evidence_reference !~ '[[:cntrl:]]')),
   CONSTRAINT rinovyx_fee_cash_declaration_transfer_reference_safe
@@ -215,7 +216,7 @@ BEGIN
          (length(btrim(requested_transfer_reference)) NOT BETWEEN 1 AND 160
           OR requested_transfer_reference ~ '[[:cntrl:]]'))
      OR (requested_evidence_reference IS NOT NULL AND
-         (length(requested_evidence_reference) NOT BETWEEN 1 AND 512
+         (length(btrim(requested_evidence_reference)) NOT BETWEEN 1 AND 512
           OR requested_evidence_reference ~* '^https?://'
           OR requested_evidence_reference ~ '[[:cntrl:]]'))
      OR ((requested_evidence_reference IS NULL) <> (requested_evidence_sha256 IS NULL))
