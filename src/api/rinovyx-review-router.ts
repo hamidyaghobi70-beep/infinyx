@@ -112,6 +112,11 @@ export function createRinovyxSellerReviewRouter(pool: Pool): Router {
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
   const audit = new PostgresSecurityAuditSink(pool);
+  router.use((_request: Request, response: Response, next): void => {
+    response.set("Cache-Control", "no-store");
+    response.set("X-Content-Type-Options", "nosniff");
+    next();
+  });
 
   router.get("/store/reviews", (req: Request, res: Response): void => {
     const principal = getAuthenticatedPrincipal(req);
