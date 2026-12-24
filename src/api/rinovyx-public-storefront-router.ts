@@ -1947,7 +1947,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     void pool.query<{ order_status: Record<string, unknown> | null }>(
       "SELECT public.rinovyx_get_public_order_status($1::bytea) AS order_status",
       [tokenHash]
-    ).then(result => {
+    ).then(async result => {
       const orderStatus = result.rows[0]?.order_status ?? null;
       if (!orderStatus) {
         response.status(404).json({ error: "public_order_not_found" });
