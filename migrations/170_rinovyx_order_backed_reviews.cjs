@@ -548,6 +548,84 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
+  CREATE FUNCTION public.platform_list_order_reviews(
+    requested_actor_user_id uuid, requested_limit integer, requested_correlation_id uuid
+  ) RETURNS jsonb
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, public SET row_security = off
+  AS $function$
+  DECLARE result jsonb;
+  BEGIN
+    IF requested_actor_user_id IS NULL
+       OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM requested_actor_user_id
+       OR requested_limit IS NULL OR requested_limit < 1 OR requested_limit > 100
+       OR requested_correlation_id IS NULL
+       OR NOT EXISTS (
+         SELECT 1 FROM public.platform_staff_accounts staff
+         JOIN public.user_account_security account ON account.user_id = staff.user_id
+         JOIN public.platform_staff_role_assignments assignment
+           ON assignment.user_id = staff.user_id AND assignment.revoked_at IS NULL
+         JOIN public.platform_role_permissions permission ON permission.role_key = assignment.role_key
+        WHERE staff.user_id = requested_actor_user_id
+          AND staff.status = 'active' AND account.status = 'active'
+          AND permission.permission_key = 'platform.customer.review.moderate'
+       ) THEN
+      RAISE EXCEPTION 'Platform review queue read denied or invalid' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT COALESCE(jsonb_agg(item ORDER BY submitted_at DESC, review_id DESC), '[]'::jsonb)
+      INTO result
+      FROM (
+        SELECT jsonb_build_object(
+          'reviewId', review.review_id,
+          'tenantId', review.tenant_id,
+          'orderId', review.order_id,
+          'ratings', jsonb_build_object(
+            'productQuality', review.product_quality,
+            'descriptionAccuracy', review.description_accuracy,
+            'sellerCommunication', review.seller_communication,
+            'deliveryExperience', review.delivery_experience
+          ),
+          'reviewText', review.review_text,
+          'submittedAt', review.submitted_at,
+          'moderationStatus', CASE moderation.event_code
+            WHEN 'review_hidden' THEN 'hidden' ELSE 'visible' END,
+          'reports', COALESCE((
+            SELECT jsonb_agg(jsonb_build_object(
+              'reasonCode', report.reason_code, 'createdAt', report.created_at
+            ) ORDER BY report.created_at, report.report_id)
+              FROM public.rinovyx_order_review_reports report
+             WHERE report.tenant_id = review.tenant_id AND report.review_id = review.review_id
+          ), '[]'::jsonb),
+          'sellerResponse', seller_response.response_text
+        ) AS item, review.submitted_at, review.review_id
+        FROM public.rinovyx_order_reviews review
+        LEFT JOIN LATERAL (
+          SELECT event.event_code
+            FROM public.rinovyx_order_review_events event
+           WHERE event.tenant_id = review.tenant_id AND event.review_id = review.review_id
+             AND event.event_code IN ('review_hidden','review_restored')
+           ORDER BY event.occurred_at DESC, event.event_id DESC
+           LIMIT 1
+        ) moderation ON true
+        LEFT JOIN public.rinovyx_order_review_seller_responses seller_response
+          ON seller_response.tenant_id = review.tenant_id AND seller_response.review_id = review.review_id
+        ORDER BY review.submitted_at DESC, review.review_id DESC
+        LIMIT requested_limit
+      ) selected;
+
+    INSERT INTO public.security_audit_events(
+      event_id, event_type, outcome, correlation_id, actor_user_id, tenant_id,
+      resource_type, resource_id, reason_code, occurred_at
+    ) VALUES (
+      gen_random_uuid(), 'privileged.action', 'succeeded', requested_correlation_id,
+      requested_actor_user_id, NULL, 'rinovyx.order_review.moderation_queue', 'queue',
+      NULL, clock_timestamp()
+    );
+    RETURN jsonb_build_object('reviews', result);
+  END;
+  $function$;
+
   CREATE FUNCTION public.platform_moderate_order_review(
     requested_actor_user_id uuid, requested_review_id uuid,
     requested_action text, requested_reason text, requested_correlation_id uuid
@@ -606,6 +684,7 @@ exports.up = pgm => pgm.sql(`
   ALTER FUNCTION public.rinovyx_list_seller_order_reviews(text,integer) OWNER TO infinyx_rinovyx_review_executor;
   ALTER FUNCTION public.rinovyx_respond_to_order_review(text,uuid,text,text) OWNER TO infinyx_rinovyx_review_executor;
   ALTER FUNCTION public.rinovyx_report_public_order_review(bytea,uuid,text,text) OWNER TO infinyx_rinovyx_review_executor;
+  ALTER FUNCTION public.platform_list_order_reviews(uuid,integer,uuid) OWNER TO infinyx_rinovyx_review_executor;
   ALTER FUNCTION public.platform_moderate_order_review(uuid,uuid,text,text,uuid) OWNER TO infinyx_rinovyx_review_executor;
 
   REVOKE ALL ON FUNCTION public.reject_rinovyx_order_review_mutation() FROM PUBLIC;
@@ -614,12 +693,14 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON FUNCTION public.rinovyx_list_seller_order_reviews(text,integer) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_respond_to_order_review(text,uuid,text,text) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_report_public_order_review(bytea,uuid,text,text) FROM PUBLIC;
+  REVOKE ALL ON FUNCTION public.platform_list_order_reviews(uuid,integer,uuid) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.platform_moderate_order_review(uuid,uuid,text,text,uuid) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.rinovyx_submit_order_review(bytea,integer,integer,integer,integer,text,text),
     public.rinovyx_list_public_store_reviews(text,integer),
     public.rinovyx_report_public_order_review(bytea,uuid,text,text),
     public.rinovyx_list_seller_order_reviews(text,integer),
     public.rinovyx_respond_to_order_review(text,uuid,text,text),
+    public.platform_list_order_reviews(uuid,integer,uuid),
     public.platform_moderate_order_review(uuid,uuid,text,text,uuid) TO infinyx_app;
 
   COMMENT ON TABLE public.rinovyx_order_reviews IS
