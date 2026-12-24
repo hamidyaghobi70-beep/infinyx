@@ -107,12 +107,22 @@ export function createRinovyxBuyerWalletRouter(pool: Pool): Router {
       );
       const wallet = result.rows[0]?.wallet;
       if (!wallet || wallet.currencyCode !== "IRR" ||
+          wallet.currencyMinorUnitExponent !== 0 ||
           !/^\d+$/u.test(wallet.availableMinorUnits) ||
           !/^\d+$/u.test(wallet.totalGrantedMinorUnits) ||
           !/^\d+$/u.test(wallet.totalRedeemedMinorUnits) ||
           !/^\d+$/u.test(wallet.reservedMinorUnits) ||
+          !Number.isSafeInteger(wallet.walletVersion) || wallet.walletVersion < 0 ||
           !["active", "frozen", "closed"].includes(wallet.status)) {
         throw new Error("Invalid persisted buyer wallet summary");
+      }
+      const granted = BigInt(wallet.totalGrantedMinorUnits);
+      const redeemed = BigInt(wallet.totalRedeemedMinorUnits);
+      const reserved = BigInt(wallet.reservedMinorUnits);
+      const available = BigInt(wallet.availableMinorUnits);
+      if (granted < 0n || redeemed < 0n || reserved < 0n ||
+          available < 0n || available !== granted - redeemed - reserved) {
+        throw new Error("Buyer wallet balance does not reconcile to its ledger");
       }
       return wallet;
     }).then(wallet => {
