@@ -109,6 +109,80 @@ postgresDescribe("RINOVYX buyer saved-item PostgreSQL isolation", () => {
         client.query("SELECT * FROM public.rinovyx_buyer_saved_products")
       )).rejects.toThrow(/permission denied/iu);
 
+      const growthPreferences = await asBuyer(buyerA, async client => {
+        const defaults = await client.query<{ result: { personalizationEnabled: boolean; interestCategories: string[] } }>(
+          "SELECT public.rinovyx_get_buyer_growth_preferences() AS result"
+        );
+        const updated = await client.query<{ result: { personalizationEnabled: boolean; interestCategories: string[] } }>(
+          "SELECT public.rinovyx_set_buyer_growth_preferences($1::boolean,$2::text[]) AS result",
+          [true, ["books_stationery", "apparel_bags_shoes"]]
+        );
+        return { defaults: defaults.rows[0]!.result, updated: updated.rows[0]!.result };
+      });
+      expect(growthPreferences).toEqual({
+        defaults: { personalizationEnabled: false, interestCategories: [] },
+        updated: { personalizationEnabled: true, interestCategories: ["apparel_bags_shoes", "books_stationery"] }
+      });
+
+      const savedSearch = await asBuyer(buyerA, async client => {
+        const first = await client.query<{ result: { kind: string; searchId?: string } }>(
+          "SELECT public.rinovyx_save_buyer_search($1::text,$2::text) AS result",
+          ["  کیف   چرمی  ", "apparel_bags_shoes"]
+        );
+        const duplicate = await client.query<{ result: { kind: string; searchId?: string } }>(
+          "SELECT public.rinovyx_save_buyer_search($1::text,$2::text) AS result",
+          ["کیف چرمی", "apparel_bags_shoes"]
+        );
+        const list = await client.query<{ result: Array<{ searchId: string; query: string; categoryCode: string }> }>(
+          "SELECT public.rinovyx_list_buyer_saved_searches(50) AS result"
+        );
+        return { first: first.rows[0]!.result, duplicate: duplicate.rows[0]!.result, list: list.rows[0]!.result };
+      });
+      expect(savedSearch.first.kind).toBe("saved");
+      expect(savedSearch.duplicate.kind).toBe("already_saved");
+      expect(savedSearch.duplicate.searchId).toBe(savedSearch.first.searchId);
+      expect(savedSearch.list).toHaveLength(1);
+      expect(savedSearch.list[0]).toMatchObject({
+        searchId: savedSearch.first.searchId,
+        query: "کیف   چرمی",
+        categoryCode: "apparel_bags_shoes"
+      });
+
+      const otherBuyerGrowth = await asBuyer(buyerB, async client => {
+        const preferences = await client.query<{ result: { personalizationEnabled: boolean; interestCategories: string[] } }>(
+          "SELECT public.rinovyx_get_buyer_growth_preferences() AS result"
+        );
+        const searches = await client.query<{ result: unknown[] }>(
+          "SELECT public.rinovyx_list_buyer_saved_searches(50) AS result"
+        );
+        const attemptedDelete = await client.query<{ result: { kind: string } }>(
+          "SELECT public.rinovyx_delete_buyer_saved_search($1::uuid) AS result",
+          [savedSearch.first.searchId]
+        );
+        return {
+          preferences: preferences.rows[0]!.result,
+          searches: searches.rows[0]!.result,
+          attemptedDelete: attemptedDelete.rows[0]!.result.kind
+        };
+      });
+      expect(otherBuyerGrowth).toEqual({
+        preferences: { personalizationEnabled: false, interestCategories: [] },
+        searches: [],
+        attemptedDelete: "not_saved"
+      });
+
+      await expect(asBuyer(buyerA, client =>
+        client.query("SELECT * FROM public.rinovyx_buyer_saved_searches")
+      )).rejects.toThrow(/permission denied/iu);
+
+      const removedSearch = await asBuyer(buyerA, client =>
+        client.query<{ result: { kind: string } }>(
+          "SELECT public.rinovyx_delete_buyer_saved_search($1::uuid) AS result",
+          [savedSearch.first.searchId]
+        )
+      );
+      expect(removedSearch.rows[0]!.result.kind).toBe("removed");
+
       const executorColumns = await admin.query<{
         can_read_store_name: boolean;
         can_read_store_slug: boolean;
@@ -139,12 +213,15 @@ postgresDescribe("RINOVYX buyer saved-item PostgreSQL isolation", () => {
 
       await asBuyer(buyerA, async client => {
         await client.query("SELECT public.rinovyx_unsave_buyer_product($1::uuid)", [productId]);
-        await client.query("SELECT public.rinovyx_unsave_buyer_seller($1::text)", [tenantId]);
+        await client.query("SELECT public.rinovyx_unsave_buyer_seller($1::text)", [slug]);
         return true;
       });
     } finally {
       await admin.query("DELETE FROM public.rinovyx_buyer_saved_products WHERE buyer_user_id = ANY($1::uuid[])", [[buyerA, buyerB]]);
       await admin.query("DELETE FROM public.rinovyx_buyer_saved_sellers WHERE buyer_user_id = ANY($1::uuid[])", [[buyerA, buyerB]]);
+      await admin.query("DELETE FROM public.rinovyx_buyer_saved_searches WHERE buyer_user_id = ANY($1::uuid[])", [[buyerA, buyerB]]);
+      await admin.query("DELETE FROM public.rinovyx_buyer_interest_categories WHERE buyer_user_id = ANY($1::uuid[])", [[buyerA, buyerB]]);
+      await admin.query("DELETE FROM public.rinovyx_buyer_growth_preferences WHERE buyer_user_id = ANY($1::uuid[])", [[buyerA, buyerB]]);
       await admin.query("DELETE FROM public.rinovyx_agentic_engine_quota_policies WHERE tenant_id=$1", [tenantId]);
       await admin.query("DELETE FROM public.products WHERE tenant_id=$1 AND product_id=$2::uuid", [tenantId, productId]);
       await admin.query("DELETE FROM public.tenants WHERE id=$1", [tenantId]);
