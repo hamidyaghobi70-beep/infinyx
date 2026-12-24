@@ -331,7 +331,7 @@ BEGIN
     approval_row.amount_minor_units,'IRR',approval_row.policy_version,idem
   );
   UPDATE public.rinovyx_buyer_wallets
-     SET wallet_version = wallet_version + 1, updated_at = clock_timestamp()
+     SET version = version + 1, updated_at = clock_timestamp()
    WHERE buyer_user_id = actor;
   RETURN jsonb_build_object('kind','granted','amountMinorUnits',approval_row.amount_minor_units::text,
     'entryId',entry_id,'approvalId',approval_row.approval_id);
