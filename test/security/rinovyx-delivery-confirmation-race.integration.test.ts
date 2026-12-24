@@ -491,7 +491,7 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
   }, 30_000);
 
   it("allows one immutable review only after explicit buyer confirmation and suppresses small-sample aggregates", async () => {
-    const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder(false);
+    const { tenantId, orderId, tokenHash, sellerUserId } = await createExpiredDispatchedOrder(false);
     await admin.query(
       `UPDATE public.orders SET buyer_received_at = clock_timestamp()
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
