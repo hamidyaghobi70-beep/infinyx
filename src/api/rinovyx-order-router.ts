@@ -785,6 +785,7 @@ export function createRinovyxOrderRouter(
             stateTransitioned = true;
           }
           if (action === "cancel") {
+            if (!orderInventoryCapability) return "inventory_core_unavailable" as const;
             // Serialize cancellation against fee-checkout creation/capture.
             await tx.query(
               "SELECT order_id FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE",
@@ -799,7 +800,6 @@ export function createRinovyxOrderRouter(
             const feeCheckoutState = feeCheckoutGate[0]?.result;
             if (feeCheckoutState?.kind === "completed") return "fee_checkout_refund_required" as const;
             if (feeCheckoutState?.kind === "active") return "fee_checkout_financial_review_required" as const;
-            if (!orderInventoryCapability) return "inventory_core_unavailable" as const;
             const release = await orderInventoryCapability.releaseOrderInventory(tx, principal, orderId);
             if (release === "not_found") return "not_found" as const;
             if (release === "not_cancellable") return "not_transitionable" as const;
