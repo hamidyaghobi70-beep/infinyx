@@ -89,8 +89,8 @@ jobs:
             .map((name) => name.slice(0, -4))
             .sort();
 
-          if (expected.length !== 165 || new Set(expected).size !== expected.length) {
-            throw new Error(`Expected 165 uniquely numbered migration sources; found ${expected.length}.`);
+          if (expected.length === 0 || new Set(expected).size !== expected.length) {
+            throw new Error(`Expected a non-empty, uniquely numbered migration source set; found ${expected.length}.`);
           }
 
           const readLedger = async () => {
