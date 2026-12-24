@@ -320,11 +320,11 @@ export function createRinovyxBuyerWalletRouter(pool: Pool): Router {
         !body || Object.keys(body).some(key => !allowedKeys.has(key)) ||
         (transferReference !== undefined && (typeof transferReference !== "string" ||
           transferReference.trim().length < 1 || transferReference.length > 160 ||
-          /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(transferReference))) ||
+          /[\u0000-\u001f\u007f-\u009f]/u.test(transferReference))) ||
         (evidenceReference !== undefined && (typeof evidenceReference !== "string" ||
           evidenceReference.trim().length < 1 || evidenceReference.length > 512 ||
-          /^https?:\\/\\//iu.test(evidenceReference) ||
-          /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(evidenceReference))) ||
+          /^https?:\/\//iu.test(evidenceReference) ||
+          /[\u0000-\u001f\u007f-\u009f]/u.test(evidenceReference))) ||
         ((evidenceReference === undefined) !== (evidenceSha256 === undefined)) ||
         (evidenceSha256 !== undefined && (typeof evidenceSha256 !== "string" ||
           !/^[a-f0-9]{64}$/iu.test(evidenceSha256))) ||
