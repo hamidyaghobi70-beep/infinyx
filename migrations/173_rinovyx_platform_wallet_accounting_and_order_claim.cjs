@@ -228,7 +228,7 @@ exports.up = pgm => pgm.sql(`
       INTO line_count, debit_total, credit_total
       FROM public.rinovyx_platform_wallet_journal_lines
      WHERE batch_id = NEW.batch_id AND currency_code = NEW.currency_code;
-    IF line_count < 2 OR debit_total <= 0 OR debit_total <> credit_total THEN
+    IF line_count <> 2 OR debit_total <= 0 OR debit_total <> credit_total THEN
       RAISE EXCEPTION 'Platform wallet journal batch must balance in IRR'
         USING ERRCODE = '23514';
     END IF;
@@ -237,6 +237,10 @@ exports.up = pgm => pgm.sql(`
   $function$;
   CREATE CONSTRAINT TRIGGER rinovyx_platform_wallet_journal_balanced
     AFTER INSERT ON public.rinovyx_platform_wallet_journal_batches
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION public.validate_rinovyx_platform_wallet_journal_balance();
+  CREATE CONSTRAINT TRIGGER rinovyx_platform_wallet_journal_line_balanced
+    AFTER INSERT ON public.rinovyx_platform_wallet_journal_lines
     DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION public.validate_rinovyx_platform_wallet_journal_balance();
 
