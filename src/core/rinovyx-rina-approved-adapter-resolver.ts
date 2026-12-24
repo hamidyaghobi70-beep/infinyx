@@ -227,6 +227,25 @@ export function createRinovyxRinaApprovedAdapterResolver(input: {
               throw error;
             }
 
+            if (request.signal.aborted) {
+              try {
+                await input.registry.recordOutcome({
+                  source: entry.source,
+                  tenantId: scope.tenantId,
+                  subjectId: scope.subjectId,
+                  mode: request.mode,
+                  requestId,
+                  outcome: "failed",
+                  resultCount: 0
+                });
+              } catch {
+                // The durable reservation remains consumed if outcome recording fails.
+              }
+              const error = new Error("Rina provider request was aborted before results could be accepted.");
+              error.name = "AbortError";
+              throw error;
+            }
+
             if (!Array.isArray(rows) || rows.length > request.limit ||
                 rows.some(row => !row || row.source !== entry.source)) {
               try {
