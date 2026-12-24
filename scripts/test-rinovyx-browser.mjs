@@ -22,6 +22,8 @@ const sellerNavigationJs = await readFile(new URL("../public/rinovyx-seller-navi
 const marketplaceHtml = await readFile(new URL("../public/marketplace.html", import.meta.url), "utf8");
 const marketplaceLogo = await readFile(new URL("../public/assets/rinovyx-official-logo.webp", import.meta.url));
 const marketplaceJs = await readFile(new URL("../public/marketplace.js", import.meta.url), "utf8");
+const buyerWalletHtml = await readFile(new URL("../public/buyer-wallet.html", import.meta.url), "utf8");
+const buyerWalletJs = await readFile(new URL("../public/buyer-wallet.js", import.meta.url), "utf8");
 const server = createServer((request, response) => {
   const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
   if (pathname === "/companion.js") {
@@ -44,6 +46,11 @@ const server = createServer((request, response) => {
     response.end(marketplaceLogo);
     return;
   }
+  if (pathname === "/buyer-wallet.js") {
+    response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(buyerWalletJs);
+    return;
+  }
   if (pathname === "/marketplace.js") {
     response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
     response.end(marketplaceJs);
@@ -54,7 +61,7 @@ const server = createServer((request, response) => {
     response.end(sellerNavigationJs);
     return;
   }
-  const content = pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : pathname === "/marketplace" ? marketplaceHtml : html;
+  const content = pathname === "/buyer/wallet" ? buyerWalletHtml : pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : pathname === "/marketplace" ? marketplaceHtml : html;
   const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" };
   if (pathname === "/companion") {
     headers["referrer-policy"] = "no-referrer";
@@ -1465,7 +1472,53 @@ try {
     await test.context.close();
   }
 
-  console.log("RINOVYX browser E2E passed: marketplace catalogue, public storefront profile editing, Rina-only marketing conversation, companion chat, CSRF, safe text rendering, mobile layout, seller workspace, buyer-deposit checkout disclosures, platform finance controls, MFA step-up, permission-denied and responsive RTL states.");
+  // Buyer wallet: authenticated balance/history and one-time guest-order claim stay same-origin and CSRF-protected.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [] } });
+    const { page } = test;
+    const claimRequests = [];
+    await page.route("**/api/buyer/wallet", route => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ wallet: {
+        currencyCode: "IRR", currencyMinorUnitExponent: 0, status: "active",
+        totalGrantedMinorUnits: "12345", totalRedeemedMinorUnits: "0",
+        reservedMinorUnits: "0", availableMinorUnits: "12345",
+        walletVersion: 1, createdAt: "2026-12-24T10:00:00.000Z"
+      } })
+    }));
+    await page.route("**/api/buyer/wallet/entries?limit=50", route => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ entries: [{
+        entryId: "wallet-entry-1", type: "credit_granted", amountMinorUnits: "12345",
+        currencyCode: "IRR", sourceType: "platform_fee_refund",
+        sourceReference: "wallet-credit-approval:test", createdAt: "2026-12-24T10:00:00.000Z"
+      }] })
+    }));
+    await page.route("**/api/buyer/orders/*/claim", async route => {
+      const request = route.request();
+      claimRequests.push({ method: request.method(), body: request.postDataJSON(), headers: request.headers() });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ kind: "claimed" }) });
+    });
+    await page.goto(origin + "/buyer/wallet");
+    await page.getByRole("heading", { name: "کیف پول اعتباری" }).waitFor();
+    await page.getByText("۱٬۲۳۴.۵", { exact: true }).waitFor();
+    await page.getByText("اعتبار کارمزد افزوده شد", { exact: true }).waitFor();
+    assert.match(await page.locator(".disclaimer").innerText(), /پول نقد یا سپرده بانکی نیست/u);
+    await page.locator("#claim-order-id").fill("00000000-0000-4000-8000-000000000099");
+    await page.locator("#claim-token").fill("ab".repeat(32));
+    await page.locator("#claim-submit").click();
+    await page.getByText("سفارش با موفقیت به حساب شما متصل شد.", { exact: true }).waitFor();
+    assert.equal(await page.locator("#claim-token").inputValue(), "", "buyer bearer token must be cleared after use");
+    assert.equal(claimRequests.length, 1);
+    assert.equal(claimRequests[0].method, "POST");
+    assert.equal(claimRequests[0].headers["x-infinyx-csrf"], "browser-test-csrf");
+    assert.equal(claimRequests[0].body.deliveryConfirmationToken, "ab".repeat(32));
+    assert.equal(await page.evaluate(() => localStorage.length), 0);
+    assert.equal(await page.evaluate(() => sessionStorage.length), 0);
+    await test.context.close();
+  }
+
+  console.log("RINOVYX browser E2E passed: marketplace catalogue, buyer wallet and secure order claim, public storefront profile editing, Rina-only marketing conversation, companion chat, CSRF, safe text rendering, mobile layout, seller workspace, buyer-deposit checkout disclosures, platform finance controls, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
