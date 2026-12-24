@@ -742,3 +742,23 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 - Browser E2E: هر دو job مربوط به Chromium/RTL و WebKit در حال اجرا.
 - Core Engine v1: Ubuntu در حال اجرا؛ Windows و macOS در صف.
 - تا این snapshot هیچ نتیجه نهایی برای RLS، migration upgrade، WebKit یا Core Engine ثبت نشده است؛ اصلاح دو شکست قبلی هنوز منتظر اثبات exact-head است.
+
+
+## 29) تحلیل شکست RLS integration و اصلاح fixture/assertion — 2026-12-24
+
+### یافته‌های دقیق از CI قبلی
+- روی head `6b30bc5643af97aebb02a9c89126973d6cca3c92`، Browser E2E هر دو engine را با موفقیت گذراند و authenticated-principal security نیز موفق بود.
+- در همان CI، PostgreSQL RLS Integration شکست خورد؛ log مرحله واقعی تست نشان داد 153 از 155 تست موفق و دو مورد شکست‌خورده بودند:
+  1. در تست `rinovyx-delivery-confirmation-race.integration.test.ts`، fixture آزمون review مقدار `sellerUserId` را از helper دریافت نکرده بود و در زمان ساخت context فروشنده `ReferenceError` ایجاد می‌کرد.
+  2. تست privilege boundary ترتیب eventهای trigger را به‌صورت سخت‌گیرانه `BEFORE UPDATE OR DELETE` فرض کرده بود، درحالی‌که PostgreSQL تعریف معتبر را `BEFORE DELETE OR UPDATE` برگردانده است. این اختلاف ترتیب، نقص در assertion بود نه نقص trigger.
+- بررسی source نشان داد assertion اکنون هر دو ترتیب را می‌پذیرد؛ این اصلاح در شاخه موجود است.
+### اصلاح ثبت‌شده و آزمون مجدد
+- commit `dedcfa0ba59094d10ae08e0eb8284ee36c45e764`، destructuring مقدار `sellerUserId` را در fixture review اضافه کرد.
+- Head دقیق PR #365 اکنون `dedcfa0ba59094d10ae08e0eb8284ee36c45e764` است.
+- اجرای مجدد exact-head:
+  - Core Engine v1: `51621074773`، macOS/Ubuntu/Windows در صف.
+  - Browser E2E: `51621074845`، RTL Chromium و WebKit در صف.
+  - CI: `51621074755`، PostgreSQL RLS، Keycloak/BFF، migration upgrade، Node matrix و Dependency Audit در صف.
+  - Authenticated principal security: `51621074833`، در حال اجرا.
+- هیچ‌یک از اصلاحات به‌عنوان موفقیت CI گزارش نمی‌شود تا نتایج exact-head کامل شوند. خطای قبلی PostgreSQL RLS در حال حاضر یک شکست test-fixture/assertion است که اصلاح آن در commit جدید ثبت شده؛ باید با اجرای واقعی دوباره اثبات شود.
+- PR #365 و #367 همچنان باز و Draft هستند. هیچ merge، deployment یا اجرای migration روی Neon انجام نشده است.
