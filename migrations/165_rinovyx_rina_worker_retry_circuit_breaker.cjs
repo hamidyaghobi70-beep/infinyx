@@ -9,12 +9,13 @@ exports.up = pgm => pgm.sql(`
     source_key varchar(32) NOT NULL
       REFERENCES public.rinovyx_rina_prospect_sources(source_key) ON DELETE RESTRICT,
     tenant_id text NOT NULL,
+    subject_id uuid NOT NULL,
     consecutive_failures smallint NOT NULL DEFAULT 0,
     next_attempt_at timestamptz,
     circuit_open_until timestamptz,
     probe_lease_until timestamptz,
     updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-    PRIMARY KEY (source_key, tenant_id),
+    PRIMARY KEY (source_key, tenant_id, subject_id),
     CONSTRAINT rinovyx_rina_retry_tenant CHECK (length(btrim(tenant_id)) BETWEEN 1 AND 256),
     CONSTRAINT rinovyx_rina_retry_failures CHECK (consecutive_failures BETWEEN 0 AND 100),
     CONSTRAINT rinovyx_rina_retry_probe CHECK (
@@ -33,6 +34,7 @@ exports.up = pgm => pgm.sql(`
   CREATE FUNCTION public.reserve_rinovyx_rina_prospect_source_usage_with_retry(
     p_source_key varchar,
     p_tenant_id text,
+    p_subject_id uuid,
     p_discovery_mode varchar,
     p_request_id uuid
   ) RETURNS boolean
@@ -56,19 +58,19 @@ exports.up = pgm => pgm.sql(`
       RAISE EXCEPTION 'Rina retry function owner must not be superuser or bypass RLS';
     END IF;
     IF p_tenant_id IS NULL OR length(btrim(p_tenant_id)) = 0 OR length(p_tenant_id) > 256
-       OR p_source_key IS NULL OR p_request_id IS NULL
+       OR p_subject_id IS NULL OR p_source_key IS NULL OR p_request_id IS NULL
        OR p_discovery_mode NOT IN ('related_pages','buyer_intent') THEN
       RAISE EXCEPTION 'Invalid Rina retry reservation';
     END IF;
 
-    PERFORM pg_advisory_xact_lock(hashtextextended(p_source_key || ':' || p_tenant_id, 0));
-    INSERT INTO public.rinovyx_rina_prospect_source_retry_state(source_key,tenant_id)
-    VALUES (p_source_key,p_tenant_id)
+    PERFORM pg_advisory_xact_lock(hashtextextended(p_source_key || ':' || p_tenant_id || ':' || p_subject_id::text, 0));
+    INSERT INTO public.rinovyx_rina_prospect_source_retry_state(source_key,tenant_id,subject_id)
+    VALUES (p_source_key,p_tenant_id,p_subject_id)
     ON CONFLICT (source_key,tenant_id) DO NOTHING;
 
     SELECT * INTO v_state
       FROM public.rinovyx_rina_prospect_source_retry_state
-     WHERE source_key = p_source_key AND tenant_id = p_tenant_id
+     WHERE source_key = p_source_key AND tenant_id = p_tenant_id AND subject_id = p_subject_id
      FOR UPDATE;
 
     IF v_state.next_attempt_at IS NOT NULL AND v_state.next_attempt_at > v_now THEN
@@ -90,7 +92,7 @@ exports.up = pgm => pgm.sql(`
       UPDATE public.rinovyx_rina_prospect_source_retry_state
          SET probe_lease_until = v_now + interval '2 minutes',
              updated_at = v_now
-       WHERE source_key = p_source_key AND tenant_id = p_tenant_id;
+       WHERE source_key = p_source_key AND tenant_id = p_tenant_id AND subject_id = p_subject_id;
     END IF;
     RETURN v_reserved;
   END;
@@ -99,6 +101,7 @@ exports.up = pgm => pgm.sql(`
   CREATE FUNCTION public.record_rinovyx_rina_prospect_source_result_with_retry(
     p_source_key varchar,
     p_tenant_id text,
+    p_subject_id uuid,
     p_discovery_mode varchar,
     p_request_id uuid,
     p_outcome varchar,
@@ -124,7 +127,7 @@ exports.up = pgm => pgm.sql(`
       RAISE EXCEPTION 'Rina retry function owner must not be superuser or bypass RLS';
     END IF;
     IF p_tenant_id IS NULL OR length(btrim(p_tenant_id)) = 0 OR length(p_tenant_id) > 256
-       OR p_source_key IS NULL OR p_request_id IS NULL
+       OR p_subject_id IS NULL OR p_source_key IS NULL OR p_request_id IS NULL
        OR p_discovery_mode NOT IN ('related_pages','buyer_intent')
        OR p_outcome NOT IN ('succeeded','failed')
        OR p_result_count NOT BETWEEN 0 AND 25
@@ -144,20 +147,20 @@ exports.up = pgm => pgm.sql(`
              circuit_open_until = NULL,
              probe_lease_until = NULL,
              updated_at = v_now
-       WHERE source_key = p_source_key AND tenant_id = p_tenant_id;
+       WHERE source_key = p_source_key AND tenant_id = p_tenant_id AND subject_id = p_subject_id;
       RETURN;
     END IF;
 
-    INSERT INTO public.rinovyx_rina_prospect_source_retry_state(source_key,tenant_id)
-    VALUES (p_source_key,p_tenant_id)
+    INSERT INTO public.rinovyx_rina_prospect_source_retry_state(source_key,tenant_id,subject_id)
+    VALUES (p_source_key,p_tenant_id,p_subject_id)
     ON CONFLICT (source_key,tenant_id) DO NOTHING;
 
     SELECT consecutive_failures + 1 INTO v_failures
       FROM public.rinovyx_rina_prospect_source_retry_state
-     WHERE source_key = p_source_key AND tenant_id = p_tenant_id
+     WHERE source_key = p_source_key AND tenant_id = p_tenant_id AND subject_id = p_subject_id
      FOR UPDATE;
     v_failures := LEAST(COALESCE(v_failures,1),100);
-    v_backoff_seconds := LEAST(3600, 30 * (2 ^ LEAST(v_failures - 1, 7)));
+    v_backoff_seconds := LEAST(3600, 30 * (1 << LEAST(v_failures - 1, 7)));
 
     UPDATE public.rinovyx_rina_prospect_source_retry_state
        SET consecutive_failures = v_failures,
@@ -168,13 +171,13 @@ exports.up = pgm => pgm.sql(`
            END,
            probe_lease_until = NULL,
            updated_at = v_now
-     WHERE source_key = p_source_key AND tenant_id = p_tenant_id;
+     WHERE source_key = p_source_key AND tenant_id = p_tenant_id AND subject_id = p_subject_id;
   END;
   $function$;
 
   REVOKE ALL ON public.rinovyx_rina_prospect_source_retry_state FROM PUBLIC,infinyx_app;
-  REVOKE ALL ON FUNCTION public.reserve_rinovyx_rina_prospect_source_usage_with_retry(varchar,text,varchar,uuid) FROM PUBLIC,infinyx_app;
-  REVOKE ALL ON FUNCTION public.record_rinovyx_rina_prospect_source_result_with_retry(varchar,text,varchar,uuid,varchar,smallint) FROM PUBLIC,infinyx_app;
+  REVOKE ALL ON FUNCTION public.reserve_rinovyx_rina_prospect_source_usage_with_retry(varchar,text,uuid,varchar,uuid) FROM PUBLIC,infinyx_app;
+  REVOKE ALL ON FUNCTION public.record_rinovyx_rina_prospect_source_result_with_retry(varchar,text,uuid,varchar,uuid,varchar,smallint) FROM PUBLIC,infinyx_app;
 `);
 
 exports.down = pgm => pgm.sql(`
