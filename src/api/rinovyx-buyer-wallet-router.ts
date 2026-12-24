@@ -171,6 +171,123 @@ export function createRinovyxBuyerWalletRouter(pool: Pool): Router {
     }).catch(() => fail(response));
   });
 
+  router.post("/buyer/orders/:orderId/fee-checkouts", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Pragma", "no-cache");
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) {
+      response.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    const orderId = request.params.orderId;
+    const body = request.body && typeof request.body === "object"
+      ? request.body as Record<string, unknown>
+      : {};
+    const walletCredit = body.walletCreditMinorUnits;
+    const quoteDigest = body.quoteDigest;
+    const idempotencyKey = request.get("Idempotency-Key");
+    if (typeof orderId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(orderId) ||
+        typeof walletCredit !== "string" || !/^(?:0|[1-9][0-9]{0,14})$/u.test(walletCredit) ||
+        typeof quoteDigest !== "string" || !/^[a-f0-9]{64}$/iu.test(quoteDigest) ||
+        typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{32,128}$/u.test(idempotencyKey)) {
+      response.status(400).json({ error: "invalid_fee_checkout_request" });
+      return;
+    }
+
+    void withBuyerContext(pool, principal.userId, async client => {
+      const result = await client.query<{ checkout: Record<string, unknown> | null }>(
+        "SELECT public.rinovyx_create_buyer_fee_checkout($1::uuid,$2::bigint,$3::bytea,$4::text) AS checkout",
+        [orderId, walletCredit, Buffer.from(quoteDigest, "hex"), idempotencyKey]
+      );
+      const checkout = result.rows[0]?.checkout;
+      if (!checkout || typeof checkout !== "object" || typeof checkout.kind !== "string") {
+        throw new Error("Invalid persisted buyer fee checkout result");
+      }
+      return checkout;
+    }).then(checkout => {
+      if (checkout.kind === "not_found") {
+        response.status(404).json({ error: "claimed_buyer_order_not_found" });
+        return;
+      }
+      if (checkout.kind === "already_paid") {
+        response.status(409).json({ error: "buyer_order_fee_already_paid" });
+        return;
+      }
+      if (checkout.kind === "order_not_eligible") {
+        response.status(409).json({ error: "buyer_order_not_eligible_for_fee_checkout" });
+        return;
+      }
+      if (checkout.kind === "fee_snapshot_unavailable") {
+        response.status(409).json({ error: "buyer_order_fee_snapshot_unavailable" });
+        return;
+      }
+      if (checkout.kind === "quote_changed") {
+        response.status(409).json({ error: "buyer_fee_quote_changed" });
+        return;
+      }
+      if (checkout.kind === "credit_exceeds_available") {
+        response.status(409).json({
+          error: "buyer_wallet_credit_exceeds_available",
+          maxCreditApplicableMinorUnits: checkout.maxCreditApplicableMinorUnits
+        });
+        return;
+      }
+      if (checkout.kind === "active_checkout_exists") {
+        response.status(409).json({
+          error: "buyer_fee_checkout_already_active",
+          checkoutId: checkout.checkoutId
+        });
+        return;
+      }
+      if (checkout.kind !== "created" && checkout.kind !== "existing") {
+        fail(response);
+        return;
+      }
+      const numericFields = [
+        "grossFeeMinorUnits", "walletCreditMinorUnits", "cashRemainderMinorUnits"
+      ];
+      if (checkout.orderId !== orderId ||
+          typeof checkout.checkoutId !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(checkout.checkoutId) ||
+          !numericFields.every(key => typeof checkout[key] === "string" && /^[0-9]{1,15}$/u.test(checkout[key] as string)) ||
+          !["created", "wallet_reserved", "cash_fee_declared", "cash_fee_verified",
+            "wallet_captured", "completed", "cancelled", "expired", "exception"].includes(String(checkout.state)) ||
+          typeof checkout.expiresAt !== "string" && !(checkout.expiresAt instanceof Date)) {
+        fail(response);
+        return;
+      }
+      const gross = BigInt(checkout.grossFeeMinorUnits as string);
+      const wallet = BigInt(checkout.walletCreditMinorUnits as string);
+      const cash = BigInt(checkout.cashRemainderMinorUnits as string);
+      if (gross <= 0n || wallet + cash !== gross ||
+          (wallet === 0n && checkout.reservationId !== null) ||
+          (wallet > 0n && typeof checkout.reservationId !== "string")) {
+        fail(response);
+        return;
+      }
+      response.status(checkout.kind === "created" ? 201 : 200).json({
+        checkout: {
+          ...checkout,
+          currencyCode: "IRR",
+          currencyMinorUnitExponent: 0,
+          walletCreditPurpose: "RINOVYX_PLATFORM_FEE_ONLY",
+          externalPaymentConnected: false,
+          walletCreditCaptured: false
+        }
+      });
+    }).catch((error: unknown) => {
+      const code = error && typeof error === "object" && "code" in error
+        ? (error as { code?: unknown }).code
+        : undefined;
+      if (code === "23505") {
+        response.status(409).json({ error: "buyer_fee_checkout_conflict" });
+      } else {
+        fail(response);
+      }
+    });
+  });
+
   router.get("/buyer/wallet", (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Pragma", "no-cache");
