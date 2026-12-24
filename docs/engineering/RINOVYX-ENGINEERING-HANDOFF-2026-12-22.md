@@ -801,3 +801,20 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
   - Core Engine v1 `51621706624`: run ثبت شده، job list هنوز ظاهر نشده است.
 - اجرای RLS ناموفق روی SHA قدیمی، مدرک شکست migration یا privilege boundary نیست؛ علت مشخصاً ReferenceError در fixture تست است. با این حال تا اجرای مجدد موفق روی SHA جاری، گیت PostgreSQL/RLS باز می‌ماند.
 - PR #365 و #367 همچنان باز و Draft هستند؛ هیچ merge، migration روی Neon، deployment یا عملیات مالی واقعی انجام نشده است.
+
+
+## 30) گیت‌های موفق روی exact-head جاری — 2026-12-24
+
+برای SHA دقیق `6ea183c69126f285df98eaf67ae7559549640d3b` در PR #365:
+- Authenticated principal security run `51621706616`: completed/success.
+- PostgreSQL RLS Integration، run `51621706534`: completed/success. خطای قبلی fixture فروشنده روی SHA قدیمی تکرار نشد.
+- PostgreSQL Historical Migration Upgrade، همان run: completed/success.
+- Keycloak OIDC + PostgreSQL BFF interoperability، همان run: completed/success.
+- Dependency Security Audit، همان run: completed/success.
+- Ubuntu Node 22 و Ubuntu Node 24 و Windows Node 24: completed/success.
+- Windows Node 22: همه مراحل اصلی شامل typecheck، build، migration-source validation، full unit/API suite، private-alpha smoke و process lifecycle موفق؛ فقط cleanup/post-job در آخرین snapshot در حال خاتمه بود.
+- Browser RTL E2E run `51621706639`: completed/success؛ هم RINOVYX RTL browser E2E و هم real-router 30-day attribution continuity E2E موفق شدند و تصاویر واقعی marketplace browser نیز با موفقیت upload شدند.
+- WebKit run `51621706639`: هنوز در مرحله نصب WebKit و وابستگی‌های سیستم بود؛ اجرای تست مرورگر هنوز شروع نشده بود.
+- macOS Node 24 هنوز queued بود. Core Engine v1 run `51621706624` هنوز job list منتشر نکرده بود.
+- بنابراین گیت‌های PostgreSQL/RLS، migration upgrade، Keycloak، امنیت وابستگی، auth و RTL browser برای این SHA سبز هستند؛ ولی exact-head CI کامل نیست تا WebKit، macOS و Core Engine نتیجه نهایی بدهند.
+- PR #365 و #367 باز و Draft هستند؛ هیچ merge، migration روی Neon، deployment یا عملیات مالی واقعی انجام نشده است.
