@@ -196,9 +196,9 @@ Expired reservations are released by an isolated database function that locks ro
 
 The worker is registered only when the separate financial-worker database connection is configured. This expiry mechanism does not create, capture, or spend wallet credit and does not call any bank, payment gateway, PSP or external wallet. Checkout reservation creation/capture remains disabled until the complete authenticated fee-settlement vertical slice is implemented and tested.
 
-## 13. Authenticated read-only fee checkout quote
+## 15. Authenticated read-only fee checkout quote
 
-Migration 177 adds `public.rinovyx_get_buyer_fee_checkout_quote(uuid)` and the authenticated route `GET /buyer/orders/:orderId/fee-checkout-quote`.
+Migration 178 adds `public.rinovyx_get_buyer_fee_checkout_quote(uuid)` and the authenticated route `GET /buyer/orders/:orderId/fee-checkout-quote`.
 
 The quote is available only when the order has an immutable ownership link to the current authenticated buyer. It reads the immutable order fee snapshot and the buyer's internal IRR wallet ledger, subtracts all active reservations from available credit, and returns:
 
