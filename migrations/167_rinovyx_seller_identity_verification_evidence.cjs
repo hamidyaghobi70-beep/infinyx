@@ -155,7 +155,7 @@ exports.up = pgm => pgm.sql(`
        OR p_seller_user_id IS NULL OR p_verification_ref IS NULL
        OR p_verification_method IS NULL OR p_evidence_reference_digest IS NULL
        OR NULLIF(current_setting('app.user_id',true),'')::uuid IS DISTINCT FROM p_actor_user_id
-       OR p_tenant_id IS NULL OR length(p_tenant_id) NOT BETWEEN 1 AND 256
+       OR length(p_tenant_id) NOT BETWEEN 1 AND 256
        OR p_seller_user_id IS NULL OR p_actor_user_id=p_seller_user_id
        OR p_verification_ref !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
        OR p_verification_method NOT IN ('manual_document_review','approved_external_provider')
@@ -249,6 +249,8 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON FUNCTION public.platform_record_authorization_denial(uuid,text,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_record_authorization_denial(uuid,text,text) TO infinyx_app;
 
+  ALTER FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text)
+    OWNER TO infinyx_platform_finance_executor;
   REVOKE ALL ON FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text) TO infinyx_app;
 `);
