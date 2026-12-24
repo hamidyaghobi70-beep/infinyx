@@ -25,6 +25,14 @@
   </section>
 </section>
 <section class="panel" style="margin:16px 0" aria-labelledby="refund-title"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 id="refund-title">صف بازپرداخت‌های دستی</h2><p class="sub">فقط بازپرداخت کامل بیعانه ۷٪. مقصد خریدار و گردش واقعی حساب مقصد باید مستقل بررسی شوند. این پنل هیچ وجهی منتقل نمی‌کند.</p></div><button id="refresh-refunds" class="btn" type="button">به‌روزرسانی بازپرداخت‌ها</button></div><section class="grid" style="margin-top:12px"><article class="panel"><h2>در انتظار بازبینی</h2><div id="refund-queue" class="queue" aria-live="polite"><div class="empty">در حال دریافت صف…</div></div><p id="refund-queue-status" class="status" role="status"></p></article><article class="panel"><h2>جزئیات و ثبت شواهد</h2><div id="refund-detail"><div class="empty">یک بازپرداخت را انتخاب کنید.</div></div><p id="refund-detail-status" class="status" role="status"></p></article></section></section>
+<section class="panel" style="margin:16px 0" aria-labelledby="review-moderation-title">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <div><h2 id="review-moderation-title">بازبینی نظرهای خریداران</h2><p class="sub">فقط ناظر دارای مجوز مستقل می‌تواند نظر گزارش‌شده را مخفی یا دوباره منتشر کند. حذف یا ویرایش متن اصلی انجام نمی‌شود؛ تصمیم‌ها در سابقه ممیزی باقی می‌مانند.</p></div>
+    <button id="refresh-review-queue" class="btn" type="button">به‌روزرسانی صف نظرها</button>
+  </div>
+  <div id="review-moderation-queue" class="queue" aria-live="polite"><div class="empty">در حال دریافت صف نظرها…</div></div>
+  <p id="review-moderation-status" class="status" role="status"></p>
+</section>
 <footer class="footer">دسترسی این صفحه به‌تنهایی هیچ مجوزی ایجاد نمی‌کند. تمام عملیات توسط API، نقش پلتفرم، جداسازی هویت و MFA کنترل می‌شوند. هیچ عملیات مالی خودکار انجام نمی‌شود.</footer></main>
 <script>
 (()=>{"use strict";const $=id=>document.getElementById(id);let csrfToken=null,busy=false;
@@ -76,7 +84,75 @@ async function markNotificationRead(id,button){
     const payload=await response.json().catch(()=>({}));
     if(response.status===401){if(payload.error==="finance_session_required"){location.assign("/finance/login");return}location.assign("/auth/login");return}
     if(!response.ok){const error=new Error(typeof payload.error==="string"?payload.error:"request_failed");error.status=response.status;throw error}
-    await loadNotifications();
+    await async function reviewApi(path,method="GET",body){
+  const headers={Accept:"application/json"};
+  if(method!=="GET"){
+    if(!csrfToken){
+      const sessionResponse=await fetch("/auth/session",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+      const session=await sessionResponse.json().catch(()=>({}));
+      if(!sessionResponse.ok||session.authenticated!==true||typeof session.csrfToken!=="string")throw new Error("session_required");
+      csrfToken=session.csrfToken;
+    }
+    headers["Content-Type"]="application/json";headers["x-infinyx-csrf"]=csrfToken;
+  }
+  const response=await fetch("/api/platform"+path,{method,credentials:"same-origin",cache:"no-store",headers,...(body===undefined?{}:{body:JSON.stringify(body)})});
+  const payload=await response.json().catch(()=>({}));
+  if(response.status===401){location.assign("/auth/login");throw new Error("session_required");}
+  if(response.status===403&&payload.stepUpPath){location.assign(payload.stepUpPath);throw new Error("mfa_step_up_required");}
+  if(!response.ok){const error=new Error(typeof payload.error==="string"?payload.error:"review_request_failed");error.status=response.status;throw error;}
+  return payload;
+}
+let reviewQueueBusy=false;
+async function loadReviewModerationQueue(){
+  status("review-moderation-status","در حال دریافت صف بازبینی…");
+  const root=$("review-moderation-queue");root.replaceChildren();
+  try{
+    const payload=await reviewApi("/customer-reviews?limit=100");
+    const reviews=Array.isArray(payload.reviews)?payload.reviews:[];
+    if(!reviews.length)root.append(el("div","empty","نظر گزارش‌شده یا موردنیاز بازبینی وجود ندارد."));
+    for(const review of reviews){
+      const card=el("article","notification");
+      const main=el("div","notification-main");
+      main.append(el("b","","نظر · فروشگاه "+String(review.tenantId||"—")+" · سفارش "+String(review.orderId||"—")));
+      main.append(el("span","","وضعیت: "+String(review.moderationStatus||"visible")+" · ثبت: "+date(review.submittedAt)));
+      const r=review.ratings||{};
+      main.append(el("span","","کیفیت "+r.productQuality+"/۵ · تطابق توضیحات "+r.descriptionAccuracy+"/۵ · ارتباط "+r.sellerCommunication+"/۵ · تحویل "+r.deliveryExperience+"/۵"));
+      main.append(el("span","",String(review.reviewText||"بدون متن")));
+      const reports=Array.isArray(review.reports)?review.reports:[];
+      main.append(el("span","","گزارش‌ها: "+(reports.length?reports.map(x=>String(x.reasonCode)).join("، "):"ندارد")));
+      if(review.sellerResponse)main.append(el("span","","پاسخ فروشگاه: "+String(review.sellerResponse)));
+      card.append(main);
+      const actions=el("div","actions");
+      const button=el("button","btn"+(review.moderationStatus==="hidden"?"":" danger"),review.moderationStatus==="hidden"?"بازگرداندن نمایش":"مخفی‌کردن نظر");
+      button.type="button";
+      button.addEventListener("click",async()=>{
+        if(reviewQueueBusy)return;
+        const reason=window.prompt("علت تصمیم (حداقل ۸ نویسه) را ثبت کن:");
+        if(reason===null)return;
+        if(reason.trim().length<8){status("review-moderation-status","ثبت علت معتبر الزامی است.","error");return;}
+        reviewQueueBusy=true;button.disabled=true;
+        try{
+          await reviewApi("/customer-reviews/"+encodeURIComponent(String(review.reviewId))+"/moderate","POST",{
+            action:review.moderationStatus==="hidden"?"restore":"hide",reason:reason.trim()
+          });
+          status("review-moderation-status","تصمیم ثبت شد و در سابقه ممیزی باقی ماند.","success");
+          await loadReviewModerationQueue();
+        }catch(error){
+          if(!["session_required","mfa_step_up_required"].includes(error.message))status("review-moderation-status",error.status===404?"مجوز یا نظر موردنظر در دسترس نیست.":"ثبت تصمیم انجام نشد.","error");
+          button.disabled=false;
+        }finally{reviewQueueBusy=false;}
+      });
+      actions.append(button);card.append(actions);root.append(card);
+    }
+    status("review-moderation-status",reviews.length+" نظر برای بازبینی دریافت شد.","success");
+  }catch(error){
+    if(["session_required","mfa_step_up_required"].includes(error.message))return;
+    status("review-moderation-status",error.status===404?"این حساب مجوز بازبینی نظرها را ندارد.":"صف بازبینی در دسترس نیست.","error");
+    root.append(el("div","empty","صف نظرها قابل دریافت نیست."));
+  }
+}
+$("refresh-review-queue").addEventListener("click",loadReviewModerationQueue);
+loadNotifications();
   }catch(error){
     status("notification-status",error.message==="session_required"?"نشست معتبر نیست؛ دوباره وارد شوید.":error.status===404?"این اعلان برای حساب فعلی در دسترس نیست.":"ثبت وضعیت خوانده‌شدن انجام نشد.","error");
     button.disabled=false;
@@ -105,6 +181,7 @@ $("refresh-refunds").addEventListener("click",loadRefundQueue);
 
 loadNotifications();
 loadDepositQueue();
+loadReviewModerationQueue();
 window.setInterval(()=>{if(!busy)loadNotifications();if(!busy&&!depositBusy)loadDepositQueue()},30000);
 loadRefundQueue()})();
 </script></body></html>
