@@ -730,3 +730,15 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 - CI run `51620896514`: همه jobها، شامل PostgreSQL RLS، migration upgrade، Keycloak، Dependency Audit و ماتریس Node 22/24، queued.
 - هیچ‌یک از اصلاحات هنوز در اجرای exact-head به نتیجه نهایی نرسیده است؛ شکست قبلی به‌عنوان یافته اصلاح‌شده ثبت شده، نه نتیجه موفق.
 - PR #365 و #367 همچنان باز و Draft هستند؛ هیچ merge، deployment یا اجرای migration روی Neon انجام نشده است.
+
+
+## 30) اجرای مجدد در حال پیشرفت پس از اصلاح RLS — snapshot 2026-12-24
+
+برای head کد `6b30bc5643af97aebb02a9c89126973d6cca3c92`:
+- Authenticated principal security run `51620896453`: completed/success.
+- CI Dependency Security Audit در run `51620896514`: completed/success.
+- PostgreSQL RLS Integration، PostgreSQL Historical Migration Upgrade و Keycloak OIDC/PostgreSQL BFF در حال اجرا هستند.
+- Node 24 روی Ubuntu و Node 22 روی Windows در حال اجرا؛ Node 24 macOS و سایر ماتریس‌ها در صف‌اند.
+- Browser E2E: هر دو job مربوط به Chromium/RTL و WebKit در حال اجرا.
+- Core Engine v1: Ubuntu در حال اجرا؛ Windows و macOS در صف.
+- تا این snapshot هیچ نتیجه نهایی برای RLS، migration upgrade، WebKit یا Core Engine ثبت نشده است؛ اصلاح دو شکست قبلی هنوز منتظر اثبات exact-head است.
