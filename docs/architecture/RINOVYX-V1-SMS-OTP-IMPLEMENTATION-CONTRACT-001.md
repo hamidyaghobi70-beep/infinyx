@@ -33,7 +33,7 @@ Provider selection and adapter implementation are blocked only on confirmation o
 ## 4. OTP security requirements
 
 - Generate codes using a cryptographically secure random source; do not use timestamps, Math.random, predictable counters or provider-generated codes.
-- Persist only an HMAC/keyed digest of the code. The key must be independent of database contents and supplied through the runtime secret manager.
+- Persist only an HMAC/keyed digest of the code. Use two independent random 32-byte runtime secrets: one challenge HMAC key and a separate phone-fingerprint HMAC key. Neither may be reused for sessions, encryption, rate limits, or each other.
 - Bind every challenge to the authenticated seller user, tenant and canonical phone digest.
 - Use a short expiry (five minutes by default), a strict verification-attempt ceiling, a resend cooldown and bounded issuance windows.
 - Consume a valid challenge atomically and exactly once. Replays, concurrent verification attempts and stale challenge IDs must fail.
@@ -55,7 +55,7 @@ The phone-verification event must provide the first three fields without weakeni
 
 ## 6. Configuration and operational gates
 
-- Provider credentials and the OTP HMAC key belong only in the deployment secret manager/runtime environment.
+- Provider credentials and both OTP HMAC keys belong only in the deployment secret manager/runtime environment. The runtime accepts `RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64` and `RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64` together, validates canonical 32-byte values, and rejects reused keys. These keys are now wired into the authenticated server composition; no provider adapter or credentials are enabled.
 - No real SMS may be sent from unit, integration or browser tests.
 - The provider adapter remains disabled until the account, approved sender/template and runtime secrets are configured.
 - No account purchase, credit top-up, paid message send, merge or deployment is authorized by this contract.
