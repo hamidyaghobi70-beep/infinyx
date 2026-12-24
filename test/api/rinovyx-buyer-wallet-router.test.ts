@@ -232,7 +232,7 @@ describe("RINOVYX authenticated buyer wallet API", () => {
     };
     const { pool, query } = poolWith(emptySummary, [], { kind: "claimed" }, [], null, checkout);
     const response = await request(await app(pool))
-      .post(\`/buyer/orders/\${orderId}/fee-checkouts\`)
+      .post(`/buyer/orders/${orderId}/fee-checkouts`)
       .set("Idempotency-Key", idempotencyKey)
       .send({ walletCreditMinorUnits: "25000", quoteDigest: digest });
     expect(response.status).toBe(201);
@@ -266,7 +266,7 @@ describe("RINOVYX authenticated buyer wallet API", () => {
     };
     const { pool } = poolWith(emptySummary, [], { kind: "claimed" }, [], null, checkout);
     const response = await request(await app(pool))
-      .post(\`/buyer/orders/\${orderId}/fee-checkouts\`)
+      .post(`/buyer/orders/${orderId}/fee-checkouts`)
       .set("Idempotency-Key", "fee-checkout-idempotency-key-0002")
       .send({ walletCreditMinorUnits: "0", quoteDigest: "cd".repeat(32) });
     expect(response.status).toBe(201);
