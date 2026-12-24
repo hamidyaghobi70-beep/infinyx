@@ -136,9 +136,9 @@ GRANT SELECT (source_key, enabled, allowed_modes, approval_reference,
               global_daily_request_limit, tenant_daily_request_limit,
               health_state, config_revision)
   ON public.rinovyx_rina_prospect_sources TO rinovyx_rina_worker;
-GRANT EXECUTE ON FUNCTION public.reserve_rinovyx_rina_prospect_source_usage_with_retry(varchar, text, varchar, uuid)
+GRANT EXECUTE ON FUNCTION public.reserve_rinovyx_rina_prospect_source_usage_with_retry(varchar, text, uuid, varchar, uuid)
   TO rinovyx_rina_worker;
-GRANT EXECUTE ON FUNCTION public.record_rinovyx_rina_prospect_source_result_with_retry(varchar, text, varchar, uuid, varchar, smallint)
+GRANT EXECUTE ON FUNCTION public.record_rinovyx_rina_prospect_source_result_with_retry(varchar, text, uuid, varchar, uuid, varchar, smallint)
   TO rinovyx_rina_worker;
 GRANT EXECUTE ON FUNCTION public.rinovyx_rina_worker_list_targets(integer)
   TO rinovyx_rina_worker;
@@ -163,3 +163,29 @@ mismatch, approval-gated ingestion, exact-login RLS policy declarations,
 non-attributed system discovery events, approved-adapter resolution, quota
 reservation ordering and provider failure recording. These are code-level checks; no Neon
 migration or live worker execution has occurred.
+
+
+### Runtime activation gate (Migration 165+)
+
+The Rina prospect worker is disabled by default. To enable its lifecycle in a
+non-production authenticated runtime, configure both
+`RINOVYX_RINA_PROSPECT_WORKER_ENABLED=true` and
+`RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL` using the dedicated
+`rinovyx_rina_worker` login for the same database. Startup verifies the exact
+login and the presence of the seller-target, prospect-ingest, and retry-aware
+source functions before registering the worker. The worker pool is separately
+closed during Core shutdown.
+
+The current server composition deliberately supplies an empty provider-factory
+registry. Therefore this gate only enables the internal worker lifecycle and
+seller/registry plumbing; it does **not** activate live prospect searches. No
+provider is called until a provider-specific factory is implemented, reviewed,
+registered, and backed by an enabled, healthy source row with valid commercial
+approval and secret reference. Secret references resolve only from server-side
+environment variables in this initial composition; they are never exposed to
+the browser or written to the source registry. Keep the flag off until the
+worker database role, Migrations 163–165, and grants have been provisioned.
+
+Migration 165 retry state is keyed by `(source_key, tenant_id, subject_id)`,
+so one seller's provider failures do not suppress another seller in the same
+tenant. Daily request quotas remain tenant-scoped as designed.
