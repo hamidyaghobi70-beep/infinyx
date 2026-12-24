@@ -787,3 +787,17 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 - Head دقیق PR #365 در آخرین بررسی: `810544376b7a3badf4fe2780d46654b0c6a8ead7`. هنگام snapshot، runهای workflow برای این SHA هنوز در GitHub ظاهر نشده بودند؛ هیچ نتیجه CI قبلی به این SHA تعمیم داده نمی‌شود.
 - در SHA پیشین `6af7322ded4bc02d30a3a0b012237c5cf0c2fa38`، CI و Browser E2E اجرا شده بودند اما به‌دلیل commit جدیدتر لغو شدند؛ authenticated-principal security موفق بود. وضعیت آن runها برای head فعلی معیار پذیرش نیست.
 - PR #365 و #367 همچنان باز و Draft هستند؛ هیچ merge، deployment یا migration روی Neon انجام نشده است.
+
+
+## 29) اصلاح fixture تست فروشنده و اجرای مجدد گیت‌ها — 2026-12-24
+
+- اجرای CI قبلی روی SHA `6b30bc5643af97aebb02a9c89126973d6cca3c92` در PostgreSQL RLS Integration شکست خورد: تنها تست ناموفق `rinovyx-delivery-confirmation-race.integration.test.ts` با `ReferenceError: sellerUserId is not defined` در خط 561 بود. 154 تست از 155 تست موفق شدند و تست privilege boundary مربوط به review نیز موفق بود.
+- علت با بررسی همان commit تأیید شد: fixture تست، `sellerUserId` را از `createExpiredDispatchedOrder(false)` دریافت نکرده بود، در حالی که بخش seller review inbox به آن نیاز داشت. helper از قبل این مقدار را برمی‌گرداند؛ destructuring در تست به `sellerUserId` اصلاح شد. در headهای بعدی همچنین reset شدن داده‌های review هنگام خروج از workspace و جلوگیری از panel تکراری بررسی/آزموده شده است.
+- Head جاری PR #365 در لحظه snapshot: `6ea183c69126f285df98eaf67ae7559549640d3b`.
+- runهای exact-head:
+  - Authenticated principal security `51621706616`: completed/success.
+  - CI `51621706534`: Dependency Security Audit completed/success؛ PostgreSQL RLS، Historical Migration Upgrade، Keycloak/PostgreSQL BFF و matrixهای Ubuntu/Windows در حال اجرا؛ macOS Node 24 در صف.
+  - Browser E2E `51621706639`: RTL browser در حال اجرا و WebKit در صف.
+  - Core Engine v1 `51621706624`: run ثبت شده، job list هنوز ظاهر نشده است.
+- اجرای RLS ناموفق روی SHA قدیمی، مدرک شکست migration یا privilege boundary نیست؛ علت مشخصاً ReferenceError در fixture تست است. با این حال تا اجرای مجدد موفق روی SHA جاری، گیت PostgreSQL/RLS باز می‌ماند.
+- PR #365 و #367 همچنان باز و Draft هستند؛ هیچ merge، migration روی Neon، deployment یا عملیات مالی واقعی انجام نشده است.
