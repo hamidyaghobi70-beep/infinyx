@@ -20,6 +20,7 @@ import { createPlatformFinanceRouter } from "./platform-finance-router.js";
 import { createPlatformSellerIdentityRouter } from "./platform-seller-identity-router.js";
 import { createPlatformCaseReviewRouter } from "./platform-case-review-router.js";
 import { createPlatformPurchaseNotificationRouter } from "./platform-purchase-notification-router.js";
+import { createPlatformReviewModerationRouter } from "./platform-review-moderation-router.js";
 import { createRinovyxPhoneOtpRouter, type RinovyxPhoneOtpRouterOptions } from "./rinovyx-phone-otp-router.js";
 import type { PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
 import type { RinovyxSellerStoreCapabilityPort } from "../core/rinovyx-seller-store-capability.js";
@@ -61,6 +62,7 @@ export function createRinovyxAuthenticatedApiRouter(
   router.use("/platform", createPlatformSellerIdentityRouter(pool, mfaPolicy));
   router.use("/platform", createPlatformCaseReviewRouter(pool));
   router.use("/platform", createPlatformPurchaseNotificationRouter(pool));
+  router.use("/platform", createPlatformReviewModerationRouter(pool));
   router.use(createTenantRouter(pool));
   router.use(createRinovyxWorkspaceRouter(pool));
   router.use(createRinovyxDashboardRouter(pool));
