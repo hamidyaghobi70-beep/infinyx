@@ -811,6 +811,54 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     expect(count.rows[0]?.count).toBe("0");
   });
 
+  it("serializes concurrent review submissions so one order receives exactly one review", async () => {
+    const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder(false);
+    await admin.query(
+      `UPDATE public.orders SET buyer_received_at = clock_timestamp()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+    await admin.query(
+      `UPDATE public.rinovyx_public_order_receipt_confirmations
+          SET confirmed_at = clock_timestamp()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+    await admin.query(
+      `UPDATE public.rinovyx_delivery_confirmation_workflows
+          SET state = 'buyer_confirmed', buyer_responded_at = clock_timestamp()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+
+    const submissions = await Promise.all([
+      admin.query<{ result: { status: string } }>(
+        "SELECT public.rinovyx_submit_order_review($1::bytea,5,4,5,4,NULL,$2::text) AS result",
+        [tokenHash, `concurrent-review-a:${randomUUID()}`]
+      ),
+      admin.query<{ result: { status: string } }>(
+        "SELECT public.rinovyx_submit_order_review($1::bytea,4,5,4,5,NULL,$2::text) AS result",
+        [tokenHash, `concurrent-review-b:${randomUUID()}`]
+      )
+    ]);
+    expect(submissions.map(result => result.rows[0]?.result.status).sort()).toEqual([
+      "already_reviewed",
+      "submitted"
+    ]);
+    const persisted = await admin.query<{ review_count: string; submitted_event_count: string }>(
+      `SELECT
+         (SELECT count(*)::text FROM public.rinovyx_order_reviews
+           WHERE tenant_id=$1 AND order_id=$2::uuid) AS review_count,
+         (SELECT count(*)::text FROM public.rinovyx_order_review_events event
+           JOIN public.rinovyx_order_reviews review
+             ON review.tenant_id=event.tenant_id AND review.review_id=event.review_id
+          WHERE review.tenant_id=$1 AND review.order_id=$2::uuid
+            AND event.event_code='review_submitted') AS submitted_event_count`,
+      [tenantId, orderId]
+    );
+    expect(persisted.rows[0]).toEqual({ review_count: "1", submitted_event_count: "1" });
+  });
+
   it("keeps review records forced-RLS, immutable, and inaccessible directly to the application role", async () => {
     const role = await admin.query<{ rolcanlogin: boolean; rolsuper: boolean; rolbypassrls: boolean }>(
       "SELECT rolcanlogin, rolsuper, rolbypassrls FROM pg_catalog.pg_roles WHERE rolname='infinyx_rinovyx_review_executor'"
