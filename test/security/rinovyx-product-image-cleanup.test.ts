@@ -29,7 +29,7 @@ describe("RINOVYX durable private product-image cleanup contract", () => {
     expect(migration).toContain("REVOKE ALL ON public.rinovyx_product_image_cleanup_jobs FROM PUBLIC");
     expect(migration).toContain("GRANT rinovyx_product_image_cleanup_worker TO rinovyx_financial_worker");
     expect(migration).toContain("pg_has_role(session_user,'rinovyx_product_image_cleanup_worker','MEMBER')");
-    expect(migration).toContain("session_user <> 'infinyx_app'");
+    expect(migration).toContain("pg_has_role(session_user,'infinyx_app','MEMBER')");
   });
 
   it("rechecks the exact object key before deleting and protects a referenced object", () => {
