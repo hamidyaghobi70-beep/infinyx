@@ -136,19 +136,21 @@ Until every gate passes, wallet mutation remains disabled and no operational or 
 
 Migration 182 now adds the first transactional mutation in the separate fee-checkout domain: `public.rinovyx_create_buyer_fee_checkout(uuid,bigint,bytea,text)`.
 
-The API route `POST /buyer/orders/:orderId/fee-checkouts` accepts only:
+The implementation is staged behind `POST /buyer/orders/:orderId/fee-checkouts`, with strict request validation for:
 - the claimed order ID in the path;
 - an integer-string internal fee-credit amount;
 - the SHA-256 digest returned by the authenticated read-only quote API;
 - a bounded `Idempotency-Key` header.
 
+**The endpoint is hard-disabled by a source-level false feature gate and returns 503 without opening a database connection. Migration 182 also deliberately withholds EXECUTE from `infinyx_app`.** The database function is therefore not callable by the application, even if a route-level mistake were introduced. No buyer can currently create a live reservation through the application.
+
 The buyer identity is derived only from the verified principal and transaction-local `app.user_id`. The database function locks the claimed order and buyer wallet, independently recomputes the current fee quote and digest, rejects stale quotes or amounts above the currently applicable credit, and atomically writes the checkout aggregate, wallet reservation, reservation event and checkout lifecycle events. It uses a transaction-scoped advisory lock for idempotency-key serialization and the existing one-active-reservation-per-buyer/order constraint for cross-request safety.
 
 Only the requested internal credit is reserved. The remainder is frozen as a fee-checkout cash-remainder snapshot; no cash declaration, bank evidence, payment verification, wallet ledger redemption, journal posting, revenue recognition, seller confirmation or external provider call is performed by this slice. A zero-credit request creates a full-cash checkout snapshot without creating a wallet reservation.
 
-A dedicated non-login fee-checkout executor owns the SECURITY DEFINER functions. Its table and column privileges are scoped to claimed-order eligibility, fee snapshots, wallet balance/reservation columns and the new checkout aggregate. It cannot read bank transaction identifiers or obtain table-wide access to the wallet or deposit-ledger tables. The application role receives function execution only. The existing financial worker alone can run the new expiry function; expiry releases a still-reserved wallet amount at most once and records immutable events.
+A dedicated non-login fee-checkout executor owns the SECURITY DEFINER functions. Its table and column privileges are scoped to claimed-order eligibility, fee snapshots, wallet balance/reservation columns and the new checkout aggregate. It cannot read bank transaction identifiers or obtain table-wide access to the wallet or deposit-ledger tables. The application role has no EXECUTE privilege on the create-reservation function. The existing financial worker alone can run the new expiry function; expiry releases a still-reserved wallet amount at most once and records immutable events.
 
-The API currently returns a reservation/checkout receipt with explicit IRR precision, fee-only purpose, and `walletCreditCaptured=false`. This is a reservation, not a payment or completion receipt. Wallet capture and cash collection remain unavailable.
+The staged handler contains response validation for a reservation receipt, but the hard-disabled feature gate prevents it from reaching the database function. No reservation receipt is currently issued by the live application. Wallet capture and cash collection remain unavailable.
 
 ### Acceptance gates still open
 
