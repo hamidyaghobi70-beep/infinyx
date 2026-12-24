@@ -7,7 +7,7 @@
 
 ## 1. Product decision
 
-Every registered buyer has one persistent RINOVYX wallet, shared across every seller in the marketplace. The wallet stores only non-expiring, non-transferable RINOVYX platform-fee credits. It is not a bank account, deposit account, escrow, stored cash balance, or claim to seller proceeds.
+Every buyer has one persistent RINOVYX wallet, shared across every seller in the marketplace. The wallet is provisioned when the authenticated account first enters the buyer-wallet experience (or by an explicit buyer-registration hook); generic creation of a seller or platform-staff user must not automatically create a buyer wallet. The wallet stores only non-expiring, non-transferable RINOVYX platform-fee credits. It is not a bank account, deposit account, escrow, stored cash balance, or claim to seller proceeds.
 
 A buyer can use eligible available credits against the RINOVYX platform fee on a later purchase from any seller. Credits cannot pay product price, shipping, taxes, seller charges, or any amount payable directly to a seller. The buyer pays any remaining platform fee through the normal, separately governed checkout/payment flow.
 
@@ -108,7 +108,7 @@ Do not create a seller wallet. Seller proceeds and the remaining product price s
 
 ## 9. Implementation phases and release gates
 
-1. Foundation: buyer wallet account, immutable ledger, RLS, authenticated read API, zero-balance account provisioning, domain reducer and unit/API/migration tests. No grants/redemptions enabled.
+1. Foundation: buyer wallet account, immutable ledger, RLS, authenticated read API, buyer-only on-demand buyer-only on-demand zero-balance account provisioning, domain reducer and unit/API/migration tests. No grants/redemptions enabled.
 2. Accounting: platform-level chart of accounts, balanced journal posting, atomic ledger+journal transactions, source references and reconciliation.
 3. Remedy integration: connect approved case outcomes to credit grants; preserve original-payment refund rights and prevent duplicate remedies.
 4. Checkout integration: quote-bound reservations, atomic capture/release, partial fee handling and cross-seller redemption.
