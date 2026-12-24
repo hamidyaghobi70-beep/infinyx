@@ -27,4 +27,4 @@ The separate **RINOVYX PostgreSQL 17 Migration Rehearsal** workflow uses a dispo
 
 ## Current known staging state
 
-The Neon staging branch exists, but the application schema and migration ledger have not yet been installed there. The repository currently contains 127 migration source files. A successful PostgreSQL rehearsal does not replace the Neon staging run.
+The Neon staging branch exists, but the application schema and migration ledger have not yet been installed there. The repository currently contains 164 migration source files. A successful PostgreSQL rehearsal does not replace the Neon staging run.
