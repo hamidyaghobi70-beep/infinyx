@@ -711,3 +711,22 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
   - Browser E2E `51619208358`: run ثبت شده، job list هنوز ظاهر نشده است.
 - runهای SHA قبلی با تغییر head لغو شده‌اند و نتیجه آن‌ها به head جاری قابل تعمیم نیست. exact-head CI هنوز کامل نیست.
 - PR #365 و #367 همچنان باز و Draft هستند؛ هیچ merge، migration روی Neon، deployment یا عملیات مالی واقعی انجام نشده است.
+
+
+## 29) رفع دو شکست واقعی PostgreSQL RLS integration — 2026-12-24
+
+### خطاهای مشاهده‌شده در head قبلی
+- در CI run `51620416080`، job `PostgreSQL RLS Integration` با ۲ شکست از ۱۵۵ تست متوقف شد؛ ۱۵۳ تست موفق بودند.
+- شکست اول: در سناریوی یکپارچه review، مقدار `sellerUserId` از fixture `createExpiredDispatchedOrder(false)` برگردانده می‌شد اما در destructuring محلی گرفته نشده بود؛ در نتیجه ReferenceError در خط 561 رخ می‌داد.
+- شکست دوم: تست تعریف trigger، ترتیب رویدادها را دقیقاً `BEFORE UPDATE OR DELETE` فرض کرده بود؛ PostgreSQL در `pg_get_triggerdef` ترتیب canonical را `BEFORE DELETE OR UPDATE` برمی‌گرداند. هر دو تعریف از نظر trigger event semantics معادل‌اند؛ مشکل assertion بود، نه trigger یا migration.
+### اصلاحات انجام‌شده
+- fixture destructuring اکنون `sellerUserId` را نیز دریافت می‌کند.
+- assertion اکنون هر دو ترتیب معتبر رویدادهای UPDATE/DELETE را می‌پذیرد.
+- دو تغییر به‌صورت commitهای جداگانه روی شاخه کد ثبت شدند؛ head نهایی پس از هر دو اصلاح `6b30bc5643af97aebb02a9c89126973d6cca3c92` است.
+### اجرای مجدد exact-head
+- Authenticated principal security run `51620896453`: queued.
+- Core Engine v1 run `51620896517`: Ubuntu، Windows و macOS queued.
+- Browser E2E run `51620896583`: Chromium/RTL و WebKit در حال اجرا.
+- CI run `51620896514`: همه jobها، شامل PostgreSQL RLS، migration upgrade، Keycloak، Dependency Audit و ماتریس Node 22/24، queued.
+- هیچ‌یک از اصلاحات هنوز در اجرای exact-head به نتیجه نهایی نرسیده است؛ شکست قبلی به‌عنوان یافته اصلاح‌شده ثبت شده، نه نتیجه موفق.
+- PR #365 و #367 همچنان باز و Draft هستند؛ هیچ merge، deployment یا اجرای migration روی Neon انجام نشده است.
