@@ -56,3 +56,30 @@ Therefore, the current status is **foundation implemented; onboarding workflow a
 - No production database was changed.
 - No real SMS, payment, refund or bank transfer was initiated.
 - No historical migration was edited.
+
+
+## Re-audit update — 2026-12-24 — PR #365 head `3269e2ea7538e2773d01836b501d4ee1df5d28a2`
+
+The implementation gap described above has been materially reduced. The earlier statements that no seller acceptance route/UI or identity-review workflow existed are superseded by the following current-branch evidence:
+
+### Implemented in code
+
+- `migrations/167_rinovyx_seller_identity_verification_evidence.cjs` adds an append-only, tenant-scoped seller identity evidence record. It stores an opaque server-generated verification reference, reviewer, review method, timestamp and a one-way digest of an externally controlled evidence reference; it does not store raw identity documents or national ID values.
+- Migration 167 adds two separate non-login, non-superuser database executor roles: `infinyx_seller_identity_executor` and `infinyx_seller_terms_executor`. The app role has no direct insert/update/delete privileges on identity evidence or seller contract acceptance tables; privileged writes are restricted to narrow SECURITY DEFINER functions.
+- The platform review endpoint is `POST /api/platform/seller-identity-verifications`. It requires an authenticated platform principal, fresh platform MFA, the explicit `platform.seller.identity.verify` permission, active seller owner/admin membership and reviewer/seller separation. The database creates the verification reference and audit event.
+- The seller acceptance API is `GET /api/seller/deposit-terms` and `POST /api/seller/deposit-terms/accept`. It requires the exact currently published immutable contract, the exact V10 commission policy acceptance, the same seller/tenant identity-verification record, and a fresh consumed phone OTP event bound to the same seller, tenant and phone fingerprint.
+- The seller panel now contains the contract display, explicit acceptance control and phone OTP workflow. It remains hidden/disabled unless the server confirms the relevant gates. A draft contract is not treated as published, and the API returns a fail-closed conflict until an approved immutable contract version is published.
+- The seller identity verification runbook is `docs/operations/RINOVYX-SELLER-IDENTITY-VERIFICATION-RUNBOOK.md`.
+- Dedicated OTP secrets are now represented by `RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64` and `RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64`. Configuration validates that both are present together, canonical 32-byte values and independent of all other application keys; the server passes them into authenticated API composition.
+
+### Remaining external and release gates
+
+1. The buyer and seller legal texts remain drafts. Legal/accounting approval and a separately reviewed forward-only contract publication migration are still required. No contract is currently published by this work.
+2. The founder-approved sequencing override still defers provider-specific SMS adapter/account selection. The OTP provider port and mock-backed tests exist, but no real SMS provider, account, sender/template, credentials or delivery smoke test has been selected or configured. Challenge issuance therefore remains fail-closed.
+3. The identity endpoint records a privileged manual-review attestation and digest of an opaque evidence reference. The approved evidence system, reviewer procedure, retention basis and legal KYC requirements must be finalized outside the application. This is not an automated national identity/KYC integration.
+4. Exact-head CI, PostgreSQL integration and browser workflows must pass on the final candidate SHA. At this audit update, no result is inferred from an earlier SHA; current workflow runs are still being evaluated.
+5. Private-staging rehearsal, independent security review and legal/privacy/accounting acceptance remain outstanding.
+
+### Safety boundary
+
+No identity evidence was uploaded, no SMS was sent, no provider account was purchased, no live contract was published, no database migration was run against a live environment, and no merge/deployment/payment activation was performed. Seller acceptance and live money movement remain blocked until the above gates are satisfied.
