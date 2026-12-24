@@ -536,18 +536,30 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     const privileges = await admin.query<{
       finance_can_lock: boolean;
       finance_has_table_update: boolean;
+      deposit_verifier_can_lock: boolean;
+      deposit_verifier_has_table_update: boolean;
+      deposit_verifier_can_login: boolean;
+      refund_executor_can_lock: boolean;
       app_can_lock: boolean;
       app_has_table_update: boolean;
     }>(
       `SELECT
          has_column_privilege('infinyx_platform_finance_executor','public.orders','order_id','UPDATE') AS finance_can_lock,
          has_table_privilege('infinyx_platform_finance_executor','public.orders','UPDATE') AS finance_has_table_update,
+         has_column_privilege('infinyx_platform_deposit_verifier_executor','public.orders','order_id','UPDATE') AS deposit_verifier_can_lock,
+         has_table_privilege('infinyx_platform_deposit_verifier_executor','public.orders','UPDATE') AS deposit_verifier_has_table_update,
+         (SELECT rolcanlogin FROM pg_catalog.pg_roles WHERE rolname='infinyx_platform_deposit_verifier_executor') AS deposit_verifier_can_login,
+         has_column_privilege('infinyx_platform_refund_order_executor','public.orders','order_id','UPDATE') AS refund_executor_can_lock,
          has_column_privilege('infinyx_app','public.orders','order_id','UPDATE') AS app_can_lock,
          has_table_privilege('infinyx_app','public.orders','UPDATE') AS app_has_table_update`
     );
     expect(privileges.rows[0]).toEqual({
-      finance_can_lock:true,
+      finance_can_lock:false,
       finance_has_table_update:false,
+      deposit_verifier_can_lock:true,
+      deposit_verifier_has_table_update:false,
+      deposit_verifier_can_login:false,
+      refund_executor_can_lock:false,
       app_can_lock:false,
       app_has_table_update:false
     });
