@@ -193,10 +193,10 @@ exports.up = pgm => pgm.sql(\`
           review_identifier uuid := gen_random_uuid(); now_at timestamptz := clock_timestamp();
   BEGIN
     IF requested_token_hash IS NULL OR octet_length(requested_token_hash) <> 32
-       OR requested_product_quality NOT BETWEEN 1 AND 5
-       OR requested_description_accuracy NOT BETWEEN 1 AND 5
-       OR requested_seller_communication NOT BETWEEN 1 AND 5
-       OR requested_delivery_experience NOT BETWEEN 1 AND 5
+       OR requested_product_quality IS NULL OR requested_product_quality NOT BETWEEN 1 AND 5
+       OR requested_description_accuracy IS NULL OR requested_description_accuracy NOT BETWEEN 1 AND 5
+       OR requested_seller_communication IS NULL OR requested_seller_communication NOT BETWEEN 1 AND 5
+       OR requested_delivery_experience IS NULL OR requested_delivery_experience NOT BETWEEN 1 AND 5
        OR requested_idempotency_key IS NULL
        OR requested_idempotency_key !~ '^[A-Za-z0-9._:-]{16,128}$'
        OR (requested_review_text IS NOT NULL AND (
@@ -398,7 +398,7 @@ exports.up = pgm => pgm.sql(\`
   AS $function$
   DECLARE result jsonb;
   BEGIN
-    IF requested_tenant_id IS NULL OR requested_tenant_id <> NULLIF(current_setting('app.tenant_id', true), '')
+    IF requested_tenant_id IS NULL OR requested_tenant_id IS DISTINCT FROM NULLIF(current_setting('app.tenant_id', true), '')
        OR requested_limit IS NULL OR requested_limit < 1 OR requested_limit > 100
        OR NOT EXISTS (
          SELECT 1 FROM public.tenant_memberships membership
@@ -442,7 +442,7 @@ exports.up = pgm => pgm.sql(\`
   DECLARE actor_key uuid := NULLIF(current_setting('app.user_id', true), '')::uuid;
           existing_response record; review_row record;
   BEGIN
-    IF requested_tenant_id IS NULL OR requested_tenant_id <> NULLIF(current_setting('app.tenant_id', true), '')
+    IF requested_tenant_id IS NULL OR requested_tenant_id IS DISTINCT FROM NULLIF(current_setting('app.tenant_id', true), '')
        OR requested_review_id IS NULL
        OR requested_response_text IS NULL
        OR char_length(btrim(requested_response_text)) NOT BETWEEN 1 AND 1200
@@ -503,7 +503,7 @@ exports.up = pgm => pgm.sql(\`
   BEGIN
     IF requested_token_hash IS NULL OR octet_length(requested_token_hash) <> 32
        OR requested_review_id IS NULL
-       OR requested_reason_code NOT IN ('personal_information','harassment','spam','conflict_of_interest','other')
+       OR requested_reason_code IS NULL OR requested_reason_code NOT IN ('personal_information','harassment','spam','conflict_of_interest','other')
        OR requested_idempotency_key IS NULL
        OR requested_idempotency_key !~ '^[A-Za-z0-9._:-]{16,128}$' THEN
       RAISE EXCEPTION 'Invalid review report request' USING ERRCODE = '22023';
