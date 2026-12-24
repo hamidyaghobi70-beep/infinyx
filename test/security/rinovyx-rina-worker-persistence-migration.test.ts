@@ -7,15 +7,17 @@ const migration = readFileSync(
 );
 
 describe("Rina worker persistence migration security boundary", () => {
-  it("uses SECURITY INVOKER and checks the dedicated login in both functions", () => {
-    expect(migration.match(/SECURITY INVOKER/giu)).toHaveLength(2);
+  it("uses RLS-checked SECURITY DEFINER functions with a non-bypass owner", () => {
+    expect(migration.match(/SECURITY DEFINER/giu)).toHaveLength(2);
     expect(migration.match(/session_user\s*<>\s*'rinovyx_rina_worker'/giu)).toHaveLength(2);
     expect(migration.match(/SET\s+search_path\s*=\s*pg_catalog,\s*public/giu)).toHaveLength(2);
-    expect(migration).not.toMatch(/SECURITY DEFINER/iu);
+    expect(migration.match(/SET\s+row_security\s*=\s*on/giu)).toHaveLength(2);
+    expect(migration.match(/rolsuper\s*=\s*false\s+AND\s+rolbypassrls\s*=\s*false/giu)).toHaveLength(2);
     expect(migration).not.toMatch(/row_security\s*=\s*off/iu);
+    expect(migration).not.toMatch(/CREATE\s+ROLE/iu);
   });
 
-  it("enumerates only enabled sellers with active fulfillable products", () => {
+  it("claims a rotating, bounded batch of enabled sellers with fulfillable products", () => {
     expect(migration).toContain("pref.enabled = true");
     expect(migration).toContain("p.archived_at IS NULL");
     expect(migration).toContain("p.availability_status = 'active'");
@@ -27,25 +29,26 @@ describe("Rina worker persistence migration security boundary", () => {
     expect(migration).toContain("rinovyx_rina_worker_preferences_claim");
   });
 
-  it("requires live seller opt-in before queue insertion and bounds the evidence payload", () => {
+  it("requires live seller opt-in before queue insertion and bounds evidence", () => {
     expect(migration).toContain("pref.enabled = true");
     expect(migration).toContain("jsonb_array_length(p_signals) > 100");
     expect(migration).toContain("octet_length(v_reasons::text) > 8192");
     expect(migration).toContain("review_state = 'pending'");
   });
 
-  it("uses exact-login RLS policies instead of BYPASSRLS or definer privileges", () => {
+  it("limits the worker through exact-login RLS policies and function execution", () => {
     expect(migration).toContain("rinovyx_rina_worker_preferences_read");
     expect(migration).toContain("rinovyx_rina_worker_products_read");
     expect(migration).toContain("rinovyx_rina_worker_tenants_read");
     expect(migration).toContain("rinovyx_rina_worker_leads_insert");
     expect(migration).toContain("rinovyx_rina_worker_leads_update");
     expect(migration).toContain("rinovyx_rina_worker_events_insert");
-    expect(migration).not.toMatch(/BYPASSRLS|CREATE\s+ROLE/iu);
+    expect(migration).toContain("event_type = 'discovered' AND actor_user_id IS NULL");
     expect(migration).toContain("FROM PUBLIC,infinyx_app");
+    expect(migration).not.toMatch(/GRANT\s+.*BYPASSRLS/iu);
   });
 
-  it("records system discovery events without falsely attributing them to the seller", () => {
+  it("records automated discovery without falsely attributing it to the seller", () => {
     expect(migration).toContain("ALTER COLUMN actor_user_id DROP NOT NULL");
     expect(migration).toContain("v_lead_id,NULL,'discovered'");
     expect(migration).toContain('"actor_kind":"system_worker"');
