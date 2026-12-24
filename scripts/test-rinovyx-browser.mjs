@@ -1353,39 +1353,6 @@ try {
       saveRequests.push({ method: request.method(), headers: request.headers(), url: request.url() });
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ kind: "saved" }) });
     });
-    await page.route("**/api/buyer/saved-searches", async route => {
-      if (route.request().method() === "GET") {
-        await route.fulfill({
-          status: 200, contentType: "application/json",
-          body: JSON.stringify({ searches: savedSearches, limit: 50 })
-        });
-        return;
-      }
-      const body = route.request().postDataJSON();
-      savedSearches = [{
-        searchId: savedSearchId, query: body.query,
-        categoryCode: body.categoryCode, createdAt: new Date().toISOString()
-      }];
-      mutations.push({ method: "POST", headers: route.request().headers(), body });
-      await route.fulfill({
-        status: 200, contentType: "application/json",
-        body: JSON.stringify({ kind: "saved", searchId: savedSearchId })
-      });
-    });
-    await page.route("**/api/buyer/saved-searches/*", async route => {
-      mutations.push({ method: "DELETE", headers: route.request().headers() });
-      savedSearches = [];
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ kind: "removed" }) });
-    });
-    await page.route("**/api/buyer/preferences", async route => {
-      if (route.request().method() === "GET") {
-        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(preferences) });
-        return;
-      }
-      preferences = route.request().postDataJSON();
-      preferenceMutations.push({ method: "PUT", headers: route.request().headers(), body: preferences });
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(preferences) });
-    });
     await page.route("**/api/buyer/saved-items/products/*", async route => {
       const request = route.request();
       saveRequests.push({ method: request.method(), headers: request.headers(), url: request.url() });
@@ -1632,6 +1599,39 @@ try {
     await page.route(/\/api\/public\/marketplace\/config(?:\?.*)?$/, route => route.fulfill({
       status: 200, contentType: "application/json", body: JSON.stringify({ baseDomain: "rinovyx.test" })
     }));
+    await page.route("**/api/buyer/saved-searches", async route => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({
+          status: 200, contentType: "application/json",
+          body: JSON.stringify({ searches: savedSearches, limit: 50 })
+        });
+        return;
+      }
+      const body = route.request().postDataJSON();
+      savedSearches = [{
+        searchId: savedSearchId, query: body.query,
+        categoryCode: body.categoryCode, createdAt: new Date().toISOString()
+      }];
+      mutations.push({ method: "POST", headers: route.request().headers(), body });
+      await route.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify({ kind: "saved", searchId: savedSearchId })
+      });
+    });
+    await page.route("**/api/buyer/saved-searches/*", async route => {
+      mutations.push({ method: "DELETE", headers: route.request().headers() });
+      savedSearches = [];
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ kind: "removed" }) });
+    });
+    await page.route("**/api/buyer/preferences", async route => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(preferences) });
+        return;
+      }
+      preferences = route.request().postDataJSON();
+      preferenceMutations.push({ method: "PUT", headers: route.request().headers(), body: preferences });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(preferences) });
+    });
     await page.route("**/api/buyer/saved-items", route => {
       listCalls++;
       return route.fulfill({
