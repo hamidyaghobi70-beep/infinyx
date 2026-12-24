@@ -66,6 +66,27 @@ describe("Rina approved adapter resolver", () => {
     });
   });
 
+  it("never resolves arbitrary process environment names as provider secrets", async () => {
+    const secretResolver = { resolve: vi.fn(async () => "must-not-be-read") };
+    const factory = { create: vi.fn(() => ({ discover: vi.fn(async () => [signal]) })) };
+    const resolver = createRinovyxRinaApprovedAdapterResolver({
+      registry: {
+        listEligibleSources: vi.fn(async () => [{ ...entry, secretReferenceName: "DATABASE_URL" }]),
+        reserveUsage: vi.fn(async () => true),
+        recordOutcome: vi.fn(async () => undefined)
+      },
+      secretResolver,
+      factories: { web: factory }
+    });
+    const adapters = await resolver.getApprovedAdapters({
+      tenantId: "tenant-a",
+      subjectId: "11111111-1111-4111-8111-111111111111"
+    });
+    expect(adapters).toHaveLength(0);
+    expect(secretResolver.resolve).not.toHaveBeenCalled();
+    expect(factory.create).not.toHaveBeenCalled();
+  });
+
   it("reserves quota before provider execution and records successful result count", async () => {
     const { resolver, calls, registry } = setup();
     const adapters = await resolver.getApprovedAdapters({
