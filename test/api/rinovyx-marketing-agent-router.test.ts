@@ -398,7 +398,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     const response = await request(app).post("/marketing/agent/leads/" + leadId + "/review")
       .query({ tenantId }).send({ decision: "approved" });
 
-    expect(response.status).toBe(500);
+    expect(response.status).toBe(503);
     expect(statements.some(sql => sql.includes("UPDATE public.rinovyx_rina_leads"))).toBe(true);
     expect(statements.some(sql => sql.includes("INSERT INTO public.customers"))).toBe(true);
     expect(statements.at(-1)).toBe("ROLLBACK");
