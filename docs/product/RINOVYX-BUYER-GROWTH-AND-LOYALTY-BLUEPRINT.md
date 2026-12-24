@@ -208,3 +208,10 @@ Run controlled experiments with holdout groups. Do not treat raw clicks, app ope
 - No seller wallet or seller payout/settlement system is introduced.
 - No live marketing message is sent without valid consent and an approved channel.
 - All financial changes require append-only evidence, idempotency, balanced journals, and reconciliation tests.
+
+
+## 12. Absolute wallet isolation boundary (binding)
+
+The buyer credit wallet is a closed internal RINOVYX subledger. It has no banking or external payment connectivity, now or in any future loyalty phase. Wallet code, database functions, API routes, background jobs and UI must never connect to, call, authenticate with, or exchange credentials/tokens with a bank, payment gateway, PSP, external wallet, or payment aggregator. They must not initiate or receive payment-provider webhooks, transfers, deposits, withdrawals, settlements, or cash-outs, and must not store card, bank-account, IBAN, gateway-token, payment-instrument, or external-wallet identifiers.
+
+The wallet's sole spending action is to apply existing internal RINOVYX credit against an eligible RINOVYX platform fee. Its only financial records are its internal immutable ledger and the corresponding internal RINOVYX accounting journal. Any independently governed process for collecting a remaining fee amount is outside the wallet boundary; the wallet does not connect to or control that process. No bank or payment integration is a dependency or release requirement for the wallet or buyer loyalty program.
