@@ -91,7 +91,9 @@ exports.up = pgm => pgm.sql(`
     p_request_id uuid
   ) RETURNS boolean
   LANGUAGE plpgsql
+  SECURITY DEFINER
   SET search_path = pg_catalog, public
+  SET row_security = on
   AS $function$
   DECLARE
     v_global_limit integer;
@@ -104,6 +106,12 @@ exports.up = pgm => pgm.sql(`
     v_global_count bigint;
     v_tenant_count bigint;
   BEGIN
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_roles
+       WHERE rolname = current_user AND rolsuper = false AND rolbypassrls = false
+    ) THEN
+      RAISE EXCEPTION 'Rina quota function owner must not be superuser or bypass RLS';
+    END IF;
     IF p_tenant_id IS NULL OR length(btrim(p_tenant_id)) = 0 OR length(p_tenant_id) > 256
        OR p_request_id IS NULL
        OR p_discovery_mode NOT IN ('related_pages','buyer_intent') THEN
@@ -159,11 +167,19 @@ exports.up = pgm => pgm.sql(`
     p_result_count smallint
   ) RETURNS void
   LANGUAGE plpgsql
+  SECURITY DEFINER
   SET search_path = pg_catalog, public
+  SET row_security = on
   AS $function$
   DECLARE
     v_max_results smallint;
   BEGIN
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_roles
+       WHERE rolname = current_user AND rolsuper = false AND rolbypassrls = false
+    ) THEN
+      RAISE EXCEPTION 'Rina quota function owner must not be superuser or bypass RLS';
+    END IF;
     IF p_outcome NOT IN ('succeeded','failed')
        OR p_result_count NOT BETWEEN 0 AND 25
        OR (p_outcome = 'failed' AND p_result_count <> 0) THEN
