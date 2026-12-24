@@ -192,4 +192,37 @@ describe("Rina approved adapter resolver", () => {
     }));
   });
 
+
+  it("discards provider results if cancellation occurs while a provider ignores its signal", async () => {
+    const base = setup();
+    let resolveProvider: ((rows: readonly RinovyxRinaLeadSignal[]) => void) | undefined;
+    const discover = vi.fn(() => new Promise<readonly RinovyxRinaLeadSignal[]>(resolve => {
+      resolveProvider = resolve;
+    }));
+    const resolver = createRinovyxRinaApprovedAdapterResolver({
+      registry: base.registry,
+      secretResolver: { resolve: vi.fn(async () => null) },
+      factories: { web: { create: () => ({ discover }) } }
+    });
+    const adapters = await resolver.getApprovedAdapters({
+      tenantId: "tenant-a",
+      subjectId: "11111111-1111-4111-8111-111111111111"
+    });
+    const controller = new AbortController();
+    const pending = adapters[0]!.discover({
+      mode: "buyer_intent", query: "shoes", category: "footwear", limit: 3,
+      signal: controller.signal
+    });
+    expect(discover).toHaveBeenCalledOnce();
+    controller.abort();
+    resolveProvider!([signal]);
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    expect(base.registry.recordOutcome).toHaveBeenCalledWith(expect.objectContaining({
+      outcome: "failed", resultCount: 0
+    }));
+    expect(base.registry.recordOutcome).not.toHaveBeenCalledWith(expect.objectContaining({
+      outcome: "succeeded"
+    }));
+  });
+
 });
