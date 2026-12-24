@@ -71,6 +71,7 @@ export function createPostgresRinovyxRinaSourceRegistry(input: {
       open = false;
       return result;
     } catch (error) {
+      if (!open) destroy = true;
       if (open) {
         try {
           await client.query("ROLLBACK");
