@@ -53,6 +53,21 @@ describe("RINOVYX buyer fee cash-remainder declaration migration", () => {
     expect(declarationLock).toBeGreaterThan(checkoutLock);
   });
 
+  it("locks order before checkout during finance review and refuses verification for an ineligible order", () => {
+    const reviewStart = migration.indexOf("CREATE FUNCTION public.platform_review_buyer_fee_cash_declaration");
+    const orderLock = migration.indexOf("FROM public.orders", reviewStart);
+    const checkoutLock = migration.indexOf("FROM public.rinovyx_buyer_fee_checkouts", orderLock);
+    const declarationLock = migration.indexOf("FROM public.rinovyx_buyer_fee_cash_declarations", checkoutLock);
+    expect(reviewStart).toBeGreaterThan(-1);
+    expect(orderLock).toBeGreaterThan(reviewStart);
+    expect(checkoutLock).toBeGreaterThan(orderLock);
+    expect(declarationLock).toBeGreaterThan(checkoutLock);
+    expect(migration).toContain("order_row.order_origin IS DISTINCT FROM 'storefront'");
+    expect(migration).toContain("order_row.status IS DISTINCT FROM 'draft'");
+    expect(migration).toContain("order_row.cancelled_at IS NOT NULL");
+    expect(migration).toContain("jsonb_build_object('kind','order_not_eligible')");
+  });
+
   it("requires a different finance actor, active platform permissions and a recorded review reason", () => {
     expect(migration).toContain("public.platform_check_permission(actor,'platform.finance.payment.read')");
     expect(migration).toContain("platform.finance.payment.verify");
