@@ -177,6 +177,9 @@ exports.up = pgm => pgm.sql(`
   DECLARE
     v_max_results smallint;
   BEGIN
+    IF session_user <> 'rinovyx_rina_worker' THEN
+      RAISE EXCEPTION 'Rina worker identity required';
+    END IF;
     IF NOT EXISTS (
       SELECT 1 FROM pg_catalog.pg_roles
        WHERE rolname = current_user AND rolsuper = false AND rolbypassrls = false
