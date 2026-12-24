@@ -106,16 +106,16 @@ BEGIN
   IF requested_product_id IS NULL THEN
     RAISE EXCEPTION 'Product is required' USING ERRCODE = '22023';
   END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM public.products p
-    JOIN public.tenants t ON t.id = p.tenant_id
-    WHERE p.product_id = requested_product_id
-      AND t.storefront_status = 'published'
-      AND t.storefront_slug IS NOT NULL
-      AND p.archived_at IS NULL
-      AND p.availability_status = 'active'
-      AND (p.stock_quantity IS NULL OR p.stock_quantity > 0)
-  ) THEN
+  PERFORM 1 FROM public.products p
+  JOIN public.tenants t ON t.id = p.tenant_id
+  WHERE p.product_id = requested_product_id
+    AND t.storefront_status = 'published'
+    AND t.storefront_slug IS NOT NULL
+    AND p.archived_at IS NULL
+    AND p.availability_status = 'active'
+    AND (p.stock_quantity IS NULL OR p.stock_quantity > 0)
+  FOR SHARE OF p,t;
+  IF NOT FOUND THEN
     RETURN jsonb_build_object('kind','not_available');
   END IF;
   INSERT INTO public.rinovyx_buyer_saved_products(buyer_user_id,tenant_id,product_id)
@@ -171,7 +171,8 @@ BEGIN
   END IF;
   SELECT id INTO seller_tenant_id FROM public.tenants
    WHERE storefront_slug = requested_storefront_slug
-     AND storefront_status = 'published';
+     AND storefront_status = 'published'
+   FOR SHARE;
   IF NOT FOUND THEN
     RETURN jsonb_build_object('kind','not_available');
   END IF;
