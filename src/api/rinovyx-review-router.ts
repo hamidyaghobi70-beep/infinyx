@@ -124,7 +124,7 @@ export function createRinovyxSellerReviewRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId, permission: "order.read",
       audit: { sink: audit, correlationId: randomUUID() },
       execute: async tx => {
-        const rows = await tx.query("SELECT public.rinovyx_list_seller_order_reviews($1::text,100) AS result", [tenantId]);
+        const rows = await tx.query<{ result: { reviews?: unknown[] } | null }>("SELECT public.rinovyx_list_seller_order_reviews($1::text,100) AS result", [tenantId]);
         return rows[0]?.result?.reviews ?? [];
       }
     }).then(reviews => res.status(200).json({ reviews })).catch(error => fail(res, error));
@@ -149,7 +149,7 @@ export function createRinovyxSellerReviewRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId, permission: "order.update",
       audit: { sink: audit, correlationId },
       execute: async tx => {
-        const rows = await tx.query("SELECT public.rinovyx_respond_to_order_review($1::text,$2::uuid,$3::text,$4::text) AS result",
+        const rows = await tx.query<{ result: { status?: string; responseId?: string } | null }>("SELECT public.rinovyx_respond_to_order_review($1::text,$2::uuid,$3::text,$4::text) AS result",
           [tenantId, reviewId, body.responseText, body.idempotencyKey]);
         const result = rows[0]?.result;
         await recordSecurityAuditEvent(audit, {
