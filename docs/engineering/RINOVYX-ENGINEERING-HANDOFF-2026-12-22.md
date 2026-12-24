@@ -673,3 +673,17 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
   - CI: `51618787205`، Windows Node 24 در حال اجرا؛ سایر matrixها، macOS، PostgreSQL RLS، migration upgrade، Keycloak و Dependency Security Audit در صف.
 - نتیجه نهایی exact-head هنوز موجود نیست. هیچ نتیجه قبلی به این SHA تعمیم داده نمی‌شود؛ پیش از پذیرش باید همه این runها دوباره بررسی شوند.
 - PR #365 و #367 همچنان باز و Draft هستند. هیچ merge، migration روی Neon، deployment یا عملیات مالی واقعی انجام نشده است.
+
+
+## 26) خطای ساخت در E2E و اصلاح async handler — 2026-12-24
+
+- روی head قبلی `b296da170cf2813f62dc523ff4f03286fa104e88`، Browser E2E run `51618827025` در هر دو job Chromium/RTL و WebKit شکست خورد؛ هر دو قبل از اجرای browser test در مرحله build API متوقف شدند.
+- علت قطعی از log: `src/api/rinovyx-public-storefront-router.ts(1957,33): TS1308`؛ در handler وضعیت سفارش، `await` داخل callback غیر async استفاده شده بود. این شکست مربوط به TypeScript build است، نه شکست رفتار مرورگر.
+- اصلاح انجام شد: callback همان query به `.then(async result => ...)` تغییر کرد تا خواندن eligibility دوم در محدوده async مجاز باشد.
+- Head جدید PR #365: `8d0c2da7d26897b545fb0280fb141f2d10feb596`.
+- runهای جدید exact-head:
+  - Authenticated principal security: `51618937798`، queued.
+  - Browser E2E: `51618937910`، Chromium/RTL و WebKit هر دو queued.
+  - Core Engine v1: `51618937710`، run ثبت شده و job list هنوز ظاهر نشده است.
+  - CI: `51618937871`، همه jobها در صف بوده‌اند.
+- بنابراین اصلاح TypeScript هنوز توسط CI تأیید نشده است. runهای قبلی canceled/failed نتیجه موفق برای head جدید محسوب نمی‌شوند. پس از تکمیل runهای جدید، باید log مرحله build و browser را دوباره بررسی کرد.
