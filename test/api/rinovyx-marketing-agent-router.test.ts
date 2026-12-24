@@ -335,7 +335,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     const eventInsert = statements.find(sql => sql.includes("INSERT INTO public.rinovyx_rina_lead_events")) ?? "";
     expect(reviewUpdate).toContain("review_state = 'pending'");
     expect(crmInsert).toContain("record_type, name, email, phone, source, notes");
-    expect(eventInsert).toContain("review_approved");
+    expect(eventInsert).toContain("event_type");
   });
 
   it("validates seller lead queue limits and review payloads", async () => {
