@@ -332,17 +332,12 @@ exports.up = pgm => pgm.sql(`
     WITH visible AS (
       SELECT review.* FROM public.rinovyx_order_reviews review
       WHERE review.tenant_id = store_key
-        AND NOT EXISTS (
-          SELECT 1 FROM public.rinovyx_order_review_events moderation
-           WHERE moderation.tenant_id = review.tenant_id
-             AND moderation.review_id = review.review_id
-             AND moderation.event_code = 'review_hidden'
-             AND moderation.occurred_at = (
-               SELECT max(latest.occurred_at) FROM public.rinovyx_order_review_events latest
-                WHERE latest.tenant_id = review.tenant_id AND latest.review_id = review.review_id
-                  AND latest.event_code IN ('review_hidden','review_restored')
-             )
-        )
+        AND COALESCE((
+          SELECT latest.event_code FROM public.rinovyx_order_review_events latest
+           WHERE latest.tenant_id = review.tenant_id AND latest.review_id = review.review_id
+             AND latest.event_code IN ('review_hidden','review_restored')
+           ORDER BY latest.occurred_at DESC, latest.event_id DESC LIMIT 1
+        ), 'review_submitted') <> 'review_hidden'
     )
     SELECT count(*) INTO visible_count FROM visible;
 
@@ -357,17 +352,12 @@ exports.up = pgm => pgm.sql(`
       INTO aggregate_result
       FROM public.rinovyx_order_reviews review
      WHERE review.tenant_id = store_key
-       AND NOT EXISTS (
-         SELECT 1 FROM public.rinovyx_order_review_events moderation
-          WHERE moderation.tenant_id = review.tenant_id
-            AND moderation.review_id = review.review_id
-            AND moderation.event_code = 'review_hidden'
-            AND moderation.occurred_at = (
-              SELECT max(latest.occurred_at) FROM public.rinovyx_order_review_events latest
-               WHERE latest.tenant_id = review.tenant_id AND latest.review_id = review.review_id
-                 AND latest.event_code IN ('review_hidden','review_restored')
-            )
-       );
+       AND COALESCE((
+         SELECT latest.event_code FROM public.rinovyx_order_review_events latest
+          WHERE latest.tenant_id = review.tenant_id AND latest.review_id = review.review_id
+            AND latest.event_code IN ('review_hidden','review_restored')
+          ORDER BY latest.occurred_at DESC, latest.event_id DESC LIMIT 1
+       ), 'review_submitted') <> 'review_hidden';
 
     SELECT COALESCE(jsonb_agg(entry ORDER BY submitted_at DESC, review_id DESC), '[]'::jsonb)
       INTO result
@@ -389,17 +379,12 @@ exports.up = pgm => pgm.sql(`
         LEFT JOIN public.rinovyx_order_review_seller_responses response
           ON response.tenant_id = review.tenant_id AND response.review_id = review.review_id
         WHERE review.tenant_id = store_key
-          AND NOT EXISTS (
-            SELECT 1 FROM public.rinovyx_order_review_events moderation
-             WHERE moderation.tenant_id = review.tenant_id
-               AND moderation.review_id = review.review_id
-               AND moderation.event_code = 'review_hidden'
-               AND moderation.occurred_at = (
-                 SELECT max(latest.occurred_at) FROM public.rinovyx_order_review_events latest
-                  WHERE latest.tenant_id = review.tenant_id AND latest.review_id = review.review_id
-                    AND latest.event_code IN ('review_hidden','review_restored')
-               )
-          )
+          AND COALESCE((
+            SELECT latest.event_code FROM public.rinovyx_order_review_events latest
+             WHERE latest.tenant_id = review.tenant_id AND latest.review_id = review.review_id
+               AND latest.event_code IN ('review_hidden','review_restored')
+             ORDER BY latest.occurred_at DESC, latest.event_id DESC LIMIT 1
+          ), 'review_submitted') <> 'review_hidden'
         ORDER BY review.submitted_at DESC, review.review_id DESC
         LIMIT requested_limit
       ) selected;
