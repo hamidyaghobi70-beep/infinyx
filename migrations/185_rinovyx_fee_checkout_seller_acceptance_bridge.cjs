@@ -202,8 +202,7 @@ BEGIN
     INTO existing_event
     FROM public.rinovyx_deposit_ledger_events
    WHERE tenant_id=tenant_key AND order_id=requested_order_id
-     AND event_type='seller_accepted'
-   FOR UPDATE;
+     AND event_type='seller_accepted';
   IF FOUND THEN
     IF existing_event.actor_user_id=actor THEN
       RETURN jsonb_build_object('kind','already_accepted','checkoutId',checkout_row.checkout_id);
