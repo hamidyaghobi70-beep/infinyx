@@ -102,7 +102,7 @@ exports.up = pgm => pgm.sql(`
       RAISE EXCEPTION 'Rina worker identity required' USING ERRCODE = '42501';
     END IF;
     IF p_tenant_id IS NULL OR length(btrim(p_tenant_id)) = 0 OR length(p_tenant_id) > 256
-       OR p_user_id IS NULL OR jsonb_typeof(p_signals) <> 'array'
+       OR p_user_id IS NULL OR p_signals IS NULL OR jsonb_typeof(p_signals) <> 'array'
        OR jsonb_array_length(p_signals) > 100 THEN
       RAISE EXCEPTION 'Invalid Rina worker ingest request' USING ERRCODE = '22023';
     END IF;
@@ -129,7 +129,7 @@ exports.up = pgm => pgm.sql(`
 
       IF v_source NOT IN ('instagram','facebook','tiktok','telegram','linkedin','web','seller_referral')
          OR v_fingerprint !~ '^[a-f0-9]{64}$'
-         OR v_url !~ '^https://[^[:space:]]+$' OR length(v_url) > 2048
+         OR v_url !~ '^https://[^/@[:space:]]+(/|$)' OR length(v_url) > 2048
          OR v_observed_at IS NULL OR v_observed_at > clock_timestamp() + interval '5 minutes'
          OR v_observed_at < clock_timestamp() - interval '30 days'
          OR v_intent NOT IN ('looking_to_buy','asking_for_price','asking_for_recommendation','comparing_options','general_interest','unknown')
@@ -137,6 +137,9 @@ exports.up = pgm => pgm.sql(`
          OR v_can_fulfil IS NULL OR v_invitation IS NULL
          OR v_score NOT BETWEEN 0 AND 100
          OR v_priority NOT IN ('high','medium','low')
+         OR (v_priority = 'high' AND v_score < 70)
+         OR (v_priority = 'medium' AND (v_score < 40 OR v_score >= 70))
+         OR (v_priority = 'low' AND (v_score < 15 OR v_score >= 40))
          OR jsonb_typeof(v_reasons) <> 'array' OR octet_length(v_reasons::text) > 8192 THEN
         RAISE EXCEPTION 'Invalid Rina prospect signal' USING ERRCODE = '22023';
       END IF;
