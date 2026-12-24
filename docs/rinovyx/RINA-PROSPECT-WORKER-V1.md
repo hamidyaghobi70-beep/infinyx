@@ -18,6 +18,8 @@ Migration 162 adds `rinovyx_rina_prospect_preferences`, disabled by default and 
 2. Validate tenant, user UUID, query and category bounds; collapse duplicate
    tenant/user targets.
 3. Resolve currently approved and unexpired provider adapters for that seller.
+   The approved-adapter resolver reserves durable source/tenant quota before
+   every provider request and records bounded success/failure outcomes.
 4. Execute only the seller-selected tracks (`related_pages` and/or
    `buyer_intent`) with independent adapter timeouts, source business-use
    approval checks, scoring, freshness checks and URL deduplication.
@@ -51,13 +53,16 @@ registration, implement and test all of the following:
   the seller-authenticated queue adapter or fabricate a user principal.
   They still require the dedicated login, narrow grants and negative RLS tests
   on the actual staging database before activation.
-- A server-side connector registry that validates provider business-use approval,
-  approval reference, expiry, supported discovery modes, per-provider result
-  caps, credentials and provider-specific rate limits.
-- The durable source-usage ledger (Migration 163) and its PostgreSQL adapter
-  exist, but the worker's adapter-resolution path must still reserve and record
-  quota around each provider call. A durable lease/retry/circuit-breaker policy
-  is also still required; in-memory scheduling is only a wake-up trigger.
+- The source registry (Migration 163), PostgreSQL registry/usage adapter and
+  `src/core/rinovyx-rina-approved-adapter-resolver.ts` are implemented. The
+  resolver checks approved source metadata, resolves secret references through
+  an injected secret provider, reserves source/tenant quota before each call,
+  and records success/failure. Provider-specific connector factories and the
+  actual secret-manager integration remain to be supplied; no live connector
+  is configured.
+- A durable lease/retry/circuit-breaker policy is still required. The durable
+  quota ledger is the source of truth for request limits; in-memory scheduling
+  remains only a wake-up trigger.
 - Explicit runtime configuration and operational activation after the dedicated
   identity and staging database are available.
 
@@ -139,6 +144,7 @@ disabled-consent tests using the actual worker login and verify both
 `current_user` and `session_user` against the intended role.
 
 Automated tests cover login rejection, bounded target mapping, seller-scope
-mismatch, approval-gated ingestion, exact-login RLS policy declarations and
-non-attributed system discovery events. These are code-level checks; no Neon
+mismatch, approval-gated ingestion, exact-login RLS policy declarations,
+non-attributed system discovery events, approved-adapter resolution, quota
+reservation ordering and provider failure recording. These are code-level checks; no Neon
 migration or live worker execution has occurred.
