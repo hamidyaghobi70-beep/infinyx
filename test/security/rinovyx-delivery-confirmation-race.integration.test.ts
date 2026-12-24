@@ -540,6 +540,43 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     expect(persisted.rows[0]).toEqual({ count: "1", event_count: "1" });
   });
 
+  it("blocks an otherwise confirmed review while a return case remains unresolved", async () => {
+    const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder(false);
+    await admin.query(
+      `UPDATE public.orders SET buyer_received_at = clock_timestamp()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+    await admin.query(
+      `UPDATE public.rinovyx_public_order_receipt_confirmations SET confirmed_at = clock_timestamp()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+    await admin.query(
+      `UPDATE public.rinovyx_delivery_confirmation_workflows
+          SET state = 'buyer_confirmed', buyer_responded_at = clock_timestamp()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+    await admin.query(
+      `INSERT INTO public.rinovyx_public_order_cases
+         (case_id, tenant_id, order_id, case_type, reason_code)
+       VALUES ($1::uuid, $2, $3::uuid, 'return', 'wrong_item')`,
+      [randomUUID(), tenantId, orderId]
+    );
+
+    const rejected = await admin.query<{ result: { status: string } }>(
+      "SELECT public.rinovyx_submit_order_review($1::bytea,5,5,5,5,NULL,$2::text) AS result",
+      [tokenHash, `case-blocked-review:${randomUUID()}`]
+    );
+    expect(rejected.rows[0]?.result).toEqual({ status: "review_not_eligible" });
+    const count = await admin.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM public.rinovyx_order_reviews WHERE tenant_id=$1 AND order_id=$2::uuid",
+      [tenantId, orderId]
+    );
+    expect(count.rows[0]?.count).toBe("0");
+  });
+
   it("rejects review eligibility for operational auto-confirmation without buyer consent", async () => {
     const { tenantId, orderId, tokenHash } = await createExpiredDispatchedOrder();
     await admin.query(
