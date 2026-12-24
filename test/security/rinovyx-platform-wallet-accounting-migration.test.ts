@@ -30,6 +30,8 @@ describe("RINOVYX platform wallet accounting and buyer order claim migration", (
     expect(migration).toContain("PLATFORM_FEE_REVENUE");
     expect(migration).toContain("journal_batch_id uuid NOT NULL UNIQUE");
     expect(migration).toContain("validate_rinovyx_buyer_wallet_journal_link");
+    expect(migration).toContain("expected_source_type");
+    expect(migration).toContain("NEW.source_type IS DISTINCT FROM expected_source_type");
     expect(migration).toContain("BEFORE INSERT ON public.rinovyx_buyer_wallet_ledger_entries");
     expect(migration).toContain("DEFERRABLE INITIALLY DEFERRED");
     expect(migration).toContain("line_count <> 2");
