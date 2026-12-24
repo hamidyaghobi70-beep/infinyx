@@ -494,7 +494,11 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(functions.rows).toHaveLength(4);
     for (const fn of functions.rows) {
       expect(fn.security_definer).toBe(true);
-      expect(fn.owner).toBe("infinyx_platform_finance_executor");
+      expect(fn.owner).toBe(
+        fn.proname === "platform_verify_deposit_payment_declaration"
+          ? "infinyx_platform_deposit_verifier_executor"
+          : "infinyx_platform_finance_executor"
+      );
       expect(fn.app_can_execute).toBe(true);
     }
 
