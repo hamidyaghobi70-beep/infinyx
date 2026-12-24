@@ -71,6 +71,30 @@ describe("RINOVYX buyer fee cash remainder API boundary", () => {
     expect(pool.connect).not.toHaveBeenCalled();
   });
 
+  it("rejects unauthenticated buyer fee checkout capture before database access", async () => {
+    const pool = { connect: vi.fn(), query: vi.fn() };
+    const app = express();
+    app.use(express.json());
+    app.use(createRinovyxBuyerWalletRouter(pool as never));
+    const response = await request(app)
+      .post("/buyer/fee-checkouts/10000000-0000-4000-8000-000000000099/capture")
+      .send({});
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "unauthorized" });
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
+  it("keeps authenticated fee checkout capture disabled until refunds and seller confirmation are integrated", async () => {
+    const pool = { connect: vi.fn(), query: vi.fn() };
+    const app = await authenticatedApp(createRinovyxBuyerWalletRouter(pool as never));
+    const response = await request(app)
+      .post("/buyer/fee-checkouts/10000000-0000-4000-8000-000000000099/capture")
+      .send({});
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "buyer_fee_checkout_capture_not_enabled" });
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
   it("rejects unauthenticated finance review before database access", async () => {
     const pool = { connect: vi.fn(), query: vi.fn() };
     const app = express();
