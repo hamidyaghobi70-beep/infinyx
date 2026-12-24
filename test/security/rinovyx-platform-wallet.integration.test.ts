@@ -1,0 +1,161 @@
+import { createHash, randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Pool } from "pg";
+
+const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
+const postgresDescribe = describe.skipIf(!databaseUrl);
+
+postgresDescribe("RINOVYX platform buyer wallet accounting", () => {
+  let admin: Pool;
+  beforeAll(async () => {
+    admin = new Pool({ connectionString: databaseUrl, ssl: false });
+  }, 30_000);
+  afterAll(async () => { await admin?.end(); });
+
+  async function asBuyer<T>(userId: string, work: (client: import("pg").PoolClient) => Promise<T>): Promise<T> {
+    const client = await admin.connect();
+    let open = false;
+    try {
+      await client.query("BEGIN"); open = true;
+      await client.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+      const result = await work(client);
+      await client.query("COMMIT"); open = false;
+      return result;
+    } catch (error) {
+      if (open) await client.query("ROLLBACK");
+      throw error;
+    } finally { client.release(); }
+  }
+
+  it("claims a public order once using its exact order-specific bearer credential", async () => {
+    const buyerId = randomUUID();
+    const otherBuyerId = randomUUID();
+    const tenantId = `wallet-claim-${randomUUID()}`;
+    const orderId = randomUUID();
+    const confirmationId = randomUUID();
+    const token = randomBytesHex();
+    const tokenHash = createHash("sha256").update(token, "utf8").digest();
+    await admin.query("INSERT INTO public.users(id) VALUES ($1::uuid), ($2::uuid)", [buyerId, otherBuyerId]);
+    await admin.query("INSERT INTO public.tenants(id,name) VALUES ($1,$2)", [tenantId, "Wallet claim fixture"]);
+    await admin.query(
+      `INSERT INTO public.orders(order_id,tenant_id,currency_code,currency_minor_unit_exponent,subtotal_minor_units,total_minor_units)
+       VALUES ($1::uuid,$2,'IRR',0,0,0)`, [orderId, tenantId]
+    );
+    await admin.query(
+      `INSERT INTO public.rinovyx_public_order_receipt_confirmations
+         (confirmation_id,tenant_id,order_id,token_hash,expires_at)
+       VALUES ($1::uuid,$2,$3::uuid,$4,clock_timestamp()+interval '1 day')`,
+      [confirmationId, tenantId, orderId, tokenHash]
+    );
+
+    const claim = (userId: string) => asBuyer(userId, async client => {
+      const result = await client.query<{ result: { kind: string } }>(
+        "SELECT public.rinovyx_claim_public_order_for_buyer($1::uuid,$2::bytea) AS result",
+        [orderId, tokenHash]
+      );
+      return result.rows[0]!.result.kind;
+    });
+    expect(await claim(buyerId)).toBe("claimed");
+    expect(await claim(buyerId)).toBe("already_claimed");
+    expect(await claim(otherBuyerId)).toBe("already_claimed");
+    const owner = await admin.query<{ buyer_user_id: string; confirmation_id: string }>(
+      `SELECT buyer_user_id::text,confirmation_id::text
+         FROM public.rinovyx_buyer_order_account_links
+        WHERE tenant_id=$1 AND order_id=$2::uuid`, [tenantId, orderId]
+    );
+    expect(owner.rows).toEqual([{ buyer_user_id: buyerId, confirmation_id: confirmationId }]);
+  });
+
+  it("posts balanced platform journals and enforces a mandatory matching ledger link", async () => {
+    const buyerId = randomUUID();
+    await admin.query("INSERT INTO public.users(id) VALUES ($1::uuid)", [buyerId]);
+    await asBuyer(buyerId, async client => {
+      await client.query("SELECT public.rinovyx_get_buyer_wallet_summary()");
+      return true;
+    });
+    const entryId = randomUUID();
+    const sourceReference = `fee-remedy:${randomUUID()}`;
+    const idempotencyKey = `wallet-grant:${randomUUID()}`;
+    const policyVersion = "buyer-fee-credit-v1";
+    const posted = await admin.query<{ batch_id: string }>(
+      `SELECT public.rinovyx_post_platform_wallet_journal(
+         $1::uuid,'credit_grant',$2,$3,70000,$4)::text AS batch_id`,
+      [entryId, sourceReference, idempotencyKey, policyVersion]
+    );
+    const batchId = posted.rows[0]!.batch_id;
+    const replay = await admin.query<{ batch_id: string }>(
+      `SELECT public.rinovyx_post_platform_wallet_journal(
+         $1::uuid,'credit_grant',$2,$3,70000,$4)::text AS batch_id`,
+      [entryId, sourceReference, idempotencyKey, policyVersion]
+    );
+    expect(replay.rows[0]?.batch_id).toBe(batchId);
+
+    await admin.query(
+      `INSERT INTO public.rinovyx_buyer_wallet_ledger_entries(
+         entry_id,buyer_user_id,entry_type,amount_minor_units,currency_code,
+         currency_minor_unit_exponent,source_type,source_reference,idempotency_key,
+         policy_version,journal_batch_id)
+       VALUES ($1::uuid,$2::uuid,'credit_granted',70000,'IRR',0,
+         'platform_fee_refund',$3,$4,$5,$6::uuid)`,
+      [entryId, buyerId, sourceReference, idempotencyKey, policyVersion, batchId]
+    );
+
+    const secondEvent = randomUUID();
+    const secondSource = `mismatch:${randomUUID()}`;
+    const secondKey = `wallet-grant:${randomUUID()}`;
+    const secondBatch = await admin.query<{ batch_id: string }>(
+      `SELECT public.rinovyx_post_platform_wallet_journal(
+         $1::uuid,'credit_grant',$2,$3,9000,$4)::text AS batch_id`,
+      [secondEvent, secondSource, secondKey, policyVersion]
+    );
+    await expect(admin.query(
+      `INSERT INTO public.rinovyx_buyer_wallet_ledger_entries(
+         entry_id,buyer_user_id,entry_type,amount_minor_units,currency_code,
+         currency_minor_unit_exponent,source_type,source_reference,idempotency_key,
+         policy_version,journal_batch_id)
+       VALUES ($1::uuid,$2::uuid,'credit_granted',9000,'IRR',0,
+         'platform_fee_refund',$3,$4,$5,$6::uuid)`,
+      [randomUUID(), buyerId, secondSource, secondKey, policyVersion, secondBatch.rows[0]!.batch_id]
+    )).rejects.toThrow(/matching platform journal batch/iu);
+
+    const summary = await asBuyer(buyerId, async client => {
+      const result = await client.query<{ wallet: { totalGrantedMinorUnits: string; availableMinorUnits: string } }>(
+        "SELECT public.rinovyx_get_buyer_wallet_summary() AS wallet"
+      );
+      return result.rows[0]!.wallet;
+    });
+    expect(summary.totalGrantedMinorUnits).toBe("70000");
+    expect(summary.availableMinorUnits).toBe("70000");
+    const lines = await admin.query<{ side: string; total: string; count: number }>(
+      `SELECT side,sum(amount_minor_units)::text AS total,count(*)::integer AS count
+         FROM public.rinovyx_platform_wallet_journal_lines
+        WHERE batch_id=$1::uuid GROUP BY side ORDER BY side`, [batchId]
+    );
+    expect(lines.rows).toEqual([
+      { side: "credit", total: "70000", count: 1 },
+      { side: "debit", total: "70000", count: 1 }
+    ]);
+  });
+
+  it("keeps wallet posting internals and ownership links private from the application role", async () => {
+    const result = await admin.query<{
+      can_claim: boolean; can_post: boolean; can_read_claims: boolean;
+      can_read_journal: boolean; can_insert_wallet_ledger: boolean;
+    }>(
+      `SELECT
+         has_function_privilege('infinyx_app','public.rinovyx_claim_public_order_for_buyer(uuid,bytea)','EXECUTE') AS can_claim,
+         has_function_privilege('infinyx_app','public.rinovyx_post_platform_wallet_journal(uuid,text,text,text,bigint,text)','EXECUTE') AS can_post,
+         has_table_privilege('infinyx_app','public.rinovyx_buyer_order_account_links','SELECT') AS can_read_claims,
+         has_table_privilege('infinyx_app','public.rinovyx_platform_wallet_journal_batches','SELECT') AS can_read_journal,
+         has_table_privilege('infinyx_app','public.rinovyx_buyer_wallet_ledger_entries','INSERT') AS can_insert_wallet_ledger`
+    );
+    expect(result.rows).toEqual([{
+      can_claim: true, can_post: false, can_read_claims: false,
+      can_read_journal: false, can_insert_wallet_ledger: false
+    }]);
+  });
+});
+
+function randomBytesHex(): string {
+  return createHash("sha256").update(randomUUID()).digest("hex");
+}
