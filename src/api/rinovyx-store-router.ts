@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { deflateSync, inflateSync } from "node:zlib";
 import express, { Router, type Request, type Response as ExpressResponse, type RequestHandler, type ErrorRequestHandler } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
@@ -70,9 +71,13 @@ const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
 
 
 const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
-// Deliberately disabled until a trusted decoder/re-encoder and metadata stripping are implemented.
-const PRODUCT_IMAGE_SECURITY_PIPELINE_IMPLEMENTED = false;
+// Upload is intentionally restricted to a small, strictly decoded PNG subset.
+// JPEG/WebP remain read-compatible for previously stored assets, but cannot be uploaded.
+const PRODUCT_IMAGE_SECURITY_PIPELINE_IMPLEMENTED = true;
 const PRODUCT_IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+const PRODUCT_IMAGE_UPLOAD_CONTENT_TYPES = ["image/png"] as const;
+const PRODUCT_IMAGE_MAX_DECODED_PIXELS = 8_000_000;
+const PRODUCT_IMAGE_MAX_DECODED_BYTES = 40 * 1024 * 1024;
 
 function imageDimensionsWithinLimit(width: number, height: number): boolean {
   return Number.isSafeInteger(width) && Number.isSafeInteger(height) &&
@@ -175,6 +180,174 @@ function detectProductImageContentType(bytes: Buffer): typeof PRODUCT_IMAGE_CONT
   }
 
   return null;
+}
+
+function paethPredictor(left: number, above: number, upperLeft: number): number {
+  const estimate = left + above - upperLeft;
+  const leftDistance = Math.abs(estimate - left);
+  const aboveDistance = Math.abs(estimate - above);
+  const upperLeftDistance = Math.abs(estimate - upperLeft);
+  if (leftDistance <= aboveDistance && leftDistance <= upperLeftDistance) return left;
+  if (aboveDistance <= upperLeftDistance) return above;
+  return upperLeft;
+}
+
+function createPngChunk(type: "IHDR" | "IDAT" | "IEND", data: Buffer): Buffer {
+  const chunk = Buffer.allocUnsafe(data.length + 12);
+  chunk.writeUInt32BE(data.length, 0);
+  chunk.write(type, 4, 4, "ascii");
+  data.copy(chunk, 8);
+  chunk.writeUInt32BE(pngCrc32(chunk, 4, 8 + data.length), 8 + data.length);
+  return chunk;
+}
+
+/**
+ * Decodes and re-encodes a deliberately narrow PNG subset. Only 8-bit,
+ * non-interlaced grayscale, grayscale+alpha, RGB, and RGBA are accepted.
+ * All ancillary metadata is discarded; unknown critical chunks, APNG,
+ * palettes, trailing bytes, malformed scanlines, and oversized pixel planes
+ * are rejected. The result contains only IHDR, IDAT, and IEND chunks.
+ */
+export function normalizeRinovyxProductPng(bytes: Buffer): Buffer | null {
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (!Buffer.isBuffer(bytes) || bytes.length < 45 ||
+      bytes.length > PRODUCT_IMAGE_MAX_BYTES || !bytes.subarray(0, 8).equals(signature)) return null;
+
+  let offset = 8;
+  let chunkCount = 0;
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = -1;
+  let seenHeader = false;
+  let seenImageData = false;
+  let imageDataClosed = false;
+  let seenEnd = false;
+  const compressedChunks: Buffer[] = [];
+
+  while (offset + 12 <= bytes.length) {
+    chunkCount += 1;
+    if (chunkCount > 512) return null;
+    const chunkLength = bytes.readUInt32BE(offset);
+    const chunkType = bytes.toString("ascii", offset + 4, offset + 8);
+    if (!/^[A-Za-z]{4}$/u.test(chunkType) || chunkLength > PRODUCT_IMAGE_MAX_BYTES) return null;
+    const dataStart = offset + 8;
+    const crcOffset = dataStart + chunkLength;
+    if (crcOffset + 4 > bytes.length ||
+        bytes.readUInt32BE(crcOffset) !== pngCrc32(bytes, offset + 4, crcOffset)) return null;
+    const data = bytes.subarray(dataStart, crcOffset);
+
+    if (!seenHeader) {
+      if (chunkType !== "IHDR" || chunkLength !== 13) return null;
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      bitDepth = data[8]!;
+      colorType = data[9]!;
+      if (!imageDimensionsWithinLimit(width, height) ||
+          width * height > PRODUCT_IMAGE_MAX_DECODED_PIXELS ||
+          bitDepth !== 8 || ![0, 2, 4, 6].includes(colorType) ||
+          data[10] !== 0 || data[11] !== 0 || data[12] !== 0) return null;
+      seenHeader = true;
+    } else if (chunkType === "IHDR") {
+      return null;
+    }
+
+    if (chunkType === "acTL" || chunkType === "fcTL" || chunkType === "fdAT" ||
+        chunkType === "PLTE") return null;
+
+    if (chunkType === "IDAT") {
+      if (imageDataClosed) return null;
+      seenImageData = true;
+      if (chunkLength > 0) compressedChunks.push(data);
+    } else if (chunkType === "IEND") {
+      if (chunkLength !== 0 || !seenImageData || crcOffset + 4 !== bytes.length) return null;
+      seenEnd = true;
+      offset = crcOffset + 4;
+      break;
+    } else {
+      if (seenImageData) imageDataClosed = true;
+      const firstByte = chunkType.charCodeAt(0);
+      const isCritical = firstByte >= 0x41 && firstByte <= 0x5a;
+      if (isCritical) return null;
+      // Ancillary chunks (including text, EXIF-like, ICC, gamma, and time
+      // metadata) are deliberately not copied to the normalized output.
+    }
+
+    offset = crcOffset + 4;
+  }
+
+  if (!seenHeader || !seenImageData || !seenEnd || offset !== bytes.length ||
+      compressedChunks.length === 0) return null;
+
+  const channels = colorType === 0 ? 1 : colorType === 2 ? 3 : colorType === 4 ? 2 : 4;
+  const bytesPerPixel = channels;
+  const rowBytes = width * channels;
+  const decodedLength = (rowBytes + 1) * height;
+  const pixelBytes = rowBytes * height;
+  if (!Number.isSafeInteger(decodedLength) || decodedLength < 1 ||
+      decodedLength > PRODUCT_IMAGE_MAX_DECODED_BYTES ||
+      pixelBytes > PRODUCT_IMAGE_MAX_DECODED_BYTES) return null;
+
+  let inflated: Buffer;
+  try {
+    inflated = inflateSync(Buffer.concat(compressedChunks), { maxOutputLength: decodedLength });
+  } catch {
+    return null;
+  }
+  if (inflated.length !== decodedLength) return null;
+
+  const pixels = Buffer.allocUnsafe(pixelBytes);
+  for (let y = 0; y < height; y += 1) {
+    const sourceRow = y * (rowBytes + 1);
+    const filter = inflated[sourceRow]!;
+    if (filter > 4) return null;
+    const targetRow = y * rowBytes;
+    for (let x = 0; x < rowBytes; x += 1) {
+      const raw = inflated[sourceRow + 1 + x]!;
+      const left = x >= bytesPerPixel ? pixels[targetRow + x - bytesPerPixel]! : 0;
+      const above = y > 0 ? pixels[targetRow - rowBytes + x]! : 0;
+      const upperLeft = y > 0 && x >= bytesPerPixel
+        ? pixels[targetRow - rowBytes + x - bytesPerPixel]! : 0;
+      let predictor = 0;
+      if (filter === 1) predictor = left;
+      else if (filter === 2) predictor = above;
+      else if (filter === 3) predictor = Math.floor((left + above) / 2);
+      else if (filter === 4) predictor = paethPredictor(left, above, upperLeft);
+      pixels[targetRow + x] = (raw + predictor) & 0xff;
+    }
+  }
+
+  const canonicalScanlines = Buffer.allocUnsafe(decodedLength);
+  for (let y = 0; y < height; y += 1) {
+    const targetRow = y * (rowBytes + 1);
+    canonicalScanlines[targetRow] = 0;
+    pixels.copy(canonicalScanlines, targetRow + 1, y * rowBytes, (y + 1) * rowBytes);
+  }
+
+  let compressed: Buffer;
+  try {
+    compressed = deflateSync(canonicalScanlines, { level: 6 });
+  } catch {
+    return null;
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = colorType;
+  header[10] = 0;
+  header[11] = 0;
+  header[12] = 0;
+
+  const normalized = Buffer.concat([
+    signature,
+    createPngChunk("IHDR", header),
+    createPngChunk("IDAT", compressed),
+    createPngChunk("IEND", Buffer.alloc(0))
+  ]);
+  if (normalized.length > PRODUCT_IMAGE_MAX_BYTES ||
+      detectProductImageContentType(normalized) !== "image/png") return null;
+  return normalized;
 }
 
 function createProductImageStorage() {
@@ -1188,7 +1361,7 @@ export function createRinovyxStoreRouter(
 
   const productImageContentTypeGuard: RequestHandler = (request, response, next) => {
     const contentType = (request.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
-    if (!(PRODUCT_IMAGE_CONTENT_TYPES as readonly string[]).includes(contentType)) {
+    if (!(PRODUCT_IMAGE_UPLOAD_CONTENT_TYPES as readonly string[]).includes(contentType)) {
       response.status(415).json({ error: "unsupported_product_image_type" });
       return;
     }
@@ -1199,7 +1372,7 @@ export function createRinovyxStoreRouter(
     "/store/products/:productId/image",
     productImageAuthenticationGuard,
     productImageContentTypeGuard,
-    express.raw({ type: [...PRODUCT_IMAGE_CONTENT_TYPES], limit: "5mb", inflate: false }),
+    express.raw({ type: [...PRODUCT_IMAGE_UPLOAD_CONTENT_TYPES], limit: "5mb", inflate: false }),
     productImageBodyErrorHandler,
     (request: Request, response: ExpressResponse): void => {
       response.setHeader("Cache-Control", "no-store");
@@ -1225,12 +1398,16 @@ export function createRinovyxStoreRouter(
         response.status(400).json({ error: "invalid_product_image_content" });
         return;
       }
-      // An operator-provided environment flag is not evidence that bytes were decoded,
-      // normalized, and stripped of metadata. Keep uploads disabled until that code exists.
       if (!PRODUCT_IMAGE_SECURITY_PIPELINE_IMPLEMENTED) {
         response.status(503).json({ error: "product_image_security_pipeline_unavailable" });
         return;
       }
+      const normalizedBytes = normalizeRinovyxProductPng(bytes);
+      if (!normalizedBytes) {
+        response.status(400).json({ error: "unsafe_or_unsupported_product_image" });
+        return;
+      }
+      const normalizedContentType = "image/png";
       const storage = createProductImageStorage();
       if (!storage) { response.status(503).json({ error: "private_object_storage_unavailable" }); return; }
 
@@ -1255,8 +1432,8 @@ export function createRinovyxStoreRouter(
           const uploadUrl = storage.createUploadUrl(objectKey, 300);
           const uploadResponse = await fetch(uploadUrl.url, {
             method: "PUT",
-            headers: { "Content-Type": detectedContentType, "Cache-Control": "private, no-store, max-age=0" },
-            body: Uint8Array.from(bytes),
+            headers: { "Content-Type": normalizedContentType, "Cache-Control": "private, no-store, max-age=0" },
+            body: Uint8Array.from(normalizedBytes),
             redirect: "error",
             signal: AbortSignal.timeout(10_000)
           });
@@ -1268,7 +1445,7 @@ export function createRinovyxStoreRouter(
           const storedLength = Number(headResponse.headers.get("content-length"));
           const storedType = (headResponse.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
           const storedCacheControl = (headResponse.headers.get("cache-control") ?? "").toLowerCase();
-          if (!headResponse.ok || storedLength !== bytes.length || storedType !== detectedContentType ||
+          if (!headResponse.ok || storedLength !== normalizedBytes.length || storedType !== normalizedContentType ||
               !storedCacheControl.includes("no-store")) {
             throw new Error("Private object verification failed.");
           }
@@ -1306,8 +1483,8 @@ export function createRinovyxStoreRouter(
                        content_type = EXCLUDED.content_type, byte_size = EXCLUDED.byte_size,
                        sha256 = EXCLUDED.sha256, updated_at = clock_timestamp()
                  RETURNING asset_id::text AS asset_id`,
-                [randomUUID(), tenantId, productId, objectKey, detectedContentType, bytes.length,
-                 createHash("sha256").update(bytes).digest()]
+                [randomUUID(), tenantId, productId, objectKey, normalizedContentType, normalizedBytes.length,
+                 createHash("sha256").update(normalizedBytes).digest()]
               );
               if (rows.length !== 1) throw new TenantPersistenceError();
               await recordSecurityAuditEvent(auditSink, {
@@ -1326,7 +1503,7 @@ export function createRinovyxStoreRouter(
           if (saved.previousObjectKey && saved.previousObjectKey !== objectKey) {
             await deletePrivateProductImageObject(storage, saved.previousObjectKey);
           }
-          response.status(200).json({ status: "ready", contentType: detectedContentType, byteSize: bytes.length });
+          response.status(200).json({ status: "ready", contentType: normalizedContentType, byteSize: normalizedBytes.length });
         } catch (error) {
           if (uploadVerified) await deletePrivateProductImageObject(storage, objectKey);
           handleOperationError(response, error);
