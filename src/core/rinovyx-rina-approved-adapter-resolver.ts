@@ -23,6 +23,7 @@ export interface RinovyxRinaSourceUsagePort {
   reserveUsage(input: {
     readonly source: RinovyxRinaApprovedSource;
     readonly tenantId: string;
+    readonly subjectId: string;
     readonly mode: RinovyxRinaProspectMode;
     readonly requestId: string;
   }): Promise<boolean>;
@@ -171,6 +172,7 @@ export function createRinovyxRinaApprovedAdapterResolver(input: {
             const reserved = await input.registry.reserveUsage({
               source: entry.source,
               tenantId: scope.tenantId,
+              subjectId: scope.subjectId,
               mode: request.mode,
               requestId
             });
@@ -184,6 +186,7 @@ export function createRinovyxRinaApprovedAdapterResolver(input: {
                 await input.registry.recordOutcome({
                   source: entry.source,
                   tenantId: scope.tenantId,
+                  subjectId: scope.subjectId,
                   mode: request.mode,
                   requestId,
                   outcome: "failed",
@@ -201,6 +204,7 @@ export function createRinovyxRinaApprovedAdapterResolver(input: {
                 await input.registry.recordOutcome({
                   source: entry.source,
                   tenantId: scope.tenantId,
+                  subjectId: scope.subjectId,
                   mode: request.mode,
                   requestId,
                   outcome: "failed",
