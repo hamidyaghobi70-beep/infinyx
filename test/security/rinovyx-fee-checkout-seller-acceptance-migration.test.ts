@@ -25,6 +25,8 @@ describe("RINOVYX completed fee checkout seller-acceptance bridge", () => {
     expect(migration).toContain("checkout_row.completed_at IS NOT NULL");
     expect(migration).toContain("membership.role IN ('owner','admin','manager','editor')");
     expect(migration).toContain("'seller_accepted'");
+    expect(migration).toContain("INSERT INTO public.rinovyx_buyer_fee_checkout_events");
+    expect(migration).toContain("'seller','completed','completed'");
     expect(migration).toContain("'seller',actor,now_at");
   });
 
