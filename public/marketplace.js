@@ -74,21 +74,26 @@
   }
   function loadStoreReviewSummary(slug,target){
     if(storeReviewCache.has(slug)){
-      target.textContent=storeReviewCache.get(slug);
+      var cached=storeReviewCache.get(slug);
+      if(typeof cached==="string")target.textContent=cached;
+      else cached.then(function(label){target.textContent=label;});
       return;
     }
     target.textContent="در حال دریافت امتیاز خریداران…";
-    fetch("/api/public/storefront/reviews/"+encodeURIComponent(slug),{headers:{accept:"application/json"},credentials:"omit"})
+    var pending=fetch("/api/public/storefront/reviews/"+encodeURIComponent(slug),{headers:{accept:"application/json"},credentials:"omit"})
       .then(function(response){if(!response.ok)throw new Error("reviews unavailable");return response.json();})
       .then(function(data){
         var aggregate=data&&data.aggregate;
-        var label=aggregate&&Number.isFinite(Number(aggregate.averageOverall))
+        return aggregate&&Number.isFinite(Number(aggregate.averageOverall))
           ? "امتیاز خریداران: "+Number(aggregate.averageOverall).toLocaleString("fa-IR")+" از ۵ · "+Number(aggregate.reviewCount||0).toLocaleString("fa-IR")+" نظر"
           : "امتیاز عمومی پس از ثبت حداقل ۵ نظر نمایش داده می‌شود";
-        storeReviewCache.set(slug,label);
-        target.textContent=label;
       })
-      .catch(function(){target.textContent="امتیاز خریداران فعلاً در دسترس نیست";});
+      .catch(function(){return "امتیاز خریداران فعلاً در دسترس نیست";});
+    storeReviewCache.set(slug,pending);
+    pending.then(function(label){
+      storeReviewCache.set(slug,label);
+      target.textContent=label;
+    });
   }
   function render(data,append){
     if(!append){
