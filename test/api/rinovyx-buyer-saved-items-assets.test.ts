@@ -11,6 +11,10 @@ describe("RINOVYX buyer saved-item browser assets", () => {
     expect(savedHtml).toContain('<html lang="fa" dir="rtl">');
     expect(savedHtml).toContain('id="saved-products"');
     expect(savedHtml).toContain('id="saved-sellers"');
+    expect(savedHtml).toContain('id="saved-search-form"');
+    expect(savedHtml).toContain('id="saved-searches"');
+    expect(savedHtml).toContain('id="buyer-preferences-form"');
+    expect(savedHtml).toContain('id="personalization-enabled"');
     expect(savedHtml).toContain("فقط برای حساب خودت قابل مشاهده است");
     expect(savedHtml).toContain('href="/auth/login"');
     expect(savedHtml).toContain('href="/marketplace"');
@@ -23,6 +27,8 @@ describe("RINOVYX buyer saved-item browser assets", () => {
     expect(savedScript).toContain('credentials: "same-origin"');
     expect(savedScript).toContain('api("/buyer/saved-items/products/"');
     expect(savedScript).toContain('api("/buyer/saved-items/sellers/"');
+    expect(savedScript).toContain('api("/buyer/saved-searches", "POST"');
+    expect(savedScript).toContain('api("/buyer/preferences", "PUT"');
     expect(marketplaceScript).toContain('fetch("/api/buyer/saved-items/products/"');
     expect(marketplaceScript).toContain('fetch("/api/buyer/saved-items/sellers/"');
     expect(marketplaceScript).toContain('"x-infinyx-csrf":token');
@@ -54,5 +60,6 @@ describe("RINOVYX buyer saved-item browser assets", () => {
   it("does not introduce payment, bank, or external wallet dependencies into saved items", () => {
     expect(savedScript).not.toMatch(/bank|gateway|psp|iban|withdraw|top.?up|payment_provider/iu);
     expect(savedHtml).not.toMatch(/bank|gateway|psp|iban|withdraw|top.?up|payment_provider/iu);
+    expect(savedScript).not.toMatch(/page_view|product_viewed|send_message|notification_provider|sms|email/iu);
   });
 });
