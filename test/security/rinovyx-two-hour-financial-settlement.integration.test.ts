@@ -678,6 +678,80 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       cashRemainderMinorUnits: "0"
     });
 
+    const sellerClient = await admin.connect();
+    let sellerTransactionOpen = false;
+    let sellerAcceptance: Record<string, unknown> | null = null;
+    let deliveryNotice: Record<string, unknown> | null = null;
+    try {
+      await sellerClient.query("BEGIN"); sellerTransactionOpen = true;
+      await sellerClient.query("SELECT set_config('app.tenant_id',$1,true)", [eligible.tenantId]);
+      await sellerClient.query("SELECT set_config('app.user_id',$1,true)", [eligible.sellerUserId]);
+      await sellerClient.query(
+        `INSERT INTO public.rinovyx_order_seller_receiving_snapshots(
+           tenant_id,order_id,receiving_method,source_settings_version,
+           snapshotted_by_user_id,snapshotted_at
+         ) VALUES ($1,$2::uuid,'cash_on_handoff',1,$3::uuid,clock_timestamp())`,
+        [eligible.tenantId,eligible.orderId,eligible.sellerUserId]
+      );
+      await sellerClient.query(
+        `UPDATE public.orders
+            SET status='confirmed',confirmed_at=clock_timestamp(),
+                fulfillment_status='dispatched',updated_at=clock_timestamp()
+          WHERE tenant_id=$1 AND order_id=$2::uuid`,
+        [eligible.tenantId,eligible.orderId]
+      );
+      const acceptanceResult = await sellerClient.query<{ result: Record<string, unknown> }>(
+        "SELECT public.rinovyx_record_seller_fee_checkout_acceptance($1::uuid) AS result",
+        [eligible.orderId]
+      );
+      sellerAcceptance = acceptanceResult.rows[0]!.result;
+      const noticeResult = await sellerClient.query<{ result: Record<string, unknown> }>(
+        "SELECT public.rinovyx_record_delivery_notice($1::uuid,$2::text) AS result",
+        [eligible.orderId,`seller-delivery-notice:${eligible.orderId}`]
+      );
+      deliveryNotice = noticeResult.rows[0]!.result;
+      await sellerClient.query("COMMIT"); sellerTransactionOpen = false;
+    } catch (error) {
+      if (sellerTransactionOpen) await sellerClient.query("ROLLBACK");
+      throw error;
+    } finally {
+      sellerClient.release();
+    }
+    expect(sellerAcceptance).toMatchObject({ kind: "accepted" });
+    expect(deliveryNotice).toMatchObject({ status: "awaiting_buyer" });
+
+    const buyerResponseClient = await admin.connect();
+    try {
+      await buyerResponseClient.query("BEGIN");
+      const response = await buyerResponseClient.query<{ result: Record<string, unknown> }>(
+        "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea,'confirm_receipt',$2::text) AS result",
+        [eligible.tokenHash,`buyer-delivery-confirmation:${eligible.orderId}`]
+      );
+      expect(response.rows[0]?.result).toMatchObject({ status: "buyer_confirmed" });
+      await buyerResponseClient.query("COMMIT");
+    } catch (error) {
+      await buyerResponseClient.query("ROLLBACK");
+      throw error;
+    } finally {
+      buyerResponseClient.release();
+    }
+
+    const operationalEvents = await admin.query<{ seller_accepted: string; delivered: string; buyer_confirmed: string; deposit_verified: string; platform_share_recognized: string }>(
+      `SELECT
+         count(*) FILTER (WHERE event_type='seller_accepted')::text AS seller_accepted,
+         count(*) FILTER (WHERE event_type='delivered')::text AS delivered,
+         count(*) FILTER (WHERE event_type='buyer_receipt_confirmed')::text AS buyer_confirmed,
+         count(*) FILTER (WHERE event_type='deposit_verified')::text AS deposit_verified,
+         count(*) FILTER (WHERE event_type='platform_share_recognized')::text AS platform_share_recognized
+       FROM public.rinovyx_deposit_ledger_events
+      WHERE tenant_id=$1 AND order_id=$2::uuid`,
+      [eligible.tenantId,eligible.orderId]
+    );
+    expect(operationalEvents.rows[0]).toEqual({
+      seller_accepted: "1", delivered: "1", buyer_confirmed: "1",
+      deposit_verified: "0", platform_share_recognized: "0"
+    });
+
     const walletRedemption = await admin.query<{ count: string; amount: string }>(
       `SELECT count(*)::text AS count,COALESCE(sum(amount_minor_units),0)::text AS amount
          FROM public.rinovyx_buyer_wallet_ledger_entries
