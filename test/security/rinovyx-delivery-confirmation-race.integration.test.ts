@@ -68,7 +68,7 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     await admin?.end();
   });
 
-  async function createExpiredDispatchedOrder(expired = true): Promise<{ tenantId: string; orderId: string; tokenHash: Buffer }> {
+  async function createExpiredDispatchedOrder(expired = true): Promise<{ tenantId: string; orderId: string; tokenHash: Buffer; sellerUserId: string }> {
     const tenantId = `delivery-race-${randomUUID()}`;
     const orderId = randomUUID();
     const customerId = randomUUID();
@@ -95,6 +95,12 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
         [tenantId, storeSlug]
       );
       await seed.query("INSERT INTO public.users (id) VALUES ($1)", [sellerUserId]);
+      await seed.query(
+        `INSERT INTO public.tenant_memberships
+           (tenant_id, user_id, internal_user_id, role, status)
+         VALUES ($1, $2::text, $3::uuid, 'owner', 'active')`,
+        [tenantId, sellerUserId, sellerUserId]
+      );
       await seed.query(
         `INSERT INTO public.rinovyx_growth_links
            (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id)
@@ -169,7 +175,7 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
       [tenantId, orderId, noticeAt, deadlineAt]
     );
 
-    return { tenantId, orderId, tokenHash };
+    return { tenantId, orderId, tokenHash, sellerUserId };
   }
 
   it("recovers late objections after a lost response even when the browser retries with a new key", async () => {
@@ -528,6 +534,44 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     expect(publicFeed.rows[0]?.result.aggregate.status).toBe("minimum_count_not_met");
     expect(publicFeed.rows[0]?.result.reviews).toHaveLength(1);
     expect(publicFeed.rows[0]?.result.reviews[0]?.ratings).toBeNull();
+
+    const sellerClient = await admin.connect();
+    try {
+      await sellerClient.query("BEGIN");
+      await sellerClient.query("SELECT set_config('app.tenant_id',$1,true)", [tenantId]);
+      await sellerClient.query("SELECT set_config('app.user_id',$1,true)", [sellerUserId]);
+      const sellerInbox = await sellerClient.query<{ result: { reviews: Array<{ reviewId: string }> } }>(
+        "SELECT public.rinovyx_list_seller_order_reviews($1::text,100) AS result",
+        [tenantId]
+      );
+      expect(sellerInbox.rows[0]?.result.reviews).toHaveLength(1);
+      expect(sellerInbox.rows[0]?.result.reviews[0]?.reviewId).toBe(submitted.rows[0]!.result.reviewId);
+
+      const responseKey = `seller-review-response:${randomUUID()}`;
+      const response = await sellerClient.query<{ result: { status: string } }>(
+        "SELECT public.rinovyx_respond_to_order_review($1::text,$2::uuid,$3::text,$4::text) AS result",
+        [tenantId, submitted.rows[0]!.result.reviewId, "از ثبت بازخورد شما سپاسگزاریم.", responseKey]
+      );
+      expect(response.rows[0]?.result.status).toBe("responded");
+
+      const replay = await sellerClient.query<{ result: { status: string } }>(
+        "SELECT public.rinovyx_respond_to_order_review($1::text,$2::uuid,$3::text,$4::text) AS result",
+        [tenantId, submitted.rows[0]!.result.reviewId, "از ثبت بازخورد شما سپاسگزاریم.", `seller-review-replay:${randomUUID()}`]
+      );
+      expect(replay.rows[0]?.result.status).toBe("already_responded");
+
+      const conflicting = await sellerClient.query<{ result: { status: string } }>(
+        "SELECT public.rinovyx_respond_to_order_review($1::text,$2::uuid,$3::text,$4::text) AS result",
+        [tenantId, submitted.rows[0]!.result.reviewId, "پاسخ دوم نباید ثبت شود.", `seller-review-conflict:${randomUUID()}`]
+      );
+      expect(conflicting.rows[0]?.result.status).toBe("response_already_used");
+      await sellerClient.query("COMMIT");
+    } catch (error) {
+      await sellerClient.query("ROLLBACK");
+      throw error;
+    } finally {
+      sellerClient.release();
+    }
 
     const persisted = await admin.query<{ count: string; event_count: string }>(
       `SELECT
