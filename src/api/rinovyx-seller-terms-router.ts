@@ -239,20 +239,19 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
           return { kind: "phone_otp_not_verified" as const };
         }
 
-        const acceptanceId = randomUUID();
-        await transaction.query(
-          `INSERT INTO public.rinovyx_store_deposit_terms_acceptances
-             (acceptance_id,tenant_id,accepted_by_user_id,contract_version,
-              contract_snapshot,contract_sha256,accepted_rate_policy_version,
-              accepted_rate_terms_digest,verified_phone_sha256,otp_event_id,
-              identity_verification_ref,identity_verified_at,phone_verified_at)
-           VALUES ($1::uuid,$2,$3::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-          [acceptanceId,tenantId,principal.userId,contractVersion,
+        const proposedAcceptanceId = randomUUID();
+        const accepted = await transaction.query<{ acceptance_id: string }>(
+          `SELECT public.rinovyx_accept_store_deposit_terms(
+             $1::uuid,$2,$3::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13
+           )::text AS acceptance_id`,
+          [principal.userId,tenantId,proposedAcceptanceId,contractVersion,
             contract[0].contract_snapshot,contract[0].contract_sha256,
             RINOVYX_COMMISSION_POLICY_V10_VERSION,policy[0].terms_digest,
             phoneFingerprint,otpEventId,identity[0].verification_ref,
             identity[0].verified_at,otp[0].verified_at]
         );
+        const acceptanceId = accepted[0]?.acceptance_id;
+        if (!acceptanceId) throw new Error("Seller deposit terms acceptance was not recorded.");
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
