@@ -46,6 +46,55 @@ describe("platform finance API boundary", () => {
     expect(pool.connect).not.toHaveBeenCalled();
   });
 
+  it("requires fresh finance MFA before approving a buyer wallet credit", async () => {
+    const now = new Date("2026-12-24T10:00:00.000Z");
+    const session = markVerifiedWebSession({
+      userId: "10000000-0000-4000-8000-000000000001",
+      issuer: "https://identity.infinyx.test",
+      subject: "finance-wallet-credit-operator",
+      idleExpiresAt: new Date(now.getTime() + 60_000),
+      absoluteExpiresAt: new Date(now.getTime() + 300_000),
+      mfaAssurance: {
+        authTime: Math.floor(now.getTime() / 1000) - 301,
+        acr: "urn:rinovyx:loa:2",
+        amr: ["pwd", "otp"]
+      }
+    });
+    const principal = createWebSessionAuthenticatedPrincipal(session, "infinyx-api", now);
+    const client = {
+      query: vi.fn(async (sql: string) => sql.includes("platform_check_permission")
+        ? { rows: [{ decision: "allowed" }], rowCount: 1 }
+        : { rows: [], rowCount: 0 }),
+      release: vi.fn()
+    };
+    const pool = { connect: vi.fn(async () => client), query: vi.fn() };
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createPlatformFinanceRouter(pool as never, {
+      requiredAcr: "urn:rinovyx:loa:2", requiredAmr: "otp", maxAgeSeconds: 300
+    }, () => now));
+    const response = await request(app)
+      .post("/finance/buyer-wallet-credit-approvals")
+      .send({
+        tenantId: "tenant-001",
+        orderId: "10000000-0000-4000-8000-000000000099",
+        caseId: "10000000-0000-4000-8000-000000000098",
+        approvalReason: "Verified eligible buyer complaint",
+        idempotencyKey: "wallet-credit-approval-20261224-0001"
+      });
+    expect(response.status).toBe(403);
+    expect(response.body.error).toBe("mfa_step_up_required");
+    expect(client.query).toHaveBeenCalledWith("ROLLBACK");
+    expect(client.query).not.toHaveBeenCalledWith(
+      expect.stringContaining("platform_approve_buyer_wallet_credit"),
+      expect.anything()
+    );
+  });
+
   it("rejects unauthenticated finance reads before acquiring a database connection", async () => {
     const pool = {
       connect: vi.fn(),
