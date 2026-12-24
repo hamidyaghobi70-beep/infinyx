@@ -25,6 +25,7 @@ async function withBuyerContext<T>(
 ): Promise<T> {
   const client = await pool.connect();
   let open = false;
+  let destroy = false;
   try {
     await client.query("BEGIN");
     open = true;
@@ -35,11 +36,11 @@ async function withBuyerContext<T>(
     return result;
   } catch (error) {
     if (open) {
-      try { await client.query("ROLLBACK"); } catch { client.release(true); throw error; }
+      try { await client.query("ROLLBACK"); } catch { destroy = true; }
     }
     throw error;
   } finally {
-    if (open === false) client.release();
+    client.release(destroy);
   }
 }
 
