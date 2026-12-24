@@ -66,6 +66,22 @@ exports.up = pgm => pgm.sql(`
     USING (tenant_id=current_setting('app.tenant_id',true)
        AND seller_user_id=NULLIF(current_setting('app.user_id',true),'')::uuid);
 
+  CREATE FUNCTION public.reject_rinovyx_seller_identity_verification_mutation()
+  RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = pg_catalog, public
+  AS $function$
+  BEGIN
+    RAISE EXCEPTION 'Seller identity verification evidence is immutable' USING ERRCODE='23514';
+  END;
+  $function$;
+
+  CREATE TRIGGER rinovyx_seller_identity_verifications_immutable
+    BEFORE UPDATE OR DELETE ON public.rinovyx_seller_identity_verifications
+    FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_seller_identity_verification_mutation();
+
+  REVOKE ALL ON FUNCTION public.reject_rinovyx_seller_identity_verification_mutation() FROM PUBLIC;
+
   ALTER TABLE public.rinovyx_store_deposit_terms_acceptances
     ADD CONSTRAINT rinovyx_deposit_acceptance_identity_verification_fk
     FOREIGN KEY (tenant_id, accepted_by_user_id, identity_verification_ref)
