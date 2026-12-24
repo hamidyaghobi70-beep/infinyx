@@ -796,15 +796,19 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     })).rejects.toMatchObject({ code: "42501" });
 
     const financeUserId = randomUUID();
+    const financeReviewerUserId = randomUUID();
     const financeCreatorId = randomUUID();
-    await admin.query("INSERT INTO public.users(id) VALUES ($1::uuid),($2::uuid)", [financeUserId,financeCreatorId]);
     await admin.query(
-      "INSERT INTO public.platform_staff_accounts(user_id,created_by_user_id) VALUES ($1::uuid,$2::uuid)",
-      [financeUserId,financeCreatorId]
+      "INSERT INTO public.users(id) VALUES ($1::uuid),($2::uuid),($3::uuid)",
+      [financeUserId,financeReviewerUserId,financeCreatorId]
     );
     await admin.query(
-      "INSERT INTO public.platform_staff_role_assignments(user_id,role_key,assigned_by_user_id) VALUES ($1::uuid,'platform_finance_verifier',$2::uuid)",
-      [financeUserId,financeCreatorId]
+      "INSERT INTO public.platform_staff_accounts(user_id,created_by_user_id) VALUES ($1::uuid,$3::uuid),($2::uuid,$3::uuid)",
+      [financeUserId,financeReviewerUserId,financeCreatorId]
+    );
+    await admin.query(
+      "INSERT INTO public.platform_staff_role_assignments(user_id,role_key,assigned_by_user_id) VALUES ($1::uuid,'platform_finance_verifier',$3::uuid),($2::uuid,'platform_finance_reviewer',$3::uuid)",
+      [financeUserId,financeReviewerUserId,financeCreatorId]
     );
     async function withFinanceContext<T>(work: (client: import("pg").PoolClient) => Promise<T>): Promise<T> {
       const client = await appPool.connect();
@@ -917,7 +921,23 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       );
       return result.rows[0]!.declaration;
     });
-    const rejected = await withFinanceContext(async client => {
+    async function withFinanceReviewerContext<T>(work: (client: import("pg").PoolClient) => Promise<T>): Promise<T> {
+      const client = await appPool.connect();
+      let open = false;
+      try {
+        await client.query("BEGIN"); open = true;
+        await client.query("SELECT set_config('app.user_id',$1,true)", [financeReviewerUserId]);
+        const result = await work(client);
+        await client.query("COMMIT"); open = false;
+        return result;
+      } catch (error) {
+        if (open) await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
+    const rejected = await withFinanceReviewerContext(async client => {
       const result = await client.query<{ result: Record<string, unknown> }>(
         "SELECT public.platform_review_buyer_fee_cash_declaration($1::uuid,'reject',$2::text) AS result",
         [firstAttempt.declarationId,"Transfer reference could not be reconciled"]
