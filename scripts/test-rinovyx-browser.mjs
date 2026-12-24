@@ -1518,6 +1518,7 @@ try {
     const test = await newPage({ status: 200, body: { workspaces: [] } });
     const { page } = test;
     const claimRequests = [];
+    const quoteRequests = [];
     await page.route("**/api/buyer/wallet", route => route.fulfill({
       status: 200, contentType: "application/json",
       body: JSON.stringify({ wallet: {
@@ -1535,6 +1536,17 @@ try {
         sourceReference: "wallet-credit-approval:test", createdAt: "2026-12-24T10:00:00.000Z"
       }] })
     }));
+    await page.route("**/api/buyer/orders/*/fee-checkout-quote", async route => {
+      quoteRequests.push({ method: route.request().method(), url: route.request().url() });
+      await route.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify({ quote: {
+          grossFeeMinorUnits: "70000",
+          maxCreditApplicableMinorUnits: "12345",
+          remainingFeeIfAppliedMinorUnits: "57655"
+        } })
+      });
+    });
     await page.route("**/api/buyer/orders/*/claim", async route => {
       const request = route.request();
       claimRequests.push({ method: request.method(), body: request.postDataJSON(), headers: request.headers() });
@@ -1549,6 +1561,15 @@ try {
     await page.locator("#claim-token").fill("ab".repeat(32));
     await page.locator("#claim-submit").click();
     await page.getByText("سفارش با موفقیت به حساب شما متصل شد.", { exact: true }).waitFor();
+    await page.locator("#fee-quote-panel").waitFor({ state: "visible" });
+    assert.match(await page.locator("#fee-quote-status").innerText(), /هنوز رزرو یا مصرف نشده/u);
+    assert.match(await page.locator("#fee-quote-gross").innerText(), /تومان/u);
+    assert.match(await page.locator("#fee-quote-credit").innerText(), /تومان/u);
+    assert.match(await page.locator("#fee-quote-remaining").innerText(), /تومان/u);
+    assert.equal(quoteRequests.length, 1);
+    assert.equal(quoteRequests[0].method, "GET");
+    assert.ok(quoteRequests[0].url.endsWith("/00000000-0000-4000-8000-000000000099/fee-checkout-quote"));
+
     assert.equal(await page.locator("#claim-token").inputValue(), "", "buyer bearer token must be cleared after use");
     assert.equal(claimRequests.length, 1);
     assert.equal(claimRequests[0].method, "POST");
