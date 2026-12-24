@@ -86,7 +86,7 @@ The existing tenant-scoped journal API is not, by itself, sufficient for this cr
 
 Migration 156 already implements the founder-approved immediate recognition policy: after the 7% fee receipt is manually verified, the platform-share recognition event and tenant-scoped commission-revenue journal are posted in the same transaction. The delivery/receipt-confirmation and two-hour workflow is operational; it does not defer revenue recognition. The legacy `rinovyx_try_settle_commission` entry point is now a compatibility-only lookup and cannot create a second recognition.
 
-The platform-global wallet journal in migration 173 is a separate subledger for buyer wallet-credit liability and its movements. A credit grant must be an approved reversal of an eligible, already-recognized platform fee, and must be mutually exclusive with the existing cash-refund path. It therefore needs an explicit platform-finance approval, an explicit buyer election, a journal entry debiting platform fee remedy/contra-revenue and crediting buyer wallet-credit liability, plus a database guard against a second cash refund.
+The platform-global wallet journal in migration 173 is a separate subledger for buyer wallet-credit liability and its movements. A credit grant must be an approved reversal of an eligible, already-recognized platform fee, and must be mutually exclusive with the existing cash-refund path. It therefore needs an explicit platform-finance approval, an explicit buyer election, a journal entry debiting platform fee remedy/contra-revenue and crediting buyer wallet-credit liability, but the buyer election function remains disabled for the application role until the legal-refund exception and compensating-credit workflow are implemented and audited. Migration 175 removes the trigger that could otherwise block a later legally required cash refund; it applies only when no wallet election or wallet-ledger credit history exists.
 
 Credit redemption at checkout remains a separate release gate. The checkout must mark the order fee as satisfied by wallet credit without also triggering the existing cash-deposit recognition journal. Until the wallet payment-source/order-settlement integration is complete, the application exposes no credit grant or redemption API and the internal posting primitive remains unavailable to the application role.
 
@@ -135,7 +135,7 @@ No live wallet credit grant, redemption, payment, bank connection, production mi
 
 ## 10. Current implementation boundary
 
-The current branch contains migrations 172–174 and the initial wallet runtime foundation:
+The current branch contains migrations 172–175 and the initial wallet runtime foundation:
 
 - A platform-wide buyer wallet with an append-only ledger, buyer RLS, authenticated summary/history reads, and on-demand account provisioning.
 - A secure guest-order claim function and authenticated API route, bound to the original order-specific delivery-confirmation credential.
@@ -144,7 +144,7 @@ The current branch contains migrations 172–174 and the initial wallet runtime 
 - An authenticated buyer API route to read only that buyer's approved credit offers.
 - A buyer election database function that can atomically post the wallet credit and central journal.
 
-**The buyer election function is not yet exposed through an HTTP action, and the buyer UI does not yet let a buyer accept an offer.** This is intentional: migration 174 currently prevents a cash-refund event after a wallet-credit election. Before enabling election, implement and test a narrowly authorized, auditable legal-refund exception (or a legally approved alternative remedy policy) so a voluntary wallet credit cannot waive mandatory buyer refund rights. Until that is resolved, do not expose the election button or mark the credit remedy as live.
+**The buyer election function is not exposed through an HTTP action and is now explicitly revoked from the application role by migration 175.** Migration 175 also removes migration 174's cash-refund-blocking trigger, but only after a preflight proves there are no existing wallet elections or wallet ledger entries. This restores the original-payment refund path while keeping credit election unavailable. Do not re-grant election execution or expose an election button until a narrowly authorized, auditable legal-refund exception and compensating-credit workflow are implemented and tested.
 
 Checkout reservations/capture/release are not yet wired to actual order checkout. The domain reducer and reservation schema are foundations, not proof of persistent checkout orchestration. End-to-end PostgreSQL tests, full buyer-facing offer/election UI, legal/accounting approval and independent security review remain release gates.
 
