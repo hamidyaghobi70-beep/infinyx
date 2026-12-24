@@ -108,6 +108,16 @@ GRANT SELECT,INSERT ON public.rinovyx_platform_fee_cash_journal_batches,
   public.rinovyx_platform_fee_cash_journal_lines
   TO infinyx_rinovyx_fee_checkout_executor;
 
+-- Withhold all declaration/review mutations and the platform queue from the
+-- application role until the complete capture/refund/seller-confirmation slice
+-- is reviewed and explicitly enabled in a later migration.
+REVOKE ALL ON FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text)
+  FROM infinyx_app;
+REVOKE ALL ON FUNCTION public.platform_list_buyer_fee_cash_declarations(integer)
+  FROM infinyx_app;
+REVOKE ALL ON FUNCTION public.platform_review_buyer_fee_cash_declaration(uuid,text,text)
+  FROM infinyx_app;
+
 GRANT INSERT ON public.rinovyx_buyer_wallet_ledger_entries
   TO infinyx_rinovyx_fee_checkout_executor;
 GRANT SELECT (source_type,source_reference,idempotency_key)
