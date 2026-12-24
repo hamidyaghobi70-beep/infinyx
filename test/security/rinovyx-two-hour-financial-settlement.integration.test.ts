@@ -1,5 +1,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createRinovyxPhoneOtpChallenge, createRinovyxPhoneOtpVerificationProof } from "../../src/core/rinovyx-phone-otp.js";
+import {
+  RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST,
+  RINOVYX_COMMISSION_POLICY_V10_VERSION
+} from "../../src/core/rinovyx-commission-terms.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 
@@ -210,6 +214,170 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     );
     expect(evidence.rows[0]?.event_types).toEqual(["challenge_created","delivery_accepted","verification_failed","verified"]);
   });
+
+  it("allows seller terms acceptance only through the restricted writer with fresh consumed OTP evidence", async () => {
+    const tenantId = `rinovyx-seller-terms-${randomUUID()}`;
+    const sellerUserId = randomUUID();
+    const identityVerifierUserId = randomUUID();
+    const identityVerificationRef = randomUUID();
+    const identityEvidenceDigest = randomBytes(32).toString("hex");
+    const contractVersion = `rinovyx-test-terms-${randomUUID().replaceAll("-", "")}`;
+    const contractSnapshot = "RINOVYX approved seller terms integration fixture. ".repeat(35);
+    const contractSha256 = createHash("sha256").update(contractSnapshot).digest("hex");
+    const acceptanceId = randomUUID();
+    const phoneE164 = "+4915112345678";
+    const secrets = {
+      challengeHmacKey: randomBytes(32),
+      phoneFingerprintHmacKey: randomBytes(32)
+    };
+    const generated = createRinovyxPhoneOtpChallenge({
+      tenantId, userId: sellerUserId, phoneE164, secrets
+    });
+
+    const seed = await admin.connect();
+    try {
+      await seed.query("BEGIN");
+      await seed.query(
+        `INSERT INTO public.tenants (id,name,currency_code,currency_minor_unit_exponent)
+         VALUES ($1,'Seller terms acceptance fixture','EUR',2)`,
+        [tenantId]
+      );
+      await seed.query(
+        "INSERT INTO public.users (id) VALUES ($1::uuid),($2::uuid)",
+        [sellerUserId,identityVerifierUserId]
+      );
+      await seed.query(
+        `INSERT INTO public.tenant_memberships
+           (tenant_id,user_id,internal_user_id,role,status)
+         VALUES ($1,$2::text,$3::uuid,'owner','active')`,
+        [tenantId,sellerUserId,sellerUserId]
+      );
+      await seed.query("SELECT set_config('app.tenant_id',$1,true)",[tenantId]);
+      await seed.query("SELECT set_config('app.user_id',$1,true)",[sellerUserId]);
+      await seed.query(
+        `INSERT INTO public.rinovyx_store_commission_policy_acceptances
+           (acceptance_id,tenant_id,policy_version,accepted_by_user_id,presented_terms_digest)
+         VALUES ($1::uuid,$2,$3,$4::uuid,$5)`,
+        [randomUUID(),tenantId,RINOVYX_COMMISSION_POLICY_V10_VERSION,
+          sellerUserId,RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST]
+      );
+      await seed.query(
+        `INSERT INTO public.rinovyx_deposit_contract_versions
+           (contract_version,contract_snapshot,contract_sha256,active_from)
+         VALUES ($1,$2,$3,clock_timestamp()-interval '1 minute')`,
+        [contractVersion,contractSnapshot,contractSha256]
+      );
+      await seed.query(
+        `INSERT INTO public.rinovyx_seller_identity_verifications
+           (verification_ref,tenant_id,seller_user_id,verified_by_user_id,
+            verification_method,evidence_reference_digest)
+         VALUES ($1,$2,$3::uuid,$4::uuid,'manual_document_review',$5)`,
+        [identityVerificationRef,tenantId,sellerUserId,identityVerifierUserId,identityEvidenceDigest]
+      );
+      await seed.query("COMMIT");
+    } catch (error) {
+      await seed.query("ROLLBACK");
+      throw error;
+    } finally {
+      seed.release();
+    }
+
+    const client = await appPool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT set_config('app.tenant_id',$1,true)",[tenantId]);
+      await client.query("SELECT set_config('app.user_id',$1,true)",[sellerUserId]);
+      await client.query(
+        `INSERT INTO public.rinovyx_phone_otp_challenges
+           (event_id,tenant_id,user_id,phone_fingerprint,purpose,code_digest,expires_at)
+         VALUES ($1::uuid,$2,$3::uuid,$4,'seller_deposit_terms',$5,
+                 statement_timestamp()+interval '5 minutes')`,
+        [generated.challenge.eventId,tenantId,sellerUserId,
+          generated.challenge.phoneFingerprint,generated.challenge.codeDigest]
+      );
+      const delivery = await client.query<{ updated: boolean }>(
+        `SELECT public.rinovyx_set_phone_otp_delivery(
+           $1,$2::uuid,$3::uuid,'accepted',$4
+         ) AS updated`,
+        [tenantId,sellerUserId,generated.challenge.eventId,`seller-terms-delivery:${randomUUID()}`]
+      );
+      expect(delivery.rows[0]?.updated).toBe(true);
+      const proof = createRinovyxPhoneOtpVerificationProof({
+        code:generated.code,eventId:generated.challenge.eventId,
+        tenantId,userId:sellerUserId,phoneE164,secrets
+      });
+      if (!proof) throw new Error("Could not create seller terms OTP proof.");
+      const verification = await client.query<{ result: { verified: boolean } }>(
+        `SELECT public.rinovyx_verify_phone_otp_challenge($1,$2::uuid,$3::uuid,$4,$5) AS result`,
+        [tenantId,sellerUserId,generated.challenge.eventId,
+          proof.phoneFingerprint,proof.candidateDigest]
+      );
+      expect(verification.rows[0]?.result.verified).toBe(true);
+
+      const identity = await client.query<{ verified_at: string }>(
+        `SELECT verified_at::text AS verified_at
+           FROM public.rinovyx_seller_identity_verifications
+          WHERE tenant_id=$1 AND seller_user_id=$2::uuid
+            AND verification_ref=$3`,
+        [tenantId,sellerUserId,identityVerificationRef]
+      );
+      const otp = await client.query<{ verified_at: string }>(
+        `SELECT verified_at::text AS verified_at
+           FROM public.rinovyx_phone_otp_challenges
+          WHERE event_id=$1::uuid`,
+        [generated.challenge.eventId]
+      );
+      expect(identity.rows[0]?.verified_at).toBeTruthy();
+      expect(otp.rows[0]?.verified_at).toBeTruthy();
+
+      const accepted = await client.query<{ acceptance_id: string }>(
+        `SELECT public.rinovyx_accept_store_deposit_terms(
+           $1::uuid,$2,$3::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13
+         )::text AS acceptance_id`,
+        [sellerUserId,tenantId,acceptanceId,contractVersion,contractSnapshot,
+          contractSha256,RINOVYX_COMMISSION_POLICY_V10_VERSION,
+          RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST,
+          generated.challenge.phoneFingerprint,generated.challenge.eventId,
+          identityVerificationRef,identity.rows[0].verified_at,otp.rows[0].verified_at]
+      );
+      expect(accepted.rows[0]?.acceptance_id).toBe(acceptanceId);
+      const persisted = await client.query<{ contract_sha256: string; identity_verification_ref: string }>(
+        `SELECT contract_sha256,identity_verification_ref
+           FROM public.rinovyx_store_deposit_terms_acceptances
+          WHERE tenant_id=$1 AND acceptance_id=$2::uuid`,
+        [tenantId,acceptanceId]
+      );
+      expect(persisted.rows[0]).toEqual({
+        contract_sha256:contractSha256,
+        identity_verification_ref:identityVerificationRef
+      });
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const privilege = await admin.query<{ can_insert: boolean; can_execute: boolean }>(
+      `SELECT
+         has_table_privilege($1,'public.rinovyx_store_deposit_terms_acceptances','INSERT') AS can_insert,
+         has_function_privilege($1,
+           'public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz)',
+           'EXECUTE') AS can_execute`,
+      [fixtureRoleName]
+    );
+    expect(privilege.rows[0]).toEqual({can_insert:false,can_execute:true});
+    const audit = await admin.query<{ event_type: string; resource_id: string }>(
+      `SELECT event_type,resource_id
+         FROM public.security_audit_events
+        WHERE tenant_id=$1 AND resource_type='rinovyx.seller_deposit_terms_acceptance'
+          AND resource_id=$2
+        ORDER BY occurred_at DESC LIMIT 1`,
+      [tenantId,acceptanceId]
+    );
+    expect(audit.rows[0]).toEqual({event_type:"privileged.action",resource_id:acceptanceId});
+  },30_000);
 
   async function createEligibleFinancialOrder(
     noticeAgeHours: number,
