@@ -14,6 +14,9 @@ postgresDescribe("RINOVYX private product image cleanup PostgreSQL controls", ()
   afterAll(async () => { await admin?.end(); });
 
   it("allows only the isolated worker role to claim and complete durable cleanup", async () => {
+    // The broader PostgreSQL RLS suite can enqueue cleanup work earlier in
+    // this same disposable database. Isolate this one-row claim assertion.
+    await admin.query("DELETE FROM public.rinovyx_product_image_cleanup_jobs");
     const objectKey = `product-images/${randomUUID()}`;
     const productId = randomUUID();
     const inserted = await admin.query<{ cleanup_id: string }>(
