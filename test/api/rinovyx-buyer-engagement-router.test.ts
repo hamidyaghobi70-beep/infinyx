@@ -11,6 +11,7 @@ const tenantId = "atelier";
 
 async function app(pool: Pool, authenticated = true) {
   const instance = express();
+  instance.use(express.json());
   if (authenticated) {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
