@@ -158,32 +158,25 @@ ALTER FUNCTION public.rinovyx_unsave_buyer_product(uuid) OWNER TO infinyx_rinovy
 REVOKE ALL ON FUNCTION public.rinovyx_unsave_buyer_product(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rinovyx_unsave_buyer_product(uuid) TO infinyx_app;
 
-CREATE FUNCTION public.rinovyx_save_buyer_seller(requested_tenant_id text)
+CREATE FUNCTION public.rinovyx_save_buyer_seller(requested_storefront_slug text)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, public SET row_security = off
 AS $function$
-DECLARE actor uuid; inserted_count integer;
+DECLARE actor uuid; seller_tenant_id text; inserted_count integer;
 BEGIN
   actor := public.rinovyx_buyer_engagement_actor();
-  IF requested_tenant_id IS NULL OR length(btrim(requested_tenant_id)) NOT BETWEEN 1 AND 128
-     OR requested_tenant_id <> btrim(requested_tenant_id)
-     OR requested_tenant_id ~ '[[:cntrl:]]' THEN
-    RAISE EXCEPTION 'Invalid seller identifier' USING ERRCODE = '22023';
+  IF requested_storefront_slug IS NULL OR requested_storefront_slug !~ '^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$' THEN
+    RAISE EXCEPTION 'Invalid public storefront slug' USING ERRCODE = '22023';
   END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM public.tenants
-     WHERE id = requested_tenant_id
-       AND storefront_status = 'published'
-       AND storefront_slug IS NOT NULL
-  ) THEN
+  SELECT id INTO seller_tenant_id FROM public.tenants
+   WHERE storefront_slug = requested_storefront_slug
+     AND storefront_status = 'published';
+  IF NOT FOUND THEN
     RETURN jsonb_build_object('kind','not_available');
   END IF;
   INSERT INTO public.rinovyx_buyer_saved_sellers(buyer_user_id,tenant_id)
-  SELECT actor,id FROM public.tenants
-   WHERE id = requested_tenant_id
-     AND storefront_status = 'published'
-     AND storefront_slug IS NOT NULL
+  VALUES (actor,seller_tenant_id)
   ON CONFLICT (buyer_user_id,tenant_id) DO NOTHING;
   GET DIAGNOSTICS inserted_count = ROW_COUNT;
   RETURN jsonb_build_object('kind',CASE WHEN inserted_count = 1 THEN 'saved' ELSE 'already_saved' END);
