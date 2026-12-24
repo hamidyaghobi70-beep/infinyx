@@ -596,6 +596,56 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     );
     expect(reportReplay.rows[0]?.result).toEqual({ status: "reported", replayed: true });
 
+    await admin.query(
+      `UPDATE public.orders SET buyer_received_at = clock_timestamp()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, reportOrder.orderId]
+    );
+    await admin.query(
+      `UPDATE public.rinovyx_delivery_confirmation_workflows
+          SET state = 'buyer_confirmed', buyer_responded_at = clock_timestamp()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, reportOrder.orderId]
+    );
+    const secondReview = await admin.query<{ result: { status: string } }>(
+      "SELECT public.rinovyx_submit_order_review($1::bytea,4,4,5,4,NULL,$2::text) AS result",
+      [reportOrder.tokenHash, `buyer-review:${randomUUID()}`]
+    );
+    expect(secondReview.rows[0]?.result.status).toBe("submitted");
+
+    for (let index = 0; index < 3; index += 1) {
+      const extraOrder = await createExpiredDispatchedOrder(false, tenantId);
+      await admin.query(
+        `UPDATE public.orders SET buyer_received_at = clock_timestamp()
+          WHERE tenant_id = $1 AND order_id = $2::uuid`,
+        [tenantId, extraOrder.orderId]
+      );
+      await admin.query(
+        `UPDATE public.rinovyx_public_order_receipt_confirmations
+            SET confirmed_at = clock_timestamp()
+          WHERE tenant_id = $1 AND order_id = $2::uuid`,
+        [tenantId, extraOrder.orderId]
+      );
+      await admin.query(
+        `UPDATE public.rinovyx_delivery_confirmation_workflows
+            SET state = 'buyer_confirmed', buyer_responded_at = clock_timestamp()
+          WHERE tenant_id = $1 AND order_id = $2::uuid`,
+        [tenantId, extraOrder.orderId]
+      );
+      const extraReview = await admin.query<{ result: { status: string } }>(
+        "SELECT public.rinovyx_submit_order_review($1::bytea,4,5,4,5,NULL,$2::text) AS result",
+        [extraOrder.tokenHash, `buyer-review:${randomUUID()}`]
+      );
+      expect(extraReview.rows[0]?.result.status).toBe("submitted");
+    }
+
+    const matureFeed = await admin.query<{ result: { aggregate: { reviewCount: number }; reviews: Array<{ ratings: unknown }> } }>(
+      "SELECT public.rinovyx_list_public_store_reviews($1::text,20) AS result",
+      [slug]
+    );
+    expect(matureFeed.rows[0]?.result.aggregate.reviewCount).toBe(5);
+    expect(matureFeed.rows[0]?.result.reviews.every(review => review.ratings !== null)).toBe(true);
+
     const moderatorId = randomUUID();
     const provisionerId = randomUUID();
     const deniedActorId = randomUUID();
@@ -640,12 +690,26 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
         [moderatorId, randomUUID()]
       );
       expect(hiddenQueue.rows[0]?.result.reviews.find(review => review.reviewId === submitted.rows[0]!.result.reviewId)?.moderationStatus).toBe("hidden");
+      const publicAfterHide = await moderationClient.query<{ result: { aggregate: { status?: string; reviewCount?: number }; reviews: Array<{ reviewId: string; ratings: unknown }> } }>(
+        "SELECT public.rinovyx_list_public_store_reviews($1::text,20) AS result",
+        [slug]
+      );
+      expect(publicAfterHide.rows[0]?.result.aggregate.status).toBe("minimum_count_not_met");
+      expect(publicAfterHide.rows[0]?.result.aggregate.reviewCount).toBeUndefined();
+      expect(publicAfterHide.rows[0]?.result.reviews).toHaveLength(4);
+      expect(publicAfterHide.rows[0]?.result.reviews.every(review => review.ratings === null)).toBe(true);
 
       const restored = await moderationClient.query<{ result: { status: string; replayed: boolean } }>(
         "SELECT public.platform_moderate_order_review($1::uuid,$2::uuid,'restore',$3::text,$4::uuid) AS result",
         [moderatorId, submitted.rows[0]!.result.reviewId, "بازبینی انجام و محتوا مجاز تشخیص داده شد", randomUUID()]
       );
       expect(restored.rows[0]?.result).toEqual({ status: "restored", replayed: false });
+      const publicAfterRestore = await moderationClient.query<{ result: { aggregate: { reviewCount: number }; reviews: Array<{ ratings: unknown }> } }>(
+        "SELECT public.rinovyx_list_public_store_reviews($1::text,20) AS result",
+        [slug]
+      );
+      expect(publicAfterRestore.rows[0]?.result.aggregate.reviewCount).toBe(5);
+      expect(publicAfterRestore.rows[0]?.result.reviews.every(review => review.ratings !== null)).toBe(true);
 
       const denialCorrelation = randomUUID();
       await moderationClient.query("SELECT set_config('app.user_id',$1,true)", [deniedActorId]);
