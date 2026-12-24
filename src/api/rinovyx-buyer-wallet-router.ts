@@ -3,6 +3,11 @@ import { Router, type Request, type Response } from "express";
 import type { Pool, PoolClient } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 
+// The reservation engine is implemented but intentionally closed until the
+// complete cash-remainder, capture, accounting, refund and seller-confirmation
+// vertical slice is independently tested and authorized.
+const BUYER_FEE_CHECKOUT_RESERVATION_ENABLED = false;
+
 interface WalletSummary {
   readonly currencyCode: "IRR";
   readonly currencyMinorUnitExponent: 0;
@@ -192,6 +197,11 @@ export function createRinovyxBuyerWalletRouter(pool: Pool): Router {
         typeof quoteDigest !== "string" || !/^[a-f0-9]{64}$/iu.test(quoteDigest) ||
         typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{32,128}$/u.test(idempotencyKey)) {
       response.status(400).json({ error: "invalid_fee_checkout_request" });
+      return;
+    }
+
+    if (!BUYER_FEE_CHECKOUT_RESERVATION_ENABLED) {
+      response.status(503).json({ error: "buyer_fee_checkout_not_enabled" });
       return;
     }
 
