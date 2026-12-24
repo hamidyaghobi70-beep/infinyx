@@ -100,6 +100,28 @@
     $("history-panel").classList.remove("hidden");
     $("claim-panel").classList.remove("hidden");
   }
+  async function loadFeeQuote(orderId) {
+    const panel = $("fee-quote-panel");
+    panel.classList.add("hidden");
+    try {
+      const result = await api("/buyer/orders/" + encodeURIComponent(orderId) + "/fee-checkout-quote");
+      const quote = result.quote;
+      $("fee-quote-gross").textContent = rialToToman(quote.grossFeeMinorUnits) + " تومان";
+      $("fee-quote-credit").textContent = rialToToman(quote.maxCreditApplicableMinorUnits) + " تومان";
+      $("fee-quote-remaining").textContent = rialToToman(quote.remainingFeeIfAppliedMinorUnits) + " تومان";
+      status($("fee-quote-status"), "برآورد محاسبه شد؛ این اعتبار هنوز رزرو یا مصرف نشده است.");
+      panel.classList.remove("hidden");
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "request_failed";
+      if (code === "claimed_buyer_order_not_found") {
+        status($("claim-status"), "این سفارش به حساب شما متصل نیست یا قبلاً به حساب دیگری متصل شده است.", "error");
+      } else if (code === "buyer_order_fee_already_paid") {
+        status($("claim-status"), "کارمزد این سفارش قبلاً پرداخت شده است.", "success");
+      } else {
+        status($("claim-status"), "برآورد کارمزد فعلاً در دسترس نیست؛ اتصال سفارش و کیف پول تغییری نکرده است.", "error");
+      }
+    }
+  }
   $("claim-form").addEventListener("submit", async event => {
     event.preventDefault();
     const button = $("claim-submit"); button.disabled = true;
@@ -110,7 +132,8 @@
       const result = await api("/buyer/orders/" + encodeURIComponent(orderId) + "/claim", "POST", { deliveryConfirmationToken: token });
       $("claim-token").value = "";
       if (result.kind === "claimed") status($("claim-status"), "سفارش با موفقیت به حساب شما متصل شد.", "success");
-      else status($("claim-status"), "این سفارش قبلاً به یک حساب متصل شده است. در صورت نیاز با پشتیبانی تماس بگیرید.");
+      else status($("claim-status"), "وضعیت اتصال سفارش بررسی شد؛ در صورت تعلق به حساب شما، برآورد کارمزد نمایش داده می‌شود.");
+      await loadFeeQuote(orderId);
     } catch (error) {
       const code = error instanceof Error ? error.message : "request_failed";
       if (code === "session_required") status($("claim-status"), "نشست شما معتبر نیست؛ دوباره وارد حساب شوید.", "error");
