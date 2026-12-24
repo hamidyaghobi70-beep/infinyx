@@ -165,8 +165,8 @@ try {
         SELECT current_user AS role_name,
           to_regprocedure('public.rinovyx_rina_worker_list_targets(integer)') IS NOT NULL AS has_target_function,
           to_regprocedure('public.rinovyx_rina_worker_ingest_prospects(text,uuid,jsonb)') IS NOT NULL AS has_ingest_function,
-          to_regprocedure('public.reserve_rinovyx_rina_prospect_source_usage_with_retry(varchar,text,varchar,uuid)') IS NOT NULL AS has_reserve_function,
-          to_regprocedure('public.record_rinovyx_rina_prospect_source_result_with_retry(varchar,text,varchar,uuid,varchar,smallint)') IS NOT NULL AS has_outcome_function
+          to_regprocedure('public.reserve_rinovyx_rina_prospect_source_usage_with_retry(varchar,text,uuid,varchar,uuid)') IS NOT NULL AS has_reserve_function,
+          to_regprocedure('public.record_rinovyx_rina_prospect_source_result_with_retry(varchar,text,uuid,varchar,uuid,varchar,smallint)') IS NOT NULL AS has_outcome_function
       `);
       const readiness = workerReadiness.rows[0];
       if (!readiness || readiness.role_name !== "rinovyx_rina_worker" ||
