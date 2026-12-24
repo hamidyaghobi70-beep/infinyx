@@ -216,7 +216,8 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     withActiveHold = false,
     withoutVerifiedDeposit = false,
     proofState: "valid" | "missing" | "expired" = "valid",
-    deliveryStarted = true
+    deliveryStarted = true,
+    currencyCode: "USD" | "IRR" = "USD"
   ): Promise<{ tenantId: string; orderId: string; tokenHash: Buffer; storeSlug: string; productId: string; attributionProofDigest: string; sellerUserId: string; linkId: string; visitorDigest: string }> {
     const now = Date.now();
     const tenantId = `rinovyx-timeout-${randomUUID()}`;
@@ -253,8 +254,8 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
         `INSERT INTO public.tenants
            (id, name, currency_code, currency_minor_unit_exponent,
             storefront_slug, storefront_status, storefront_published_at)
-         VALUES ($1, 'Timeout financial fixture', 'USD', 2, $2, 'published', clock_timestamp())`,
-        [tenantId, storeSlug]
+         VALUES ($1, 'Timeout financial fixture', $3, $4, $2, 'published', clock_timestamp())`,
+        [tenantId, storeSlug, currencyCode, currencyCode === "IRR" ? 0 : 2]
       );
       await seed.query("INSERT INTO public.users (id) VALUES ($1::uuid),($2::uuid)", [sellerUserId, identityVerifierUserId]);
       await seed.query(
@@ -401,9 +402,9 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
             currency_minor_unit_exponent, merchandise_subtotal_minor_units,
             discount_minor_units, tax_minor_units, shipping_minor_units,
             other_charge_minor_units, payable_total_minor_units, calculation_version)
-         VALUES ($1::uuid, $2, $3::uuid, 'USD', 2, $4, 0, 0, 0, 0, $4,
+         VALUES ($1::uuid, $2, $3::uuid, $4, $5, $6, 0, 0, 0, 0, $6,
                  'legacy-subtotal-only-v1')`,
-        [financialSnapshotId, tenantId, orderId, productTotalMinorUnits]
+        [financialSnapshotId, tenantId, orderId, currencyCode, currencyCode === "IRR" ? 0 : 2, productTotalMinorUnits]
       );
       await financialSnapshot.query("COMMIT");
     } catch (error) {
