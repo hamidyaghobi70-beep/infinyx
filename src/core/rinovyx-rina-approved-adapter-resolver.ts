@@ -169,6 +169,16 @@ export function createRinovyxRinaApprovedAdapterResolver(input: {
                 request.limit > entry.maxResults) {
               throw new TypeError("Rina provider request exceeds its approved registry scope.");
             }
+            if (!request.signal || typeof request.signal.aborted !== "boolean" ||
+                typeof request.signal.addEventListener !== "function") {
+              throw new TypeError("Rina provider cancellation signal is required.");
+            }
+            if (request.signal.aborted) {
+              const error = new Error("Rina provider request was aborted before quota reservation.");
+              error.name = "AbortError";
+              throw error;
+            }
+
             const requestId = randomUUID();
             const reserved = await input.registry.reserveUsage({
               source: entry.source,
@@ -178,6 +188,24 @@ export function createRinovyxRinaApprovedAdapterResolver(input: {
               requestId
             });
             if (!reserved) throw new Error("Rina source daily quota is exhausted or no longer approved.");
+            if (request.signal.aborted) {
+              try {
+                await input.registry.recordOutcome({
+                  source: entry.source,
+                  tenantId: scope.tenantId,
+                  subjectId: scope.subjectId,
+                  mode: request.mode,
+                  requestId,
+                  outcome: "failed",
+                  resultCount: 0
+                });
+              } catch {
+                // The durable reservation remains consumed if outcome recording fails.
+              }
+              const error = new Error("Rina provider request was aborted after quota reservation.");
+              error.name = "AbortError";
+              throw error;
+            }
 
             let rows: readonly RinovyxRinaLeadSignal[];
             try {
