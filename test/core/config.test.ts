@@ -213,6 +213,48 @@ describe("Private Alpha runtime configuration", () => {
     })).toThrow();
   });
 
+  it("keeps the Rina prospect worker disabled by default and requires its dedicated database identity", () => {
+    expect(loadConfig(privateRuntimeEnvironment())).toMatchObject({
+      RINOVYX_RINA_PROSPECT_WORKER_ENABLED: false
+    });
+
+    const workerUrl = "postgres://rinovyx_rina_worker:worker-only-test@127.0.0.1:5432/rinovyx_test";
+    expect(loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_RINA_PROSPECT_WORKER_ENABLED: "true",
+      RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL: workerUrl
+    })).toMatchObject({
+      RINOVYX_RINA_PROSPECT_WORKER_ENABLED: true,
+      RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL: workerUrl
+    });
+
+    for (const invalidUrl of [
+      "postgres://rinovyx_test:test-only@127.0.0.1:5432/rinovyx_test",
+      "postgres://other_worker:worker-only-test@127.0.0.1:5432/rinovyx_test",
+      "postgres://rinovyx_rina_worker:worker-only-test@other-db.invalid:5432/rinovyx_test",
+      "postgres://rinovyx_rina_worker:worker-only-test@127.0.0.1:5432/other_db"
+    ]) {
+      expect(() => loadConfig({
+        ...privateRuntimeEnvironment(),
+        RINOVYX_RINA_PROSPECT_WORKER_ENABLED: "true",
+        RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL: invalidUrl
+      })).toThrow();
+    }
+  });
+
+  it("rejects a Rina prospect worker URL when disabled or without authenticated runtime", () => {
+    const workerUrl = "postgres://rinovyx_rina_worker:worker-only-test@127.0.0.1:5432/rinovyx_test";
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL: workerUrl
+    })).toThrow();
+    expect(() => loadConfig({
+      AUDIT_DB_PATH: auditPath,
+      RINOVYX_RINA_PROSPECT_WORKER_ENABLED: "true",
+      RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL: workerUrl
+    })).toThrow();
+  });
+
   it("keeps Rina conversations disabled unless explicitly enabled", () => {
     expect(loadConfig(privateRuntimeEnvironment())).toMatchObject({
       RINOVYX_RINA_CONVERSATION_ENABLED: false
