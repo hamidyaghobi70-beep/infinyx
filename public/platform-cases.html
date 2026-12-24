@@ -74,6 +74,27 @@ h1{font-size:clamp(24px,4vw,34px);margin:9px 0}
     <p id="detail-status" class="status" role="status"></p>
   </article>
 </section>
+<section class="heading" style="margin-top:34px">
+  <div class="eyebrow">CUSTOMER REVIEW MODERATION</div>
+  <h1>بازبینی نظرهای خریداران</h1>
+  <p>نظرها و گزارش‌های ثبت‌شده را بررسی کن. پنهان‌سازی یا بازگردانی فقط نمایش عمومی نظر را تغییر می‌دهد و سفارش یا امور مالی را دست‌کاری نمی‌کند.</p>
+</section>
+<div class="notice" role="note">برای هر اقدام، دلیل مستند بنویس. سوابق نظر و رویدادهای قبلی حذف یا بازنویسی نمی‌شوند؛ همه اقدامات مجوزمحور و ممیزی‌پذیرند.</div>
+<section class="grid" aria-label="مدیریت نظرهای مشتریان">
+  <article class="panel" aria-labelledby="review-queue-title">
+    <h2 id="review-queue-title">صف نظرها</h2>
+    <p class="sub">حداکثر ۵۰ نظر اخیر؛ گزارش‌های خریداران نیز در جزئیات نمایش داده می‌شوند.</p>
+    <div class="actions"><button id="reviews-refresh" class="btn" type="button">به‌روزرسانی صف نظرها</button></div>
+    <div id="reviews-queue" class="queue" aria-live="polite"><div class="empty">در حال دریافت نظرها…</div></div>
+    <p id="reviews-queue-status" class="status" role="status"></p>
+  </article>
+  <article class="panel" aria-labelledby="review-detail-title">
+    <h2 id="review-detail-title">جزئیات و اقدام</h2>
+    <p class="sub">برای بررسی متن، امتیازها و گزارش‌ها، یک نظر را از صف انتخاب کن.</p>
+    <div id="review-detail"><div class="empty">نظری انتخاب نشده است.</div></div>
+    <p id="review-detail-status" class="status" role="status"></p>
+  </article>
+</section>
 <footer class="footer">هر مشاهده موفق یا تلاش ناموفق برای دسترسی، در لایه پایگاه داده ممیزی می‌شود. هیچ داده تماس خریدار و هیچ عملیات مالی در این پنل ارائه نمی‌شود.</footer>
 </main>
 <script src="/platform-cases.js" defer></script>
