@@ -866,9 +866,9 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       var labels={buyer_confirmed:"دریافت سفارش با موفقیت تأیید شد.",objection_open:"اعتراض ثبت شد و بررسی سفارش در جریان است.",late_objection:"اعتراض دیرهنگام ثبت و برای بررسی نگهداری شد.",auto_confirmed:"مهلت دو ساعته پاسخ به اعلام تحویل پایان یافته است؛ این وضعیت فقط عملیاتی است و به‌تنهایی اثبات تحویل یا رضایت خریدار نیست. کارمزد پس از تأیید دستی دریافت، درآمد رینوویکس شده است. اگر اعتراضی داری، آن را ثبت کن."};
       deliveryResponseMessage.textContent=labels[result.data.status]||"پاسخ ثبت شد: "+result.data.status;
       if(result.data.status==="buyer_confirmed"||result.data.status==="already_confirmed"){
-         if(buyerReviewPanel)buyerReviewPanel.hidden=false;
-         if(window.setReviewReportToken)window.setReviewReportToken(activeDeliveryToken);
-       }
+        // Re-read authoritative token-scoped eligibility, including any open case/refund.
+        loadPublicOrderStatus();
+      }
       if(result.data.status==="buyer_confirmed"||result.data.status==="objection_open"||result.data.status==="late_objection"){
         document.getElementById("delivery-confirm-action").disabled=true;
         document.getElementById("delivery-object-action").disabled=true;
