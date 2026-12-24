@@ -147,8 +147,8 @@ export function createRinovyxBuyerEngagementRouter(pool: Pool): Router {
     const userId = buyer(response, request);
     if (!userId) return;
     const tenantId = parseTenantId(request.params.tenantId);
-    if (!tenantId) {
-      response.status(400).json({ error: "invalid_seller_id" });
+    if (!tenantId || !/^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/u.test(tenantId)) {
+      response.status(400).json({ error: "invalid_storefront_slug" });
       return;
     }
     void callJson<{ kind?: string }>(
