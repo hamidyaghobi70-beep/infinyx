@@ -2253,6 +2253,8 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         const option = document.createElement("option");
         option.value = item.tenantId; option.textContent = item.name;
         option.dataset.canManageStoreSettings = item.capabilities?.canManageStoreSettings === true ? "true" : "false";
+        option.dataset.canReadOrders = item.capabilities?.canReadOrders === true ? "true" : "false";
+        option.dataset.canUpdateOrders = item.capabilities?.canUpdateOrders === true ? "true" : "false";
         option.dataset.canReadMembers = item.capabilities?.canReadMembers === true ? "true" : "false";
         option.dataset.canManageMembers = item.capabilities?.canManageMembers === true ? "true" : "false";
         select.append(option);
