@@ -11,6 +11,7 @@
   var timer=null,requestNumber=0,offset=0,limit=12,selectedCategory="",loading=false,activeController=null;
   var total=0,renderedStores=new Set(),paginationRetryRequired=false,marketplaceBaseDomain=null;
   var storeReviewCache=new Map();
+  var marketplaceCsrfToken=null;
   var feedObserver=typeof IntersectionObserver==="function"?new IntersectionObserver(function(entries){
     if(entries.some(function(entry){return entry.isIntersecting;})&&!loading&&!paginationRetryRequired&&offset+limit<total){offset+=limit;load(true);}
   },{rootMargin:"900px 0px"}):null;
@@ -52,6 +53,47 @@
       var fraction=exponent?(minor%scale).toString().padStart(exponent,"0"):"";
       return whole+(fraction?"."+fraction:"")+" "+String(item.currencyCode||"");
     }catch(_error){return "قیمت را از فروشنده بپرس";}
+  }
+  function getMarketplaceCsrf(){
+    if(marketplaceCsrfToken)return Promise.resolve(marketplaceCsrfToken);
+    return fetch("/auth/session",{credentials:"same-origin",cache:"no-store",headers:{accept:"application/json"}})
+      .then(function(response){return response.json().catch(function(){return {};}).then(function(session){
+        if(!response.ok||session.authenticated!==true||typeof session.csrfToken!=="string")throw new Error("session_required");
+        marketplaceCsrfToken=session.csrfToken;
+        return marketplaceCsrfToken;
+      });});
+  }
+  function saveMarketplaceProduct(productId,button){
+    button.disabled=true;
+    button.textContent="در حال ذخیره…";
+    getMarketplaceCsrf().then(function(token){
+      return fetch("/api/buyer/saved-items/products/"+encodeURIComponent(productId),{
+        method:"POST",credentials:"same-origin",cache:"no-store",
+        headers:{accept:"application/json","x-infinyx-csrf":token}
+      }).then(function(response){return response.json().catch(function(){return {};}).then(function(payload){
+        if(response.status===401||payload.error==="csrf_rejected")marketplaceCsrfToken=null;
+        if(response.status===401)throw new Error("session_required");
+        if(!response.ok)throw new Error(payload.error||"save_failed");
+        return payload;
+      });});
+    }).then(function(result){
+      if(result.kind==="saved"||result.kind==="already_saved"){
+        button.textContent="ذخیره شد ✓";
+        button.classList.add("saved");
+        status.textContent="این محصول به علاقه‌مندی‌ها اضافه شد.";
+      }else throw new Error("save_failed");
+    }).catch(function(error){
+      if(error&&error.message==="session_required"){
+        button.textContent="ورود برای ذخیره";
+        button.disabled=false;
+        button.onclick=function(){window.location.assign("/auth/login");};
+        status.textContent="برای ذخیره محصول در علاقه‌مندی‌ها ابتدا وارد حساب خودت شو.";
+      }else{
+        button.textContent="دوباره تلاش کن";
+        button.disabled=false;
+        status.textContent="ذخیره محصول انجام نشد؛ دوباره تلاش کن.";
+      }
+    });
   }
   function renderCategories(items){
     categories.replaceChildren();
@@ -141,6 +183,13 @@
         link.rel="noopener";
         link.setAttribute("aria-label","دیدن "+(item.name||"محصول")+" در فروشگاه "+(item.storeName||"فروشنده"));
         body.appendChild(link);
+      }
+      if(validProduct){
+        var saveButton=node("button","save-product","♡ ذخیره برای بعد");
+        saveButton.type="button";
+        saveButton.setAttribute("aria-label","ذخیره "+(item.name||"محصول")+" در علاقه‌مندی‌ها");
+        saveButton.addEventListener("click",function(){saveMarketplaceProduct(item.productId,saveButton);});
+        body.appendChild(saveButton);
       }
       card.appendChild(photo);card.appendChild(body);products.appendChild(card);
       if(validStore&&!renderedStores.has(item.storeSlug)){
