@@ -1003,53 +1003,15 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         imageInput.accept="image/jpeg,image/png,image/webp";
         imageInput.setAttribute("aria-label","انتخاب تصویر محصول "+item.name);
         imageInput.style.maxWidth="190px";
+        imageInput.disabled=true;
         const imageUpload=document.createElement("button");
         imageUpload.type="button";
         imageUpload.textContent="بارگذاری تصویر";
         imageUpload.disabled=true;
-        imageInput.addEventListener("change",()=>{imageUpload.disabled=!imageInput.files?.[0];});
-        imageUpload.addEventListener("click",async()=>{
-          const file=imageInput.files?.[0];
-          const tenantId=selectedTenantId;
-          if(!tenantId||!file)return;
-          if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size<1||file.size>5*1024*1024){
-            setFormStatus("product-status","تصویر باید JPEG، PNG یا WebP و حداکثر ۵ مگابایت باشد.","error");
-            imageInput.value="";
-            imageUpload.disabled=true;
-            return;
-          }
-          imageUpload.disabled=true;
-          setFormStatus("product-status","در حال بارگذاری امن تصویر محصول…");
-          try{
-            if(!csrfToken){
-              const sessionResponse=await fetch("/auth/session",{method:"GET",credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}});
-              const session=await sessionResponse.json().catch(()=>({}));
-              if(!sessionResponse.ok||session.authenticated!==true||typeof session.csrfToken!=="string")throw new Error("session_required");
-              csrfToken=session.csrfToken;
-            }
-            const uploadResponse=await fetch("/api/store/products/"+encodeURIComponent(item.productId)+"/image?tenantId="+encodeURIComponent(tenantId),{
-              method:"POST",credentials:"same-origin",cache:"no-store",
-              headers:{"Accept":"application/json","Content-Type":file.type,"x-infinyx-csrf":csrfToken},
-              body:file
-            });
-            const payload=await uploadResponse.json().catch(()=>({}));
-            if(uploadResponse.status===401){signedOut();throw new Error("session_required");}
-            if(!uploadResponse.ok)throw new Error(typeof payload.error==="string"?payload.error:"product_image_upload_failed");
-            await loadDashboard(tenantId);
-            setFormStatus("product-status","تصویر محصول با موفقیت در فضای خصوصی ذخیره شد.","success");
-          }catch(error){
-            const reason=error instanceof Error?error.message:"";
-            const message=reason==="product_image_security_pipeline_unavailable"
-              ?"خط لوله ایمن‌سازی، پاک‌سازی فراداده و بررسی امنیتی تصویر هنوز تأیید نشده است."
-              :reason==="private_object_storage_unavailable"||reason==="private_product_image_upload_unavailable"
-              ?"فضای ذخیره‌سازی خصوصی هنوز در محیط امن فعال نشده است."
-              :reason==="session_required"?"نشست شما معتبر نیست؛ دوباره وارد شوید."
-              :"بارگذاری تصویر انجام نشد؛ نوع فایل، دسترسی و اتصال ذخیره‌سازی را بررسی کنید.";
-            setFormStatus("product-status",message,"error");
-            imageUpload.disabled=!imageInput.files?.[0];
-          }finally{imageInput.value="";imageUpload.disabled=true;}
-        });
-        actions.append(imageInput,imageUpload);
+        const imageGateNote=document.createElement("small");
+        imageGateNote.textContent="بارگذاری تصویر تا تکمیل پردازش امن، حذف فراداده و بررسی فایل غیرفعال است.";
+        imageGateNote.setAttribute("role","note");
+        actions.append(imageInput,imageUpload,imageGateNote);
         row.append(actions);
       }
       productList.append(row);
