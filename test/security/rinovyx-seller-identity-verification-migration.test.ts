@@ -1,0 +1,45 @@
+import { createRequire } from "node:module";
+import { describe, expect, it } from "vitest";
+
+const require = createRequire(import.meta.url);
+const migration = require("../../migrations/167_rinovyx_seller_identity_verification_evidence.cjs");
+
+describe("RINOVYX seller identity verification evidence migration 167", () => {
+  function sqlText(): string {
+    const statements: string[] = [];
+    migration.up({ sql: (statement: string) => statements.push(statement) });
+    return statements.join("\\n");
+  }
+
+  it("stores only an opaque verification reference and a one-way evidence digest", () => {
+    const sql = sqlText();
+    expect(sql).toContain("evidence_reference_digest varchar(64)");
+    expect(sql).toContain("CHECK (evidence_reference_digest ~ '^[a-f0-9]{64}$')");
+    expect(sql).not.toContain("national_id_number");
+    expect(sql).not.toContain("document_image");
+    expect(sql).not.toContain("raw_identity_document");
+  });
+
+  it("requires a platform identity-verifier permission and an independent reviewer", () => {
+    const sql = sqlText();
+    expect(sql).toContain("'platform.seller.identity.verify'");
+    expect(sql).toContain("p_actor_user_id=p_seller_user_id");
+    expect(sql).toContain("staff.status='active'");
+    expect(sql).toContain("account.status='active'");
+    expect(sql).toContain("membership.role IN ('owner','admin')");
+  });
+
+  it("binds deposit acceptance to a reviewed identity record for the same seller and tenant", () => {
+    const sql = sqlText();
+    expect(sql).toContain("rinovyx_deposit_acceptance_identity_verification_fk");
+    expect(sql).toContain("identity_proof.verified_at IS DISTINCT FROM NEW.identity_verified_at");
+    expect(sql).toContain("require an independently reviewed identity proof");
+  });
+
+  it("writes an immutable audit event and remains forward-only", () => {
+    const sql = sqlText();
+    expect(sql).toContain("'rinovyx.seller_identity_verification'");
+    expect(sql).toContain("public.security_audit_events");
+    expect(() => migration.down({ sql: () => undefined })).toThrow(/forward-only/);
+  });
+});
