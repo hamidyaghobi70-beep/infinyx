@@ -504,7 +504,7 @@ COMMENT ON TABLE public.rinovyx_buyer_fee_cash_declarations IS
 COMMENT ON FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text,bytea,text) IS
   'Records buyer-reported payment evidence for the server-snapshotted fee cash remainder only; never trusts a client amount or writes deposit_verified.';
 COMMENT ON FUNCTION public.platform_review_buyer_fee_cash_declaration(uuid,text,text) IS
-  'MFA-gated platform finance review endpoint target; verifies or rejects only the fee cash remainder and never writes legacy deposit events or revenue journals.';
+  'Platform finance review command called only after API permission and fresh-MFA checks; verifies or rejects only the fee cash remainder and never writes legacy deposit events or revenue journals.';
 `);
 
 exports.down = () => {
