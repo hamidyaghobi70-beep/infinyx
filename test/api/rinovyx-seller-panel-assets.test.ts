@@ -29,6 +29,13 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain("پذیرش قرارداد تا ثبت احراز هویت مستقل فروشنده فعال نمی‌شود.");
   });
 
+  it("passes order read and update capabilities to the seller navigation layer", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('option.dataset.canReadOrders = item.capabilities?.canReadOrders === true ? "true" : "false"');
+    expect(page.text).toContain('option.dataset.canUpdateOrders = item.capabilities?.canUpdateOrders === true ? "true" : "false"');
+  });
+
   it("renders the seller review inbox and one-time public response controls", async () => {
     const response = await request(app).get("/rinovyx-seller-navigation.js");
     expect(response.status).toBe(200);
