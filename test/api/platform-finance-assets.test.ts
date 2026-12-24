@@ -26,6 +26,16 @@ describe("RINOVYX platform finance manual deposit review UI", () => {
     expect(page).not.toContain("صف درخواست‌های در انتظار بررسی");
   });
 
+  it("renders a permission-gated, append-only customer review moderation queue", () => {
+    expect(page).toContain('id="review-moderation-queue"');
+    expect(page).toContain('id="refresh-review-queue"');
+    expect(page).toContain('reviewApi("/customer-reviews?limit=100")');
+    expect(page).toContain('reviewApi("/customer-reviews/"+encodeURIComponent(String(review.reviewId))+"/moderate","POST"');
+    expect(page).toContain("علت تصمیم (حداقل ۸ نویسه)");
+    expect(page).toContain("تصمیم‌ها در سابقه ممیزی باقی می‌مانند");
+    expect(page).not.toContain('method:"DELETE"');
+  });
+
   it("warns that a buyer declaration or receipt is not payment proof", () => {
     expect(page).toContain("رسید یا شماره پیگیری به‌تنهایی تأیید پرداخت نیست");
     expect(page).toContain("تطبیق واریز واقعی در حساب مقصد");
