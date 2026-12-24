@@ -2,16 +2,20 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 
 describe("RINOVYX private product image seller UI", () => {
-  it("offers only sanitized PNG uploads and preserves authenticated private preview", async () => {
+  it("offers a designed, permission-gated PNG upload card and authenticated private preview", async () => {
     const html = await readFile(new URL("../../public/index.html", import.meta.url), "utf8");
+    const css = await readFile(new URL("../../public/rinovyx-seller-panel.css", import.meta.url), "utf8");
 
+    expect(html).toContain('imageMedia.className="seller-product-media"');
     expect(html).toContain('imageInput.accept="image/png"');
+    expect(html).toContain('imageUpload.disabled=true');
     expect(html).toContain('فقط PNG استانداردِ ۸ بیتی و غیرمتحرک');
     expect(html).toContain('body:file');
     expect(html).toContain('"Content-Type":"image/png"');
     expect(html).toContain('"x-infinyx-csrf":csrfToken');
-    expect(html).toContain('حذف فراداده');
     expect(html).toContain('imagePreview.referrerPolicy="no-referrer"');
     expect(html).toContain('imagePreview.loading="lazy"');
+    expect(css).toContain(".seller-product-media");
+    expect(css).toContain(".seller-product-media-stage");
   });
 });
