@@ -273,11 +273,17 @@ Engineering consequence/status: the TypeScript ledger reducer and unit tests hav
 - هیچ پرداخت واقعی، refund واقعی، migration روی دیتابیس زنده، merge، release یا deployment بدون تکمیل گیت‌ها و مجوز صریح بنیان‌گذار انجام نمی‌شود.
 
 
-## 16. Seller onboarding acceptance gate — audited 2026-12-23
+## 16. Seller onboarding acceptance gate — implementation re-audit 2026-12-24
 
-The seller onboarding foundation is not yet a complete, releasable workflow. Phone OTP primitives, tenant-bound persistence, append-only evidence, RLS, rate limiting and authenticated API composition exist. The SMS provider and dedicated OTP secrets remain host-injected configuration and have not been proven live. The deposit acceptance database model requires both a recent single-use phone OTP proof and an identity-verification reference, but the repository still lacks a complete seller-facing contract publication/acceptance flow and an identity-verification adapter. The seller terms document remains a legal/accounting draft.
+The 2026-12-23 source-gap description is historical and superseded by the implementation update in `docs/audits/RINOVYX-V1-SELLER-ONBOARDING-ACCEPTANCE-GAP-2026-12-23.md`.
 
-Do not mark seller onboarding, identity verification or SMS delivery complete based only on the database schema and OTP foundation. Close the exact approval, policy-version publication, acceptance UI/API, real provider staging test, identity evidence and end-to-end test sequence in `docs/audits/RINOVYX-V1-SELLER-ONBOARDING-ACCEPTANCE-GAP-2026-12-23.md`. This gate does not authorize paid provider activation, production migration, merge, deployment or live-money operations.
+- Migration 167 adds append-only, tenant-scoped seller identity evidence and separate non-login database executor roles. The application role has no direct write privileges on the identity-evidence or seller-acceptance tables.
+- Platform identity review is exposed through `POST /api/platform/seller-identity-verifications`; it requires platform authentication, fresh MFA, the explicit identity-verification permission, active seller owner/admin membership and reviewer/seller separation. The recorded result is an auditable manual-review attestation with an opaque evidence-reference digest; it is not automated national identity/KYC verification.
+- Seller contract display and acceptance are exposed through `GET /api/seller/deposit-terms` and `POST /api/seller/deposit-terms/accept`. The route and seller panel bind acceptance to the exact currently published immutable contract, the current commission-policy digest, same-tenant identity evidence and a fresh consumed OTP event bound to the same seller, tenant and phone fingerprint.
+- Dedicated OTP challenge and phone-fingerprint HMAC keys are independently configured and passed into the server composition. The seller panel remains fail-closed until an approved immutable contract is published.
+- PostgreSQL integration coverage exercises the acceptance database boundary, OTP binding, identity evidence, RLS and separate executor privilege boundaries. Migration 168 grants the finance executor only the immutable order-key column privilege required for row locking; it does not grant application-role order updates.
+
+Remaining pre-pilot gates: legal/accounting approval and forward-only publication of the final contract; selection/configuration of the official SMS provider and live delivery rehearsal; approved identity evidence/reviewer/retention procedure; exact-head CI and PostgreSQL/browser gates; private-staging rehearsal; independent security and privacy review. No live SMS, production migration, merge, deployment or real-money operation is authorized by this implementation update.
 
 ## 17. Cross-store marketplace implementation verification — 2026-12-23
 
