@@ -53,6 +53,8 @@ describe("RINOVYX seller identity verification evidence migration 167", () => {
     expect(sql).toContain("challenge.consumed_at=challenge.verified_at");
     expect(sql).toContain("challenge.superseded_at IS NULL");
     expect(sql).toContain("challenge.verified_at >= statement_timestamp()-interval '10 minutes'");
+    expect(sql).toContain("'rinovyx.seller_deposit_terms_acceptance'");
+    expect(sql).toContain("INSERT INTO public.security_audit_events");
   });
 
   it("writes an immutable audit event and remains forward-only", () => {
