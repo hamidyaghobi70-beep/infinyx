@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { assessRinovyxRinaLead, type RinovyxRinaLeadSignal } from "../core/rinovyx-rina-lead-scoring.js";
+import type { RinovyxRinaProspectMode } from "../core/rinovyx-rina-prospect-discovery.js";
 import type { RinovyxRinaProspectQueuePort } from "../core/rinovyx-rina-prospect-pipeline.js";
 import type { RinovyxRinaSellerDiscoveryTarget } from "../core/rinovyx-rina-prospect-worker.js";
 import type { PostgresPoolLike } from "./postgres-pool-adapter.js";
@@ -78,9 +79,10 @@ export function createPostgresRinovyxRinaWorkerPersistence(input: {
               row.discovery_modes.length > 2 ||
               row.discovery_modes.some(mode => mode !== "related_pages" && mode !== "buyer_intent") ||
               new Set(row.discovery_modes).size !== row.discovery_modes.length) return [];
+          const discoveryModes = row.discovery_modes as RinovyxRinaProspectMode[];
           return [Object.freeze({
             tenantId: row.tenant_id, subjectId: row.user_id, query: row.discovery_query,
-            category: row.category_code, discoveryModes: Object.freeze([...row.discovery_modes])
+            category: row.category_code, discoveryModes: Object.freeze([...discoveryModes])
           })];
         }));
       });
@@ -91,7 +93,10 @@ export function createPostgresRinovyxRinaWorkerPersistence(input: {
         throw new TypeError("Rina worker seller scope is invalid.");
       }
       return Object.freeze({
-        async ingest(actualScope, signals) {
+        async ingest(
+          actualScope: { readonly tenantId: string; readonly subjectId: string },
+          signals: readonly RinovyxRinaLeadSignal[]
+        ) {
           if (actualScope.tenantId !== scope.tenantId || actualScope.subjectId !== scope.subjectId ||
               !Array.isArray(signals) || signals.length > 100) {
             throw new TypeError("Rina worker queue scope or batch is invalid.");
