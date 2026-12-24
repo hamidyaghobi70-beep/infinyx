@@ -109,6 +109,12 @@ GRANT SELECT,INSERT ON public.rinovyx_platform_fee_cash_journal_batches,
 
 GRANT INSERT ON public.rinovyx_buyer_wallet_ledger_entries
   TO infinyx_rinovyx_fee_checkout_executor;
+GRANT SELECT (source_type,source_reference,idempotency_key)
+  ON public.rinovyx_buyer_wallet_ledger_entries
+  TO infinyx_rinovyx_fee_checkout_executor;
+GRANT SELECT (fee_quote_minor_units,currency_code,currency_minor_unit_exponent,quote_digest)
+  ON public.rinovyx_buyer_wallet_reservations
+  TO infinyx_rinovyx_fee_checkout_executor;
 GRANT EXECUTE ON FUNCTION public.rinovyx_post_platform_wallet_journal(uuid,text,text,text,bigint,text)
   TO infinyx_rinovyx_fee_checkout_executor;
 GRANT UPDATE (state,completed_at,updated_at)
