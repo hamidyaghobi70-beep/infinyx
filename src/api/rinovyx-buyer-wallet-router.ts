@@ -354,7 +354,16 @@ export function createRinovyxBuyerWalletRouter(pool: Pool): Router {
       } else if (declaration.kind === "declared" || declaration.kind === "existing") {
         response.status(declaration.kind === "declared" ? 201 : 200).json({ declaration });
       } else fail(response);
-    }).catch(() => fail(response));
+    }).catch((error: unknown) => {
+      const code = error && typeof error === "object" && "code" in error
+        ? (error as { code?: unknown }).code
+        : undefined;
+      if (code === "23505") {
+        response.status(409).json({ error: "fee_cash_declaration_idempotency_conflict" });
+      } else {
+        fail(response);
+      }
+    });
   });
 
   router.get("/buyer/wallet", (request: Request, response: Response): void => {
