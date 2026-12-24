@@ -30,6 +30,14 @@ batches (default 25, maximum 100), a minimum one-minute schedule interval and
 exponential backoff after failures. It does not send messages, follow accounts,
 publish content, or approve CRM promotion.
 
+## Source registry and durable quota ledger
+
+Migration 163 adds a control-plane registry for approved public-source connectors and an append-only usage-event ledger. Registry entries are disabled by default and carry an approval reference/expiry, supported discovery modes, bounded result caps, global and per-tenant daily request limits, health state and a secret-reference *name* only. Secret values and OAuth tokens are never stored in these tables.
+
+Quota reservation is serialized with transaction-scoped advisory locks at both source-global and source/tenant/day scopes. A reservation is recorded before provider execution; success/failure is appended as a separate event. The ledger is immutable and duplicate request events are idempotently rejected. Registry and ledger tables, trigger functions and quota functions are explicitly inaccessible to PUBLIC and `infinyx_app`.
+
+The migration intentionally grants no access to a worker role: no dedicated worker login has been provisioned or verified. The functions are SECURITY INVOKER, so a future worker identity must receive narrowly scoped table/function grants and be tested under its actual database role before any connector is enabled. No provider registry rows are seeded and no source is active by this migration.
+
 ## Required production wiring gates
 
 The module deliberately uses injected ports. Before server or dedicated worker
