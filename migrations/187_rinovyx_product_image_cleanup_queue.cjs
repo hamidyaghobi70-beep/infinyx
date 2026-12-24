@@ -26,10 +26,10 @@ exports.up = pgm => pgm.sql(`
   DO $roles$
   BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='infinyx_product_image_cleanup_executor') THEN
-      CREATE ROLE infinyx_product_image_cleanup_executor NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+      EXECUTE 'CREATE ROLE infinyx_product_image_cleanup_executor NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='rinovyx_product_image_cleanup_worker') THEN
-      CREATE ROLE rinovyx_product_image_cleanup_worker NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+      EXECUTE 'CREATE ROLE rinovyx_product_image_cleanup_worker NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE';
     END IF;
   END;
   $roles$;
