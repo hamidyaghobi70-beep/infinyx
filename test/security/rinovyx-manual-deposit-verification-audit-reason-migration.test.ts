@@ -10,6 +10,7 @@ const migration = readFileSync(
 describe("RINOVYX manual deposit verification audit reason migration 169", () => {
   it("adds the precise reason code without dropping existing audit vocabulary", () => {
     expect(migration).toContain("'manual_deposit_verified'");
+    expect(migration).toContain("'manual_refund_evidence_viewed'");
     expect(migration).toContain("'merchant_suspended'");
     expect(migration).toContain("'operation_failed'");
     expect(migration).toContain("DROP CONSTRAINT security_audit_reason_code_check");
