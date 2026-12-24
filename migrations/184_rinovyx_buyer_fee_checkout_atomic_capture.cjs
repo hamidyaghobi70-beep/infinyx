@@ -20,6 +20,7 @@ BEGIN
      OR to_regclass('public.rinovyx_platform_wallet_journal_batches') IS NULL
      OR to_regclass('public.rinovyx_platform_wallet_journal_lines') IS NULL
      OR to_regprocedure('public.rinovyx_post_platform_wallet_journal(uuid,text,text,text,bigint,text)') IS NULL
+     OR to_regprocedure('public.rinovyx_release_expired_buyer_wallet_reservations(integer)') IS NULL
      OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='infinyx_rinovyx_fee_checkout_executor')
      OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='infinyx_rinovyx_wallet_executor')
      OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='infinyx_app') THEN
@@ -119,6 +120,71 @@ GRANT EXECUTE ON FUNCTION public.rinovyx_post_platform_wallet_journal(uuid,text,
   TO infinyx_rinovyx_fee_checkout_executor;
 GRANT UPDATE (state,completed_at,updated_at)
   ON public.rinovyx_buyer_fee_checkouts TO infinyx_rinovyx_fee_checkout_executor;
+GRANT SELECT (reservation_id)
+  ON public.rinovyx_buyer_fee_checkouts TO infinyx_rinovyx_wallet_executor;
+
+-- Fee-checkout reservations are expired only by the checkout-aware worker,
+-- which locks the checkout before the reservation. The generic reservation
+-- worker must never release a reservation attached to a cash declaration or
+-- verified cash remainder while finance reconciliation is in progress.
+CREATE OR REPLACE FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(
+  requested_limit integer DEFAULT 100
+) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,public SET row_security=off
+AS $function$
+DECLARE
+  reservation_row record;
+  now_at timestamptz:=clock_timestamp();
+  processed_count integer:=0;
+BEGIN
+  IF requested_limit IS NULL OR requested_limit NOT BETWEEN 1 AND 500 THEN
+    RAISE EXCEPTION 'Invalid wallet reservation expiry batch size'
+      USING ERRCODE='22023';
+  END IF;
+  FOR reservation_row IN
+    SELECT reservation.reservation_id,reservation.buyer_user_id,reservation.amount_minor_units
+      FROM public.rinovyx_buyer_wallet_reservations reservation
+     WHERE reservation.status='reserved' AND reservation.expires_at<=now_at
+       AND NOT EXISTS (
+         SELECT 1 FROM public.rinovyx_buyer_fee_checkouts checkout
+          WHERE checkout.reservation_id=reservation.reservation_id
+       )
+     ORDER BY reservation.expires_at,reservation.reservation_id
+     LIMIT requested_limit
+     FOR UPDATE OF reservation SKIP LOCKED
+  LOOP
+    UPDATE public.rinovyx_buyer_wallet_reservations
+       SET status='released',resolved_at=now_at
+     WHERE reservation_id=reservation_row.reservation_id
+       AND buyer_user_id=reservation_row.buyer_user_id AND status='reserved';
+    IF FOUND THEN
+      INSERT INTO public.rinovyx_buyer_wallet_reservation_events(
+        event_id,buyer_user_id,reservation_id,event_type,amount_minor_units,idempotency_key,occurred_at
+      ) VALUES (
+        gen_random_uuid(),reservation_row.buyer_user_id,reservation_row.reservation_id,
+        'released',reservation_row.amount_minor_units,
+        'wallet-reservation-expiry:'||reservation_row.reservation_id::text,now_at
+      );
+      UPDATE public.rinovyx_buyer_wallets
+         SET version=version+1,updated_at=now_at
+       WHERE buyer_user_id=reservation_row.buyer_user_id;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Wallet account missing for expired reservation'
+          USING ERRCODE='23514';
+      END IF;
+      processed_count:=processed_count+1;
+    END IF;
+  END LOOP;
+  RETURN processed_count;
+END;
+$function$;
+ALTER FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(integer)
+  OWNER TO infinyx_rinovyx_wallet_executor;
+REVOKE ALL ON FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(integer)
+  FROM PUBLIC,infinyx_app;
+GRANT EXECUTE ON FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(integer)
+  TO rinovyx_financial_worker;
 
 CREATE FUNCTION public.reject_rinovyx_platform_fee_cash_journal_mutation()
 RETURNS trigger
