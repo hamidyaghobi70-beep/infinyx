@@ -293,6 +293,24 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/buyer-wallet.html", { root: process.cwd() });
   });
 
+  application.get("/buyer/saved-items", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'");
+    res.sendFile("public/buyer-saved-items.html", { root: process.cwd() });
+  });
+
+  application.get("/buyer-saved-items.js", (_req, res) => {
+    res.type("application/javascript");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'");
+    res.sendFile("public/buyer-saved-items.js", { root: process.cwd() });
+  });
+
   application.get("/buyer-wallet.js", (_req, res) => {
     res.type("application/javascript");
     res.setHeader("Cache-Control", "no-store");
