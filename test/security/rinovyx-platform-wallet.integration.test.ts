@@ -77,12 +77,32 @@ postgresDescribe("RINOVYX platform buyer wallet accounting", () => {
     const sourceReference = `fee-remedy:${randomUUID()}`;
     const idempotencyKey = `wallet-grant:${randomUUID()}`;
     const policyVersion = "buyer-fee-credit-v1";
-    const posted = await admin.query<{ batch_id: string }>(
-      `SELECT public.rinovyx_post_platform_wallet_journal(
-         $1::uuid,'credit_grant',$2,$3,70000,$4)::text AS batch_id`,
-      [entryId, sourceReference, idempotencyKey, policyVersion]
-    );
-    const batchId = posted.rows[0]!.batch_id;
+    const grantClient = await admin.connect();
+    let grantOpen = false;
+    let batchId = "";
+    try {
+      await grantClient.query("BEGIN"); grantOpen = true;
+      const posted = await grantClient.query<{ batch_id: string }>(
+        `SELECT public.rinovyx_post_platform_wallet_journal(
+           $1::uuid,'credit_grant',$2,$3,70000,$4)::text AS batch_id`,
+        [entryId, sourceReference, idempotencyKey, policyVersion]
+      );
+      batchId = posted.rows[0]!.batch_id;
+      await grantClient.query(
+        `INSERT INTO public.rinovyx_buyer_wallet_ledger_entries(
+           entry_id,buyer_user_id,entry_type,amount_minor_units,currency_code,
+           currency_minor_unit_exponent,source_type,source_reference,idempotency_key,
+           policy_version,journal_batch_id)
+         VALUES ($1::uuid,$2::uuid,'credit_granted',70000,'IRR',0,
+           'platform_fee_refund',$3,$4,$5,$6::uuid)`,
+        [entryId, buyerId, sourceReference, idempotencyKey, policyVersion, batchId]
+      );
+      await grantClient.query("COMMIT"); grantOpen = false;
+    } catch (error) {
+      if (grantOpen) await grantClient.query("ROLLBACK");
+      throw error;
+    } finally { grantClient.release(); }
+
     const replay = await admin.query<{ batch_id: string }>(
       `SELECT public.rinovyx_post_platform_wallet_journal(
          $1::uuid,'credit_grant',$2,$3,70000,$4)::text AS batch_id`,
@@ -98,58 +118,75 @@ postgresDescribe("RINOVYX platform buyer wallet accounting", () => {
     const redemptionEvent = randomUUID();
     const redemptionSource = `wallet-redemption:${randomUUID()}`;
     const redemptionKey = `wallet-redeem:${randomUUID()}`;
-    const redemptionBatch = await admin.query<{ batch_id: string }>(
-      `SELECT public.rinovyx_post_platform_wallet_journal(
-         $1::uuid,'credit_redeem',$2,$3,5000,$4)::text AS batch_id`,
-      [redemptionEvent, redemptionSource, redemptionKey, policyVersion]
-    );
+    const redemptionClient = await admin.connect();
+    let redemptionOpen = false;
+    let redemptionBatchId = "";
+    try {
+      await redemptionClient.query("BEGIN"); redemptionOpen = true;
+      const redemptionBatch = await redemptionClient.query<{ batch_id: string }>(
+        `SELECT public.rinovyx_post_platform_wallet_journal(
+           $1::uuid,'credit_redeem',$2,$3,5000,$4)::text AS batch_id`,
+        [redemptionEvent, redemptionSource, redemptionKey, policyVersion]
+      );
+      redemptionBatchId = redemptionBatch.rows[0]!.batch_id;
+      await redemptionClient.query(
+        `INSERT INTO public.rinovyx_buyer_wallet_ledger_entries(
+           entry_id,buyer_user_id,entry_type,amount_minor_units,currency_code,
+           currency_minor_unit_exponent,source_type,source_reference,idempotency_key,
+           policy_version,journal_batch_id)
+         VALUES ($1::uuid,$2::uuid,'credit_redeemed',5000,'IRR',0,
+           'wallet_redemption',$3,$4,$5,$6::uuid)`,
+        [redemptionEvent, buyerId, redemptionSource, redemptionKey, policyVersion, redemptionBatchId]
+      );
+      await redemptionClient.query("COMMIT"); redemptionOpen = false;
+    } catch (error) {
+      if (redemptionOpen) await redemptionClient.query("ROLLBACK");
+      throw error;
+    } finally { redemptionClient.release(); }
+
     const redemptionLines = await admin.query<{ account_code: string; side: string; amount: string }>(
       `SELECT account_code,side,amount_minor_units::text AS amount
          FROM public.rinovyx_platform_wallet_journal_lines
         WHERE batch_id=$1::uuid ORDER BY side,account_code`,
-      [redemptionBatch.rows[0]!.batch_id]
+      [redemptionBatchId]
     );
     expect(redemptionLines.rows).toEqual([
       { account_code: "PLATFORM_FEE_REVENUE", side: "credit", amount: "5000" },
       { account_code: "BUYER_WALLET_CREDIT_LIABILITY", side: "debit", amount: "5000" }
     ]);
 
-    await admin.query(
-      `INSERT INTO public.rinovyx_buyer_wallet_ledger_entries(
-         entry_id,buyer_user_id,entry_type,amount_minor_units,currency_code,
-         currency_minor_unit_exponent,source_type,source_reference,idempotency_key,
-         policy_version,journal_batch_id)
-       VALUES ($1::uuid,$2::uuid,'credit_granted',70000,'IRR',0,
-         'platform_fee_refund',$3,$4,$5,$6::uuid)`,
-      [entryId, buyerId, sourceReference, idempotencyKey, policyVersion, batchId]
-    );
-
     const secondEvent = randomUUID();
     const secondSource = `mismatch:${randomUUID()}`;
     const secondKey = `wallet-grant:${randomUUID()}`;
-    const secondBatch = await admin.query<{ batch_id: string }>(
-      `SELECT public.rinovyx_post_platform_wallet_journal(
-         $1::uuid,'credit_grant',$2,$3,9000,$4)::text AS batch_id`,
-      [secondEvent, secondSource, secondKey, policyVersion]
-    );
-    await expect(admin.query(
-      `INSERT INTO public.rinovyx_buyer_wallet_ledger_entries(
-         entry_id,buyer_user_id,entry_type,amount_minor_units,currency_code,
-         currency_minor_unit_exponent,source_type,source_reference,idempotency_key,
-         policy_version,journal_batch_id)
-       VALUES ($1::uuid,$2::uuid,'credit_granted',9000,'IRR',0,
-         'platform_fee_refund',$3,$4,$5,$6::uuid)`,
-      [randomUUID(), buyerId, secondSource, secondKey, policyVersion, secondBatch.rows[0]!.batch_id]
-    )).rejects.toThrow(/matching platform journal batch/iu);
+    const mismatchClient = await admin.connect();
+    try {
+      await mismatchClient.query("BEGIN");
+      const secondBatch = await mismatchClient.query<{ batch_id: string }>(
+        `SELECT public.rinovyx_post_platform_wallet_journal(
+           $1::uuid,'credit_grant',$2,$3,9000,$4)::text AS batch_id`,
+        [secondEvent, secondSource, secondKey, policyVersion]
+      );
+      await expect(mismatchClient.query(
+        `INSERT INTO public.rinovyx_buyer_wallet_ledger_entries(
+           entry_id,buyer_user_id,entry_type,amount_minor_units,currency_code,
+           currency_minor_unit_exponent,source_type,source_reference,idempotency_key,
+           policy_version,journal_batch_id)
+         VALUES ($1::uuid,$2::uuid,'credit_granted',9000,'IRR',0,
+           'platform_fee_refund',$3,$4,$5,$6::uuid)`,
+        [randomUUID(), buyerId, secondSource, secondKey, policyVersion, secondBatch.rows[0]!.batch_id]
+      )).rejects.toThrow(/matching platform journal batch/iu);
+      await mismatchClient.query("ROLLBACK");
+    } finally { mismatchClient.release(); }
 
     const summary = await asBuyer(buyerId, async client => {
-      const result = await client.query<{ wallet: { totalGrantedMinorUnits: string; availableMinorUnits: string } }>(
-        "SELECT public.rinovyx_get_buyer_wallet_summary() AS wallet"
-      );
+      const result = await client.query<{ wallet: {
+        totalGrantedMinorUnits: string; totalRedeemedMinorUnits: string; availableMinorUnits: string
+      } }>("SELECT public.rinovyx_get_buyer_wallet_summary() AS wallet");
       return result.rows[0]!.wallet;
     });
     expect(summary.totalGrantedMinorUnits).toBe("70000");
-    expect(summary.availableMinorUnits).toBe("70000");
+    expect(summary.totalRedeemedMinorUnits).toBe("5000");
+    expect(summary.availableMinorUnits).toBe("65000");
     const lines = await admin.query<{ side: string; total: string; count: number }>(
       `SELECT side,sum(amount_minor_units)::text AS total,count(*)::integer AS count
          FROM public.rinovyx_platform_wallet_journal_lines
