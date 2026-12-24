@@ -33,7 +33,8 @@ exports.up = pgm => pgm.sql(`
     END IF;
   END;
   $roles$;
-  GRANT USAGE ON SCHEMA public TO infinyx_product_image_cleanup_executor, rinovyx_product_image_cleanup_worker;
+  GRANT USAGE,CREATE ON SCHEMA public TO infinyx_product_image_cleanup_executor;
+  GRANT USAGE ON SCHEMA public TO rinovyx_product_image_cleanup_worker;
   GRANT rinovyx_product_image_cleanup_worker TO rinovyx_financial_worker;
 
   CREATE TABLE public.rinovyx_product_image_cleanup_jobs (
@@ -232,6 +233,7 @@ exports.up = pgm => pgm.sql(`
   GRANT EXECUTE ON FUNCTION public.rinovyx_enqueue_product_image_cleanup(text,uuid,text,text) TO infinyx_app;
   GRANT EXECUTE ON FUNCTION public.rinovyx_claim_product_image_cleanup(integer) TO rinovyx_product_image_cleanup_worker;
   GRANT EXECUTE ON FUNCTION public.rinovyx_finish_product_image_cleanup(uuid,uuid,boolean,text) TO rinovyx_product_image_cleanup_worker;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_product_image_cleanup_executor;
   COMMENT ON TABLE public.rinovyx_product_image_cleanup_jobs IS
     'Durable bounded retry queue for unreferenced private product-image objects; stores keys and outcomes only, never bytes or storage credentials.';
 `);
