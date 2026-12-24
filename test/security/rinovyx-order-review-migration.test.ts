@@ -31,6 +31,7 @@ describe("RINOVYX order-backed review migration", () => {
     expect(migration).toContain("FROM PUBLIC, infinyx_app");
     expect(migration).toContain("BYPASSRLS");
     expect(migration).toContain("NOLOGIN NOSUPERUSER");
+    expect(migration).toContain("REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_review_executor");
   });
 
   it("withholds public aggregate ratings below five reviews and anonymizes buyer identity", () => {
