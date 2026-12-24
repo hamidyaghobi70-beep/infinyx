@@ -1,0 +1,112 @@
+# RINOVYX Buyer Fee Checkout — Split-Tender Architecture and Implementation Gate
+
+Status: engineering design, not an enabled payment path  
+Scope: internal buyer fee-credit wallet + existing manually reviewed RINOVYX platform-fee collection  
+Policy baseline: 7% RINOVYX platform fee; seller's remaining 93% is paid directly by buyer to seller and is outside platform custody.
+
+## 1. Non-negotiable boundary
+
+The buyer wallet is an internal, non-cash credit subledger. It may only reduce the RINOVYX platform fee on a later purchase. It must never connect to a bank, PSP, payment gateway, external wallet, bank feed, or external payment API. It has no cash top-up, withdrawal, transfer, seller balance, or settlement capability.
+
+The existing manual card-to-card / IBAN fee collection is a separate platform-fee collection workflow. It is not a wallet integration. The wallet must not create or impersonate bank declarations, bank evidence, `payment_reported`, `deposit_verified`, refund events, or external transaction identifiers.
+
+All amounts are persisted in integer IRR minor units (exponent 0). UI may display toman without discarding rial precision.
+
+## 2. Verified current implementation facts
+
+- `rinovyx_deposit_order_snapshots.deposit_minor_units` is the immutable 7% platform-fee amount, despite legacy "deposit" naming.
+- `rinovyx_get_buyer_fee_checkout_quote(uuid)` currently returns this full amount as `grossFeeMinorUnits`, plus available credit and the maximum credit applicable.
+- The current declaration table and validator require the declared transfer amount to equal the entire immutable `deposit_minor_units`.
+- The current manual finance verification path also requires the declaration amount to equal the entire snapshot.
+- A manually verified `deposit_verified` event creates `platform_share_recognized`; the latter posts the current full platform commission journal.
+- Storefront seller confirmation currently requires the latest relevant event to be `deposit_verified`.
+- Wallet reservation tables and expiry worker exist, but no buyer-facing reserve/capture/release mutation endpoint is enabled.
+- Wallet credit election remains disabled pending the legally compliant cash-refund exception and compensating-credit workflow.
+- Existing wallet redemption accounting posts a debit to buyer wallet-credit liability and a credit to platform fee revenue.
+
+## 3. Critical accounting incompatibility
+
+A partial wallet redemption cannot be bolted onto the current full-fee declaration flow.
+
+If a buyer applies wallet credit and then declares only the remaining fee against the existing deposit declaration endpoint, the exact-amount validator rejects it. If the flow instead declares/verifies the full 7% amount while also capturing wallet credit, the platform may recognize the wallet-funded portion twice: once through wallet redemption journal and again through the full `platform_share_recognized` commission journal.
+
+A 100% wallet-funded fee has a second incompatibility: it has no bank declaration or `deposit_verified` event, while current seller confirmation expects that event. Creating a synthetic bank/deposit event is prohibited.
+
+Therefore the existing deposit declaration, deposit verification, refund, and commission-recognition paths must not be modified by a superficial wallet endpoint or by faking existing event types.
+
+## 4. Required fee-checkout aggregate
+
+Introduce a distinct fee-checkout aggregate, separate from deposit/bank evidence:
+
+- `rinovyx_buyer_fee_checkouts`: one immutable checkout identity bound to buyer, tenant, order, immutable fee snapshot, currency/exponent, gross fee, wallet amount, remaining manual fee, policy version, quote digest, idempotency key and lifecycle state.
+- `rinovyx_buyer_fee_checkout_events`: append-only state transitions such as `created`, `wallet_reserved`, `cash_fee_declared`, `cash_fee_verified`, `wallet_captured`, `completed`, `cancelled`, `expired`, and `exception`. No event may carry bank credentials or fabricate bank evidence; cash-fee evidence belongs to a separately governed manual collection record.
+- Explicit unique constraints: one active checkout per buyer/order; unique buyer idempotency key; one capture per checkout; one cash verification per declaration; unique source-event-to-journal mapping.
+- Immutable quote snapshot: gross fee, applied credit, cash remainder, IRR exponent 0, order snapshot identity and policy version. The server recomputes and compares the quote under row locks; client-provided amounts are never authoritative.
+
+The schema and state machine must be designed against the exact existing order, finance, and refund guards before implementation. Do not duplicate or shadow existing bank-evidence records.
+
+## 5. State machine and atomicity
+
+Allowed progression:
+
+1. `created`: authenticated buyer owns the claimed order; order is an eligible storefront draft; exact immutable fee snapshot exists.
+2. `wallet_reserved`: optional internal credit reservation is created in the same transaction as the checkout state/event. Lock buyer wallet and order; recompute available balance; enforce one active reservation per buyer/order; bind reservation to buyer/order/fee quote digest and expiry.
+3. `cash_fee_declared`: only if cash remainder > 0. Record a separate order-bound manual fee collection declaration for exactly the remainder. It must not be accepted by the legacy full-deposit declaration validator.
+4. `cash_fee_verified`: only after an authorized platform finance reviewer performs the existing MFA/permission/audit controls against the exact remainder and evidence. Buyer declaration alone is never verification.
+5. `wallet_captured`: capture the exact reservation amount only after all required cash remainder is verified (or immediately for a zero cash remainder). In one DB transaction: lock checkout/reservation/wallet, revalidate buyer/order/quote/expiry, insert immutable wallet redemption ledger entry, post balanced platform-global journal, append reservation event and checkout event, and update wallet version.
+6. `completed`: only when captured wallet amount + manually verified cash remainder = immutable gross fee exactly. Then and only then make the order eligible for seller confirmation.
+7. `cancelled` / `expired`: release reservation idempotently; no ledger redemption or fee revenue is posted. Any cash refund remains governed by the existing legal refund workflow.
+
+All state transitions must be idempotent and concurrency-safe. Use row locks and unique constraints, not read-then-write checks alone. Retry with the same idempotency key returns the same result only if every bound field matches; otherwise fail with a conflict. Reservation expiry releases credit but never expires the underlying wallet credit.
+
+## 6. Accounting rules
+
+For wallet redemption amount W:
+- Debit `BUYER_WALLET_CREDIT_LIABILITY` W.
+- Credit `PLATFORM_FEE_REVENUE` W.
+
+For manually verified cash remainder C:
+- Use the existing controlled manual finance verification and cash-collection accounting path, but change commission recognition for this new fee-checkout path to recognize only C.
+- The legacy no-wallet path must continue to recognize the full gross fee F exactly once.
+- For every completed checkout: W + C = F.
+- The total recognized platform fee revenue across wallet and cash journals must equal F, never exceed it, and never be recognized twice.
+- If W = F, no cash declaration, no cash verification, and no `deposit_verified` event is created. Seller confirmation must rely on the completed fee-checkout aggregate, not a synthetic deposit event.
+- If W = 0, retain the existing approved manual collection path unless a later migration safely unifies both paths.
+- Journal batches must be balanced, immutable, IRR-denominated and atomically committed with the matching wallet ledger entry. Corrections use compensating entries only.
+
+Do not reuse tenant-scoped seller accounting as the platform wallet ledger. Seller 93% remains outside RINOVYX custody.
+
+## 7. Legal refund and remedy interaction
+
+Wallet redemption is not a refund, deposit, or buyer-to-seller settlement. A wallet credit may only be granted through a separately approved, case-bound remedy after the legal cash-refund option and compensating-credit logic are complete. No wallet credit is issued merely because a dispute exists or a timer expires.
+
+The original-payment refund right must remain available where legally required. A wallet credit cannot force a waiver, block a lawful cash refund, or be silently substituted for one. Existing Migration 175 disabled remedy election for this reason; do not re-enable it without a separate reviewed migration and tests.
+
+## 8. Required acceptance tests before enabling mutations
+
+PostgreSQL integration:
+- Full cash (W=0), partial credit (0<W<F), full credit (W=F).
+- Exact arithmetic and IRR exponent 0; no floating-point arithmetic.
+- Quote tampering, stale quote, order reassignment, buyer mismatch, cross-tenant access.
+- Concurrent reservations and competing checkouts; no double-spend.
+- Reservation expiry, cancellation, retry, duplicate events and idempotency-key collision.
+- Failure injection between every journal/ledger/event write; transaction rolls back atomically.
+- Journal exactly two balanced lines and wallet ledger one-to-one linkage.
+- Revenue recognition equals F exactly for each completed checkout, not F+W.
+- Full-credit order can be confirmed without any bank/deposit event.
+- Partial-credit order cannot be confirmed until exact cash remainder is manually verified.
+- Existing no-wallet deposit/refund/commission and two-hour delivery workflows remain regression-green.
+- No bank/PSP/payment-gateway/external-wallet call or identifier is introduced into wallet code or schema.
+- Buyer can read only their own wallet and checkout state; app role cannot directly read/write financial tables.
+- Seller cannot access or mutate buyer wallet records.
+
+## 9. Implementation sequence
+
+A. Add the separate fee-checkout schema and immutable event model with strict preflight, RLS, least-privilege executor grants and forward-only migration.
+B. Implement reserve/release and checkout lifecycle SQL functions; do not expose capture until accounting/revenue integration is ready.
+C. Implement the separate manual cash-remainder declaration and finance review path; retain MFA, audit, duplicate evidence and legal refund controls.
+D. Implement atomic capture and split revenue recognition; adapt seller-confirmation eligibility to accept only a completed fee checkout or the existing verified legacy payment path.
+E. Add API/UI, concurrency and failure-injection integration tests; keep mutations disabled until every acceptance test passes.
+F. Independent security/accounting review, exact-head CI and private staging before any activation.
+
+No merge, deployment, production migration, or real-money activation is authorized by this design.
