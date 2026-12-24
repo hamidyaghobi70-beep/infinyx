@@ -127,6 +127,28 @@ describe("RINOVYX order review API boundaries", () => {
     expect(moderation.status).toBe(401);
   });
 
+  it("records a durable denial before hiding the platform review queue from unauthorized staff", async () => {
+    const client = {
+      query: vi.fn(async (sql: string) => {
+        if (sql.includes("platform_check_permission")) return { rows: [{ decision: "permission_missing" }] };
+        return { rows: [] };
+      }),
+      release: vi.fn()
+    };
+    const pool = { connect: vi.fn(async () => client) };
+    const app = await makeApp(createPlatformReviewModerationRouter(pool as unknown as Pool), true);
+    const response = await request(app).get("/customer-reviews");
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "platform_resource_not_found" });
+    expect(client.query).toHaveBeenCalledWith(
+      "SELECT public.platform_record_review_authorization_denial($1::uuid,$2::text,$3::uuid)",
+      [userId, "permission_missing", expect.any(String)]
+    );
+    expect(client.query).toHaveBeenCalledWith("COMMIT");
+    expect(client.release).toHaveBeenCalled();
+  });
+
   it("rejects malformed moderation actions before database access", async () => {
     const pool = { connect: async () => { throw new Error("database must not be accessed"); } };
     const app = await makeApp(createPlatformReviewModerationRouter(pool as unknown as Pool), true);
