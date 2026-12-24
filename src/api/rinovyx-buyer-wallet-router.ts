@@ -334,6 +334,17 @@ export function createRinovyxBuyerWalletRouter(pool: Pool): Router {
       if (!declaration || typeof declaration !== "object" || typeof declaration.kind !== "string") {
         throw new Error("Invalid persisted fee cash declaration result");
       }
+      if (declaration.kind === "declared" || declaration.kind === "existing") {
+        if (typeof declaration.declarationId !== "string" ||
+            !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(declaration.declarationId) ||
+            typeof declaration.amountMinorUnits !== "string" ||
+            !/^[1-9][0-9]{0,14}$/u.test(declaration.amountMinorUnits) ||
+            declaration.currencyCode !== undefined && declaration.currencyCode !== "IRR" ||
+            declaration.status !== "pending" && declaration.status !== "verified" && declaration.status !== "rejected" ||
+            declaration.kind === "declared" && (!Number.isSafeInteger(declaration.attemptNumber) || Number(declaration.attemptNumber) < 1)) {
+          throw new Error("Malformed persisted fee cash declaration");
+        }
+      }
       return declaration;
     }).then(declaration => {
       if (declaration.kind === "not_found") response.status(404).json({ error: "buyer_fee_checkout_not_found" });
