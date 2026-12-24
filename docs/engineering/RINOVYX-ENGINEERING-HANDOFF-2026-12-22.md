@@ -920,4 +920,43 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
 6. همگام‌سازی Seller Plans با کاتالوگ شش‌سطحی و entitlement matrix؛ بدون فعال‌سازی اشتراک پولی در V1.
 7. تست PostgreSQL/RLS، رقابت هم‌زمان، دوبارخرج‌کردن، retry/crash recovery، تطبیق حسابداری، RTL E2E و ممیزی مستقل امنیت.
 
-**وضعیت واقعی:** در این commit فقط سند معماری و handoff به‌روزرسانی می‌شود. هیچ migration، جدول، route، UI، worker یا موجودی کیف پول پیاده‌سازی نشده؛ هیچ پلن فروشی فعال یا قابل خرید نیست. این تغییر مجوز Merge، Deploy، migration روی Neon/production یا تراکنش واقعی نیست.
+**وضعیت واقعی در زمان ثبت تصمیم اولیه:** آن commit فقط سند معماری و handoff را به‌روزرسانی می‌کرد. وضعیت کد اجرایی در بخش ۳۴ ثبت شده است. این تصمیم مجوز Merge، Deploy، migration روی Neon/production یا تراکنش واقعی نیست.
+
+
+## 34. Buyer Credit Wallet — کد اجرایی اولیه و شواهد تست
+
+### 34.1 کد ثبت‌شده در شاخه توسعه
+
+شاخه: `integration/rinovyx-v1-staged-finance-20261222`
+
+آخرین commit بررسی‌شده در این ثبت: `118460145930ccee2025c228d8da4c261da950c3`
+
+- Migration 172: حساب کیف پول خریدار، دفترکل append-only، reservation/event foundations، RLS و API احراز هویت‌شده برای خواندن موجودی و تاریخچه.
+- Migration 173: نگاشت immutable مالکیت سفارش مهمان به buyer account، فقط با hash توکن تأیید تحویل همان سفارش؛ نقش اختصاصی کم‌اختیار برای قفل ردیف‌های order/confirmation.
+- Migration 173: حساب‌های سراسری کیف پول و journal batch/line مستقل از tenant فروشنده، کنترل تراز بدهکار/بستانکار در پایان تراکنش، primitive داخلی idempotent برای posting و الزام یک journal_batch_id منطبق برای هر ledger entry.
+- API: `GET /api/buyer/wallet`، `GET /api/buyer/wallet/entries` و `POST /api/buyer/orders/:orderId/claim`. توکن خام فقط در درخواست استفاده می‌شود؛ hash آن در DB مقایسه می‌شود.
+- UI: صفحه فارسی `/buyer/wallet` و اسکریپت same-origin، دریافت session/CSRF از BFF، نمایش موجودی و سوابق، و فرم اتصال سفارش مهمان. لینک صفحه در navigation بازارچه اضافه شده است.
+- نقش برنامه نمی‌تواند مستقیماً جدول‌های دفترکل/ژورنال یا تابع posting داخلی را بخواند/تغییر دهد. تابع claim فقط با principal احراز هویت‌شده و credential سفارش قابل اجراست.
+
+### 34.2 شواهد آزمون روی commit کد
+
+- PostgreSQL Historical Migration Upgrade: موفق؛ مسیر ارتقا از snapshot تاریخی ۳۶ مهاجرتی تا مجموعه فعلی و اجرای دوم بدون تغییر ledger مهاجرت.
+- PostgreSQL RLS Integration: موفق؛ ۱۵۸ آزمون از ۱۵۸ آزمون.
+- در مجموعه PostgreSQL، سه آزمون جدید کیف پول نیز موفق شدند: claim یک‌باره سفارش، جلوگیری از claim مجدد توسط حساب دوم، ثبت ژورنال متوازن و رد ledger entry با journal link نامنطبق، و کنترل privilegeهای application role.
+- Full unit/API suite در Node 22: ۲۰۴۵ موفق، ۱۶۰ skipped؛ ۲۶۴ فایل تست موفق و ۲۱ فایل skipped.
+- Type check، build و migration-source validation روی Ubuntu 24 و Windows 22/24: موفق.
+- RINOVYX Browser E2E و WebKit run: موفق.
+- Authenticated principal security tests: موفق.
+- macOS Node 24 و Core Engine macOS در snapshot ثبت این handoff هنوز queued بودند؛ بنابراین کل CI matrix را نباید سبز/کامل اعلام کرد.
+
+### 34.3 محدودیت اجرایی و گیت‌های باقی‌مانده
+
+این مرحله هنوز کیف پول کامل و فعال مالی نیست:
+- هیچ تابع عمومی برای اعطای اعتبار یا مصرف اعتبار از مسیر UI/API فعال نشده است.
+- approval/remedy election خریدار، اتصال پرونده اعتراض به eligibility و جلوگیری متقابل از cash refund و wallet credit هنوز باید تکمیل شود.
+- اتصال نهایی credit redemption به منطق فعلی fee/commission settlement و تطبیق حسابداری باید با مدل مالی مصوب هم‌راستا و با تست دوبل‌حسابداری اثبات شود.
+- reservation capture/release باید به checkout واقعی، quote معتبر سفارش و idempotent recovery متصل شود.
+- UI فعلی read-only برای موجودی/تاریخچه است؛ checkout هنوز اعتبار را مصرف نمی‌کند.
+- بررسی حقوقی/حسابداری، تست رقابت هم‌زمان در checkout، مرور امنیت مستقل و exact-head CI matrix کامل باقی است.
+
+**مرز استقرار:** هیچ migration روی Neon/production، Merge، Deploy، اتصال درگاه/بانک، شارژ/برداشت پول یا تراکنش واقعی انجام نشده است. PR کد #365 و PR مستندات #367 همچنان باید جداگانه بررسی شوند.
