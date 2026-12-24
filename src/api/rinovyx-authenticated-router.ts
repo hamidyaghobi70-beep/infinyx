@@ -15,6 +15,7 @@ import { createRinovyxCommissionRouter } from "./rinovyx-commission-router.js";
 import { createTenantRouter } from "./tenant-router.js";
 import { createRinovyxWorkspaceRouter } from "./rinovyx-workspace-router.js";
 import { createPlatformFinanceRouter } from "./platform-finance-router.js";
+import { createPlatformSellerIdentityRouter } from "./platform-seller-identity-router.js";
 import { createPlatformCaseReviewRouter } from "./platform-case-review-router.js";
 import { createPlatformPurchaseNotificationRouter } from "./platform-purchase-notification-router.js";
 import { createRinovyxPhoneOtpRouter, type RinovyxPhoneOtpRouterOptions } from "./rinovyx-phone-otp-router.js";
@@ -55,6 +56,7 @@ export function createRinovyxAuthenticatedApiRouter(
   }
   const router = Router();
   router.use("/platform", createPlatformFinanceRouter(pool, mfaPolicy));
+  router.use("/platform", createPlatformSellerIdentityRouter(pool, mfaPolicy));
   router.use("/platform", createPlatformCaseReviewRouter(pool));
   router.use("/platform", createPlatformPurchaseNotificationRouter(pool));
   router.use(createTenantRouter(pool));
