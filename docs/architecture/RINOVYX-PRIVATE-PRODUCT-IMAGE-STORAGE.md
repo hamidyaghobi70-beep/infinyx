@@ -41,7 +41,7 @@ After independently verifying that the bucket has no public access policy or pub
 
 - `RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED=true`
 
-The confirmation flag is an operator rollout gate, not a technical proof of provider policy. Missing, partial, malformed, or unconfirmed configuration fails closed with HTTP 503. No credentials belong in source control, test fixtures, or client code. This storage attestation does not override the separate code-level image decoder gate.
+The confirmation flag is an operator rollout gate, not a technical proof of provider policy. Missing, partial, malformed, or unconfirmed configuration fails closed with HTTP 503. No credentials belong in source control, test fixtures, or client code. The code-level PNG normalizer is always applied and cannot be bypassed by a storage attestation.
 
 ## Database controls
 
