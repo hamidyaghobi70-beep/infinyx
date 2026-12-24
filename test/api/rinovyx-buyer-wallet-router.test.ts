@@ -138,6 +138,17 @@ describe("RINOVYX authenticated buyer wallet API", () => {
     expect(response.body).toEqual({ error: "buyer_wallet_unavailable" });
   });
 
+  it("fails closed when the persisted wallet totals do not reconcile", async () => {
+    const { pool } = poolWith({
+      ...emptySummary,
+      totalGrantedMinorUnits: "1000",
+      availableMinorUnits: "999"
+    });
+    const response = await request(await app(pool)).get("/buyer/wallet");
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "buyer_wallet_unavailable" });
+  });
+
   it("validates history limits before opening a database connection", async () => {
     const { pool } = poolWith(emptySummary);
     const response = await request(await app(pool)).get("/buyer/wallet/entries?limit=101");
