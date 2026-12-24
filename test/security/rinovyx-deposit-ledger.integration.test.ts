@@ -471,12 +471,14 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     });
 
     const functions = await admin.query<{
+      proname: string;
       signature: string;
       security_definer: boolean;
       owner: string;
       app_can_execute: boolean;
     }>(
-      `SELECT p.oid::regprocedure::text AS signature,
+      `SELECT p.proname,
+              p.oid::regprocedure::text AS signature,
               p.prosecdef AS security_definer,
               pg_get_userbyid(p.proowner) AS owner,
               has_function_privilege('infinyx_app', p.oid, 'EXECUTE') AS app_can_execute
