@@ -687,3 +687,13 @@ GitHub روی commit فعلی check با نام `Workers Builds: infinyx` ثبت
   - Core Engine v1: `51618937710`، run ثبت شده و job list هنوز ظاهر نشده است.
   - CI: `51618937871`، همه jobها در صف بوده‌اند.
 - بنابراین اصلاح TypeScript هنوز توسط CI تأیید نشده است. runهای قبلی canceled/failed نتیجه موفق برای head جدید محسوب نمی‌شوند. پس از تکمیل runهای جدید، باید log مرحله build و browser را دوباره بررسی کرد.
+
+
+## 27) پیشرفت runهای exact-head پس از اصلاح TypeScript — 2026-12-24
+
+برای SHA `8d0c2da7d26897b545fb0280fb141f2d10feb596`:
+- Authenticated principal security run `51618937798`: completed/success.
+- در CI run `51618937871`، Dependency Security Audit و PostgreSQL Historical Migration Upgrade: completed/success.
+- PostgreSQL RLS، Keycloak/PostgreSQL BFF، matrixهای Node 22/24 و Browser E2E هنوز در حال اجرا هستند؛ macOS Node 24 در صف است.
+- Core Engine v1 run `51618937710` ثبت شده، اما job list هنوز در آخرین بررسی خالی بود.
+- هنوز نتیجه نهایی build/browser برای SHA جاری در دست نیست؛ پذیرش exact-head تا پایان همه jobها معلق است.
