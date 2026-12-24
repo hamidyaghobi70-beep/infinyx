@@ -58,7 +58,7 @@ Migration 092 creates `rinovyx_private_product_images` with:
 1. Complete independent security/privacy review of the constrained PNG decoder and its malformed, oversized-dimension, animation, and polyglot rejection tests before broad activation.
 2. Run provider-backed private staging tests against the actual bucket, including PUT/HEAD/GET/DELETE, metadata consistency, timeout, retry, and cleanup behavior.
 3. Independently inspect the bucket policy and verify anonymous access is denied.
-4. Add durable orphan-object reconciliation/lifecycle cleanup; current replacement and failure cleanup is best-effort.
+4. Durable orphan-object cleanup is implemented by migration 187: replacement and product deletion enqueue jobs transactionally; failed uploads enqueue compensating cleanup; the isolated worker rechecks exact-key references, uses bounded leases/retries, and records terminal outcomes. The worker starts only when the private bucket is attested, all storage settings validate, and the dedicated financial-worker database connection is configured. Provider-backed staging verification remains outstanding.
 5. Add authenticated image rendering to the published storefront only after the backend, decoder, and provider acceptance gates pass.
 6. Keep production and public checkout closed until the existing RINOVYX release gates are satisfied.
 
