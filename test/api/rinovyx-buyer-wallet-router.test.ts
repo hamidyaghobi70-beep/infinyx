@@ -251,6 +251,34 @@ describe("RINOVYX authenticated buyer wallet API", () => {
     );
   });
 
+  it("replays an existing checkout idempotently and reports captured state without duplicating a reservation", async () => {
+    const orderId = "00000000-0000-4000-8000-000000000099";
+    const checkout = {
+      kind: "existing",
+      checkoutId: "00000000-0000-4000-8000-000000000204",
+      orderId,
+      grossFeeMinorUnits: "70000",
+      walletCreditMinorUnits: "25000",
+      cashRemainderMinorUnits: "45000",
+      state: "completed",
+      reservationId: "00000000-0000-4000-8000-000000000205",
+      expiresAt: "2026-12-24T10:15:00.000Z"
+    };
+    const { pool, query } = poolWith(emptySummary, [], { kind: "claimed" }, [], null, checkout);
+    const response = await request(await app(pool))
+      .post(`/buyer/orders/${orderId}/fee-checkouts`)
+      .set("Idempotency-Key", "fee-checkout-idempotency-key-0004")
+      .send({ walletCreditMinorUnits: "25000", quoteDigest: "ef".repeat(32) });
+    expect(response.status).toBe(200);
+    expect(response.body.checkout).toMatchObject({
+      kind: "existing",
+      state: "completed",
+      walletCreditCaptured: true,
+      externalPaymentConnected: false
+    });
+    expect(query).toHaveBeenCalledTimes(4);
+  });
+
   it("supports a full-cash checkout snapshot without creating a wallet reservation", async () => {
     const orderId = "00000000-0000-4000-8000-000000000099";
     const checkout = {
