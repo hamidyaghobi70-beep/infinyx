@@ -54,9 +54,10 @@ registration, implement and test all of the following:
 - A server-side connector registry that validates provider business-use approval,
   approval reference, expiry, supported discovery modes, per-provider result
   caps, credentials and provider-specific rate limits.
-- A durable usage/rate-limit ledger and retry/circuit-breaker policy. In-memory
-  scheduling is only a wake-up trigger; it is not a source of truth for quotas,
-  leases or durable work.
+- The durable source-usage ledger (Migration 163) and its PostgreSQL adapter
+  exist, but the worker's adapter-resolution path must still reserve and record
+  quota around each provider call. A durable lease/retry/circuit-breaker policy
+  is also still required; in-memory scheduling is only a wake-up trigger.
 - Explicit runtime configuration and operational activation after the dedicated
   identity and staging database are available.
 
@@ -85,71 +86,57 @@ Migration 164 adds two narrowly scoped worker routines:
   immutable discovery event in one transaction. Duplicate pending evidence is
   refreshed; reviewed records are not reopened.
 
-**RLS design:** both routines are `SECURITY INVOKER`, not `SECURITY DEFINER`.
-The migration adds additive RLS policies to the forced-RLS tables used by the
-worker. Each policy requires the exact `session_user =
-'rinovyx_rina_worker'`; product and tenant visibility is further limited to
-tenants with an enabled seller preference, and lead/event writes require the
-matching tenant+user preference to remain enabled. The worker does not receive
-`BYPASSRLS`, does not turn RLS off, and cannot access disabled sellers through
-these policies. The existing tenant/user policies remain intact.
+**RLS design:** the two routines use narrowly scoped `SECURITY DEFINER`
+execution, but they do not disable RLS. They set `row_security = on`, and
+fail closed unless their function owner is a non-superuser role without
+`BYPASSRLS`. Forced RLS remains active for the table owner. The additive
+policies require the exact `session_user = 'rinovyx_rina_worker'`; product and
+tenant visibility is limited to tenants with enabled seller preferences, and
+lead/event writes require the matching tenant+user preference to remain enabled.
+The worker login itself receives EXECUTE only, not direct table DML privileges.
+This prevents it from bypassing the payload validation by writing directly to
+the queue. Existing tenant/user policies remain intact.
 
 The adapter in
 `src/persistence/postgres-rinovyx-rina-worker-persistence.ts` verifies
-`current_user` on every transaction, applies statement/lock timeouts, validates
-seller scopes and payload bounds, and does not fabricate an authenticated
-seller principal.
+`current_user` on every connection transaction, applies statement/lock
+timeouts, validates seller scopes and payload bounds, and does not fabricate
+an authenticated seller principal.
 
 The discovery event records `actor_user_id = NULL` and
 `metadata.actor_kind = system_worker`; the system does not falsely attribute
-an automated discovery action to the seller. Seller review events continue to
+an automated discovery action to the seller. The worker RLS policy allows
+only this system-discovery event shape. Seller review events continue to
 require a real `actor_user_id`.
 
 ### External provisioning runbook (not executed)
 
-Only after the dedicated login is independently provisioned and its password
-stored outside the repository, grant the following narrow privileges while
-connected as a database owner. Do not grant `BYPASSRLS`, table ownership, or
-membership in an application-owner role:
+Provision the dedicated login separately, store its password outside the
+repository, and ensure the migration/function owner is a non-superuser role
+without `BYPASSRLS`. If the function owner has either privilege, the routines
+refuse to run. Do not grant the worker `BYPASSRLS`, table ownership, or
+membership in an application-owner role.
+
+The worker login needs only these function grants:
 
 ```sql
-GRANT SELECT (tenant_id, user_id, enabled, discovery_modes, last_discovery_at, updated_at)
-  ON public.rinovyx_rina_prospect_preferences TO rinovyx_rina_worker;
-GRANT UPDATE (last_discovery_at)
-  ON public.rinovyx_rina_prospect_preferences TO rinovyx_rina_worker;
-GRANT SELECT (id, name, business_description)
-  ON public.tenants TO rinovyx_rina_worker;
-GRANT SELECT (tenant_id, archived_at, availability_status, stock_quantity,
-              name, updated_at, product_id, category_code)
-  ON public.products TO rinovyx_rina_worker;
-
-GRANT SELECT (tenant_id, user_id, source, source_fingerprint, review_state,
-              observed_at, lead_id)
-  ON public.rinovyx_rina_leads TO rinovyx_rina_worker;
-GRANT INSERT (lead_id, tenant_id, user_id, source, source_fingerprint, public_url,
-              observed_at, intent, category_match, seller_can_fulfil,
-              explicit_business_contact_invitation, score, priority, reasons,
-              review_state, expires_at)
-  ON public.rinovyx_rina_leads TO rinovyx_rina_worker;
-GRANT UPDATE (public_url, observed_at, intent, category_match, seller_can_fulfil,
-              explicit_business_contact_invitation, score, priority, reasons,
-              expires_at, updated_at)
-  ON public.rinovyx_rina_leads TO rinovyx_rina_worker;
-GRANT INSERT (event_id, tenant_id, user_id, lead_id, actor_user_id, event_type, metadata)
-  ON public.rinovyx_rina_lead_events TO rinovyx_rina_worker;
-
 GRANT EXECUTE ON FUNCTION public.rinovyx_rina_worker_list_targets(integer)
   TO rinovyx_rina_worker;
 GRANT EXECUTE ON FUNCTION public.rinovyx_rina_worker_ingest_prospects(text, uuid, jsonb)
   TO rinovyx_rina_worker;
 ```
 
+Do not grant direct SELECT/INSERT/UPDATE privileges on tenant, product,
+preference, lead or event tables to the worker. The RLS-checked functions use
+their non-bypass owner privileges, while policies evaluate the immutable
+`session_user` login and active seller consent. The source-registry adapter
+requires separate narrow grants on its registry and quota functions; it does
+not need direct access to prospect or customer records.
+
 These grants are a runbook only; they have not been executed. The role is not
-created by migration 164. The source-registry adapter also requires its own
-separately reviewed narrow grants on the registry and quota functions. Before
-activation, run negative cross-tenant/disabled-consent tests using the actual
-worker login and verify `current_user` and `session_user` against the intended
-role.
+created by migration 164. Before activation, run negative cross-tenant and
+disabled-consent tests using the actual worker login and verify both
+`current_user` and `session_user` against the intended role.
 
 Automated tests cover login rejection, bounded target mapping, seller-scope
 mismatch, approval-gated ingestion, exact-login RLS policy declarations and
