@@ -28,6 +28,8 @@ const environmentSchema = z.object({
   SESSION_ENCRYPTION_KEY_BASE64: z.string().optional(),
   TRANSACTION_ENCRYPTION_KEY_BASE64: z.string().optional(),
   RATE_LIMIT_HASH_KEY_BASE64: z.string().optional(),
+  RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64: z.string().optional(),
+  RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64: z.string().optional(),
   RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY: z.string().optional(),
   RINOVYX_RINA_CONVERSATION_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
   RINOVYX_RINA_PROVIDER_BASE_URL: z.string().min(1).max(2048).optional(),
@@ -264,24 +266,56 @@ const environmentSchema = z.object({
     }
   }
 
+  const otpKeyNames = [
+    "RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64",
+    "RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64"
+  ] as const;
+  const configuredOtpKeys = otpKeyNames.map(key => config[key]);
+  if (configuredOtpKeys.some(value => value !== undefined) &&
+      configuredOtpKeys.some(value => value === undefined || value.length === 0)) {
+    for (const key of otpKeyNames) {
+      context.addIssue({
+        code: "custom",
+        path: [key],
+        message: "Both dedicated phone OTP HMAC keys must be configured together."
+      });
+    }
+  }
+  for (const key of otpKeyNames) {
+    const value = config[key];
+    if (value === undefined) continue;
+    const decoded = Buffer.from(value, "base64");
+    if (!/^[A-Za-z0-9+/]{43}=$/.test(value) ||
+        decoded.length !== 32 ||
+        decoded.toString("base64") !== value) {
+      context.addIssue({
+        code: "custom",
+        path: [key],
+        message: "Phone OTP key must be canonical base64 encoding of exactly 32 bytes."
+      });
+    }
+  }
+
   const configuredKeys = [
     config.SESSION_ENCRYPTION_KEY_BASE64,
     config.TRANSACTION_ENCRYPTION_KEY_BASE64,
     config.RATE_LIMIT_HASH_KEY_BASE64,
-    config.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY
-  ];
-  if (configuredKeys.every((value) => typeof value === "string") &&
-      new Set(configuredKeys).size !== configuredKeys.length) {
+    config.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY,
+    ...configuredOtpKeys
+  ].filter((value): value is string => typeof value === "string");
+  if (new Set(configuredKeys).size !== configuredKeys.length) {
     for (const key of [
       "SESSION_ENCRYPTION_KEY_BASE64",
       "TRANSACTION_ENCRYPTION_KEY_BASE64",
       "RATE_LIMIT_HASH_KEY_BASE64",
-      "RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY"
+      "RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY",
+      ...otpKeyNames
     ] as const) {
+      if (config[key] === undefined) continue;
       context.addIssue({
         code: "custom",
         path: [key],
-        message: "Session, transaction, rate-limit and buyer-contact keys must be independent values."
+        message: "Session, transaction, rate-limit, buyer-contact and phone OTP keys must be independent values."
       });
     }
   }
