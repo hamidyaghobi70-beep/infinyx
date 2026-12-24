@@ -21,6 +21,20 @@ const REQUIRED_RINOVYX_TABLES = Object.freeze([
   "rinovyx_delivery_confirmation_events",
   "rinovyx_order_payment_receipts",
   "order_items",
+  "rinovyx_deposit_order_snapshots",
+  "rinovyx_deposit_ledger_events",
+  "rinovyx_buyer_wallets",
+  "rinovyx_buyer_wallet_ledger_entries",
+  "rinovyx_buyer_wallet_reservations",
+  "rinovyx_buyer_wallet_reservation_events",
+  "rinovyx_platform_wallet_accounts",
+  "rinovyx_platform_wallet_journal_batches",
+  "rinovyx_platform_wallet_journal_lines",
+  "rinovyx_buyer_order_account_links",
+  "rinovyx_buyer_wallet_credit_approvals",
+  "rinovyx_buyer_wallet_remedy_elections",
+  "rinovyx_buyer_saved_products",
+  "rinovyx_buyer_saved_sellers",
   "marketing_campaigns",
   "rinovyx_growth_links",
   "rinovyx_growth_attribution_events",
@@ -41,36 +55,68 @@ const REQUIRED_RINOVYX_TABLES = Object.freeze([
   "rinovyx_agentic_api_key_events"
 ] as const);
 
+const REQUIRED_RINOVYX_FUNCTIONS = Object.freeze([
+  "public.rinovyx_get_buyer_wallet_summary()",
+  "public.rinovyx_list_buyer_wallet_entries(integer)",
+  "public.rinovyx_list_buyer_wallet_credit_offers()",
+  "public.rinovyx_claim_public_order_for_buyer(uuid,bytea)",
+  "public.rinovyx_list_buyer_saved_items(integer)",
+  "public.rinovyx_save_buyer_product(uuid)",
+  "public.rinovyx_unsave_buyer_product(uuid)",
+  "public.rinovyx_save_buyer_seller(text)",
+  "public.rinovyx_unsave_buyer_seller(text)"
+] as const);
+
 export class RinovyxSchemaReadinessError extends Error {
   readonly missingTables: readonly string[];
+  readonly missingFunctions: readonly string[];
 
-  constructor(missingTables: readonly string[]) {
-    super("Required RINOVYX PostgreSQL schema is incomplete: " + missingTables.join(", "));
+  constructor(missingTables: readonly string[], missingFunctions: readonly string[] = []) {
+    const details = [
+      ...(missingTables.length ? ["tables: " + missingTables.join(", ")] : []),
+      ...(missingFunctions.length ? ["functions: " + missingFunctions.join(", ")] : [])
+    ];
+    super("Required RINOVYX PostgreSQL schema is incomplete: " + details.join("; "));
     this.name = "RinovyxSchemaReadinessError";
     this.missingTables = Object.freeze([...missingTables]);
+    this.missingFunctions = Object.freeze([...missingFunctions]);
   }
 }
 
 /**
  * Fail before opening the HTTP listener when PostgreSQL is reachable but the
- * complete private-pilot identity, seller, marketing and current platform-finance
- * schema is not migrated.
+ * complete private-pilot identity, seller, buyer wallet, marketplace and
+ * platform-finance schema is not migrated.
  *
- * This checks table presence only. It does not prove grants, RLS policies,
- * schema equivalence, backup readiness or production data correctness.
+ * This checks required object presence only. It does not prove grants, RLS
+ * policies, schema equivalence, backup readiness or production data correctness.
  */
 export async function assertRinovyxSchemaReady(
   pool: Pick<Pool, "query">
 ): Promise<void> {
-  const result = await pool.query<{ table_name: string; present: boolean }>(
+  const tables = await pool.query<{ table_name: string; present: boolean }>(
     `SELECT required.table_name,
             to_regclass(format('%I.%I', 'public', required.table_name)) IS NOT NULL AS present
        FROM unnest($1::text[]) AS required(table_name)
       ORDER BY required.table_name`,
     [[...REQUIRED_RINOVYX_TABLES]]
   );
-  const missing = result.rows
+  const missingTables = tables.rows
     .filter(row => row.present !== true)
     .map(row => row.table_name);
-  if (missing.length > 0) throw new RinovyxSchemaReadinessError(missing);
+
+  const functions = await pool.query<{ function_signature: string; present: boolean }>(
+    `SELECT required.function_signature,
+            to_regprocedure(required.function_signature) IS NOT NULL AS present
+       FROM unnest($1::text[]) AS required(function_signature)
+      ORDER BY required.function_signature`,
+    [[...REQUIRED_RINOVYX_FUNCTIONS]]
+  );
+  const missingFunctions = functions.rows
+    .filter(row => row.present !== true)
+    .map(row => row.function_signature);
+
+  if (missingTables.length > 0 || missingFunctions.length > 0) {
+    throw new RinovyxSchemaReadinessError(missingTables, missingFunctions);
+  }
 }
