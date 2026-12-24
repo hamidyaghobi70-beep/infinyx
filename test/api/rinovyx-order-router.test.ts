@@ -720,6 +720,98 @@ describe("RINOVYX Order API boundary", () => {
     ]);
   });
 
+  it("records completed buyer fee-checkout seller acceptance before the canonical order confirmation", async () => {
+    const calls: Array<{ sql: string; values: unknown[] }> = [];
+    const events: string[] = [];
+    const client = {
+      query: async (sql: string, values: unknown[] = []) => {
+        calls.push({ sql, values });
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+        }
+        if (sql.includes("FROM orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{
+            status: "draft", subtotal_minor_units: "1250000", total_minor_units: "1250000",
+            currency_code: "IRR", currency_minor_unit_exponent: 0, order_origin: "storefront"
+          }], rowCount: 1 };
+        }
+        if (sql.includes("rinovyx_get_fee_checkout_order_gate")) {
+          return { rows: [{ result: {
+            kind: "completed", checkoutId: "00000000-0000-4000-8000-000000000061", state: "completed"
+          } }], rowCount: 1 };
+        }
+        if (sql.includes("FROM public.rinovyx_seller_receiving_details")) {
+          return { rows: [{
+            receiving_method: "cash_on_handoff",
+            account_holder_name_ciphertext: null,
+            card_number_ciphertext: null,
+            iban_ciphertext: null,
+            card_last_four: null,
+            iban_last_four: null,
+            version: "4"
+          }], rowCount: 1 };
+        }
+        if (sql.includes("SELECT count(*)::text AS count FROM order_items")) {
+          return { rows: [{ count: "1" }], rowCount: 1 };
+        }
+        if (sql.includes("FROM order_items") && sql.includes("ORDER BY order_item_id")) {
+          return { rows: [{
+            order_item_id: "00000000-0000-4000-8000-000000000052",
+            line_total_minor_units: "1250000"
+          }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO public.rinovyx_order_seller_receiving_snapshots")) {
+          events.push("seller-receiving-snapshot");
+          return { rows: [], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO rinovyx_order_financial_snapshots")) {
+          events.push("financial-snapshot");
+          return { rows: [], rowCount: 1 };
+        }
+        if (sql.includes("rinovyx_record_seller_fee_checkout_acceptance")) {
+          events.push("seller-fee-checkout-accepted");
+          return { rows: [{ result: { kind: "accepted" } }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release: () => undefined
+    };
+    const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
+    const reserveOrderInventory = vi.fn(async () => {
+      events.push("inventory-reserved");
+      return "reserved" as const;
+    });
+    const inventoryCapability = { reserveOrderInventory } as unknown as RinovyxOrderInventoryCapabilityPort;
+    const transitionOrder = vi.fn(async () => {
+      events.push("core-confirm");
+      return "updated" as const;
+    });
+    const stateCapability = { transitionOrder } as unknown as RinovyxOrderStateTransitionCapabilityPort;
+    const app = await appWithPool(pool, undefined, undefined, inventoryCapability, stateCapability);
+
+    const response = await request(app)
+      .post("/store/orders/00000000-0000-4000-8000-000000000050/confirm")
+      .query({ tenantId })
+      .send({ confirmSubtotalOnly: true });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ status: "confirmed" });
+    expect(reserveOrderInventory).toHaveBeenCalledOnce();
+    expect(calls.some(call => call.sql.includes("rinovyx_record_seller_fee_checkout_acceptance"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("FROM rinovyx_deposit_order_snapshots"))).toBe(false);
+    expect(events).toEqual([
+      "inventory-reserved", "seller-receiving-snapshot", "financial-snapshot",
+      "seller-fee-checkout-accepted", "core-confirm"
+    ]);
+    expect(transitionOrder).toHaveBeenCalledOnce();
+  });
+
   it("blocks order confirmation and financial snapshots when Core reports insufficient stock", async () => {
     const calls: Array<{ sql: string; values: unknown[] }> = [];
     const client = {
