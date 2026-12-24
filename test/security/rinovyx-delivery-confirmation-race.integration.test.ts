@@ -68,13 +68,15 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     await admin?.end();
   });
 
-  async function createExpiredDispatchedOrder(expired = true): Promise<{ tenantId: string; orderId: string; tokenHash: Buffer; sellerUserId: string }> {
-    const tenantId = `delivery-race-${randomUUID()}`;
+  async function createExpiredDispatchedOrder(expired = true, existingTenantId?: string): Promise<{ tenantId: string; orderId: string; tokenHash: Buffer; sellerUserId: string }> {
+    const tenantId = existingTenantId ?? `delivery-race-${randomUUID()}`;
     const orderId = randomUUID();
     const customerId = randomUUID();
     const sellerUserId = randomUUID();
     const linkId = randomUUID();
-    const storeSlug = `race-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const storeSlug = existingTenantId
+      ? (await admin.query<{ storefront_slug: string }>("SELECT storefront_slug FROM public.tenants WHERE id = $1", [existingTenantId])).rows[0]!.storefront_slug
+      : `race-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
     const linkCode = randomBytes(8).toString("hex").toUpperCase();
     const proofDigest = randomBytes(32).toString("hex");
     const tokenHash = randomBytes(32);
@@ -87,13 +89,15 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     const seed = await admin.connect();
     try {
       await seed.query("BEGIN");
-      await seed.query(
-        `INSERT INTO public.tenants
-           (id, name, currency_code, currency_minor_unit_exponent,
-            storefront_slug, storefront_status, storefront_published_at)
-         VALUES ($1, 'Delivery race fixture', 'USD', 2, $2, 'published', clock_timestamp())`,
-        [tenantId, storeSlug]
-      );
+      if (!existingTenantId) {
+        await seed.query(
+          `INSERT INTO public.tenants
+             (id, name, currency_code, currency_minor_unit_exponent,
+              storefront_slug, storefront_status, storefront_published_at)
+           VALUES ($1, 'Delivery race fixture', 'USD', 2, $2, 'published', clock_timestamp())`,
+          [tenantId, storeSlug]
+        );
+      }
       await seed.query("INSERT INTO public.users (id) VALUES ($1)", [sellerUserId]);
       await seed.query(
         `INSERT INTO public.tenant_memberships
@@ -572,6 +576,25 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
     } finally {
       sellerClient.release();
     }
+
+    const reportOrder = await createExpiredDispatchedOrder(false, tenantId);
+    await admin.query(
+      `UPDATE public.rinovyx_public_order_receipt_confirmations
+          SET confirmed_at = clock_timestamp()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, reportOrder.orderId]
+    );
+    const reportKey = `buyer-review-report:${randomUUID()}`;
+    const report = await admin.query<{ result: { status: string; replayed: boolean } }>(
+      "SELECT public.rinovyx_report_public_order_review($1::bytea,$2::uuid,'spam',$3::text) AS result",
+      [reportOrder.tokenHash, submitted.rows[0]!.result.reviewId, reportKey]
+    );
+    expect(report.rows[0]?.result).toEqual({ status: "reported", replayed: false });
+    const reportReplay = await admin.query<{ result: { status: string; replayed: boolean } }>(
+      "SELECT public.rinovyx_report_public_order_review($1::bytea,$2::uuid,'spam',$3::text) AS result",
+      [reportOrder.tokenHash, submitted.rows[0]!.result.reviewId, reportKey]
+    );
+    expect(reportReplay.rows[0]?.result).toEqual({ status: "reported", replayed: true });
 
     const persisted = await admin.query<{ count: string; event_count: string }>(
       `SELECT
