@@ -146,6 +146,7 @@ function showReviewDetail(id){
   else for(const report of reports)root.append(node("div","event",String(report.reasonCode||"سایر")+" · "+date(report.createdAt)));
   const form=node("form","");const reason=node("textarea","");
   reason.rows=3;reason.maxLength=500;reason.placeholder="دلیل مستند اقدام را بنویس (حداقل ۸ نویسه)…";reason.required=true;
+  reason.setAttribute("aria-label","دلیل مستند اقدام مدیریتی");
   const actions=node("div","actions");
   const actionButton=(action,labelText)=>{
     const button=node("button","btn",labelText);button.type="button";
