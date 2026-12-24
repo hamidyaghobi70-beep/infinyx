@@ -95,6 +95,38 @@
       }
     });
   }
+  function saveMarketplaceSeller(storeSlug,button){
+    button.disabled=true;
+    button.textContent="در حال ذخیره…";
+    getMarketplaceCsrf().then(function(token){
+      return fetch("/api/buyer/saved-items/sellers/"+encodeURIComponent(storeSlug),{
+        method:"POST",credentials:"same-origin",cache:"no-store",
+        headers:{accept:"application/json","x-infinyx-csrf":token}
+      }).then(function(response){return response.json().catch(function(){return {};}).then(function(payload){
+        if(response.status===401||payload.error==="csrf_rejected")marketplaceCsrfToken=null;
+        if(response.status===401)throw new Error("session_required");
+        if(!response.ok)throw new Error(payload.error||"save_failed");
+        return payload;
+      });});
+    }).then(function(result){
+      if(result.kind==="saved"||result.kind==="already_saved"){
+        button.textContent="دنبال شد ✓";
+        button.classList.add("saved");
+        status.textContent="این فروشگاه به علاقه‌مندی‌ها اضافه شد.";
+      }else throw new Error("save_failed");
+    }).catch(function(error){
+      if(error&&error.message==="session_required"){
+        button.textContent="ورود برای دنبال‌کردن";
+        button.disabled=false;
+        button.dataset.requiresLogin="true";
+        status.textContent="برای دنبال‌کردن فروشگاه ابتدا وارد حساب خودت شو.";
+      }else{
+        button.textContent="دوباره تلاش کن";
+        button.disabled=false;
+        status.textContent="ذخیره فروشگاه انجام نشد؛ دوباره تلاش کن.";
+      }
+    });
+  }
   function renderCategories(items){
     categories.replaceChildren();
     var all=node("button","category-chip"+(!selectedCategory?" selected":""),"همه محصولات");
@@ -201,14 +233,24 @@
     stores.forEach(function(name,slug){
       var storeOrigin=storefrontOrigin(slug);
       if(!storeOrigin)return;
-      var card=node("a","shop");
-      card.href=storeOrigin;
-      card.setAttribute("aria-label","رفتن به فروشگاه "+name);
-      card.appendChild(node("span","avatar","🏪"));
+      var card=node("article","shop");
+      var storeLink=node("a","shop-link");
+      storeLink.href=storeOrigin;
+      storeLink.setAttribute("aria-label","رفتن به فروشگاه "+name);
+      storeLink.appendChild(node("span","avatar","🏪"));
       var label=node("span","");
       label.appendChild(node("b","",name));
       label.appendChild(node("small","","یکی از فروشگاه‌های بازارچه"));
-      card.appendChild(label);shops.appendChild(card);
+      storeLink.appendChild(label);
+      card.appendChild(storeLink);
+      var saveSeller=node("button","save-seller","♡ دنبال کردن");
+      saveSeller.type="button";
+      saveSeller.setAttribute("aria-label","ذخیره فروشگاه "+name+" در علاقه‌مندی‌ها");
+      saveSeller.addEventListener("click",function(){
+        if(saveSeller.dataset.requiresLogin==="true"){window.location.assign("/auth/login");return;}
+        saveMarketplaceSeller(slug,saveSeller);
+      });
+      card.appendChild(saveSeller);shops.appendChild(card);
     });
     if(!append&&renderedStores.size===0)shops.appendChild(node("p","store","به‌زودی فروشگاه‌های بیشتری هم اضافه می‌شن."));
     var received=Array.isArray(data.items)?data.items.length:0;
