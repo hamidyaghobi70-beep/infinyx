@@ -348,8 +348,7 @@ BEGIN
   SELECT batch_id,source_event_id,amount_minor_units,policy_version
     INTO existing_row
     FROM public.rinovyx_platform_fee_cash_journal_batches
-   WHERE checkout_id=requested_checkout_id
-   FOR UPDATE;
+   WHERE checkout_id=requested_checkout_id;
   IF FOUND THEN
     IF existing_row.source_event_id=requested_source_event_id
        AND existing_row.amount_minor_units=checkout_row.cash_remainder_minor_units
