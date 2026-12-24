@@ -36,6 +36,15 @@ describe("RINOVYX seller identity verification evidence migration 167", () => {
     expect(sql).toContain("require an independently reviewed identity proof");
   });
 
+  it("keeps seller acceptance writes behind a tenant-bound SECURITY DEFINER function", () => {
+    const sql = sqlText();
+    expect(sql).toContain("CREATE FUNCTION public.rinovyx_accept_store_deposit_terms");
+    expect(sql).toContain("NULLIF(current_setting('app.tenant_id',true),'') IS DISTINCT FROM p_tenant_id");
+    expect(sql).toContain("ALTER FUNCTION public.rinovyx_accept_store_deposit_terms");
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_accept_store_deposit_terms");
+    expect(sql).toContain("GRANT INSERT (acceptance_id,tenant_id,accepted_by_user_id,contract_version");
+  });
+
   it("writes an immutable audit event and remains forward-only", () => {
     const sql = sqlText();
     expect(sql).toContain("'rinovyx.seller_identity_verification'");
