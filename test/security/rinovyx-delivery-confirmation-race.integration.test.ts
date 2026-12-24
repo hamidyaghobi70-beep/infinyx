@@ -643,7 +643,7 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
       expect(extraReview.rows[0]?.result.status).toBe("submitted");
     }
 
-    const matureFeed = await admin.query<{ result: { aggregate: { reviewCount: number }; reviews: Array<{ ratings: unknown }> } }>(
+    const matureFeed = await admin.query<{ result: { aggregate: { reviewCount: number }; reviews: Array<Record<string, unknown>> } }>(
       "SELECT public.rinovyx_list_public_store_reviews($1::text,20) AS result",
       [slug]
     );
