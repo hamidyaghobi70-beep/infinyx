@@ -26,6 +26,32 @@ describe("RINOVYX platform purchase notifications migration 123", () => {
     expect(sql).not.toContain("payment_reported')\n      EXECUTE FUNCTION public.create_rinovyx_platform_purchase_notifications");
   });
 
+
+  it("binds notification contents to the immutable order snapshot and verified ledger event", () => {
+    const sql = sqlText();
+    const triggerStart = sql.indexOf("CREATE FUNCTION public.create_rinovyx_platform_purchase_notifications()");
+    const triggerEnd = sql.indexOf("ALTER FUNCTION public.create_rinovyx_platform_purchase_notifications()", triggerStart);
+    expect(triggerStart).toBeGreaterThanOrEqual(0);
+    expect(triggerEnd).toBeGreaterThan(triggerStart);
+    const trigger = sql.slice(triggerStart, triggerEnd);
+
+    expect(trigger).toContain("IF NEW.event_type <> 'deposit_verified' THEN");
+    expect(trigger).toContain("snapshot.tenant_id = NEW.tenant_id");
+    expect(trigger).toContain("snapshot.order_id = NEW.order_id");
+    expect(trigger).toContain("deposit_snapshot.deposit_minor_units <> NEW.amount_minor_units");
+    expect(trigger).toContain("NEW.event_id, staff.user_id, NEW.tenant_id, NEW.order_id");
+    expect(trigger).toContain("NEW.amount_minor_units, deposit_snapshot.currency_code, NEW.occurred_at");
+    expect(trigger).toContain("JOIN public.user_account_security account");
+    expect(trigger).toContain("JOIN public.platform_staff_role_assignments assignment");
+    expect(trigger).toContain("JOIN public.platform_role_permissions permission");
+    expect(trigger).toContain("permission.permission_key = 'platform.purchase.notification.read'");
+    expect(trigger).toContain("staff.status = 'active'");
+    expect(trigger).toContain("account.status = 'active'");
+    expect(trigger).toContain("assignment.revoked_at IS NULL");
+    expect(trigger).toContain("ON CONFLICT (source_event_id, recipient_user_id) DO NOTHING");
+    expect(trigger).not.toContain("payment_reported");
+  });
+
   it("resolves active recipients only from platform role permissions, never request-supplied IDs", () => {
     const sql = sqlText();
     expect(sql).toContain("'platform.purchase.notification.read'");
