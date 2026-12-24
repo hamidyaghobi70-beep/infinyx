@@ -89,13 +89,13 @@ exports.up = pgm => pgm.sql(`
       RETURN NEW;
     END IF;
     IF EXISTS (SELECT 1 FROM public.rinovyx_private_product_images image WHERE image.object_key=old_row.object_key) THEN
-      RETURN COALESCE(NEW,OLD);
+      IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
     END IF;
     INSERT INTO public.rinovyx_product_image_cleanup_jobs(tenant_id,product_id,object_key,reason_code)
     VALUES(old_row.tenant_id,old_row.product_id,old_row.object_key,
       CASE WHEN TG_OP='DELETE' THEN 'product_deleted' ELSE 'replaced' END)
     ON CONFLICT(object_key) DO NOTHING;
-    RETURN COALESCE(NEW,OLD);
+    IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
   END;
   $function$;
 
@@ -140,12 +140,21 @@ exports.up = pgm => pgm.sql(`
     END IF;
     FOR candidate IN
       SELECT j.cleanup_id,j.object_key FROM public.rinovyx_product_image_cleanup_jobs j
-       WHERE j.attempts<j.max_attempts
-         AND ((j.status='pending' AND j.next_attempt_at<=clock_timestamp())
+       WHERE ((j.attempts<j.max_attempts AND j.status='pending' AND j.next_attempt_at<=clock_timestamp())
            OR (j.status='processing' AND j.lease_expires_at<=clock_timestamp()))
        ORDER BY j.next_attempt_at,j.created_at
     LOOP
       IF NOT pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended(candidate.object_key,0)) THEN
+        CONTINUE;
+      END IF;
+      UPDATE public.rinovyx_product_image_cleanup_jobs
+         SET status='exhausted',claim_token=NULL,lease_expires_at=NULL,
+             updated_at=clock_timestamp(),last_error_code='lease_expired_after_max_attempts'
+       WHERE cleanup_id=candidate.cleanup_id AND status='processing'
+         AND lease_expires_at<=clock_timestamp() AND attempts>=max_attempts;
+      IF FOUND THEN
+        processed_count:=processed_count+1;
+        EXIT WHEN processed_count>=p_batch_size;
         CONTINUE;
       END IF;
       UPDATE public.rinovyx_product_image_cleanup_jobs j
