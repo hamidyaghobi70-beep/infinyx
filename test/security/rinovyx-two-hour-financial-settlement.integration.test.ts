@@ -734,6 +734,13 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     }
     expect(sellerAcceptance).toMatchObject({ kind: "accepted" });
     expect(deliveryNotice).toMatchObject({ status: "awaiting_buyer" });
+    const checkoutAcceptanceEvent = await admin.query<{ count: string; actor_type: string }>(
+      `SELECT count(*)::text AS count,min(actor_type) AS actor_type
+         FROM public.rinovyx_buyer_fee_checkout_events
+        WHERE checkout_id=$1::uuid AND event_type='seller_accepted'`,
+      [checkoutId]
+    );
+    expect(checkoutAcceptanceEvent.rows[0]).toEqual({ count: "1", actor_type: "seller" });
 
     const buyerResponseClient = await admin.connect();
     try {
