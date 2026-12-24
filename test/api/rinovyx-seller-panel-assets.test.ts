@@ -13,6 +13,20 @@ describe("RINOVYX seller panel presentation assets", () => {
   });
 
 
+  it("shows a fail-closed seller contract panel and wires OTP-bound acceptance", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('id="seller-deposit-contract-panel"');
+    expect(page.text).toContain('id="seller-deposit-contract-status"');
+    expect(page.text).toContain('id="seller-deposit-contract-confirm"');
+    expect(page.text).toContain('id="seller-deposit-contract-accept"');
+    expect(page.text).toContain('api("/seller/deposit-terms"+query)');
+    expect(page.text).toContain('api("/seller/deposit-terms/accept?tenantId="');
+    expect(page.text).toContain("verifiedPhoneOtpPhone");
+    expect(page.text).toContain("seller_deposit_contract_not_published");
+    expect(page.text).toContain("پذیرش قرارداد تا ثبت احراز هویت مستقل فروشنده فعال نمی‌شود.");
+  });
+
   it("renders one accessible marketplace entry card at the bottom of the seller panel", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
