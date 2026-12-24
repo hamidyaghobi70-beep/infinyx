@@ -29,6 +29,18 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain("پذیرش قرارداد تا ثبت احراز هویت مستقل فروشنده فعال نمی‌شود.");
   });
 
+  it("renders the seller review inbox and one-time public response controls", async () => {
+    const response = await request(app).get("/rinovyx-seller-navigation.js");
+    expect(response.status).toBe(200);
+    expect(() => new Script(response.text)).not.toThrow();
+    expect(response.text).toContain('id = "seller-reviews"');
+    expect(response.text).toContain('"/store/reviews?tenantId="');
+    expect(response.text).toContain('"/respond?tenantId="');
+    expect(response.text).toContain("review.sellerResponse");
+    expect(response.text).toContain("ثبت پاسخ");
+    expect(response.text).toContain("فقط سفارش‌هایی که خریدار دریافت کالا را صریحاً تأیید کرده باشد");
+  });
+
   it("renders one accessible marketplace entry card at the bottom of the seller panel", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
