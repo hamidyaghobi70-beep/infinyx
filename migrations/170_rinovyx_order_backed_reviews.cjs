@@ -219,12 +219,14 @@ exports.up = pgm => pgm.sql(`
       RAISE EXCEPTION 'Invalid RINOVYX order review request' USING ERRCODE = '22023';
     END IF;
 
+    -- Resolve the order without locking the token, then follow the established
+    -- order -> receipt-token -> delivery-workflow lock order used by migration 118.
     SELECT tenant_id, order_id, expires_at, confirmed_at
       INTO token_row
       FROM public.rinovyx_public_order_receipt_confirmations
-     WHERE token_hash = requested_token_hash
-     FOR UPDATE;
-    IF NOT FOUND OR token_row.expires_at IS NULL OR token_row.expires_at <= now_at OR token_row.confirmed_at IS NULL THEN
+     WHERE token_hash = requested_token_hash;
+    IF NOT FOUND OR token_row.expires_at IS NULL OR token_row.expires_at <= now_at
+       OR token_row.confirmed_at IS NULL THEN
       RETURN jsonb_build_object('status','review_not_eligible');
     END IF;
 
@@ -235,6 +237,18 @@ exports.up = pgm => pgm.sql(`
     IF NOT FOUND OR order_row.order_origin IS DISTINCT FROM 'storefront'
        OR order_row.status IS NULL OR order_row.status NOT IN ('confirmed','fulfilled')
        OR order_row.buyer_received_at IS NULL THEN
+      RETURN jsonb_build_object('status','review_not_eligible');
+    END IF;
+
+    SELECT tenant_id, order_id, expires_at, confirmed_at
+      INTO token_row
+      FROM public.rinovyx_public_order_receipt_confirmations
+     WHERE token_hash = requested_token_hash
+       AND tenant_id = token_row.tenant_id AND order_id = token_row.order_id
+     FOR UPDATE;
+    now_at := clock_timestamp();
+    IF NOT FOUND OR token_row.expires_at IS NULL OR token_row.expires_at <= now_at
+       OR token_row.confirmed_at IS NULL THEN
       RETURN jsonb_build_object('status','review_not_eligible');
     END IF;
 
