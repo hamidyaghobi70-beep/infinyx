@@ -348,6 +348,51 @@ export function createPlatformFinanceRouter(
     });
   });
 
+  router.post("/finance/buyer-wallet-credit-approvals", (request: Request, response: Response): void => {
+    const body = request.body && typeof request.body === "object"
+      ? request.body as Record<string, unknown> : {};
+    const tenantId = typeof body.tenantId === "string" ? body.tenantId.trim() : "";
+    const orderId = typeof body.orderId === "string" ? body.orderId : "";
+    const caseId = typeof body.caseId === "string" ? body.caseId : "";
+    const reason = typeof body.approvalReason === "string" ? body.approvalReason.trim() : "";
+    const idempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey : "";
+    if (!tenantId || tenantId.length > 128 || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(tenantId) ||
+        !UUID.test(orderId) || !UUID.test(caseId) ||
+        reason.length < 8 || reason.length > 500 || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(reason) ||
+        !/^[A-Za-z0-9._:-]{32,128}$/u.test(idempotencyKey)) {
+      response.status(400).json({ error: "invalid_buyer_wallet_credit_approval" });
+      return;
+    }
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.refund.complete",
+      async client => {
+        const actor = getAuthenticatedPrincipal(request)!.userId;
+        const result = await client.query<{ result: PlatformFunctionResult & {
+          readonly approvalId?: string; readonly amountMinorUnits?: string
+        } }>(
+          `SELECT public.platform_approve_buyer_wallet_credit(
+             $1::uuid,$2::text,$3::uuid,$4::uuid,$5::text,$6::text
+           ) AS result`,
+          [actor, tenantId, orderId, caseId, reason, idempotencyKey]
+        );
+        return result.rows[0]?.result ?? { kind: "not_found" };
+      },
+      mfaPolicy,
+      now
+    ).then(result => {
+      if (result === null) return;
+      if (result.kind === "approved" || result.kind === "already_approved") {
+        response.status(result.kind === "already_approved" ? 200 : 201).json({
+          approvalId: result.approvalId,
+          amountMinorUnits: result.amountMinorUnits,
+          idempotent: result.kind === "already_approved"
+        });
+      } else {
+        response.status(404).json({ error: "buyer_wallet_credit_approval_not_available" });
+      }
+    });
+  });
+
   router.get("/finance/refunds",(request:Request,response:Response):void=>{
     const n=Number(request.query.limit??50),limit=Number.isInteger(n)?Math.min(100,Math.max(1,n)):50;
     void withPlatformTransaction(pool,request,response,"platform.finance.refund.complete",async client=>{
