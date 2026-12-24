@@ -8,7 +8,7 @@ const migration = readFileSync(
 
 describe("Rina worker persistence migration security boundary", () => {
   it("uses RLS-checked SECURITY DEFINER functions with a non-bypass owner", () => {
-    expect(migration.match(/LANGUAGE plpgsql\\s+SECURITY DEFINER/giu)).toHaveLength(2);
+    expect(migration.match(/LANGUAGE plpgsql\s+SECURITY DEFINER/giu)).toHaveLength(2);
     expect(migration.match(/session_user\s*<>\s*'rinovyx_rina_worker'/giu)).toHaveLength(2);
     expect(migration.match(/SET\s+search_path\s*=\s*pg_catalog,\s*public/giu)).toHaveLength(2);
     expect(migration.match(/SET\s+row_security\s*=\s*on/giu)).toHaveLength(2);
