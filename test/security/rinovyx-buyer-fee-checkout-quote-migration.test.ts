@@ -21,6 +21,10 @@ describe("RINOVYX buyer fee checkout quote migration", () => {
     expect(migration).toContain("link.buyer_user_id = actor");
     expect(migration).toContain("link.order_id = requested_order_id");
     expect(migration).toContain("link.tenant_id");
+    expect(migration).toContain("order_row.order_origin = 'storefront'");
+    expect(migration).toContain("order_row.status = 'draft'");
+    expect(migration).toContain("order_row.cancelled_at IS NULL");
+    expect(migration).toContain("SELECT (order_id,tenant_id,status,cancelled_at,order_origin)");
   });
 
   it("calculates gross fee, available credit, maximum offset and remaining fee from server-side ledger data", () => {
@@ -28,6 +32,7 @@ describe("RINOVYX buyer fee checkout quote migration", () => {
     expect(migration).toContain("credit_granted");
     expect(migration).toContain("credit_redeemed");
     expect(migration).toContain("reservation.status = 'reserved'");
+    expect(migration).toContain("SELECT event.event_type FROM public.rinovyx_deposit_ledger_events");
     expect(migration).toContain("LEAST(snapshot_row.deposit_minor_units, available)");
     expect(migration).toContain("remainingFeeIfAppliedMinorUnits");
   });
