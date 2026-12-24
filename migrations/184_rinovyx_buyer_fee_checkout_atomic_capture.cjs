@@ -204,13 +204,15 @@ BEGIN
     INTO checkout_row
     FROM public.rinovyx_buyer_fee_checkouts
    WHERE checkout_id=NEW.checkout_id;
-  SELECT checkout_id,event_type,next_state
+  SELECT checkout_id,event_type,next_state,actor_type,actor_user_id
     INTO event_row
     FROM public.rinovyx_buyer_fee_checkout_events
    WHERE event_id=NEW.source_event_id;
   IF NOT FOUND OR event_row.checkout_id IS DISTINCT FROM NEW.checkout_id
      OR event_row.event_type IS DISTINCT FROM 'completed'
      OR event_row.next_state IS DISTINCT FROM 'completed'
+     OR event_row.actor_type IS DISTINCT FROM 'buyer'
+     OR event_row.actor_user_id IS DISTINCT FROM NEW.buyer_user_id
      OR checkout_row.state IS DISTINCT FROM 'completed'
      OR checkout_row.tenant_id IS DISTINCT FROM NEW.tenant_id
      OR checkout_row.order_id IS DISTINCT FROM NEW.order_id
@@ -584,14 +586,14 @@ $function$;
 ALTER FUNCTION public.rinovyx_capture_buyer_fee_checkout(uuid)
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
 REVOKE ALL ON FUNCTION public.rinovyx_capture_buyer_fee_checkout(uuid)
-  FROM PUBLIC,infinyx_rinovyx_wallet_executor;
-GRANT EXECUTE ON FUNCTION public.rinovyx_capture_buyer_fee_checkout(uuid)
-  TO infinyx_app;
+  FROM PUBLIC,infinyx_app,infinyx_rinovyx_wallet_executor;
+-- Do not grant application EXECUTE until refunds and seller-confirmation
+-- integration pass the complete vertical slice.
 
 COMMENT ON TABLE public.rinovyx_platform_fee_cash_journal_batches IS
   'Platform-global double-entry cash-clearing journal for the manually verified cash remainder of a buyer fee checkout; not a bank integration.';
 COMMENT ON FUNCTION public.rinovyx_capture_buyer_fee_checkout(uuid) IS
-  'Buyer-authenticated atomic capture: redeems only reserved internal fee credit, journals only the verified cash remainder, and completes only when both split components reconcile exactly to the gross platform fee. It never writes legacy deposit events or contacts an external payment provider.';
+  'Atomic capture primitive: redeems only reserved internal fee credit, journals only the verified cash remainder, and completes only when both split components reconcile exactly to the gross platform fee. Application EXECUTE remains withheld until legal refunds and seller confirmation are integrated.';
 
 exports.down = () => {
   throw new Error('Migration 184 is forward-only to preserve completed fee checkout and platform accounting evidence.');
