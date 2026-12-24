@@ -272,6 +272,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         if (value === undefined) delete process.env[environmentKey];
         else process.env[environmentKey] = value;
       }
+      await adminPool.query(
+        "DELETE FROM public.rinovyx_private_product_images WHERE tenant_id=$1 AND product_id=$2::uuid",
+        [tenantA,productId]
+      );
+      await adminPool.query("DELETE FROM public.products WHERE tenant_id=$1 AND product_id=$2::uuid", [tenantA,productId]);
     }
   });
 
