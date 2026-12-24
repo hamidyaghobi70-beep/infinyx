@@ -140,7 +140,8 @@ describe("RINOVYX gated seller deposit terms API", () => {
     expect(acceptCall?.values?.[11]).toBe(identityVerifiedAt);
     expect(acceptCall?.values?.[12]).toBe(verifiedAt);
     expect(JSON.stringify(acceptCall?.values)).not.toContain(phone);
-    expect(client.query).toHaveBeenCalledWith("COMMIT", undefined);
+    expect(JSON.stringify(calls)).not.toContain(phone);
+    expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
     expect(client.release).toHaveBeenCalled();
   });
 
