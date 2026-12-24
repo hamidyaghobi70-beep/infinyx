@@ -746,9 +746,9 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     const declaration = await withBuyerContext(async client => {
       const result = await client.query<{ declaration: Record<string, unknown> }>(
         `SELECT public.rinovyx_declare_buyer_fee_cash_remainder(
-           $1::uuid,$2::text,$3::text,$4::bytea,$5::text
+           $1::uuid,$2::text,$3::text
          ) AS declaration`,
-        [checkoutId,"buyer-transfer-reference-001",null,null,declarationIdempotencyKey]
+        [checkoutId,"buyer-transfer-reference-001",declarationIdempotencyKey]
       );
       return result.rows[0]!.declaration;
     });
@@ -778,9 +778,9 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     const declarationReplay = await withBuyerAppContext(async client => {
       const result = await client.query<{ declaration: Record<string, unknown> }>(
         `SELECT public.rinovyx_declare_buyer_fee_cash_remainder(
-           $1::uuid,$2::text,$3::text,$4::bytea,$5::text
+           $1::uuid,$2::text,$3::text
          ) AS declaration`,
-        [checkoutId,"buyer-transfer-reference-001",null,null,declarationIdempotencyKey]
+        [checkoutId,"buyer-transfer-reference-001",declarationIdempotencyKey]
       );
       return result.rows[0]!.declaration;
     });
@@ -915,9 +915,9 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     const firstAttempt = await withBuyerContext(async client => {
       const result = await client.query<{ declaration: Record<string, unknown> }>(
         `SELECT public.rinovyx_declare_buyer_fee_cash_remainder(
-           $1::uuid,$2::text,$3::text,$4::bytea,$5::text
+           $1::uuid,$2::text,$3::text
          ) AS declaration`,
-        [retryCheckoutId,"retry-transfer-reference-001",null,null,`fee-cash-reject-attempt:${randomUUID()}`]
+        [retryCheckoutId,"retry-transfer-reference-001",`fee-cash-reject-attempt:${randomUUID()}`]
       );
       return result.rows[0]!.declaration;
     });
@@ -948,9 +948,9 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     const secondAttempt = await withBuyerAppContext(async client => {
       const result = await client.query<{ declaration: Record<string, unknown> }>(
         `SELECT public.rinovyx_declare_buyer_fee_cash_remainder(
-           $1::uuid,$2::text,$3::text,$4::bytea,$5::text
+           $1::uuid,$2::text,$3::text
          ) AS declaration`,
-        [retryCheckoutId,"corrected-transfer-reference-002",null,null,`fee-cash-retry-attempt:${randomUUID()}`]
+        [retryCheckoutId,"corrected-transfer-reference-002",`fee-cash-retry-attempt:${randomUUID()}`]
       );
       return result.rows[0]!.declaration;
     });
