@@ -325,6 +325,12 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
   const summary=document.getElementById("store-reviews-summary");
   const list=document.getElementById("store-reviews-list");
   if(!root||!summary||!list)return;
+  var reportToken=null;
+  var reportButtons=[];
+  window.setReviewReportToken=function(token){
+    reportToken=typeof token==="string"&&/^[a-f0-9]{64}$/.test(token)?token:null;
+    reportButtons.forEach(function(button){button.hidden=!reportToken;});
+  };
   const node=(tag,text)=>{const el=document.createElement(tag);if(typeof text==="string")el.textContent=text;return el;};
   fetch("/api/public/storefront/reviews/"+encodeURIComponent(root.dataset.storeSlug),{method:"GET",credentials:"omit",cache:"no-store",headers:{"Accept":"application/json"}})
     .then(response=>{if(!response.ok)throw new Error("unavailable");return response.json();})
@@ -343,6 +349,28 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         }
         if(review.reviewText)card.append(node("p",review.reviewText));
         if(review.sellerResponse){card.append(node("small","پاسخ فروشگاه"));card.append(node("p",review.sellerResponse));}
+        const reportButton=node("button","گزارش نظر");
+        reportButton.type="button";reportButton.hidden=!reportToken;
+        reportButton.addEventListener("click",function(){
+          if(!reportToken)return;
+          const choice=window.prompt("علت گزارش را با شماره انتخاب کن:\\n۱) اطلاعات شخصی  ۲) آزار  ۳) هرزنامه  ۴) تعارض منافع  ۵) سایر");
+          const reasons={"1":"personal_information","2":"harassment","3":"spam","4":"conflict_of_interest","5":"other","۱":"personal_information","۲":"harassment","۳":"spam","۴":"conflict_of_interest","۵":"other"};
+          const reasonCode=reasons[String(choice||"").trim()];
+          if(!reasonCode){summary.textContent="برای ثبت گزارش، یکی از علت‌های معتبر را انتخاب کن.";return;}
+          const token=reportToken;reportButton.disabled=true;
+          fetch("/api/public/storefront/orders/reviews/"+encodeURIComponent(String(review.reviewId))+"/report",{
+            method:"POST",credentials:"omit",cache:"no-store",
+            headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json","Accept":"application/json"},
+            body:JSON.stringify({reasonCode:reasonCode,idempotencyKey:"buyer-review-report:"+crypto.randomUUID()})
+          }).then(function(response){return response.json().then(function(body){return {ok:response.ok,status:response.status,body:body};});})
+            .then(function(result){
+              summary.textContent=result.ok?"گزارش نظر ثبت شد و برای بازبینی پلتفرم ارسال شد."
+                :result.status===404?"این نظر قابل گزارش نیست؛ برای گزارش باید سفارش دیگری را صریحاً تأیید کرده باشی."
+                :"ثبت گزارش انجام نشد؛ کمی بعد دوباره تلاش کن.";
+            }).catch(function(){summary.textContent="ارتباط برقرار نشد؛ گزارش ثبت نشد.";})
+            .finally(function(){reportButton.disabled=false;});
+        });
+        reportButtons.push(reportButton);card.append(reportButton);
         list.append(card);
       }
       if(!list.children.length)list.append(node("p","هنوز نظری ثبت نشده است."));
@@ -621,6 +649,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     });
   }
   function activateDeliveryToken(token){
+    if(window.setReviewReportToken)window.setReviewReportToken(null);
     activeDeliveryToken=typeof token==="string"?token.trim():"";
     var valid=/^[a-f0-9]{64}$/.test(activeDeliveryToken);
     if(!valid)activeDeliveryToken=null;
@@ -826,7 +855,10 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       delete deliveryResponseKeys[action];
       var labels={buyer_confirmed:"دریافت سفارش با موفقیت تأیید شد.",objection_open:"اعتراض ثبت شد و بررسی سفارش در جریان است.",late_objection:"اعتراض دیرهنگام ثبت و برای بررسی نگهداری شد.",auto_confirmed:"مهلت دو ساعته پاسخ به اعلام تحویل پایان یافته است؛ این وضعیت فقط عملیاتی است و به‌تنهایی اثبات تحویل یا رضایت خریدار نیست. کارمزد پس از تأیید دستی دریافت، درآمد رینوویکس شده است. اگر اعتراضی داری، آن را ثبت کن."};
       deliveryResponseMessage.textContent=labels[result.data.status]||"پاسخ ثبت شد: "+result.data.status;
-      if((result.data.status==="buyer_confirmed"||result.data.status==="already_confirmed")&&buyerReviewPanel)buyerReviewPanel.hidden=false;
+      if(result.data.status==="buyer_confirmed"||result.data.status==="already_confirmed"){
+         if(buyerReviewPanel)buyerReviewPanel.hidden=false;
+         if(window.setReviewReportToken)window.setReviewReportToken(activeDeliveryToken);
+       }
       if(result.data.status==="buyer_confirmed"||result.data.status==="objection_open"||result.data.status==="late_objection"){
         document.getElementById("delivery-confirm-action").disabled=true;
         document.getElementById("delivery-object-action").disabled=true;
