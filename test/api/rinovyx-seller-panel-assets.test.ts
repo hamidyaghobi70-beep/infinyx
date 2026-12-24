@@ -351,6 +351,18 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).not.toContain('value="tools_equipment_parts"');
   });
 
+  it("lets sellers independently select Rina's two prospect discovery tracks", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('id="rina-prospect-mode-related"');
+    expect(page.text).toContain('id="rina-prospect-mode-intent"');
+    expect(page.text).toContain("relatedInput.checked=savedModes.includes(\"related_pages\")");
+    expect(page.text).toContain("intentInput.checked=savedModes.includes(\"buyer_intent\")");
+    expect(page.text).toContain("discoveryModes");
+    expect(page.text).toContain("حداقل یکی از دو مسیر شکار را انتخاب کن");
+    expect(page.text).not.toContain('discoveryModes:["related_pages","buyer_intent"]');
+  });
+
   it("exposes Rina as the V1 marketing assistant with chat and product-copy tools", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
