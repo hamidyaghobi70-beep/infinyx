@@ -10,7 +10,8 @@ exports.up = pgm => pgm.sql(`
   DO $preflight$
   BEGIN
     IF to_regclass('public.rinovyx_seller_identity_verifications') IS NOT NULL
-       OR to_regprocedure('public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text)') IS NOT NULL THEN
+       OR to_regprocedure('public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text)') IS NOT NULL
+       OR to_regprocedure('public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz)') IS NOT NULL THEN
       RAISE EXCEPTION 'Seller identity verification objects already exist; refusing unknown schema';
     END IF;
     IF to_regclass('public.rinovyx_store_deposit_terms_acceptances') IS NULL
@@ -54,6 +55,11 @@ exports.up = pgm => pgm.sql(`
   GRANT INSERT (verification_ref,tenant_id,seller_user_id,verified_by_user_id,
     verification_method,evidence_reference_digest,verified_at)
     ON public.rinovyx_seller_identity_verifications TO infinyx_platform_finance_executor;
+  GRANT INSERT (acceptance_id,tenant_id,accepted_by_user_id,contract_version,
+    contract_snapshot,contract_sha256,accepted_rate_policy_version,
+    accepted_rate_terms_digest,verified_phone_sha256,otp_event_id,
+    identity_verification_ref,identity_verified_at,phone_verified_at)
+    ON public.rinovyx_store_deposit_terms_acceptances TO infinyx_platform_finance_executor;
 
   CREATE POLICY rinovyx_seller_identity_verification_tenant_read
     ON public.rinovyx_seller_identity_verifications FOR SELECT TO infinyx_app
@@ -293,6 +299,57 @@ exports.up = pgm => pgm.sql(`
     OWNER TO infinyx_platform_finance_executor;
   REVOKE ALL ON FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text) TO infinyx_app;
+  CREATE FUNCTION public.rinovyx_accept_store_deposit_terms(
+    p_actor_user_id uuid,
+    p_tenant_id text,
+    p_acceptance_id uuid,
+    p_contract_version text,
+    p_contract_snapshot text,
+    p_contract_sha256 text,
+    p_policy_version text,
+    p_policy_digest text,
+    p_phone_fingerprint text,
+    p_otp_event_id text,
+    p_identity_verification_ref text,
+    p_identity_verified_at timestamptz,
+    p_phone_verified_at timestamptz
+  ) RETURNS uuid
+  LANGUAGE plpgsql
+  SECURITY DEFINER
+  SET search_path = pg_catalog, public
+  SET row_security = off
+  AS $function$
+  BEGIN
+    IF p_actor_user_id IS NULL OR p_tenant_id IS NULL OR p_acceptance_id IS NULL
+       OR p_contract_version IS NULL OR p_contract_snapshot IS NULL
+       OR p_contract_sha256 IS NULL OR p_policy_version IS NULL
+       OR p_policy_digest IS NULL OR p_phone_fingerprint IS NULL
+       OR p_otp_event_id IS NULL OR p_identity_verification_ref IS NULL
+       OR p_identity_verified_at IS NULL OR p_phone_verified_at IS NULL
+       OR NULLIF(current_setting('app.tenant_id',true),'') IS DISTINCT FROM p_tenant_id
+       OR NULLIF(current_setting('app.user_id',true),'')::uuid IS DISTINCT FROM p_actor_user_id THEN
+      RAISE EXCEPTION 'Seller deposit terms acceptance identity context mismatch' USING ERRCODE='42501';
+    END IF;
+    INSERT INTO public.rinovyx_store_deposit_terms_acceptances
+      (acceptance_id,tenant_id,accepted_by_user_id,contract_version,
+       contract_snapshot,contract_sha256,accepted_rate_policy_version,
+       accepted_rate_terms_digest,verified_phone_sha256,otp_event_id,
+       identity_verification_ref,identity_verified_at,phone_verified_at)
+    VALUES
+      (p_acceptance_id,p_tenant_id,p_actor_user_id,p_contract_version,
+       p_contract_snapshot,p_contract_sha256,p_policy_version,p_policy_digest,
+       p_phone_fingerprint,p_otp_event_id,p_identity_verification_ref,
+       p_identity_verified_at,p_phone_verified_at);
+    RETURN p_acceptance_id;
+  END;
+  $function$;
+
+  GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+  ALTER FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz)
+    OWNER TO infinyx_platform_finance_executor;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+  REVOKE ALL ON FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz) TO infinyx_app;
 `);
 
 exports.down = () => {
