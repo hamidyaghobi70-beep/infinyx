@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const migration = readFileSync(new URL("../../migrations/170_rinovyx_order_backed_reviews.cjs", import.meta.url), "utf8");
+const eligibilityMigration = readFileSync(new URL("../../migrations/171_rinovyx_public_order_review_eligibility.cjs", import.meta.url), "utf8");
 
 describe("RINOVYX order-backed review migration", () => {
   it("enforces one immutable four-dimension review per storefront order", () => {
@@ -50,6 +51,22 @@ describe("RINOVYX order-backed review migration", () => {
     expect(migration).toContain("platform_moderate_order_review");
     expect(migration).toContain("'privileged.action', 'succeeded'");
     expect(migration).toContain("'authorization.denied', 'denied'");
+  });
+
+  it("restores the review form only when the recovered order token remains eligible", () => {
+    expect(eligibilityMigration).toContain("rinovyx_get_public_order_review_eligibility");
+    expect(eligibilityMigration).toContain("confirmation.expires_at > clock_timestamp()");
+    expect(eligibilityMigration).toContain("confirmation.confirmed_at IS NOT NULL");
+    expect(eligibilityMigration).toContain("workflow.state = 'buyer_confirmed'");
+    expect(eligibilityMigration).toContain("orders.buyer_received_at IS NOT NULL");
+    expect(eligibilityMigration).toContain("NOT EXISTS (");
+    expect(eligibilityMigration).toContain("public.rinovyx_order_reviews review");
+    expect(eligibilityMigration).toContain("state IN ('open','responded')");
+    expect(eligibilityMigration).toContain("event_type = 'refund_initiated'");
+    expect(eligibilityMigration).toContain("OWNER TO infinyx_rinovyx_review_executor");
+    expect(eligibilityMigration).toContain("TO infinyx_app");
+    expect(eligibilityMigration).toContain("FROM PUBLIC");
+    expect(eligibilityMigration).toContain("Migration 171 is forward-only");
   });
 
   it("preserves append-only evidence and refuses destructive rollback", () => {
