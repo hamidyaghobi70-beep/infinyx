@@ -29,6 +29,15 @@
     toys_children:"کودک، اسباب‌بازی و سرگرمی",
     books_stationery:"کتاب، نوشت‌افزار و لوازم تحریر"
   };
+  try{
+    if(typeof URLSearchParams==="function"&&window.location&&typeof window.location.search==="string"){
+      var initialParams=new URLSearchParams(window.location.search);
+      var initialQuery=initialParams.get("q");
+      var initialCategory=initialParams.get("category");
+      if(initialQuery&&initialQuery.length<=120&&!/[\\u0000-\\u001f\\u007f-\\u009f]/.test(initialQuery))input.value=initialQuery;
+      if(initialCategory&&Object.prototype.hasOwnProperty.call(categoryLabels,initialCategory))selectedCategory=initialCategory;
+    }
+  }catch(_){}
   function storefrontOrigin(slug){
     if(!marketplaceBaseDomain||typeof slug!=="string"||!/^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/.test(slug))return null;
     return "https://"+slug+"."+marketplaceBaseDomain;
