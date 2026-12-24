@@ -27,6 +27,7 @@ export function createPlatformReviewModerationRouter(pool: Pool): Router {
       }
       limit = Number(rawLimit);
     }
+    const correlationId = randomUUID();
     void (async () => {
       const client = await pool.connect();
       let open = false;
@@ -36,13 +37,19 @@ export function createPlatformReviewModerationRouter(pool: Pool): Router {
         await client.query("SELECT set_config('app.user_id',$1,true)", [principal.userId]);
         const permission = await authorizePlatformPermission(client, principal, "platform.customer.review.moderate");
         if (!permission.allowed) {
-          await client.query("ROLLBACK"); open = false;
+          const reason = permission.reason === "staff_inactive" ? "account_inactive"
+            : permission.reason === "permission_missing" ? "permission_missing" : "policy_rejected";
+          await client.query(
+            "SELECT public.platform_record_review_authorization_denial($1::uuid,$2::text,$3::uuid)",
+            [principal.userId, reason, correlationId]
+          );
+          await client.query("COMMIT"); open = false;
           res.status(404).json({ error: "platform_resource_not_found" });
           return;
         }
         const result = await client.query(
           "SELECT public.platform_list_order_reviews($1::uuid,$2::integer,$3::uuid) AS result",
-          [principal.userId, limit, randomUUID()]
+          [principal.userId, limit, correlationId]
         );
         await client.query("COMMIT"); open = false;
         res.status(200).json(result.rows[0]?.result ?? { reviews: [] });
@@ -82,7 +89,13 @@ export function createPlatformReviewModerationRouter(pool: Pool): Router {
         await client.query("SELECT set_config('app.user_id',$1,true)", [principal.userId]);
         const permission = await authorizePlatformPermission(client, principal, "platform.customer.review.moderate");
         if (!permission.allowed) {
-          await client.query("ROLLBACK"); open = false;
+          const denialReason = permission.reason === "staff_inactive" ? "account_inactive"
+            : permission.reason === "permission_missing" ? "permission_missing" : "policy_rejected";
+          await client.query(
+            "SELECT public.platform_record_review_authorization_denial($1::uuid,$2::text,$3::uuid)",
+            [principal.userId, denialReason, correlationId]
+          );
+          await client.query("COMMIT"); open = false;
           res.status(404).json({ error: "platform_resource_not_found" });
           return;
         }
