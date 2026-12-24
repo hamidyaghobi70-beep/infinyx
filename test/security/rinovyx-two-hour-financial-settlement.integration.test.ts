@@ -759,12 +759,16 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       attemptNumber: 1,
       status: "pending"
     });
-    async function withBuyerAppContext<T>(work: (client: import("pg").PoolClient) => Promise<T>): Promise<T> {
-      const client = await appPool.connect();
+    async function withFeeCheckoutExecutorContext<T>(
+      actorUserId: string,
+      work: (client: import("pg").PoolClient) => Promise<T>
+    ): Promise<T> {
+      const client = await admin.connect();
       let open = false;
       try {
         await client.query("BEGIN"); open = true;
-        await client.query("SELECT set_config('app.user_id',$1,true)", [buyerId]);
+        await client.query("SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor");
+        await client.query("SELECT set_config('app.user_id',$1,true)", [actorUserId]);
         const result = await work(client);
         await client.query("COMMIT"); open = false;
         return result;
@@ -775,7 +779,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
         client.release();
       }
     }
-    const declarationReplay = await withBuyerAppContext(async client => {
+    const declarationReplay = await withFeeCheckoutExecutorContext(buyerId, async client => {
       const result = await client.query<{ declaration: Record<string, unknown> }>(
         `SELECT public.rinovyx_declare_buyer_fee_cash_remainder(
            $1::uuid,$2::text,$3::text
@@ -798,7 +802,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     );
     expect(heldReservation.rows[0]?.status).toBe("reserved");
 
-    await expect(withBuyerAppContext(async client => {
+    await expect(withFeeCheckoutExecutorContext(buyerId, async client => {
       await client.query(
         "SELECT public.platform_review_buyer_fee_cash_declaration($1::uuid,'verify',$2::text)",
         [declaration.declarationId,"Unauthorized buyer attempt"]
@@ -822,20 +826,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       [financeUserId,financeReviewerUserId,financeCreatorId]
     );
     async function withFinanceContext<T>(work: (client: import("pg").PoolClient) => Promise<T>): Promise<T> {
-      const client = await appPool.connect();
-      let open = false;
-      try {
-        await client.query("BEGIN"); open = true;
-        await client.query("SELECT set_config('app.user_id',$1,true)", [financeUserId]);
-        const result = await work(client);
-        await client.query("COMMIT"); open = false;
-        return result;
-      } catch (error) {
-        if (open) await client.query("ROLLBACK");
-        throw error;
-      } finally {
-        client.release();
-      }
+      return withFeeCheckoutExecutorContext(financeUserId, work);
     }
     const reviewed = await withFinanceContext(async client => {
       const result = await client.query<{ result: Record<string, unknown> }>(
@@ -1031,20 +1022,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       return result.rows[0]!.declaration;
     });
     async function withFinanceReviewerContext<T>(work: (client: import("pg").PoolClient) => Promise<T>): Promise<T> {
-      const client = await appPool.connect();
-      let open = false;
-      try {
-        await client.query("BEGIN"); open = true;
-        await client.query("SELECT set_config('app.user_id',$1,true)", [financeReviewerUserId]);
-        const result = await work(client);
-        await client.query("COMMIT"); open = false;
-        return result;
-      } catch (error) {
-        if (open) await client.query("ROLLBACK");
-        throw error;
-      } finally {
-        client.release();
-      }
+      return withFeeCheckoutExecutorContext(financeReviewerUserId, work);
     }
     const rejected = await withFinanceReviewerContext(async client => {
       const result = await client.query<{ result: Record<string, unknown> }>(
@@ -1054,7 +1032,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       return result.rows[0]!.result;
     });
     expect(rejected).toMatchObject({ kind: "rejected", checkoutState: "created" });
-    const secondAttempt = await withBuyerAppContext(async client => {
+    const secondAttempt = await withFeeCheckoutExecutorContext(buyerId, async client => {
       const result = await client.query<{ declaration: Record<string, unknown> }>(
         `SELECT public.rinovyx_declare_buyer_fee_cash_remainder(
            $1::uuid,$2::text,$3::text
