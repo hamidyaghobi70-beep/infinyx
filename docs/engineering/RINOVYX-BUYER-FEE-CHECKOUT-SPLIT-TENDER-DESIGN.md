@@ -110,3 +110,23 @@ E. Add API/UI, concurrency and failure-injection integration tests; keep mutatio
 F. Independent security/accounting review, exact-head CI and private staging before any activation.
 
 No merge, deployment, production migration, or real-money activation is authorized by this design.
+
+
+## Implementation status — forward-only foundation
+
+Migration 181, `181_rinovyx_buyer_fee_checkout_foundation.cjs`, now creates a separate buyer fee-checkout aggregate and append-only lifecycle event table. The financial split is immutable at creation (`gross fee = internal wallet credit + manual cash remainder`), denominated in IRR with exponent 0, bound to the claimed buyer/order, and protected by forced owner-scoped RLS, unique active-checkout/idempotency constraints, bounded expiry, immutable quote fields and append-only event evidence.
+
+The dedicated fee-checkout executor role is created without table privileges. The application role and existing wallet executor have no direct access to the new aggregate. No reserve, release, capture, cash-declaration, finance-verification or completion API is enabled by Migration 181. This is intentionally a schema foundation only.
+
+The read-only buyer fee quote API now returns a SHA-256 quote fingerprint bound to the authenticated buyer, order, currency/exponent, gross fee, available credit, maximum applicable credit, remaining fee and policy version. This fingerprint detects stale quote snapshots; it is not an authorization token and cannot replace server-side recomputation under database row locks.
+
+### Remaining implementation gates before any mutation
+
+1. Add an atomic checkout creation/reservation lifecycle with buyer/order/quote binding, exact balance recomputation, concurrency safety, expiry and idempotent release.
+2. Implement a separate manual cash-remainder declaration and MFA-gated finance verification path. It must not reuse the legacy full-fee declaration validator or read wallet-only banking evidence.
+3. Post the cash-remainder receipt and wallet redemption without double recognition; the combined recognized revenue must equal the immutable gross fee exactly.
+4. Define and test the legal remedy for a later valid refund after wallet credit has been redeemed, including restoration/reversal of internal credit where required while preserving the original-payment refund right.
+5. Update seller-confirmation eligibility to accept a completed fee checkout without fabricating `deposit_verified`; preserve the legacy full-cash path unchanged.
+6. Add PostgreSQL integration tests for full cash, partial wallet, full wallet, concurrent reservations, rollback, idempotency, exact revenue, legal refunds, RLS and legacy regressions; then complete independent security/accounting review.
+
+Until every gate passes, wallet mutation remains disabled and no operational or production migration is authorized.
