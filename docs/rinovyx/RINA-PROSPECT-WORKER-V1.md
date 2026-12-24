@@ -69,3 +69,41 @@ connectors, the worker creates no candidates and performs no queue write.
 `test/core/rinovyx-rina-prospect-worker.test.ts` covers tenant-scoped queue
 selection, no-source/no-fake-lead behavior, seller failure isolation, malformed
 seller target rejection and safe scheduling bounds.
+
+## Worker persistence boundary (Migration 164)
+
+Migration 164 adds two narrow worker-only database routines:
+
+- `rinovyx_rina_worker_list_targets(limit)` enumerates only sellers with an
+  enabled preference and at least one active, non-archived, in-stock (or
+  untracked-stock) product. It returns bounded seller search context, category
+  and selected discovery modes; it does not return customer/prospect PII.
+- `rinovyx_rina_worker_ingest_prospects(tenant,user,signals)` requires the
+  seller's opt-in to still be enabled at write time, validates the bounded
+  evidence payload, and writes queue rows plus immutable discovery events in
+  one transaction. Duplicate pending evidence is refreshed; reviewed records
+  are not reopened.
+
+Both functions are `SECURITY DEFINER` with fixed `search_path`, forced
+`row_security = off` under their owner, and an explicit `session_user`
+check for the exact dedicated login `rinovyx_rina_worker`. This is a deliberate
+narrow privilege boundary: the worker login is not created by this migration,
+and neither function is granted to PUBLIC or `infinyx_app`. Provisioning that
+login and granting only EXECUTE on these two functions plus the separate
+source-registry functions remains an external infrastructure gate. Do not run
+the migration on a live database or grant privileges until the role ownership,
+function owner, and grants have been independently reviewed.
+
+The adapter in
+`src/persistence/postgres-rinovyx-rina-worker-persistence.ts` verifies
+`current_user` on each transaction, applies statement/lock timeouts, validates
+seller scopes and payload bounds, and exposes the worker's target and queue
+ports. It does not construct an authenticated seller principal. The worker
+module can consume these ports through dependency injection, but remains
+unregistered and inactive until the dedicated database login, reviewed grants,
+approved provider adapters, and staging validation exist.
+
+Automated tests cover login rejection, bounded target mapping, seller-scope
+mismatch, approval-gated ingestion, and the migration's role/consent boundary.
+These are code-level tests; no Neon migration or live worker execution has
+occurred.
