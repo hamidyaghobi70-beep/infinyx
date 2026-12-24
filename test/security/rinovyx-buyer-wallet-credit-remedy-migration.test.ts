@@ -4,6 +4,9 @@ import { describe, expect, it } from "vitest";
 const migration = readFileSync(
   new URL("../../migrations/174_rinovyx_buyer_wallet_credit_remedy.cjs", import.meta.url), "utf8"
 );
+const platformAccountingMigration = readFileSync(
+  new URL("../../migrations/173_rinovyx_platform_wallet_accounting_and_order_claim.cjs", import.meta.url), "utf8"
+);
 
 describe("RINOVYX buyer wallet credit remedy migration", () => {
   it("requires a claimed buyer order, an active case and an exactly verified recognized platform fee", () => {
@@ -28,8 +31,8 @@ describe("RINOVYX buyer wallet credit remedy migration", () => {
   it("posts wallet credit and the central accounting journal atomically", () => {
     expect(migration).toContain("rinovyx_post_platform_wallet_journal");
     expect(migration).toContain("'credit_grant'");
-    expect(migration).toContain("'BUYER_WALLET_CREDIT_LIABILITY'");
-    expect(migration).toContain("'PLATFORM_FEE_REMEDY_EXPENSE'");
+    expect(platformAccountingMigration).toContain("'BUYER_WALLET_CREDIT_LIABILITY'");
+    expect(platformAccountingMigration).toContain("'PLATFORM_FEE_REMEDY_EXPENSE'");
     expect(migration).toContain("journal_batch_id");
     expect(migration).toContain("INSERT INTO public.rinovyx_buyer_wallet_ledger_entries");
     expect(migration).toContain("SET version = version + 1, updated_at = clock_timestamp()");
