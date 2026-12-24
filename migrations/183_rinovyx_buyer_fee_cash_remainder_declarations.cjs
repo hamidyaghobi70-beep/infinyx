@@ -220,11 +220,6 @@ BEGIN
   IF checkout_row.cash_remainder_minor_units=0 THEN
     RETURN jsonb_build_object('kind','not_required');
   END IF;
-  IF checkout_row.state NOT IN ('created','wallet_reserved')
-     OR checkout_row.expires_at<=now_at THEN
-    RETURN jsonb_build_object('kind','not_declarable');
-  END IF;
-
   SELECT declaration_id,status,idempotency_key,amount_minor_units,transfer_reference
     INTO declaration_row
     FROM public.rinovyx_buyer_fee_cash_declarations
@@ -237,6 +232,11 @@ BEGIN
     END IF;
     RETURN jsonb_build_object('kind','existing','declarationId',declaration_row.declaration_id,
       'status',declaration_row.status,'amountMinorUnits',declaration_row.amount_minor_units::text);
+  END IF;
+
+  IF checkout_row.state NOT IN ('created','wallet_reserved')
+     OR checkout_row.expires_at<=now_at THEN
+    RETURN jsonb_build_object('kind','not_declarable');
   END IF;
 
   IF EXISTS (
