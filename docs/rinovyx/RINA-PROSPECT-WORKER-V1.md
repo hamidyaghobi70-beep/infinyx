@@ -47,7 +47,7 @@ registration, implement and test all of the following:
 - A worker-only target query and worker-safe queue persistence adapter are now
   implemented in Migration 164 and
   `src/persistence/postgres-rinovyx-rina-worker-persistence.ts`. They use
-  exact-login RLS policies and SECURITY INVOKER functions; they do not reuse
+  exact-login RLS policies and RLS-checked SECURITY DEFINER functions; they do not reuse
   the seller-authenticated queue adapter or fabricate a user principal.
   They still require the dedicated login, narrow grants and negative RLS tests
   on the actual staging database before activation.
