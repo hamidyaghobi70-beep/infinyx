@@ -70,7 +70,7 @@ export function createRinovyxPublicReviewRouter(pool: Pool, options: RinovyxRevi
         !Number.isInteger(body.sellerCommunication) || (body.sellerCommunication as number) < 1 || (body.sellerCommunication as number) > 5 ||
         !Number.isInteger(body.deliveryExperience) || (body.deliveryExperience as number) < 1 || (body.deliveryExperience as number) > 5 ||
         !(body.reviewText === null || typeof body.reviewText === "string") ||
-        (typeof body.reviewText === "string" && (body.reviewText.length > 2000 || CONTROL.test(body.reviewText))) ||
+        (typeof body.reviewText === "string" && (body.reviewText.trim().length === 0 || body.reviewText.length > 2000 || CONTROL.test(body.reviewText))) ||
         typeof body.idempotencyKey !== "string" || !IDEMPOTENCY.test(body.idempotencyKey)) {
       res.status(400).json({ error: "invalid_order_review" }); return;
     }
@@ -99,7 +99,8 @@ export function createRinovyxPublicReviewRouter(pool: Pool, options: RinovyxRevi
     void pool.query("SELECT public.rinovyx_report_public_order_review($1::bytea,$2::uuid,$3::text,$4::text) AS result",
       [hash, reviewId, body.reasonCode, body.idempotencyKey]
     ).then(result => {
-      if (result.rows[0]?.result?.status === "reported") res.status(201).json({ report: result.rows[0].result });
+      const report = result.rows[0]?.result;
+      if (report?.status === "reported") res.status(report.replayed === true ? 200 : 201).json({ report });
       else res.status(404).json({ error: "review_not_found" });
     }).catch(() => res.status(503).json({ error: "review_report_unavailable" }));
   });
@@ -157,8 +158,12 @@ export function createRinovyxSellerReviewRouter(pool: Pool): Router {
         const rows = await tx.query<{ result: { status?: string; responseId?: string } | null }>("SELECT public.rinovyx_respond_to_order_review($1::text,$2::uuid,$3::text,$4::text) AS result",
           [tenantId, reviewId, body.responseText, body.idempotencyKey]);
         const result = rows[0]?.result;
+        const outcome = result?.status === "responded" || result?.status === "already_responded"
+          ? "succeeded" : "failed";
         await recordSecurityAuditEvent(audit, {
-          type: "privileged.action", outcome: "succeeded", correlationId, actorUserId: principal.userId,
+          type: "privileged.action", outcome,
+          ...(outcome === "failed" ? { reasonCode: "operation_failed" as const } : {}),
+          correlationId, actorUserId: principal.userId,
           tenantId, resourceType: "rinovyx.order_review", resourceId: reviewId
         }, tx);
         return result;
