@@ -107,37 +107,35 @@ RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, public SET row_security = off
 AS $function$
-DECLARE actor uuid; inserted_count integer;
+DECLARE actor uuid; result_kind text;
 BEGIN
   actor := public.rinovyx_buyer_engagement_actor();
   IF requested_product_id IS NULL THEN
     RAISE EXCEPTION 'Product is required' USING ERRCODE = '22023';
   END IF;
-  PERFORM p.product_id FROM public.products p
-  JOIN public.tenants t ON t.id = p.tenant_id
-  WHERE p.product_id = requested_product_id
-    AND t.storefront_status = 'published'
-    AND t.storefront_slug IS NOT NULL
-    AND p.archived_at IS NULL
-    AND p.availability_status = 'active'
-    AND (p.stock_quantity IS NULL OR p.stock_quantity > 0)
-  FOR SHARE OF p,t;
-  IF NOT FOUND THEN
-    RETURN jsonb_build_object('kind','not_available');
-  END IF;
-  INSERT INTO public.rinovyx_buyer_saved_products(buyer_user_id,tenant_id,product_id)
-  SELECT actor,p.tenant_id,p.product_id
-    FROM public.products p
-    JOIN public.tenants t ON t.id = p.tenant_id
-   WHERE p.product_id = requested_product_id
-     AND t.storefront_status = 'published'
-     AND t.storefront_slug IS NOT NULL
-     AND p.archived_at IS NULL
-     AND p.availability_status = 'active'
-     AND (p.stock_quantity IS NULL OR p.stock_quantity > 0)
-  ON CONFLICT (buyer_user_id,product_id) DO NOTHING;
-  GET DIAGNOSTICS inserted_count = ROW_COUNT;
-  RETURN jsonb_build_object('kind',CASE WHEN inserted_count = 1 THEN 'saved' ELSE 'already_saved' END);
+  WITH eligible AS MATERIALIZED (
+    SELECT p.tenant_id,p.product_id
+      FROM public.products p
+      JOIN public.tenants t ON t.id = p.tenant_id
+     WHERE p.product_id = requested_product_id
+       AND t.storefront_status = 'published'
+       AND t.storefront_slug IS NOT NULL
+       AND p.archived_at IS NULL
+       AND p.availability_status = 'active'
+       AND (p.stock_quantity IS NULL OR p.stock_quantity > 0)
+  ),
+  inserted AS (
+    INSERT INTO public.rinovyx_buyer_saved_products(buyer_user_id,tenant_id,product_id)
+    SELECT actor,eligible.tenant_id,eligible.product_id FROM eligible
+    ON CONFLICT (buyer_user_id,product_id) DO NOTHING
+    RETURNING 1
+  )
+  SELECT CASE
+    WHEN NOT EXISTS (SELECT 1 FROM eligible) THEN 'not_available'
+    WHEN EXISTS (SELECT 1 FROM inserted) THEN 'saved'
+    ELSE 'already_saved'
+  END INTO result_kind;
+  RETURN jsonb_build_object('kind',result_kind);
 END;
 $function$;
 ALTER FUNCTION public.rinovyx_save_buyer_product(uuid) OWNER TO infinyx_rinovyx_buyer_engagement_executor;
@@ -170,24 +168,29 @@ RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, public SET row_security = off
 AS $function$
-DECLARE actor uuid; seller_tenant_id text; inserted_count integer;
+DECLARE actor uuid; result_kind text;
 BEGIN
   actor := public.rinovyx_buyer_engagement_actor();
   IF requested_storefront_slug IS NULL OR requested_storefront_slug !~ '^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$' THEN
     RAISE EXCEPTION 'Invalid public storefront slug' USING ERRCODE = '22023';
   END IF;
-  SELECT id INTO seller_tenant_id FROM public.tenants
-   WHERE storefront_slug = requested_storefront_slug
-     AND storefront_status = 'published'
-   FOR SHARE;
-  IF NOT FOUND THEN
-    RETURN jsonb_build_object('kind','not_available');
-  END IF;
-  INSERT INTO public.rinovyx_buyer_saved_sellers(buyer_user_id,tenant_id)
-  VALUES (actor,seller_tenant_id)
-  ON CONFLICT (buyer_user_id,tenant_id) DO NOTHING;
-  GET DIAGNOSTICS inserted_count = ROW_COUNT;
-  RETURN jsonb_build_object('kind',CASE WHEN inserted_count = 1 THEN 'saved' ELSE 'already_saved' END);
+  WITH eligible AS MATERIALIZED (
+    SELECT id FROM public.tenants
+     WHERE storefront_slug = requested_storefront_slug
+       AND storefront_status = 'published'
+  ),
+  inserted AS (
+    INSERT INTO public.rinovyx_buyer_saved_sellers(buyer_user_id,tenant_id)
+    SELECT actor,eligible.id FROM eligible
+    ON CONFLICT (buyer_user_id,tenant_id) DO NOTHING
+    RETURNING 1
+  )
+  SELECT CASE
+    WHEN NOT EXISTS (SELECT 1 FROM eligible) THEN 'not_available'
+    WHEN EXISTS (SELECT 1 FROM inserted) THEN 'saved'
+    ELSE 'already_saved'
+  END INTO result_kind;
+  RETURN jsonb_build_object('kind',result_kind);
 END;
 $function$;
 ALTER FUNCTION public.rinovyx_save_buyer_seller(text) OWNER TO infinyx_rinovyx_buyer_engagement_executor;
