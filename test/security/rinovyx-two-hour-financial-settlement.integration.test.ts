@@ -759,7 +759,23 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
       attemptNumber: 1,
       status: "pending"
     });
-    const declarationReplay = await withBuyerContext(async client => {
+    async function withBuyerAppContext<T>(work: (client: import("pg").PoolClient) => Promise<T>): Promise<T> {
+      const client = await appPool.connect();
+      let open = false;
+      try {
+        await client.query("BEGIN"); open = true;
+        await client.query("SELECT set_config('app.user_id',$1,true)", [buyerId]);
+        const result = await work(client);
+        await client.query("COMMIT"); open = false;
+        return result;
+      } catch (error) {
+        if (open) await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
+    const declarationReplay = await withBuyerAppContext(async client => {
       const result = await client.query<{ declaration: Record<string, unknown> }>(
         `SELECT public.rinovyx_declare_buyer_fee_cash_remainder(
            $1::uuid,$2::text,$3::text,$4::bytea,$5::text
@@ -774,7 +790,7 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     const financeUserId = randomUUID();
     await admin.query("INSERT INTO public.users(id) VALUES ($1::uuid)", [financeUserId]);
     async function withFinanceContext<T>(work: (client: import("pg").PoolClient) => Promise<T>): Promise<T> {
-      const client = await admin.connect();
+      const client = await appPool.connect();
       let open = false;
       try {
         await client.query("BEGIN"); open = true;
@@ -835,17 +851,24 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
 
     const applicationPrivileges = await admin.query<{
       app_can_create: boolean; app_can_read_checkout: boolean;
-      executor_can_create: boolean; worker_can_expire: boolean;
+      app_can_declare_cash: boolean; app_can_review_cash: boolean;
+      app_can_read_cash_table: boolean; executor_can_create: boolean; worker_can_expire: boolean;
     }>(
       `SELECT
          has_function_privilege('infinyx_app','public.rinovyx_create_buyer_fee_checkout(uuid,bigint,bytea,text)','EXECUTE') AS app_can_create,
          has_table_privilege('infinyx_app','public.rinovyx_buyer_fee_checkouts','SELECT') AS app_can_read_checkout,
+         has_function_privilege('infinyx_app','public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text,bytea,text)','EXECUTE') AS app_can_declare_cash,
+         has_function_privilege('infinyx_app','public.platform_review_buyer_fee_cash_declaration(uuid,text,text)','EXECUTE') AS app_can_review_cash,
+         has_table_privilege('infinyx_app','public.rinovyx_buyer_fee_cash_declarations','SELECT') AS app_can_read_cash_table,
          has_function_privilege('infinyx_rinovyx_fee_checkout_executor','public.rinovyx_create_buyer_fee_checkout(uuid,bigint,bytea,text)','EXECUTE') AS executor_can_create,
          has_function_privilege('rinovyx_financial_worker','public.rinovyx_expire_buyer_fee_checkouts(integer)','EXECUTE') AS worker_can_expire`
     );
     expect(applicationPrivileges.rows).toEqual([{
       app_can_create: false,
       app_can_read_checkout: false,
+      app_can_declare_cash: true,
+      app_can_review_cash: true,
+      app_can_read_cash_table: false,
       executor_can_create: true,
       worker_can_expire: true
     }]);
