@@ -49,18 +49,21 @@ export function createRinovyxWalletReservationExpiryWorkerModule(
         const result = await pool.query<{
           reservations_processed: number;
           checkouts_expired: number;
+          stale_cash_checkouts_flagged: number;
         }>(
           `SELECT
              public.rinovyx_release_expired_buyer_wallet_reservations($1::integer) AS reservations_processed,
-             public.rinovyx_expire_buyer_fee_checkouts($1::integer) AS checkouts_expired`,
+             public.rinovyx_expire_buyer_fee_checkouts($1::integer) AS checkouts_expired,
+             public.rinovyx_flag_stale_buyer_fee_cash_checkouts($1::integer) AS stale_cash_checkouts_flagged`,
           [batchSize]
         );
         const reservationsProcessed = result.rows[0]?.reservations_processed ?? 0;
         const checkoutsExpired = result.rows[0]?.checkouts_expired ?? 0;
-        if (reservationsProcessed > 0 || checkoutsExpired > 0) {
+        const staleCashCheckoutsFlagged = result.rows[0]?.stale_cash_checkouts_flagged ?? 0;
+        if (reservationsProcessed > 0 || checkoutsExpired > 0 || staleCashCheckoutsFlagged > 0) {
           logger.info(
-            { reservationsProcessed, checkoutsExpired },
-            "RINOVYX expired buyer wallet reservations and fee checkouts processed"
+            { reservationsProcessed, checkoutsExpired, staleCashCheckoutsFlagged },
+            "RINOVYX buyer wallet expiry and fee cash reconciliation batch processed"
           );
         }
       } catch (error) {
@@ -83,6 +86,8 @@ export function createRinovyxWalletReservationExpiryWorkerModule(
         can_execute: boolean;
         fee_checkout_function_available: boolean;
         can_expire_fee_checkouts: boolean;
+        cash_timeout_function_available: boolean;
+        can_flag_stale_cash_checkouts: boolean;
         worker_member: boolean;
         is_login: boolean;
         is_superuser: boolean;
@@ -94,6 +99,8 @@ export function createRinovyxWalletReservationExpiryWorkerModule(
            has_function_privilege(current_user,'public.rinovyx_release_expired_buyer_wallet_reservations(integer)','EXECUTE') AS can_execute,
            to_regprocedure('public.rinovyx_expire_buyer_fee_checkouts(integer)') IS NOT NULL AS fee_checkout_function_available,
            has_function_privilege(current_user,'public.rinovyx_expire_buyer_fee_checkouts(integer)','EXECUTE') AS can_expire_fee_checkouts,
+           to_regprocedure('public.rinovyx_flag_stale_buyer_fee_cash_checkouts(integer)') IS NOT NULL AS cash_timeout_function_available,
+           has_function_privilege(current_user,'public.rinovyx_flag_stale_buyer_fee_cash_checkouts(integer)','EXECUTE') AS can_flag_stale_cash_checkouts,
            pg_has_role(current_user,'rinovyx_financial_worker','MEMBER') AS worker_member,
            role.rolcanlogin AS is_login,
            role.rolsuper AS is_superuser,
@@ -105,6 +112,7 @@ export function createRinovyxWalletReservationExpiryWorkerModule(
       const readiness = result.rows[0];
       if (!readiness || readiness.function_available !== true || readiness.can_execute !== true ||
           readiness.fee_checkout_function_available !== true || readiness.can_expire_fee_checkouts !== true ||
+          readiness.cash_timeout_function_available !== true || readiness.can_flag_stale_cash_checkouts !== true ||
           readiness.worker_member !== true || readiness.is_login !== true ||
           readiness.is_superuser !== false || readiness.bypass_rls !== false ||
           readiness.is_app_role !== false) {
