@@ -555,6 +555,19 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
       expect(sellerInbox.rows[0]?.result.reviews).toHaveLength(1);
       expect(sellerInbox.rows[0]?.result.reviews[0]?.reviewId).toBe(submitted.rows[0]!.result.reviewId);
 
+      const foreignTenantId = `foreign-tenant:${randomUUID()}`;
+      await sellerClient.query("SELECT set_config('app.tenant_id',$1,true)", [foreignTenantId]);
+      await expect(
+        sellerClient.query("SELECT public.rinovyx_list_seller_order_reviews($1::text,100)", [tenantId])
+      ).rejects.toMatchObject({ code: "42501" });
+      await expect(
+        sellerClient.query(
+          "SELECT public.rinovyx_respond_to_order_review($1::text,$2::uuid,$3::text,$4::text)",
+          [tenantId, submitted.rows[0]!.result.reviewId, "پاسخ خارج از محدوده tenant", `foreign-response:${randomUUID()}`]
+        )
+      ).rejects.toMatchObject({ code: "42501" });
+      await sellerClient.query("SELECT set_config('app.tenant_id',$1,true)", [tenantId]);
+
       const responseKey = `seller-review-response:${randomUUID()}`;
       const response = await sellerClient.query<{ result: { status: string } }>(
         "SELECT public.rinovyx_respond_to_order_review($1::text,$2::uuid,$3::text,$4::text) AS result",
@@ -599,6 +612,19 @@ postgresDescribe("RINOVYX buyer objection versus deadline-worker PostgreSQL race
       [reportOrder.tokenHash, submitted.rows[0]!.result.reviewId, reportKey]
     );
     expect(reportReplay.rows[0]?.result).toEqual({ status: "reported", replayed: true });
+
+    const foreignReportOrder = await createExpiredDispatchedOrder(false);
+    await admin.query(
+      `UPDATE public.rinovyx_public_order_receipt_confirmations
+          SET confirmed_at = clock_timestamp()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [foreignReportOrder.tenantId, foreignReportOrder.orderId]
+    );
+    const crossTenantReport = await admin.query<{ result: { status: string } }>(
+      "SELECT public.rinovyx_report_public_order_review($1::bytea,$2::uuid,'spam',$3::text) AS result",
+      [foreignReportOrder.tokenHash, submitted.rows[0]!.result.reviewId, `foreign-report:${randomUUID()}`]
+    );
+    expect(crossTenantReport.rows[0]?.result).toEqual({ status: "not_found" });
 
     await admin.query(
       `UPDATE public.orders SET buyer_received_at = clock_timestamp()
