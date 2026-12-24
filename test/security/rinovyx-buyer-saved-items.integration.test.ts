@@ -139,6 +139,7 @@ postgresDescribe("RINOVYX buyer saved-item PostgreSQL isolation", () => {
     } finally {
       await admin.query("DELETE FROM public.rinovyx_buyer_saved_products WHERE buyer_user_id = ANY($1::uuid[])", [[buyerA, buyerB]]);
       await admin.query("DELETE FROM public.rinovyx_buyer_saved_sellers WHERE buyer_user_id = ANY($1::uuid[])", [[buyerA, buyerB]]);
+      await admin.query("DELETE FROM public.rinovyx_agentic_engine_quota_policies WHERE tenant_id=$1", [tenantId]);
       await admin.query("DELETE FROM public.products WHERE tenant_id=$1 AND product_id=$2::uuid", [tenantId, productId]);
       await admin.query("DELETE FROM public.tenants WHERE id=$1", [tenantId]);
       await admin.query("DELETE FROM public.users WHERE id = ANY($1::uuid[])", [[buyerA, buyerB]]);
