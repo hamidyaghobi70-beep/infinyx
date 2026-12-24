@@ -23,6 +23,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain('api("/seller/deposit-terms"+query)');
     expect(page.text).toContain('api("/seller/deposit-terms/accept?tenantId="');
     expect(page.text).toContain("verifiedPhoneOtpPhone");
+    expect(page.text).toContain("sellerDepositTerms=null");
+    expect(page.text).toContain("activePhoneOtpEventId=null");
     expect(page.text).toContain("seller_deposit_contract_not_published");
     expect(page.text).toContain("پذیرش قرارداد تا ثبت احراز هویت مستقل فروشنده فعال نمی‌شود.");
   });
