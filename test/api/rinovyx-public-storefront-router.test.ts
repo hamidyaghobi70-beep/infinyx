@@ -60,6 +60,8 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("/api/public/storefront/orders/reviews/");
     expect(response.text).toContain("setReviewReportToken");
     expect(response.text).toContain('result.data.status==="buyer_confirmed"||result.data.status==="already_confirmed"');
+    expect(response.text).toContain("Re-read authoritative token-scoped eligibility, including any open case/refund.");
+    expect(response.text).toContain("loadPublicOrderStatus();");
     expect(response.text).toContain("result.data.reviewEligible===true");
     expect(response.text).toContain("buyerReviewPanel.hidden=!reviewEligible");
     expect(response.text).toContain("window.setReviewReportToken(reviewEligible?requestedToken:null)");
