@@ -314,7 +314,6 @@ postgresDescribe("RINOVYX platform buyer wallet accounting", () => {
     expect(privileges.rows).toHaveLength(1);
     expect(privileges.rows[0]).toMatchObject({
       app_can_quote: true,
-      quote_is_security_definer: true
       app_can_read_wallet: false,
       app_can_read_order_claims: false,
       quote_is_security_definer: true
