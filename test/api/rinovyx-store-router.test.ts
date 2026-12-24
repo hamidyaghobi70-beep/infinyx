@@ -1018,9 +1018,7 @@ describe("RINOVYX Store API boundary", () => {
 
   it("normalizes valid PNG bytes before requiring an attested private object store", async () => {
     const previousStorage = process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
-    const previousPipeline = process.env.RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED;
     delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
-    process.env.RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED = "true";
     try {
       const app = await authenticatedApp();
       const response = await request(app)
@@ -1033,8 +1031,6 @@ describe("RINOVYX Store API boundary", () => {
     } finally {
       if (previousStorage === undefined) delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
       else process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = previousStorage;
-      if (previousPipeline === undefined) delete process.env.RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED;
-      else process.env.RINOVYX_PRODUCT_IMAGE_SECURITY_PIPELINE_CONFIRMED = previousPipeline;
     }
   });
 
