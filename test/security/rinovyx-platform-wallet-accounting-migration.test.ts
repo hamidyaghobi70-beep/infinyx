@@ -35,6 +35,10 @@ describe("RINOVYX platform wallet accounting and buyer order claim migration", (
     expect(migration).toContain("line_count <> 2");
     expect(migration).toContain("debit_total <> credit_total");
     expect(migration).toContain("AFTER INSERT ON public.rinovyx_platform_wallet_journal_lines");
+    expect(migration).toContain("validate_rinovyx_platform_wallet_journal_ledger_link");
+    expect(migration).toContain("Every platform wallet journal batch must have exactly one matching immutable wallet ledger entry");
+    expect(migration).toContain("AFTER INSERT ON public.rinovyx_platform_wallet_journal_batches");
+    expect(migration).toContain("AFTER INSERT ON public.rinovyx_buyer_wallet_ledger_entries");
   });
 
   it("keeps journal posting internal and idempotent", () => {
