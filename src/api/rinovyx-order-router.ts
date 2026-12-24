@@ -608,6 +608,7 @@ export function createRinovyxOrderRouter(
           if (!orderStateTransitionCapability) return "core_unavailable" as const;
           let stateTransitioned = false;
           if (action === "confirm") {
+            let completedFeeCheckoutId: string | null = null;
             let sellerReceivingDetailsSnapshot: {
               receiving_method: "cash_on_handoff" | "card_to_card" | "iban_transfer";
               account_holder_name_ciphertext: string | null;
@@ -629,36 +630,48 @@ export function createRinovyxOrderRouter(
             const order = locked[0];
             if (!order || order.status !== "draft") return "not_transitionable" as const;
             if (order.order_origin === "storefront") {
-              const depositSnapshot = await tx.query<{ snapshot_id: string }>(
-                `SELECT snapshot_id::text AS snapshot_id
-                   FROM rinovyx_deposit_order_snapshots
-                  WHERE tenant_id = $1 AND order_id = $2::uuid`,
+              const completedFeeCheckout = await tx.query<{ checkout_id: string }>(
+                `SELECT checkout_id::text AS checkout_id
+                   FROM public.rinovyx_buyer_fee_checkouts
+                  WHERE tenant_id = $1 AND order_id = $2::uuid
+                    AND state = 'completed' AND completed_at IS NOT NULL
+                  ORDER BY completed_at DESC, checkout_id DESC
+                  LIMIT 1`,
                 [tenantId, orderId]
               );
-              if (depositSnapshot[0]) {
-                const sellerRejection = await tx.query<{ event_id: string }>(
-                  `SELECT event_id::text AS event_id
-                     FROM rinovyx_deposit_ledger_events
-                    WHERE tenant_id = $1 AND order_id = $2::uuid
-                      AND event_type = 'seller_rejected'
-                    LIMIT 1`,
+              completedFeeCheckoutId = completedFeeCheckout[0]?.checkout_id ?? null;
+              if (!completedFeeCheckoutId) {
+                const depositSnapshot = await tx.query<{ snapshot_id: string }>(
+                  `SELECT snapshot_id::text AS snapshot_id
+                     FROM rinovyx_deposit_order_snapshots
+                    WHERE tenant_id = $1 AND order_id = $2::uuid`,
                   [tenantId, orderId]
                 );
-                if (sellerRejection[0]) return "deposit_payment_not_verified" as const;
-                const latestDepositEvent = await tx.query<{ event_type: string }>(
-                  `SELECT event_type
-                     FROM rinovyx_deposit_ledger_events
-                    WHERE tenant_id = $1 AND order_id = $2::uuid
-                      AND event_type IN (
-                        'payment_reported', 'deposit_verified', 'reconciliation_exception',
-                        'refund_initiated', 'refund_completed'
-                      )
-                    ORDER BY created_at DESC, event_id DESC
-                    LIMIT 1`,
-                  [tenantId, orderId]
-                );
-                if (latestDepositEvent[0]?.event_type !== "deposit_verified") {
-                  return "deposit_payment_not_verified" as const;
+                if (depositSnapshot[0]) {
+                  const sellerRejection = await tx.query<{ event_id: string }>(
+                    `SELECT event_id::text AS event_id
+                       FROM rinovyx_deposit_ledger_events
+                      WHERE tenant_id = $1 AND order_id = $2::uuid
+                        AND event_type = 'seller_rejected'
+                      LIMIT 1`,
+                    [tenantId, orderId]
+                  );
+                  if (sellerRejection[0]) return "deposit_payment_not_verified" as const;
+                  const latestDepositEvent = await tx.query<{ event_type: string }>(
+                    `SELECT event_type
+                       FROM rinovyx_deposit_ledger_events
+                      WHERE tenant_id = $1 AND order_id = $2::uuid
+                        AND event_type IN (
+                          'payment_reported', 'deposit_verified', 'reconciliation_exception',
+                          'refund_initiated', 'refund_completed'
+                        )
+                      ORDER BY created_at DESC, event_id DESC
+                      LIMIT 1`,
+                    [tenantId, orderId]
+                  );
+                  if (latestDepositEvent[0]?.event_type !== "deposit_verified") {
+                    return "deposit_payment_not_verified" as const;
+                  }
                 }
               }
               const receivingDetails = await tx.query<{
@@ -757,8 +770,33 @@ export function createRinovyxOrderRouter(
             const confirmation = await orderStateTransitionCapability.transitionOrder(tx, principal, orderId, "confirm");
             if (confirmation !== "updated") throw new TenantPersistenceError();
             stateTransitioned = true;
+            if (completedFeeCheckoutId) {
+              const sellerAcceptance = await tx.query<{ result: { kind?: string } | null }>(
+                "SELECT public.rinovyx_record_seller_fee_checkout_acceptance($1::uuid) AS result",
+                [orderId]
+              );
+              const acceptanceKind = sellerAcceptance[0]?.result?.kind;
+              if (acceptanceKind !== "accepted" && acceptanceKind !== "already_accepted") {
+                throw new TenantPersistenceError();
+              }
+            }
           }
           if (action === "cancel") {
+            const feeCheckout = await tx.query<{ state: string }>(
+              `SELECT state
+                 FROM public.rinovyx_buyer_fee_checkouts
+                WHERE tenant_id = $1 AND order_id = $2::uuid
+                  AND state IN ('created','wallet_reserved','cash_fee_declared',
+                                'cash_fee_verified','wallet_captured','completed','exception')
+                ORDER BY created_at DESC, checkout_id DESC
+                LIMIT 1
+                FOR UPDATE`,
+              [tenantId, orderId]
+            );
+            if (feeCheckout[0]?.state === "completed" || feeCheckout[0]?.state === "wallet_captured") {
+              return "fee_checkout_refund_required" as const;
+            }
+            if (feeCheckout[0]) return "fee_checkout_financial_review_required" as const;
             if (!orderInventoryCapability) return "inventory_core_unavailable" as const;
             const release = await orderInventoryCapability.releaseOrderInventory(tx, principal, orderId);
             if (release === "not_found") return "not_found" as const;
@@ -788,6 +826,8 @@ export function createRinovyxOrderRouter(
         else if (result === "insufficient_stock") response.status(409).json({ error: "insufficient_stock" });
         else if (result === "financial_scope_ack_required") response.status(409).json({ error: "financial_scope_ack_required" });
         else if (result === "deposit_payment_not_verified") response.status(409).json({ error: "deposit_payment_not_verified" });
+        else if (result === "fee_checkout_refund_required") response.status(409).json({ error: "fee_checkout_refund_required" });
+        else if (result === "fee_checkout_financial_review_required") response.status(409).json({ error: "fee_checkout_financial_review_required" });
         else if (result === "seller_receiving_details_required") response.status(409).json({ error: "seller_receiving_details_required" });
         else if (result === "not_transitionable") response.status(409).json({ error: "order_transition_not_allowed" });
         else if (result === "core_unavailable") response.status(503).json({ error: "order_core_unavailable" });
