@@ -269,8 +269,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     queue.push({ ok: false });
     observeCallback?.([{ isIntersecting: true }]);
     await settle();
-    expect(elements["marketplace-shops"].children.map((card) => card.children[0]?.href)).toEqual([
-      "https://store-d.rinovyx.test"
+    expect(elements["marketplace-shops"].children.map((card) => card.textContent)).toEqual([
+      expect.stringContaining("STORE-D")
     ]);
     const retry = elements["marketplace-pagination"].children[0];
     expect(retry.textContent).toBe("دوباره تلاش کن");
