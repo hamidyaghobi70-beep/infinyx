@@ -7,6 +7,7 @@ import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-ca
 import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fulfillment-capability.js";
 import { createRinovyxDeliveryDeadlineWorkerModule } from "./core/rinovyx-delivery-deadline-worker.js";
 import { createRinovyxRefundEvidenceCleanupWorkerModule } from "./core/rinovyx-refund-evidence-cleanup-worker.js";
+import { createRinovyxProductImageCleanupWorkerModule } from "./core/rinovyx-product-image-cleanup-worker.js";
 import { createRinovyxWalletReservationExpiryWorkerModule } from "./core/rinovyx-wallet-reservation-expiry-worker.js";
 import { isRinovyxRefundEvidenceStorageConfigured } from "./storage/rinovyx-refund-evidence-storage.js";
 import { createRinovyxOrderInventoryCapability } from "./core/rinovyx-order-inventory-capability.js";
@@ -241,6 +242,9 @@ try {
             createRinovyxWalletReservationExpiryWorkerModule(financialWorkerPool, logger),
             ...(isRinovyxRefundEvidenceStorageConfigured()
               ? [createRinovyxRefundEvidenceCleanupWorkerModule(financialWorkerPool, logger)]
+              : []),
+            ...(process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED === "true"
+              ? [createRinovyxProductImageCleanupWorkerModule(financialWorkerPool, logger)]
               : [])
           ]
         : [])
