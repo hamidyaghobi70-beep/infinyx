@@ -567,22 +567,31 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       table_name: "rinovyx_deposit_ledger_events"
     }]);
 
-    const guard = await admin.query<{ definition: string; security_definer: boolean; config: string[] | null; owner_name: string; runtime_can_execute: boolean; app_can_execute: boolean }>(
+    const guard = await admin.query<{ definition: string; security_definer: boolean; config: string[] | null; owner_name: string; runtime_can_execute: boolean; app_can_execute: boolean; owner_can_login: boolean; owner_bypass_rls: boolean; owner_super: boolean; owner_can_create_schema: boolean }>(
       `SELECT pg_get_functiondef(p.oid) AS definition,
               p.prosecdef AS security_definer,
               p.proconfig AS config,
               pg_get_userbyid(p.proowner) AS owner_name,
+              owner.rolcanlogin AS owner_can_login,
+              owner.rolbypassrls AS owner_bypass_rls,
+              owner.rolsuper AS owner_super,
+              has_schema_privilege(owner.rolname,'public','CREATE') AS owner_can_create_schema,
               CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='rinovyx_runtime')
                 THEN has_function_privilege('rinovyx_runtime',p.oid,'EXECUTE') ELSE false END AS runtime_can_execute,
               has_function_privilege('infinyx_app',p.oid,'EXECUTE') AS app_can_execute
          FROM pg_proc p
          JOIN pg_namespace n ON n.oid = p.pronamespace
+         JOIN pg_roles owner ON owner.oid = p.proowner
         WHERE n.nspname = 'public'
           AND p.proname = 'guard_rinovyx_deposit_refund_event_chronology'`
     );
     expect(guard.rows).toHaveLength(1);
     expect(guard.rows[0]?.security_definer).toBe(true);
     expect(guard.rows[0]?.owner_name).toBe("infinyx_platform_refund_order_executor");
+    expect(guard.rows[0]?.owner_can_login).toBe(false);
+    expect(guard.rows[0]?.owner_bypass_rls).toBe(true);
+    expect(guard.rows[0]?.owner_super).toBe(false);
+    expect(guard.rows[0]?.owner_can_create_schema).toBe(false);
     expect(guard.rows[0]?.runtime_can_execute).toBe(false);
     expect(guard.rows[0]?.app_can_execute).toBe(false);
     expect(guard.rows[0]?.config ?? []).toContain("row_security=off");
