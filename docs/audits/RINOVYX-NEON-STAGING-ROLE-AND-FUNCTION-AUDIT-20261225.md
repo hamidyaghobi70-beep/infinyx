@@ -39,7 +39,7 @@ The current Render inventory has only the static preview; no backend runtime is 
 ### F-02 — Live PUBLIC EXECUTE on platform permission-check function conflicts with migration source
 **Severity: High**
 
-Live ACL for `public.platform_check_permission(uuid,text)` includes PUBLIC EXECUTE. The applied migration `039_platform_staff_authorization` is present in `pgmigrations`, and the current branch source explicitly contains both:
+Live ACL for `public.platform_check_permission(uuid,text)` includes PUBLIC EXECUTE and has no explicit `infinyx_app` grant; the app group can currently execute it only because PUBLIC can. The applied migration `039_platform_staff_authorization` is present in `pgmigrations`, and the current branch source explicitly contains both:
 - `REVOKE ALL ON FUNCTION public.platform_check_permission(uuid, text) FROM PUBLIC;`
 - a grant of EXECUTE to `infinyx_app`.
 
@@ -55,7 +55,7 @@ These SECURITY DEFINER functions have NULL `proacl`, so PostgreSQL default funct
 - `validate_rinovyx_order_item_commission_rate()`
 - `validate_rinovyx_phone_otp_acceptance()`
 
-Catalog inspection confirms all three are attached to their intended table triggers. PostgreSQL does not permit trigger-returning functions to be invoked as ordinary SQL functions, so these ACLs do not make the trigger functions directly callable through a normal SELECT. The remaining concern is least-privilege hygiene and ownership: all three are SECURITY DEFINER and owned by the privileged migration login.
+Catalog inspection confirms all three are attached to their intended table triggers. Their current `proacl` is NULL, so both PUBLIC and the app group inherit default EXECUTE; PostgreSQL does not permit trigger-returning functions to be invoked as ordinary SQL functions, so these ACLs do not make the trigger functions directly callable through a normal SELECT. The remaining concern is least-privilege hygiene and ownership: all three are SECURITY DEFINER and owned by the privileged migration login.
 
 **Correction prepared in the PR, not yet applied to staging:** migration 189 revokes PUBLIC EXECUTE on all three trigger functions and changes `rinovyx_app` default function privileges so future functions do not inherit PUBLIC EXECUTE. Ownership transfer to narrowly scoped, NOLOGIN trigger-owner roles remains a separate hardening task. Prove trigger behavior and role requirements in a temporary rehearsal before staging application.
 
