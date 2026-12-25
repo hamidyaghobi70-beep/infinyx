@@ -114,6 +114,10 @@ exports.up = (pgm) => {
     END;
     $platform_executor_role$;
 
+    -- PostgreSQL 16+ creates the creator's automatic membership with SET FALSE.
+    -- Temporarily enable SET ROLE only for this migration's ownership transfers.
+    GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+
     GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
     GRANT SELECT (id, session_security_generation), UPDATE (session_security_generation)
       ON public.users TO infinyx_platform_finance_executor;
@@ -735,6 +739,10 @@ exports.up = (pgm) => {
 
     ALTER FUNCTION public.revoke_platform_staff_sessions() OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.audit_platform_staff_security_change() OWNER TO infinyx_platform_finance_executor;
+
+    -- The executor owns only the reviewed SECURITY DEFINER functions; the migrator
+    -- must not retain membership or SET ROLE access after ownership is established.
+    REVOKE infinyx_platform_finance_executor FROM CURRENT_USER;
 
     CREATE TRIGGER platform_staff_account_session_revocation
       AFTER UPDATE OF status ON public.platform_staff_accounts
