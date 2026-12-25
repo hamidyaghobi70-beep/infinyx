@@ -504,3 +504,11 @@ A separate read-only query was run after the isolated PostgreSQL rehearsal; no N
 - `rinovyx_migrator` is absent.
 - `rinovyx_app` is a LOGIN role with `CREATEROLE`, `CREATEDB` and `BYPASSRLS`, and is a member of Neon-managed `neon_superuser`. It must not be used as the production/runtime application identity.
 - Staging remains blocked until a dedicated, least-privilege migration/runtime role arrangement and the matching GitHub Actions secret are deliberately configured and independently verified. Do not create or alter Neon roles, rotate credentials or apply migrations as part of this read-only audit.
+
+
+### Neon migration guard hardening — 2026-12-25
+
+- The guarded Neon workflow now requires both the repository variable `RINOVYX_ENABLE_NEON_STAGING_MIGRATIONS=true` and the exact manual confirmation `RUN-RINOVYX-NEON-STAGING-MIGRATIONS`; the push-trigger path also requires its dedicated trigger file and commit marker.
+- Before applying any migration, the workflow provisions `infinyx_app` only if absent, verifies that it is NOLOGIN, non-superuser, non-CREATEROLE, non-CREATEDB, non-BYPASSRLS and has no inherited role memberships, and fails closed rather than altering an existing role.
+- A static security test now covers the manual gate, repository-variable gate, migration-only credential boundary, role provisioning order and fail-closed checks.
+- These are workflow/code/documentation changes only. The Neon workflow was not dispatched, the enable variable was not changed, no Neon role or secret was modified, and no Neon migration was applied.
