@@ -722,6 +722,7 @@ try {
       name: "فروشگاه هنری آزمایشی", businessCity: "تهران", businessDeliveryAddress: "نشانی خصوصی آزمایشی", businessDescription: "محصولات دست‌ساز و خانگی"
     });
     assert.equal(test.apiState.mutationHeaders.length, 7);
+    await openSellerRoom(page, "room-finance");
 
     // Seller direct-payment instructions are editable only by a settings manager;
     // full bank identifiers are sent only on the explicit save and never returned to the UI.
