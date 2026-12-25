@@ -12,6 +12,25 @@ describe("RINOVYX manual refund operator read migration", () => {
     expect(sql).toContain("OWNER TO infinyx_platform_finance_executor");
     expect(sql).toContain("REVOKE ALL ON FUNCTION public.platform_list_manual_refunds");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.platform_list_manual_refunds");
+    expect(sql).toContain("GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
+    expect(sql).toContain("GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor");
+    expect(sql).toContain("SET LOCAL ROLE infinyx_platform_finance_executor");
+    expect(sql).toContain("RESET ROLE");
+    expect(sql).toContain("REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor");
+    expect(sql).toContain("REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER");
+    expect(sql).not.toContain("OWNER TO infinyx_platform_finance_executor");
+
+    const roleAt = sql.indexOf("SET LOCAL ROLE infinyx_platform_finance_executor");
+    const createAt = sql.indexOf("CREATE FUNCTION public.platform_list_manual_refunds(");
+    const grantAt = sql.indexOf("GRANT EXECUTE ON FUNCTION public.platform_get_manual_refund");
+    const resetAt = sql.indexOf("RESET ROLE", grantAt);
+    const schemaRevokeAt = sql.indexOf("REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor", resetAt);
+    const setRevokeAt = sql.indexOf("REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER", schemaRevokeAt);
+    expect(createAt).toBeGreaterThan(roleAt);
+    expect(grantAt).toBeGreaterThan(createAt);
+    expect(resetAt).toBeGreaterThan(grantAt);
+    expect(schemaRevokeAt).toBeGreaterThan(resetAt);
+    expect(setRevokeAt).toBeGreaterThan(schemaRevokeAt);
   });
 
   it("binds each read to the authenticated actor and the dedicated refund permission", () => {
