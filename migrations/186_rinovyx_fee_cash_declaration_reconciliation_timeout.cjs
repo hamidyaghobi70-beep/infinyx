@@ -23,6 +23,9 @@ BEGIN
 END;
 $preflight$;
 
+GRANT infinyx_rinovyx_fee_checkout_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_fee_checkout_executor;
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
 DO $review_function$
 DECLARE
   definition text;
@@ -43,6 +46,7 @@ BEGIN
   EXECUTE definition;
 END;
 $review_function$;
+RESET ROLE;
 
 CREATE FUNCTION public.rinovyx_flag_stale_buyer_fee_cash_checkouts(
   requested_limit integer DEFAULT 100
@@ -118,8 +122,6 @@ BEGIN
 END;
 $function$;
 
-GRANT infinyx_rinovyx_fee_checkout_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
-GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_fee_checkout_executor;
 ALTER FUNCTION public.rinovyx_flag_stale_buyer_fee_cash_checkouts(integer)
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
 SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
