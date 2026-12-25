@@ -49,8 +49,9 @@ describe("RINOVYX deposit order state machine", () => {
       .toThrow(RinovyxInvalidDepositOrderTransitionError);
   });
 
-  it("releases the seller-contact gate only after seller acceptance", () => {
-    expect(canRevealRinovyxSellerContact("confirmed")).toBe(false);
+  it("releases order-scoped contact immediately after verified deposit confirmation", () => {
+    expect(canRevealRinovyxSellerContact("awaiting_deposit_verification")).toBe(false);
+    expect(canRevealRinovyxSellerContact("confirmed")).toBe(true);
     expect(canRevealRinovyxSellerContact("seller_accepted")).toBe(true);
     expect(canRevealRinovyxSellerContact("preparing")).toBe(true);
     expect(canRevealRinovyxSellerContact("cancelled")).toBe(false);
