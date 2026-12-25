@@ -540,7 +540,7 @@ export function createRinovyxStoreRouter(
     tenantId: string,
     productId: string,
     objectKey: string,
-    reason: "upload_verification_failed" | "upload_commit_uncertain"
+    reason: "upload_verification_failed" | "upload_commit_uncertain" | "store_quota_exceeded"
   ): Promise<boolean> => {
     return runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
@@ -1539,7 +1539,7 @@ export function createRinovyxStoreRouter(
           }
           if (saved.outcome === "quota_exceeded") {
             await enqueueProductImageCleanup(
-              principal, tenantId, productId, objectKey, "upload_verification_failed"
+              principal, tenantId, productId, objectKey, "store_quota_exceeded"
             ).catch(() => false);
             response.status(409).json({
               error: "store_image_quota_exceeded",
