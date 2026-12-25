@@ -11,6 +11,8 @@ import { PostgresRateLimitStore } from "../persistence/postgres-rate-limit-store
 export interface AuthenticatedApiAppOptions {
   /** The host owns the pool lifecycle and database credentials. */
   readonly pool: Pool;
+  /** Optional isolated auth/session database pool; defaults to pool. */
+  readonly authPool?: Pool;
   readonly oidc: OidcBffConfiguration;
   readonly sessionEncryptionKey: Buffer;
   readonly transactionEncryptionKey: Buffer;
@@ -46,9 +48,10 @@ export async function createAuthenticatedApiApp(
     throw new TypeError("An authenticated API router is required.");
   }
 
+  const authPool = options.authPool ?? options.pool;
   const rateLimitStore = new PostgresRateLimitStore(options.pool, options.rateLimitHashKey);
   const securityBff = await createSecurityBffMiddleware({
-    pool: options.pool,
+    pool: authPool,
     configuration: options.oidc,
     sessionEncryptionKey: options.sessionEncryptionKey,
     transactionEncryptionKey: options.transactionEncryptionKey,
@@ -56,7 +59,7 @@ export async function createAuthenticatedApiApp(
     ...(options.refreshObserver === undefined ? {} : { refreshObserver: options.refreshObserver })
   });
   const sessions = new PostgresWebSessionStore(
-    options.pool,
+    authPool,
     options.sessionEncryptionKey,
     options.now
   );

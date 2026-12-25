@@ -191,7 +191,7 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Provision least-privilege app and deliberately over-granted runtime fixture
+      - name: Provision restricted application and runtime roles
         run: |
           node --input-type=module <<'NODE'
           import { Pool } from 'pg';
@@ -200,9 +200,7 @@ jobs:
             await admin.query("CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
             await admin.query("CREATE ROLE rinovyx_runtime LOGIN INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION");
             await admin.query("GRANT infinyx_app TO rinovyx_runtime");
-            await admin.query("GRANT USAGE ON SCHEMA public TO rinovyx_runtime");
-            await admin.query("ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO rinovyx_runtime");
-            await admin.query("ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO rinovyx_runtime");
+            // Runtime inherits only explicit application-group grants; no blanket default privileges.
           } finally {
             await admin.end();
           }
@@ -275,26 +273,28 @@ jobs:
             await admin.end();
           }
           NODE
-      - name: Provision isolated least-privilege session test role
+      - name: Configure the actual restricted runtime login for auth integration tests
         run: |
           node --input-type=module <<'NODE'
           import { randomBytes } from 'node:crypto';
           import { appendFileSync } from 'node:fs';
           import { Pool } from 'pg';
-
-          const role = 'infinyx_session_test';
           const password = randomBytes(32).toString('hex');
           const admin = new Pool({ connectionString: process.env.DATABASE_URL });
           try {
-            await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`);
-            await admin.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
-            await admin.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE web_sessions TO ${role}`);
-            await admin.query(`GRANT SELECT ON TABLE user_account_security, user_external_identities, user_external_identity_lifecycle, user_account_session_revocation_outbox, identity_session_revocation_outbox TO ${role}`);
-            await admin.query(`GRANT EXECUTE ON FUNCTION user_session_security_generation_matches(uuid, integer) TO ${role}`);
-            await admin.query(`GRANT EXECUTE ON FUNCTION lock_active_external_identity_lifecycle(uuid, text, text) TO ${role}`);
+            await admin.query(`ALTER ROLE rinovyx_runtime PASSWORD '${password}'`);
             const appUrl = new URL(process.env.DATABASE_URL);
-            appUrl.username = role;
+            appUrl.username = 'rinovyx_runtime';
             appUrl.password = password;
+            const runtime = new Pool({ connectionString: appUrl.toString(), max: 1 });
+            try {
+              const identity = await runtime.query('SELECT current_user AS role_name');
+              if (identity.rows[0]?.role_name !== 'rinovyx_runtime') {
+                throw new Error('Runtime test URL did not authenticate as rinovyx_runtime.');
+              }
+            } finally {
+              await runtime.end();
+            }
             appendFileSync(process.env.GITHUB_ENV, `INFINYX_TEST_DATABASE_URL=${appUrl.toString()}\n`);
           } finally {
             await admin.end();
@@ -348,6 +348,8 @@ jobs:
           const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
           try {
             await pool.query("CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+            await pool.query("CREATE ROLE rinovyx_runtime LOGIN INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION");
+            await pool.query("GRANT infinyx_app TO rinovyx_runtime");
           } finally {
             await pool.end();
           }
@@ -620,8 +622,48 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Provision restricted runtime roles
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+          const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+          try {
+            await pool.query("CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+            await pool.query("CREATE ROLE rinovyx_runtime LOGIN INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION");
+            await pool.query("GRANT infinyx_app TO rinovyx_runtime");
+          } finally {
+            await pool.end();
+          }
+          NODE
       - name: Apply PostgreSQL security migrations
         run: npm run db:migrate:up
+      - name: Configure actual runtime login for Keycloak BFF integration
+        run: |
+          node --input-type=module <<'NODE'
+          import { randomBytes } from 'node:crypto';
+          import { appendFileSync } from 'node:fs';
+          import { Pool } from 'pg';
+          const password = randomBytes(32).toString('hex');
+          const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+          try {
+            await pool.query(`ALTER ROLE rinovyx_runtime PASSWORD '${password}'`);
+            const appUrl = new URL(process.env.DATABASE_URL);
+            appUrl.username = 'rinovyx_runtime';
+            appUrl.password = password;
+            const runtime = new Pool({ connectionString: appUrl.toString(), max: 1 });
+            try {
+              const identity = await runtime.query('SELECT current_user AS role_name');
+              if (identity.rows[0]?.role_name !== 'rinovyx_runtime') {
+                throw new Error('Runtime test URL did not authenticate as rinovyx_runtime.');
+              }
+            } finally {
+              await runtime.end();
+            }
+            appendFileSync(process.env.GITHUB_ENV, `INFINYX_TEST_DATABASE_URL=${appUrl.toString()}\n`);
+          } finally {
+            await pool.end();
+          }
+          NODE
       - name: Run disposable Keycloak, BFF, and PostgreSQL session integration
         run: npm run test:keycloak
 

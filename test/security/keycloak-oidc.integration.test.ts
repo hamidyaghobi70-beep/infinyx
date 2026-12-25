@@ -29,10 +29,11 @@ const environment = {
   publicOrigin: process.env.INFINYX_KEYCLOAK_PUBLIC_ORIGIN,
   username: process.env.INFINYX_KEYCLOAK_USERNAME,
   password: process.env.INFINYX_KEYCLOAK_PASSWORD,
-  databaseUrl: process.env.DATABASE_URL
+  databaseUrl: process.env.DATABASE_URL,
+  runtimeDatabaseUrl: process.env.INFINYX_TEST_DATABASE_URL
 };
 
-const enabled = Object.values(environment).every(value => typeof value === "string" && value.length > 0);
+const enabled = Object.entries(environment).filter(([key]) => key !== "runtimeDatabaseUrl").every(([, value]) => typeof value === "string" && value.length > 0);
 
 function setCookies(response: Response): string[] {
   const headers = response.headers as Headers & { getSetCookie?: () => string[] };
@@ -146,7 +147,10 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       clientSecret: environment.clientSecret!, redirectUri: environment.redirectUri!,
       publicOrigin: environment.publicOrigin!
     };
-    const pool = new Pool({ connectionString: environment.databaseUrl, ssl: false, max: 4 });
+    const pool = new Pool({ connectionString: environment.databaseUrl, ssl: false, max: 6 });
+    const authPool = environment.runtimeDatabaseUrl
+      ? new Pool({ connectionString: environment.runtimeDatabaseUrl, ssl: false, max: 4 })
+      : pool;
     const core = new CoreEngine();
     const orderInventoryCapability = createRinovyxOrderInventoryCapability();
     const orderStateTransitionCapability = createRinovyxOrderStateTransitionCapability();
@@ -181,6 +185,10 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       });
     };
     try {
+      if (authPool !== pool) {
+        const identity = await authPool.query<{ role_name: string }>("SELECT current_user AS role_name");
+        expect(identity.rows[0]?.role_name).toBe("rinovyx_runtime");
+      }
       await core.initialize();
       await core.start();
       coreStarted = true;
@@ -235,6 +243,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       router.post("/protected-write-test", (_request, response) => response.status(204).end());
       const app = await createAuthenticatedApiApp({
         pool,
+        authPool,
         oidc: configuration,
         sessionEncryptionKey,
         transactionEncryptionKey,
@@ -396,9 +405,9 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       const refreshedAccessToken = await getSessionAccessToken(sessionId, {
         configuration,
         client: await discoverOidcClient(configuration),
-        database: pool,
-        sessions: new PostgresWebSessionStore(pool, sessionEncryptionKey),
-        loginTransactions: new PostgresOidcLoginTransactionStore(pool, transactionEncryptionKey)
+        database: authPool,
+        sessions: new PostgresWebSessionStore(authPool, sessionEncryptionKey),
+        loginTransactions: new PostgresOidcLoginTransactionStore(authPool, transactionEncryptionKey)
       });
       expect(typeof refreshedAccessToken).toBe("string");
       expect(refreshedAccessToken).not.toBe(originalBundle.accessToken);
@@ -432,6 +441,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
     } finally {
       if (server?.listening) await new Promise<void>((resolve, reject) => server!.close(error => error ? reject(error) : resolve()));
       if (coreStarted) await core.stop();
+      if (authPool !== pool) await authPool.end();
       await pool.end();
     }
   }, 120_000);

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - integration/rinovyx-v1-staged-finance-20261222
+      - fix/rinovyx-runtime-auth-acl-*
   workflow_dispatch:
 
 permissions:
@@ -85,18 +86,6 @@ jobs:
             await pool.query('GRANT USAGE, CREATE ON SCHEMA public TO rinovyx_migrator WITH GRANT OPTION');
             await pool.query("CREATE ROLE rinovyx_runtime LOGIN INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION");
             await pool.query("GRANT infinyx_app TO rinovyx_runtime");
-            await pool.query("ALTER DEFAULT PRIVILEGES FOR ROLE rinovyx_migrator IN SCHEMA public GRANT ALL ON TABLES TO rinovyx_runtime");
-            await pool.query("ALTER DEFAULT PRIVILEGES FOR ROLE rinovyx_migrator IN SCHEMA public GRANT ALL ON SEQUENCES TO rinovyx_runtime");
-
-            const migratorUrl = new URL(process.env.DATABASE_URL);
-            migratorUrl.username = 'rinovyx_migrator';
-            migratorUrl.password = password;
-            const migratorPool = new Pool({ connectionString: migratorUrl.toString(), max: 1 });
-            try {
-              await migratorPool.query("GRANT USAGE ON SCHEMA public TO rinovyx_runtime");
-            } finally {
-              await migratorPool.end();
-            }
 
             const migrationResult = await pool.query(
               "SELECT rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, rolcanlogin FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_migrator'"
