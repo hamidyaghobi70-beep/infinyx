@@ -7,3 +7,5 @@ Execution request: run the guarded Neon staging migration workflow against the c
 Requested on: 2026-12-25.
 
 Re-trigger after repository Actions variable was enabled by the project owner.
+
+Trigger commit explicitly carries the required workflow marker.
