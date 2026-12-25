@@ -58,6 +58,10 @@ exports.up = pgm => {
       tenant_id, resource_type, resource_id, reason_code, occurred_at)
       ON public.security_audit_events TO infinyx_platform_case_reader;
 
+    GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+    GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+    SET LOCAL ROLE infinyx_platform_finance_executor;
+
     CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial(
       p_actor_user_id uuid,
       p_permission text,
@@ -92,6 +96,10 @@ exports.up = pgm => {
          p_permission, p_reason_code, clock_timestamp());
     END;
     $function$;
+
+    RESET ROLE;
+    REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+    REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
 
     CREATE FUNCTION public.platform_list_customer_cases(
       p_actor_user_id uuid,
