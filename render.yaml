@@ -10,7 +10,7 @@ services:
     region: frankfurt
     plan: free
     branch: integration/rinovyx-v1-staged-finance-20261222
-    autoDeploy: false
+    autoDeployTrigger: off
     buildCommand: npm ci && npm run build
     startCommand: npm start
     healthCheckPath: /health
