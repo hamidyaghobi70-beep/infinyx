@@ -1317,6 +1317,7 @@ try {
     await manager.page.goto(origin);
     await manager.page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
     assert.equal(await manager.page.locator("#followup-list").getByRole("button").count(), 0);
+    await openSellerRoom(manager.page, "room-orders");
     assert.equal(await manager.page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).count(), 1);
     assert.equal(await manager.page.locator("#seller-assistant").count(), 0);
     assert.equal(await manager.page.locator("#rina-chat-send").isDisabled(), false);
