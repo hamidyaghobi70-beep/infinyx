@@ -240,14 +240,21 @@ exports.up = pgm => {
     $function$;
 
     REVOKE ALL ON FUNCTION public.create_rinovyx_platform_purchase_notifications() FROM PUBLIC, infinyx_app;
+    -- PostgreSQL requires the trigger creator to have EXECUTE on its trigger
+    -- function. Grant it only to this migration login for trigger installation.
+    GRANT EXECUTE ON FUNCTION public.create_rinovyx_platform_purchase_notifications() TO CURRENT_USER;
     RESET ROLE;
-    REVOKE SET OPTION FOR infinyx_platform_notification_writer FROM CURRENT_USER;
 
     CREATE TRIGGER rinovyx_platform_purchase_notification_after_verified_deposit
       AFTER INSERT ON public.rinovyx_deposit_ledger_events
       FOR EACH ROW
       WHEN (NEW.event_type = 'deposit_verified')
       EXECUTE FUNCTION public.create_rinovyx_platform_purchase_notifications();
+
+    SET LOCAL ROLE infinyx_platform_notification_writer;
+    REVOKE EXECUTE ON FUNCTION public.create_rinovyx_platform_purchase_notifications() FROM CURRENT_USER;
+    RESET ROLE;
+    REVOKE SET OPTION FOR infinyx_platform_notification_writer FROM CURRENT_USER;
 
     GRANT infinyx_platform_notification_reader TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
     SET LOCAL ROLE infinyx_platform_notification_reader;
