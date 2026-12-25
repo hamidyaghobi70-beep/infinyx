@@ -25,6 +25,20 @@ describe("RINOVYX retired seller remittance database functions migration 158", (
     }
   });
 
+  it("revokes legacy function privileges only while acting as their restricted finance owner", () => {
+    const sql = migrationSql();
+    expect(sql).toContain("grant infinyx_platform_finance_executor to current_user with set true, inherit false");
+    expect(sql).toContain("set local role infinyx_platform_finance_executor");
+    expect(sql).toContain("reset role");
+    expect(sql).toContain("revoke set option for infinyx_platform_finance_executor from current_user");
+    expect(sql.indexOf("set local role infinyx_platform_finance_executor")).toBeLessThan(
+      sql.indexOf("revoke all on function public.platform_list_due_commission_reviews(uuid)")
+    );
+    expect(sql.indexOf("reset role")).toBeGreaterThan(
+      sql.indexOf("revoke all on function public.platform_reject_payment(uuid, uuid, text)")
+    );
+  });
+
   it("revokes application access to legacy seller settlement and receivable tables", () => {
     const sql = migrationSql();
     for (const table of [
