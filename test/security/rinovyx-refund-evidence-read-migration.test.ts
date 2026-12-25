@@ -57,6 +57,24 @@ describe("RINOVYX private refund evidence read migration 138", () => {
     expect(responseSend).toBeGreaterThan(auditCall);
   });
 
+  it("creates both SECURITY DEFINER functions under the restricted finance owner and revokes temporary privileges", () => {
+    const sql = migrationSql();
+    expect(sql).toContain("GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
+    expect(sql).toContain("GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor");
+    expect(sql).toContain("SET LOCAL ROLE infinyx_platform_finance_executor");
+    expect(sql).toContain("RESET ROLE");
+    expect(sql).toContain("REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor");
+    expect(sql).toContain("REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER");
+    expect(sql).not.toContain("OWNER TO infinyx_platform_finance_executor");
+    const roleAt = sql.indexOf("SET LOCAL ROLE infinyx_platform_finance_executor");
+    const firstFunctionAt = sql.indexOf("CREATE FUNCTION public.platform_read_manual_refund_evidence");
+    const secondFunctionAt = sql.indexOf("CREATE FUNCTION public.platform_record_manual_refund_evidence_viewed");
+    const resetAt = sql.indexOf("RESET ROLE", secondFunctionAt);
+    expect(firstFunctionAt).toBeGreaterThan(roleAt);
+    expect(secondFunctionAt).toBeGreaterThan(firstFunctionAt);
+    expect(resetAt).toBeGreaterThan(secondFunctionAt);
+  });
+
   it("grants the application role execute-only access and keeps the migration forward-only", () => {
     const sql = migrationSql();
     expect(sql).toContain("REVOKE ALL ON FUNCTION public.platform_read_manual_refund_evidence");
