@@ -305,8 +305,6 @@ exports.up = pgm => pgm.sql(`
   GRANT infinyx_seller_identity_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
   ALTER FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text)
     OWNER TO infinyx_seller_identity_executor;
-  REVOKE CREATE ON SCHEMA public FROM infinyx_seller_identity_executor;
-  REVOKE SET OPTION FOR infinyx_seller_identity_executor FROM CURRENT_USER;
   CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial(
     p_actor_user_id uuid,
     p_permission text,
@@ -349,6 +347,8 @@ exports.up = pgm => pgm.sql(`
 
   REVOKE ALL ON FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text) TO infinyx_app;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_seller_identity_executor;
+  REVOKE SET OPTION FOR infinyx_seller_identity_executor FROM CURRENT_USER;
   CREATE FUNCTION public.rinovyx_accept_store_deposit_terms(
     p_actor_user_id uuid,
     p_tenant_id text,
@@ -426,10 +426,10 @@ exports.up = pgm => pgm.sql(`
   GRANT infinyx_seller_terms_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
   ALTER FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz)
     OWNER TO infinyx_seller_terms_executor;
-  REVOKE CREATE ON SCHEMA public FROM infinyx_seller_terms_executor;
-  REVOKE SET OPTION FOR infinyx_seller_terms_executor FROM CURRENT_USER;
   REVOKE ALL ON FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz) TO infinyx_app;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_seller_terms_executor;
+  REVOKE SET OPTION FOR infinyx_seller_terms_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {
