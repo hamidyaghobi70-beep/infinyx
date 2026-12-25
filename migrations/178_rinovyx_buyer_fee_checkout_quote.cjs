@@ -32,6 +32,8 @@ GRANT SELECT (tenant_id,order_id,deposit_minor_units,currency_code,currency_mino
 GRANT SELECT (tenant_id,order_id,event_type)
   ON public.rinovyx_deposit_ledger_events TO infinyx_rinovyx_wallet_executor;
 
+GRANT infinyx_rinovyx_wallet_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_wallet_executor;
 SET LOCAL ROLE infinyx_rinovyx_wallet_executor;
 CREATE FUNCTION public.rinovyx_get_buyer_fee_checkout_quote(requested_order_id uuid)
 RETURNS jsonb
@@ -149,8 +151,6 @@ BEGIN
 END;
 $function$;
 
-GRANT infinyx_rinovyx_wallet_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
-GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_wallet_executor;
 ALTER FUNCTION public.rinovyx_get_buyer_fee_checkout_quote(uuid)
   OWNER TO infinyx_rinovyx_wallet_executor;
 REVOKE ALL ON FUNCTION public.rinovyx_get_buyer_fee_checkout_quote(uuid) FROM PUBLIC;
