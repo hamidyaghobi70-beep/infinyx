@@ -39,8 +39,8 @@ describe("RINOVYX deposit refund chronology migration 203", () => {
     expect(sql).toContain("rolbypassrls");
     expect(sql).toContain("rolcanlogin");
     expect(sql).toContain("alter function public.guard_rinovyx_deposit_refund_event_chronology() owner to infinyx_platform_refund_order_executor");
-    expect(sql).toContain("set local role infinyx_platform_refund_order_executor");
-    expect(sql).toContain("reset role");
+    expect(sql.indexOf("revoke all on function public.guard_rinovyx_deposit_refund_event_chronology() from public, infinyx_app"))
+      .toBeLessThan(sql.indexOf("alter function public.guard_rinovyx_deposit_refund_event_chronology() owner to infinyx_platform_refund_order_executor"));
     expect(sql).toContain("grant infinyx_platform_refund_order_executor to current_user with set true, inherit false");
     expect(sql).toContain("grant create on schema public to infinyx_platform_refund_order_executor");
     expect(sql).toContain("revoke create on schema public from infinyx_platform_refund_order_executor");
