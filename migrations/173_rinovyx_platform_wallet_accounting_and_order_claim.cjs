@@ -29,7 +29,7 @@ exports.up = pgm => pgm.sql(`
 
   CREATE ROLE infinyx_rinovyx_order_claim_executor
     NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS;
-  GRANT USAGE ON SCHEMA public TO infinyx_rinovyx_order_claim_executor;
+  GRANT USAGE, CREATE ON SCHEMA public TO infinyx_rinovyx_order_claim_executor;
 
   CREATE TABLE public.rinovyx_buyer_order_account_links (
     link_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -120,8 +120,11 @@ exports.up = pgm => pgm.sql(`
     RETURN jsonb_build_object('kind', 'claimed');
   END;
   $function$;
+  GRANT infinyx_rinovyx_order_claim_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
   ALTER FUNCTION public.rinovyx_claim_public_order_for_buyer(uuid, bytea)
     OWNER TO infinyx_rinovyx_order_claim_executor;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_order_claim_executor;
+  REVOKE SET OPTION FOR infinyx_rinovyx_order_claim_executor FROM CURRENT_USER;
   REVOKE ALL ON FUNCTION public.rinovyx_claim_public_order_for_buyer(uuid, bytea) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.rinovyx_claim_public_order_for_buyer(uuid, bytea) TO infinyx_app;
 
@@ -199,6 +202,8 @@ exports.up = pgm => pgm.sql(`
     RETURN NEW;
   END;
   $function$;
+  GRANT infinyx_rinovyx_wallet_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+  GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_wallet_executor;
   ALTER FUNCTION public.validate_rinovyx_buyer_wallet_journal_link()
     OWNER TO infinyx_rinovyx_wallet_executor;
   CREATE TRIGGER rinovyx_buyer_wallet_ledger_journal_link
@@ -345,6 +350,8 @@ exports.up = pgm => pgm.sql(`
   $function$;
   ALTER FUNCTION public.rinovyx_post_platform_wallet_journal(uuid,text,text,text,bigint,text)
     OWNER TO infinyx_rinovyx_wallet_executor;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
+  REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
 
   REVOKE ALL ON public.rinovyx_platform_wallet_accounts,
     public.rinovyx_platform_wallet_journal_batches,
