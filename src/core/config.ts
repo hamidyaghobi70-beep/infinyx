@@ -3,11 +3,13 @@ import { z } from "zod";
 
 const environmentSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "staging", "production"]).default("development"),
-  RINOVYX_DEPLOYMENT_ENV: z.enum(["local", "private-staging"]).default("local"),
+  RINOVYX_DEPLOYMENT_ENV: z.enum(["local", "private-staging", "free-staging"]).default("local"),
   HOST: z.string().min(1).default("127.0.0.1"),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
-  AUDIT_DB_PATH: z.string().min(1).refine(isAbsolute, "AUDIT_DB_PATH must be an absolute path"),
+  AUDIT_DB_PATH: z.string().min(1).refine(isAbsolute, "AUDIT_DB_PATH must be an absolute path").optional(),
+  RINOVYX_AUDIT_STORAGE: z.enum(["sqlite", "postgres"]).default("sqlite"),
+  RINOVYX_DELIVERY_DEADLINE_WORKER_ENABLED: z.enum(["true", "false"]).default("true").transform(value => value === "true"),
   RINOVYX_AUTHENTICATED_API_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   DATABASE_URL: z.string().min(1).max(4096).optional(),
   RINOVYX_FINANCIAL_WORKER_DATABASE_URL: z.string().min(1).max(4096).optional(),
@@ -123,43 +125,85 @@ const environmentSchema = z.object({
     });
   }
 
-  if (config.RINOVYX_DEPLOYMENT_ENV === "private-staging") {
+  if (config.RINOVYX_AUDIT_STORAGE === "sqlite" && !config.AUDIT_DB_PATH) {
+    context.addIssue({
+      code: "custom",
+      path: ["AUDIT_DB_PATH"],
+      message: "An absolute AUDIT_DB_PATH is required when SQLite Audit storage is selected."
+    });
+  }
+  if (config.RINOVYX_AUDIT_STORAGE === "postgres" && !config.RINOVYX_AUTHENTICATED_API_ENABLED) {
+    context.addIssue({
+      code: "custom",
+      path: ["RINOVYX_AUDIT_STORAGE"],
+      message: "PostgreSQL Audit storage requires the authenticated PostgreSQL runtime."
+    });
+  }
+
+  if (config.RINOVYX_DEPLOYMENT_ENV === "private-staging" ||
+      config.RINOVYX_DEPLOYMENT_ENV === "free-staging") {
+    const isFreeStaging = config.RINOVYX_DEPLOYMENT_ENV === "free-staging";
     if (config.NODE_ENV !== "staging") {
       context.addIssue({
         code: "custom",
         path: ["NODE_ENV"],
-        message: "Private Staging requires NODE_ENV=staging; Production settings remain isolated."
+        message: "Staging deployment modes require NODE_ENV=staging; Production settings remain isolated."
       });
     }
     if (config.HOST !== "0.0.0.0") {
       context.addIssue({
         code: "custom",
         path: ["HOST"],
-        message: "Private Staging must bind to 0.0.0.0 for the platform ingress."
+        message: "Staging deployment modes must bind to 0.0.0.0 for platform ingress."
       });
     }
     if (!config.RINOVYX_AUTHENTICATED_API_ENABLED) {
       context.addIssue({
         code: "custom",
         path: ["RINOVYX_AUTHENTICATED_API_ENABLED"],
-        message: "Private Staging requires the authenticated RINOVYX API."
+        message: "Staging deployment modes require the authenticated RINOVYX API."
       });
     }
-    const auditRelativePath = posix.relative("/data", posix.resolve(config.AUDIT_DB_PATH));
-    if (!auditRelativePath || auditRelativePath === "." ||
-        auditRelativePath.startsWith("..") || isAbsolute(auditRelativePath)) {
-      context.addIssue({
-        code: "custom",
-        path: ["AUDIT_DB_PATH"],
-        message: "Private Staging Audit database must be stored under the persistent /data mount."
-      });
+    if (isFreeStaging) {
+      if (config.RINOVYX_AUDIT_STORAGE !== "postgres") {
+        context.addIssue({
+          code: "custom",
+          path: ["RINOVYX_AUDIT_STORAGE"],
+          message: "Free Staging has no persistent disk and therefore requires PostgreSQL Audit storage."
+        });
+      }
+      if (config.RINOVYX_DELIVERY_DEADLINE_WORKER_ENABLED) {
+        context.addIssue({
+          code: "custom",
+          path: ["RINOVYX_DELIVERY_DEADLINE_WORKER_ENABLED"],
+          message: "In-process deadline workers must remain disabled on a sleep-capable free web service; use a verified scheduled trigger."
+        });
+      }
+    } else {
+      if (config.RINOVYX_AUDIT_STORAGE !== "sqlite" || !config.AUDIT_DB_PATH) {
+        context.addIssue({
+          code: "custom",
+          path: ["RINOVYX_AUDIT_STORAGE"],
+          message: "Private Staging retains its dedicated SQLite Audit database on the persistent /data mount."
+        });
+      } else {
+        const auditRelativePath = posix.relative("/data", posix.resolve(config.AUDIT_DB_PATH));
+        if (!auditRelativePath || auditRelativePath === "." ||
+            auditRelativePath.startsWith("..") || isAbsolute(auditRelativePath)) {
+          context.addIssue({
+            code: "custom",
+            path: ["AUDIT_DB_PATH"],
+            message: "Private Staging Audit database must be stored under the persistent /data mount."
+          });
+        }
+      }
     }
     if (config.DATABASE_SSL === "disable" || !config.DATABASE_SSL_CA ||
         !config.DATABASE_SSL_SERVERNAME) {
       context.addIssue({
         code: "custom",
         path: ["DATABASE_SSL"],
-        message: "Private Staging requires PostgreSQL TLS with an explicit CA and DNS server name."
+        message: "Staging requires PostgreSQL TLS with an explicit CA and DNS server name."
       });
     }
   }
@@ -230,12 +274,12 @@ const environmentSchema = z.object({
       message: "Authenticated RINOVYX runtime activation is restricted to non-production environments."
     });
   }
-  if (config.RINOVYX_DEPLOYMENT_ENV !== "private-staging" &&
+  if (!["private-staging", "free-staging"].includes(config.RINOVYX_DEPLOYMENT_ENV) &&
       !["127.0.0.1", "::1", "localhost"].includes(config.HOST)) {
     context.addIssue({
       code: "custom",
       path: ["HOST"],
-      message: "Private authenticated runtime must bind to loopback unless explicit Private Staging mode is selected."
+      message: "Authenticated runtime must bind to loopback unless an explicit staging deployment mode is selected."
     });
   }
 
