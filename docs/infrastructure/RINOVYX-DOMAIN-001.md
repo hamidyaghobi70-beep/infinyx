@@ -2,7 +2,7 @@
 
 - **Document ID:** `RINOVYX-DOMAIN-001`
 - **Document status:** `REGISTERED — IMPLEMENTATION PENDING`
-- **Record date:** 2026-12-05
+- **Record date:** 2026-12-25
 - **Scope:** Documentation record only. This document does not authorize or perform infrastructure changes.
 
 ## Brand identity
@@ -20,33 +20,37 @@
 |---|---|
 | Domain | `RINOVYX.IR` |
 | Registrar / registry context | IRNIC |
-| Registration status | Active and renewed — Founder-confirmed on 2026-12-25; not independently verified against IRNIC |
-| Registered holder | Founder's brother |
-| Current expiration date | Not supplied; confirm the exact date in IRNIC |
-| Expiration verification | Pending confirmation in the IRNIC control panel |
+| Registration status | Founder-confirmed active and renewed on 2026-12-25; public IRNIC WHOIS recognizes the domain but does not expose a formal status |
+| Registered holder | Founder's brother (Founder-reported; public WHOIS hides holder details) |
+| Current expiration date | Not publicly disclosed in the WHOIS response |
+| Expiration verification | Still requires confirmation in the authenticated IRNIC control panel |
 
-The domain spelling and active/renewed status were confirmed by the Founder on 2026-12-25. The registration, holder details, and exact expiration date have not been independently verified against IRNIC.
+The Founder confirmed the exact spelling `rinovyx.ir` and stated that the domain is active and renewed. On 2026-12-25, a read-only query of the official IRNIC WHOIS service returned the domain and these nameservers:
+- `donovan.ns.cloudflare.com`
+- `venus.ns.cloudflare.com`
+
+The registry response also stated: "The information about this domain is hidden by the domain holder." It did not expose a formal domain status, expiration date, or registrant details. Therefore, the public query confirms that IRNIC has a record for the exact domain and publishes the nameservers above; it does not independently confirm renewal or the expiry date.
 
 ### Ownership and technical responsibility
 
-- The domain's current registered holder is the Founder's brother.
+- The domain's current registered holder is reported by the Founder to be the Founder's brother.
 - Legal/registry registration of the domain is distinct from ownership of the RINOVYX brand and product.
-- The domain must remain registered to its current holder; no registrant transfer or change is authorized by this record.
+- No registrant transfer or change is authorized by this record.
 - Technical administration and infrastructure configuration are to be coordinated with the Founder.
 - This document does not establish or imply a transfer of domain ownership, brand ownership, or account access.
 
 ## Proposed domain structure
 
-The following hostnames are proposals only. They are not configured or verified as active.
+The following hostnames are proposals only, except that the apex domain is confirmed in the IRNIC WHOIS record. Their application routing is not yet verified.
 
-| Hostname | Proposed purpose |
-|---|---|
-| `rinovyx.ir` | Main website |
-| `www.rinovyx.ir` | Redirect to the main website |
-| `app.rinovyx.ir` | User and store dashboard |
-| `api.rinovyx.ir` | Backend API |
-| `admin.rinovyx.ir` | Internal administration |
-| `support.rinovyx.ir` | Customer support |
+| Hostname | Proposed purpose | Current evidence |
+|---|---|---|
+| `rinovyx.ir` | Main website | IRNIC WHOIS record exists; a public HTTPS fetch returned HTTP 403, so usable site content was not verified |
+| `www.rinovyx.ir` | Redirect to the main website | Not verified |
+| `app.rinovyx.ir` | User and store dashboard | Proposed only; not verified |
+| `api.rinovyx.ir` | Backend API | Proposed only; not verified |
+| `admin.rinovyx.ir` | Internal administration | Proposed only; not verified |
+| `support.rinovyx.ir` | Customer support | Proposed only; not verified |
 
 ## Infrastructure plan and current status
 
@@ -57,12 +61,13 @@ The following hostnames are proposals only. They are not configured or verified 
 | Primary provider candidate | Liara (candidate only; not selected or contracted) |
 | Database | Managed PostgreSQL |
 | Backend | Node.js 22+ / TypeScript / Express 5 |
-| DNS / Nameservers | Not configured |
-| SSL/TLS | Not enabled |
-| Hosting purchase | Not purchased |
+| Authoritative nameservers | `donovan.ns.cloudflare.com`, `venus.ns.cloudflare.com` (confirmed by public IRNIC WHOIS on 2026-12-25) |
+| DNS records / application routing | Not yet independently audited; no records changed |
+| HTTPS | Public fetch to `https://rinovyx.ir` returned HTTP 403; certificate validity and application routing still require dedicated verification |
+| Hosting purchase | Not purchased under this record |
 | Operational domain connection | Not performed |
 
-Provider, region, hosting model, and database details are planning preferences, not procurement or deployment decisions.
+Provider, region, hosting model, and database details are planning preferences, not procurement or deployment decisions. The nameservers identify the currently delegated DNS provider, but do not by themselves prove that any RINOVYX application service is correctly routed or that the old `infinyx` Cloudflare service is part of RINOVYX. Do not attach this project to that unrelated legacy service.
 
 ## Security and authorization boundaries
 
@@ -75,11 +80,11 @@ Provider, region, hosting model, and database details are planning preferences, 
 
 ## Approval record
 
-- **Founder approval:** Documentation registration is authorized.
+- **Founder approval:** Documentation registration and maintenance are authorized.
 - **Infrastructure implementation:** `HOLD`.
 - **Permitted action:** Add and maintain this documentation record in the project repository.
 - **Not permitted:** Domain transfer, DNS or nameserver changes, SSL/TLS activation, hosting procurement, service integration, production deployment, or other operational changes.
 
 ---
 
-This record documents the domain and proposed infrastructure plan only. It is not proof of registry status, holder identity, expiry date, provider availability, or operational readiness. Confirm registration and expiry details directly in the IRNIC control panel before any future implementation planning.
+This record documents the domain and observed public registry response only. It is not proof of holder identity, renewal, expiry date, certificate validity, provider availability, or operational readiness. Confirm registration and expiry details directly in the authenticated IRNIC control panel before any future implementation planning.
