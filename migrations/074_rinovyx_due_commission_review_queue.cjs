@@ -18,6 +18,10 @@ exports.up = pgm => {
     GRANT SELECT (tenant_id, order_id, status)
       ON public.orders TO infinyx_platform_finance_executor;
 
+    -- Create the SECURITY DEFINER function while acting as its intended owner.
+    -- The migration runner itself must not retain ownership or broad schema access.
+    SET LOCAL ROLE infinyx_platform_finance_executor;
+
     CREATE FUNCTION public.platform_list_due_commission_reviews(p_actor_user_id uuid)
     RETURNS jsonb
     LANGUAGE plpgsql
@@ -77,11 +81,12 @@ exports.up = pgm => {
     END;
     $function$;
 
-    ALTER FUNCTION public.platform_list_due_commission_reviews(uuid)
-      OWNER TO infinyx_platform_finance_executor;
-    REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
     REVOKE ALL ON FUNCTION public.platform_list_due_commission_reviews(uuid) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION public.platform_list_due_commission_reviews(uuid) TO infinyx_app;
+
+    -- Return to the dedicated migration login before removing its temporary SET path.
+    RESET ROLE;
+    REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
   `);
 };
 
