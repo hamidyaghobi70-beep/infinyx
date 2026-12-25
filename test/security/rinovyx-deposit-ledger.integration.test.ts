@@ -567,7 +567,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       table_name: "rinovyx_deposit_ledger_events"
     }]);
 
-    const guard = await admin.query<{ definition: string; security_definer: boolean; config: string[] | null; owner_name: string; runtime_can_execute: boolean; app_can_execute: boolean; owner_can_login: boolean; owner_bypass_rls: boolean; owner_super: boolean; owner_can_create_schema: boolean; owner_can_create_trigger: boolean; public_can_execute: boolean }>(
+    const guard = await admin.query<{ definition: string; security_definer: boolean; config: string[] | null; owner_name: string; runtime_can_execute: boolean; app_can_execute: boolean; owner_can_login: boolean; owner_bypass_rls: boolean; owner_super: boolean; owner_can_create_schema: boolean; owner_can_create_trigger: boolean; acl_text: string | null }>(
       `SELECT pg_get_functiondef(p.oid) AS definition,
               p.prosecdef AS security_definer,
               p.proconfig AS config,
@@ -579,11 +579,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
               CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='rinovyx_runtime')
                 THEN has_function_privilege('rinovyx_runtime',p.oid,'EXECUTE') ELSE false END AS runtime_can_execute,
               has_function_privilege('infinyx_app',p.oid,'EXECUTE') AS app_can_execute,
-              NOT EXISTS (
-                SELECT 1
-                  FROM aclexplode(COALESCE(p.proacl,acldefault('f',p.proowner))) acl
-                 WHERE acl.grantee=0 AND acl.privilege_type='EXECUTE'
-              ) AS public_can_execute
+              p.proacl::text AS acl_text
          FROM pg_proc p
          JOIN pg_namespace n ON n.oid = p.pronamespace
          JOIN pg_roles owner ON owner.oid = p.proowner
@@ -600,7 +596,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(guard.rows[0]?.owner_can_create_trigger).toBe(false);
     expect(guard.rows[0]?.runtime_can_execute).toBe(false);
     expect(guard.rows[0]?.app_can_execute).toBe(false);
-    expect(guard.rows[0]?.public_can_execute).toBe(false);
+    expect(guard.rows[0]?.acl_text).not.toBeNull();\n    expect(guard.rows[0]?.acl_text?.split(',').some(entry => entry.startsWith('=X/'))).toBe(false);
     expect(guard.rows[0]?.config ?? []).toContain("row_security=off");
     const normalized = guard.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
     expect(normalized).toContain("current_setting('app.tenant_id', true) is distinct from new.tenant_id");
