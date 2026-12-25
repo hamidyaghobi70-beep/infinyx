@@ -355,13 +355,15 @@ jobs:
           ref: 8e94176ef9070f5dc2eca4197abf4da37dafd1ce
           path: historical-snapshot
           persist-credentials: false
-      - name: Provision intended runtime role before historical migrations
+      - name: Provision intended runtime roles before historical migrations
         run: |
           node --input-type=module <<'NODE'
           import { Pool } from 'pg';
           const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
           try {
             await pool.query("CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+            await pool.query("CREATE ROLE rinovyx_runtime LOGIN INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION");
+            await pool.query("GRANT infinyx_app TO rinovyx_runtime");
           } finally {
             await pool.end();
           }
