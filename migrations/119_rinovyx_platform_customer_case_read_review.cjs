@@ -58,11 +58,6 @@ exports.up = pgm => {
       tenant_id, resource_type, resource_id, reason_code, occurred_at)
       ON public.security_audit_events TO infinyx_platform_case_reader;
 
-    -- Create the SECURITY DEFINER readers under their dedicated owner role.
-    -- The migration login receives SET only for this bounded block.
-    GRANT infinyx_platform_case_reader TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
-    SET LOCAL ROLE infinyx_platform_case_reader;
-
     GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
     GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
     SET LOCAL ROLE infinyx_platform_finance_executor;
@@ -105,6 +100,11 @@ exports.up = pgm => {
     RESET ROLE;
     REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
     REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
+
+    -- Create the SECURITY DEFINER readers under their dedicated owner role.
+    -- The migration login receives SET only for this bounded block.
+    GRANT infinyx_platform_case_reader TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+    SET LOCAL ROLE infinyx_platform_case_reader;
 
     CREATE FUNCTION public.platform_list_customer_cases(
       p_actor_user_id uuid,
