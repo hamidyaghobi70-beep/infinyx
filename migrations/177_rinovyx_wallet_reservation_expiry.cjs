@@ -107,8 +107,6 @@ GRANT infinyx_rinovyx_wallet_executor TO CURRENT_USER WITH SET TRUE, INHERIT FAL
 GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_wallet_executor;
 ALTER FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(integer)
   OWNER TO infinyx_rinovyx_wallet_executor;
-REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
-REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
 REVOKE ALL ON FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(integer)
   FROM PUBLIC,infinyx_app;
 GRANT USAGE ON SCHEMA public TO rinovyx_financial_worker;
@@ -119,6 +117,8 @@ COMMENT ON COLUMN public.rinovyx_buyer_wallet_reservations.expires_at IS
   'Checkout reservation expiry only; the underlying buyer fee credit never expires.';
 COMMENT ON FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(integer) IS
   'Isolated financial-worker operation that releases expired internal wallet reservations with immutable release events; no external payment calls.';
+  REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
+  REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {
