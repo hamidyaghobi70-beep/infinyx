@@ -572,7 +572,8 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
               p.prosecdef AS security_definer,
               p.proconfig AS config,
               pg_get_userbyid(p.proowner) AS owner_name,
-              has_function_privilege('rinovyx_runtime',p.oid,'EXECUTE') AS runtime_can_execute,
+              CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='rinovyx_runtime')
+                THEN has_function_privilege('rinovyx_runtime',p.oid,'EXECUTE') ELSE false END AS runtime_can_execute,
               has_function_privilege('infinyx_app',p.oid,'EXECUTE') AS app_can_execute
          FROM pg_proc p
          JOIN pg_namespace n ON n.oid = p.pronamespace
