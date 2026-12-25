@@ -1,0 +1,38 @@
+import { createRequire } from "node:module";
+import { describe, expect, it } from "vitest";
+
+const require = createRequire(import.meta.url);
+const migration = require("../../migrations/203_rinovyx_deposit_refund_event_chronology.cjs");
+
+function migrationSql(): string {
+  const statements: string[] = [];
+  migration.up({ sql: (statement: string) => statements.push(statement) });
+  return statements.join("\\n").replace(/\\s+/gu, " ").toLowerCase();
+}
+
+describe("RINOVYX deposit refund chronology migration 203", () => {
+  it("requires refund initiation to follow verified deposit receipt", () => {
+    const sql = migrationSql();
+    expect(sql).toContain("new.event_type = 'refund_initiated'");
+    expect(sql).toContain("event_type = 'deposit_verified'");
+    expect(sql).toContain("new.occurred_at < reference_at");
+    expect(sql).toContain("refund initiation cannot predate verified deposit receipt");
+  });
+
+  it("requires refund completion to follow the matching initiation reference", () => {
+    const sql = migrationSql();
+    expect(sql).toContain("new.event_type = 'refund_completed'");
+    expect(sql).toContain("event_type = 'refund_initiated'");
+    expect(sql).toContain("refund_reference = new.refund_reference");
+    expect(sql).toContain("refund completion cannot predate its matching initiation");
+  });
+
+  it("keeps the guard tenant-scoped, security-definer, non-public and forward-only", () => {
+    const sql = migrationSql();
+    expect(sql).toContain("security definer");
+    expect(sql).toContain("set row_security = off");
+    expect(sql).toContain("current_setting('app.tenant_id', true) is distinct from new.tenant_id");
+    expect(sql).toContain("revoke all on function public.guard_rinovyx_deposit_refund_event_chronology() from public");
+    expect(() => migration.down({ sql: () => undefined })).toThrow(/forward-only/);
+  });
+});
