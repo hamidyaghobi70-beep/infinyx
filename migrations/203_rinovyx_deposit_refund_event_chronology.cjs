@@ -91,8 +91,6 @@ exports.up = pgm => pgm.sql(`
   GRANT CREATE ON SCHEMA public TO infinyx_platform_refund_order_executor;
   ALTER FUNCTION public.guard_rinovyx_deposit_refund_event_chronology()
     OWNER TO infinyx_platform_refund_order_executor;
-  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_refund_order_executor;
-  REVOKE SET OPTION FOR infinyx_platform_refund_order_executor FROM CURRENT_USER;
   SET LOCAL ROLE infinyx_platform_refund_order_executor;
   REVOKE ALL ON FUNCTION public.guard_rinovyx_deposit_refund_event_chronology()
     FROM PUBLIC, infinyx_app;
@@ -103,6 +101,9 @@ exports.up = pgm => pgm.sql(`
     END IF;
   END;
   $runtime_revoke$;
+  RESET ROLE;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_refund_order_executor;
+  REVOKE SET OPTION FOR infinyx_platform_refund_order_executor FROM CURRENT_USER;
   RESET ROLE;
 
   CREATE TRIGGER aaa_rinovyx_deposit_refund_event_chronology
