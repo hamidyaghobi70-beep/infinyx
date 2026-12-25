@@ -1126,7 +1126,8 @@ try {
     await navigation.getByRole("link", { name: /ویترین و محصولات/u }).click();
     await page.waitForURL("**/#room-store");
     await page.locator("#room-store:not([hidden])").waitFor();
-    await page.locator("#room-dashboard[hidden]").waitFor();
+    await page.locator("#room-dashboard").waitFor({ state: "attached" });
+    assert.equal(await page.locator("#room-dashboard").getAttribute("hidden"), "");
     assert.equal(await navigation.locator('a[href="#room-store"]').getAttribute("aria-current"), "page");
     await page.setViewportSize({ width: 375, height: 812 });
     const menu = page.locator(".seller-mobile-menu");
