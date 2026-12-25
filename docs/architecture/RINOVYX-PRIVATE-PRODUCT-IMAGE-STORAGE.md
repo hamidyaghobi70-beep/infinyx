@@ -49,7 +49,7 @@ Migration 092 creates `rinovyx_private_product_images` with:
 - A composite tenant/product foreign key.
 - One image record per product.
 - JPEG/PNG/WebP content-type allowlist.
-- A 10 MiB per-file constraint (migration 197), the 100 MiB historical storage ceiling (migration 194), a separate 100 MiB aggregate per-tenant quota (migration 195), and a 32-byte SHA-256 constraint. Historical migration 092 remains immutable.
+- A 10 MiB per-file constraint (migration 197), the 100 MiB metadata storage ceiling (migration 194), a separate 100 MiB aggregate per-tenant quota trigger (migration 195), and a durable `store_quota_exceeded` cleanup reason (migration 196). A 32-byte SHA-256 constraint is retained. Historical migration 092 remains immutable.
 - Forced row-level security bound to `app.tenant_id`.
 - No PUBLIC table privileges; the application role receives only SELECT, INSERT, and UPDATE.
 
