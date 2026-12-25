@@ -60,11 +60,11 @@ jobs:
           if (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:') {
             throw new Error('The staging database URL must use PostgreSQL.');
           }
-          if (url.hostname !== 'ep-dry-haze-bgwj6u74.c-9.eu-central-1.aws.neon.tech') {
-            throw new Error('Refusing to connect: the target is not the approved rinovyx-staging-free-20261216 endpoint.');
+          if (url.hostname !== 'ep-holy-thunder-bgn21xl8.c-9.eu-central-1.aws.neon.tech') {
+            throw new Error('Refusing to connect: the target is not the approved rinovyx-v1-staging-20261225 endpoint.');
           }
-          if (database !== 'rinovyx_test' || username !== 'rinovyx_migrator' || sslmode !== 'require') {
-            throw new Error('Refusing to connect: expected rinovyx_test, rinovyx_migrator, and sslmode=require.');
+          if (database !== 'rinovyx_test' || username !== 'rinovyx_app' || sslmode !== 'require') {
+            throw new Error('Refusing to connect: expected rinovyx_test, rinovyx_app, and sslmode=require.');
           }
           console.log('Verified Neon TLS endpoint, staging database, and dedicated migration role.');
           NODE
