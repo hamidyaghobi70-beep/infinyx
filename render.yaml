@@ -31,6 +31,14 @@ services:
         value: "false"
       - key: RINOVYX_AUTHENTICATED_API_ENABLED
         value: "true"
+      - key: RINOVYX_OBJECT_STORAGE_ENDPOINT
+        value: https://br-winter-queen-bglz74wu.storage.c-9.eu-central-1.aws.neon.tech
+      - key: RINOVYX_OBJECT_STORAGE_BUCKET
+        value: rinovyx-private-assets
+      - key: RINOVYX_OBJECT_STORAGE_REGION
+        value: eu-central-1
+      - key: RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED
+        value: "false"
       - key: DATABASE_SSL
         value: require
       - key: DATABASE_URL
