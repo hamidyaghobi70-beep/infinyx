@@ -551,6 +551,12 @@ async function newPage(workspaceResponse, contextOptions = {}) {
   return { context, page, apiState, setDashboardFailure: value => { dashboardFailure = value; }, getDashboardRequests: () => dashboardRequests };
 }
 
+async function openSellerRoom(page, roomId) {
+  const navigation = page.getByRole("navigation", { name: "بخش‌های فروشگاهت" });
+  await navigation.locator('a[href="#' + roomId + '"]').click();
+  await page.locator("#" + roomId).waitFor({ state: "visible" });
+}
+
 try {
   // Authenticated seller workspace exposes logout and sends the BFF CSRF token before clearing local UI state.
   {
@@ -604,6 +610,7 @@ try {
       const button = document.querySelector("#product-submit");
       return button instanceof HTMLButtonElement && !button.disabled;
     });
+    await openSellerRoom(page, "room-store");
     // The V1 seller catalogue exposes exactly the eight approved top-level categories.
     const categoryOptions = await page.locator("#product-form [name=categoryCode] option").evaluateAll(options =>
       options.map(option => ({ value: option.value, label: option.textContent?.trim() }))
@@ -627,9 +634,11 @@ try {
     await page.locator("#product-form [name=categoryCode]").selectOption("apparel_bags_shoes");
     await page.locator("#product-form button[type=submit]").click();
     await page.getByText("با موفقیت ثبت شد.").first().waitFor();
+    await openSellerRoom(page, "room-store");
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
     assert.equal(test.apiState.products.length, 1);
 
+    await openSellerRoom(page, "room-growth");
     await page.waitForFunction(() => {
       const button = document.querySelector("#marketing-generate");
       return button instanceof HTMLButtonElement && !button.disabled;
@@ -651,6 +660,7 @@ try {
 
 
 
+    await openSellerRoom(page, "room-customers");
     await page.locator("#customer-form [name=recordType]").selectOption("lead");
     await page.locator("#customer-form [name=name]").fill("سرنخ آزمایشی");
     await page.locator("#customer-form [name=source]").selectOption("instagram");
@@ -665,6 +675,7 @@ try {
     await page.locator("#followup-list").getByText("تماس فردا").waitFor();
     assert.equal(test.apiState.followUps.length, 1);
 
+    await openSellerRoom(page, "room-orders");
     await page.locator("#order-form [name=customerId]").selectOption(test.apiState.customers[0].customerId);
     await page.locator("#order-form [name=productId]").selectOption(test.apiState.products[0].productId);
     await page.locator("#order-form [name=quantity]").fill("2");
@@ -684,6 +695,7 @@ try {
     assert.equal(await page.locator("html").getAttribute("lang"), "fa");
     assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0]);
 
+    await openSellerRoom(page, "room-store");
     await page.locator("#product-list").getByText("ویرایش مشخصات محصول").click();
     await page.locator("#product-list [name=name]").fill("محصول ویرایش‌شده");
     await page.locator("#product-list [name=sku]").fill("SKU-EDITED");
@@ -699,6 +711,7 @@ try {
     assert.ok(test.apiState.mutationHeaders.every(value => value === "browser-test-csrf"));
 
     // The public storefront profile is editable from the seller workspace and saved through the authenticated API.
+    await openSellerRoom(page, "room-store");
     assert.equal(await page.locator("#store-profile-form [name=name]").inputValue(), "فروشگاه آزمایشی");
     assert.equal(await page.locator("#store-profile-form [name=businessDescription]").inputValue(), "توضیح آزمایشی");
     await page.locator("#store-profile-form [name=name]").fill("فروشگاه هنری آزمایشی");
@@ -812,12 +825,14 @@ try {
     ];
     await page.goto(origin);
     await page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
+    await openSellerRoom(page, "room-store");
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
 
     await page.locator("#product-list").getByRole("button", { name: "بایگانی" }).click();
     await page.locator("#product-list").getByText("محصولی ثبت نشده است").waitFor();
     assert.equal(apiState.products.length, 0);
 
+    await openSellerRoom(page, "room-customers");
     await page.locator("#customer-list").getByRole("button", { name: "تبدیل به مشتری" }).click();
     await page.locator("#customer-list").getByText("سرنخ آزمایشی").waitFor();
     assert.equal(apiState.customers[0].recordType, "customer");
@@ -825,6 +840,7 @@ try {
     await page.locator("#customer-list").getByText("مشتری احتمالی یا مشتری ثبت نشده است").waitFor();
     assert.equal(apiState.customers.length, 0);
 
+    await openSellerRoom(page, "room-customers");
     await page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).first().click();
     await page.locator("#followup-list").getByText("پیگیری تکمیل").waitFor({ state: "detached" });
     await page.locator("#followup-list").getByText("پیگیری لغو").waitFor();
@@ -833,6 +849,7 @@ try {
     await page.getByText("پیگیری بازی وجود ندارد").waitFor();
     assert.equal(apiState.followUps[1].status, "cancelled");
 
+    await openSellerRoom(page, "room-orders");
     await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).first().click();
     await page.locator("#order-list").getByRole("button", { name: "شروع آماده‌سازی" }).waitFor();
     assert.equal(apiState.orders[0].status, "confirmed");
@@ -862,6 +879,7 @@ try {
     ] } });
     await test.page.goto(origin);
     await test.page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
+    await openSellerRoom(test.page, "room-store");
     await test.page.locator("#product-list").waitFor();
     assert.equal(await test.page.locator("#product-submit").isDisabled(), true);
     assert.equal(await test.page.locator("#customer-form button[type=submit]").isDisabled(), true);
@@ -889,12 +907,14 @@ try {
     ];
     await page.goto(origin);
     await page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
+    await openSellerRoom(page, "room-store");
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
 
     await page.locator("#product-list").getByRole("button", { name: "بایگانی" }).click();
     await page.getByText("محصولی ثبت نشده است").waitFor();
     assert.equal(apiState.products.length, 0);
 
+    await openSellerRoom(page, "room-customers");
     await page.locator("#customer-list").getByRole("button", { name: "تبدیل به مشتری" }).click();
     await page.locator("#customer-list").getByText("سرنخ آزمایشی").waitFor();
     assert.equal(apiState.customers[0].recordType, "customer");
@@ -902,6 +922,7 @@ try {
     await page.getByText("مشتری احتمالی یا مشتری ثبت نشده است").waitFor();
     assert.equal(apiState.customers.length, 0);
 
+    await openSellerRoom(page, "room-customers");
     await page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).first().click();
     await page.locator("#followup-list").getByText("پیگیری تکمیل").waitFor({ state: "detached" });
     await page.locator("#followup-list").getByText("پیگیری لغو").waitFor();
@@ -910,6 +931,7 @@ try {
     await page.getByText("پیگیری بازی وجود ندارد").waitFor();
     assert.equal(apiState.followUps[1].status, "cancelled");
 
+    await openSellerRoom(page, "room-orders");
     await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).first().click();
     await page.locator("#order-list").getByRole("button", { name: "شروع آماده‌سازی" }).waitFor();
     assert.equal(apiState.orders[0].status, "confirmed");
@@ -1140,11 +1162,13 @@ try {
     const { page, apiState } = test;
     await page.goto(origin);
     await page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
+    await openSellerRoom(page, "room-account");
     await page.locator("#seller-profile-form [name=name]").waitFor();
     assert.equal(await page.locator("#seller-profile-form [name=name]").inputValue(), "فروشگاه آزمایشی");
     assert.equal(await page.locator("#seller-profile-form [name=currencyCode]").inputValue(), "USD");
     assert.equal(await page.locator("#seller-profile-form [name=timezone]").inputValue(), "Europe/Berlin",
       "an empty stored timezone must default to the validated browser IANA timezone");
+    await openSellerRoom(page, "room-account");
     await page.locator("#seller-profile-form [name=name]").fill("فروشگاه به‌روزشده");
     await page.locator("#seller-profile-form [name=businessDescription]").fill("معرفی جدید");
     await page.locator("#seller-profile-form button[type=submit]").click();
@@ -1171,13 +1195,16 @@ try {
     const { page, apiState } = test;
     await page.goto(origin);
     await page.locator("#workspace-select").selectOption("tenant-a");
+    await openSellerRoom(page, "room-account");
     await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاهت آماده‌ست.").waitFor();
     apiState.rejectNextStoreWriteAsUnauthenticated = true;
+    await openSellerRoom(page, "room-account");
     await page.locator("#seller-profile-form [name=name]").fill("تلاش اول");
     await page.locator("#seller-profile-form button[type=submit]").click();
     await page.locator("#seller-profile-status").getByText("ذخیره انجام نشد", { exact: false }).waitFor();
     assert.equal(apiState.sessionRequests, 2,
       "workspace bootstrap and the independent settings client each obtain their own session token");
+    await openSellerRoom(page, "room-account");
     await page.locator("#seller-profile-form [name=name]").fill("تلاش دوم");
     await page.locator("#seller-profile-form button[type=submit]").click();
     await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاهت ذخیره شد.").waitFor();
@@ -1197,8 +1224,10 @@ try {
     await page.goto(origin);
     await page.getByText("یک فروشگاه را انتخاب کنید").waitFor();
     await page.locator("#workspace-select").selectOption("tenant-a");
+    await openSellerRoom(page, "room-account");
     await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاهت آماده‌ست.").waitFor();
     apiState.holdNextProfilePatch = true;
+    await openSellerRoom(page, "room-account");
     await page.locator("#seller-profile-form [name=name]").fill("تغییر فروشگاه الف");
     await page.locator("#seller-profile-form button[type=submit]").click();
     await apiState.profilePatchStarted;
@@ -1511,8 +1540,10 @@ try {
     });
     await page.goto(origin);
     await page.locator("#workspace-select").selectOption("tenant-rinovyx-e2e");
+    await openSellerRoom(page, "room-account");
     await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاهت آماده‌ست.").waitFor();
     assert.equal(await page.locator("#seller-assistant").count(), 0, "seller assistant must not be mounted until V2");
+    await openSellerRoom(page, "room-growth");
     await page.locator("#rina-chat-input").fill("برای معرفی محصولم یک متن پیشنهاد بده");
     await page.locator("#rina-chat-form button[type=submit]").click();
     await page.getByText("پیشنهاد بازاریابی آماده شد؛ این متن فقط پیش‌نویس است و چیزی منتشر نشده.", { exact: true }).waitFor();
