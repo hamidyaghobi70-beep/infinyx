@@ -1,9 +1,10 @@
 /**
  * RINOVYX V1.0 pilot product capacity.
  *
- * The pilot allowance is explicit and tenant-scoped. Every store starts with
- * 15 active products. Only the five store IDs supplied by trusted server
- * configuration may be raised to 20 after explicit pilot approval.
+ * The five approved V1 pilot stores each receive a 20-active-product limit
+ * from pilot onboarding. Their exact tenant IDs must be supplied through
+ * trusted server configuration; every other store retains the 15-product
+ * default. The allowlist is capped at five unique IDs and fails closed.
  *
  * Do not accept this allowlist from a request, browser, or store profile.
  */
