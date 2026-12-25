@@ -44,7 +44,7 @@ The four RINOVYX deposit settings are declared in `render.yaml` as `sync: false`
 
 **Payment model clarification:** V1 supports a real buyer-to-RINOVYX 7% bank/card transfer with manual recipient-side verification. It does not currently implement an online payment gateway, PSP API, bank feed or automatic transfer verification. A buyer declaration or transfer reference is not proof of receipt. The authorized finance reviewer must verify actual receipt before recording `deposit_verified`. The remaining 93% is paid directly by the buyer to the seller and never enters RINOVYX custody.
 
-The expected hostname is reserved by the service name only; it is not live until Render creates and deploys the service. OIDC callback registration must match the final assigned hostname before login can be tested.
+The expected hostname is reserved by the service name only; it is not live until Render creates and deploys the service. The service will use only its Render-assigned `onrender.com` hostname for staging. The custom domain `rinovyx.ir`, wildcard domains, registrar changes and Cloudflare are deliberately excluded from this staging blueprint. Register the OIDC callback against the final Render-assigned hostname and the exact callback path from the application router before login can be tested.
 
 ## Explicitly not done
 
