@@ -35,6 +35,27 @@ describe("RINOVYX platform customer-case read capability migration 119", () => {
     expect(sql).toContain("p_correlation_id");
   });
 
+  it("creates case-reader SECURITY DEFINER functions under the dedicated owner role with bounded SET membership", () => {
+    const sql = sqlText();
+    expect(sql).toContain("GRANT infinyx_platform_case_reader TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
+    expect(sql).toContain("SET LOCAL ROLE infinyx_platform_case_reader");
+    expect(sql).toContain("REVOKE SET OPTION FOR infinyx_platform_case_reader FROM CURRENT_USER");
+    const setRoleAt = sql.indexOf("\\n    SET LOCAL ROLE infinyx_platform_case_reader;");
+    const listFunctionAt = sql.indexOf("\\n    CREATE FUNCTION public.platform_list_customer_cases(");
+    const getFunctionAt = sql.indexOf("\\n    CREATE FUNCTION public.platform_get_customer_case(");
+    const listOwnerAt = sql.indexOf("ALTER FUNCTION public.platform_list_customer_cases(uuid, integer, uuid) OWNER TO infinyx_platform_case_reader");
+    const getOwnerAt = sql.indexOf("ALTER FUNCTION public.platform_get_customer_case(uuid, uuid, uuid) OWNER TO infinyx_platform_case_reader");
+    const resetRoleAt = sql.lastIndexOf("\\n    RESET ROLE;");
+    const revokeSetAt = sql.indexOf("REVOKE SET OPTION FOR infinyx_platform_case_reader FROM CURRENT_USER");
+    expect(setRoleAt).toBeGreaterThanOrEqual(0);
+    expect(listFunctionAt).toBeGreaterThan(setRoleAt);
+    expect(getFunctionAt).toBeGreaterThan(listFunctionAt);
+    expect(listOwnerAt).toBeGreaterThan(getFunctionAt);
+    expect(getOwnerAt).toBeGreaterThan(listOwnerAt);
+    expect(resetRoleAt).toBeGreaterThan(getOwnerAt);
+    expect(revokeSetAt).toBeGreaterThan(resetRoleAt);
+  });
+
   it("limits the exposed data and does not grant case mutation, contact, payment, or ledger access", () => {
     const sql = sqlText();
     expect(sql).toContain("GRANT SELECT (case_id, tenant_id, order_id, case_type, reason_code, state");
