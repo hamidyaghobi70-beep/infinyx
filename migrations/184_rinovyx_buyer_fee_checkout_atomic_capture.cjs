@@ -114,12 +114,16 @@ GRANT SELECT,INSERT ON public.rinovyx_platform_fee_cash_journal_batches,
 -- Withhold all declaration/review mutations and the platform queue from the
 -- application role until the complete capture/refund/seller-confirmation slice
 -- is reviewed and explicitly enabled in a later migration.
+GRANT infinyx_rinovyx_fee_checkout_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_fee_checkout_executor;
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
 REVOKE ALL ON FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text)
   FROM infinyx_app;
 REVOKE ALL ON FUNCTION public.platform_list_buyer_fee_cash_declarations(integer)
   FROM infinyx_app;
 REVOKE ALL ON FUNCTION public.platform_review_buyer_fee_cash_declaration(uuid,text,text)
   FROM infinyx_app;
+RESET ROLE;
 
 GRANT INSERT ON public.rinovyx_buyer_wallet_ledger_entries
   TO infinyx_rinovyx_fee_checkout_executor;
@@ -129,8 +133,10 @@ GRANT SELECT (source_type,source_reference,idempotency_key)
 GRANT SELECT (fee_quote_minor_units,currency_code,currency_minor_unit_exponent,quote_digest)
   ON public.rinovyx_buyer_wallet_reservations
   TO infinyx_rinovyx_fee_checkout_executor;
+SET LOCAL ROLE infinyx_rinovyx_wallet_executor;
 GRANT EXECUTE ON FUNCTION public.rinovyx_post_platform_wallet_journal(uuid,text,text,text,bigint,text)
   TO infinyx_rinovyx_fee_checkout_executor;
+RESET ROLE;
 GRANT UPDATE (state,completed_at,updated_at)
   ON public.rinovyx_buyer_fee_checkouts TO infinyx_rinovyx_fee_checkout_executor;
 GRANT SELECT (reservation_id)
@@ -140,8 +146,6 @@ GRANT SELECT (reservation_id)
 -- which locks the checkout before the reservation. The generic reservation
 -- worker must never release a reservation attached to a cash declaration or
 -- verified cash remainder while finance reconciliation is in progress.
-GRANT infinyx_rinovyx_wallet_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
-GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_wallet_executor;
 SET LOCAL ROLE infinyx_rinovyx_wallet_executor;
 
 CREATE OR REPLACE FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(
@@ -268,8 +272,6 @@ BEGIN
   RETURN NULL;
 END;
 $function$;
-GRANT infinyx_rinovyx_fee_checkout_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
-GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_fee_checkout_executor;
 ALTER FUNCTION public.validate_rinovyx_platform_fee_cash_journal_balance()
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
 REVOKE ALL ON FUNCTION public.validate_rinovyx_platform_fee_cash_journal_balance()
