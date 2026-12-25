@@ -81,6 +81,7 @@ GRANT SELECT, INSERT, DELETE ON public.rinovyx_buyer_saved_products,
   public.rinovyx_buyer_saved_sellers
   TO infinyx_rinovyx_buyer_engagement_executor;
 
+SET LOCAL ROLE infinyx_rinovyx_buyer_engagement_executor;
 CREATE FUNCTION public.rinovyx_buyer_engagement_actor()
 RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER
@@ -289,6 +290,7 @@ ALTER FUNCTION public.rinovyx_list_buyer_saved_items(integer) OWNER TO infinyx_r
 REVOKE ALL ON FUNCTION public.rinovyx_list_buyer_saved_items(integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rinovyx_list_buyer_saved_items(integer) TO infinyx_app;
 
+RESET ROLE;
 COMMENT ON TABLE public.rinovyx_buyer_saved_products IS
   'Buyer-owned saved product references across all published RINOVYX marketplace sellers; never stores private seller or buyer data.';
 COMMENT ON TABLE public.rinovyx_buyer_saved_sellers IS
