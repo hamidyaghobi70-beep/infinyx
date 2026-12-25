@@ -11,3 +11,5 @@ Re-trigger after repository Actions variable was enabled by the project owner.
 Trigger commit explicitly carries the required workflow marker.
 
 Execution authorized in this conversation on 2026-12-25 by the project owner: apply and verify candidate migrations 188-192 on the dedicated Neon staging branch only.
+
+Additional owner approval received in chat on 2026-12-25: apply migration 193 and re-run the guarded ordered migration chain on this same dedicated Neon staging branch. This does not authorize production changes or deployment.
