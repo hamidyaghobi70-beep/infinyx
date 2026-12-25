@@ -103,6 +103,35 @@ jobs:
           }
           NODE
 
+      - name: Verify migration connection identity
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+
+          const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+          try {
+            const result = await pool.query(`
+              SELECT current_user AS current_role,
+                     session_user AS session_role,
+                     role.rolsuper,
+                     role.rolcreaterole,
+                     role.rolcreatedb,
+                     role.rolbypassrls
+                FROM pg_catalog.pg_roles role
+               WHERE role.rolname = current_user
+            `);
+            const row = result.rows[0];
+            if (!row || row.current_role !== 'rinovyx_migrator' ||
+                row.session_role !== 'rinovyx_migrator' || row.rolsuper ||
+                !row.rolcreaterole || !row.rolcreatedb || !row.rolbypassrls) {
+              throw new Error('Migration connection is not the approved isolated non-superuser role.');
+            }
+            console.log('Verified current_user and session_user are the isolated rinovyx_migrator role.');
+          } finally {
+            await pool.end();
+          }
+          NODE
+
       - name: Apply the complete migration chain
         run: npm run db:migrate:up
 
