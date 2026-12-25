@@ -726,20 +726,20 @@ try {
 
     // Seller direct-payment instructions are editable only by a settings manager;
     // full bank identifiers are sent only on the explicit save and never returned to the UI.
-    assert.equal(await page.locator("#seller-receiving-details-form [name=method]").inputValue(), "cash_on_handoff");
-    assert.equal(await page.locator("#seller-receiving-details-form [name=accountHolderName]").isHidden(), true);
-    await page.locator("#seller-receiving-details-form [name=method]").selectOption("card_to_card");
-    assert.equal(await page.locator("#seller-receiving-details-form [name=accountHolderName]").isVisible(), true);
-    await page.locator("#seller-receiving-details-form [name=accountHolderName]").fill("فروشنده آزمایشی");
-    await page.locator("#seller-receiving-details-form [name=cardNumber]").fill("6037999309248265");
-    await page.locator("#seller-receiving-details-form button[type=submit]").click();
+    assert.equal(await page.locator("#seller-receiving-form [name=method]").inputValue(), "cash_on_handoff");
+    assert.equal(await page.locator("#seller-receiving-form [name=accountHolderName]").isHidden(), true);
+    await page.locator("#seller-receiving-form [name=method]").selectOption("card_to_card");
+    assert.equal(await page.locator("#seller-receiving-form [name=accountHolderName]").isVisible(), true);
+    await page.locator("#seller-receiving-form [name=accountHolderName]").fill("فروشنده آزمایشی");
+    await page.locator("#seller-receiving-form [name=cardNumber]").fill("6037999309248265");
+    await page.locator("#seller-receiving-save").click();
     await page.getByText("اطلاعات کارتت امن ذخیره شد").waitFor();
     assert.deepEqual(test.apiState.receivingDetailUpdates.at(-1), {
       method: "card_to_card", accountHolderName: "فروشنده آزمایشی", cardNumber: "6037999309248265"
     });
-    assert.match(await page.locator("#seller-receiving-details-status").textContent(), /چهار رقم آخر: ۸۲۶۵|چهار رقم آخر: 8265/u);
-    assert.doesNotMatch(await page.locator("#seller-receiving-details-status").textContent(), /6037999309248265/u);
-    assert.equal(await page.locator("#seller-receiving-details-form [name=cardNumber]").inputValue(), "",
+    assert.match(await page.locator("#seller-receiving-status").textContent(), /چهار رقم آخر: ۸۲۶۵|چهار رقم آخر: 8265/u);
+    assert.doesNotMatch(await page.locator("#seller-receiving-status").textContent(), /6037999309248265/u);
+    assert.equal(await page.locator("#seller-receiving-form [name=cardNumber]").inputValue(), "",
       "full bank identifiers must not be reloaded into the browser after saving");
     assert.equal(test.apiState.mutationHeaders.at(-1), "browser-test-csrf");
     assert.equal(test.apiState.mutationHeaders.length, 8);
@@ -1267,7 +1267,7 @@ try {
     assert.equal(await page.locator("#seller-profile-form [name=name]").isDisabled(), true);
     assert.equal(await page.locator("#seller-profile-form button[type=submit]").isDisabled(), true);
     assert.equal(await page.locator("#seller-receiving-form [name=method]").isDisabled(), true);
-    assert.equal(await page.locator("#seller-receiving-details-form button[type=submit]").isDisabled(), true);
+    assert.equal(await page.locator("#seller-receiving-save").isDisabled(), true);
     assert.equal(await page.locator("#seller-members-list .seller-member-row").count(), 2);
     assert.equal(await page.locator("#seller-members-list button").count(), 0);
     assert.match(await page.locator("#seller-members-status").textContent(), /فهرست اعضا رو ببینی/u);
