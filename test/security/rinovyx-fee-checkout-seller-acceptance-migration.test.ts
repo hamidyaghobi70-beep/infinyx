@@ -48,6 +48,11 @@ describe("RINOVYX completed fee checkout seller-acceptance bridge", () => {
     expect(migration).not.toContain("external_wallet_id");
   });
 
+  it("grants the dedicated trigger owner only the ledger columns required to verify seller acceptance", () => {
+    expect(migration).toContain("GRANT SELECT (tenant_id,order_id,event_type,actor_type,actor_user_id)");
+    expect(migration).toContain("ON public.rinovyx_deposit_ledger_events TO infinyx_rinovyx_fee_checkout_executor");
+  });
+
   it("uses a controlled seller-scoped gate instead of granting direct checkout-table reads to the app", () => {
     expect(migration).toContain("rinovyx_get_fee_checkout_order_gate");
     expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_get_fee_checkout_order_gate(uuid)");
