@@ -64,23 +64,16 @@ services:
         sync: false
       - key: API_AUDIENCE
         sync: false
+      # Real-money collection remains explicitly disabled for free staging.
+      # Do not change this without the separate financial activation approval.
       - key: RINOVYX_REAL_MONEY_ENABLED
-        sync: false
+        value: "false"
       - key: OIDC_MFA_REQUIRED_ACR
         sync: false
       - key: OIDC_MFA_REQUIRED_AMR
         sync: false
-      # Manual RINOVYX 7% bank-transfer collection. Keep account data out of Git.
-      # Card or IBAN is optional individually, but at least one must be configured
-      # in the runtime secret manager before buyer payment instructions can be shown.
-      - key: RINOVYX_DEPOSIT_DESTINATION_ACCOUNT_REF
-        sync: false
-      - key: RINOVYX_DEPOSIT_ACCOUNT_HOLDER_NAME
-        sync: false
-      - key: RINOVYX_DEPOSIT_CARD_NUMBER
-        sync: false
-      - key: RINOVYX_DEPOSIT_IBAN
-        sync: false
+      # Deposit destination details are intentionally omitted from free staging.
+      # Add them only after legal/finance review and explicit real-money activation approval.
       - key: SESSION_ENCRYPTION_KEY_BASE64
         generateValue: true
       - key: TRANSACTION_ENCRYPTION_KEY_BASE64
