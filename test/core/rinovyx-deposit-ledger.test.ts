@@ -51,6 +51,13 @@ describe("RINOVYX append-only deposit ledger reducer", () => {
     expect(state.recognizedPlatformShareMinorUnits).toBe("80000");
   });
 
+  it("rejects duplicate platform-share accounting evidence even with a fresh event and idempotency key", () => {
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      verified, recognized,
+      { ...recognized, eventId: "e3", idempotencyKey: "i3" }
+    ])).toThrow(new RinovyxDepositLedgerError("platform_share_already_recognized"));
+  });
+
   it("does not make revenue recognition depend on delivery or the buyer's two-hour response", () => {
     const events: RinovyxDepositLedgerEvent[] = [
       verified,
