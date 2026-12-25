@@ -567,10 +567,13 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       table_name: "rinovyx_deposit_ledger_events"
     }]);
 
-    const guard = await admin.query<{ definition: string; security_definer: boolean; config: string[] | null }>(
+    const guard = await admin.query<{ definition: string; security_definer: boolean; config: string[] | null; owner_name: string; runtime_can_execute: boolean; app_can_execute: boolean }>(
       `SELECT pg_get_functiondef(p.oid) AS definition,
               p.prosecdef AS security_definer,
-              p.proconfig AS config
+              p.proconfig AS config,
+              pg_get_userbyid(p.proowner) AS owner_name,
+              has_function_privilege('rinovyx_runtime',p.oid,'EXECUTE') AS runtime_can_execute,
+              has_function_privilege('infinyx_app',p.oid,'EXECUTE') AS app_can_execute
          FROM pg_proc p
          JOIN pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname = 'public'
@@ -578,6 +581,9 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     );
     expect(guard.rows).toHaveLength(1);
     expect(guard.rows[0]?.security_definer).toBe(true);
+    expect(guard.rows[0]?.owner_name).toBe("infinyx_platform_refund_order_executor");
+    expect(guard.rows[0]?.runtime_can_execute).toBe(false);
+    expect(guard.rows[0]?.app_can_execute).toBe(false);
     expect(guard.rows[0]?.config ?? []).toContain("row_security=off");
     const normalized = guard.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
     expect(normalized).toContain("current_setting('app.tenant_id', true) is distinct from new.tenant_id");
