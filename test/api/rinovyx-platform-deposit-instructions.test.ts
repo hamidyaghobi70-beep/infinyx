@@ -95,6 +95,7 @@ describe("RINOVYX buyer platform-deposit instructions", () => {
   });
 
   it("fails closed when the authorized platform destination is not configured", async () => {
+    process.env.RINOVYX_REAL_MONEY_ENABLED = "true";
     const query = vi.fn().mockResolvedValue({
       rows: [{ instructions: { status: "available", amountMinorUnits: "70000", currencyCode: "IRR" } }]
     });
@@ -127,6 +128,7 @@ describe("RINOVYX buyer platform-deposit instructions", () => {
   });
 
   it("rejects an invalid configured card number without exposing it", async () => {
+    process.env.RINOVYX_REAL_MONEY_ENABLED = "true";
     process.env.RINOVYX_DEPOSIT_DESTINATION_ACCOUNT_REF = "rinovyx-main-deposit";
     process.env.RINOVYX_DEPOSIT_ACCOUNT_HOLDER_NAME = "RINOVYX";
     process.env.RINOVYX_DEPOSIT_CARD_NUMBER = "1111111111111111";
