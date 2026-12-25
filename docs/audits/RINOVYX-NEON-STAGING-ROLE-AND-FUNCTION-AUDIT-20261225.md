@@ -169,3 +169,35 @@ A further read-only catalog query on the same staging branch found:
 - `security_audit_events` is INSERT-only for this role in the observed effective privilege set.
 
 This confirms the runtime identity is not a blanket read/write/delete login, but its six UPDATE grants and complete function-execution set still require a focused least-privilege review before release.
+
+
+## Current staging verification follow-up — 2026-12-25
+
+This read-only follow-up supersedes stale counts and statuses in earlier sections where they conflict with the current staging catalog. It reflects the live branch `br-winter-queen-bglz74wu`, database `rinovyx_test`, and repository candidate at the time of review.
+
+### Runtime identity and effective database boundary
+
+- A direct Neon connection using `rinovyx_runtime` confirmed both `current_user` and `session_user` are `rinovyx_runtime`.
+- The runtime can INSERT into `security_audit_events`, cannot SELECT `orders`, and cannot SELECT the migration ledger `public.pgmigrations`.
+- The active deposit-based order-intent writer is executable by runtime. The legacy direct-settlement writer overloads are not executable by either `rinovyx_runtime` or `infinyx_app`.
+- The delivery-deadline batch function `rinovyx_auto_confirm_expired_delivery_windows(integer)` is not executable by either runtime or the shared application role. Its remaining owner privilege belongs to the isolated migration identity; the Render profile also keeps the deadline worker disabled.
+- Runtime has zero direct table grants. Its effective inherited table privileges cover 50 tables for SELECT, 27 for INSERT, 6 for UPDATE and 0 for DELETE. All six UPDATE-capable tables were verified to have both RLS and FORCE ROW LEVEL SECURITY enabled, with applicable policies present. This is a least-privilege inventory, not proof that every policy is correct under every adversarial input.
+- The six UPDATE-capable tables are `rinovyx_order_stock_reservations`, `rinovyx_private_product_images`, `rinovyx_rina_conversations`, `rinovyx_rina_leads`, `rinovyx_rina_prospect_preferences` and `rinovyx_seller_receiving_details`.
+
+### SECURITY DEFINER and migration state
+
+- The live catalog contains 194 public SECURITY DEFINER functions.
+- All 194 have a pinned `search_path`; none is executable by PUBLIC.
+- 99 are executable by `rinovyx_runtime`. This remains a function-by-function review scope; the aggregate count must not be interpreted as approval of all 99 routines.
+- Migrations 188 through 199 are present in `public.pgmigrations`, including legacy direct-settlement revocation (188), PUBLIC ACL/default hardening (189), worker privilege isolation (190 and 198), runtime ACL setup (191), platform permission checker ACL correction (193), image quota/size enforcement (194–197), and authenticated seller-referral context binding (199).
+- The earlier findings for legacy direct-settlement execution and the shared runtime delivery-deadline worker grant are remediated in the current staging catalog. Ownership of remaining SECURITY DEFINER functions and adversarial authorization/context tests remain open.
+- Transaction-local `app.user_id` and `app.tenant_id` values are context selectors, not cryptographic identity tokens. RLS is defense in depth against ordinary application paths; a compromised runtime credential or arbitrary SQL execution remains a separate threat-model boundary and must not be described as closed by GUC matching alone.
+
+### Private media and release boundary
+
+- Neon object storage is enabled and contains the private bucket `rinovyx-private-assets`; the bucket reports `private` access and currently has zero objects. No Neon Function triggers are configured.
+- The live image metadata table enforces a 10 MiB per-file constraint and a separate 100 MiB aggregate tenant quota trigger. The provider-backed PUT/HEAD/GET/DELETE round trip remains unverified; the runtime attestation flag must stay false until provider privacy and end-to-end behavior are independently verified.
+- Render's free-staging blueprint plan is valid and contains 11 manual environment values. `RINOVYX_REAL_MONEY_ENABLED` is explicitly `false`; bank destination details are omitted from this staging blueprint. The plan has not been applied and no backend service has been created. The workspace still lists only the pre-existing static preview.
+- PR #365 remains open and Draft, with no merge or deployment. The exact candidate SHA and CI results must be refreshed after every subsequent repository commit.
+
+No live role, grant, function, data, secret, object, trigger, Render service or deployment was changed by this read-only follow-up.
