@@ -20,12 +20,12 @@
 |---|---|
 | Domain | `RINOVYX.IR` |
 | Registrar / registry context | IRNIC |
-| Registration status | Reported by Founder as successfully registered |
+| Registration status | Active and renewed — Founder-confirmed on 2026-12-25; not independently verified against IRNIC |
 | Registered holder | Founder's brother |
-| Expiration date previously reported | 2026-12-19 |
+| Current expiration date | Not supplied; confirm the exact date in IRNIC |
 | Expiration verification | Pending confirmation in the IRNIC control panel |
 
-The registration and holder details above are recorded from Founder-provided information and have not been independently verified against IRNIC.
+The domain spelling and active/renewed status were confirmed by the Founder on 2026-12-25. The registration, holder details, and exact expiration date have not been independently verified against IRNIC.
 
 ### Ownership and technical responsibility
 
