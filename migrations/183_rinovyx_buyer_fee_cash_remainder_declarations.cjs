@@ -176,6 +176,7 @@ CREATE TRIGGER rinovyx_fee_cash_declaration_identity_immutable
   BEFORE UPDATE ON public.rinovyx_buyer_fee_cash_declarations
   FOR EACH ROW EXECUTE FUNCTION public.guard_rinovyx_fee_cash_declaration_identity();
 
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
 CREATE FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(
   requested_checkout_id uuid,
   requested_transfer_reference text,
@@ -495,12 +496,13 @@ GRANT EXECUTE ON FUNCTION public.platform_list_buyer_fee_cash_declarations(integ
 GRANT EXECUTE ON FUNCTION public.platform_review_buyer_fee_cash_declaration(uuid,text,text)
   TO infinyx_app;
 
-COMMENT ON TABLE public.rinovyx_buyer_fee_cash_declarations IS
-  'Separate buyer declaration and manual finance review of only the immutable cash remainder of a RINOVYX fee checkout; never a wallet or external bank integration.';
 COMMENT ON FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text) IS
   'Records a buyer transfer-reference claim for the server-snapshotted fee cash remainder only; never trusts a client amount or writes deposit_verified.';
 COMMENT ON FUNCTION public.platform_review_buyer_fee_cash_declaration(uuid,text,text) IS
   'Platform finance review command called only after API permission and fresh-MFA checks; verifies or rejects only the fee cash remainder and never writes legacy deposit events or revenue journals.';
+RESET ROLE;
+COMMENT ON TABLE public.rinovyx_buyer_fee_cash_declarations IS
+  'Separate buyer declaration and manual finance review of only the immutable cash remainder of a RINOVYX fee checkout; never a wallet or external bank integration.';
 REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_fee_checkout_executor;
 REVOKE SET OPTION FOR infinyx_rinovyx_fee_checkout_executor FROM CURRENT_USER;
 `);
