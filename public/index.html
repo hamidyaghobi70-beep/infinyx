@@ -1045,8 +1045,8 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         imageInput.addEventListener("change",()=>{
           const file=imageInput.files&&imageInput.files[0];
           if(!file)return;
-          if(file.type!=="image/png"||file.size<1){
-            imageGateNote.textContent="فقط فایل PNG معتبر پذیرفته می‌شود؛ حجم تصویر از سهمیه کلی ۱۰۰ مگابایتی فروشگاه کسر می‌شود.";
+          if(file.type!=="image/png"||file.size<1||file.size>10*1024*1024){
+            imageGateNote.textContent="فقط PNG تا سقف ۱۰ مگابایت پذیرفته می‌شود؛ مجموع تصاویر فروشگاه حداکثر ۱۰۰ مگابایت است.";
             imageInput.value="";
             imageUpload.disabled=true;
             return;
@@ -1057,8 +1057,8 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         imageUpload.addEventListener("click",async()=>{
           const file=imageInput.files&&imageInput.files[0];
           if(!file||!selectedTenantId||!hasSelectedCapability("canUpdateProducts"))return;
-          if(file.type!=="image/png"||file.size<1){
-            imageGateNote.textContent="فقط PNG معتبر پذیرفته می‌شود؛ مجموع تصاویر فروشگاه نباید از ۱۰۰ مگابایت بیشتر شود.";
+          if(file.type!=="image/png"||file.size<1||file.size>10*1024*1024){
+            imageGateNote.textContent="هر تصویر باید PNG و حداکثر ۱۰ مگابایت باشد؛ مجموع تصاویر فروشگاه حداکثر ۱۰۰ مگابایت است.";
             return;
           }
           imageUpload.disabled=true;
