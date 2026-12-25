@@ -11,8 +11,12 @@ describe("RINOVYX due commission review queue migration 074", () => {
     const sql = statements.join("\\n");
 
     expect(sql).toContain("GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
+    expect(sql).toContain("GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor");
     expect(sql).toContain("SET LOCAL ROLE infinyx_platform_finance_executor");
     expect(sql).toContain("RESET ROLE");
+    expect(sql).toContain("REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor");
+    expect(sql.indexOf("GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor")).toBeLessThan(sql.indexOf("SET LOCAL ROLE infinyx_platform_finance_executor"));
+    expect(sql.indexOf("RESET ROLE")).toBeLessThan(sql.indexOf("REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor"));
     expect(sql).toContain("REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER");
     expect(sql.indexOf("SET LOCAL ROLE infinyx_platform_finance_executor")).toBeLessThan(sql.indexOf("CREATE FUNCTION public.platform_list_due_commission_reviews"));
     expect(sql.indexOf("RESET ROLE")).toBeLessThan(sql.indexOf("REVOKE SET OPTION FOR infinyx_platform_finance_executor"));
