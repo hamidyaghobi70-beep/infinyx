@@ -1130,6 +1130,15 @@ try {
     await page.locator("#room-dashboard").waitFor({ state: "attached" });
     assert.equal(await page.locator("#room-dashboard").getAttribute("hidden"), "");
     assert.equal(await navigation.locator('a[href="#room-store"]').getAttribute("aria-current"), "page");
+    await openSellerRoom(page, "room-finance");
+    assert.equal(await page.locator("#seller-receiving-method").count(), 1,
+      "the existing seller receiving-method form must be placed in the finance room");
+    assert.equal(await page.locator("#seller-receiving-method #seller-receiving-form").count(), 1,
+      "the finance room must retain exactly one canonical receiving-method form");
+    assert.equal(await page.locator("#seller-receiving-details-form").isVisible(), false,
+      "the duplicate generated receiving-method form must not be visible");
+    assert.equal(await page.locator("#seller-deposit-terms").isVisible(), false,
+      "the duplicate generated commission-terms panel must not be visible");
     await page.setViewportSize({ width: 375, height: 812 });
     const menu = page.locator(".seller-mobile-menu");
     await menu.waitFor({ state: "visible" });
