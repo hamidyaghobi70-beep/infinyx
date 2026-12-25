@@ -1,4 +1,4 @@
-# RINOVYX Free Hosting Profile — 2026-12-25
+# RINOVYX Free Hosting Profile — 2026-12-26
 
 ## Decision
 
@@ -40,7 +40,7 @@ Required secret/configuration values must be supplied through the Render environ
 - `RINOVYX_DEPOSIT_ACCOUNT_HOLDER_NAME`: exact account-holder display name.
 - At least one of `RINOVYX_DEPOSIT_CARD_NUMBER` or `RINOVYX_DEPOSIT_IBAN`; both are optional individually, but the application fails closed unless one valid destination is configured.
 
-The four RINOVYX deposit settings are declared in `render.yaml` as `sync: false`. Actual account details must be entered only in the runtime secret manager/dashboard, never in Git, documentation, chat, fixtures, logs or database records. Blank optional card/IBAN values are acceptable only when the other valid destination method is configured.
+The deposit-destination variables are deliberately omitted from `render.yaml`; the blueprint keeps `RINOVYX_REAL_MONEY_ENABLED=false`. Do not add account destinations until the separate financial activation approval is granted. If approved later, enter exact values only through the runtime secret manager/dashboard, never in Git, documentation, chat, fixtures, logs or database records.
 
 **Payment model clarification:** V1 supports a real buyer-to-RINOVYX 7% bank/card transfer with manual recipient-side verification. It does not currently implement an online payment gateway, PSP API, bank feed or automatic transfer verification. A buyer declaration or transfer reference is not proof of receipt. The authorized finance reviewer must verify actual receipt before recording `deposit_verified`. The remaining 93% is paid directly by the buyer to the seller and never enters RINOVYX custody.
 
@@ -52,7 +52,19 @@ The service will use only its auto-assigned `onrender.com` hostname for staging;
 - No Neon Function or Function Trigger was created or deployed.
 - Neon staging has **195 unique migration entries**; the latest applied migration is `199_rinovyx_bind_seller_referral_to_authenticated_context`. A fresh read-only ledger query confirmed migrations 198 and 199 are applied. Direct ACL checks confirmed the two-hour cross-tenant deadline worker is not executable by `rinovyx_runtime`, `infinyx_app` or PUBLIC. Migration 200, which removes obsolete deadline fields from the buyer status function, is present in the current code branch but is not yet applied. Do not describe staging as empty or pending its initial migration.
 - No production resource, real-money path, seller balance, or financial ledger was changed.
-- No Cloudflare resource or configuration is part of this design.
+
+## Current staging blockers verified on 2026-12-26
+
+- **Backend:** Render still contains only the static preview service. No Node.js web service has been provisioned and no backend environment variables are installed.
+- **OIDC:** issuer, client credentials, public origin, callback and MFA policy values remain manual secrets. Until a provider is configured and the callback is verified, authenticated login cannot be accepted.
+- **Phone verification:** HMAC keys alone do not deliver SMS. No phone-OTP delivery provider is wired into the runtime, so the OTP endpoint fails closed and seller contract acceptance cannot complete through that path.
+- **Runtime database ACL:** Neon currently has migrations through 199. The `rinovyx_runtime` role still lacks the required effective grants on the OIDC/session tables; migration 201 is pending review in PR #369.
+- **Pending migrations:** migrations 200–203 are not applied to Neon. PRs #370 and #371 contain pending policy and refund-ledger changes; do not treat them as deployed.
+- **Product images:** the private Object Storage bucket is configured but `RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED=false` and no storage credential is installed. Upload remains intentionally disabled.
+- **Financial operations:** real-money collection is explicitly disabled, no RINOVYX receiving destination is configured, and no real deposit should be requested.
+- **Scheduled processing:** the two-hour delivery deadline worker remains disabled for the initial pilot; enable only after a separately authenticated scheduler is implemented and tested.
+
+These are explicit fail-closed gates, not evidence that the staging service is ready. They must be cleared and tested before any pilot that depends on the corresponding capability.
 
 ## Remaining acceptance gates
 
