@@ -183,6 +183,9 @@ exports.up = pgm => {
       ON public.security_audit_events
       TO infinyx_platform_notification_reader;
 
+    GRANT infinyx_platform_notification_writer TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+    SET LOCAL ROLE infinyx_platform_notification_writer;
+
     CREATE FUNCTION public.create_rinovyx_platform_purchase_notifications()
     RETURNS trigger
     LANGUAGE plpgsql
@@ -233,8 +236,8 @@ exports.up = pgm => {
     END;
     $function$;
 
-    ALTER FUNCTION public.create_rinovyx_platform_purchase_notifications()
-      OWNER TO infinyx_platform_notification_writer;
+    RESET ROLE;
+    REVOKE SET OPTION FOR infinyx_platform_notification_writer FROM CURRENT_USER;
     REVOKE ALL ON FUNCTION public.create_rinovyx_platform_purchase_notifications() FROM PUBLIC, infinyx_app;
 
     CREATE TRIGGER rinovyx_platform_purchase_notification_after_verified_deposit
@@ -242,6 +245,9 @@ exports.up = pgm => {
       FOR EACH ROW
       WHEN (NEW.event_type = 'deposit_verified')
       EXECUTE FUNCTION public.create_rinovyx_platform_purchase_notifications();
+
+    GRANT infinyx_platform_notification_reader TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+    SET LOCAL ROLE infinyx_platform_notification_reader;
 
     CREATE FUNCTION public.platform_list_purchase_notifications(
       p_actor_user_id uuid,
@@ -380,10 +386,8 @@ exports.up = pgm => {
     END;
     $function$;
 
-    ALTER FUNCTION public.platform_list_purchase_notifications(uuid, integer, uuid)
-      OWNER TO infinyx_platform_notification_reader;
-    ALTER FUNCTION public.platform_mark_purchase_notification_read(uuid, uuid, uuid)
-      OWNER TO infinyx_platform_notification_reader;
+    RESET ROLE;
+    REVOKE SET OPTION FOR infinyx_platform_notification_reader FROM CURRENT_USER;
 
     REVOKE CREATE ON SCHEMA public
       FROM infinyx_platform_notification_writer, infinyx_platform_notification_reader;
