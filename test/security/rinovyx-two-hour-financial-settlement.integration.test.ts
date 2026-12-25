@@ -2675,4 +2675,71 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     ).rejects.toMatchObject({ code: "42501" });
   });
 
+  it("releases storefront buyer contact after verified deposit while seller acceptance is pending and legacy contact timestamp is null", async () => {
+    const unpaid = await createEligibleFinancialOrder(0, false, true, "valid", false, "IRR");
+    const verified = await createEligibleFinancialOrder(0, false, false, "valid", false, "IRR");
+
+    async function readDisclosure(tenantId: string, orderId: string) {
+      const client = await admin.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+        const metadata = await client.query<{
+          status: string;
+          buyer_terms_version: string;
+          terms_accepted: boolean;
+          legacy_contact_timestamp_is_null: boolean;
+          shipping_consent_recorded: boolean;
+          seller_acceptances: string;
+        }>(
+          `SELECT orders.status,
+                  orders.buyer_terms_version,
+                  orders.buyer_terms_accepted_at IS NOT NULL AS terms_accepted,
+                  orders.buyer_contact_shared_at IS NULL AS legacy_contact_timestamp_is_null,
+                  orders.buyer_shipping_details_shared_at IS NOT NULL AS shipping_consent_recorded,
+                  (SELECT count(*)::text
+                     FROM public.rinovyx_deposit_ledger_events event
+                    WHERE event.tenant_id = orders.tenant_id
+                      AND event.order_id = orders.order_id
+                      AND event.event_type = 'seller_accepted') AS seller_acceptances
+             FROM public.orders orders
+            WHERE orders.tenant_id = $1 AND orders.order_id = $2::uuid`,
+          [tenantId, orderId]
+        );
+        const disclosure = await client.query<{ contact: Record<string, string> | null; shipping: Record<string, string> | null }>(
+          `SELECT public.rinovyx_get_storefront_buyer_contact_ciphertext($1, $2::uuid) AS contact,
+                  public.rinovyx_get_storefront_buyer_shipping_details_ciphertext($1, $2::uuid) AS shipping`,
+          [tenantId, orderId]
+        );
+        await client.query("COMMIT");
+        return { metadata: metadata.rows[0], disclosure: disclosure.rows[0] };
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
+
+    const before = await readDisclosure(unpaid.tenantId, unpaid.orderId);
+    expect(before.disclosure?.contact).toBeNull();
+    expect(before.disclosure?.shipping).toBeNull();
+
+    const after = await readDisclosure(verified.tenantId, verified.orderId);
+    expect(after.metadata).toMatchObject({
+      buyer_terms_version: "storefront-deposit-v1",
+      terms_accepted: true,
+      legacy_contact_timestamp_is_null: true,
+      shipping_consent_recorded: true,
+      seller_acceptances: "0"
+    });
+    expect(["draft", "confirmed", "fulfilled"]).toContain(after.metadata?.status);
+    expect(after.disclosure?.contact?.name).toEqual(expect.any(String));
+    expect(after.disclosure?.contact?.phone).toEqual(expect.any(String));
+    expect(after.disclosure?.contact?.name.length).toBeGreaterThan(0);
+    expect(after.disclosure?.contact?.phone.length).toBeGreaterThan(0);
+    expect(after.disclosure?.shipping?.address).toEqual(expect.any(String));
+  }, 30_000);
+
+
 });
