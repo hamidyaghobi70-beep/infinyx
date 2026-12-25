@@ -37,6 +37,7 @@ exports.up = pgm => pgm.sql(`
   TO infinyx_platform_deposit_verifier_executor;
   GRANT UPDATE (order_id) ON public.orders TO infinyx_platform_deposit_verifier_executor;
 
+  GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
   GRANT infinyx_platform_deposit_verifier_executor TO infinyx_platform_finance_executor WITH SET TRUE, INHERIT FALSE;
   GRANT CREATE ON SCHEMA public TO infinyx_platform_deposit_verifier_executor;
   SET LOCAL ROLE infinyx_platform_finance_executor;
@@ -44,6 +45,7 @@ exports.up = pgm => pgm.sql(`
     OWNER TO infinyx_platform_deposit_verifier_executor;
   RESET ROLE;
   REVOKE infinyx_platform_deposit_verifier_executor FROM infinyx_platform_finance_executor;
+  REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
   REVOKE CREATE ON SCHEMA public FROM infinyx_platform_deposit_verifier_executor;
 `);
 
