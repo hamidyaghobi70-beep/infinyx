@@ -195,6 +195,8 @@ jobs:
           const admin = new Pool({ connectionString: process.env.DATABASE_URL });
           try {
             await admin.query("CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+            await admin.query("CREATE ROLE rinovyx_runtime LOGIN INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION");
+            await admin.query("GRANT infinyx_app TO rinovyx_runtime");
           } finally {
             await admin.end();
           }
