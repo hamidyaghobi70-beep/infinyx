@@ -41,7 +41,7 @@ Review the complete current diff against the PR base, not only the files listed 
 - Core Engine v1: run `51712181300`, Ubuntu, Windows and macOS jobs succeeded.
 - Authenticated-principal security tests: run `51712181355`, success.
 - A later change added scoped seller-acceptance ledger/tenant-membership grants after an RLS integration failure; the subsequent RLS integration run passed.
-- A later change hardened the Neon workflow with a second explicit approval gate and pre-migration role provisioning. The exact latest branch head is undergoing a fresh validation run; check GitHub Actions for the latest results before drawing conclusions.
+- A later change hardened the Neon workflow with a second explicit approval gate and pre-migration role provisioning. Latest fully validated branch head: `59c15a22b0b2d6fcd8476fd22aab8a2a6d0dcd4e` (the subsequent review-packet update is documentation-only). On that head, PostgreSQL 17 migration rehearsal run `51713849519`, CI run `51713855333`, Browser E2E run `51713855320`, Core Engine v1 run `51713855351`, and authenticated-principal security run `51713855412` all succeeded.
 
 Automated tests are evidence, not proof of security. Independently inspect the SQL and application code.
 
