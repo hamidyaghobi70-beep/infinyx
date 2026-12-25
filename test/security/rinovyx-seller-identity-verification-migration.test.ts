@@ -26,7 +26,7 @@ describe("RINOVYX seller identity verification evidence migration 167", () => {
 
   it("inserts permission-registry rows under their actual table owner and restores the migration role", () => {
     const sql = sqlText();
-    expect(sql).toContain("SELECT pg_catalog.pg_get_userbyid(class.relowner)");
+    expect(sql).toContain("SELECT pg_catalog.pg_get_userbyid(c.relowner)");
     expect(sql).toContain("registry_owner IS DISTINCT FROM permissions_owner");
     expect(sql).toContain("GRANT %I TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
     expect(sql).toContain("SET LOCAL ROLE %I");
