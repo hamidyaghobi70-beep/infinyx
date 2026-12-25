@@ -11,6 +11,7 @@ import { decryptSellerBankField, isValidIranianCardNumber, isValidIranianIban, n
 const PUBLIC_STORE_SLUG = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/u;
 const GROWTH_LINK_CODE = /^[A-F0-9]{16,24}$/u;
 const ATTRIBUTION_VISITOR_COOKIE = "rvx_attribution_visitor";
+const PUBLIC_PRODUCT_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 
 function readAttributionVisitorKey(request: Request): string | null {
   const cookieHeader = request.get("cookie") ?? "";
@@ -96,7 +97,7 @@ function detectReceiptContentType(bytes: Buffer): string | null {
   return null;
 }
 async function readBoundedPrivateProductImageResponse(objectResponse: Awaited<ReturnType<typeof fetch>>, expectedBytes: number): Promise<Buffer> {
-  if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 1 || expectedBytes > 100 * 1024 * 1024) throw new Error("Private product image size is outside the permitted range.");
+  if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 1 || expectedBytes > PUBLIC_PRODUCT_IMAGE_MAX_BYTES) throw new Error("Private product image size is outside the permitted range.");
   const reader = objectResponse.body?.getReader();
   if (!reader) throw new Error("Private product image response has no body.");
   const chunks: Buffer[] = [];
@@ -107,7 +108,7 @@ async function readBoundedPrivateProductImageResponse(objectResponse: Awaited<Re
       if (result.done) break;
       const chunk = Buffer.from(result.value);
       totalBytes += chunk.length;
-      if (totalBytes > expectedBytes || totalBytes > 100 * 1024 * 1024) {
+      if (totalBytes > expectedBytes || totalBytes > PUBLIC_PRODUCT_IMAGE_MAX_BYTES) {
         await reader.cancel().catch(() => undefined);
         throw new Error("Private product image response exceeded its declared size.");
       }
@@ -1047,7 +1048,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       const image = result.rows[0];
       if (!image) { response.status(404).json({ error: "product_image_not_found" }); return; }
       const expectedBytes = Number(image.byte_size);
-      if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 1 || expectedBytes > 5 * 1024 * 1024 ||
+      if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 1 || expectedBytes > PUBLIC_PRODUCT_IMAGE_MAX_BYTES ||
           !["image/jpeg", "image/png", "image/webp"].includes(image.content_type) ||
           !Buffer.isBuffer(image.sha256) || image.sha256.length !== 32) {
         response.status(503).json({ error: "public_product_image_unavailable" }); return;
