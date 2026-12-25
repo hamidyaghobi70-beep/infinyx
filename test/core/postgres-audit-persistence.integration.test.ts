@@ -91,7 +91,17 @@ describe.skipIf(!databaseUrl)("PostgresAuditPersistence", () => {
         has_table_privilege('rinovyx_runtime', c.oid, 'SELECT') AS runtime_can_select,
         has_table_privilege('rinovyx_runtime', c.oid, 'INSERT') AS runtime_can_insert,
         has_table_privilege('rinovyx_runtime', c.oid, 'UPDATE') AS runtime_can_update,
-        has_table_privilege('rinovyx_runtime', c.oid, 'DELETE') AS runtime_can_delete
+        has_table_privilege('rinovyx_runtime', c.oid, 'DELETE') AS runtime_can_delete,
+        has_sequence_privilege(
+          'infinyx_app',
+          pg_catalog.pg_get_serial_sequence(c.oid::regclass::text, 'sequence'),
+          'USAGE'
+        ) AS app_can_use_audit_sequence,
+        has_sequence_privilege(
+          'rinovyx_runtime',
+          pg_catalog.pg_get_serial_sequence(c.oid::regclass::text, 'sequence'),
+          'USAGE'
+        ) AS runtime_can_use_audit_sequence
       FROM pg_catalog.pg_class c
       WHERE c.oid = 'public.rinovyx_protected_operation_audit_events'::regclass
     `);
@@ -106,7 +116,9 @@ describe.skipIf(!databaseUrl)("PostgresAuditPersistence", () => {
       runtime_can_select: true,
       runtime_can_insert: true,
       runtime_can_update: false,
-      runtime_can_delete: false
+      runtime_can_delete: false,
+      app_can_use_audit_sequence: false,
+      runtime_can_use_audit_sequence: false
     });
   });
 });
