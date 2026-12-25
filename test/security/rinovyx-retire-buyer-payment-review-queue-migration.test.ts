@@ -10,6 +10,13 @@ describe("RINOVYX direct-settlement finance queue retirement migration 078", () 
     migration.up({ sql: (statement: string) => statements.push(statement) });
     const sql = statements.join("\\n");
 
+    expect(sql).toContain("GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
+    expect(sql).toContain("SET LOCAL ROLE infinyx_platform_finance_executor");
+    expect(sql).toContain("RESET ROLE");
+    expect(sql).toContain("REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER");
+    expect(sql.indexOf("SET LOCAL ROLE infinyx_platform_finance_executor")).toBeLessThan(sql.indexOf("CREATE OR REPLACE FUNCTION public.platform_list_due_commission_reviews"));
+    expect(sql.indexOf("CREATE OR REPLACE FUNCTION public.platform_list_due_commission_reviews")).toBeLessThan(sql.indexOf("RESET ROLE"));
+    expect(sql.indexOf("RESET ROLE")).toBeLessThan(sql.indexOf("REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER"));
     expect(sql).toContain("SECURITY DEFINER");
     expect(sql).toContain("current_setting('app.user_id', true)");
     expect(sql).toContain("permission.permission_key = 'platform.finance.settlement.read'");
