@@ -469,6 +469,8 @@ BEGIN
 END;
 $function$;
 
+GRANT infinyx_rinovyx_fee_checkout_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_fee_checkout_executor;
 ALTER FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text)
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
 ALTER FUNCTION public.platform_list_buyer_fee_cash_declarations(integer)
@@ -499,6 +501,8 @@ COMMENT ON FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,te
   'Records a buyer transfer-reference claim for the server-snapshotted fee cash remainder only; never trusts a client amount or writes deposit_verified.';
 COMMENT ON FUNCTION public.platform_review_buyer_fee_cash_declaration(uuid,text,text) IS
   'Platform finance review command called only after API permission and fresh-MFA checks; verifies or rejects only the fee cash remainder and never writes legacy deposit events or revenue journals.';
+REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_fee_checkout_executor;
+REVOKE SET OPTION FOR infinyx_rinovyx_fee_checkout_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {
