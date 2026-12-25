@@ -75,7 +75,7 @@ jobs:
                WHERE role.rolname = current_user
             `);
             const migrator = identity.rows[0];
-            if (!migrator || migrator.role_name !== 'rinovyx_migrator' ||
+            if (!migrator || migrator.role_name !== 'rinovyx_migrator_safe' ||
                 migrator.database_name !== 'rinovyx_test' ||
                 !migrator.rolcanlogin || migrator.rolsuper ||
                 migrator.rolcreaterole || migrator.rolcreatedb ||
