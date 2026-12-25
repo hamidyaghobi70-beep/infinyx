@@ -15,6 +15,8 @@ describe("RINOVYX runtime OIDC/session ACL migration", () => {
       "NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole",
       "pg_has_role('rinovyx_runtime', 'infinyx_app', 'USAGE')",
       "GRANT USAGE ON SCHEMA public TO infinyx_app",
+      "REVOKE ALL PRIVILEGES ON TABLE public.web_sessions FROM infinyx_app",
+      "REVOKE ALL PRIVILEGES ON TABLE public.web_login_transactions FROM infinyx_app",
       "GRANT SELECT, INSERT, UPDATE",
       "ON TABLE public.web_sessions TO infinyx_app",
       "GRANT SELECT, INSERT, UPDATE, DELETE",
