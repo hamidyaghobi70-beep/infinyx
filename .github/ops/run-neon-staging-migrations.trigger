@@ -5,3 +5,5 @@ No production database, application deployment, or live payment action is author
 
 Execution request: run the guarded Neon staging migration workflow against the current candidate branch head after the PostgreSQL 17 rehearsal and scoped executor-role correction.
 Requested on: 2026-12-25.
+
+Re-trigger after repository Actions variable was enabled by the project owner.
