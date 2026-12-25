@@ -97,6 +97,56 @@ jobs:
           }
           NODE
 
+      - name: Provision and verify the least-privilege application privilege role
+        env:
+          DATABASE_URL: ${{ secrets.RINOVYX_STAGING_DATABASE_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+
+          const pool = new Pool({
+            connectionString: process.env.DATABASE_URL,
+            max: 1,
+            ssl: { rejectUnauthorized: true },
+          });
+          try {
+            const existing = await pool.query(
+              "SELECT rolname FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app'"
+            );
+            if (existing.rowCount === 0) {
+              await pool.query(
+                "CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE"
+              );
+            }
+
+            const result = await pool.query(`
+              SELECT r.rolsuper,
+                     r.rolcreaterole,
+                     r.rolcreatedb,
+                     r.rolbypassrls,
+                     r.rolcanlogin,
+                     pg_catalog.pg_has_role(r.rolname, 'neon_superuser', 'MEMBER') AS member_of_neon_superuser,
+                     EXISTS (
+                       SELECT 1 FROM pg_catalog.pg_auth_members membership
+                        WHERE membership.member = r.oid
+                     ) AS inherits_other_roles
+                FROM pg_catalog.pg_roles r
+               WHERE r.rolname = 'infinyx_app'
+            `);
+            const role = result.rows[0];
+            if (!role || role.rolsuper || role.rolcreaterole || role.rolcreatedb ||
+                role.rolbypassrls || role.rolcanlogin ||
+                role.member_of_neon_superuser || role.inherits_other_roles) {
+              throw new Error(
+                'infinyx_app must be a NOLOGIN, non-privileged role with no inherited role memberships; refusing to adopt or alter unknown privileges.'
+              );
+            }
+            console.log('Verified the NOLOGIN least-privilege infinyx_app role; no password or secret was created or printed.');
+          } finally {
+            await pool.end();
+          }
+          NODE
+
       - name: Apply the repository migration chain
         run: npm run db:migrate:up
 
