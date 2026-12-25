@@ -52,6 +52,8 @@ GRANT UPDATE (status,resolved_at)
 GRANT INSERT ON public.rinovyx_buyer_wallet_reservation_events
   TO infinyx_rinovyx_wallet_executor;
 
+GRANT infinyx_rinovyx_wallet_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_wallet_executor;
 SET LOCAL ROLE infinyx_rinovyx_wallet_executor;
 CREATE FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(
   requested_limit integer DEFAULT 100
@@ -104,8 +106,6 @@ BEGIN
 END;
 $function$;
 
-GRANT infinyx_rinovyx_wallet_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
-GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_wallet_executor;
 ALTER FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(integer)
   OWNER TO infinyx_rinovyx_wallet_executor;
 REVOKE ALL ON FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(integer)
