@@ -79,8 +79,3 @@ services:
         generateValue: true
       - key: RINOVYX_SELLER_BANK_DETAILS_ENCRYPTION_KEY
         generateValue: true
-      # Independent HMAC keys required for seller phone verification and immutable OTP evidence.
-      - key: RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64
-        generateValue: true
-      - key: RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64
-        generateValue: true
