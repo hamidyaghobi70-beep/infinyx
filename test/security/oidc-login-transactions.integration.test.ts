@@ -44,6 +44,7 @@ integrationDescribe("PostgreSQL OIDC login transactions under the runtime role",
 
     try {
       await store.create(state, binding, { codeVerifier: verifier, nonce }, new Date(now.getTime() + 60_000));
+      await expect(store.consume(state, randomBytes(32).toString("base64url"))).resolves.toBeNull();
       await expect(store.consume(state, binding)).resolves.toEqual({
         codeVerifier: verifier,
         nonce
