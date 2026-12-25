@@ -23,11 +23,12 @@ exports.up = pgm => pgm.sql(`
 
   DO $defaults$
   BEGIN
-    -- Minimal historical test databases may not create the dedicated Neon
-    -- migration login. Apply this hardening wherever that role exists.
-    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='rinovyx_app') THEN
-      EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE rinovyx_app IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC';
-    END IF;
+    -- Harden the actual login running this migration (Neon uses rinovyx_app;
+    -- disposable rehearsals use their own isolated migration identity).
+    EXECUTE format(
+      'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC',
+      session_user
+    );
   END;
   $defaults$;
 
