@@ -81,6 +81,8 @@ GRANT SELECT, INSERT, DELETE ON public.rinovyx_buyer_saved_products,
   public.rinovyx_buyer_saved_sellers
   TO infinyx_rinovyx_buyer_engagement_executor;
 
+GRANT infinyx_rinovyx_buyer_engagement_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_buyer_engagement_executor;
 SET LOCAL ROLE infinyx_rinovyx_buyer_engagement_executor;
 CREATE FUNCTION public.rinovyx_buyer_engagement_actor()
 RETURNS uuid
@@ -100,8 +102,6 @@ BEGIN
   RETURN actor;
 END;
 $function$;
-GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_buyer_engagement_executor;
-GRANT infinyx_rinovyx_buyer_engagement_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
 ALTER FUNCTION public.rinovyx_buyer_engagement_actor() OWNER TO infinyx_rinovyx_buyer_engagement_executor;
 REVOKE ALL ON FUNCTION public.rinovyx_buyer_engagement_actor() FROM PUBLIC;
 
